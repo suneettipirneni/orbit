@@ -6,6 +6,23 @@ The consolidated outstanding gates and current full-regression findings are in
 [the V1 release checklist](v1-release-checklist.md). Historical checkpoints below
 remain evidence for their tested builds, not proof that the latest build is ready.
 
+## Published source release
+
+On December 2, the user-authorized replacement of
+[`suneettipirneni/orbit` main](https://github.com/suneettipirneni/orbit) succeeded.
+Source commit: `0a74f965c6f61b3631b7249719f7a87edc1cb215`.
+The push used `--force-with-lease` against the freshly observed prior head
+`9d1bad230b1c60ca7119227cd5fc95110522030a`. GitHub's resulting commit/tree matched
+the local source release; its recursive inventory returned all 1,479 files without
+truncation. This receipt is recorded in a subsequent documentation-only commit.
+
+Mac artifact: `apps/desktop/dist/Orbit.app`, **0.1.0 (336.23.4)**. All 51 current
+packaged checks have passing evidence on that artifact (50 uninterrupted plus
+the separate actual-relaunch check). Workspace tests/checks passed, the user
+confirmed audible read-aloud output, and no Orbit processes remained after tests.
+Generated bundles and private collections are excluded from GitHub. Build from
+the published source using [source-build.md](source-build.md).
+
 ## Authorized publication
 
 The user explicitly requested replacing the existing code in their Orbit GitHub repository with this workspace, using a force push to `main`, after V1 is complete and verified. Do not publish intermediate builds under this authorization.

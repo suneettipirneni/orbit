@@ -1,6 +1,6 @@
 # Orbit V1 release checklist
 
-Updated December 2, 2026. V1 verification is complete; authorized GitHub delivery is the final step.
+Updated December 2, 2026. V1 verification and authorized GitHub source delivery are complete.
 
 ## Scope
 
@@ -51,11 +51,14 @@ intentional TSV empty trailing fields and two historical oracle EOF blank lines.
 The remaining source passes that check. Build products and local galleries are
 excluded; the README points to the included visual review.
 
-## Open release gates
+## Release completion
 
-| Gate            | Remaining work                                                                 | Required evidence                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| GitHub delivery | Publish the source-only release to authorized main after the remaining checks. | Recheck live remote head, audit staged files, force-push with an explicit lease and verify remote commit/contents. |
+No consolidated V1 gates remain open. The source commit
+`0a74f965c6f61b3631b7249719f7a87edc1cb215` replaced the authorized GitHub main
+branch using an explicit lease against `9d1bad230b1c60ca7119227cd5fc95110522030a`.
+GitHub's commit and tree were checked against the local release: identical tree
+`1eb33c60b263fde72346ffe8bb021bfd99eaf34f`, 1,479 files, untruncated API inventory.
+This documentation receipt is a subsequent source-only commit; it changes no app code.
 
 Source reconstruction and runtime dependency/notice inventories have been checked;
 this records technical distribution evidence, not a legal certification. Generated
