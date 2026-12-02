@@ -1,0 +1,157 @@
+@layer components {
+  .media-library {
+    @apply flex flex-col;
+    container-type: inline-size;
+  }
+  .media-tiles {
+    @apply mb-2 grid grid-cols-[repeat(auto-fill,minmax(min(169px,100%),1fr))] content-start gap-2;
+  }
+  .media-tile > strong,
+  .media-tile > small {
+    @apply block w-full truncate px-2.5;
+  }
+  .media-tile > strong {
+    @apply pt-2.5 text-control font-medium;
+  }
+  .media-tile > small {
+    @apply pt-0.5 pb-2.5 text-caption text-muted-foreground;
+  }
+  .media-art {
+    @apply relative grid w-full place-items-center overflow-hidden rounded-sm bg-chrome text-muted-foreground;
+    aspect-ratio: 1.85;
+  }
+  .media-tile > .media-art {
+    @apply rounded-none border-b border-line/70;
+  }
+  @container (max-width:375px) {
+    .media-tiles {
+      @apply grid-cols-2;
+    }
+    .media-tile > strong,
+    .media-tile > small {
+      @apply px-2;
+    }
+  }
+  .media-art img {
+    @apply h-full w-full object-contain;
+  }
+  .media-art svg {
+    @apply size-7 stroke-[1.3];
+  }
+  .media-art[data-kind="Audio"] {
+    @apply bg-selected/60 text-primary;
+  }
+  .media-art[data-kind="Video"] {
+    @apply bg-slate-100 text-slate-600;
+  }
+  .tile-check {
+    @apply absolute top-2.5 left-2.5 grid size-4 place-items-center rounded-sm bg-primary text-white;
+  }
+  .tile-check svg {
+    @apply size-3;
+  }
+  .media-preview {
+    @apply relative mt-3;
+  }
+  .media-preview > .media-art {
+    aspect-ratio: 1.55;
+  }
+  .media-preview > button {
+    @apply absolute bottom-2 left-2;
+  }
+  .media-wave {
+    @apply flex h-2/3 w-[90%] items-center justify-center gap-px;
+  }
+  .media-wave i {
+    @apply min-w-0 max-w-[4px] flex-1 rounded-full bg-primary/75;
+  }
+  .media-excerpt {
+    @apply line-clamp-3 px-3 text-left font-mono text-caption leading-relaxed wrap-anywhere text-muted-foreground;
+  }
+  .media-duration,
+  .media-dimensions {
+    @apply absolute bottom-1 right-1 rounded-sm bg-surface/95 px-1 text-caption text-muted-foreground;
+  }
+  .media-properties {
+    @apply mt-2 grid grid-cols-[75px_1fr] gap-1 border-t border-line pt-2 text-control;
+  }
+  .media-properties dt,
+  .media-usage p {
+    @apply text-muted-foreground;
+  }
+  .media-usage p {
+    @apply my-1 text-control;
+  }
+  .media-deck {
+    @apply mt-1 flex items-center gap-2 rounded-control border border-line px-2 py-1 text-control;
+  }
+  .media-deck small {
+    @apply ml-auto;
+  }
+  .media-tags {
+    @apply mt-2 flex flex-wrap gap-1;
+  }
+  .media-paging {
+    @apply mt-auto pt-2;
+  }
+  .media-table {
+    @apply w-full min-w-0 table-fixed;
+  }
+  .media-table :is(td, th) {
+    @apply h-table-row truncate px-3 py-0 text-left;
+  }
+  .media-table :is(td, th):nth-child(2) {
+    @apply w-[14%];
+  }
+  .media-table :is(td, th):nth-child(3) {
+    @apply w-[15%] text-right tabular-nums;
+  }
+  .media-table :is(td, th):nth-child(4) {
+    @apply w-[27%] text-right tabular-nums;
+  }
+  .media-table th button {
+    @apply flex min-h-0 w-full min-w-0 items-center gap-1.5 p-0 text-left;
+  }
+  .media-format {
+    @apply grid size-[18px] shrink-0 place-items-center rounded bg-chrome text-muted-foreground;
+  }
+  .media-format svg {
+    @apply size-3;
+  }
+  .media-format[data-kind="Image"],
+  .media-format[data-kind="SVG"] {
+    @apply bg-selected text-primary;
+  }
+  .media-format[data-kind="Audio"] {
+    @apply bg-violet-50 text-violet-700;
+  }
+  .media-library .table-scroll {
+    @apply rounded-control border border-line;
+  }
+  @container (max-width:540px) {
+    .media-table th:first-child {
+      width: auto;
+    }
+    .media-table :is(td, th):nth-child(4) {
+      @apply hidden;
+    }
+    .media-table :is(td, th):nth-child(2) {
+      @apply w-12;
+    }
+    .media-table :is(td, th):nth-child(3) {
+      @apply w-[72px];
+    }
+  }
+  @container (max-width:430px) {
+    .media-library .page-heading {
+      @apply flex-wrap;
+    }
+    .media-actions {
+      @apply gap-1;
+    }
+
+    .media-tiles {
+      @apply grid-cols-2;
+    }
+  }
+}

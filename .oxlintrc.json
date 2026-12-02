@@ -1,0 +1,121 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "oxc", "unicorn"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.turbo/**",
+    ".venv/**",
+    ".orbit-data/**"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["apps/web/src/**/*.{tsx,jsx}"],
+      "rules": {
+        "react/forbid-elements": [
+          "error",
+          {
+            "forbid": [
+              {
+                "element": "input",
+                "message": "Use Input or compose InputGroup from @orbit/ui."
+              },
+              {
+                "element": "textarea",
+                "message": "Use Textarea or InputGroupTextarea from @orbit/ui."
+              },
+              {
+                "element": "select",
+                "message": "Use Select or Combobox from @orbit/ui."
+              },
+              {
+                "element": "button",
+                "message": "Compose Button from @orbit/ui."
+              },
+              {
+                "element": "dialog",
+                "message": "Compose Dialog from @orbit/ui."
+              },
+              {
+                "element": "details",
+                "message": "Compose Collapsible from @orbit/ui."
+              },
+              {
+                "element": "summary",
+                "message": "Compose CollapsibleTrigger from @orbit/ui."
+              },
+              {
+                "element": "kbd",
+                "message": "Compose Kbd from @orbit/ui."
+              },
+              {
+                "element": "progress",
+                "message": "Compose Progress from @orbit/ui."
+              },
+              {
+                "element": "table",
+                "message": "Compose Table from @orbit/ui."
+              },
+              {
+                "element": "thead",
+                "message": "Compose TableHeader from @orbit/ui."
+              },
+              {
+                "element": "tbody",
+                "message": "Compose TableBody from @orbit/ui."
+              },
+              {
+                "element": "tfoot",
+                "message": "Compose TableFooter from @orbit/ui."
+              },
+              {
+                "element": "tr",
+                "message": "Compose TableRow from @orbit/ui."
+              },
+              {
+                "element": "th",
+                "message": "Compose TableHead from @orbit/ui."
+              },
+              {
+                "element": "td",
+                "message": "Compose TableCell from @orbit/ui."
+              },
+              {
+                "element": "label",
+                "message": "Compose FieldLabel from @orbit/ui."
+              },
+              {
+                "element": "fieldset",
+                "message": "Compose FieldSet from @orbit/ui."
+              },
+              {
+                "element": "legend",
+                "message": "Compose FieldLegend from @orbit/ui."
+              },
+              {
+                "element": "hr",
+                "message": "Compose Separator from @orbit/ui."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/ui/src/components/ui/carousel.tsx",
+        "packages/ui/src/hooks/use-mobile.ts"
+      ],
+      "rules": {
+        "react/set-state-in-effect": "off"
+      }
+    }
+  ]
+}

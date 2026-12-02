@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { openCollection } from "@orbit/anki-core";
+import { browserCommands } from "../src/native/browser/index.ts";
+
+test("browser edits resolve exact selections and undo only their own scheduling or tag change", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-native-browser-"));
+  const core = openCollection(join(dir, "collection.anki2"), { create: true, language: "en-US" });
+  t.after(async () => {
+    core.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const routes = browserCommands(core);
+  const model = core
+    .invoke<{ entries: { name: string; id: string }[] }>("GetNotetypeNames")
+    .entries.find((entry) => entry.name === "Basic (and reversed card)")!;
+  const note = core.invoke<{ fields: string[]; tags: string[] }>("NewNote", { ntid: model.id });
+  note.fields = ["Planet", "Earth"];
+  note.tags = ["marked::science"];
+  const { noteId } = core.invoke<{ noteId: string }>("AddNote", { note, deckId: 1 });
+  const ids = core.invoke<{ cids: string[] }>("CardsOfNote", { nid: noteId }).cids.map(Number);
+  const tags = () => core.invoke<{ tags: string[] }>("GetNote", { nid: noteId }).tags;
+  assert.throws(
+    () => routes.changeTags({ cardIds: [ids[0], 1], mode: "add", tags: "partial" }),
+    /no longer exist/,
+  );
+  assert.equal(routes.setNotesMarked({ cardIds: ids, marked: true }).changed, 1);
+  const removed = routes.setNotesMarked({ cardIds: ids, marked: false });
+  assert.deepEqual(tags(), ["marked::science"]);
+  routes.undoTags({ ticket: removed.undoTicket! });
+  assert.ok(tags().includes("marked"));
+  const schedule = routes.scheduleScope({ cardIds: [ids[0]] });
+  routes.changeCards({ action: "bury", cardIds: [ids[0]] });
+  const due = { action: "due" as const, days: "0" };
+  assert.throws(
+    () => routes.scheduleCards({ ticket: schedule.ticket, change: due }),
+    /schedules changed/,
+  );
+  assert.equal(routes.changeCards({ action: "suspend", cardIds: [ids[1]] }).changed, 1);
+  assert.equal(routes.changeCards({ action: "unbury", cardIds: ids }).changed, 1);
+  assert.deepEqual(routes.browserMatchIds({ query: "", scope: "suspended", mode: "cards" }), [
+    ids[1],
+  ]);
+  const fresh = routes.scheduleScope({ cardIds: [ids[0]] });
+  const graded = routes.scheduleCards({ ticket: fresh.ticket, change: due });
+  assert.deepEqual(graded, { count: 1, canUndo: true });
+  assert.deepEqual(routes.scheduleCards({ ticket: fresh.ticket, change: due }), graded);
+  routes.changeCards({ action: "flag", cardIds: [ids[1]], flag: 2 });
+  assert.throws(() => routes.undoSchedule({ ticket: fresh.ticket }), /newer undo/);
+  const row = routes.cardInfo({ cardId: ids[1] });
+  assert.equal(row.question, "Earth");
+  assert.equal(row.answer, "Planet");
+  assert.equal(row.flag, 2);
+});

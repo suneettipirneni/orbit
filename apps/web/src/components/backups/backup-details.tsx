@@ -1,0 +1,152 @@
+import { Badge } from "@orbit/ui/components/ui/badge";
+import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableCell,
+  TableRow,
+  TableBody,
+} from "@orbit/ui/components/ui/table";
+import { useState } from "react";
+import { FolderOpen, History, X } from "lucide-react";
+import { Button } from "@orbit/ui/button";
+import { DetailDrawer } from "@orbit/ui/detail-drawer";
+import type { BackupFile, CollectionCounts } from "@orbit/contracts";
+import { request } from "../../lib/api";
+import { useBrowserDetails } from "../card-browser/use-note-fields";
+import { dateTime, fileSize } from "./format";
+
+const inspect = (id: string) => request("inspectBackup", { id });
+export function BackupPanel({
+  file,
+  profile,
+  current,
+  wide,
+  close,
+}: {
+  file: BackupFile;
+  profile: string;
+  current: CollectionCounts;
+  wide: boolean;
+  close: () => void;
+}) {
+  const { fields, error } = useBrowserDetails(inspect, file.id, 0);
+  const [busy, setBusy] = useState(false),
+    [failure, setFailure] = useState("");
+  async function act(action: "restoreBackup" | "backupFolder") {
+    setBusy(true);
+    setFailure("");
+    try {
+      if (action === "restoreBackup") await request(action, { id: file.id });
+      else await request(action, {});
+    } catch (e) {
+      setFailure((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const returnFocus = () => document.getElementById("backup-" + file.id);
+  return (
+    <DetailDrawer
+      inline={wide}
+      open
+      title={dateTime(file.modified)}
+      description={file.name}
+      onOpenChange={(open) => {
+        if (!open) {
+          close();
+          if (wide) returnFocus()?.focus();
+        }
+      }}
+      returnFocus={returnFocus}
+      closeIcon={<X />}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            aria-label="Restore backup…"
+            disabled={!fields || busy}
+            onClick={() => void act("restoreBackup")}
+          >
+            <History />
+            Restore…
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => void act("backupFolder")}>
+            <FolderOpen />
+            Open folder
+          </Button>
+        </>
+      }
+    >
+      <section className="backup-properties">
+        <h3>Backup details</h3>
+        <dl>
+          <div>
+            <dt>Profile</dt>
+            <dd>{profile}</dd>
+          </div>
+          <div>
+            <dt>File size</dt>
+            <dd>{fileSize(file.size)}</dd>
+          </div>
+          {fields && (
+            <div>
+              <dt>Media files</dt>
+              <dd>{fields.mediaFiles.toLocaleString()}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+      <section className="session">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3>Restore comparison</h3>
+          {fields &&
+            (["decks", "notes", "cards", "reviews"] as const).every(
+              (key) => current[key] === fields.counts[key],
+            ) && <Badge variant="secondary">Same item counts</Badge>}
+        </div>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : fields ? (
+          <Table className="backup-comparison">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Collection</TableHead>
+                <TableHead className="text-right">Current</TableHead>
+                <TableHead className="text-right">Backup</TableHead>
+                <TableHead className="text-right">Change</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(["decks", "notes", "cards", "reviews"] as const).map((k) => (
+                <TableRow key={k}>
+                  <TableHead scope="row">{k}</TableHead>
+                  <TableCell>{current[k].toLocaleString()}</TableCell>
+                  <TableCell>{fields.counts[k].toLocaleString()}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {fields.counts[k] === current[k]
+                      ? "—"
+                      : (fields.counts[k] > current[k] ? "+" : "") +
+                        (fields.counts[k] - current[k]).toLocaleString()}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <p role="status" className="muted">
+            Reading backup…
+          </p>
+        )}
+      </section>
+      {failure && (
+        <Alert variant="destructive">
+          <AlertDescription>{failure}</AlertDescription>
+        </Alert>
+      )}
+    </DetailDrawer>
+  );
+}

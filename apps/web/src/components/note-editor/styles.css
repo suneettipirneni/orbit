@@ -1,0 +1,495 @@
+@layer components {
+  .note-editor {
+    @apply w-[min(860px,calc(100%-24px))] max-h-[calc(100dvh-24px)] overflow-hidden p-0;
+  }
+  .note-editor:has(> .note-form) {
+    @apply flex h-[min(820px,calc(100dvh-40px))] flex-col;
+  }
+  .note-form {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+  .note-heading {
+    @apply shrink-0 px-5 py-3;
+  }
+  .editor-context {
+    @apply grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-line bg-chrome/40 px-5 py-2;
+  }
+  .editor-context:not(:has([data-slot="select-trigger"])) {
+    @apply items-center py-2;
+  }
+  .schema-panel:not([hidden]) {
+    @apply grid max-h-[24vh] shrink-0 grid-cols-2 gap-4 overflow-y-auto border-b border-line bg-chrome/50 px-6 py-3;
+  }
+  .schema-panel pre {
+    @apply max-h-32 overflow-auto bg-surface p-2 text-control whitespace-pre-wrap;
+  }
+  .format-strip {
+    @apply shrink-0;
+  }
+  .note-toolbar {
+    @apply flex flex-wrap items-center gap-1 border-b border-line px-4 py-1.5;
+  }
+  .note-form-body {
+    @apply flex min-h-0 flex-col overflow-y-auto;
+  }
+  .note-form-body > fieldset,
+  .note-form-body > fieldset > [data-slot="field-group"],
+  .note-field:has(> .note-field-content:not([hidden])),
+  .note-field-content:not([hidden]),
+  .note-field-content > [data-slot="input-group"] {
+    flex: 1 0 auto;
+  }
+  .note-field-content:not([hidden]),
+  .note-field-content .source-code > div:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+  .note-field-content .source-code > div:first-child,
+  .note-field .note-source {
+    flex-grow: 1;
+  }
+  .note-field-label {
+    @apply flex min-h-9 items-center justify-between gap-2 pb-1 font-medium;
+  }
+  .field-tools {
+    @apply flex items-center gap-2;
+  }
+  .note-rich,
+  .note-source {
+    @apply block min-h-[104px] w-full px-4 py-3 text-reading wrap-anywhere;
+  }
+  .note-field:nth-child(2) .note-rich {
+    @apply min-h-[140px];
+  }
+  .note-field[data-expanded="true"] :is(.note-rich, .note-source) {
+    @apply min-h-[clamp(180px,44dvh,640px)];
+  }
+  .note-rich {
+    @apply whitespace-pre-wrap outline-none;
+  }
+  .note-rich :is(b, strong) {
+    @apply font-bold;
+  }
+  .note-rich a {
+    @apply text-primary underline;
+  }
+  .note-rich ul {
+    @apply list-disc pl-5;
+  }
+  .note-rich ol {
+    @apply list-decimal pl-5;
+  }
+  .note-rich img {
+    @apply my-1 inline-block max-h-52 max-w-full rounded-control object-contain;
+  }
+  .note-source {
+    @apply min-h-12 resize-y font-mono text-control;
+  }
+  .note-footer > span {
+    @apply ml-auto text-control text-muted-foreground;
+  }
+  .note-footer strong {
+    @apply mr-auto;
+  }
+  @media (max-width: 640px) {
+    .note-heading,
+    .editor-context,
+    .note-toolbar {
+      padding-inline: 12px;
+    }
+    .editor-context {
+      @apply gap-2;
+    }
+    .note-rich {
+      @apply min-h-32 text-section;
+    }
+  }
+  @media (max-height: 520px) {
+    .note-editor {
+      @apply overflow-auto;
+    }
+    .note-heading {
+      @apply pt-2;
+    }
+    .editor-context {
+      @apply py-2;
+    }
+  }
+
+  .field-description {
+    @apply mb-1 block;
+  }
+  @media (max-width: 480px) {
+    .page-heading:has(.library-actions) {
+      @apply flex-wrap;
+    }
+  }
+
+  .duplicate-record {
+    @apply max-h-48 overflow-auto px-2.5 py-2;
+  }
+  .duplicate-record dl {
+    @apply grid gap-1;
+  }
+  .duplicate-record dl > div {
+    @apply grid grid-cols-[clamp(48px,18%,96px)_minmax(0,1fr)] gap-2;
+  }
+  .duplicate-record dt {
+    @apply text-muted-foreground;
+  }
+  .duplicate-record :is(dt, dd) {
+    @apply min-w-0 wrap-anywhere;
+  }
+  @media (max-width: 480px) {
+    .note-heading {
+      @apply py-1.5;
+    }
+    .editor-context:has([data-slot="select-trigger"]) {
+      @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1 py-1;
+    }
+    .editor-context:has([data-slot="select-trigger"]) .context-value {
+      @apply gap-1 px-1.5;
+    }
+    .editor-context:has([data-slot="select-trigger"]) .inspect-schema {
+      @apply size-7 justify-center p-0;
+    }
+  }
+  .duplicate-pages {
+    @apply mb-1.5 flex items-center gap-1 text-caption text-muted-foreground;
+  }
+  .duplicate-pages span {
+    @apply mr-auto;
+  }
+
+  .field-name-tools {
+    @apply flex min-w-0 items-center gap-1;
+  }
+  .field-name-tools .field-disclosure {
+    @apply min-w-0;
+  }
+  .field-name-tools .field-disclosure span {
+    @apply truncate;
+  }
+}
+@layer components {
+  .draft-columns {
+    @apply grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden;
+  }
+  .draft-preview {
+    @apply flex min-w-0 flex-col gap-3 border-t border-line bg-chrome/40 p-4;
+  }
+  .draft-preview > header {
+    @apply flex min-h-12 items-center gap-2;
+  }
+  .draft-face {
+    @apply min-h-[150px] flex-1 overflow-hidden rounded-control border border-line bg-white;
+  }
+  .draft-face iframe {
+    min-height: 150px;
+  }
+  @media (min-width: 900px) {
+    .note-editor:has(.draft-columns[data-preview="true"]) {
+      --editor-width: 1140px;
+    }
+    .draft-columns[data-preview="true"] {
+      @apply grid-cols-[minmax(0,1.35fr)_minmax(300px,1fr)];
+    }
+    .draft-preview {
+      @apply border-t-0 border-l;
+    }
+  }
+  @media (max-width: 899px) {
+    .draft-columns[data-preview="true"] .draft-authoring {
+      display: none;
+    }
+  }
+
+  .draft-authoring {
+    @apply flex min-w-0 min-h-0 flex-col;
+  }
+  .draft-authoring .note-form-body {
+    @apply min-h-0 flex-1;
+  }
+  .draft-preview header {
+    @apply border-b border-line pb-2.5;
+  }
+  .draft-face {
+    @apply rounded-control;
+  }
+  .note-field {
+    @apply relative m-0 mb-4 min-w-0 border-0 bg-background p-0 last:mb-0;
+  }
+
+  .note-field .note-rich,
+  .note-field .note-source {
+    @apply px-4 py-3;
+  }
+  .note-field-content > [data-slot="input-group"] {
+    @apply min-h-0;
+  }
+  .note-field-content .field-description {
+    @apply px-3 pt-2;
+  }
+  .note-field .duplicate-notice {
+    @apply mb-1 w-auto self-stretch;
+  }
+
+  .note-heading .editor-mark {
+    @apply mr-0 inline-grid size-5 shrink-0 place-items-center text-muted-foreground;
+  }
+  .editor-mark svg {
+    @apply size-3.5;
+  }
+  .note-heading .editor-mark + h2 {
+    @apply mr-auto;
+  }
+  .note-heading:has(.entry-receipt) .editor-mark + h2 {
+    @apply mr-0;
+  }
+  .draft-preview:has(.draft-faces) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(150px, 1fr);
+    grid-template-areas: "title faces" "template template" "face face";
+  }
+  .draft-preview:has(.draft-faces) header {
+    grid-area: title;
+    @apply border-none p-0;
+  }
+  .draft-preview .draft-faces {
+    grid-area: faces;
+  }
+  .draft-preview .draft-template {
+    grid-area: template;
+    @apply justify-start border-t border-line pt-2;
+  }
+  .draft-preview .draft-face {
+    grid-area: face;
+  }
+  @media (max-width: 480px) {
+    .note-heading .editor-mark {
+      @apply hidden;
+    }
+  }
+
+  .note-rich {
+    @apply font-sans text-[13px] leading-[19px];
+  }
+
+  @media (min-width: 900px) {
+    .draft-preview .draft-face {
+      @apply h-full w-full min-h-[140px] shadow-none;
+    }
+  }
+
+  .cloze-suggestion {
+    @apply grid gap-1 border-t border-line bg-chrome/30 px-3.5 py-1.5 text-control;
+  }
+  .cloze-suggestion header,
+  .cloze-suggestion footer {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+  .cloze-suggestion h3 {
+    @apply text-section;
+  }
+  .cloze-suggestion small,
+  .cloze-suggestion [role="status"] {
+    @apply text-caption text-muted-foreground;
+  }
+  .cloze-suggestion .cloze-passage {
+    @apply max-h-20 overflow-y-auto rounded-control bg-chrome px-2 py-1.5 whitespace-pre-wrap wrap-anywhere;
+  }
+  .cloze-suggestion mark {
+    @apply rounded-sm bg-sky-200 text-ink;
+  }
+  .cloze-suggestion footer {
+    @apply justify-end;
+  }
+
+  .editor-context label > span:first-child {
+    @apply shrink-0;
+  }
+  .editor-context .context-value {
+    @apply inline-flex min-w-0 items-center gap-1.5;
+  }
+  .cloze-suggestion .cloze-entry {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1;
+  }
+  .cloze-suggestion .cloze-entry footer {
+    @apply m-0 ml-auto p-0;
+  }
+  .cloze-passage .passage-label {
+    @apply mr-2 font-medium text-muted-foreground;
+  }
+  @media (max-width: 640px) {
+    .editor-context:has([data-slot="select-trigger"]) [data-slot="field-label"],
+    .inspect-schema span,
+    .inspect-schema svg:last-child {
+      @apply sr-only;
+    }
+    .editor-context .inspect-schema {
+      @apply size-7 justify-center p-0;
+    }
+    .note-toolbar .tool-group {
+      @apply pr-0.5;
+    }
+  }
+
+  .note-heading {
+    @apply border-b border-line;
+  }
+  .note-form .editor-context:not(:has([data-slot="select-trigger"])) {
+    @apply grid grid-cols-[minmax(0,max-content)_minmax(0,max-content)_minmax(max-content,1fr)] gap-x-4;
+  }
+  .editor-context .inspect-schema {
+    @apply ml-auto;
+  }
+  .note-toolbar .tool-group + .tool-group {
+    @apply ml-1 border-l border-line pl-1;
+  }
+  .draft-preview:has(.draft-template-caption) {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(1.75rem, auto) minmax(150px, 1fr);
+    grid-template-areas: "title template faces" "face face face";
+    align-items: center;
+  }
+  .draft-preview .draft-template-caption {
+    grid-area: template;
+    @apply pl-1 text-muted-foreground;
+  }
+  .draft-preview .draft-face {
+    @apply self-stretch;
+  }
+  @media (min-height: 600px) {
+    .note-form-body
+      [data-basic-fields]
+      > .note-field:nth-child(2):has(> .note-field-content:not([hidden])) {
+      flex-grow: 1;
+    }
+  }
+  @media (max-width: 640px) {
+    .note-form .editor-context:not(:has([data-slot="select-trigger"])) {
+      @apply grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-2;
+    }
+    .field-tools .source-mode-label {
+      @apply sr-only;
+    }
+    .note-toolbar .tool-group + .tool-group {
+      @apply ml-0.5 pl-0.5;
+    }
+  }
+
+  .editor-workspace {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+  .editor-properties {
+    @apply min-w-0 shrink-0;
+  }
+  .editor-properties .editor-context {
+    @apply gap-x-5 bg-background px-5 py-3;
+  }
+  .editor-property-tags {
+    @apply shrink-0 border-t border-line px-5 py-2;
+  }
+  .editor-property-tags > [data-slot="field"] {
+    @apply p-0;
+  }
+  .editor-property-tags [data-slot="input-group"] {
+    @apply min-w-0;
+  }
+  @media (min-width: 900px) {
+    .note-editor:has(.draft-columns[data-preview="true"]) {
+      --editor-width: 1160px;
+    }
+    .draft-columns[data-preview="true"] {
+      @apply grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)];
+    }
+    .draft-preview {
+      @apply gap-4 p-5;
+    }
+  }
+}
+
+@layer components {
+  .note-heading {
+    @apply px-6 py-4;
+  }
+  .editor-properties-title,
+  .authoring-heading h3 {
+    @apply text-control font-semibold text-foreground;
+  }
+  .editor-properties-title {
+    @apply hidden;
+  }
+  .authoring-heading {
+    @apply flex min-h-12 shrink-0 items-center justify-between border-b border-line px-5;
+  }
+  .authoring-heading > span {
+    @apply text-caption text-muted-foreground;
+  }
+  .draft-authoring .note-toolbar {
+    @apply bg-chrome/30 px-4 py-2;
+  }
+  .note-field-label {
+    @apply pb-2;
+  }
+  .note-field .note-rich {
+    @apply text-sm leading-6;
+  }
+  .editor-property-tags {
+    @apply py-4;
+  }
+  @media (min-width: 1100px) {
+    .note-editor:has(> .note-form) {
+      --editor-width: 1020px;
+    }
+    .note-editor:has(.draft-columns[data-preview="true"]) {
+      --editor-width: 1320px;
+    }
+    .editor-workspace {
+      @apply flex-row;
+    }
+    .editor-properties {
+      @apply flex w-52 flex-col overflow-y-auto border-r border-line bg-chrome/30;
+    }
+    .editor-properties-title {
+      @apply flex min-h-12 shrink-0 items-center px-5;
+    }
+    .note-form .editor-properties .editor-context {
+      @apply flex flex-col items-stretch gap-5 border-0 bg-transparent px-5 py-4;
+    }
+    .editor-properties .editor-context > [data-slot="field"] {
+      @apply flex-col items-stretch gap-2;
+    }
+    .editor-properties .editor-context [data-slot="field-label"] {
+      @apply text-caption text-muted-foreground;
+    }
+    .editor-properties .context-value {
+      @apply min-h-7 text-control;
+    }
+    .editor-properties .editor-context .inspect-schema {
+      @apply -mx-2 ml-0 h-auto justify-start whitespace-normal px-0;
+    }
+    .editor-properties .schema-panel:not([hidden]) {
+      @apply flex max-h-none flex-col gap-4 border-0 bg-transparent px-5;
+    }
+    .editor-properties .schema-panel h3 {
+      @apply mb-1 text-caption font-medium text-muted-foreground;
+    }
+    .editor-properties .editor-property-tags {
+      @apply mx-5 border-t px-0;
+    }
+    .editor-properties [data-slot="input-group"] {
+      @apply flex-wrap;
+    }
+    .draft-columns[data-preview="true"] {
+      @apply grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)];
+    }
+    .draft-preview {
+      @apply gap-4 bg-chrome/40 px-5 pt-0 pb-5;
+    }
+    .draft-authoring .note-form-body {
+      @apply px-6 py-5;
+    }
+  }
+}

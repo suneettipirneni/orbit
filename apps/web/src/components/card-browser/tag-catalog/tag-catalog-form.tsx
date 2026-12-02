@@ -1,0 +1,186 @@
+import { useReducer } from "react";
+import { validTagCatalogAction, type Commands, type TagCatalogAction } from "@orbit/contracts";
+import { Button } from "@orbit/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@orbit/ui/components/ui/field";
+import { Input } from "@orbit/ui/components/ui/input";
+import { DialogFooter } from "@orbit/ui/components/ui/dialog";
+import { request } from "../../../lib/api";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@orbit/ui/components/ui/tabs";
+import { OrganizeTags } from "./organize-tags";
+import { TagPicker } from "./tag-picker";
+
+type Catalog = Commands["tagCatalog"]["output"];
+interface State {
+  catalog: Catalog;
+  name: string | null;
+  newName: string;
+  removing: boolean;
+  error: string;
+  status: string;
+  undoTicket?: string;
+}
+function receiptMessage(action: TagCatalogAction, count: number) {
+  if (action.kind === "clear")
+    return count ? `Cleared ${count} unused ${count === 1 ? "tag" : "tags"}.` : "No unused tags.";
+  const notes = `${count} ${count === 1 ? "note" : "notes"}`;
+  if (action.kind === "move")
+    return count
+      ? `Moved tags to ${action.parent ? "“" + action.parent + "”" : "the top level"} on ${notes}.`
+      : "No notes use the selected branches.";
+  return action.kind === "remove"
+    ? `Removed “${action.name}”. ${notes} updated.`
+    : count
+      ? `Renamed “${action.name}” on ${notes}.`
+      : "No notes use this tag.";
+}
+export function TagCatalogForm({
+  initial,
+  busy,
+  setBusy,
+  refresh,
+  initialName,
+}: {
+  initial: Catalog;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
+  refresh: () => void;
+  initialName?: string;
+}) {
+  const [s, patch] = useReducer((s: State, update: Partial<State>) => ({ ...s, ...update }), {
+    catalog: initial,
+    name: initialName && initial.names.includes(initialName) ? initialName : null,
+    newName: initialName && initial.names.includes(initialName) ? initialName : "",
+    removing: false,
+    error: "",
+    status: "",
+  });
+  async function apply(action: TagCatalogAction | "undo") {
+    if (busy) return false;
+    setBusy(true);
+    patch({ error: "" });
+    try {
+      if (action === "undo") {
+        if (!s.undoTicket) return false;
+        await request("undoTags", { ticket: s.undoTicket });
+        patch({ status: "Tag change undone.", undoTicket: undefined });
+      } else {
+        const receipt = await request("changeTagCatalog", { ticket: s.catalog.ticket, action });
+        patch({ status: receiptMessage(action, receipt.changed), undoTicket: receipt.undoTicket });
+      }
+      refresh();
+      const catalog = await request("tagCatalog", {});
+      const preferred = action !== "undo" && action.kind === "rename" ? action.newName : s.name;
+      const name = preferred && catalog.names.includes(preferred) ? preferred : null;
+      patch({ catalog, name, newName: name ?? "", removing: false });
+      return true;
+    } catch (error) {
+      patch({ error: (error as Error).message });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rename: TagCatalogAction = { kind: "rename", name: s.name ?? "", newName: s.newName };
+  return (
+    <Tabs defaultValue="edit">
+      <TabsList aria-label="Tag management">
+        <TabsTrigger value="edit">Edit</TabsTrigger>
+        <TabsTrigger value="organize">Organize</TabsTrigger>
+      </TabsList>
+      {s.error && <FieldError role="alert">{s.error}</FieldError>}
+      {s.status && (
+        <div className="flex items-center justify-between gap-2 text-control">
+          <span role="status" className="wrap-anywhere">
+            {s.status}
+          </span>
+          {s.undoTicket && (
+            <Button size="xs" variant="outline" disabled={busy} onClick={() => void apply("undo")}>
+              Undo
+            </Button>
+          )}
+        </div>
+      )}
+      <TabsContent value="organize">
+        <OrganizeTags
+          names={s.catalog.names}
+          busy={busy}
+          move={(names, parent) => apply({ kind: "move", names, parent })}
+        />
+      </TabsContent>
+      <TabsContent value="edit" className="grid gap-3">
+        <div className="grid min-w-0 gap-3">
+          <TagPicker
+            names={s.catalog.names}
+            value={s.name}
+            disabled={busy}
+            change={(name) => patch({ name, newName: name ?? "", removing: false, error: "" })}
+          />
+          {s.name &&
+            (s.removing ? (
+              <p className="text-body wrap-anywhere">
+                Remove <strong>{s.name}</strong> and its subtags from every note that uses them?
+              </p>
+            ) : (
+              <Field className="gap-1.5">
+                <FieldLabel htmlFor="tag-full-name">Full tag name</FieldLabel>
+                <Input
+                  id="tag-full-name"
+                  disabled={busy}
+                  value={s.newName}
+                  onChange={(e) => patch({ newName: e.target.value })}
+                  aria-describedby="tag-rename-help"
+                />
+                <FieldDescription id="tag-rename-help">
+                  Use :: to nest tags. Renaming includes all subtags.
+                </FieldDescription>
+              </Field>
+            ))}
+        </div>
+        <DialogFooter className="flex-row flex-wrap items-center">
+          {s.removing && s.name ? (
+            <>
+              <Button variant="outline" disabled={busy} onClick={() => patch({ removing: false })}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={() => void apply({ kind: "remove", name: s.name! })}
+              >
+                Remove tag
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                className="mr-auto"
+                variant="ghost"
+                disabled={busy || !s.catalog.names.length}
+                onClick={() => void apply({ kind: "clear" })}
+              >
+                Clear unused tags
+              </Button>
+              {s.name && (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => patch({ removing: true })}
+                  >
+                    Remove…
+                  </Button>
+                  <Button
+                    disabled={busy || s.name === s.newName || !validTagCatalogAction(rename)}
+                    onClick={() => void apply(rename)}
+                  >
+                    Rename
+                  </Button>
+                </>
+              )}
+            </>
+          )}
+        </DialogFooter>
+      </TabsContent>
+    </Tabs>
+  );
+}

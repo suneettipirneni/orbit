@@ -1,0 +1,89 @@
+@layer components {
+  .filter-column-labels small {
+    @apply text-caption text-muted-foreground;
+  }
+  .filter-body {
+    @apply min-w-0;
+  }
+  .filter-base {
+    @apply mb-3 flex flex-wrap gap-2 text-control text-muted-foreground;
+  }
+  .filter-base code {
+    @apply break-all rounded-sm bg-chrome px-1 text-ink;
+  }
+  .filter-group {
+    @apply min-w-0;
+  }
+  .filter-group-heading {
+    @apply mb-1 flex items-center justify-between text-control text-muted-foreground;
+  }
+  .filter-group [data-slot="select-trigger"],
+  .filter-rule > input {
+    @apply min-w-0;
+  }
+  .filter-group [data-slot="select-trigger"] {
+    @apply w-full min-w-0 max-w-full;
+  }
+  .filter-rule {
+    @apply grid items-center gap-1.5;
+    grid-template-columns: 40px minmax(74px, 1.25fr) minmax(70px, 1fr) minmax(75px, 1.3fr) 26px;
+  }
+  .filter-rule > span {
+    @apply text-caption text-muted-foreground;
+  }
+  .filter-group:has(.rating-filter-value) > .filter-rule {
+    grid-template-columns: 40px minmax(90px, 1fr) minmax(76px, 0.75fr) minmax(120px, 1.6fr) 28px;
+  }
+  .filter-group {
+    container-type: inline-size;
+  }
+  .rating-filter-value {
+    @apply grid min-w-0 gap-1.5;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  }
+  @container (max-width: 460px) {
+    .filter-group:has(.rating-filter-value) > .filter-column-labels {
+      display: none;
+    }
+    .filter-group:has(.rating-filter-value) > .filter-rule {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 28px;
+    }
+    .filter-group:has(.rating-filter-value) > .filter-rule > span {
+      @apply sr-only;
+    }
+    .filter-group > .filter-rule:has(.rating-filter-value) {
+      grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr) 28px;
+    }
+    .rating-filter-value {
+      grid-column: 1 / 3;
+      grid-row: 2;
+    }
+    .filter-rule:has(.rating-filter-value) > button:not([role="combobox"]) {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+  .filter-links {
+    @apply mt-1 flex flex-wrap gap-2;
+  }
+  .nested-group {
+    @apply my-0.5 rounded-control border border-line border-l-2 border-l-sky-200 bg-chrome/30 px-2.5 py-1.5;
+  }
+  @media (max-width: 550px) {
+    .filter-rule {
+      grid-template-columns: minmax(58px, 1fr) minmax(54px, 0.9fr) minmax(56px, 1fr) 22px;
+    }
+    .filter-rule > span {
+      @apply sr-only;
+    }
+    .nested-group {
+      @apply pl-1.5;
+    }
+  }
+}
+
+@layer components {
+  .applied-filters {
+    @apply flex max-h-20 flex-wrap items-center gap-1 overflow-y-auto border-b border-line bg-chrome/40 px-3 py-1;
+  }
+}

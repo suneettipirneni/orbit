@@ -1,0 +1,81 @@
+@import "tailwindcss" source(none);
+@import "@orbit/ui/theme.css";
+@import "./controls.css";
+@import "./components/settings/styles.css";
+@import "./components/review-summary/styles.css";
+@import "./components/study-review/styles.css";
+@import "./components/note-editor/styles.css";
+@import "./components/note-editor/media.css";
+@import "./components/template-editor/styles.css";
+@import "./components/field-manager/styles.css";
+@import "./components/type-library/styles.css";
+@import "@orbit/ui/detail-drawer.css";
+@import "./components/workspace/layout.css";
+@import "./components/workspace/sidebar.css";
+@import "./components/deck-library/styles.css";
+@import "./components/deck-library/limits/styles.css";
+@import "./components/custom-study/styles.css";
+@import "./components/card-browser/styles.css";
+@import "./components/card-browser/grid/styles.css";
+@import "./components/card-browser/filters/styles.css";
+@import "./components/saved-searches/styles.css";
+@import "./components/card-info/styles.css";
+@import "./components/card-browser/inspector.css";
+@import "./components/statistics/styles.css";
+@import "./components/filtered-deck/styles.css";
+@import "./components/workspace/responsive.css";
+@import "./components/card-browser/workspace.css";
+@import "./components/card-browser/scheduling/styles.css";
+@import "./components/card-browser/replace/styles.css";
+@import "./components/card-browser/type-change/styles.css";
+@import "./components/backups/styles.css";
+@import "./components/collection-tools/styles.css";
+@import "./components/sync/styles.css";
+@import "./components/export/styles.css";
+@import "./components/text-import/styles.css";
+@import "./components/media-library/styles.css";
+@import "./components/workspace/accents.css";
+@import "@orbit/ui/study-ratings.css";
+@import "./components/workspace/review-colors.css";
+@import "./components/deck-library/outlook.css";
+@import "./components/deck-library/metric-strip.css";
+
+@import "./components/workspace/workspace-path.css";
+@import "./components/workspace/window-frame.css";
+@import "./components/source-code/styles.css";
+@source "./";
+@source "../../../packages/ui/src";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+@theme {
+  --spacing: 4px;
+}
+
+@layer base {
+  :root {
+    @apply bg-chrome font-sans text-ink;
+    -webkit-font-smoothing: antialiased;
+    font-optical-sizing: auto;
+    color-scheme: light;
+  }
+  body {
+    @apply text-body;
+    position: relative;
+  }
+  h2 {
+    @apply text-section;
+  }
+  h3 {
+    @apply text-section;
+  }
+  small {
+    @apply text-control text-muted-foreground;
+  }
+}

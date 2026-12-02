@@ -1,0 +1,26 @@
+@layer components {
+  [data-rating="1"],
+  .r0 {
+    --rating-color: var(--plot-again);
+    --rating-ink: #93352f;
+  }
+  [data-rating="2"],
+  .r1 {
+    --rating-color: var(--plot-hard);
+    --rating-ink: #795215;
+  }
+  [data-rating="3"],
+  .r2 {
+    --rating-color: var(--plot-good);
+    --rating-ink: #09618a;
+  }
+  [data-rating="4"],
+  .r3 {
+    --rating-color: var(--plot-easy);
+    --rating-ink: #17654e;
+  }
+  .statistics :is(.r0, .r1, .r2, .r3),
+  .rating-distribution i {
+    background-color: var(--rating-color);
+  }
+}

@@ -1,0 +1,14 @@
+@layer components {
+  .brand-name {
+    @apply grid min-w-0;
+  }
+  .brand-name strong {
+    @apply flex items-center gap-1 text-body font-semibold;
+  }
+  .brand-name small {
+    @apply truncate text-caption text-muted-foreground;
+  }
+  .logo {
+    @apply grid size-7 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground;
+  }
+}

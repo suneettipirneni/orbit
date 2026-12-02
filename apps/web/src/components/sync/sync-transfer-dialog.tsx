@@ -1,0 +1,108 @@
+import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
+import { useRef, useState } from "react";
+import type { Commands } from "@orbit/contracts";
+import { Button } from "@orbit/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@orbit/ui/components/ui/dialog";
+import { Progress } from "@orbit/ui/components/ui/progress";
+import { Spinner } from "@orbit/ui/components/ui/spinner";
+import { request } from "../../lib/api";
+import { SyncChangeCounts } from "./sync-change-counts";
+import { fileSize } from "../backups/format";
+
+type Prompt = NonNullable<Commands["workspacePrompt"]["output"]>;
+
+export function SyncTransferDialog({
+  ticket,
+  title,
+  message,
+  action,
+  transfer,
+}: Pick<Prompt, "ticket" | "title" | "message" | "action"> & {
+  transfer: NonNullable<Prompt["transfer"]>;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const bytesComplete = transfer.total > 0 && transfer.transferred >= transfer.total;
+  const stopping = submitted || transfer.stopping;
+  async function stop() {
+    if (stopping) return;
+    setSubmitted(true);
+    setError("");
+    try {
+      await request("answerWorkspacePrompt", { ticket, accepted: true });
+    } catch (cause) {
+      setSubmitted(false);
+      setError((cause as Error).message);
+    }
+  }
+  return (
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open) => {
+        if (!open && transfer.phase !== "media") void stop();
+      }}
+    >
+      <DialogContent
+        initialFocus={heading}
+        showCloseButton={false}
+        className="flex flex-col overflow-hidden p-0"
+      >
+        <div className="min-h-0 space-y-3 overflow-y-auto p-4">
+          <DialogHeader>
+            <DialogTitle ref={heading} tabIndex={-1} className="">
+              {title}
+            </DialogTitle>
+            <DialogDescription className="wrap-anywhere">{message}</DialogDescription>
+          </DialogHeader>
+          {transfer.phase === "media" && transfer.counts && (
+            <SyncChangeCounts counts={transfer.counts} />
+          )}
+          <div className="flex items-start gap-2 text-control" role="status">
+            {(!transfer.total || bytesComplete || stopping) && (
+              <Spinner aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            )}
+            <span className="whitespace-pre-line">
+              {stopping ? "Stopping sync…" : transfer.status}
+            </span>
+          </div>
+          {transfer.phase !== "media" && transfer.counts && (
+            <SyncChangeCounts counts={transfer.counts} />
+          )}
+          {transfer.total > 0 && (
+            <div className="space-y-1.5">
+              <Progress
+                aria-label={title}
+                value={Math.min(100, (100 * transfer.transferred) / transfer.total)}
+              />
+              <p className="text-control text-muted-foreground tabular-nums">
+                {bytesComplete
+                  ? fileSize(transfer.transferred) +
+                    (transfer.phase === "upload" ? " uploaded" : " downloaded")
+                  : fileSize(transfer.transferred) + " of " + fileSize(transfer.total)}
+              </p>
+            </div>
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        </div>
+        <DialogFooter className="m-0 shrink-0 flex-row justify-end py-2.5">
+          <Button variant="secondary" disabled={stopping} onClick={stop}>
+            {action ?? "Stop sync"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

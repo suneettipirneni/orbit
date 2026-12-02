@@ -1,0 +1,186 @@
+import {
+  BookOpen,
+  Bookmark,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  CircleDot,
+  Flag,
+  Layers2,
+  Tags,
+} from "lucide-react";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuAction,
+} from "@orbit/ui/components/ui/sidebar";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { CardFlag } from "../card-flag";
+import type { SourceRow, SourceNode } from "./source-nodes";
+import { SourceContextMenu } from "./source-context-menu";
+import { useSourceDrag, type MoveSource } from "./use-source-drag";
+import { Toggle } from "@orbit/ui/components/ui/toggle";
+const icons = {
+  saved: Bookmark,
+  today: CalendarDays,
+  states: CircleDot,
+  flags: Flag,
+  decks: Layers2,
+  types: BookOpen,
+  tags: Tags,
+};
+export function SourceTree({
+  rows,
+  toggle,
+  choose,
+  selected,
+  filtering,
+  manage,
+  move,
+}: {
+  rows: SourceRow[];
+  toggle: (key: string) => void;
+  choose: (node: SourceNode, event: MouseEvent) => void;
+  selected?: string;
+  filtering: boolean;
+  manage?: (node: SourceNode, trigger: HTMLElement) => void;
+  move?: MoveSource;
+}) {
+  const [selecting, setSelecting] = useState(false);
+  const [branches, setBranches] = useState<SourceNode[]>([]);
+  const drag = useSourceDrag(
+    move
+      ? (sources, target) => {
+          move(sources, target);
+          setBranches([]);
+        }
+      : undefined,
+    selecting ? branches : [],
+  );
+  const [focused, setFocused] = useState("");
+  const stop = rows.some((r) => r.node.key === focused && (r.node.term || r.node.children?.length))
+    ? focused
+    : rows.find((row) => row.node.term || row.node.children?.length)?.node.key;
+  function keyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const { node, expanded, parent } = rows[index];
+    let next = index;
+    if (e.key === "ArrowDown") next++;
+    else if (e.key === "ArrowUp") next--;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = rows.length - 1;
+    else if (e.key === "ArrowRight" && node.children?.length) {
+      if (expanded) next++;
+      else toggle(node.key);
+    } else if (e.key === "ArrowLeft") {
+      if (expanded && !filtering) toggle(node.key);
+      else if (parent) next = rows.findIndex((r) => r.node.key === parent);
+    } else return;
+    e.preventDefault();
+    const delta = e.key === "End" || e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
+    while (rows[next] && !rows[next].node.term && !rows[next].node.children?.length) next += delta;
+    e.currentTarget
+      .closest('[role="tree"]')
+      ?.querySelectorAll<HTMLButtonElement>('[role="treeitem"]')
+      [next]?.focus();
+  }
+  return (
+    <>
+      {move && (
+        <Toggle
+          size="sm"
+          pressed={selecting}
+          onPressedChange={(value) => {
+            setSelecting(value);
+            setBranches([]);
+          }}
+          aria-label="Select branches to move"
+        >
+          {selecting ? `${branches.length} selected · Done` : "Select branches"}
+        </Toggle>
+      )}
+      {selecting && (
+        <p className="px-2 text-caption text-muted-foreground">
+          Select decks or tags, then drag one selected branch to a parent.
+        </p>
+      )}
+      <SidebarMenu
+        role="tree"
+        aria-label="Browser sources"
+        aria-multiselectable={selecting || undefined}
+      >
+        {rows.map(({ node, depth, expanded, category }, i) => {
+          const branch = !!node.children?.length;
+          const Arrow = expanded ? ChevronDown : ChevronRight;
+          const Icon = icons[category];
+          return (
+            <SidebarMenuItem role="none" key={node.key}>
+              <SourceContextMenu node={node} manage={manage}>
+                <SidebarMenuButton
+                  {...drag.props(node)}
+                  role="treeitem"
+                  size="sm"
+                  aria-label={node.label}
+                  aria-level={depth + 1}
+                  aria-expanded={branch ? expanded : undefined}
+                  aria-selected={
+                    selecting
+                      ? branches.some((item) => item.key === node.key)
+                      : node.key === selected
+                  }
+                  isActive={
+                    (selecting
+                      ? branches.some((item) => item.key === node.key)
+                      : node.key === selected) || node.key === drag.over
+                  }
+                  tabIndex={node.key === stop ? 0 : -1}
+                  onFocus={() => setFocused(node.key)}
+                  onKeyDown={(e) => keyDown(e, i)}
+                  className={node.term && branch ? "pe-7" : undefined}
+                  disabled={!node.term && !branch}
+                  style={{ paddingInlineStart: depth === 0 ? 8 : 32 + Math.min(depth - 1, 4) * 12 }}
+                  title={node.label}
+                  onClick={(e) => {
+                    if (selecting && (node.deckId !== undefined || node.term?.kind === "tag")) {
+                      setBranches((current) =>
+                        current.some((item) => item.key === node.key)
+                          ? current.filter((item) => item.key !== node.key)
+                          : [
+                              ...current.filter(
+                                (item) =>
+                                  (item.deckId !== undefined) === (node.deckId !== undefined),
+                              ),
+                              node,
+                            ],
+                      );
+                      return;
+                    }
+                    if (node.term) choose(node, e);
+                    else if (!filtering) toggle(node.key);
+                  }}
+                >
+                  {depth === 0 ? (
+                    <Icon />
+                  ) : node.flag !== undefined ? (
+                    <CardFlag index={node.flag} />
+                  ) : null}
+                  <span className="truncate">{node.label}</span>
+                  {!node.term && branch && <Arrow className="ml-auto text-muted-foreground" />}
+                </SidebarMenuButton>
+              </SourceContextMenu>
+              {node.term && branch && !filtering && (
+                <SidebarMenuAction
+                  tabIndex={-1}
+                  aria-label={(expanded ? "Collapse " : "Expand ") + node.label}
+                  onClick={() => toggle(node.key)}
+                >
+                  <Arrow />
+                </SidebarMenuAction>
+              )}
+            </SidebarMenuItem>
+          );
+        })}
+      </SidebarMenu>
+    </>
+  );
+}

@@ -1,0 +1,29 @@
+@layer components {
+  .export-body {
+    @apply grid min-h-0 min-w-0 gap-3 overflow-y-auto overscroll-contain px-0.5 pb-1;
+  }
+  .export-body [data-slot="select-value"] {
+    @apply truncate;
+  }
+  .export-options {
+    @apply gap-1;
+  }
+  .export-options > div {
+    @apply grid divide-y rounded-lg border border-border px-2.5;
+  }
+  .export-options label {
+    @apply flex min-h-8 items-center justify-between gap-2 py-1 text-control;
+  }
+  .export-summary {
+    @apply text-control text-muted-foreground;
+  }
+  .export-result {
+    @apply flex items-start gap-2 py-2 text-body;
+  }
+  .export-result svg {
+    @apply size-4 text-primary;
+  }
+  .export-result small {
+    @apply mt-1 block text-muted-foreground;
+  }
+}

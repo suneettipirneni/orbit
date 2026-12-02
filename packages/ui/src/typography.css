@@ -1,0 +1,52 @@
+@theme {
+  --font-sans: "Inter Variable", Inter, -apple-system, sans-serif;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 550;
+
+  --spacing-table-row: 2.25rem;
+
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-control: 13px;
+  --text-control--line-height: 20px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
+  --text-section: 14px;
+  --text-section--line-height: var(--text-body--line-height);
+  --text-section--font-weight: var(--font-weight-semibold);
+  --text-reading: 15px;
+  --text-reading--line-height: 21px;
+  --text-object: 15px;
+  --text-object--line-height: 22px;
+  --text-object--letter-spacing: -0.015em;
+  --text-object--font-weight: var(--font-weight-semibold);
+  --text-page: 18px;
+  --text-page--line-height: 24px;
+  --text-page--letter-spacing: -0.018em;
+  --text-page--font-weight: var(--font-weight-semibold);
+  --text-stat: 16px;
+  --text-stat--line-height: 22px;
+  --text-stat--font-weight: var(--font-weight-medium);
+  --text-stat--letter-spacing: var(--text-object--letter-spacing);
+  --text-metric: 22px;
+  --text-metric--line-height: 28px;
+  --text-metric--letter-spacing: var(--text-stat--letter-spacing);
+  --text-metric--font-weight: var(--text-stat--font-weight);
+
+  /* Registry components share the same scale as Orbit's workspace. */
+  --text-xs: var(--text-caption);
+  --text-xs--line-height: var(--text-caption--line-height);
+  --text-sm: var(--text-control);
+  --text-sm--line-height: var(--text-control--line-height);
+  --text-base: var(--text-body);
+  --text-base--line-height: var(--text-body--line-height);
+  --text-lg: var(--text-object);
+  --text-lg--letter-spacing: var(--text-object--letter-spacing);
+  --text-lg--line-height: var(--text-object--line-height);
+  --text-xl: var(--text-page);
+  --text-xl--line-height: var(--text-page--line-height);
+  --text-2xl: var(--text-metric);
+  --text-2xl--line-height: var(--text-metric--line-height);
+}

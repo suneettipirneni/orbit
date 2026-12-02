@@ -1,0 +1,31 @@
+.deck-options-page {
+  --border-focus: #0077b9;
+  --orbit-edge: color-mix(in srgb, currentColor 15%, transparent);
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.deck-options-page .container:has(> .position-relative > h1) {
+  border: 1px solid var(--orbit-edge);
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 12px 16px;
+}
+.deck-options-page .position-relative > h1 {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--orbit-edge);
+  font-size: 1.125rem;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+.deck-options-page .row > h2 {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.button-bar button.label-button.primary {
+  --button-primary-bg: #0077b9;
+  background: #0077b9;
+  color: white;
+  border-color: #006599;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%);
+}

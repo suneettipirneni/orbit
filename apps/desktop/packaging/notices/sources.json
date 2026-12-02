@@ -1,0 +1,18 @@
+[
+  {
+    "file": "fluent.txt",
+    "url": "https://raw.githubusercontent.com/projectfluent/fluent.js/88582193c29a689241a4f7b2ca7086c802840264/LICENSE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "file": "embla.txt",
+    "url": "https://raw.githubusercontent.com/davidjerleke/embla-carousel/0fe65834136f1aa35e4c1a4a477e5ccb4bb5ee54/LICENSE",
+    "sha256": "992490064b90ec94c302fe5f29dcc14cb44145857064e46f9ffe6c8f511c1093"
+  },
+  {
+    "file": "remove-scroll-bar.txt",
+    "url": "https://raw.githubusercontent.com/theKashey/react-remove-scroll-bar/7301c160fda44cb8cf2b9fdfde61efad35736196/LICENSE",
+    "sha256": "a79aae0c0f21990d9d963bb3c5a79cdcea9a46f8523ba55c58d7fe776b6ebc84",
+    "note": "All four source files at upstream revision 8ca9ba5ea52de03308fe8ced94f7b159a44d28ff compile byte-for-byte to all 12 JavaScript files published in 2.3.8, and its LICENSE matches this notice. See licenses/provenance/react-remove-scroll-bar-2.3.8.json. This proves source-content correspondence, not a unique publication commit; npm gitHead remains unavailable."
+  }
+]

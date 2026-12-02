@@ -1,0 +1,324 @@
+@layer components {
+  .browser-workspace {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+  .browser-controls {
+    @apply shrink-0;
+    container: browser / inline-size;
+  }
+  .browser-workspace .browser-heading {
+    @apply flex min-w-0 flex-1 items-center gap-1.5;
+  }
+  .browser-heading .browser-scopes {
+    @apply shrink-0;
+  }
+  .browser-search-tools {
+    @apply flex min-w-0 flex-1 items-center gap-1;
+  }
+  .browser-search-tools .card-search {
+    @apply m-0 min-w-0 flex-1;
+  }
+  .card-search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .browser-query-bar {
+    @apply flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-surface px-5 py-2.5;
+  }
+  .browser-query-bar .browser-heading {
+    @apply min-w-48 max-w-xl;
+  }
+  .browser-query-bar .browser-switcher {
+    @apply ml-auto;
+  }
+  .browser-command-bar {
+    @apply flex flex-wrap items-center gap-3 border-b border-line bg-surface px-5 py-2;
+  }
+  .browser-view-bar {
+    @apply flex min-w-0 shrink-0;
+  }
+  .browser-view-bar .scope-views {
+    @apply flex min-h-8 flex-nowrap items-stretch;
+  }
+  .browser-switcher {
+    @apply flex min-h-8 min-w-0 items-center justify-end gap-1;
+  }
+  .quick-filters {
+    @apply flex items-center gap-px border-r border-line pr-1;
+  }
+  .browser-query-actions {
+    @apply flex items-center gap-0.5;
+  }
+  .compact-browser-view {
+    @apply hidden;
+  }
+  .workspace .content.browser-content {
+    @apply flex min-h-0 min-w-0 flex-col p-0;
+  }
+  .browser-content > :is(.empty, [role="alert"]) {
+    @apply p-4;
+  }
+  .browser-table tbody tr[data-state="selected"] > :not([data-range="true"]) {
+    @apply bg-selected;
+  }
+  .browser-content
+    .browser-table
+    tr[data-inspected]:not([data-state="selected"])
+    > :not([data-range="true"]) {
+    @apply bg-selected;
+  }
+  .browser-content
+    .browser-table
+    tr[data-inspected]
+    th[scope="row"]:not([data-range="true"]):not(:has(button:focus-visible)) {
+    box-shadow: inset 2px 0 var(--color-selection-edge);
+  }
+  .browser-row-title {
+    @apply block min-w-0 truncate text-control;
+  }
+  .browser-content .browser-paging {
+    @apply mt-auto px-3;
+  }
+  .browser-content > .batch-toolbar {
+    @apply mx-auto my-1.5 w-fit max-w-[calc(100%-12px)] shrink-0 justify-center rounded-xl border border-border bg-popover px-2 py-1.5 shadow-sm;
+  }
+  .grid-tags {
+    @apply flex items-center gap-1 overflow-hidden;
+  }
+  .note-fields dd {
+    @apply mt-1 text-reading whitespace-pre-wrap wrap-anywhere;
+  }
+  .note-fields dt {
+    @apply text-control font-medium text-muted-foreground;
+  }
+  .browser-workspace > .workspace-body {
+    @apply flex min-h-0 flex-1;
+  }
+  .workspace .content.browser-content {
+    @apply flex-1 overflow-y-auto;
+  }
+  .browser-content > .table-scroll {
+    @apply min-h-20 max-h-none flex-1;
+  }
+  .browser-content .browser-paging {
+    @apply shrink-0;
+  }
+  @container (max-width: 1150px) {
+    .workspace-commands .saved-searches-trigger span,
+    .browser-heading .browser-query-actions span {
+      @apply hidden;
+    }
+    .browser-heading .browser-query-actions button {
+      @apply size-6 p-0;
+    }
+  }
+  @container (min-width: 741px) and (max-width: 1100px) {
+    .browser-controls .workspace-path {
+      @apply gap-x-1.5;
+    }
+  }
+  @container (max-width: 900px) {
+    .browser-query-bar .browser-heading {
+      @apply min-w-40;
+    }
+  }
+  @container (max-width: 960px) {
+    .expanded-browser-views {
+      @apply hidden;
+    }
+    .compact-browser-view {
+      @apply block;
+    }
+  }
+  @container (max-width: 645px) {
+    .browser-search-tools .card-search {
+      @apply max-w-none;
+    }
+    .browser-query-bar {
+      @apply gap-2 px-3 py-2;
+    }
+    .browser-command-bar {
+      @apply flex-wrap items-center px-3 py-1;
+    }
+    .browser-command-bar .browser-switcher {
+      @apply ml-auto;
+    }
+    .browser-row-title {
+      @apply line-clamp-2 whitespace-normal text-left;
+    }
+  }
+  @container (max-width: 747px) {
+    .browser-switcher .quick-filters {
+      @apply hidden;
+    }
+  }
+  @container (max-width: 540px) {
+    .browser-heading .browser-scopes svg {
+      @apply hidden;
+    }
+  }
+  @container (max-width: 335px) {
+    .browser-command-bar .browser-switcher {
+      @apply gap-0.5;
+    }
+  }
+}
+
+@layer components {
+  .browser-table tbody button:has([data-browser-font-size]) {
+    @apply h-auto min-h-6;
+  }
+  .browser-table td[data-column="noteFld"][dir="rtl"],
+  .browser-table button[dir="rtl"] .browser-row-title {
+    text-align: start;
+  }
+}
+
+@layer components {
+  .browser-query-bar {
+    @apply gap-2 px-3 py-2;
+  }
+  .browser-query-bar .browser-heading {
+    @apply min-w-48 max-w-none;
+  }
+  .browser-query-bar .browser-switcher {
+    @apply shrink-0;
+  }
+  .browser-query-bar .expanded-browser-views {
+    @apply hidden;
+  }
+  .browser-query-bar .compact-browser-view {
+    @apply block;
+  }
+  @container (max-width: 645px) {
+    .browser-query-bar {
+      @apply px-3;
+    }
+    .browser-query-bar .browser-heading {
+      @apply basis-full;
+    }
+    .browser-query-bar .browser-switcher {
+      @apply ml-0 w-full justify-start;
+    }
+    .browser-query-bar .quick-filters {
+      @apply flex;
+    }
+  }
+}
+
+@layer components {
+  .browser-result-heading {
+    @apply flex min-h-10 shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-2;
+  }
+  .browser-query-bar {
+    @apply gap-3 border-b-0 px-3 py-2;
+  }
+  .browser-content > .table-scroll {
+    @apply mx-3 mb-3 max-w-[calc(100%-1.5rem)] rounded-lg border border-line;
+  }
+  .browser-content .browser-paging {
+    @apply px-5 py-3;
+  }
+  .browser-table tbody :is(td, th) {
+    @apply h-table-row;
+  }
+  .browser-table .browser-row-title {
+    @apply text-sm;
+  }
+  .browser-table thead th {
+    @apply h-10 border-r-0 bg-chrome text-caption text-muted-foreground;
+  }
+  .browser-table tbody tr:last-child > :is(th, td) {
+    @apply border-b-0;
+  }
+  @container (max-width: 645px) {
+    .browser-result-heading {
+      @apply px-3;
+    }
+    .browser-result-heading > span {
+      @apply hidden;
+    }
+    .browser-query-bar {
+      @apply px-3;
+    }
+    .browser-content > .table-scroll {
+      @apply mx-3 max-w-[calc(100%-1.5rem)];
+    }
+  }
+}
+
+@layer components {
+  .browser-editor-workspace {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  }
+  .browser-editor-workspace[data-editor-layout] {
+    @apply grid grid-rows-[minmax(180px,1fr)_minmax(320px,1fr)];
+  }
+  .browser-inline-editor {
+    @apply flex min-h-0 min-w-0 flex-col overflow-hidden border-t border-line bg-background;
+  }
+  .browser-inline-editor .note-heading {
+    @apply px-4 py-2;
+  }
+  .browser-inline-editor .draft-columns[data-preview="true"] {
+    @apply grid-cols-1;
+  }
+  .browser-inline-editor .draft-preview {
+    @apply max-h-64 overflow-y-auto border-t border-line;
+  }
+  .browser-inline-editor .editor-workspace {
+    @apply overflow-y-auto;
+  }
+  .browser-inline-editor .note-footer {
+    @apply p-3;
+  }
+  @media (min-width: 1400px) {
+    .browser-editor-workspace[data-editor-layout="auto"],
+    .browser-editor-workspace[data-editor-layout="right"] {
+      @apply grid-cols-[minmax(380px,1fr)_minmax(440px,42%)] grid-rows-[minmax(0,1fr)];
+    }
+    .browser-inline-editor {
+      @apply border-l;
+    }
+    .browser-editor-workspace[data-editor-layout="bottom"] .browser-inline-editor {
+      @apply border-l-0;
+    }
+  }
+  @media (min-width: 1050px) {
+    .browser-editor-workspace[data-editor-layout="right"] {
+      @apply grid-cols-[minmax(280px,1fr)_minmax(400px,44%)] grid-rows-[minmax(0,1fr)];
+    }
+  }
+}
+
+@layer components {
+  .browser-inline-editor .editor-workspace {
+    @apply flex-col;
+  }
+  .browser-inline-editor .editor-properties {
+    @apply w-full flex-none overflow-visible border-r-0;
+  }
+  .browser-inline-editor .editor-properties-title {
+    @apply hidden;
+  }
+  .browser-inline-editor .note-form .editor-properties .editor-context {
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 px-4 py-2;
+  }
+  .browser-inline-editor .editor-properties .editor-context > [data-slot="field"] {
+    @apply gap-0;
+  }
+  .browser-inline-editor .editor-properties .editor-property-tags {
+    @apply mx-0 px-4 py-2;
+  }
+  .browser-inline-editor .draft-authoring .note-form-body {
+    @apply px-4 py-3;
+  }
+  .browser-inline-editor .authoring-heading {
+    @apply min-h-9 px-4;
+  }
+  .browser-inline-editor .draft-columns[data-preview="true"] {
+    @apply grid-rows-[minmax(120px,1fr)_minmax(100px,1fr)];
+  }
+  .browser-inline-editor .draft-columns[data-preview="true"] .draft-authoring {
+    @apply flex;
+  }
+}

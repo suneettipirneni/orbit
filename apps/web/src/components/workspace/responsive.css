@@ -1,0 +1,32 @@
+@layer components {
+  @media (max-width: 920px) {
+    .content {
+      @apply p-[15px];
+      --content-gutter: 15px;
+    }
+  }
+  @media (max-width: 620px) {
+    .content {
+      @apply p-3;
+      --content-gutter: 12px;
+    }
+    .metrics {
+      @apply grid-cols-2 gap-y-2;
+    }
+    .metrics > div {
+      @apply px-2.5 py-0;
+    }
+    .metrics > div:nth-child(3) {
+      @apply border-l-0 pl-0;
+    }
+    .metrics > div:nth-child(n + 3) {
+      @apply border-t-0;
+    }
+    .page-heading {
+      @apply flex-wrap items-start;
+    }
+    .search {
+      @apply w-[115px];
+    }
+  }
+}

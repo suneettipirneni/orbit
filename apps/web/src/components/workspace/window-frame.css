@@ -1,0 +1,55 @@
+@layer components {
+  html[data-window-controls] {
+    --window-controls-width: env(titlebar-area-x, 78px);
+    --window-heading-height: env(titlebar-area-height, 42px);
+    .canvas {
+      margin-top: 0;
+      border-top: 0;
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+    }
+    .workspace-identity {
+      padding-block-start: var(--window-heading-height);
+      app-region: drag;
+    }
+    .workspace-identity button {
+      app-region: no-drag;
+    }
+    [data-collapsible="icon"] .workspace-identity {
+      padding-inline-start: 0;
+      padding-top: var(--window-heading-height);
+    }
+    .workspace-path,
+    .preview-heading,
+    .review-info-heading,
+    .study-complete > header {
+      app-region: drag;
+      user-select: none;
+      min-height: var(--window-heading-height);
+    }
+    .workspace-path :is(button, a, input, form, [data-slot="toggle-group"]),
+    .preview-heading button,
+    .review-info-heading button {
+      app-region: no-drag;
+    }
+    body:has([data-slot="dialog-content"][data-open], [aria-modal="true"], [role="menu"])
+      .workspace-path {
+      app-region: no-drag;
+    }
+    .study-complete > header,
+    .review-info-heading {
+      padding-inline-start: calc(var(--window-controls-width) + 8px);
+    }
+    .rail .workspace-path {
+      --workspace-path-inset: max(
+        8px,
+        calc(var(--window-controls-width) - var(--sidebar-width-icon) + 8px)
+      );
+    }
+    @media (max-width: 767px) {
+      .workspace .workspace-path {
+        --workspace-path-inset: calc(var(--window-controls-width) + 4px);
+      }
+    }
+  }
+}

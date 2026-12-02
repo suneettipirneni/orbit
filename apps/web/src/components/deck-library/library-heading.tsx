@@ -1,0 +1,51 @@
+import { WorkspacePath } from "../workspace/workspace-path";
+import { Button } from "@orbit/ui/button";
+
+import { FolderPlus, Plus, SlidersHorizontal } from "lucide-react";
+
+export function LibraryHeading({
+  timestamp,
+  manageFields,
+  newDeck,
+  addNote,
+}: {
+  timestamp: number;
+  manageFields: () => void;
+  newDeck: () => void;
+  addNote: () => void;
+}) {
+  return (
+    <WorkspacePath
+      title="Deck library"
+      detail={
+        <time className="library-date">
+          {new Intl.DateTimeFormat(undefined, {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          }).format(timestamp)}
+        </time>
+      }
+    >
+      <div className="actions library-actions">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Manage fields…"
+          title="Manage fields…"
+          onClick={manageFields}
+        >
+          <SlidersHorizontal />
+        </Button>
+        <Button variant="outline" onClick={newDeck} title="New deck">
+          <FolderPlus data-icon="inline-start" />
+          <span className="max-[440px]:sr-only">New deck</span>
+        </Button>
+        <Button variant="default" onClick={addNote} title="Add note">
+          <Plus data-icon="inline-start" />
+          <span>Add note</span>
+        </Button>
+      </div>
+    </WorkspacePath>
+  );
+}

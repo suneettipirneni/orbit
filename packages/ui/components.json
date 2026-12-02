@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-nova",
+  "rsc": false,
+  "tsx": true,
+  "iconLibrary": "lucide",
+  "tailwind": {
+    "config": "",
+    "css": "src/theme.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "@orbit/ui/components",
+    "ui": "@orbit/ui/components/ui",
+    "lib": "@orbit/ui/lib",
+    "utils": "@orbit/ui/lib/utils",
+    "hooks": "@orbit/ui/hooks"
+  }
+}

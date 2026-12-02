@@ -1,0 +1,241 @@
+@layer components {
+  .layout-dialog {
+    @apply w-[min(1280px,calc(100%-24px))] max-w-none overflow-hidden p-0;
+    max-height: calc(100dvh - 16px);
+  }
+  .template-layout {
+    @apply flex min-h-0 flex-col gap-0;
+    height: min(860px, calc(100dvh - 24px));
+  }
+  .layout-heading,
+  .layout-tools,
+  .source-panel header,
+  .layout-preview header {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+  .layout-heading {
+    @apply min-h-20 border-b border-line px-5 py-3;
+  }
+  .layout-heading > div:first-child {
+    @apply flex flex-col items-start gap-1;
+  }
+  .template-layout > [data-slot="dialog-footer"] .actions {
+    @apply ml-auto;
+  }
+  .layout-tools {
+    @apply border-0 bg-background p-0 min-[800px]:ml-6;
+  }
+  .template-layout > [role="alert"] {
+    @apply max-h-20 overflow-auto p-1;
+  }
+
+  .template-workspace {
+    @apply flex min-h-0 min-w-0 flex-1;
+  }
+  .template-navigation {
+    @apply w-40 shrink-0 overflow-y-auto border-r border-line px-2 py-4;
+  }
+  @media (max-width: 980px) {
+    .template-navigation {
+      @apply w-32;
+    }
+  }
+  @media (max-width: 720px) {
+    .template-workspace {
+      @apply flex-col;
+    }
+    .template-navigation {
+      @apply max-h-28 w-full shrink-0 border-r-0 border-b px-3 py-2;
+    }
+    .template-navigation > div:first-child {
+      @apply hidden;
+    }
+    .template-navigation [data-slot="toggle-group"] {
+      @apply flex-row overflow-x-auto;
+    }
+  }
+  .layout-panels {
+    @apply grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-0;
+  }
+  .source-panel,
+  .layout-preview {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  }
+  .source-panel header,
+  .layout-preview header {
+    @apply min-h-14 shrink-0 border-b border-line px-3 py-2;
+  }
+  .layout-preview {
+    @apply border-l border-line;
+  }
+  .source-panel header h3 {
+    @apply font-medium;
+  }
+  .layout-preview-body {
+    @apply flex min-h-0 flex-1 justify-center overflow-hidden bg-chrome/40 p-5;
+  }
+  .layout-viewport {
+    @apply flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden;
+  }
+  .layout-card {
+    transform-origin: top center;
+    @apply min-h-0 shrink-0 overflow-hidden rounded-lg border border-line bg-surface;
+  }
+  @media (max-width: 720px) {
+    .layout-preview {
+      @apply border-t border-l-0;
+    }
+    .layout-panels {
+      @apply grid-cols-1 grid-rows-[minmax(150px,1fr)_minmax(170px,1fr)] overflow-auto;
+    }
+    .layout-preview-body {
+      @apply p-1.5;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .source-input pre {
+    visibility: hidden;
+  }
+  .source-input textarea {
+    color: CanvasText;
+  }
+}
+
+@layer components {
+  .template-choice {
+    @apply flex min-w-0 max-w-full flex-wrap items-center gap-2;
+  }
+  .template-choice [data-slot="select-trigger"] {
+    @apply w-auto max-w-full;
+  }
+  .type-order-dialog {
+    @apply w-[min(440px,calc(100%-16px))] max-w-none overflow-hidden p-0;
+    max-height: calc(100dvh - 16px);
+  }
+  .type-order-dialog[data-open],
+  .type-order-dialog form {
+    @apply flex min-h-0 flex-col;
+  }
+  .type-order-dialog [data-slot="dialog-header"] {
+    @apply justify-between px-3.5 py-2.5;
+  }
+  @media (max-width: 360px) {
+    .order-actions > button svg {
+      display: none;
+    }
+  }
+  .order-moves {
+    @apply ml-auto flex shrink-0 gap-1;
+  }
+  .order-actions {
+    @apply flex flex-wrap items-center gap-1.5;
+  }
+  @media (max-width: 600px) {
+    .manage-types-label {
+      @apply hidden;
+    }
+  }
+  .order-body {
+    @apply grid min-h-0 gap-2.5 overflow-y-auto p-3.5;
+  }
+  .order-list {
+    @apply max-h-56 overflow-y-auto;
+  }
+  .order-columns,
+  .order-row {
+    @apply grid w-full grid-cols-[46px_minmax(0,1fr)_44px] items-center gap-1.5 px-2 text-left;
+  }
+  .order-columns {
+    @apply sticky top-0 h-6 bg-chrome text-caption text-muted-foreground;
+  }
+  .order-list button {
+    @apply min-w-0;
+  }
+  .order-list strong {
+    @apply truncate font-medium;
+  }
+  .order-list small {
+    @apply text-caption text-muted-foreground tabular-nums;
+  }
+  .order-row > :last-child,
+  .order-columns > :last-child {
+    @apply text-right;
+  }
+  .impact-summary {
+    @apply max-h-[25dvh] overflow-auto break-words;
+  }
+  .layout-impact .actions {
+    @apply mt-1 justify-end;
+  }
+}
+
+@layer components {
+  .layout-heading {
+    @apply min-h-20 px-6 py-4;
+  }
+  .template-navigation {
+    @apply w-48 bg-chrome/30 px-3 py-5;
+  }
+  .template-source-navigation {
+    @apply mt-6 border-t border-line px-1 pt-5;
+  }
+  .template-file-list {
+    @apply mt-3 flex h-auto w-full flex-col items-stretch gap-1 border-0 bg-transparent;
+  }
+  .template-file-list [data-slot="tabs-trigger"] {
+    @apply min-h-9 w-full flex-none justify-start rounded-md px-2 text-control text-muted-foreground after:hidden;
+  }
+  .template-file-list [data-slot="tabs-trigger"][data-active] {
+    @apply bg-selected text-primary;
+  }
+  .source-panel header,
+  .layout-preview header {
+    @apply min-h-14 px-5;
+  }
+  .layout-panels {
+    @apply grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)];
+  }
+  .layout-preview-body {
+    @apply bg-chrome/60 p-6;
+  }
+  .layout-card {
+    @apply rounded-xl shadow-sm;
+  }
+  @media (max-width: 980px) and (min-width: 721px) {
+    .template-navigation {
+      @apply w-40 px-2;
+    }
+    .source-panel header,
+    .layout-preview header {
+      @apply px-3;
+    }
+  }
+  @media (max-width: 720px) {
+    .template-navigation {
+      @apply max-h-none w-full px-3 py-2;
+    }
+    .template-source-navigation {
+      @apply mt-2 border-t pt-2;
+    }
+    .template-source-navigation > span {
+      @apply hidden;
+    }
+    .template-file-list {
+      @apply m-0 flex-row;
+    }
+    .template-file-list [data-slot="tabs-trigger"] {
+      @apply w-auto flex-1 px-1 text-caption;
+    }
+    .template-file-list svg {
+      @apply hidden;
+    }
+    .layout-panels {
+      @apply grid-cols-1;
+    }
+    .layout-preview-body {
+      @apply p-3;
+    }
+  }
+}

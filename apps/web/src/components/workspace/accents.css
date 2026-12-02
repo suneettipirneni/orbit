@@ -1,0 +1,86 @@
+@layer components {
+  [data-tone="iris"] {
+    --tone-bg: #f0eaff;
+    --tone-fg: #633aa3;
+  }
+  [data-tone="lagoon"] {
+    --tone-bg: #ddf4fc;
+    --tone-fg: #086788;
+  }
+  [data-tone="rose"] {
+    --tone-bg: #ffe9ef;
+    --tone-fg: #9a3657;
+  }
+  [data-tone="indigo"] {
+    --tone-bg: #e8edff;
+    --tone-fg: #424fa4;
+  }
+  [data-tone="amber"] {
+    --tone-bg: #fff0d1;
+    --tone-fg: #87500a;
+  }
+  [data-tone="teal"] {
+    --tone-bg: #dbf5eb;
+    --tone-fg: #176951;
+  }
+  [data-tone="berry"] {
+    --tone-bg: #f9e6f6;
+    --tone-fg: #893e81;
+  }
+
+  .deck-mark {
+    @apply inline-grid size-[18px] shrink-0 place-items-center rounded-[5px];
+    color: var(--tone-fg);
+  }
+  .deck-mark svg,
+  .deck-tree-cell .deck-mark svg {
+    @apply size-3;
+    color: inherit;
+  }
+  .deck-label {
+    @apply inline-flex max-w-full items-center gap-1.5 align-middle;
+  }
+  .card-grid .deck-label {
+    @apply gap-1;
+  }
+  .card-grid .deck-label .deck-mark {
+    @apply size-3.5;
+  }
+  .deck-label > span:last-child {
+    @apply truncate;
+  }
+
+  .grid-state[data-state] {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap text-control font-normal text-ink;
+    --state-dot: var(--orbit-neutral-500);
+  }
+  .grid-state[data-state]::before {
+    @apply size-1.5 shrink-0 rounded-full;
+    content: "";
+    background: var(--state-dot);
+  }
+  .grid-state[data-state="New"] {
+    --state-dot: var(--brand-accent);
+  }
+  .grid-state[data-state="Review"] {
+    --state-dot: var(--orbit-green-600);
+  }
+  .grid-state[data-state="Learning"] {
+    --state-dot: var(--orbit-amber-600);
+  }
+  .grid-state[data-state="Relearning"] {
+    --state-dot: var(--orbit-orange-600);
+  }
+  .grid-state[data-state="Suspended"] {
+    --state-dot: var(--orbit-red-500);
+  }
+  .grid-state[data-state="Buried"] {
+    --state-dot: var(--orbit-violet-500);
+  }
+}
+
+@layer components {
+  .card-grid .deck-label .deck-mark {
+    @apply text-muted-foreground/70;
+  }
+}

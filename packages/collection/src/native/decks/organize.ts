@@ -1,0 +1,71 @@
+import type { CoreCollection } from "@orbit/anki-core";
+import type { Commands } from "@orbit/contracts";
+import { foldAnkiName } from "@orbit/anki-renderer/node";
+import { branch, deckNames } from "./branches.ts";
+import { canUndo, ticketBook, undo, undoStatus, type Applied } from "./tickets.ts";
+export function organizeCommands(core: CoreCollection) {
+  const plans = ticketBook<
+    { source: ReturnType<typeof branch>; choice?: string; result?: string } & Applied
+  >("Organize deck");
+  return {
+    organizeDeckOptions({ deckId }: { deckId: number }) {
+      const source = branch(core, deckId),
+        blocked = new Set([deckId, ...source.children.map((d) => d.id)]);
+      const parents = deckNames(core, false).filter((d) => !blocked.has(d.id));
+      const parts = source.path.split("::");
+      const name = parts.pop()!;
+      return {
+        ticket: plans.issue({ source }),
+        path: source.path,
+        name,
+        parentId: parents.find((d) => d.path === parts.join("::"))?.id ?? null,
+        parents,
+        descendants: source.children,
+      };
+    },
+    organizeDeck(input: Commands["organizeDeck"]["input"]) {
+      const plan = plans.get(input.ticket);
+      const name = input.name.normalize("NFC").replace(/^[\s:]+|[\s:]+$/g, "");
+      if (
+        !name ||
+        input.name.includes("::") ||
+        Array.from(input.name).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+      )
+        throw Error("Enter a single deck name. Choose its parent separately.");
+      const choice = JSON.stringify([name, input.parentId, input.parentPath]);
+      if (plan.choice) {
+        if (plan.undone || plan.choice !== choice)
+          throw Error("This change was already applied. Reopen Organize deck.");
+        return { path: plan.result!, canUndo: canUndo(core, plan) };
+      }
+      const source = branch(core, plan.source.id);
+      if (JSON.stringify(source) !== JSON.stringify(plan.source))
+        throw Error("The deck hierarchy changed. Reopen Organize deck.");
+      if (input.parentId !== null) {
+        const parent = branch(core, input.parentId);
+        if (parent.path !== input.parentPath)
+          throw Error("The destination changed. Choose its current location.");
+        if (
+          parent.filtered ||
+          parent.id === source.id ||
+          source.children.some((c) => c.id === parent.id)
+        )
+          throw Error("Choose a regular parent deck outside this branch.");
+      } else if (input.parentPath) throw Error("Choose the collection or an existing parent deck.");
+      const path = [input.parentPath, name].filter(Boolean).join("::");
+      if (path === source.path) throw Error("Change the deck name or its parent.");
+      if (
+        deckNames(core).some(
+          (d) => d.id !== source.id && foldAnkiName(d.path) === foldAnkiName(path),
+        )
+      )
+        throw Error("A deck with this name already exists in that location.");
+      core.invoke("RenameDeck", { deckId: source.id, newName: path });
+      plan.choice = choice;
+      plan.result = branch(core, source.id).path;
+      plan.step = undoStatus(core).lastStep;
+      return { path: plan.result, canUndo: canUndo(core, plan) };
+    },
+    undoOrganizeDeck: ({ ticket }: { ticket: string }) => undo(core, plans.get(ticket)),
+  };
+}

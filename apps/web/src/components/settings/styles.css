@@ -1,0 +1,45 @@
+@layer components {
+  .settings-screen {
+    container-type: inline-size;
+  }
+  .settings-group {
+    @apply grid max-w-[960px] gap-2 py-3 first-of-type:pt-0;
+  }
+  .settings-group h2 {
+    @apply text-section;
+  }
+  .settings-rows {
+    @apply min-w-0 divide-y divide-line overflow-hidden rounded-panel border border-line;
+  }
+  .settings-row {
+    @apply grid min-h-14 grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3;
+  }
+  .settings-row > svg {
+    @apply size-[17px] text-muted-foreground;
+  }
+  .settings-row h3 {
+    @apply text-control font-semibold;
+  }
+  .settings-row p {
+    @apply mt-0.5 text-control text-muted-foreground;
+  }
+  .settings-control {
+    @apply flex justify-end text-control;
+  }
+  @container (min-width:700px) {
+    .settings-group {
+      @apply grid-cols-[minmax(96px,16%)_minmax(0,1fr)] gap-x-4;
+    }
+    .settings-group h2 {
+      @apply pt-4;
+    }
+  }
+  @container (max-width:385px) {
+    .settings-row {
+      @apply grid-cols-[16px_minmax(0,1fr)] gap-x-2 gap-y-2 px-3;
+    }
+    .settings-control {
+      @apply col-start-2 justify-start;
+    }
+  }
+}

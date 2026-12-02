@@ -1,0 +1,54 @@
+import type { PreviewCursor } from "@orbit/contracts";
+import type { BrowserWindow } from "electron";
+import { createWindow } from "./window.ts";
+
+export function previewWindow(onClose: () => void) {
+  let window: BrowserWindow | undefined;
+  return {
+    async open(workspaceUrl: string, cardId: number, cursor?: PreviewCursor, follow = false) {
+      if (follow && !window) return;
+      const target = new URL(workspaceUrl);
+      target.pathname = "/card-preview/" + cardId;
+      if (cursor) {
+        target.searchParams.set("set", cursor.token);
+        target.searchParams.set("index", String(cursor.index));
+        target.searchParams.set("total", String(cursor.total));
+      }
+      if (!window) {
+        window = createWindow("Card preview", 760, 560, target.origin);
+        const preview = window;
+        preview.webContents.on("before-input-event", (event, input) => {
+          const command =
+            process.platform === "darwin"
+              ? input.meta && !input.control
+              : input.control && !input.meta;
+          if (
+            input.type === "keyDown" &&
+            !input.isAutoRepeat &&
+            !input.isComposing &&
+            command &&
+            input.shift &&
+            !input.alt &&
+            input.key.toLowerCase() === "p"
+          ) {
+            event.preventDefault();
+            preview.close();
+          }
+        });
+        window.on("closed", () => {
+          window = undefined;
+          onClose();
+        });
+      }
+      const viewer = window;
+      await viewer.loadURL(target.href);
+      if (!viewer.isDestroyed() && !follow) {
+        viewer.show();
+        viewer.focus();
+      }
+    },
+    close() {
+      window?.close();
+    },
+  };
+}

@@ -1,0 +1,9 @@
+#separator:tab
+#html:false
+#guid column:1
+#notetype column:2
+#deck column:3
+#tags column:7
+"rev#id"	Basic (and reversed card)	Study (A)::日本	"#Stars	""東京"" Line"	A  B C & D 🚀 ©		astro::sky zeta
+extra	Basic (optional reversed card)	Study (A)	Keep bold	&unknown; &amp;	make reverse	april
+other	Basic	Study (A)_other	&apos; &amp;	trailing lines		

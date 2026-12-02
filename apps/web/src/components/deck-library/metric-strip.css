@@ -1,0 +1,144 @@
+@layer components {
+  .study-metrics {
+    @apply grid grid-cols-3 gap-4 rounded-panel border border-line bg-surface p-4;
+  }
+  .study-metric {
+    @apply min-w-0 border-l border-line pl-4 first:border-0 first:pl-0;
+  }
+  .study-metric:first-child {
+    @apply col-span-1;
+  }
+  .study-metric:first-child .metric-reading {
+    @apply justify-start;
+  }
+  .study-metric:not(:first-child) .activity-sparkline {
+    @apply hidden;
+  }
+  .study-worklist {
+    @apply my-5 overflow-hidden rounded-panel border border-line bg-surface;
+  }
+  .metric-reading strong {
+    @apply text-metric tabular-nums;
+  }
+  .metric-reading small {
+    @apply text-control font-normal text-muted-foreground;
+  }
+  .study-metrics .activity-sparkline {
+    @apply h-8 max-w-20 text-primary;
+  }
+  .metric-mix {
+    @apply flex h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted;
+  }
+  .study-metrics [data-phase="learning"] {
+    @apply bg-amber-400;
+  }
+  .study-metrics [data-phase="review"] {
+    @apply bg-emerald-500;
+  }
+  .queue .panel-heading {
+    @apply flex flex-wrap items-center gap-2 px-3 py-2;
+  }
+  .queue-title {
+    @apply mr-auto inline-flex items-baseline gap-x-2;
+  }
+  .queue-title span {
+    @apply text-caption text-muted-foreground tabular-nums;
+  }
+  .queue-tools {
+    @apply flex items-center gap-1.5;
+  }
+  .queue .deck-tree-cell .deck-mark {
+    @apply size-[18px] rounded;
+    background: var(--tone-bg);
+  }
+  .queue .deck-tree-cell .deck-mark svg {
+    color: var(--tone-fg);
+  }
+  .queue .table-scroll {
+    @apply overflow-auto border-t border-line;
+  }
+  .queue thead {
+    @apply bg-chrome;
+  }
+  .queue .count {
+    @apply rounded-none bg-transparent;
+  }
+  .queue .queue-ready {
+    @apply font-semibold text-ink;
+  }
+  .queue .queue-zero {
+    @apply text-muted-foreground/70;
+  }
+  @container (max-width:540px) {
+    .study-metrics {
+      @apply py-2.5;
+    }
+    .study-metrics article {
+      @apply px-2;
+    }
+    .study-metrics .metric-reading {
+      @apply gap-1;
+    }
+    .study-metrics header {
+      @apply text-caption;
+    }
+    .metric-mix,
+    .study-metrics .activity-sparkline {
+      @apply max-w-10;
+    }
+    .queue table {
+      @apply min-w-0 table-fixed;
+    }
+    .queue thead th:first-child {
+      width: 36%;
+    }
+    .queue thead th:nth-child(4) {
+      width: 20%;
+    }
+    .queue-tools .search {
+      @apply w-[clamp(96px,26cqi,130px)];
+    }
+    .queue-tools [data-slot="toggle"] {
+      @apply px-1.5;
+    }
+  }
+  @container (max-width:420px) {
+    .queue .panel-heading {
+      @apply grid grid-cols-1 gap-1;
+    }
+    .queue-tools .search {
+      @apply flex-1;
+    }
+  }
+  @container (max-width:340px) {
+    .study-metrics .metric-mix,
+    .study-metrics .activity-sparkline {
+      @apply hidden;
+    }
+    .queue .deck-tree-cell .deck-mark {
+      @apply hidden;
+    }
+    .study-metrics p .week-period-long {
+      @apply hidden;
+    }
+    .study-metrics .week-period-short {
+      @apply inline;
+    }
+    .study-metrics .metric-period {
+      @apply sr-only;
+    }
+    .queue thead th:first-child {
+      width: 39%;
+    }
+    .queue thead th:nth-child(3),
+    .queue thead th:last-child {
+      width: 13%;
+    }
+    .queue thead th:nth-child(4) {
+      width: 19%;
+    }
+    .queue thead th:nth-child(5) {
+      width: 16%;
+    }
+  }
+}

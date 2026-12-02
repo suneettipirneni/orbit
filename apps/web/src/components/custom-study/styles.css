@@ -1,0 +1,78 @@
+@layer components {
+  .custom-study fieldset {
+    @apply grid min-w-0 grid-cols-1 gap-3 py-3;
+  }
+  .custom-study fieldset > label,
+  .custom-study .study-amount {
+    @apply grid min-w-0 gap-1;
+  }
+  .custom-study :is([data-slot="input"], [data-slot="select-trigger"]) {
+    @apply h-8 min-w-0;
+  }
+  .custom-study section {
+    @apply border-t border-line pt-3;
+  }
+  .custom-study p,
+  .study-result p {
+    @apply mt-1 text-control text-muted-foreground;
+  }
+  .custom-study p strong {
+    @apply font-medium text-ink;
+  }
+  .study-tags header,
+  .study-availability div {
+    @apply flex items-center justify-between gap-2;
+  }
+  .study-tags header {
+    @apply mb-1.5;
+  }
+  .study-availability div {
+    @apply min-h-7 border-b border-line/75 py-0.5 text-control;
+  }
+  .study-tag-summary {
+    @apply flex flex-wrap gap-x-2;
+  }
+  @media (min-width: 1200px) {
+    .custom-study fieldset > label,
+    .custom-study .study-amount {
+      @apply grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5;
+    }
+  }
+  .study-rule-table {
+    @apply max-h-[min(38vh,320px)] overflow-auto rounded-control border border-line;
+  }
+  .study-rule-table table {
+    @apply min-w-0;
+  }
+  .study-rule-table th:first-child {
+    @apply w-auto pl-2 text-left;
+  }
+  .study-rule-table th:last-child,
+  .study-rule-table td {
+    @apply w-[92px] text-left;
+  }
+  .study-rule-table thead th {
+    @apply sticky top-0 h-6 py-0;
+  }
+  .study-rule-table tbody th {
+    @apply wrap-anywhere;
+  }
+  .study-rule-table tbody tr {
+    @apply cursor-default;
+  }
+  .study-rule-table td {
+    @apply py-0.5;
+  }
+  .study-rule-table [data-slot="select-trigger"] {
+    @apply h-6 w-full;
+  }
+  .study-availability {
+    @apply mb-2;
+  }
+  .study-availability dd {
+    @apply font-medium tabular-nums;
+  }
+  .study-result {
+    @apply py-3;
+  }
+}

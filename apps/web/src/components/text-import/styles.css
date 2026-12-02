@@ -1,0 +1,134 @@
+@layer components {
+  .workspace:has(.text-import) {
+    @apply h-dvh overflow-hidden;
+  }
+  .canvas:has(.text-import) {
+    @apply flex min-h-0 flex-col overflow-hidden;
+  }
+  .text-import {
+    @apply min-h-0 min-w-0 flex-1 overflow-auto;
+  }
+  .text-import.content {
+    @apply px-0 pb-0;
+    --content-gutter: 0px;
+  }
+  .text-import .import-workspace {
+    @apply m-0 flex flex-col;
+  }
+  .import-source {
+    @apply shrink-0;
+  }
+  .import-layout {
+    @apply flex-1;
+  }
+  .import-data {
+    @apply bg-chrome/50;
+  }
+  .text-import > footer {
+    padding-inline: 16px;
+  }
+  @container (min-width: 850px) {
+    .text-import .import-workspace {
+      @apply overflow-hidden;
+    }
+    .import-layout {
+      @apply overflow-hidden;
+    }
+  }
+  .import-file,
+  .import-panel {
+    @apply min-w-0 rounded-control border border-line bg-surface;
+  }
+  .import-file {
+    @apply my-3 flex flex-wrap items-center gap-3 rounded-none border-x-0 border-t-0 py-2 text-control;
+  }
+  .import-file > svg {
+    @apply size-5 shrink-0 text-primary;
+  }
+  .import-file strong {
+    @apply block break-all font-medium;
+  }
+  .import-file small {
+    @apply block text-caption text-muted-foreground;
+  }
+  .file-date {
+    @apply border-l border-line pl-3;
+  }
+  .import-file button {
+    @apply ml-auto;
+  }
+  .import-settings {
+    @apply grid grid-cols-1 gap-3 p-3;
+  }
+  .import-settings label {
+    @apply grid min-w-0 gap-0.5;
+  }
+  .import-settings :is([data-slot="select-trigger"], input:not([type="checkbox"])),
+  .import-panel [data-slot="select-trigger"] {
+    @apply h-7 min-w-0;
+  }
+  .import-settings .html-import {
+    @apply flex items-center gap-2 py-1;
+  }
+  .import-settings .html-import [data-slot="field-label"] {
+    @apply min-w-0 flex-1;
+  }
+  .import-panel {
+    @apply overflow-hidden;
+  }
+  .import-panel header {
+    @apply flex flex-wrap items-center justify-between gap-1 border-b border-line px-2.5 py-1.5;
+  }
+  .import-panel table tbody tr {
+    @apply cursor-default;
+  }
+  .import-panel h2 {
+    @apply text-control font-semibold;
+  }
+  .import-panel small {
+    @apply text-caption font-normal text-muted-foreground;
+  }
+  .import-panel h2 small {
+    @apply ml-1;
+  }
+  .import-panel header button {
+    @apply min-h-6 py-0.5;
+  }
+  .import-scroll {
+    @apply overflow-auto;
+  }
+  .import-panel table {
+    @apply w-full table-auto;
+  }
+  .import-panel :is(th, td) {
+    @apply h-table-row max-w-80 truncate px-2.5 py-0.5 text-left;
+  }
+  .import-panel [data-slot="select-trigger"] {
+    @apply h-6 max-w-48;
+  }
+  .import-result {
+    @apply p-2;
+  }
+  .import-result ol {
+    @apply mt-1;
+  }
+  .import-result li {
+    @apply ml-6 list-decimal border-t border-line py-1 break-words;
+  }
+  .text-import > footer {
+    @apply sticky bottom-0 mt-3 flex justify-end gap-2 border-t border-line bg-surface py-2;
+  }
+  @container (max-width:800px) {
+    .import-settings {
+      @apply grid-cols-2 gap-3;
+    }
+  }
+  @container (max-width:620px) {
+    .file-date {
+      @apply hidden;
+    }
+    .import-panel :is(th, td) {
+      @apply max-w-48 px-1.5;
+    }
+  }
+}

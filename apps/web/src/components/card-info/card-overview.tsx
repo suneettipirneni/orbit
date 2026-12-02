@@ -1,0 +1,94 @@
+import { Card, CardContent, CardHeader } from "@orbit/ui/components/ui/card";
+import { TagList } from "../card-browser/note-fields";
+import { Button } from "@orbit/ui/button";
+import { useState } from "react";
+import { Layers2, Copy, Check, ChevronRight } from "lucide-react";
+import type { CardInfo } from "@orbit/contracts";
+import { SideMedia } from "./side-media";
+import { Schedule } from "./schedule";
+
+function CopySide({ side, text }: { side: string; text: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={"Copy " + side}
+      title={"Copy " + side}
+      disabled={!text}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setState("copied");
+        } catch {
+          setState("error");
+        }
+      }}
+    >
+      {state === "copied" ? <Check /> : <Copy />}
+      {state !== "idle" && (
+        <span role="status" className={state === "copied" ? "sr-only" : ""}>
+          {state === "copied" ? "Copied" : "Copy failed"}
+        </span>
+      )}
+    </Button>
+  );
+}
+
+export function CardOverview({ card }: { card: CardInfo }) {
+  return (
+    <Card
+      size="sm"
+      className="gap-0 overflow-hidden rounded-control"
+      role="region"
+      aria-label="Card content and schedule"
+    >
+      <CardHeader className="card-context flex flex-wrap items-center">
+        <span>
+          <Layers2 className="size-4 text-muted-foreground" />
+          {card.deck}
+        </span>
+        <ChevronRight />
+        <span>
+          {card.noteType} · {card.template}
+        </span>
+        {card.tags.length > 0 && <TagList tags={card.tags} />}
+      </CardHeader>
+      <div className="grid @min-[800px]:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">
+        <CardContent data-card-text className="grid gap-0 px-4 py-0">
+          <div data-card-question className="min-w-0 border-b border-line py-3">
+            <div className="side-label">
+              Question
+              <CopySide side="front" text={card.question} />
+            </div>
+            {card.question && (
+              <h2
+                className="text-object leading-relaxed whitespace-pre-line wrap-anywhere"
+                dir="auto"
+              >
+                {card.question}
+              </h2>
+            )}
+            <SideMedia media={card.questionMedia} />
+          </div>
+          <div className="min-w-0 py-3">
+            <div className="side-label">
+              Answer
+              <CopySide side="back" text={card.answer} />
+            </div>
+            {card.answer && (
+              <p
+                className="text-reading leading-relaxed whitespace-pre-line wrap-anywhere"
+                dir="auto"
+              >
+                {card.answer}
+              </p>
+            )}
+            <SideMedia media={card.answerMedia} />
+          </div>
+        </CardContent>
+        <Schedule card={card} />
+      </div>
+    </Card>
+  );
+}

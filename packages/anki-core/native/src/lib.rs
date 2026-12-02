@@ -1,0 +1,128 @@
+mod async_rpc;
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use anki::backend::{init_backend, Backend};
+use anki_proto::backend::{BackendError, BackendInit};
+use async_rpc::BackgroundRpc;
+use napi::bindgen_prelude::{AsyncTask, Buffer};
+use napi::Error;
+use napi::Result;
+use napi_derive::napi;
+use prost::Message;
+use prost_reflect::{DescriptorPool, DynamicMessage, MethodDescriptor, SerializeOptions};
+
+struct Rpc {
+    service: u32,
+    method: u32,
+    descriptor: MethodDescriptor,
+}
+
+static RPCS: LazyLock<HashMap<String, Rpc>> = LazyLock::new(|| {
+    let bytes = include_bytes!(env!("DESCRIPTORS_BIN"));
+    let pool = DescriptorPool::decode(bytes.as_slice()).expect("invalid build-time descriptors");
+    let (_, services) = anki_proto_gen::get_services(&pool);
+    let mut methods = HashMap::new();
+    for service in services {
+        for method in service.all_methods() {
+            let name = method.proto.name().to_owned();
+            let rpc = Rpc {
+                service: service.index as u32,
+                method: method.index as u32,
+                descriptor: method.proto.clone(),
+            };
+            assert!(methods.insert(name, rpc).is_none(), "duplicate backend RPC");
+        }
+    }
+    methods
+});
+
+fn error(err: impl ToString) -> Error<String> {
+    Error::new("ANKI_BINDING".to_string(), err.to_string())
+}
+
+fn backend_error(bytes: Vec<u8>) -> Error<String> {
+    match BackendError::decode(bytes.as_slice()) {
+        Ok(err) => Error::new(
+            format!("ANKI_{}", err.kind().as_str_name()),
+            if err.context.is_empty() || err.message.contains(&err.context) {
+                err.message
+            } else {
+                format!("{} ({})", err.message, err.context)
+            },
+        ),
+        Err(err) => error(err),
+    }
+}
+
+fn rpc(method: &str) -> Result<&'static Rpc, String> {
+    RPCS.get(method)
+        .ok_or_else(|| error(format!("Unknown Anki method {method}")))
+}
+
+fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    let rpc = rpc(method)?;
+    let mut reader = serde_json::Deserializer::from_str(json);
+    let input = DynamicMessage::deserialize(rpc.descriptor.input(), &mut reader).map_err(error)?;
+    reader.end().map_err(error)?;
+    let output = backend
+        .run_service_method(rpc.service, rpc.method, &input.encode_to_vec())
+        .map_err(backend_error)?;
+    let response =
+        DynamicMessage::decode(rpc.descriptor.output(), output.as_slice()).map_err(error)?;
+    let mut json = Vec::new();
+    response
+        .serialize_with_options(
+            &mut serde_json::Serializer::new(&mut json),
+            &SerializeOptions::new().skip_default_fields(false),
+        )
+        .map_err(error)?;
+    String::from_utf8(json).map_err(error)
+}
+
+#[napi]
+pub struct CollectionBackend {
+    backend: Backend,
+}
+
+#[napi]
+impl CollectionBackend {
+    #[napi(constructor)]
+    pub fn new(languages: Vec<String>) -> Result<Self, String> {
+        let input = BackendInit {
+            preferred_langs: languages,
+            ..Default::default()
+        };
+        let backend = init_backend(&input.encode_to_vec()).map_err(error)?;
+        Ok(Self { backend })
+    }
+
+    #[napi]
+    pub fn invoke(&self, method: String, json: String) -> Result<String, String> {
+        invoke_json(&self.backend, &method, &json)
+    }
+
+    #[napi]
+    pub fn invoke_async(&self, method: String, json: String) -> AsyncTask<BackgroundRpc> {
+        AsyncTask::new(BackgroundRpc::new(self.backend.clone(), method, json))
+    }
+
+    #[napi]
+    pub fn invoke_raw(&self, method: String, message: Buffer) -> Result<Buffer, String> {
+        let rpc = rpc(&method)?;
+        self.backend
+            .run_service_method(rpc.service, rpc.method, message.as_ref())
+            .map(Buffer::from)
+            .map_err(backend_error)
+    }
+
+    #[napi]
+    pub fn db_command(&self, json: String) -> Result<String, String> {
+        let bytes = self
+            .backend
+            .run_db_command_bytes(json.as_bytes())
+            .map_err(backend_error)?;
+        String::from_utf8(bytes).map_err(error)
+    }
+}

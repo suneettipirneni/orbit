@@ -1,0 +1,108 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./typography.css";
+@import "./foundations.css";
+
+:root {
+  --brand-action: var(--orbit-sky-600);
+  --brand-hover: var(--orbit-sky-700);
+  --brand-ink: var(--orbit-sky-800);
+  --brand-accent: var(--orbit-sky-500);
+  --brand-wash: var(--orbit-sky-50);
+  --activity-low: var(--orbit-sky-50);
+  --activity-mid: var(--orbit-sky-200);
+  --activity-high: var(--orbit-sky-700);
+}
+
+@theme {
+  --color-surface: var(--orbit-neutral-0);
+  --color-chrome: var(--orbit-neutral-25);
+  --color-ink: var(--orbit-neutral-900);
+  --color-line: var(--orbit-neutral-150);
+  --color-divider: var(--orbit-neutral-100);
+  --color-muted: var(--orbit-neutral-50);
+  --color-button-neutral: var(--orbit-neutral-50);
+  --color-button-neutral-hover: var(--orbit-neutral-100);
+  --color-button-neutral-pressed: var(--orbit-neutral-150);
+  --color-primary: var(--brand-action);
+  --color-primary-hover: var(--brand-hover);
+  --color-selected: var(--brand-wash);
+  --color-focus: var(--brand-accent);
+  --color-selection-edge: var(--brand-accent);
+  --color-destructive: var(--orbit-red-800);
+  --shadow-action:
+    inset 0 1px 0 rgb(255 255 255 / 18%), inset 0 -1px 0 rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 8%);
+  --radius-control: 6px;
+  --radius-button: 8px;
+  --radius-button-sm: 6px;
+  --radius-button-lg: 10px;
+  --radius-panel: 8px;
+}
+
+@theme inline {
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary-foreground: var(--orbit-neutral-0);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--orbit-neutral-500);
+  --color-accent: var(--color-selected);
+  --color-accent-foreground: var(--brand-ink);
+  --color-destructive-foreground: var(--orbit-neutral-0);
+  --color-border: var(--color-line);
+  --color-input: var(--orbit-neutral-200);
+  --color-ring: var(--color-focus);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--orbit-neutral-25);
+  --color-sidebar-foreground: var(--color-ink);
+  --color-sidebar-primary: var(--color-primary);
+  --color-sidebar-primary-foreground: var(--orbit-neutral-0);
+  --color-sidebar-accent: var(--brand-wash);
+  --color-sidebar-accent-foreground: var(--brand-ink);
+  --color-sidebar-border: var(--color-line);
+  --color-sidebar-ring: var(--color-selection-edge);
+}
+
+:root {
+  --primary: var(--color-primary);
+  --foreground: var(--color-ink);
+  --secondary: var(--color-button-neutral);
+  --secondary-foreground: var(--color-ink);
+  --background: var(--color-surface);
+  --muted: var(--color-muted);
+  --border: var(--color-line);
+  --radius: var(--radius-control);
+  --sidebar-accent: var(--color-sidebar-accent);
+  --sidebar-border: var(--color-line);
+  --chart-1: var(--brand-accent);
+  --chart-2: var(--orbit-teal-500);
+  --chart-3: var(--orbit-purple-400);
+  --chart-4: var(--orbit-gold-500);
+  --chart-5: var(--orbit-pink-400);
+}
+
+@layer components {
+  [data-slot="metric-group"] dt {
+    @apply text-control text-muted-foreground;
+  }
+  [data-slot="metric-group"] dd {
+    @apply mt-1 font-semibold tabular-nums;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

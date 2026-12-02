@@ -1,0 +1,33 @@
+@layer components {
+  .panel {
+    @apply min-w-0 overflow-hidden rounded-panel border border-line;
+  }
+  .panel-heading {
+    @apply p-3;
+  }
+  .search {
+    @apply h-7 w-[clamp(100px,14vw,170px)];
+  }
+  .table-scroll {
+    @apply overflow-auto;
+  }
+  .session {
+    @apply mt-3.5 border-t border-line pt-3.5;
+  }
+  .session dl > div {
+    @apply flex justify-between py-[7px] text-muted-foreground;
+  }
+  .session dd {
+    @apply font-semibold text-ink;
+  }
+  .empty,
+  .loading {
+    @apply p-5 text-muted-foreground;
+  }
+  .loading {
+    @apply flex items-center gap-3;
+  }
+  .muted {
+    @apply text-muted-foreground;
+  }
+}

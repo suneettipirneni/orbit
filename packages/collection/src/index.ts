@@ -1,0 +1,7 @@
+import { fileURLToPath } from "node:url";
+
+export const root = fileURLToPath(new URL("../../../", import.meta.url));
+export { startWorkspaceEngine } from "./native/engine.ts";
+
+export type { ProfileSource } from "./native/engine.ts";
+export type { CollectionProcess } from "./native/process-channel.ts";

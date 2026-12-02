@@ -1,0 +1,42 @@
+@layer components {
+  #deck-limits {
+    @apply pt-2;
+  }
+  .limits-table {
+    @apply w-full min-w-0 table-fixed border-collapse tabular-nums;
+  }
+  .limits-table th,
+  .limits-table td {
+    @apply text-left align-middle;
+  }
+  .limits-table thead th {
+    @apply h-7 px-1;
+  }
+  .limits-table th:first-child {
+    @apply w-[36%] pl-0;
+  }
+  .limits-table tbody th {
+    @apply py-2;
+  }
+  .limits-table tbody td {
+    @apply px-1 py-1;
+  }
+  .limits-table tbody tr {
+    @apply cursor-default;
+  }
+  #preset-usage {
+    @apply mb-1 border-b border-line pb-2 text-control text-muted-foreground;
+  }
+  #preset-usage strong {
+    @apply font-medium text-ink wrap-anywhere;
+  }
+  .limit-impact {
+    @apply col-span-2 text-caption text-sky-900 wrap-anywhere;
+  }
+  .limits-table input {
+    @apply h-7 w-full min-w-0 px-2 tabular-nums;
+  }
+  #limit-inheritance {
+    @apply mt-2 text-caption text-muted-foreground;
+  }
+}

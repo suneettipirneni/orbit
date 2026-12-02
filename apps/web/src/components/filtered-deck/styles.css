@@ -1,0 +1,124 @@
+@layer components {
+  .filter-config {
+    @apply min-w-0 rounded-panel border border-line bg-surface;
+  }
+  .filter-search,
+  .filter-settings {
+    @apply grid gap-2.5 p-3;
+  }
+  .filter-query-inputs {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+  }
+  .filter-query-inputs > [data-slot="input-group"] {
+    flex: 1 1 15rem;
+    min-width: 0;
+  }
+  .filter-search + .filter-search {
+    @apply border-t border-line;
+  }
+  .filter-builder h2 {
+    @apply text-section;
+  }
+  .filter-section-heading,
+  .filter-preview header,
+  .filter-query-actions {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+  .filter-section-heading button {
+    @apply inline-flex items-center gap-1.5;
+  }
+  .filter-query-actions {
+    @apply border-t border-line px-3.5 py-2.5;
+  }
+  .filter-query-actions span,
+  .filter-preview header span,
+  .filter-preview small,
+  .filter-settings p {
+    @apply text-caption text-muted-foreground;
+  }
+  .filter-query-actions span {
+    @apply min-w-[10ch] flex-1;
+  }
+  .filter-preview header {
+    @apply border-b border-line px-3.5 py-2.5;
+  }
+  .filter-preview small {
+    @apply block border-t border-line px-3.5 py-2;
+  }
+  .preview-scroll {
+    @apply max-h-[64vh] overflow-auto rounded-b-panel;
+  }
+  .filter-preview table {
+    @apply w-full min-w-[520px] table-fixed border-collapse text-left;
+  }
+  .filter-preview th {
+    @apply sticky top-0;
+  }
+  .filter-preview :is(td, th) {
+    @apply truncate px-2.5 py-1.5;
+  }
+  .filter-preview header span {
+    @apply mr-auto;
+  }
+  .filter-preview td:nth-child(-n + 2) {
+    @apply whitespace-normal;
+    overflow-wrap: anywhere;
+  }
+  .filter-query-actions .filter-count {
+    @apply flex-none rounded bg-selected px-2 py-1 font-semibold text-sky-800;
+  }
+  .filter-preview thead th {
+    @apply text-left;
+  }
+  .filter-preview thead th:first-child {
+    width: auto;
+  }
+  .filter-preview tbody tr {
+    @apply cursor-auto;
+  }
+  .filter-empty {
+    @apply flex items-center gap-2 px-3.5 py-6 text-control text-muted-foreground;
+  }
+  .filter-settings label {
+    @apply grid gap-1.5;
+  }
+  .filter-builder :is([data-slot="select-trigger"], .filter-settings [data-slot="input"]) {
+    @apply h-8 min-w-0 max-w-full;
+  }
+  .filter-search [data-slot="select-trigger"] {
+    @apply w-fit;
+  }
+  .term-settings,
+  .filter-scheduling {
+    @apply grid gap-2.5 border-t border-line pt-3;
+  }
+  .filter-scheduling {
+    @apply gap-1;
+  }
+  .filter-delays {
+    @apply mt-2 grid grid-cols-3 gap-2 capitalize;
+  }
+  .term-settings label {
+    @apply grid-cols-[4.6rem_minmax(0,1fr)] items-center;
+  }
+  .filter-settings h3 {
+    @apply mb-0.5 text-control font-semibold;
+  }
+  .filter-config footer {
+    @apply flex flex-wrap items-center gap-2 border-t border-line p-3;
+  }
+  .filter-config footer [role="alert"] {
+    @apply basis-full;
+  }
+  .filter-config footer button:first-of-type {
+    @apply flex-1;
+  }
+  @media (max-width: 950px) {
+    .filter-config {
+      @apply w-full;
+    }
+    .preview-scroll {
+      @apply max-h-[290px];
+    }
+  }
+}

@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron } from "playwright-core";
+import { root } from "@orbit/collection";
+import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
+import { chooseBrowserView } from "./choose-browser-view.ts";
+
+const profile = await mkdtemp(join(tmpdir(), "orbit-toolbar-"));
+try {
+  seedSidebar(join(profile, "User 1", "collection.anki2"));
+  const app = await _electron.launch({
+    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
+  });
+  try {
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(7000);
+    const window = await app.browserWindow(page);
+    async function size(width: number) {
+      await window.evaluate((win, width) => win.setContentSize(width, 800), width);
+      await page.waitForFunction((width) => innerWidth === width, width);
+    }
+    await size(1360);
+    const libraryControls = [
+      page.getByRole("button", { name: "Available only", exact: true }),
+      page.locator('.queue-tools [data-slot="input-group"]'),
+    ];
+    const libraryBounds = await Promise.all(
+      libraryControls.map((control) => control.boundingBox()),
+    );
+    for (const bounds of libraryBounds) {
+      assert.ok(bounds);
+      assert.equal(bounds.height, 36);
+      assert.ok(Math.abs(bounds.y - libraryBounds[0]!.y) <= 1);
+    }
+    await page.screenshot({ path: "/tmp/orbit-library-toolbar-aligned.png", scale: "css" });
+    await page.getByRole("button", { name: "Card browser", exact: true }).click();
+    await page.getByRole("button", { name: "Moss", exact: true }).click();
+    const picker = page.getByRole("combobox", { name: "Browser view", exact: true });
+    await picker.waitFor();
+    const toolbar = await page.locator(".browser-command-bar").boundingBox();
+    assert.ok(toolbar && toolbar.height <= 60, JSON.stringify(toolbar));
+    for (const name of ["Filters", "Columns"])
+      assert.ok(await page.getByRole("button", { name, exact: true }).isVisible(), name);
+    const controls = [
+      page.locator('.card-search > [data-slot="input-group"]'),
+      picker,
+      page.getByRole("button", { name: "Filters", exact: true }),
+      page.getByRole("button", { name: "Columns", exact: true }),
+    ];
+    const geometry = await Promise.all(
+      controls.map((control) =>
+        control.evaluate((el) => {
+          const bounds = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return { top: bounds.top, height: bounds.height, radius: style.borderRadius };
+        }),
+      ),
+    );
+    for (const control of geometry) {
+      assert.equal(control.height, 36, JSON.stringify(geometry));
+      assert.ok(Math.abs(control.top - geometry[0]!.top) <= 1, JSON.stringify(geometry));
+      assert.equal(control.radius, geometry[0]!.radius, JSON.stringify(geometry));
+    }
+    assert.equal(await page.getByRole("textbox", { name: "Filter browser sidebar" }).count(), 0);
+    await page
+      .locator(".browser-command-bar")
+      .screenshot({ path: "/tmp/orbit-toolbar-aligned.png", scale: "css" });
+    await page.screenshot({ path: "/tmp/orbit-browser-no-sidebar-filter.png", scale: "css" });
+    await chooseBrowserView(page, "new", "cards");
+    await page.getByText("5 matching cards", { exact: true }).waitFor({ state: "attached" });
+    await size(1800);
+    await picker.waitFor();
+    assert.match(await picker.innerText(), /New/);
+    await size(1360);
+    await picker.waitFor();
+    assert.match(await picker.innerText(), /New/);
+    await page.getByRole("button", { name: "Notes", exact: true }).click();
+    await page.getByText("4 matching notes", { exact: true }).waitFor({ state: "attached" });
+    const search = page.getByRole("searchbox", { name: "Search notes" });
+    await search.fill("Moss");
+    await search.press("Enter");
+    await page.getByText("1 matching note", { exact: true }).waitFor({ state: "attached" });
+    await size(1800);
+    await chooseBrowserView(page, "all", "notes");
+    await size(1360);
+    assert.equal(await search.inputValue(), "Moss");
+    await page.getByText("1 matching note", { exact: true }).waitFor({ state: "attached" });
+    assert.match(await picker.innerText(), /All/);
+    console.log("Single-row desktop toolbar and Cards/Notes search/view retention verified.");
+  } finally {
+    await app.close();
+  }
+} finally {
+  await rm(profile, { recursive: true, force: true });
+}

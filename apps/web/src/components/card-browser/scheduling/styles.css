@@ -1,0 +1,52 @@
+@layer components {
+  .schedule-states {
+    @apply mt-3 mb-3 grid grid-cols-4 rounded-control border border-line py-1.5;
+  }
+  .schedule-states div {
+    @apply min-w-0 border-l border-line px-1.5 first:border-0;
+  }
+  .schedule-states dt {
+    @apply text-caption text-muted-foreground;
+  }
+  .schedule-states dd {
+    @apply mt-0.5 text-section tabular-nums;
+  }
+  .schedule-form > fieldset {
+    @apply grid min-w-0 gap-2.5;
+  }
+  .schedule-form label:not(.schedule-check),
+  .schedule-grades legend {
+    @apply grid min-w-0 gap-1 text-control font-medium;
+  }
+  .schedule-form :is([data-slot="select-trigger"], input[type="number"], input:not([type])) {
+    @apply w-full min-w-0;
+  }
+  .schedule-form p {
+    @apply text-control text-muted-foreground;
+  }
+  .schedule-form code {
+    @apply font-mono text-ink;
+  }
+  .due-presets,
+  .schedule-check {
+    @apply flex items-center gap-1.5;
+  }
+  .schedule-positions {
+    @apply grid grid-cols-2 gap-2;
+  }
+  .schedule-check {
+    @apply text-control;
+  }
+  .schedule-grades [data-slot="radio-group"] {
+    @apply grid grid-cols-2 gap-1;
+  }
+  .schedule-grades legend {
+    @apply mb-1;
+  }
+  .schedule-form .schedule-grades label {
+    @apply flex items-center gap-1.5;
+  }
+  .schedule-notice {
+    @apply flex flex-wrap items-center gap-2 px-2 py-1 text-control;
+  }
+}

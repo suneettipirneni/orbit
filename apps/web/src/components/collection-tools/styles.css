@@ -1,0 +1,67 @@
+@layer components {
+  .collection-tools {
+    container-type: inline-size;
+  }
+  .collection-tools fieldset {
+    @apply min-w-0;
+  }
+  .check-results {
+    @apply overflow-hidden rounded-panel border border-line;
+  }
+  .check-results .check-table thead {
+    @apply bg-chrome;
+  }
+  .check-list-tools,
+  .check-row-actions {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .check-row-actions:not(:empty) {
+    @apply my-2;
+  }
+  .check-table :is(th, td) {
+    @apply h-table-row truncate px-2 py-0 text-left;
+  }
+  .check-table th:first-child {
+    @apply w-1/2;
+  }
+  .check-table label {
+    @apply inline-flex max-w-full items-center gap-1.5;
+  }
+  .check-table input {
+    @apply size-3.5 shrink-0;
+  }
+  .check-table tr {
+    @apply cursor-auto;
+  }
+  .check-table td button {
+    @apply min-h-[25px] py-0;
+  }
+  .check-table .empty-note-title {
+    @apply block min-h-0 max-w-full truncate px-0 py-0.5 text-left;
+  }
+  .empty-template-summary {
+    @apply hidden;
+  }
+  @container (max-width:610px) {
+    .empty-templates {
+      @apply hidden;
+    }
+    .empty-template-summary {
+      @apply inline;
+    }
+  }
+  .check-report {
+    @apply mt-4 pt-2;
+  }
+  .check-report pre {
+    @apply mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-control bg-chrome p-2 wrap-anywhere;
+  }
+  .database-report {
+    @apply mt-3 grid gap-2 text-control;
+  }
+  @container (max-width:610px) {
+    .check-table :is(th, td) {
+      @apply px-1;
+    }
+  }
+}

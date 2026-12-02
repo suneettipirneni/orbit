@@ -1,0 +1,10 @@
+# Optional upstream compatibility fixtures only. Orbit's build and runtime use Node/Rust.
+[project]
+name = "orbit-study"
+version = "0.1.0"
+description = "A desktop study workspace built on the Anki runtime"
+requires-python = ">=3.13,<3.14"
+dependencies = ["aqt[qt]>=25.9", "pyqt6-webengine>=6.8"]
+
+[tool.uv]
+package = false

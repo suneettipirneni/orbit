@@ -1,0 +1,21 @@
+@layer components {
+  .workspace-path {
+    @apply sticky top-0 z-10 flex min-w-0 shrink-0 flex-col border-b border-line bg-surface;
+    min-height: max(48px, var(--window-heading-height, 0px));
+    padding-inline-start: 0;
+  }
+  .workspace-location {
+    @apply flex min-w-0 flex-wrap items-center gap-2.5 px-4 py-1.5;
+    padding-inline-start: max(0px, var(--workspace-path-inset, 12px));
+    min-height: var(--window-heading-height, 46px);
+  }
+  .workspace-context {
+    @apply min-w-0 text-caption text-muted-foreground tabular-nums;
+  }
+  .workspace-commands {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+  }
+  .browser-controls .workspace-path {
+    @apply static;
+  }
+}

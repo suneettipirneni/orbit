@@ -1,0 +1,216 @@
+import { useRowDrag } from "./use-row-drag";
+import { useCardDeckDrag } from "./card-deck-drag";
+import { useRef } from "react";
+import { useVirtualRows } from "./use-virtual-rows";
+import { VirtualSpacer } from "./virtual-spacer";
+import { Table, TableHeader, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
+import { BrowserFieldText } from "./grid/browser-field-text";
+import { ColumnHeader } from "./grid/column-header";
+import { tableSizing } from "./grid/table-sizing";
+import { RowMenuBody } from "./row-menu-body";
+import { Button } from "@orbit/ui/button";
+import { Checkbox } from "@orbit/ui/components/ui/checkbox";
+import { PageCheckbox } from "./page-checkbox";
+import { TagCell } from "./grid/tag-cell";
+import { NoteMarkIcon, hasNoteMark } from "./note-mark";
+import type { useNoteGridOptions } from "./grid/grid-options";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { noteValue } from "./grid/note-columns";
+import {
+  noteSortColumns,
+  type NoteColumnKey,
+  type NoteGridResults,
+  type NoteSortColumn,
+  type CardSort,
+} from "@orbit/contracts";
+const sortable = new Set<NoteColumnKey>(noteSortColumns);
+function canSort(key: NoteColumnKey): key is NoteSortColumn {
+  return sortable.has(key);
+}
+export function NoteTable({
+  extend,
+  result,
+  options,
+  sort,
+  sortBy,
+  selected,
+  wide,
+  select,
+  checked,
+  check,
+  checkRow,
+  disabled,
+}: {
+  extend: (direction: "before" | "after") => void;
+  result: NoteGridResults;
+  options: ReturnType<typeof useNoteGridOptions>;
+  sort?: CardSort;
+  sortBy: (key: NoteSortColumn) => void;
+  checked: Set<number>;
+  checkRow: (index: number, extend: boolean) => void;
+  check: (ids: number[], value: boolean, anchor?: number) => void;
+  disabled: boolean;
+  selected?: number;
+  wide: boolean;
+  select: (id: number) => void;
+}) {
+  const { columns, layout } = options;
+  const sizing = tableSizing(columns, "noteFld", layout);
+  const rowDrag = useRowDrag(result.rows, checked, disabled, check);
+  const deckDrag = useCardDeckDrag();
+  const table = useRef<HTMLTableElement>(null);
+  const virtual = useVirtualRows(table, result.rows, selected, extend);
+  const count = result.rows.filter((row) => checked.has(row.id)).length;
+  return (
+    <div
+      className="table-scroll notes-table-scroll"
+      data-loaded-rows={result.rows.length}
+      onScrollCapture={virtual.scroll}
+    >
+      <Table ref={table} className="browser-table" aria-label="Notes" style={sizing.table}>
+        <colgroup>
+          <col style={{ width: 32 }} />
+          {columns.map((c) => (
+            <col key={c.key} style={{ width: sizing.column(c) }} />
+          ))}
+        </colgroup>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="batch-check-cell h-8">
+              <PageCheckbox
+                label="Select loaded notes"
+                disabled={disabled}
+                count={count}
+                total={result.rows.length}
+                check={(value) =>
+                  check(
+                    result.rows.map((row) => row.id),
+                    value,
+                  )
+                }
+              />
+            </TableHead>
+            {columns.map(({ key, label, numeric, width }) => {
+              const order = sort?.column === key ? sort.direction : undefined;
+              return (
+                <ColumnHeader
+                  key={key}
+                  keys={columns.map((c) => c.key)}
+                  layout={layout}
+                  column={key}
+                  label={label}
+                  width={width}
+                  className="h-8 px-2"
+                  data-numeric={numeric}
+                  aria-sort={
+                    order === "asc" ? "ascending" : order === "desc" ? "descending" : undefined
+                  }
+                >
+                  {canSort(key) ? (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className={numeric ? "w-full justify-end px-0" : "w-full justify-start px-0"}
+                      aria-label={"Sort by " + label.toLowerCase()}
+                      onClick={() => sortBy(key)}
+                    >
+                      {label}
+                      {order === "asc" ? <ArrowUp /> : order === "desc" ? <ArrowDown /> : null}
+                    </Button>
+                  ) : (
+                    <span className="text-caption font-medium text-muted-foreground">{label}</span>
+                  )}
+                </ColumnHeader>
+              );
+            })}
+          </TableRow>
+        </TableHeader>
+        <RowMenuBody>
+          <VirtualSpacer height={virtual.top} columns={columns.length + 1} />
+          {virtual.items.map((item) => {
+            const index = item.index;
+            const row = result.rows[index];
+            return (
+              <TableRow
+                ref={virtual.measure}
+                data-index={index}
+                key={row.id}
+                data-browser-row={row.id}
+                data-state={checked.has(row.id) ? "selected" : undefined}
+                data-inspected={selected === row.id || undefined}
+                onClick={() => select(row.id)}
+              >
+                <TableCell className="batch-check-cell py-0" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    aria-label={"Select " + row.title}
+                    disabled={disabled}
+                    checked={checked.has(row.id)}
+                    onPointerDown={(event) => rowDrag.start(event, index)}
+                    onPointerMove={rowDrag.move}
+                    onPointerUp={(event) => rowDrag.end(event)}
+                    onPointerCancel={(event) => rowDrag.end(event, true)}
+                    onLostPointerCapture={(event) => rowDrag.end(event)}
+                    onClick={(event) => {
+                      if (rowDrag.click()) checkRow(index, event.shiftKey);
+                    }}
+                  />
+                </TableCell>
+                {columns.map(({ key, numeric }) => {
+                  if (key === "noteFld")
+                    return (
+                      <TableHead
+                        className="h-table-row py-0"
+                        key={key}
+                        data-column={key}
+                        scope="row"
+                      >
+                        <Button
+                          {...deckDrag?.row(row.id)}
+                          title={row.title}
+                          variant="ghost"
+                          size="xs"
+                          className="w-full justify-start px-0 text-left @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
+                          id={"note-" + row.id}
+                          aria-pressed={row.id === selected}
+                          aria-haspopup={wide ? undefined : "dialog"}
+                          dir={row.appearance?.sortFieldRtl ? "rtl" : "ltr"}
+                          onKeyDown={(event) => {
+                            if (event.key !== " " || !event.shiftKey) return;
+                            event.preventDefault();
+                            if (!event.repeat) checkRow(index, true);
+                          }}
+                          aria-description={hasNoteMark(row.tags) ? "Marked note" : undefined}
+                        >
+                          {hasNoteMark(row.tags) && <NoteMarkIcon marked />}
+                          <BrowserFieldText value={row.title} appearance={row.appearance} title />
+                        </Button>
+                      </TableHead>
+                    );
+                  const value = noteValue(row, key);
+                  return (
+                    <TableCell
+                      className="py-0"
+                      key={key}
+                      data-column={key}
+                      data-numeric={numeric}
+                      title={value}
+                    >
+                      {key === "tags" ? (
+                        <TagCell tags={row.tags} />
+                      ) : key === "question" || key === "answer" ? (
+                        <BrowserFieldText value={value} appearance={row.appearance} />
+                      ) : (
+                        value
+                      )}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            );
+          })}
+          <VirtualSpacer height={virtual.bottom} columns={columns.length + 1} />
+        </RowMenuBody>
+      </Table>
+    </div>
+  );
+}

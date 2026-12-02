@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { openCollection } from "@orbit/anki-core";
+import { browserActions } from "../src/native/browser/actions.ts";
+import { seedBrowserToggles } from "./fixtures/browser-toggles.ts";
+
+test("deck moves undo exact card selections and reject stale receipts", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "orbit-move-undo-"));
+  const path = join(directory, "collection.anki2");
+  const [a, sibling, b] = seedBrowserToggles(path);
+  const core = openCollection(path);
+  t.after(async () => {
+    core.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const deck = core.invoke<{ name: string }>("NewDeck");
+  deck.name = "Destination";
+  const deckId = Number(core.invoke<{ id: string }>("AddDeck", deck).id);
+  const actions = browserActions(core);
+  const snapshot = () => core.query("select id,did,odid,queue,due,ivl from cards order by id");
+  const before = snapshot();
+  const moved = actions.moveCards({ cardIds: [a.id, b.id], deckId });
+  assert.equal(moved.moved, 2);
+  assert.ok(moved.undoTicket);
+  assert.equal(Number(core.query("select did from cards where id=?", [sibling.id])[0][0]), 1);
+  assert.equal(Number(core.query("select did from cards where id=?", [a.id])[0][0]), deckId);
+  actions.undoMoveCards({ ticket: moved.undoTicket });
+  assert.deepEqual(snapshot(), before);
+  actions.undoMoveCards({ ticket: moved.undoTicket });
+  assert.deepEqual(snapshot(), before, "Repeated undo must not undo another operation");
+  const stale = actions.moveCards({ cardIds: [a.id], deckId });
+  actions.changeTags({ cardIds: [b.id], mode: "add", tags: "later" });
+  const after = snapshot();
+  assert.throws(() => actions.undoMoveCards({ ticket: stale.undoTicket! }), /newer undo step/);
+  assert.deepEqual(snapshot(), after);
+  assert.throws(() => actions.moveCards({ cardIds: [b.id, 1], deckId }), /no longer exist/);
+  assert.deepEqual(snapshot(), after, "Missing cards must not cause a partial move");
+  assert.throws(() => actions.moveCards({ cardIds: [b.id], deckId: 999 }), /regular deck/);
+  assert.deepEqual(snapshot(), after);
+});

@@ -1,0 +1,13 @@
+#orbitReviewHeader { background: white; border-bottom: 1px solid #e2e5ea; }
+#orbitReviewHeader[grouped="true"] { border-bottom: 0; }
+#orbitReviewHeader QLabel { color: #626b76; font-size: 11px; }
+#orbitReviewHeader QLabel#reviewDeckName { color: #20252d; font-size: 14px; font-weight: 600; }
+#orbitReviewHeader QPushButton {
+    background: transparent; color: #39414a; border: 1px solid transparent; border-radius: 14px;
+}
+#orbitReviewHeader QPushButton#orbitEndSession {
+    background: #f1f2f4; min-height: 26px; padding: 0 12px; font-size: 12px; font-weight: 500;
+}
+#orbitReviewHeader QPushButton:hover, #orbitReviewHeader QPushButton#orbitEndSession:hover { background: #e8ebef; }
+#orbitReviewHeader QPushButton:pressed { background: #dee4e9; }
+#orbitReviewHeader QPushButton:focus { border-color: #0284c7; }

@@ -1,0 +1,76 @@
+@layer components {
+  .workspace {
+    @apply h-dvh min-h-0 overflow-hidden bg-chrome;
+  }
+  .canvas {
+    @apply min-h-0 min-w-0 overflow-auto md:border-l md:border-line;
+  }
+  .actions {
+    @apply inline-flex items-center gap-[7px];
+  }
+  .content {
+    @apply p-5;
+    --content-gutter: 20px;
+  }
+  .content:has(> .workspace-path) {
+    padding-top: 0;
+  }
+  .content > .workspace-path {
+    margin-inline: calc(-1 * var(--content-gutter));
+  }
+  .content > .workspace-path + :not([hidden]) {
+    margin-block-start: 12px;
+  }
+  .page-heading,
+  .panel-heading {
+    @apply flex items-center justify-between gap-2.5;
+  }
+  .screen-title {
+    @apply flex min-w-0 flex-wrap items-baseline gap-x-2.5;
+  }
+  .screen-title h1 {
+    @apply text-page;
+  }
+  .screen-title p,
+  .page-heading .screen-title p {
+    @apply m-0 text-control text-muted-foreground;
+  }
+  @media (min-width: 921px) {
+    .screen-title p:not(:empty) {
+      @apply border-l border-line pl-2.5;
+    }
+  }
+  .page-heading p {
+    @apply mt-1 text-control text-muted-foreground;
+  }
+
+  @media (min-width: 1200px) {
+    .canvas {
+      @apply flex min-h-0 flex-col overflow-hidden;
+    }
+    .workspace-body {
+      @apply flex min-h-0 flex-1;
+    }
+    .content {
+      @apply min-w-0 flex-1 overflow-y-auto;
+    }
+    .inline-detail {
+      @apply w-[clamp(300px,26vw,375px)] shrink-0;
+    }
+  }
+}
+
+@layer components {
+  @media (min-width: 1200px) {
+    .workspace .inline-detail {
+      @apply w-[clamp(320px,27vw,390px)];
+    }
+  }
+}
+
+@layer base {
+  :where(.workspace, dialog, [data-slot="command-list"]) * {
+    scrollbar-width: thin;
+    scrollbar-color: #c7cfd7 transparent;
+  }
+}

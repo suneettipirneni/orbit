@@ -1,0 +1,184 @@
+@layer components {
+  .review-info-heading {
+    @apply flex min-h-10 shrink-0 items-center border-b border-line px-3;
+  }
+  .sidebar-location {
+    @apply flex items-center gap-2 rounded-control px-2 py-1.5 text-control;
+  }
+  .rail .sidebar-location {
+    @apply justify-center;
+  }
+  .rail .sidebar-location span {
+    @apply hidden;
+  }
+
+  .card-information {
+    @apply min-w-0;
+    container-type: inline-size;
+  }
+  .card-information .actions {
+    @apply flex-wrap;
+  }
+  .info-history th:first-child {
+    @apply w-8;
+  }
+  .info-history tbody tr {
+    @apply cursor-auto;
+  }
+  .info-history time span {
+    @apply whitespace-nowrap text-muted-foreground;
+  }
+  .more-reviews {
+    @apply mt-2;
+  }
+  .card-context {
+    @apply gap-x-2 gap-y-1 text-muted-foreground;
+  }
+  .card-context > span {
+    @apply inline-flex min-w-0 items-center gap-2 wrap-anywhere;
+  }
+  .card-context > span:first-child {
+    @apply font-semibold text-ink;
+  }
+  .card-context > svg {
+    @apply size-3;
+  }
+  .card-context ul {
+    @apply my-0 ml-auto;
+  }
+  .card-sides {
+    @apply grid grid-cols-2;
+  }
+  .card-sides > div {
+    @apply min-w-0 px-3 py-2;
+  }
+  .card-sides > div + div {
+    @apply border-l border-line/70;
+  }
+  .side-label {
+    @apply mb-1 flex items-center justify-between gap-2 text-control font-medium text-muted-foreground;
+  }
+  .card-sides :is(h2, p) {
+    @apply whitespace-pre-line wrap-anywhere;
+  }
+  .card-sides h2 {
+    @apply text-object;
+  }
+  .card-sides p {
+    @apply text-reading;
+  }
+  .schedule-band {
+    @apply grid grid-cols-2 border-t border-line bg-chrome/40;
+  }
+  .schedule-band section {
+    @apply min-w-0 px-3 py-2;
+  }
+  .schedule-band section + section {
+    @apply border-l border-line;
+  }
+  .schedule-band header {
+    @apply mb-2.5 flex items-center gap-2;
+  }
+  .schedule-band h3 {
+    @apply text-section;
+  }
+  .schedule-band dl {
+    @apply grid grid-cols-[1.4fr_1fr_.8fr_.7fr] gap-2;
+  }
+  .schedule-band section:nth-child(2) dl {
+    @apply grid-cols-3;
+  }
+  .card-information dt {
+    @apply text-control text-muted-foreground;
+  }
+  .schedule-band dd {
+    @apply mt-1 text-section tabular-nums;
+  }
+  .info-empty {
+    @apply py-1 text-control text-muted-foreground;
+  }
+  .review-activity {
+    @apply mt-4;
+  }
+  .activity-period {
+    @apply ml-auto;
+  }
+  .activity-metrics {
+    @apply grid grid-cols-4 border-t border-line px-4 py-2.5;
+  }
+  .activity-metrics > div + div {
+    @apply border-l border-line pl-4;
+  }
+  .activity-metrics dd {
+    @apply mt-1 text-stat tabular-nums;
+  }
+  .activity-metrics dd small {
+    @apply font-normal;
+  }
+  .info-history :is(th, td):first-child {
+    @apply w-12 pl-4 text-muted-foreground;
+  }
+  .more-reviews {
+    @apply mx-4 mb-3;
+  }
+  .review-empty {
+    @apply border-t border-line px-4 py-4 text-body text-muted-foreground;
+  }
+  .card-note-details {
+    @apply mt-3;
+  }
+  .card-note-details dl {
+    @apply rounded-control border border-line px-4 py-1.5;
+  }
+  .card-note-details dl > div {
+    @apply grid grid-cols-[minmax(80px,24%)_1fr] gap-2 py-1.5;
+  }
+  .card-note-details dl > div + div {
+    @apply border-t border-line/70;
+  }
+  .card-note-details dd {
+    @apply min-w-0 whitespace-pre-line wrap-anywhere;
+  }
+  @container (max-width: 740px) {
+    .schedule-band {
+      @apply grid-cols-1;
+    }
+    .schedule-band section + section {
+      @apply border-t border-l-0;
+    }
+  }
+  @container (max-width: 480px) {
+    .card-sides {
+      @apply grid-cols-1;
+    }
+    .card-sides > div + div {
+      @apply border-t border-l-0;
+    }
+    .card-context ul {
+      @apply ml-0;
+    }
+    .card-sides h2 {
+      @apply text-object;
+    }
+    .activity-metrics {
+      @apply grid-cols-2 gap-y-3;
+    }
+    .activity-metrics > div:nth-child(3) {
+      @apply border-0 pl-0;
+    }
+    .info-history :is(th, td):first-child {
+      @apply w-7 pl-2;
+    }
+    .info-history time span {
+      @apply block;
+    }
+  }
+}
+@layer components {
+  .side-media {
+    @apply mt-2 grid min-w-0 gap-1.5;
+  }
+  .side-image {
+    @apply max-h-44 max-w-full rounded-control object-contain object-left;
+  }
+}

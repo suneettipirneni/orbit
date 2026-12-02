@@ -1,0 +1,114 @@
+import type { MediaCheck } from "@orbit/contracts";
+export type Screen =
+  | "Note types"
+  | "Deck library"
+  | "Card browser"
+  | "Collection media"
+  | "Statistics"
+  | "Deck builder"
+  | "Import"
+  | "Settings"
+  | "Sync"
+  | "Backups"
+  | "Collection tools";
+export interface Navigation {
+  screen: Screen;
+  mediaReport?: MediaCheck;
+  filteredDeckId?: number;
+  selected?: number;
+  cardQuery?: string;
+  browserVisit?: number;
+  browserMode?: "cards" | "notes";
+  wide: boolean;
+  detailsOpen: boolean;
+  creating: boolean;
+  managingFields?: boolean;
+  cardInfo?: boolean;
+  searchesOpen?: boolean;
+}
+export type NavigationAction =
+  | { type: "navigate"; screen: Screen; cardQuery?: string; browserMode?: "cards" | "notes" }
+  | { type: "mediaChecked"; report: MediaCheck }
+  | { type: "fields"; open: boolean }
+  | { type: "builder"; id?: number }
+  | { type: "savedSearches"; open: boolean }
+  | { type: "cardInfo"; open: boolean }
+  | { type: "selectDeck"; id: number }
+  | { type: "resize"; wide: boolean }
+  | { type: "details"; open: boolean }
+  | { type: "create"; open: boolean }
+  | { type: "created"; id: number };
+
+export const wideQuery = "(min-width: 1200px)";
+export function initialNavigation(): Navigation {
+  const wide = window.matchMedia(wideQuery).matches;
+  return { screen: "Deck library", wide, detailsOpen: false, creating: false };
+}
+export function navigate(state: Navigation, action: NavigationAction): Navigation {
+  switch (action.type) {
+    case "fields":
+      return { ...state, managingFields: action.open };
+    case "mediaChecked":
+      return {
+        ...state,
+        screen: "Collection tools",
+        mediaReport: action.report,
+        detailsOpen: false,
+        cardInfo: false,
+        searchesOpen: false,
+      };
+    case "builder":
+      return {
+        ...state,
+        screen: "Deck builder",
+        creating: false,
+        cardInfo: false,
+        searchesOpen: false,
+        filteredDeckId: action.id,
+      };
+    case "savedSearches":
+      return {
+        ...state,
+        screen: "Card browser",
+        cardQuery: state.screen === "Card browser" ? state.cardQuery : undefined,
+        cardInfo: false,
+        searchesOpen: action.open,
+      };
+    case "cardInfo":
+      return { ...state, cardInfo: action.open, searchesOpen: false, detailsOpen: true };
+    case "navigate":
+      return state.screen === action.screen && action.cardQuery === undefined
+        ? state.cardInfo || state.searchesOpen
+          ? { ...state, cardInfo: false, searchesOpen: false, detailsOpen: true }
+          : state
+        : {
+            ...state,
+            screen: action.screen,
+            mediaReport: undefined,
+            cardInfo: false,
+            searchesOpen: false,
+            browserVisit: (state.browserVisit ?? 0) + 1,
+            cardQuery: action.cardQuery,
+            browserMode: action.browserMode,
+            detailsOpen: state.wide,
+          };
+    case "resize":
+      return { ...state, wide: action.wide, detailsOpen: action.wide };
+    case "details":
+      return { ...state, detailsOpen: action.open };
+    case "selectDeck":
+      return { ...state, selected: action.id, detailsOpen: true };
+    case "create":
+      return { ...state, creating: action.open };
+    case "created":
+      return {
+        ...state,
+        screen: "Deck library",
+        cardInfo: false,
+        searchesOpen: false,
+        selected: action.id,
+        creating: false,
+        detailsOpen: state.wide,
+      };
+  }
+}

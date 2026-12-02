@@ -1,0 +1,126 @@
+@layer components {
+  .study-review {
+    @apply flex h-dvh flex-col overflow-hidden bg-surface;
+  }
+  .study-review-header {
+    @apply flex shrink-0 items-center gap-x-6 gap-y-2 border-b border-line bg-surface py-2 pr-4;
+    min-height: max(52px, var(--window-heading-height, 0px));
+    padding-inline-start: calc(var(--window-controls-width, 0px) + 12px);
+    app-region: drag;
+    user-select: none;
+  }
+  .study-deck {
+    @apply flex min-w-0 items-center gap-2;
+  }
+  .study-deck svg {
+    @apply size-9 shrink-0 rounded-xl bg-selected p-2.5 text-accent-foreground;
+  }
+  .study-deck h1 {
+    @apply truncate text-object;
+  }
+  .study-counts {
+    @apply flex items-center gap-4 border-l border-line pl-6 text-caption text-muted-foreground;
+  }
+  .study-counts li {
+    @apply flex items-center gap-x-1.5 whitespace-nowrap;
+  }
+  .study-counts li > span:last-child {
+    @apply m-0;
+  }
+  .study-count-dot {
+    @apply size-1.5 shrink-0 rounded-full bg-primary;
+  }
+  .study-counts [data-queue="learning"] .study-count-dot {
+    background: #e9a23b;
+  }
+  .study-counts [data-queue="review"] .study-count-dot {
+    background: #10a985;
+  }
+  .study-counts strong {
+    @apply text-control font-semibold text-ink tabular-nums;
+  }
+  .study-tools {
+    @apply ml-auto flex shrink-0 items-center gap-1;
+    app-region: no-drag;
+  }
+  .study-end-menu {
+    display: none;
+  }
+  .study-stage {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+  .study-content {
+    @apply min-h-0 flex-1;
+  }
+  .study-response {
+    @apply relative flex min-h-19 shrink-0 items-center justify-center gap-2 border-t border-line bg-surface px-3 py-3;
+    padding-inline: max(12px, calc((100% - 720px) / 2));
+    --radius-lg: 9999px;
+  }
+  .study-grade {
+    @apply grid min-w-0 flex-1 gap-1 text-center;
+    --secondary: color-mix(in oklch, var(--grade-fill) 80%, white);
+    --secondary-foreground: var(--grade-ink);
+  }
+  .study-grade button {
+    @apply min-h-10 font-medium;
+  }
+  .study-interval {
+    @apply text-caption font-normal tabular-nums;
+    color: var(--grade-ink);
+  }
+  @media (min-width: 720px) {
+    .study-stage[data-grouped] {
+      justify-content: safe center;
+    }
+    .study-stage[data-grouped] .study-content {
+      flex: 0 1 auto;
+    }
+    .study-stage[data-grouped] .study-response {
+      border: 0;
+      padding-block: 16px 24px;
+    }
+  }
+  @media (max-width: 480px) {
+    .study-grade button {
+      @apply min-h-11;
+    }
+    .study-end-toolbar {
+      display: none;
+    }
+    .study-end-menu {
+      display: block;
+    }
+    .study-deck {
+      min-height: 32px;
+    }
+  }
+  @media (max-width: 660px) {
+    .study-review-header {
+      @apply flex-wrap gap-x-2;
+    }
+    .study-counts {
+      @apply order-3 w-full gap-4 border-0 pb-0.5 pl-0;
+    }
+    .study-counts li {
+      @apply flex gap-1.5;
+    }
+    .study-counts li > span:last-child {
+      @apply mt-0;
+    }
+    .study-deck {
+      flex: 1 1 70px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .study-grade {
+      animation: study-grade-in 160ms ease-out;
+    }
+  }
+  @keyframes study-grade-in {
+    from {
+      opacity: 0.45;
+      transform: translateY(3px);
+    }
+  }
+}

@@ -1,0 +1,69 @@
+import { useState } from "react";
+import type { CardScope } from "@orbit/contracts";
+import { buildQuery, group, scopeRule, type Group, type Rule } from "./expression";
+
+export interface Filters {
+  base: string;
+  tree: Group;
+}
+
+function append(tree: Group, item: Rule): Group {
+  if (tree.join === "all" || tree.items.length < 2)
+    return { ...tree, join: "all", items: [...tree.items, item] };
+  return group([tree, item]);
+}
+
+function filledConditions(tree: Group): Group {
+  const items: Group["items"] = [];
+  for (const item of tree.items) {
+    if (item.type === "rule") {
+      if (item.value.trim()) items.push(item);
+    } else {
+      const child = filledConditions(item);
+      if (child.items.length) items.push(child);
+    }
+  }
+  return { ...tree, items };
+}
+
+export function useBrowserFilters(
+  query: string,
+  scope: CardScope,
+  apply: (query: string, scope: CardScope) => void,
+) {
+  const [saved, setSaved] = useState<Filters>();
+  const current = saved && buildQuery(saved.base, saved.tree) === query ? saved : undefined;
+  function withRule(item: Rule): Filters {
+    return current
+      ? { ...current, tree: append(current.tree, item) }
+      : { base: query, tree: group([item]) };
+  }
+
+  function update(next: Filters, nextScope: CardScope) {
+    const tree = filledConditions(next.tree);
+    setSaved(tree.items.length ? { ...next, tree } : undefined);
+    apply(buildQuery(next.base, tree), nextScope);
+  }
+
+  return {
+    current,
+    draftForBuilder() {
+      if (scope !== "all") return withRule(scopeRule(scope));
+      return current ?? { base: query, tree: group() };
+    },
+    submit: (next: Filters) => update(next, "all"),
+    add: (item: Rule) => update(withRule(item), scope),
+    remove(id: string) {
+      if (current)
+        update(
+          {
+            ...current,
+            tree: { ...current.tree, items: current.tree.items.filter((item) => item.id !== id) },
+          },
+          scope,
+        );
+    },
+  };
+}
+
+export type BrowserFilters = ReturnType<typeof useBrowserFilters>;

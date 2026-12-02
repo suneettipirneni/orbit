@@ -1,0 +1,67 @@
+import { BrowserWindow, systemPreferences } from "electron";
+import { fileURLToPath } from "node:url";
+
+export function createWindow(
+  title: string,
+  width: number,
+  height: number,
+  trustedOrigin: string,
+  surface: "workspace" | "viewer" | "study" = "viewer",
+  clozeSuggestions = false,
+) {
+  const window = new BrowserWindow({
+    title,
+    width,
+    height,
+    show: false,
+    ...(process.platform === "darwin" &&
+      ({
+        titleBarStyle: "hidden",
+        titleBarOverlay: true,
+        trafficLightPosition: { x: 14, y: 17 },
+      } as const)),
+    backgroundColor: "#ffffff",
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      ...(surface === "study" && {
+        preload: fileURLToPath(new URL("./study-preload.cjs", import.meta.url)),
+      }),
+      ...(surface === "workspace" && {
+        additionalArguments: clozeSuggestions ? ["--orbit-local-cloze"] : [],
+        preload: fileURLToPath(new URL("./workspace-preload.cjs", import.meta.url)),
+      }),
+    },
+  });
+  window.on("page-title-updated", (event) => event.preventDefault());
+  const contents = window.webContents;
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.on("will-navigate", (event) => event.preventDefault());
+  const session = contents.session;
+  session.setPermissionRequestHandler((source, permission, respond, details) => {
+    const audio =
+      permission === "media" &&
+      "mediaTypes" in details &&
+      details.mediaTypes?.length === 1 &&
+      details.mediaTypes[0] === "audio";
+    if (
+      !audio ||
+      !details.isMainFrame ||
+      new URL(details.requestingUrl).origin !== trustedOrigin ||
+      source.getURL().split("#")[0] !== trustedOrigin + "/"
+    )
+      return respond(false);
+    if (process.platform !== "darwin") return respond(true);
+    void systemPreferences.askForMediaAccess("microphone").then(respond, () => respond(false));
+  });
+  session.setPermissionCheckHandler(
+    (source, permission, origin, details) =>
+      permission === "media" &&
+      details.mediaType === "audio" &&
+      origin === trustedOrigin &&
+      !!source &&
+      source.getURL().split("#")[0] === trustedOrigin + "/",
+  );
+  return window;
+}

@@ -1,0 +1,5 @@
+#separator:tab
+#html:true
+#notetype column:1
+Basic (and reversed card)	"#Stars	""東京""
+Line"	"A <br />B<div>C &amp; D &#x1f680; &copy; [sound:s.wav]<img src=""one.jpg"">"

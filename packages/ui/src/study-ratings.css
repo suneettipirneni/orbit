@@ -1,0 +1,26 @@
+:root {
+  --plot-again: var(--orbit-rose-600);
+  --plot-hard: var(--orbit-orange-500);
+  --plot-good: var(--orbit-sky-600);
+  --plot-easy: var(--orbit-lime-600);
+}
+[data-ease="1"],
+[data-rating="1"] {
+  --grade-fill: var(--orbit-rose-400);
+  --grade-ink: var(--orbit-rose-950);
+}
+[data-ease="2"],
+[data-rating="2"] {
+  --grade-fill: var(--orbit-orange-300);
+  --grade-ink: var(--orbit-orange-950);
+}
+[data-ease="3"],
+[data-rating="3"] {
+  --grade-fill: var(--orbit-sky-300);
+  --grade-ink: var(--orbit-sky-950);
+}
+[data-ease="4"],
+[data-rating="4"] {
+  --grade-fill: var(--orbit-lime-300);
+  --grade-ink: var(--orbit-lime-950);
+}

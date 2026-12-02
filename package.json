@@ -1,0 +1,34 @@
+{
+  "name": "orbit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "turbo run build",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "test": "turbo run test",
+    "desktop": "pnpm build && pnpm --filter @orbit/desktop start",
+    "dev": "pnpm build && node apps/api/src/start.ts",
+    "test:desktop": "pnpm build && pnpm --filter @orbit/desktop test:electron",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --deny-warnings .",
+    "typecheck": "turbo run check",
+    "package:mac": "pnpm build && pnpm --filter @orbit/desktop package:mac",
+    "test:mac": "pnpm package:mac && node apps/desktop/test/packaged-collection.ts && node apps/desktop/test/packaged-workspace.ts && node apps/desktop/test/packaged-deck-options.ts && node apps/desktop/test/finder-open.ts && node apps/desktop/test/electron-transfers.ts --packaged && node apps/desktop/test/browser-tag-catalog.ts && node apps/desktop/test/browser-appearance.ts && node apps/desktop/test/browser-toolbar.ts && node apps/desktop/test/redesigned-workspace.ts && node apps/desktop/test/browser-toggles.ts && node apps/desktop/test/browser-action-shortcuts.ts && node apps/desktop/test/browser-inline-editor.ts && node apps/desktop/test/browser-row-drag.ts && node apps/desktop/test/card-deck-drag.ts && node apps/desktop/test/browser-infinite.ts && node apps/desktop/test/browser-row-range.ts --packaged && node apps/desktop/test/template-deck.ts && node apps/desktop/test/browser-go.ts && node apps/desktop/test/browser-sidebar.ts && node apps/desktop/test/note-preview-order.ts && node apps/desktop/test/preview-browser-pages.ts && node apps/desktop/test/browser-mode-selection.ts && node apps/desktop/test/card-distributions.ts && node apps/desktop/test/hourly-reviews.ts && node apps/desktop/test/due-forecast.ts && node apps/desktop/test/study-day-refresh.ts && node apps/desktop/test/image-occlusion.ts && node apps/desktop/test/fsrs-simulation.ts && node apps/desktop/test/preset-subdecks.ts && node apps/desktop/test/limit-policies.ts && node apps/desktop/test/delete-note-type.ts && node apps/desktop/test/latex-settings.ts && node apps/desktop/test/restore-note-type.ts && node apps/desktop/test/review-timer.ts && node apps/desktop/test/packaged-controls.ts && node apps/desktop/test/auto-advance.ts && node apps/desktop/test/auto-advance-audio.ts && node apps/desktop/test/auto-advance-typing.ts && node apps/desktop/test/auto-advance-audio.ts no-wait && node apps/desktop/test/custom-scheduling.ts && node apps/desktop/test/custom-scheduling.ts --fsrs && node apps/desktop/test/custom-scheduling-recovery.ts && node apps/desktop/test/batch-optimization.ts && node apps/desktop/test/card-network-settings.ts && node apps/desktop/test/custom-scheduling-recovery.ts --loop && node apps/desktop/test/card-network-runtime.ts && node apps/desktop/test/review-content.ts && node apps/desktop/test/profile-manager.ts && node apps/desktop/test/profile-switch.ts && node apps/desktop/test/profile-active.ts && node apps/desktop/test/profile-relaunch.mjs",
+    "setup:compatibility": "uv sync --locked",
+    "test:compatibility": "node apps/desktop/test/smoke.ts && node apps/desktop/test/backup-smoke.ts && node apps/desktop/test/maintenance-smoke.ts && node apps/desktop/test/sync-smoke.ts && node apps/desktop/test/transfer-smoke.ts",
+    "brand:guide": "pnpm --filter @orbit/web brand:guide",
+    "brand:swatch": "pnpm brand:guide && node apps/desktop/scripts/render-brand-swatch.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

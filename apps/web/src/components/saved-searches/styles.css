@@ -1,0 +1,44 @@
+@layer components {
+  .saved-searches-trigger {
+    @apply inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-control font-medium text-muted-foreground hover:bg-chrome hover:text-ink;
+  }
+  .saved-searches-trigger[aria-expanded="true"] {
+    @apply bg-selected text-sky-800;
+  }
+  .saved-filter {
+    @apply my-3 w-full;
+  }
+  .saved-list li {
+    @apply flex items-center gap-2 border-b border-line;
+  }
+  .run-saved {
+    @apply flex min-w-0 flex-1 items-start gap-2 py-2.5 text-left;
+  }
+  .run-saved svg {
+    @apply mt-0.5 text-primary;
+  }
+  .run-saved span {
+    @apply grid min-w-0 gap-1;
+  }
+  .run-saved strong {
+    @apply text-body font-semibold wrap-anywhere;
+  }
+  .run-saved code {
+    @apply text-caption text-muted-foreground whitespace-pre-wrap wrap-anywhere;
+  }
+  .edit-saved {
+    @apply grid size-7 shrink-0 place-items-center;
+  }
+  .saved-search-form {
+    @apply py-4;
+  }
+  .saved-search-form fieldset {
+    @apply grid gap-1.5;
+  }
+  .query-label {
+    @apply mt-2 flex items-center justify-between gap-2;
+  }
+  .remove-saved {
+    @apply mt-4 flex items-center gap-1.5 justify-self-start py-1;
+  }
+}

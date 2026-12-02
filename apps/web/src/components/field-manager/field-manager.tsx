@@ -1,0 +1,100 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@orbit/ui/components/ui/dialog";
+import { useRef, useState } from "react";
+import { Button } from "@orbit/ui/button";
+import { X } from "lucide-react";
+import { request } from "../../lib/api";
+import { useBrowserDetails } from "../card-browser/use-note-fields";
+import { FieldForm } from "./field-form";
+const list = () => request("fieldTypes", {});
+const read = (id: number) => request("fieldDefinition", { modelId: id });
+function Fields({
+  id,
+  models,
+  choose,
+  close,
+  saved,
+}: {
+  id: number;
+  models: { id: number; name: string }[];
+  choose: (id: number) => void;
+  close: () => void;
+  saved: () => void;
+}) {
+  const { fields, error } = useBrowserDetails(read, id, 0);
+  return fields ? (
+    <FieldForm def={fields} models={models} choose={choose} close={close} saved={saved} />
+  ) : (
+    <p className="p-3" role={error ? "alert" : "status"}>
+      {error || "Loading fields…"}
+    </p>
+  );
+}
+export function FieldManager({
+  initialModelId,
+  profile,
+  close,
+  saved,
+}: {
+  initialModelId?: number;
+  profile: string;
+  close: () => void;
+  saved: () => void;
+}) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const { fields, error } = useBrowserDetails(list, profile, 0);
+  const [selection, choose] = useState<number | undefined>(initialModelId);
+  const id = selection ?? fields?.selected ?? fields?.models[0]?.id;
+  function dismiss(el: HTMLElement) {
+    const cancel = el.querySelector<HTMLButtonElement>("[data-field-dismiss]");
+    if (cancel) cancel.click();
+    else close();
+  }
+  return (
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open) => {
+        if (open) return;
+        const surface = contentRef.current;
+        if (!surface) return;
+
+        dismiss(surface);
+      }}
+    >
+      <DialogContent
+        ref={contentRef}
+        showCloseButton={false}
+        className="field-manager w-[min(505px,calc(100vw-16px))] max-w-none sm:max-w-none p-0 gap-0"
+        aria-labelledby="manage-fields-title"
+      >
+        <DialogHeader className="fields-heading flex-row items-center justify-between">
+          <DialogTitle id="manage-fields-title">Manage fields for note type</DialogTitle>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close field manager"
+            onClick={(e) =>
+              dismiss(e.currentTarget.closest<HTMLElement>("[data-slot=dialog-content]")!)
+            }
+          >
+            <X />
+          </Button>
+        </DialogHeader>
+        {fields && id ? (
+          <Fields
+            key={id}
+            id={id}
+            models={fields.models}
+            choose={choose}
+            close={close}
+            saved={saved}
+          />
+        ) : (
+          <p className="p-3" role={error ? "alert" : "status"}>
+            {error || "Loading note types…"}
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

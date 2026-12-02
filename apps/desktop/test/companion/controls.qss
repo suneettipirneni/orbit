@@ -1,0 +1,32 @@
+QDialog, QMainWindow { background-color: palette(base); }
+QPushButton {
+    color: palette(window-text);
+    background-color: rgba(128,128,128,24);
+    border: 1px solid rgba(128,128,128,42);
+    border-radius: 6px;
+    padding: 4px 9px;
+}
+QPushButton:hover { background-color: palette(midlight); }
+QPushButton:focus, QListWidget:focus { border-color: #0284c7; }
+QPushButton#login, QPushButton#getAddons {
+    color: white;
+    background-color: #0077b9;
+    border-color: #006599;
+}
+QPushButton:disabled { color: palette(mid); }
+QListWidget {
+    background: palette(base);
+    border: 1px solid rgba(128,128,128,42);
+    border-radius: 6px;
+    padding: 3px;
+}
+QListWidget::item { padding: 4px 6px; }
+QListWidget::item:selected { color: #075985; background: #e8f5fe; }
+QGroupBox {
+    font-weight: 600;
+    border: 0;
+    border-top: 1px solid rgba(128,128,128,42);
+    margin-top: 10px;
+    padding-top: 8px;
+}
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; }

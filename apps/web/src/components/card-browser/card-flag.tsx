@@ -1,0 +1,21 @@
+import { Flag, FlagOff } from "lucide-react";
+
+const colors = ["", "#cb3f45", "#bd651e", "#31834b", "#277bc0", "#c24488", "#128482", "#8056ae"];
+const names = ["Remove flag", "Red", "Orange", "Green", "Blue", "Pink", "Turquoise", "Purple"];
+
+export function flagName(index: number, labels: Record<string, string>) {
+  return labels[index] || names[index];
+}
+export function CardFlag({ index, label }: { index: number; label?: string }) {
+  if (!index) return <FlagOff aria-hidden="true" />;
+  return (
+    <Flag
+      aria-hidden={!label}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      fill="currentColor"
+      style={{ color: colors[index] }}
+      className="inline-block size-[13px] shrink-0 align-middle"
+    />
+  );
+}

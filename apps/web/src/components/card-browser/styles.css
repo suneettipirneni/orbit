@@ -1,0 +1,166 @@
+@layer components {
+  .browser-content {
+    container-type: inline-size;
+  }
+  .card-search {
+    @apply ml-auto flex min-w-0 items-center gap-2;
+  }
+  .linked-cards button {
+    @apply h-auto w-full justify-between text-left;
+  }
+  .linked-cards small {
+    @apply block;
+  }
+  .browser-scopes {
+    @apply inline-flex shrink-0 items-center;
+  }
+  @container (max-width: 485px) {
+    .card-search {
+      @apply ml-0 flex-1;
+    }
+  }
+  @container (max-width: 420px) {
+    .card-search {
+      @apply basis-full;
+    }
+  }
+  .browser-table tbody td {
+    @apply truncate text-muted-foreground;
+  }
+  .browser-paging {
+    @apply flex items-center justify-end gap-1.5 border-t border-line py-2 text-caption text-muted-foreground;
+  }
+  .browser-paging span {
+    @apply mr-auto;
+  }
+  .note-fields + .session {
+    @apply mt-4;
+  }
+  .note-fields dt {
+    @apply shrink-0 text-control font-medium text-muted-foreground;
+  }
+  .note-fields > div {
+    @apply pt-4;
+  }
+
+  .browser-table .batch-check-cell {
+    @apply w-[29px] px-1 text-center;
+  }
+  .delete-scope {
+    @apply mt-3 mb-3 border-b border-line pb-3 text-control;
+  }
+  .delete-note-list {
+    @apply mt-2 divide-y divide-line border-y border-line;
+  }
+  .delete-note-list li {
+    @apply flex min-w-0 items-center justify-between gap-2 py-1.5;
+  }
+  .delete-note-list strong,
+  .delete-note-list small {
+    @apply block wrap-anywhere;
+  }
+  .delete-note-list li > small {
+    @apply shrink-0 text-muted-foreground;
+  }
+  .batch-toolbar {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1;
+  }
+  @container (max-width: 900px) {
+    .batch-toolbar {
+      @apply gap-1 px-2;
+    }
+    .batch-secondary-action,
+    .batch-preview {
+      @apply size-7 p-0;
+    }
+    .batch-secondary-action span,
+    .batch-preview span {
+      @apply hidden;
+    }
+  }
+  .batch-count {
+    @apply inline-flex items-center gap-0.5 border-r border-primary/20 pr-1.5 text-control;
+  }
+  .batch-notice {
+    @apply py-2 text-control;
+  }
+  .destination-list {
+    @apply space-y-3 pt-3;
+  }
+  .destination-list .search {
+    @apply flex w-full;
+  }
+  .destination-list fieldset {
+    @apply overflow-hidden rounded-control border border-line;
+  }
+  .destination-heading,
+  .destination-option {
+    @apply flex min-h-[32px] items-center gap-2 px-2.5 text-control;
+  }
+  .destination-heading {
+    @apply justify-between border-b border-line bg-chrome/50;
+  }
+  .destination-heading span,
+  .destination-option small {
+    @apply text-caption text-muted-foreground;
+  }
+  .destination-spacer {
+    @apply size-6 shrink-0;
+  }
+  .destination-row {
+    @apply flex items-center;
+  }
+  .destination-option {
+    @apply min-w-0 flex-1 cursor-pointer;
+  }
+  .destination-option span {
+    @apply min-w-0 wrap-anywhere;
+  }
+  .destination-option small {
+    @apply ml-auto;
+  }
+  .batch-tag-form {
+    @apply pt-3;
+  }
+  .selection-tags {
+    @apply mt-4;
+  }
+  .selection-tags h3 {
+    @apply mb-1.5;
+  }
+  .selection-tags ul {
+    @apply overflow-hidden rounded-control border border-line;
+  }
+  .selection-tags li + li {
+    @apply border-t border-line;
+  }
+  .selection-tags button {
+    @apply w-full justify-start text-left;
+  }
+  .selection-tags button span {
+    @apply min-w-0 wrap-anywhere;
+  }
+  .selection-tags button small {
+    @apply ml-auto shrink-0 text-caption;
+  }
+}
+
+@layer components {
+  .batch-toolbar .batch-count {
+    @apply border-0;
+  }
+  .browser-table[aria-label="Notes"] {
+    @apply table-fixed;
+  }
+  .browser-table[aria-label="Notes"] [data-numeric="true"] {
+    @apply text-right tabular-nums;
+  }
+  .browser-table[aria-label="Notes"] thead th {
+    @apply sticky top-0 z-1 bg-chrome;
+  }
+  @container (max-width: 520px) {
+    .notes-table-scroll .browser-table tbody button {
+      @apply whitespace-normal text-left;
+    }
+  }
+}

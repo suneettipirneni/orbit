@@ -1,0 +1,88 @@
+@layer components {
+  .study-complete {
+    @apply flex min-h-dvh flex-col bg-chrome/50;
+  }
+  .study-complete > header {
+    @apply flex min-h-13 items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3;
+  }
+  .study-complete > header span {
+    @apply inline-flex min-w-0 items-center gap-2 wrap-anywhere;
+  }
+  .study-complete > header svg {
+    @apply size-4 shrink-0;
+  }
+  .study-complete > header span:first-child {
+    @apply text-object;
+  }
+  .study-complete > header span:first-child svg {
+    @apply text-primary;
+  }
+  .study-complete > header span:last-child {
+    @apply shrink-0 text-control text-muted-foreground tabular-nums;
+  }
+  .completion-body {
+    @apply grid flex-1 place-items-center px-4 py-8;
+  }
+  .completion-heading {
+    @apply flex items-center gap-4;
+  }
+  .completion-heading h1 {
+    @apply text-page;
+  }
+  .session-rating-ring {
+    @apply relative grid size-14 shrink-0 place-items-center text-ink;
+  }
+  .session-rating-ring > svg:last-child {
+    @apply size-5;
+  }
+  .session-rating-ring > .session-rating-arcs {
+    @apply absolute inset-0 size-full -rotate-90 fill-none;
+    stroke-width: 5.5;
+  }
+  .session-rating-arcs circle {
+    stroke: var(--grade-fill, var(--color-line));
+  }
+  .summary-ratings [data-rating] {
+    --color-primary: var(--grade-fill);
+    --primary: var(--grade-fill);
+  }
+  .summary-ratings h2 {
+    @apply text-section;
+  }
+  .rating-distribution {
+    @apply mt-1;
+  }
+  .rating-distribution > div {
+    @apply relative grid min-h-9 grid-cols-[4rem_minmax(0,1fr)] items-center gap-3 border-t border-line/70 text-control;
+  }
+  .rating-distribution dt {
+    @apply text-muted-foreground;
+  }
+  .rating-distribution dd {
+    @apply grid grid-cols-[minmax(0,1fr)_3ch_1.5rem] items-center gap-2 text-right font-medium tabular-nums;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .completion-heading,
+    .summary-ratings {
+      animation: summary-appear 200ms ease-out;
+    }
+    .session-rating-ring > .session-rating-arcs {
+      animation: summary-appear 240ms ease-out;
+    }
+    .session-rating-ring > svg:last-child {
+      animation: session-mark-in 260ms ease-out;
+    }
+  }
+  @keyframes summary-appear {
+    from {
+      opacity: 0.5;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes session-mark-in {
+    from {
+      opacity: 0.2;
+      transform: scale(0.78);
+    }
+  }
+}

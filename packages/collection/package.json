@@ -1,0 +1,46 @@
+{
+  "name": "@orbit/collection",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./media-types.json": "./src/media-types.json",
+    "./browser-selection": "./src/browser-selection.ts",
+    "./note-grid-page": "./src/note-grid-page.ts",
+    "./card-grid-page": "./src/card-grid-page.ts",
+    "./browser-filter-values": "./src/browser-filter-values.ts",
+    "./batch-tag-summary": "./src/batch-tag-summary.ts",
+    "./move-destinations": "./src/move-destinations.ts",
+    "./type-catalog": "./src/type-catalog.ts",
+    "./note-type-editors": "./src/note-type-editors.ts",
+    "./creation-options": "./src/creation-options.ts",
+    "./card-fields": "./src/card-fields.ts",
+    "./study-report": "./src/statistics/report.ts",
+    "./study-card-search": "./src/statistics/card-search.ts",
+    "./filtered-preview": "./src/filtered-preview.ts",
+    "./note-details": "./src/note-details.ts",
+    "./duplicate-groups": "./src/duplicate-groups.ts",
+    "./editor-duplicates": "./src/editor-duplicates.ts",
+    "./editable-note": "./src/editable-note.ts",
+    "./field-types": "./src/field-types.ts",
+    "./text-import": "./src/text-import/index.ts",
+    "./transfer-metadata": "./src/transfer-metadata.ts",
+    "./note-text-export": "./src/note-text-export.ts",
+    "./card-text-export": "./src/card-text-export.ts",
+    "./filtered-sample": "./src/filtered-sample.ts",
+    "./native/editor": "./src/native/editor/index.ts",
+    "./process": "./src/native/worker.ts",
+    "./test-engine": "./test/legacy-engine.ts",
+    "./native/legacy-profile": "./src/native/legacy-profile/index.ts"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@orbit/anki-core": "workspace:*",
+    "@orbit/anki-renderer": "workspace:*",
+    "@orbit/contracts": "workspace:*"
+  }
+}

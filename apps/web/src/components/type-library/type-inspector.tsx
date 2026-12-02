@@ -1,0 +1,114 @@
+import { TypeActions } from "./type-actions";
+import { SelectField } from "@orbit/ui/components/select-field";
+import { Example } from "./example";
+import { Braces, Pencil, X } from "lucide-react";
+import { Button } from "@orbit/ui/button";
+import { DetailDrawer } from "@orbit/ui/detail-drawer";
+import { entryKey, type CatalogEntry } from "./catalog-entry";
+export function TypeInspector({
+  entry,
+  profile,
+  index,
+  wide,
+  close,
+  edit,
+  fields,
+  remove,
+  restore,
+  latex,
+  add,
+  select,
+}: {
+  entry: CatalogEntry;
+  profile?: string;
+  index: number;
+  wide: boolean;
+  close: () => void;
+  edit: () => void;
+  fields: () => void;
+  remove: () => void;
+  restore: () => void;
+  latex: () => void;
+  add: () => void;
+  select: (index: number) => void;
+}) {
+  const { type } = entry,
+    template = type.templates[Math.max(0, index)];
+  return (
+    <DetailDrawer
+      inline={wide}
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          close();
+          if (wide) document.getElementById("type-" + entryKey(entry))?.focus();
+        }
+      }}
+      returnFocus={() => document.getElementById("type-" + entryKey(entry))}
+      closeIcon={<X />}
+      accessory={<TypeActions latex={latex} restore={restore} remove={remove} />}
+      title={type.name}
+      description={
+        type.notes.toLocaleString() + " " + (type.notes === 1 ? "note" : "notes") + " in collection"
+      }
+      actions={
+        <>
+          <Button onClick={edit}>
+            <Pencil />
+            Edit template
+          </Button>
+          <Button variant="outline" onClick={add}>
+            Add note
+          </Button>
+        </>
+      }
+    >
+      <section className="type-section">
+        <header>
+          <h3>
+            Card templates{" "}
+            <span className="ml-1 text-caption font-normal text-muted-foreground">
+              {type.templates.length}
+            </span>
+          </h3>
+          <SelectField
+            aria-label="Preview template"
+            value={Math.max(0, index)}
+            onValueChange={(selectionValue) => select(Number(selectionValue))}
+            items={type.templates.map((t, i) => ({ label: t.name, value: i }))}
+          />
+        </header>
+        {template && (
+          <>
+            <h4>{template.sample ? "Example card" : "Template source"}</h4>
+            <Example profile={profile} template={template} />
+          </>
+        )}
+      </section>
+      <section className="type-section">
+        <header>
+          <h3>
+            Fields{" "}
+            <span className="ml-1 text-caption font-normal text-muted-foreground">
+              {type.fields.length}
+            </span>
+          </h3>
+          <Button variant="ghost" onClick={fields}>
+            <Braces />
+            Manage fields
+          </Button>
+        </header>
+        <ol>
+          {type.fields.map((f, i) => (
+            <li key={f.name}>
+              <small>{i + 1}</small>
+              <span>{f.name}</span>
+              {i === type.sort && <small>Sort field</small>}
+              {f.required && <small>Required</small>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </DetailDrawer>
+  );
+}

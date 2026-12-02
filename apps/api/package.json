@@ -1,0 +1,17 @@
+{
+  "name": "@orbit/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@imagemagick/magick-wasm": "^0.0.46",
+    "@orbit/anki-renderer": "workspace:*",
+    "@orbit/collection": "workspace:*",
+    "@orbit/contracts": "workspace:*"
+  }
+}

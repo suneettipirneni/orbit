@@ -1,0 +1,72 @@
+@layer components {
+  .study-outlook {
+    @apply my-3 grid min-w-0 rounded-panel border border-line;
+    grid-template-columns: minmax(0, 1.6fr) minmax(12rem, 1fr);
+  }
+  .study-outlook h2 {
+    @apply text-section;
+  }
+  .outlook-series,
+  .outlook-load {
+    @apply min-w-0 px-3.5 py-3;
+  }
+  .outlook-load {
+    @apply border-l border-line;
+  }
+  .outlook-series header {
+    @apply flex flex-wrap items-start justify-between gap-2;
+  }
+  .study-outlook p {
+    @apply mt-0.5 text-caption text-muted-foreground;
+  }
+  .outlook-load ul {
+    @apply mt-2;
+  }
+  .outlook-load li + li {
+    @apply border-t border-line/60;
+  }
+  .outlook-load strong {
+    @apply min-w-4 text-right font-medium tabular-nums;
+  }
+  @container (max-width:580px) {
+    .study-outlook {
+      @apply grid-cols-1;
+    }
+    .outlook-load {
+      @apply border-t border-l-0;
+    }
+    .outlook-series,
+    .outlook-load {
+      @apply px-2.5;
+    }
+  }
+  .library-workspace .content {
+    container-type: inline-size;
+  }
+}
+@layer components {
+  [data-phase="new"] {
+    @apply bg-chart-1;
+  }
+  .deck-counts [data-phase="learning"] {
+    @apply bg-amber-400;
+  }
+  .deck-counts [data-phase="review"] {
+    @apply bg-emerald-500;
+  }
+  .deck-session .deck-counts {
+    @apply mt-2.5 grid-cols-3 border-0 py-0;
+  }
+  .deck-session .deck-counts > div {
+    @apply border-l border-line px-3 first:border-0 first:pl-0;
+  }
+  .deck-session .deck-counts dt {
+    @apply flex items-center gap-1.5 text-caption font-medium;
+  }
+  .deck-counts dt i {
+    @apply size-1.5 rounded-full;
+  }
+  .deck-session .deck-counts dd {
+    @apply mt-0.5 text-section;
+  }
+}

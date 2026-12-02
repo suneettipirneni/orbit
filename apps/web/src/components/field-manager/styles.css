@@ -1,0 +1,84 @@
+@layer components {
+  .field-manager {
+    @apply w-[min(505px,calc(100%-16px))] max-w-none overflow-hidden p-0;
+    max-height: calc(100dvh - 16px);
+  }
+  .field-manager[data-open] {
+    @apply flex flex-col;
+  }
+  .fields-heading,
+  .field-manager section header {
+    @apply flex shrink-0 items-center justify-between gap-2;
+  }
+  .fields-heading {
+    @apply min-h-11 px-3.5 py-1.5;
+  }
+  .fields-scroll {
+    @apply min-h-0 overflow-y-auto px-4;
+  }
+  .field-type {
+    @apply flex min-w-0 items-center gap-2;
+    @apply py-2.5;
+  }
+  .field-type :is([data-slot="select-trigger"], input) {
+    @apply flex-1;
+  }
+  .field-list,
+  .field-options {
+    @apply border-t border-line py-3;
+  }
+  .field-list header {
+    @apply mb-2;
+  }
+  .field-list .actions {
+    @apply gap-1;
+  }
+  .schema-rows {
+    @apply max-h-44 overflow-auto;
+  }
+  .schema-rows button strong {
+    @apply min-w-0 flex-1 truncate font-medium;
+  }
+  .schema-rows button span {
+    @apply w-14 truncate text-caption text-muted-foreground;
+  }
+  .schema-rows small {
+    @apply text-caption text-primary;
+  }
+  .field-order {
+    @apply mt-1 flex items-center justify-end gap-1 text-caption text-muted-foreground;
+  }
+  .field-order span {
+    @apply mr-auto;
+  }
+  .field-options {
+    @apply grid grid-cols-2 gap-x-3 gap-y-2;
+  }
+  .field-options header,
+  .field-options .full {
+    @apply col-span-2;
+  }
+  .fields-footer {
+    @apply shrink-0 flex-wrap items-center;
+  }
+  .fields-footer :is(p, [data-slot="field-error"]) {
+    @apply w-full;
+  }
+  .fields-footer button:first-of-type:not([data-field-dismiss]) {
+    @apply mr-auto;
+  }
+  @media (max-width: 440px) {
+    .fields-heading,
+    .fields-scroll,
+    .fields-footer {
+      @apply px-2.5;
+    }
+    .schema-rows button span {
+      @apply w-10;
+    }
+    .field-type {
+      @apply flex min-w-0 items-center gap-2;
+      @apply items-end;
+    }
+  }
+}

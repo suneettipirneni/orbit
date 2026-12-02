@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.turbo/**",
+    ".venv/**",
+    ".orbit-data/**",
+    "design/review.html",
+    "design/brand-guide.html",
+    "packages/ui/src/components/ui/**",
+    "packages/ui/src/hooks/use-highlighted-code.ts",
+    "packages/ui/src/hooks/use-mobile.ts",
+    "packages/ui/src/lib/highlighter.tsx",
+    "pnpm-lock.yaml"
+  ]
+}

@@ -1,0 +1,133 @@
+html,
+body {
+  background: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+#outer {
+  border-top: 1px solid #dce1e7;
+  padding: 10px clamp(10px, 4vw, 42px);
+  background: #fff;
+}
+#outer button {
+  font-family: inherit;
+  background: #f3f4f6;
+  color: #23262c;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+#outer button:focus-visible {
+  outline: 2px solid #006fa8;
+  outline-offset: 2px;
+}
+#outer #middle {
+  width: 100%;
+}
+#middle td[align="center"] {
+  padding-top: 0;
+}
+#outer #ansbut {
+  margin: 2px 0;
+}
+#middle center > table {
+  width: 100%;
+  max-width: 720px;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+#middle td:has(> button[data-ease]) {
+  padding: 0 3px;
+}
+#middle td:first-child:has(> button[data-ease]) {
+  padding-inline-start: 0;
+}
+#middle td:last-child:has(> button[data-ease]) {
+  padding-inline-end: 0;
+}
+#outer button[data-ease] {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 8px;
+  background: var(--grade-fill);
+  color: var(--grade-ink);
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#outer button[data-ease]:hover {
+  filter: brightness(0.95);
+}
+#outer button[data-ease] .nobold {
+  position: static;
+  display: block;
+  transform: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+#outer #ansbut {
+  min-height: 44px;
+  min-width: 158px;
+  border: 1px solid #0068a1;
+  background: linear-gradient(#0784c6, #0075b5);
+  box-shadow: inset 0 1px 0 #ffffff38;
+  color: white;
+  padding-inline: 22px;
+  font-size: 15px;
+  font-weight: 600;
+}
+#outer #ansbut:hover {
+  background: #006da9;
+}
+#ansbut .stattxt {
+  display: none;
+}
+#outer > table > tbody > tr > td.stat:not(:has(#time:not(:empty))) {
+  display: none;
+}
+@media (min-width: 840px) {
+  #outer {
+    border-top: 0;
+    padding-block: 12px;
+  }
+  #outer #ansbut {
+    min-width: 148px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #outer button {
+    transition:
+      filter 100ms ease,
+      scale 100ms ease;
+  }
+  #outer button:active {
+    scale: 0.97;
+  }
+  #outer button[data-ease] {
+    animation: study-grade-in 140ms ease-out;
+  }
+}
+@keyframes study-grade-in {
+  from {
+    opacity: 0.65;
+  }
+}
+.night-mode,
+.night-mode body,
+.nightMode #outer {
+  background: #212328;
+  border-color: #373b43;
+}

@@ -1,0 +1,134 @@
+@layer components {
+  .type-library {
+    @apply min-w-0;
+    container-type: inline-size;
+  }
+  .type-toolbar [data-slot="select-trigger"],
+  .type-section [data-slot="select-trigger"] {
+    @apply h-7 max-w-full;
+  }
+  .type-results {
+    @apply grid items-stretch gap-3;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  }
+  .type-results strong {
+    @apply flex items-center gap-1.5 break-words text-section;
+  }
+  .type-symbol {
+    @apply inline-grid size-6 shrink-0 place-items-center text-muted-foreground;
+  }
+  .type-symbol svg {
+    @apply size-3.5;
+  }
+  .type-subtitle,
+  .type-count {
+    @apply truncate text-caption text-muted-foreground;
+  }
+  .type-count {
+    @apply pt-1 tabular-nums;
+  }
+  .type-example {
+    @apply my-1 grid min-w-0 grid-cols-2 divide-x divide-line overflow-hidden rounded-control border border-line bg-background;
+  }
+  .type-example > span {
+    @apply flex min-w-0 flex-col gap-1 p-2;
+  }
+  .type-example small {
+    @apply text-caption font-medium text-muted-foreground;
+  }
+  .type-example > span > span {
+    @apply line-clamp-2 text-control wrap-anywhere;
+  }
+  .type-example[data-source] > span > span {
+    @apply font-mono text-caption text-ink;
+  }
+  .type-results .type-example {
+    @apply my-1 min-h-28 grid-cols-2 divide-x divide-y-0 rounded-lg border border-line bg-muted/20;
+  }
+  .type-results .type-example > span {
+    @apply flex flex-col items-start gap-2 px-3 py-3;
+  }
+  .type-results .type-example > span > span {
+    @apply line-clamp-3;
+  }
+  .type-results[data-list="true"] {
+    @apply block overflow-auto rounded-control border border-line;
+  }
+  .type-table {
+    @apply w-full min-w-0 table-fixed;
+  }
+  .type-table :is(th, td) {
+    @apply h-11 truncate px-3 py-1 text-left;
+  }
+  .type-table .type-context {
+    @apply text-muted-foreground;
+  }
+  .type-table .type-number {
+    @apply w-[90px] text-right tabular-nums;
+  }
+  .type-table th button {
+    @apply w-full min-w-0 py-0 text-left;
+  }
+  .type-mobile-context {
+    @apply hidden;
+  }
+  .type-example img {
+    @apply h-12 w-full object-contain object-left;
+  }
+  .type-section .type-example img {
+    @apply h-auto max-h-32;
+  }
+  .type-section:first-child {
+    @apply pt-2;
+  }
+  .type-section {
+    @apply mb-4 border-b border-line pb-4 last:mb-0 last:border-0;
+  }
+  .type-section h3 {
+    @apply text-control font-semibold;
+  }
+  .type-section header {
+    @apply flex items-center justify-between;
+  }
+  .type-section [data-slot="select-trigger"] {
+    @apply m-0 max-w-[65%];
+  }
+  .type-section h4 {
+    @apply mt-4 mb-2 text-caption font-medium text-muted-foreground;
+  }
+  .type-section .type-example {
+    @apply grid-cols-1 divide-x-0 divide-y;
+  }
+  .type-section .type-example > span {
+    @apply gap-2 px-3 py-3;
+  }
+  .type-section .type-example > span > span {
+    @apply line-clamp-none whitespace-pre-line;
+  }
+  .type-section li {
+    @apply flex min-h-9 items-center gap-2 border-b border-line py-1.5 text-control last:border-0;
+  }
+  .type-section li > span {
+    @apply flex-1;
+  }
+  .type-section li small {
+    @apply text-caption text-muted-foreground;
+  }
+  @container (max-width:520px) {
+    .type-table th:first-child {
+      width: auto;
+    }
+    .type-table .type-context {
+      @apply hidden;
+    }
+    .type-table .type-mobile-context {
+      @apply block truncate text-caption font-normal text-muted-foreground;
+    }
+    .type-table .type-number {
+      @apply w-[62px];
+    }
+    .type-table th button {
+      @apply py-1;
+    }
+  }
+}

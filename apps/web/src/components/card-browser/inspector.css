@@ -1,0 +1,166 @@
+@layer components {
+  .drawer-heading:has(.copy-note-button) .drawer-identity {
+    @apply mt-0;
+  }
+  .inline-detail:has(.copy-note-button) {
+    container: note-inspector / inline-size;
+  }
+  .copy-note-button span {
+    @apply hidden;
+  }
+  @container note-inspector (min-width: 320px) {
+    .copy-note-button span {
+      @apply inline;
+    }
+  }
+  .inspector-answer {
+    @apply mt-1.5;
+  }
+  .inspector-answer .note-fields > div {
+    @apply pt-0;
+  }
+  .inspector-answer .note-fields > div + div {
+    @apply mt-1.5;
+  }
+  .inspector-answer .note-fields dt {
+    @apply text-control font-medium text-muted-foreground;
+  }
+  .inspector-answer .note-fields dd {
+    @apply m-0 text-body text-ink;
+  }
+  .browser-meta,
+  .note-inspector-tags,
+  .inspector-history,
+  .inspector-cards {
+    @apply mt-2.5 border-t border-line pt-2;
+    container-type: inline-size;
+  }
+  .browser-meta dl {
+    @apply grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1;
+  }
+  .browser-meta dl > div {
+    @apply col-span-full grid grid-cols-subgrid items-baseline text-control;
+  }
+  .detail-drawer .browser-meta dl {
+    @apply grid-cols-[max-content_minmax(0,1.2fr)_max-content_minmax(0,1fr)] items-start gap-x-1.5 gap-y-0.5;
+  }
+  .detail-drawer .browser-meta dl > div {
+    @apply col-span-2 items-center;
+  }
+  .detail-drawer .browser-meta dl > .many-tags {
+    @apply col-span-full grid-cols-[max-content_minmax(0,1fr)];
+  }
+  .detail-drawer .inspector-answer {
+    @apply mt-0.5;
+  }
+  .detail-drawer :is(.browser-meta, .inspector-history) {
+    @apply mt-1 pt-0.5;
+  }
+  .detail-drawer .history-totals {
+    @apply my-0;
+  }
+  .browser-meta dt {
+    @apply text-caption text-muted-foreground;
+  }
+  .browser-meta dd {
+    @apply min-w-0 tabular-nums wrap-anywhere;
+  }
+  .browser-meta .deck-label > span:last-child {
+    @apply overflow-visible text-clip whitespace-normal wrap-anywhere;
+  }
+  .history-heading,
+  .inspector-cards header {
+    @apply flex items-center justify-between gap-2;
+  }
+  .inspector-history h3,
+  .inspector-cards h3 {
+    @apply text-body font-semibold;
+  }
+  @container (max-width: 230px) {
+    .browser-meta .deck-mark {
+      @apply hidden;
+    }
+    .history-action-label {
+      @apply sr-only;
+    }
+  }
+  .history-totals {
+    @apply my-1.5 grid grid-cols-2 gap-x-2 text-control;
+  }
+  .history-totals div {
+    @apply inline-flex flex-wrap items-baseline gap-x-1.5;
+  }
+  .history-totals dt,
+  .inspector-history p {
+    @apply text-muted-foreground;
+  }
+  .history-totals dd {
+    @apply font-medium text-ink tabular-nums;
+  }
+  .inspector-history li:last-child {
+    @apply border-b-0;
+  }
+  .inspector-history li {
+    @apply grid min-h-5 grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_auto] items-center gap-1.5 border-b border-line/60 text-control tabular-nums;
+  }
+  .note-inspector-tags {
+    @apply grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-4;
+  }
+  .note-inspector-tags h3 {
+    @apply text-caption font-normal text-muted-foreground;
+  }
+  .inspector-cards .linked-cards li + li {
+    @apply border-t border-line/60;
+  }
+  .inspector-cards .linked-cards button {
+    @apply min-h-8;
+  }
+  .inspector-history li small {
+    @apply text-caption text-muted-foreground;
+  }
+}
+
+@layer components {
+  .inspector-reading {
+    @apply my-4 rounded-lg bg-chrome p-3;
+  }
+  .inspector-reading .note-fields dd {
+    @apply mt-1.5 text-reading leading-6;
+  }
+  .detail-drawer .inspector-reading {
+    @apply my-1 rounded-none border-0 p-0;
+  }
+}
+
+@layer components {
+  .browser-workspace .inline-detail .drawer-body {
+    @apply px-5;
+  }
+  .browser-workspace .inline-detail .detail-title {
+    @apply pt-3 text-lg leading-7;
+  }
+  .browser-workspace .inline-detail .inspector-reading {
+    @apply mt-5 mb-0 rounded-none border-t border-line bg-transparent px-0 pt-5 pb-2;
+  }
+  .browser-workspace .inline-detail .inspector-reading .note-fields dt {
+    @apply text-caption font-medium;
+  }
+  .browser-workspace .inline-detail .inspector-reading .note-fields dd {
+    @apply mt-2 text-sm leading-6;
+  }
+  .browser-workspace .inline-detail .browser-meta {
+    @apply mt-0 border-t-0 pt-0 pb-2;
+  }
+  .browser-workspace .inline-detail .browser-meta dl {
+    @apply gap-y-3;
+  }
+  .browser-workspace .inline-detail .inspector-history {
+    @apply mt-4 pt-5;
+  }
+  .browser-workspace .inline-detail .history-totals {
+    @apply my-4;
+  }
+  .browser-workspace .inline-detail .inspector-history li {
+    @apply min-h-9;
+  }
+}

@@ -1,0 +1,43 @@
+@layer components {
+  .type-conversion {
+    @apply space-y-1.5 py-2 text-control;
+  }
+  .type-destination {
+    @apply grid gap-1;
+  }
+  .type-destination > span,
+  .mapping-head,
+  .sibling-count,
+  .cloze-mapping {
+    @apply text-muted-foreground;
+  }
+  .type-destination [data-slot="select-value"] {
+    -webkit-line-clamp: unset;
+  }
+  .type-mapping {
+    @apply mt-3 min-w-0;
+  }
+  .type-mapping legend {
+    @apply w-full border-b border-line pb-1 text-body font-semibold;
+  }
+  .mapping-row,
+  .mapping-head {
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-center gap-1;
+  }
+  .mapping-head {
+    @apply pt-1 text-caption;
+  }
+  .mapping-row {
+    @apply border-b border-line/60 py-1;
+  }
+  .mapping-row svg {
+    @apply size-3 text-muted-foreground;
+  }
+  .cloze-mapping,
+  .conversion-impact {
+    @apply mt-2 text-caption;
+  }
+  .conversion-impact p {
+    @apply text-amber-900;
+  }
+}

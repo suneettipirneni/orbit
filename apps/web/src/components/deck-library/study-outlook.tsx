@@ -1,0 +1,123 @@
+import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
+import { Progress } from "@orbit/ui/components/ui/progress";
+import { ViewSwitch } from "@orbit/ui/components/view-switch";
+import { Button } from "@orbit/ui/button";
+import { itemColor } from "../../lib/item-color";
+import { WeekChart } from "./week-chart";
+import { useState } from "react";
+import type { DeckRow, StudyStatistics } from "@orbit/contracts";
+import { dateLabel, sum } from "../statistics/series";
+import { DeckMark } from "./deck-mark";
+
+export function StudyOutlook({
+  decks,
+  data,
+  error,
+  select,
+}: {
+  decks: DeckRow[];
+  data?: StudyStatistics;
+  error?: string;
+  select: (id: number) => void;
+}) {
+  const [period, setPeriod] = useState<"forecast" | "history" | "availability">("forecast");
+  const leaders = decks
+    .map((deck) => ({ deck, due: deck.new + deck.learning + deck.review }))
+    .filter(({ due }) => due > 0)
+    .sort((a, b) => b.due - a.due)
+    .slice(0, 4);
+  const last = data?.history.at(-1)?.date;
+  const days =
+    period === "history"
+      ? data?.history.map((day) => ({
+          label: dateLabel(day.date, { weekday: "short" }),
+          full: dateLabel(day.date),
+          count: sum(day.answers),
+          answers: day.answers,
+        }))
+      : data?.forecast.slice(0, 7).map((count, index) => {
+          const date = new Date(last + "T12:00:00");
+          date.setDate(date.getDate() + index);
+          return {
+            count,
+            label: index === 0 ? "Today" : date.toLocaleDateString(undefined, { weekday: "short" }),
+            full: date.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+          };
+        });
+  return (
+    <section className="study-outlook block [&_[data-slot=chart]]:h-36" aria-label="Study overview">
+      <div className="outlook-series">
+        <header>
+          <div>
+            <h2>
+              {period === "availability"
+                ? "Available by deck"
+                : period === "forecast"
+                  ? "Upcoming reviews"
+                  : "Review activity"}
+            </h2>
+            {period !== "availability" && (
+              <p>
+                {days ? sum(days.map((d) => d.count)).toLocaleString() : "—"}{" "}
+                {period === "forecast"
+                  ? "scheduled in the next 7 days"
+                  : "answers in the last 7 days"}
+              </p>
+            )}
+          </div>
+          <ViewSwitch
+            className="outlook-switch"
+            label="Chart series"
+            value={period}
+            options={[
+              { value: "forecast", label: "Forecast" },
+              { value: "history", label: "Activity" },
+              { value: "availability", label: "By deck" },
+            ]}
+            onChange={setPeriod}
+          />
+        </header>
+        {period !== "availability" &&
+          (error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : days ? (
+            <WeekChart key={period} days={days} history={period === "history"} />
+          ) : (
+            <p role="status">Loading study activity…</p>
+          ))}
+      </div>
+      {period === "availability" && (
+        <div className="outlook-load border-0 pt-0">
+          <h2 className="sr-only">Available by deck</h2>
+          {leaders.length ? (
+            <ul>
+              {leaders.map(({ deck, due }) => (
+                <li
+                  key={deck.id}
+                  className="grid grid-cols-[minmax(0,1fr)_25%_auto] items-center gap-2"
+                  data-tone={itemColor(deck.name)}
+                >
+                  <Button
+                    variant="ghost"
+                    className="min-w-0 justify-self-start"
+                    onClick={() => select(deck.id)}
+                  >
+                    <DeckMark name={deck.name} />
+                    <span className="truncate">{deck.name}</span>
+                    <span className="sr-only">available, inspect deck</span>
+                  </Button>
+                  <Progress aria-hidden="true" value={(100 * due) / leaders[0].due} />
+                  <strong>{due}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No cards available today.</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

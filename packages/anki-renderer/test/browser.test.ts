@@ -1,0 +1,299 @@
+import { schedulingProgram } from "../src/scheduling/program.ts";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+import { chromium } from "playwright-core";
+import { verifyPreviewAutoplay } from "./preview-autoplay.ts";
+import { openAnkiCollection, startCardFrameServer, type RenderedFace } from "../src/node/index.ts";
+
+test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, hints and image occlusion", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-card-browser-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const col = await openAnkiCollection(join(dir, "collection.anki2"), { create: true });
+  t.after(() => col.close());
+  const web = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL("../", import.meta.url)),
+    logLevel: "error",
+    server: { host: "127.0.0.1", port: 0 },
+    esbuild: { jsx: "automatic" },
+  });
+  t.after(() => web.close());
+  await web.listen();
+  const address = web.httpServer!.address();
+  assert(address && typeof address !== "string");
+  const parentOrigin = "http://127.0.0.1:" + address.port;
+  const server = await startCardFrameServer({ ...col, parentOrigin });
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.ORBIT_TEST_CHROME || undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(parentOrigin + "/test/fixture.html");
+  await page.waitForFunction(() => "show" in window);
+  const frame = page.frameLocator("iframe");
+  async function show(face: RenderedFace, nativeAudio = true, review = false) {
+    await page.evaluate(
+      ({ face, url, nativeAudio, review }) =>
+        (
+          window as unknown as { show(f: RenderedFace, u: string, n: boolean, r: boolean): void }
+        ).show(face, url, nativeAudio, review),
+      { face, url: server.frameUrl, nativeAudio, review },
+    );
+  }
+
+  const image = await col.writeMedia(
+    "star 逃.svg",
+    Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100"><rect width="240" height="100" fill="#456"/></svg>',
+    ),
+  );
+  await col.writeMedia(
+    "_card.js",
+    Buffer.from("document.querySelector('#loaded').textContent = 'custom script ran'"),
+  );
+  const models = await col.noteTypes();
+  const id = (n: string) => models.find((x) => x.name === n)!.id;
+  const custom = await col.createNoteType({
+    name: "Vocabulary",
+    kind: "standard",
+    fields: ["Front", "Back", "Hint"],
+    css: ".card{font-size:18px}.word{color:rgb(4,78,120)}",
+    templates: [
+      {
+        name: "Recall",
+        question:
+          '<div class="word">{{Front}}</div>{{hint:Hint}}<p id="loaded"></p><script src="_card.js"></script>',
+        answer: "{{FrontSide}}<hr id=answer><div class=answer>{{Back}}</div>",
+      },
+    ],
+  });
+  const note = await col.addNote({
+    noteTypeId: custom,
+    deckId: 1,
+    fields: {
+      Front: `An orbit \\(x^2\\) [sound:orbit.ogg]<img src="${image}">`,
+      Back: "Ellipse",
+      Hint: "Two foci",
+    },
+  });
+  const scheduling = {
+    turn: "browser-test-turn",
+    program: schedulingProgram(
+      'customData.good.content = document.getElementById("qa").textContent; customData.good.runs = (window.schedulingRuns = (window.schedulingRuns || 0) + 1);',
+      { current: {}, again: {}, hard: {}, good: {}, easy: {} },
+      {},
+      "{}",
+    ),
+  };
+  const schedulingFace = await col.renderCard(note.cardIds[0], "question");
+  await page.evaluate(
+    ({ face, url, scheduling }) => {
+      (window as unknown as { show: (...args: unknown[]) => void }).show(
+        face,
+        url,
+        true,
+        true,
+        scheduling,
+      );
+    },
+    { face: schedulingFace, url: server.frameUrl, scheduling },
+  );
+  await page.waitForFunction(() => !!document.body.dataset.schedulingResult);
+  const scheduled = JSON.parse(
+    (await page.locator("body").getAttribute("data-scheduling-result")) || "{}",
+  );
+  const customData = JSON.parse(scheduled.good.customData);
+  assert.match(customData.content, /An orbit/);
+  assert.equal(customData.runs, 1);
+  await page.evaluate(
+    ({ face, url, scheduling }) => {
+      delete document.body.dataset.schedulingResult;
+      (window as unknown as { show: (...args: unknown[]) => void }).show(
+        face,
+        url,
+        true,
+        true,
+        scheduling,
+      );
+    },
+    { face: schedulingFace, url: server.frameUrl, scheduling },
+  );
+  await page.waitForFunction(() => !!document.body.dataset.schedulingResult);
+  assert.equal(
+    JSON.parse(
+      JSON.parse((await page.locator("body").getAttribute("data-scheduling-result")) || "{}").good
+        .customData,
+    ).runs,
+    1,
+  );
+  await show(await col.renderCard(note.cardIds[0], "question"));
+  const qa = frame.locator("#qa");
+  await qa.getByText("custom script ran").waitFor();
+  assert.equal(
+    await qa.locator(".word").evaluate((el) => getComputedStyle(el).color),
+    "rgb(4, 78, 120)",
+  );
+  await frame.locator("mjx-container").waitFor();
+  assert.equal(
+    await qa.locator("img").evaluate((el) => (el as HTMLImageElement).naturalWidth),
+    240,
+  );
+  await qa.locator("a.hint").click();
+  await qa.getByText("Two foci").waitFor();
+  await page.evaluate(() => {
+    document.body.dataset.playbackStates = "";
+  });
+  await qa.locator(".replay-button").click();
+  await page.waitForFunction(() => !!document.body.dataset.play);
+  assert.deepEqual(JSON.parse((await page.locator("body").getAttribute("data-play")) || "null"), {
+    tag: { kind: "file", filename: "orbit.ogg" },
+    side: "question",
+  });
+  // Inspect the live sandbox's boundary without executing any deck-provided host commands.
+  assert.equal(await qa.evaluate(() => window.origin), "null");
+  await show(await col.renderCard(note.cardIds[0], "answer"));
+  await qa.getByText("Ellipse", { exact: true }).waitFor();
+  const typed = await col.addNote({
+    noteTypeId: id("Basic (type in the answer)"),
+    deckId: 1,
+    fields: { Front: "Capital of Italy?", Back: "Rome" },
+  });
+  await show(await col.renderCard(typed.cardIds[0], "question"));
+  await frame.locator("#typeans").fill("Rope");
+  await page.evaluate(() => (window as unknown as { reveal(): void }).reveal());
+  await page.waitForFunction(() => document.body.dataset.typed === "Rope");
+  await show(await col.renderCard(typed.cardIds[0], "answer", { typedAnswer: "Rope" }));
+  assert.equal(await frame.locator(".typeBad").textContent(), "p");
+  await frame.locator("body").press("3");
+  await page.waitForFunction(() => document.body.dataset.rating === "3");
+
+  const typingFace = await col.renderCard(typed.cardIds[0], "question");
+  assert.equal(typingFace.stock?.kind, "basic");
+  await show(typingFace, true, true);
+  await qa.locator(".orbit-question input#typeans").fill("Roma");
+  await show({ ...typingFace, html: typingFace.html.replace("Italy?", "Italia?") }, true, true);
+  await qa.getByText("Capital of Italia?").waitFor();
+  assert.equal(await frame.locator("#typeans").inputValue(), "Roma");
+  await frame.locator("#typeans").press("Enter");
+  await page.waitForFunction(() => document.body.dataset.typed === "Roma");
+  const cloze = await col.addNote({
+    noteTypeId: id("Cloze"),
+    deckId: 1,
+    fields: { Text: "Earth orbits {{c1::the Sun}}.", "Back Extra": "One orbit per year 🌍" },
+  });
+  await show(await col.renderCard(cloze.cardIds[0], "question"), true, true);
+  await frame.locator(".orbit-blank").waitFor();
+  await show(await col.renderCard(cloze.cardIds[0], "answer"), true, true);
+  await qa.locator(".orbit-cloze-extra").getByText("One orbit per year 🌍").waitFor();
+  assert.equal(await qa.locator(".cloze").innerText(), "the Sun");
+  await show(await col.renderCard(note.cardIds[0], "question"), true, true);
+  await qa.getByText("custom script ran").waitFor();
+  assert.equal(await qa.locator(".orbit-face").count(), 0);
+
+  const long = await col.addNote({
+    deckId: 1,
+    noteTypeId: id("Basic"),
+    fields: {
+      Front: "Read the observation",
+      Back:
+        "<p>" +
+        "A long observation. ".repeat(160) +
+        "</p><table><tr>" +
+        "<td>Measurements</td>".repeat(18) +
+        "</tr></table>",
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await show(await col.renderCard(long.cardIds[0], "answer"), true, true);
+  const prose = qa.locator(".orbit-answer.orbit-prose");
+  await prose.locator(".orbit-table-scroll").waitFor();
+  const bounds = await prose.evaluate((el) => ({
+    overflows: document.documentElement.scrollWidth > window.innerWidth,
+    tall: document.documentElement.scrollHeight > window.innerHeight,
+    border: getComputedStyle(el.closest(".orbit-face")!).borderTopWidth,
+  }));
+  assert.deepEqual(bounds, { overflows: false, tall: true, border: "0px" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const io = await col.addNote({
+    deckId: 1,
+    noteTypeId: id("Image Occlusion"),
+    fields: {
+      Header: "Find the highlighted region",
+      Image: `<img src="${image}">`,
+      Occlusion: "{{c1::image-occlusion:rect:left=.1:top=.1:width=.4:height=.5:oi=1}}",
+      "Back Extra": "Region one",
+    },
+  });
+  const front = await col.renderCard(io.cardIds[0], "question");
+  await show(front, true, true);
+  const canvas = frame.locator("#image-occlusion-canvas");
+  await canvas.waitFor();
+  const maskPixel = () =>
+    canvas.evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      return Array.from(
+        c
+          .getContext("2d")!
+          .getImageData(Math.floor(c.width * 0.22), Math.floor(c.height * 0.3), 1, 1).data,
+      );
+    });
+  let masked: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    masked = await maskPixel();
+    if (masked[3]) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert(masked[3] > 0, "stock IO draws a non-transparent mask");
+  await show(await col.renderCard(io.cardIds[0], "answer"), true, true);
+  await qa.getByText("Region one").waitFor();
+  assert.notDeepEqual(await maskPixel(), masked, "the mask changes on reveal");
+
+  // A valid 0.1-second PCM WAV exercises browser decoding without external codecs.
+  const wav = Buffer.alloc(844, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(836, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(800, 40);
+  const sound = await col.writeMedia("lecture sample.wav", wav);
+  const basic = await col.addNote({
+    deckId: 1,
+    noteTypeId: id("Basic"),
+    fields: { Front: `Listen [sound:${sound}]`, Back: "Finished" },
+  });
+  const soundFace = await col.renderCard(basic.cardIds[0], "question");
+  await show({ ...soundFace, autoplay: false }, false, true);
+  await qa.locator(".replay-button").click();
+  const player = frame.locator("#orbit-playback audio");
+  await player.evaluate(
+    (el) =>
+      new Promise<void>((resolve, reject) => {
+        const audio = el as HTMLAudioElement;
+        if (audio.ended) resolve();
+        else {
+          audio.addEventListener("ended", () => resolve(), { once: true });
+          audio.addEventListener("error", () => reject(new Error("WAV failed to decode")), {
+            once: true,
+          });
+        }
+      }),
+  );
+  assert.equal(await player.evaluate((el) => (el as HTMLAudioElement).duration), 0.1);
+  await page.waitForFunction(() => document.body.dataset.playbackStates === "10");
+  await verifyPreviewAutoplay(page, soundFace, show);
+});

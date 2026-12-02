@@ -1,0 +1,116 @@
+@layer components {
+  .sync-screen {
+    container-type: inline-size;
+  }
+  .sync-screen :is(h2, dd) {
+    @apply font-medium text-ink;
+  }
+  .sync-screen dt {
+    @apply text-muted-foreground;
+  }
+  .sync-account {
+    @apply my-3 grid grid-cols-3 gap-y-1 divide-x divide-line border-b border-line pb-3;
+  }
+  .sync-account > div {
+    @apply min-w-0 px-3 py-2 text-control;
+  }
+  .sync-account dd {
+    @apply mt-1 flex items-center gap-1.5 break-all;
+  }
+  .sync-account svg {
+    @apply size-4 shrink-0 text-muted-foreground;
+  }
+  .sync-account[data-signed-in="true"] svg {
+    @apply text-primary;
+  }
+  .sync-work {
+    @apply grid min-w-0 items-start gap-3;
+  }
+  .sync-panels {
+    @apply grid min-w-0 gap-3;
+  }
+  .sync-panels section,
+  .sync-history {
+    @apply min-w-0 overflow-hidden rounded-panel border border-line;
+  }
+  @container (min-width:740px) {
+    .sync-work {
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 30%);
+    }
+  }
+  .sync-panels h2,
+  .sync-history h2 {
+    @apply text-section;
+  }
+  .sync-screen section > h2,
+  .sync-screen section > header {
+    @apply flex min-h-10 items-center justify-between gap-2 border-b border-line px-3;
+  }
+
+  .sync-counts {
+    @apply grid grid-cols-3 px-3 py-2;
+  }
+  .sync-counts dt {
+    @apply text-control capitalize;
+  }
+  .sync-counts dd {
+    @apply text-object tabular-nums;
+  }
+  .server-status {
+    @apply mx-3 flex min-h-8 flex-wrap items-center justify-between gap-1 border-t border-line py-1 text-control;
+  }
+  .server-status small {
+    @apply ml-1 text-caption text-muted-foreground;
+  }
+  .sync-options {
+    @apply px-3 py-1;
+  }
+  .sync-options > div {
+    @apply flex min-h-7 items-center justify-between gap-2 border-b border-line text-control last:border-0;
+  }
+  .sync-history thead {
+    @apply bg-chrome/75;
+  }
+  .sync-history p {
+    @apply p-3 text-control text-muted-foreground;
+  }
+  .sync-history table {
+    @apply w-full table-auto;
+  }
+  .sync-history :is(td, th) {
+    @apply h-table-row w-auto px-3 py-0 text-left;
+  }
+  .sync-history :is(td, th):first-child {
+    @apply w-28 whitespace-nowrap tabular-nums;
+  }
+  .sync-history :is(td, th):nth-child(2) {
+    @apply w-24;
+  }
+  .sync-history tbody tr {
+    @apply cursor-default;
+  }
+  @container (max-width:600px) {
+    .sync-account {
+      @apply grid-cols-1 divide-x-0 divide-y-0;
+    }
+    .sync-account > div {
+      @apply flex items-baseline justify-between gap-2;
+    }
+    .sync-account dd {
+      @apply m-0 text-right;
+    }
+    .sync-history table {
+      @apply min-w-0 table-fixed;
+    }
+    .sync-history :is(td, th) {
+      @apply px-1.5;
+    }
+    .sync-history :is(td, th):first-child,
+    .sync-history :is(td, th):nth-child(2) {
+      width: 6.5em;
+    }
+    .sync-history td:last-child {
+      @apply wrap-anywhere;
+    }
+  }
+}

@@ -1,0 +1,70 @@
+import { Badge } from "@orbit/ui/components/ui/badge";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardAction,
+} from "@orbit/ui/components/ui/card";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@orbit/ui/components/ui/empty";
+import { History } from "lucide-react";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableCell,
+  TableRow,
+  TableBody,
+} from "@orbit/ui/components/ui/table";
+import type { SyncActivity } from "@orbit/contracts";
+import { MediaLogDialog } from "./media-log-dialog";
+
+export function SyncHistory({ activity }: { activity?: SyncActivity }) {
+  return (
+    <Card size="sm" className="min-w-0 gap-0 rounded-xl border border-border ring-0">
+      <CardHeader className="border-b">
+        <CardTitle>Session activity</CardTitle>
+        <CardDescription>Collection and media transfers in this session.</CardDescription>
+        <CardAction>
+          <MediaLogDialog activity={activity} />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-0">
+        {activity?.events.length ? (
+          <Table aria-label="Sync session activity">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Time</TableHead>
+                <TableHead scope="col">Source</TableHead>
+                <TableHead scope="col">Activity</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {activity.events.map((event, i) => (
+                <TableRow key={activity.events.length - i + ":" + event.at}>
+                  <TableCell>{new Date(event.at).toLocaleTimeString()}</TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{event.source}</Badge>
+                  </TableCell>
+                  <TableCell className="wrap-anywhere whitespace-normal">{event.message}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : activity ? (
+          <Empty className="min-h-56">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <History />
+              </EmptyMedia>
+              <EmptyTitle>No sync activity in this session.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <p role="status">Loading activity…</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

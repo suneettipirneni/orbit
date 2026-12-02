@@ -1,0 +1,76 @@
+@layer components {
+  .backup-manager {
+    container-type: inline-size;
+  }
+  .backup-summary {
+    @apply my-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1;
+  }
+  .backup-volume,
+  .backup-retention {
+    @apply flex flex-wrap items-center gap-x-2 text-control;
+  }
+  .backup-volume strong {
+    @apply text-section tabular-nums;
+  }
+  .backup-volume span {
+    @apply border-l border-line pl-2 tabular-nums;
+  }
+  .backup-volume span,
+  .backup-retention span {
+    @apply text-muted-foreground;
+  }
+  .backup-files {
+    @apply overflow-hidden rounded-lg border border-line;
+  }
+  .backup-tools {
+    @apply flex items-center justify-between gap-2 border-b border-line p-2;
+  }
+  .backup-table thead {
+    @apply bg-chrome/65;
+  }
+  .backup-table :is(td, th) {
+    @apply h-table-row truncate px-2 py-0 text-left;
+  }
+  .backup-table th:first-child {
+    @apply w-auto;
+  }
+  .backup-table :last-child:is(td, th) {
+    @apply w-20 text-right tabular-nums;
+  }
+  .backup-properties {
+    @apply pt-3;
+  }
+  .backup-properties dl {
+    @apply mt-2 text-control;
+  }
+  .backup-properties dl div {
+    @apply grid grid-cols-[75px_minmax(0,1fr)] gap-2 py-0.5;
+  }
+  .backup-properties dt,
+  .backup-message {
+    @apply text-muted-foreground;
+  }
+  .backup-message {
+    @apply mt-1 text-control;
+  }
+  .backup-comparison {
+    @apply mt-2;
+  }
+  .backup-comparison :is(th, td) {
+    @apply h-7 text-right tabular-nums;
+  }
+  .backup-comparison th:first-child {
+    @apply text-left capitalize;
+  }
+  .backup-comparison tr {
+    @apply cursor-auto;
+  }
+  @media (max-width: 620px) {
+    .backup-table .backup-filename {
+      @apply hidden;
+    }
+    .backup-table th:first-child {
+      @apply w-auto;
+    }
+  }
+}

@@ -1,0 +1,232 @@
+@layer components {
+  .statistics {
+    @apply min-w-0 overflow-auto;
+    container-type: inline-size;
+  }
+  .stat-filters {
+    @apply my-3 grid grid-cols-2 items-end gap-x-3 gap-y-1.5 border-b border-line pb-3;
+  }
+
+  .stat-filters > span {
+    @apply col-span-full text-caption text-muted-foreground;
+  }
+  .stat-overview {
+    @apply mb-4 overflow-hidden rounded-panel border border-line;
+  }
+  .stat-trends {
+    @apply grid overflow-hidden;
+    grid-template-columns: minmax(0, 1fr) minmax(245px, 30%);
+  }
+  .stat-trends > .stat-panel {
+    @apply m-0 rounded-none border-0;
+  }
+  .stat-trends > .retention-panel {
+    @apply border-l border-line;
+  }
+  .retention-summary {
+    @apply my-3 flex items-center gap-3;
+  }
+  .retention-ring {
+    @apply grid size-20 shrink-0 place-items-center rounded-full bg-line;
+  }
+  .retention-ring strong {
+    @apply grid size-[62px] place-items-center rounded-full bg-surface text-stat tabular-nums;
+  }
+  .retention-summary p span {
+    @apply block;
+  }
+  .retention-cohorts {
+    @apply grid gap-3;
+  }
+  .retention-cohort {
+    @apply grid grid-cols-[1fr_auto] items-baseline gap-x-2 gap-y-1 text-control;
+  }
+  .retention-cohort dt {
+    @apply flex flex-wrap items-baseline gap-x-1.5;
+  }
+  .retention-cohort dd {
+    @apply contents;
+  }
+  .retention-cohort [data-slot="progress"] {
+    @apply col-span-full;
+  }
+  .metric-trend {
+    @apply hidden w-24 shrink-0;
+  }
+  @container (min-width: 620px) {
+    .metric-trend {
+      @apply block;
+    }
+  }
+  .activity-sparkline {
+    @apply h-6 w-full text-primary;
+  }
+  .stat-breakdown {
+    @apply flex flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-line px-5 py-3 text-caption text-muted-foreground;
+  }
+  .stat-breakdown > div {
+    @apply inline-flex items-baseline gap-1 whitespace-nowrap;
+  }
+  .stat-breakdown dd {
+    @apply font-medium text-foreground tabular-nums;
+  }
+  .stat-pair {
+    @apply grid gap-3;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+  .stat-panel {
+    @apply mb-3 min-w-0 rounded-panel border border-line px-3.5 py-3;
+  }
+  .stat-panel h2 {
+    @apply text-section;
+  }
+  .stat-panel header {
+    @apply mb-3 flex flex-wrap items-center gap-1.5;
+  }
+  .stat-panel header h2 {
+    @apply mr-auto;
+  }
+
+  .response-table {
+    @apply mt-1 min-w-[290px] table-auto;
+  }
+  .response-table :is(td, th) {
+    @apply w-auto px-1.5 py-1 text-right tabular-nums;
+  }
+  .response-table th:first-child {
+    @apply w-auto pl-0 text-left;
+  }
+  .response-table tbody tr {
+    @apply cursor-default;
+  }
+  .rating-key,
+  .chart-legend i {
+    @apply mr-1 inline-block size-2 rounded-[2px];
+  }
+  .chart-legend {
+    @apply mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line pt-2 text-caption text-muted-foreground;
+  }
+  .chart-legend strong,
+  .chart-legend b {
+    @apply font-medium text-ink tabular-nums;
+  }
+  @container (max-width:760px) {
+    .stat-trends {
+      @apply grid-cols-1;
+    }
+
+    .stat-pair {
+      @apply grid-cols-1 gap-0;
+    }
+    .stat-trends > .retention-panel {
+      @apply border-t border-l-0;
+    }
+    .retention-summary {
+      @apply mt-0.5 mb-2;
+    }
+    .retention-summary p span {
+      @apply inline;
+    }
+    .retention-ring {
+      @apply size-10;
+    }
+    .retention-ring strong {
+      @apply size-8 text-caption;
+    }
+    .retention-cohorts {
+      @apply grid-cols-2 gap-x-4;
+    }
+    .retention-cohort dt {
+      @apply grid;
+    }
+  }
+  @container (max-width:425px) {
+    .stat-panel {
+      @apply px-2.5;
+    }
+  }
+  @container (max-width:350px) {
+    .stat-history header h2 {
+      @apply w-full;
+    }
+    .stat-history .chart-legend {
+      @apply grid grid-cols-2 gap-x-4;
+    }
+    .stat-history .chart-legend > span {
+      @apply flex items-center gap-1;
+    }
+    .stat-history .chart-legend i {
+      @apply m-0;
+    }
+    .stat-history .chart-legend b {
+      @apply ml-auto;
+    }
+  }
+}
+
+@layer components {
+  .review-details {
+    @apply mb-3 min-w-0 overflow-hidden rounded-panel border border-line;
+  }
+  .review-views {
+    @apply self-start px-2;
+  }
+  .review-details :is(.daily-scroll, .table-scroll) {
+    @apply overflow-auto border-t border-line;
+  }
+  .review-details thead th {
+    @apply bg-chrome;
+  }
+  .daily-scroll {
+    max-height: 281px;
+  }
+  .review-details .response-table {
+    @apply m-0 w-full;
+  }
+  .review-details .response-table :is(th, td) {
+    @apply h-table-row px-2.5 py-0 whitespace-nowrap;
+  }
+  .review-details thead th {
+    @apply sticky top-0 z-1;
+  }
+  .daily-table {
+    min-width: 520px;
+  }
+  @container (min-width:620px) {
+    .stat-filters {
+      @apply my-5 flex flex-wrap items-center gap-3;
+    }
+    .stat-filters [data-slot="select-trigger"] {
+      @apply w-auto max-w-52;
+    }
+    .stat-filters > span {
+      @apply pb-0;
+    }
+  }
+}
+
+@layer components {
+  .activity-legend {
+    @apply flex items-center gap-1 text-caption text-muted-foreground;
+  }
+  .activity-legend i {
+    @apply size-2.5 rounded-[3px];
+  }
+  .review-calendar [data-activity="low"] {
+    background-color: var(--activity-low);
+  }
+  .review-calendar [data-activity="mid"] {
+    background-color: var(--activity-mid);
+  }
+  .review-calendar [data-activity="high"] {
+    background-color: var(--activity-high);
+    color: var(--color-primary-foreground);
+  }
+  .review-calendar button[data-activity] {
+    border: 2px solid var(--color-surface);
+  }
+  .review-calendar button[data-selected-single="true"] {
+    outline: 2px solid var(--brand-ink);
+    outline-offset: -2px;
+  }
+}

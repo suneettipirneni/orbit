@@ -1,0 +1,107 @@
+import { Button } from "@orbit/ui/button";
+import {
+  ChartNoAxesColumnIncreasing,
+  PanelsTopLeft,
+  ChevronRight,
+  Settings2,
+  FolderTree,
+  Trash2,
+  ListFilter,
+  SlidersHorizontal,
+} from "lucide-react";
+
+interface Props {
+  options?: () => void;
+  browse?: () => void;
+  dailyLimits?: () => void;
+  customStudy?: () => void;
+  organize: () => void;
+  remove: () => void;
+  statistics: () => void;
+}
+
+export function DeckCommands({
+  options,
+  browse,
+  customStudy,
+  dailyLimits,
+  organize,
+  remove,
+  statistics,
+}: Props) {
+  return (
+    <div className="deck-links">
+      {browse && (
+        <Button variant="ghost" onClick={browse}>
+          <PanelsTopLeft />
+          Browse cards
+          <ChevronRight />
+        </Button>
+      )}
+      {options && (
+        <Button
+          variant="ghost"
+          id="open-deck-options"
+          data-workspace-command=""
+          aria-haspopup="dialog"
+          onClick={options}
+        >
+          <Settings2 />
+          Deck options
+          <ChevronRight />
+        </Button>
+      )}
+      {dailyLimits && (
+        <Button
+          variant="ghost"
+          id="open-daily-limits"
+          data-workspace-command=""
+          aria-expanded={false}
+          onClick={dailyLimits}
+        >
+          <SlidersHorizontal /> Daily limits <ChevronRight />
+        </Button>
+      )}
+      {customStudy && (
+        <Button
+          variant="ghost"
+          id="open-custom-study"
+          data-workspace-command=""
+          aria-expanded={false}
+          onClick={customStudy}
+        >
+          <ListFilter />
+          Custom study
+          <ChevronRight />
+        </Button>
+      )}
+      <Button variant="ghost" onClick={statistics}>
+        <ChartNoAxesColumnIncreasing />
+        View statistics
+        <ChevronRight />
+      </Button>
+      <div className="deck-management">
+        <Button
+          variant="ghost"
+          size="sm"
+          id="open-organize-deck"
+          data-workspace-command=""
+          aria-expanded={false}
+          onClick={organize}
+        >
+          <FolderTree />
+          Organize deck
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          id="open-delete-deck"
+          data-workspace-command=""
+          onClick={remove}
+        >
+          <Trash2 /> Delete deck
+        </Button>
+      </div>
+    </div>
+  );
+}

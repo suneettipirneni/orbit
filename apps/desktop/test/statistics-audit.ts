@@ -1,0 +1,156 @@
+import type { StudyStatistics } from "@orbit/contracts";
+import { chooseOption } from "./choose-option.ts";
+import { verifyReviewSearch } from "./review-search-audit.ts";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { listen } from "@orbit/api";
+import { startWorkspaceEngine } from "@orbit/collection";
+import { root, python } from "@orbit/collection/test-engine";
+import { chromium } from "playwright-core";
+
+const directory = await mkdtemp(join(tmpdir(), "orbit-statistics-")),
+  filename = join(directory, "collection.anki2");
+execFileSync(python, [
+  join(root, "apps/desktop/test/fixtures/statistics_collection.py"),
+  filename,
+  join(directory, "reference.json"),
+]);
+const [week, expected]: StudyStatistics[] = JSON.parse(
+  await readFile(join(directory, "reference.json"), "utf8"),
+);
+const engine = startWorkspaceEngine({
+  databasePath: filename,
+  profile: "Web workspace",
+  create: true,
+});
+try {
+  const server = await listen(engine.call, false);
+  try {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1240, height: 820 } });
+      await page.goto(server.url);
+      await page.getByRole("button", { name: "Statistics", exact: true }).click();
+      const scope = page.getByLabel("Deck scope");
+      await chooseOption(scope, { label: "Astronomy" });
+      const count = expected.history.reduce((a, d) => a + d.answers.reduce((x, y) => x + y), 0);
+      await page
+        .getByRole("button", { name: "Reviews, " + count.toLocaleString("en-US"), exact: true })
+        .waitFor();
+      const metric = page.getByRole("button", { name: /^Reviews,/ });
+      const label = (await metric.getByText("Reviews", { exact: true }).boundingBox())!;
+      const value = (await metric.locator(".metric-total").boundingBox())!;
+      const trend = (await metric.locator("svg").boundingBox())!;
+      assert.ok(
+        value.y >= label.y + label.height && value.x === label.x,
+        "stack metric label and value",
+      );
+      assert.ok(
+        trend.width >= 72 && trend.height >= 20,
+        "reserve chart space independently of toggle icon sizing",
+      );
+      const rows = page.getByRole("table", { name: "Daily reviews" }).locator("tbody tr");
+      assert.equal(await rows.count(), expected.history.length);
+      const newest = expected.history.at(-1)!;
+      assert.equal(await rows.first().locator("time").getAttribute("datetime"), newest.date);
+      assert.deepEqual(
+        (await rows.first().locator("td").allTextContents()).slice(1, 5),
+        newest.answers.map(String),
+      );
+      const rowHeight = (await rows.first().boundingBox())!.height;
+      assert.ok(rowHeight >= 35 && rowHeight <= 37, "daily review row height: " + rowHeight);
+      await page.screenshot({ path: join(directory, "statistics-wide.png") });
+      await page.getByRole("tab", { name: "Review responses", exact: true }).click();
+      await page.getByRole("table", { name: "Review responses" }).getByText("Avg. time").waitFor();
+      await page.getByRole("tab", { name: "Daily reviews", exact: true }).click();
+      await page.getByRole("button", { name: /^Review time,/ }).click();
+      const day = page.locator("button[data-day]:enabled").first();
+      await day.click();
+      assert.equal(await day.getAttribute("data-selected-single"), "true");
+      await chooseOption(page.getByLabel("Group review history"), "7");
+      assert.equal(
+        await page
+          .getByRole("figure", { name: "Review time in minutes" })
+          .locator(".recharts-bar")
+          .first()
+          .locator(".recharts-bar-rectangle")
+          .count(),
+        5,
+      );
+      await chooseOption(page.getByLabel("Forecast period"), "31");
+      const backlog = page.getByRole("switch", { name: "Include overdue cards" });
+      if ((await backlog.isVisible()) && (await backlog.isChecked())) {
+        await backlog.click();
+        await backlog.and(page.locator('[aria-checked="false"]')).waitFor();
+      }
+      assert.equal(
+        await page
+          .getByRole("figure", { name: "Scheduled cards by due day" })
+          .locator(".recharts-bar")
+          .first()
+          .locator(".recharts-bar-rectangle")
+          .count(),
+        expected.forecast.filter((count) => count > 0).length,
+      );
+      await chooseOption(page.getByLabel("Date range"), "365");
+      await page.getByRole("button", { name: "Previous month" }).click();
+      await page.getByRole("button", { name: "Next month" }).click();
+      await chooseOption(page.getByLabel("Date range"), "7");
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 680 });
+        await page.locator(".stat-metrics").waitFor();
+        assert.ok(
+          await metric.locator("svg").isHidden(),
+          "keep the total legible at compact widths",
+        );
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          "page overflow at " + width,
+        );
+        if (width === 390)
+          await page.screenshot({
+            path: join(directory, "statistics-compact.png"),
+            fullPage: true,
+          });
+      }
+      await page.getByRole("button", { name: "Browse cards", exact: true }).click();
+      await page.getByText("50 matching cards").waitFor();
+      await page.getByRole("button", { name: "Expand sidebar" }).click();
+      await page.getByRole("button", { name: "Deck library", exact: true }).click();
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        "library overflow at 320",
+      );
+      await page.getByRole("button", { name: "Astronomy", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Browse cards", exact: true })
+        .click();
+      await page.getByText("50 matching cards").waitFor();
+      await page.getByRole("button", { name: "Expand sidebar" }).click();
+      await page.getByRole("button", { name: "Deck library", exact: true }).click();
+      await page.getByRole("button", { name: "Astronomy", exact: true }).click();
+      await page.getByRole("button", { name: "View statistics" }).click();
+      assert.equal(
+        await scope.getAttribute("data-value"),
+        String((await engine.call("library", {})).decks.find((d) => d.name === "Astronomy")!.id),
+      );
+      await page.setViewportSize({ width: 1240, height: 820 });
+      await verifyReviewSearch(page, engine.call, directory, week);
+      console.log(
+        "Verified report scope, time buckets, calendar, forecast, compact layout and card drill-down. Screenshots:",
+        directory,
+      );
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    server.close();
+  }
+} finally {
+  engine.close();
+  await engine.closed;
+}

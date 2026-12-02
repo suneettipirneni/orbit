@@ -1,0 +1,63 @@
+@layer components {
+  .source-code {
+    @apply min-h-0 min-w-0;
+  }
+  .source-code .tiptap {
+    @apply min-h-12 cursor-text break-words whitespace-pre-wrap px-2 py-1.5 font-mono text-[12px] leading-[18px] text-ink outline-none;
+    tab-size: 2;
+    font-variant-ligatures: none;
+  }
+  .source-panel {
+    @apply flex-1;
+  }
+  .source-panel > .source-code {
+    @apply flex-1 overflow-auto;
+  }
+  .source-panel > .source-code > div:first-child,
+  .source-panel .tiptap {
+    @apply min-h-full;
+  }
+  .source-panel .tiptap {
+    counter-reset: line;
+    @apply px-0;
+  }
+  .source-panel .tiptap p {
+    counter-increment: line;
+    @apply relative min-h-5 pr-2 pl-10;
+  }
+  .source-panel .tiptap p::before {
+    content: counter(line);
+    @apply absolute left-0 top-0 w-8 select-none border-r border-line pr-2 text-right text-muted-foreground;
+  }
+  .source-code .tok-typeName,
+  .source-code .tok-tagName {
+    color: #1e6482;
+  }
+  .source-code .tok-propertyName,
+  .source-code .tok-variableName {
+    color: #67428c;
+  }
+  .source-code .tok-string,
+  .source-code .tok-literal,
+  .source-code .tok-number {
+    color: #875029;
+  }
+  .source-code .tok-comment {
+    color: #63747c;
+    font-style: italic;
+  }
+  .source-code .tok-punctuation,
+  .source-code .tok-angleBracket {
+    color: #657581;
+  }
+  .anki-source-token {
+    @apply inline rounded-sm border border-sky-200 bg-sky-50 px-1 font-medium text-sky-800;
+    box-decoration-break: clone;
+  }
+  .anki-source-token small {
+    @apply mr-1 border-r border-sky-200 pr-1 text-sky-700;
+  }
+  .anki-source-token.ProseMirror-selectednode {
+    @apply outline-2 outline-sky-500;
+  }
+}

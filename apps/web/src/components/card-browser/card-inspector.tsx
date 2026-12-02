@@ -1,0 +1,125 @@
+import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
+import type { PreviewSearch } from "@orbit/contracts";
+import { InspectorProperties } from "./inspector-properties";
+import { useState, type ReactNode } from "react";
+import { AppWindow, Pencil, X } from "lucide-react";
+import type { BrowserCard } from "@orbit/contracts";
+import { CopyNoteButton } from "./copy-note-button";
+import { Button } from "@orbit/ui/button";
+import { DetailDrawer } from "@orbit/ui/detail-drawer";
+import { request } from "../../lib/api";
+import { FieldValues } from "./note-fields";
+import { useBrowserDetails, loadCardInfo } from "./use-note-fields";
+import { InspectorHistory } from "./inspector-history";
+import { SideMedia } from "../card-info/side-media";
+
+interface Props {
+  mark: ReactNode;
+  navigation: ReactNode;
+  focusCommands?: string;
+  returnFocus: () => HTMLElement | null;
+  previewSearch: PreviewSearch;
+  card: BrowserCard;
+  flagLabels: Record<string, string>;
+  wide: boolean;
+  open: boolean;
+  onEdit: () => void;
+  onCopy: () => void;
+  onInfo: () => void;
+  desktop: boolean;
+  revision: number;
+  onOpenChange: (open: boolean) => void;
+}
+export function CardInspector({
+  mark,
+  navigation,
+  focusCommands,
+  returnFocus,
+  card,
+  flagLabels,
+  wide,
+  open,
+  desktop,
+  revision,
+  previewSearch,
+  onEdit,
+  onCopy,
+  onInfo,
+  onOpenChange,
+}: Props) {
+  const [editError, setEditError] = useState<{ id: number; message: string }>();
+  const { fields: info, error } = useBrowserDetails(loadCardInfo, card.id, revision);
+  const question = info?.question || card.question;
+  function preview() {
+    setEditError(undefined);
+    void request("previewCard", { cardId: card.id, search: previewSearch }).catch((error: Error) =>
+      setEditError({ id: card.id, message: error.message }),
+    );
+  }
+  return (
+    <DetailDrawer
+      density="compact"
+      inline={wide}
+      open={open}
+      title={question}
+      description={card.noteType + " · " + card.template}
+      onOpenChange={(value) => {
+        onOpenChange(value);
+        if (wide && !value) returnFocus()?.focus();
+      }}
+      returnFocus={returnFocus}
+      closeIcon={<X />}
+      identity={mark}
+      accessory={<CopyNoteButton onClick={onCopy} />}
+      actions={
+        <>
+          <div className="col-span-full" data-workspace-events={focusCommands}>
+            {navigation}
+          </div>
+          <Button onClick={onEdit}>
+            <Pencil />
+            Edit note
+          </Button>
+          {desktop ? (
+            <Button variant="outline" onClick={preview}>
+              <AppWindow />
+              Preview
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(question)
+                  .catch((error: Error) => setEditError({ id: card.id, message: error.message }))
+              }
+            >
+              Copy question
+            </Button>
+          )}
+        </>
+      }
+    >
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {info ? (
+        <div className="inspector-answer inspector-reading">
+          <FieldValues title={question} fields={info.fields} />
+          <SideMedia media={info.answerMedia} />
+        </div>
+      ) : (
+        !error && <p role="status">Loading note…</p>
+      )}
+      <InspectorProperties card={card} tags={info?.tags ?? []} flagLabels={flagLabels} />
+      {info && <InspectorHistory card={info} onInfo={onInfo} />}
+      {editError?.id === card.id && (
+        <Alert variant="destructive">
+          <AlertDescription>{editError.message}</AlertDescription>
+        </Alert>
+      )}
+    </DetailDrawer>
+  );
+}
