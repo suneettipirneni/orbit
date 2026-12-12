@@ -68,9 +68,10 @@ nav,
   font-weight: 770;
   letter-spacing: -0.055em;
 }
-.brand svg {
+.brand img {
   width: 1.38em;
-  height: 1em;
+  height: 1.38em;
+  margin-inline: -0.12em -0.06em;
 }
 nav {
   gap: clamp(24px, 3.4vw, 48px);
