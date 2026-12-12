@@ -14,6 +14,8 @@ export function renderFace(core: CoreCollection, input: FaceInput): RenderedFace
   const platform =
     process.platform === "darwin" ? "isMac" : process.platform === "win32" ? "isWin" : "isLin";
   const night = input.night ?? false;
+  // Match the current draft, including unsaved CSS. A custom layout owns its colors.
+  const canUseStock = "cardId" in input || input.layout?.css === ctx.model.css;
   return {
     cardId: "cardId" in input ? input.cardId : 0,
     side: input.side,
@@ -23,6 +25,6 @@ export function renderFace(core: CoreCollection, input: FaceInput): RenderedFace
     bodyClass: `card card${ctx.ord + 1} ${platform}${night ? " nightMode night_mode" : ""}`,
     autoplay: ctx.autoplay,
     replayQuestionOnAnswer: ctx.replayQuestionOnAnswer,
-    stock: "cardId" in input ? stockPresentation(core, ctx, input.side === "answer", html) : null,
+    stock: canUseStock ? stockPresentation(core, ctx, input.side === "answer", html) : null,
   };
 }

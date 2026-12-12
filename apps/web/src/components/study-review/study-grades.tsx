@@ -1,13 +1,15 @@
+import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
 import { Button } from "@orbit/ui/button";
-import { RotateCcw, Minus, Check, ChevronsUp, Volume2 } from "lucide-react";
-export type Rating = 1 | 2 | 3 | 4;
-const ratings = [
-  ["Again", RotateCcw],
-  ["Hard", Minus],
-  ["Good", Check],
-  ["Easy", ChevronsUp],
-] as const;
+import { Volume2 } from "lucide-react";
+import {
+  RatingMark,
+  ratingName,
+  ratingValues,
+  type Rating,
+} from "@orbit/ui/components/rating-mark";
+export type { Rating };
+
 interface Props {
   answer: boolean;
   disabled: boolean;
@@ -32,12 +34,12 @@ export function StudyGrades({ answer, disabled, intervals, replay, reveal, rate 
       )}
       {answer ? (
         <ButtonGroup aria-label="Rate your answer" className="min-w-0 flex-1 gap-2">
-          {ratings.map(([label, Icon], index) => {
-            const value = (index + 1) as Rating;
+          {ratingValues.map((value, index) => {
+            const label = ratingName(value);
             return (
               <div key={value} className="study-grade" data-rating={value}>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="lg"
                   title={label + " (" + value + ")"}
                   aria-label={label}
@@ -45,8 +47,8 @@ export function StudyGrades({ answer, disabled, intervals, replay, reveal, rate 
                   disabled={disabled}
                   onClick={() => rate(value)}
                 >
-                  <Icon aria-hidden="true" className="size-3.5 max-[480px]:hidden" />
-                  <span className="flex items-baseline gap-1.5 max-[480px]:flex-col max-[480px]:items-center max-[480px]:gap-0">
+                  <RatingMark value={value} />
+                  <span className="flex min-w-0 flex-col items-start @max-[436px]:items-center">
                     <span>{label}</span>
                     {intervals?.[index] && (
                       <span className="study-interval" id={"study-interval-" + value}>
@@ -54,14 +56,29 @@ export function StudyGrades({ answer, disabled, intervals, replay, reveal, rate 
                       </span>
                     )}
                   </span>
+                  <Kbd aria-hidden="true" className="ml-auto @max-[631px]:hidden">
+                    {value}
+                  </Kbd>
                 </Button>
               </div>
             );
           })}
         </ButtonGroup>
       ) : (
-        <Button size="lg" title="Show answer (Space)" disabled={disabled} onClick={reveal}>
-          Show answer
+        <Button
+          size="lg"
+          className="h-10 gap-3 rounded-xl px-5"
+          title="Show answer (Space)"
+          disabled={disabled}
+          onClick={reveal}
+        >
+          Show answer{" "}
+          <Kbd
+            aria-hidden="true"
+            className="border-transparent bg-white/15 text-current max-[480px]:hidden"
+          >
+            Space
+          </Kbd>
         </Button>
       )}
     </footer>

@@ -132,3 +132,18 @@
     }
   }
 }
+
+@layer components {
+  .import-sample th:first-child {
+    @apply sticky left-0 z-2 border-r border-line;
+  }
+  .import-sample tbody th {
+    @apply z-1 bg-surface;
+  }
+  .import-sample td:first-of-type {
+    @apply font-medium;
+  }
+  .import-sample td + td {
+    @apply text-subtle;
+  }
+}

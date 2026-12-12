@@ -5,6 +5,7 @@ const shapes = [
   ["Small button", "--radius-button-sm"],
   ["Button", "--radius-button"],
   ["Panel", "--radius-panel"],
+  ["Reading card", "--radius-sheet"],
   ["Large button", "--radius-button-lg"],
 ];
 export function Dimensions() {

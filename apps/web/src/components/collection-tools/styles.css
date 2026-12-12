@@ -6,7 +6,7 @@
     @apply min-w-0;
   }
   .check-results {
-    @apply overflow-hidden rounded-panel border border-line;
+    @apply overflow-hidden border-y border-line;
   }
   .check-results .check-table thead {
     @apply bg-chrome;

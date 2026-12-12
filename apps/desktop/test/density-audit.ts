@@ -21,7 +21,7 @@ export async function verifyDensity(page: Page, directory: string) {
     };
   });
   assert.ok(
-    dimensions.row >= 35 && dimensions.row <= 37 && dimensions.count >= 12,
+    dimensions.row >= 31 && dimensions.row <= 33 && dimensions.count >= 12,
     JSON.stringify(dimensions),
   );
   await page.screenshot({ path: join(directory, "card-grid-density.png") });

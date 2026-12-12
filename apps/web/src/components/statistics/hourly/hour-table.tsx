@@ -1,6 +1,7 @@
 import type { ReviewHour } from "@orbit/contracts";
 import {
   Table,
+  TableMeasure,
   TableBody,
   TableCell,
   TableHead,
@@ -12,28 +13,43 @@ import { hourLabel } from "./hour-chart";
 
 export function HourTable({ hours }: { hours: ReviewHour[] }) {
   return (
-    <div className="daily-scroll" role="region" aria-label="Hourly review table" tabIndex={0}>
-      <Table aria-label="Reviews by local hour" className="response-table min-w-0">
-        <TableHeader>
-          <TableRow>
-            {["Hour", "Reviews", "Correct", "Accuracy"].map((title) => (
-              <TableHead key={title} scope="col">
-                {title}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {hours.map(({ total, correct }, hour) => (
-            <TableRow key={hour}>
-              <TableHead scope="row">{hourLabel(hour)}</TableHead>
-              <TableCell>{number(total)}</TableCell>
-              <TableCell>{number(correct)}</TableCell>
-              <TableCell>{percent(correct, total)}</TableCell>
-            </TableRow>
+    <Table
+      viewport={{
+        className: "daily-scroll",
+        role: "region",
+        "aria-label": "Hourly review table",
+        tabIndex: 0,
+      }}
+      aria-label="Reviews by local hour"
+      className="response-table min-w-0 @max-[380px]:[&_td]:px-1 @max-[380px]:[&_th]:px-1"
+    >
+      <TableHeader>
+        <TableRow>
+          {["Hour", "Reviews", "Correct", "Accuracy"].map((title) => (
+            <TableHead key={title} scope="col" data-numeric={title !== "Hour"}>
+              {title}
+            </TableHead>
           ))}
-        </TableBody>
-      </Table>
-    </div>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {hours.map(({ total, correct }, hour) => (
+          <TableRow key={hour}>
+            <TableHead scope="row">{hourLabel(hour)}</TableHead>
+            <TableCell data-numeric data-empty={!total || undefined}>
+              {number(total)}
+            </TableCell>
+            <TableCell data-numeric data-empty={!total || undefined}>
+              {number(correct)}
+            </TableCell>
+            <TableCell data-numeric>
+              <TableMeasure value={correct} max={total}>
+                {percent(correct, total)}
+              </TableMeasure>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

@@ -30,7 +30,7 @@
   .browser-paging {
     @apply flex items-center justify-end gap-1.5 border-t border-line py-2 text-caption text-muted-foreground;
   }
-  .browser-paging span {
+  .browser-paging > span {
     @apply mr-auto;
   }
   .note-fields + .session {
@@ -39,8 +39,8 @@
   .note-fields dt {
     @apply shrink-0 text-control font-medium text-muted-foreground;
   }
-  .note-fields > div {
-    @apply pt-4;
+  .note-fields > div + div {
+    @apply mt-3;
   }
 
   .browser-table .batch-check-cell {
@@ -156,7 +156,7 @@
     @apply text-right tabular-nums;
   }
   .browser-table[aria-label="Notes"] thead th {
-    @apply sticky top-0 z-1 bg-chrome;
+    @apply sticky top-0 z-1;
   }
   @container (max-width: 520px) {
     .notes-table-scroll .browser-table tbody button {

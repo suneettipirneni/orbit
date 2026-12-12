@@ -32,12 +32,30 @@ try {
     );
     for (const bounds of libraryBounds) {
       assert.ok(bounds);
-      assert.equal(bounds.height, 36);
+      assert.equal(bounds.height, 32);
       assert.ok(Math.abs(bounds.y - libraryBounds[0]!.y) <= 1);
     }
     await page.screenshot({ path: "/tmp/orbit-library-toolbar-aligned.png", scale: "css" });
     await page.getByRole("button", { name: "Card browser", exact: true }).click();
     await page.getByRole("button", { name: "Moss", exact: true }).click();
+    const moss = page.getByRole("button", { name: "Moss", exact: true });
+    const compact = page.getByRole("button", { name: "Compact rows" });
+    const reading = page.getByRole("button", { name: "Reading rows" });
+    assert.equal(await compact.getAttribute("aria-pressed"), "true");
+    await reading.click();
+    await moss.locator(".row-answer").filter({ hasText: "Observed" }).waitFor();
+    assert.equal(await moss.getAttribute("aria-pressed"), "true");
+    assert.ok((await moss.boundingBox())!.height >= 54);
+    await compact.click();
+    await moss.locator(".row-answer").waitFor({ state: "detached" });
+    assert.equal(await moss.getAttribute("aria-pressed"), "true");
+    const interval = page.getByRole("button", { name: "Sort by interval", exact: true });
+    await interval.click();
+    await page.locator('.card-grid th[data-column="intervalDays"][aria-sort]').waitFor();
+    assert.ok(
+      await interval.locator("span").evaluate((label) => label.scrollWidth <= label.clientWidth),
+      "Sort indicator leaves room for the interval label",
+    );
     const picker = page.getByRole("combobox", { name: "Browser view", exact: true });
     await picker.waitFor();
     const toolbar = await page.locator(".browser-command-bar").boundingBox();
@@ -60,7 +78,7 @@ try {
       ),
     );
     for (const control of geometry) {
-      assert.equal(control.height, 36, JSON.stringify(geometry));
+      assert.equal(control.height, 32, JSON.stringify(geometry));
       assert.ok(Math.abs(control.top - geometry[0]!.top) <= 1, JSON.stringify(geometry));
       assert.equal(control.radius, geometry[0]!.radius, JSON.stringify(geometry));
     }

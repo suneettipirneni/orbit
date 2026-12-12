@@ -1,24 +1,34 @@
 import { createRoot } from "react-dom/client";
+import { useState } from "react";
+import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { Orbit } from "lucide-react";
 import { Candidates, ControlSpecimen, RatingSpecimen } from "./specimens";
 import { Foundations, Roles, TypeScale } from "./scales";
 import { ProductReferences } from "./product-references";
 import { ControlStates } from "./control-states";
 import { MetricSpecimen } from "./metric-specimen";
+import { TableSpecimen } from "./table-specimen";
 import { Dimensions } from "./dimensions";
+import { SessionSpecimen } from "./session-specimen";
 import "./guide.css";
 
 const sections = [
   [
+    "session",
+    "Next study session",
+    "Start a sample session to see how the next deck and remaining queue change.",
+    SessionSpecimen,
+  ],
+  [
     "direction",
-    "Brand direction",
-    "Three samples use the same white label at toolbar size. Orbit uses Action sky for primary buttons and saves the brighter sky for non-text accents.",
+    "Interaction colors",
+    "Blue highlights the main action in each view. A lighter blue marks focus on graphite.",
     Candidates,
   ],
   [
     "foundations",
     "Foundations",
-    "The white canvas, cool neutrals, and sky scale set the range for the workspace.",
+    "Neutral surfaces separate the sidebar, work area and popovers. Blue marks focus and selection.",
     Foundations,
   ],
   [
@@ -30,14 +40,20 @@ const sections = [
   [
     "type",
     "Typography",
-    "Inter uses regular for reading, medium for controls and totals, and 550 for headings. Compact labels use a 12/18 line box. Table text uses 13/19 inside a 32 px row.",
+    "Orbit uses native Mac type with Inter as a fallback. Session titles use 26/32, section titles 18/24, controls 13/20 and captions 12/16. Compact rows are 32 px tall. Reading rows start at 56 px and include an answer.",
     TypeScale,
   ],
   [
     "metrics",
     "Metric hierarchy",
-    "Untitled UI’s label-over-value arrangement at Orbit’s desktop scale. Select either measure to compare its active state. This example uses seven days of sample reviews.",
+    "Switch between reviews and review time. Active days count dates with at least one answer. True retention uses eligible reviews.",
     MetricSpecimen,
+  ],
+  [
+    "tables",
+    "Data tables",
+    "Keep labels visible as rows scroll. Align figures on the right and pair comparison bars with exact values. Sort by reviews or choose a deck to inspect the selected row.",
+    TableSpecimen,
   ],
   [
     "geometry",
@@ -48,7 +64,7 @@ const sections = [
   [
     "states",
     "Component states",
-    "Kumo’s distinction between primary and quiet actions, rendered with Orbit’s shared shadcn components. Tab through the controls to inspect keyboard focus.",
+    "Use one filled action per task. Tab through the controls to inspect keyboard focus.",
     ControlStates,
   ],
   [
@@ -60,7 +76,7 @@ const sections = [
   [
     "review",
     "Study actions",
-    "Four equally weighted pills pair labels and intervals with distinct colors. The reviewer and session summary share the same rating palette.",
+    "Reveal the answer and choose a rating. The same symbols and colors carry through to the session summary.",
     RatingSpecimen,
   ],
   [
@@ -71,10 +87,11 @@ const sections = [
   ],
 ] as const;
 function Guide() {
+  const [appearance, setAppearance] = useState<"dark" | "light">("dark");
   return (
     <div className="guide">
       <aside>
-        <a className="wordmark" href="#direction">
+        <a className="wordmark" href="#session">
           <Orbit aria-hidden="true" /> Orbit
         </a>
         <nav aria-label="Brand guide">
@@ -87,14 +104,27 @@ function Guide() {
       </aside>
       <main>
         <header>
-          <h1>Orbit brand guide</h1>
-          <p>Untitled UI typography and Kumo controls for a compact study workspace.</p>
+          <h1>Orbit design system</h1>
+          <p>Compact controls, keyboard commands and study surfaces.</p>
+          <ViewSwitch
+            className="mt-3"
+            label="Appearance"
+            value={appearance}
+            options={[
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Light" },
+            ]}
+            onChange={(mode) => {
+              document.documentElement.dataset.theme = mode;
+              setAppearance(mode);
+            }}
+          />
         </header>
         {sections.map(([id, title, description, Content]) => (
           <section key={id} id={id}>
             <h2>{title}</h2>
             <p>{description}</p>
-            <Content />
+            <Content key={["direction", "foundations", "roles"].includes(id) ? appearance : id} />
           </section>
         ))}
       </main>

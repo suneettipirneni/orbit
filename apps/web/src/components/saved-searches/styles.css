@@ -3,7 +3,7 @@
     @apply inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-control font-medium text-muted-foreground hover:bg-chrome hover:text-ink;
   }
   .saved-searches-trigger[aria-expanded="true"] {
-    @apply bg-selected text-sky-800;
+    @apply bg-selected text-accent-foreground;
   }
   .saved-filter {
     @apply my-3 w-full;

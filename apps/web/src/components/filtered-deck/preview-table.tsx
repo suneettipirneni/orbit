@@ -41,41 +41,50 @@ export function PreviewTable({
         </div>
       </header>
       {result?.rows.length ? (
-        <div className="preview-scroll" tabIndex={0} aria-label="Matching cards">
-          <Table style={{ minWidth: columns.length > 3 ? 600 : 240 }}>
-            <colgroup>
-              {columns.map((c) => (
-                <col key={c.name} style={{ width: (c.width / width) * 100 + "%" }} />
+        <Table
+          viewport={{
+            className: "preview-scroll",
+            role: "region",
+            "aria-label": "Matching cards",
+            tabIndex: 0,
+          }}
+          style={{ minWidth: columns.length > 3 ? 600 : 240 }}
+        >
+          <colgroup>
+            {columns.map((c) => (
+              <col key={c.name} style={{ width: (c.width / width) * 100 + "%" }} />
+            ))}
+          </colgroup>
+          <TableHeader>
+            <TableRow>
+              {columns.map(({ name: label }) => (
+                <TableHead data-numeric={label === "Interval"} key={label}>
+                  {label}
+                </TableHead>
               ))}
-            </colgroup>
-            <TableHeader>
-              <TableRow>
-                {columns.map(({ name: label }) => (
-                  <TableHead key={label}>{label}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.rows.map((row) => (
+              <TableRow key={row.id}>
+                {columns.map((c) => (
+                  <TableCell
+                    key={c.name}
+                    data-numeric={c.name === "Interval"}
+                    title={c.read(row)}
+                    className={
+                      c.name === "Front" || c.name === "Back"
+                        ? "overflow-visible whitespace-normal break-words text-clip align-top"
+                        : "align-top"
+                    }
+                  >
+                    {c.read(row) || "—"}
+                  </TableCell>
                 ))}
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {result.rows.map((row) => (
-                <TableRow key={row.id}>
-                  {columns.map((c) => (
-                    <TableCell
-                      key={c.name}
-                      title={c.read(row)}
-                      className={
-                        c.name === "Front" || c.name === "Back"
-                          ? "overflow-visible whitespace-normal break-words text-clip align-top"
-                          : "align-top"
-                      }
-                    >
-                      {c.read(row) || "—"}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <div className="filter-empty">
           <ListFilter />

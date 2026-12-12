@@ -8,7 +8,8 @@ import {
   CommandShortcut,
 } from "@orbit/ui/components/ui/command";
 import { useState } from "react";
-import { ArrowUpRight, Layers2 } from "lucide-react";
+import { KeyHint } from "@orbit/ui/components/key-hint";
+import { ArrowUpRight, Layers2, FolderPlus, SquarePen, Play } from "lucide-react";
 import type { DeckRow } from "@orbit/contracts";
 import { DeckMark } from "../deck-library/deck-mark";
 import { screenIcons } from "./screen-icons";
@@ -21,6 +22,9 @@ export function WorkspaceFinder({
   desktop,
   navigate,
   select,
+  createDeck,
+  addNote,
+  studyDeck,
   search,
 }: {
   open: boolean;
@@ -28,6 +32,9 @@ export function WorkspaceFinder({
   decks: DeckRow[];
   desktop: boolean;
   navigate: (screen: Screen) => void;
+  createDeck: () => void;
+  addNote: () => void;
+  studyDeck: (id: number) => void;
   select: (id: number) => void;
   search: (query: string) => void;
 }) {
@@ -54,6 +61,21 @@ export function WorkspaceFinder({
     })
     .filter((d) => d.path.toLowerCase().includes(term))
     .slice(0, 8);
+  const actions = [
+    { label: "Add note", icon: SquarePen, run: addNote },
+    { label: "New deck", icon: FolderPlus, run: createDeck },
+    ...(desktop
+      ? decks
+          .filter((deck) => deck.new + deck.learning + deck.review > 0)
+          .map((deck) => ({
+            label: "Study " + paths.get(deck.id),
+            icon: Play,
+            run: () => studyDeck(deck.id),
+          }))
+      : []),
+  ]
+    .filter((action) => action.label.toLowerCase().includes(term))
+    .slice(0, 5);
   function go(action: () => void) {
     setOpen(false);
     setQuery("");
@@ -62,7 +84,7 @@ export function WorkspaceFinder({
   return (
     <CommandDialog
       title="Search workspace"
-      description="Find pages, decks, or cards."
+      description="Run a command or find pages, decks, or cards."
       open={open}
       disablePointerDismissal
       onOpenChange={(open) => {
@@ -77,9 +99,19 @@ export function WorkspaceFinder({
           aria-label="Find pages, decks or cards"
           value={query}
           onValueChange={setQuery}
-          placeholder="Find pages, decks or cards…"
+          placeholder="Search or run a command…"
         />
         <CommandList>
+          {actions.length > 0 && (
+            <CommandGroup heading="Actions">
+              {actions.map(({ label, icon: Icon, run }) => (
+                <CommandItem key={label} value={"action-" + label} onSelect={() => go(run)}>
+                  <Icon aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           {pages.length > 0 && (
             <CommandGroup heading="Pages">
               {pages.map((page) => {
@@ -120,6 +152,11 @@ export function WorkspaceFinder({
             </CommandGroup>
           )}
         </CommandList>
+        <div className="flex flex-wrap items-center justify-end gap-4 border-t bg-surface px-3 py-2">
+          <KeyHint keys={["↑", "↓"]}>Move</KeyHint>
+          <KeyHint keys={["↵"]}>Run</KeyHint>
+          <KeyHint keys={["Esc"]}>Close</KeyHint>
+        </div>
       </Command>
     </CommandDialog>
   );

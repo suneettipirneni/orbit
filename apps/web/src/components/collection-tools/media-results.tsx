@@ -63,7 +63,7 @@ export function MediaResults({
             <>
               <TableHead>File</TableHead>
               <TableHead>Issue</TableHead>
-              <TableHead>Size</TableHead>
+              <TableHead data-numeric>Size</TableHead>
             </>
           }
           render={(r) => (
@@ -98,7 +98,7 @@ export function MediaResults({
                   {r.id ? "Unused" : "Missing"}
                 </Badge>
               </TableCell>
-              <TableCell>{r.size === null ? "—" : fileSize(r.size)}</TableCell>
+              <TableCell data-numeric>{r.size === null ? "—" : fileSize(r.size)}</TableCell>
             </TableRow>
           )}
         />

@@ -7,6 +7,7 @@ interface State {
   file: TextPreview;
   options: ImportOptions;
   pending: boolean;
+  phase?: "Reading file" | "Importing notes" | "Closing import";
   error?: string;
   result?: ImportReport;
 }
@@ -18,7 +19,7 @@ export function useTextImport(initial: TextPreview, close: () => void) {
   const setOptions = (change: Partial<ImportOptions>) =>
     patch({ options: { ...s.options, ...change }, error: undefined });
   async function parse(delimiter: number) {
-    patch({ pending: true, error: undefined });
+    patch({ pending: true, phase: "Reading file", error: undefined });
     try {
       const file = await request("parseImport", { token: s.file.token, delimiter });
       patch({
@@ -31,7 +32,11 @@ export function useTextImport(initial: TextPreview, close: () => void) {
     }
   }
   async function finish(cancel: boolean) {
-    patch({ pending: true, error: undefined });
+    patch({
+      pending: true,
+      phase: cancel ? "Closing import" : "Importing notes",
+      error: undefined,
+    });
     try {
       if (cancel) {
         await request("discardImport", { token: s.file.token });

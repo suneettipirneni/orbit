@@ -8,36 +8,39 @@
   .study-complete > header span {
     @apply inline-flex min-w-0 items-center gap-2 wrap-anywhere;
   }
-  .study-complete > header svg {
-    @apply size-4 shrink-0;
-  }
-  .study-complete > header span:first-child {
+  .study-complete > header span {
     @apply text-object;
   }
-  .study-complete > header span:first-child svg {
-    @apply text-primary;
-  }
-  .study-complete > header span:last-child {
-    @apply shrink-0 text-control text-muted-foreground tabular-nums;
-  }
   .completion-body {
-    @apply grid flex-1 place-items-center px-4 py-8;
+    @apply grid flex-1 place-items-center px-5 py-7;
   }
   .completion-heading {
-    @apply flex items-center gap-4;
+    @apply flex flex-col items-center gap-2;
   }
   .completion-heading h1 {
-    @apply text-page;
+    @apply text-display;
+  }
+  .session-totals {
+    @apply my-6 grid grid-cols-3 divide-x divide-line text-center;
+  }
+  .session-totals div {
+    @apply flex flex-col-reverse gap-1;
+  }
+  .session-totals dt {
+    @apply text-caption text-muted-foreground;
+  }
+  .session-totals dd {
+    @apply text-metric tabular-nums;
   }
   .session-rating-ring {
-    @apply relative grid size-14 shrink-0 place-items-center text-ink;
+    @apply relative grid size-18 shrink-0 place-items-center text-ink;
   }
   .session-rating-ring > svg:last-child {
     @apply size-5;
   }
   .session-rating-ring > .session-rating-arcs {
     @apply absolute inset-0 size-full -rotate-90 fill-none;
-    stroke-width: 5.5;
+    stroke-width: 4;
   }
   .session-rating-arcs circle {
     stroke: var(--grade-fill, var(--color-line));
@@ -53,10 +56,13 @@
     @apply mt-1;
   }
   .rating-distribution > div {
-    @apply relative grid min-h-9 grid-cols-[4rem_minmax(0,1fr)] items-center gap-3 border-t border-line/70 text-control;
+    @apply relative grid min-h-10 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 border-t border-line/70 text-control;
   }
   .rating-distribution dt {
-    @apply text-muted-foreground;
+    @apply flex items-center gap-2 text-subtle;
+  }
+  .rating-distribution > div:has(button:enabled) {
+    @apply cursor-pointer hover:text-primary;
   }
   .rating-distribution dd {
     @apply grid grid-cols-[minmax(0,1fr)_3ch_1.5rem] items-center gap-2 text-right font-medium tabular-nums;

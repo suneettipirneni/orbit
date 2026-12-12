@@ -63,7 +63,6 @@
     @apply bg-chrome font-sans text-ink;
     -webkit-font-smoothing: antialiased;
     font-optical-sizing: auto;
-    color-scheme: light;
   }
   body {
     @apply text-body;

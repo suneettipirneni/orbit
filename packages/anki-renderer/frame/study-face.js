@@ -35,20 +35,51 @@ function formatContent(content) {
   // Long answers and structured material need a reading size, even on a short card.
   if (
     content.innerText.trim().length > 240 ||
-    content.querySelector("p ~ p, ol, ul, table, pre, blockquote")
+    content.querySelector("p ~ p, h1, h2, h3, h4, ol, ul, table, pre, blockquote")
   )
     content.classList.add("orbit-prose");
-  // Keep a table's column relationships and scroll it independently from its prompt.
+  presentTables(content);
+}
+
+// Only align whole, unambiguous columns. Spans, nested tables and authored alignment
+// stay under the author's control. Never promote the first line of data to a header.
+function alignColumns(table) {
+  if (table.querySelector("table, [colspan], [rowspan]")) return;
+  const columns = [];
+  for (const row of table.rows) {
+    for (const cell of row.cells) (columns[cell.cellIndex] ??= []).push(cell);
+  }
+  for (const column of columns) {
+    const values = column
+      .filter((cell) => cell.localName === "td")
+      .map((cell) => cell.textContent.trim())
+      .filter((text) => text && text !== "—");
+    if (values.length && values.every((text) => /^[+−-]?\p{N}[\p{N},.\s]*%?$/u.test(text))) {
+      for (const cell of column)
+        if (!cell.hasAttribute("align")) cell.classList.add("orbit-number");
+    }
+  }
+}
+
+function presentTables(content) {
   for (const table of content.querySelectorAll("table")) {
-    if (table.parentElement.closest("table")) continue;
+    if (table.parentElement.closest("table, .orbit-table-scroll")) continue;
     const scroller = document.createElement("div");
     scroller.className = "orbit-table-scroll";
+    scroller.setAttribute("role", "region");
+    scroller.setAttribute("aria-label", table.caption?.textContent.trim() || "Card table");
+    scroller.tabIndex = 0;
+    alignColumns(table);
     table.before(scroller);
     scroller.append(table);
   }
 }
 
 function arrangeFace() {
+  if (document.documentElement.hasAttribute("data-stock-preview")) {
+    presentTables(faceRoot);
+    return;
+  }
   if (
     document.getElementById("study-css") &&
     !document.documentElement.hasAttribute("data-stock-review")
@@ -74,6 +105,7 @@ function arrangeFace() {
   while (face.firstChild && face.firstChild !== boundary) body.append(face.firstChild);
   face.prepend(caption, body);
   formatContent(body);
+  if (answerOnly && boundary) presentTables(boundary);
   if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
   if (separator) {
     const answer = label("Answer");

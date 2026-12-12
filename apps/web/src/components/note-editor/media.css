@@ -1,6 +1,6 @@
 @layer components {
   .sound-chip {
-    @apply mx-0.5 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-control border border-sky-200 bg-selected px-2 py-0.5 align-middle text-control font-medium text-sky-900;
+    @apply mx-0.5 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-control border border-primary/30 bg-selected px-2 py-0.5 align-middle text-control font-medium text-accent-foreground;
     overflow-wrap: anywhere;
   }
   .sound-chip::before {

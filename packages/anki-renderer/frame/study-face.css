@@ -1,24 +1,46 @@
 /* Orbit's unmodified stock templates opt into this reading layout. */
+html:is([data-stock-review], [data-stock-preview]) {
+  color-scheme: light dark;
+  background: light-dark(#ffffff, #17181b);
+}
+html[data-stock-review] {
+  background: light-dark(#f6f7f9, #111215);
+}
+html[data-stock-preview] body.card {
+  background: light-dark(#ffffff, #17181b);
+  color: light-dark(#171d27, #eff0f3);
+  font:
+    500 16px/1.5 system-ui,
+    -apple-system,
+    sans-serif;
+  box-sizing: border-box;
+  margin: 0;
+  display: grid;
+  align-content: safe center;
+  min-height: 100dvh;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+html[data-stock-preview] .card .cloze {
+  color: light-dark(#094d9d, #a8d2ff);
+}
+html[data-stock-preview] #answer {
+  border: 0;
+  border-top: 1px solid light-dark(#e3e6ec, #373940);
+  margin-block: 16px;
+}
 body:has(#qa > .orbit-face) {
-  --study-font: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-  --study-prompt-size: 20px;
-  --study-prompt-leading: 30px;
+  --study-font: system-ui, -apple-system, sans-serif;
+  --study-prompt-size: 26px;
+  --study-prompt-leading: 36px;
   --study-prose-size: 16px;
   --study-prose-leading: 1.5;
-  --study-paper: #fff;
-  --study-stage: #f6f7f9;
-  --study-ink: #171a20;
-  --study-rule: #e0e4e9;
-  --study-caption: #526272;
+  --study-surface: light-dark(#ffffff, #17181b);
+  --study-ink: light-dark(#171d27, #eff0f3);
+  --study-rule: light-dark(#e3e6ec, #373940);
+  --study-caption: light-dark(#596476, #a2a4af);
   margin: 0;
-  background: var(--study-stage);
-}
-.nightMode:has(#qa > .orbit-face) {
-  --study-paper: #212328;
-  --study-stage: #191a1e;
-  --study-ink: #f5f6f8;
-  --study-rule: #373b43;
-  --study-caption: #b5c4cf;
+  background: transparent;
 }
 #qa:has(> .orbit-face) {
   box-sizing: border-box;
@@ -26,79 +48,87 @@ body:has(#qa > .orbit-face) {
   grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
   place-items: center;
-  padding: clamp(10px, 4vw, 42px);
+  padding: 22px clamp(12px, 4vw, 42px) 28px;
 }
 #qa > .orbit-face {
   box-sizing: border-box;
   width: min(100%, 720px);
-  border: 1px solid var(--study-rule);
-  border-radius: 20px;
-  background: var(--study-paper);
-  box-shadow: 0 2px 6px #121b2c05;
+  background: var(--study-surface);
   color: var(--study-ink);
   text-align: start;
   font: 500 var(--study-prompt-size) / var(--study-prompt-leading) var(--study-font);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-  padding: clamp(22px, 5.4vw, 46px);
+  padding: clamp(24px, 6vw, 54px);
+  border-radius: 18px;
+  border: 1px solid light-dark(#e3e6ec, #2c2d32);
+  box-shadow:
+    0 1px 3px #0001,
+    0 12px 30px -14px #0002;
+}
+#qa
+  > .orbit-face:not(
+    :has(
+      .orbit-prose,
+      input,
+      table,
+      pre,
+      img,
+      video,
+      audio,
+      canvas,
+      iframe,
+      mjx-container,
+      .orbit-cloze-extra
+    )
+  ) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 284px;
+  text-align: center;
+}
+.orbit-face .orbit-question,
+.orbit-face .orbit-answer {
+  text-wrap: balance;
+}
+.orbit-face .orbit-side-label {
+  align-self: center;
+}
+.orbit-face hr#answer {
+  width: 100%;
 }
 .orbit-face .orbit-side-label {
   display: flex;
   align-items: center;
-  gap: 7px;
   margin: 0 0 11px;
   color: var(--study-caption);
-  font:
-    500 12px/1.5 Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: 550 12px/1.5 var(--study-font);
   letter-spacing: 0;
 }
-.orbit-side-label::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  box-sizing: border-box;
-  border: 2px solid #0083c2;
-  border-radius: 50%;
-}
-.orbit-side-label[data-answer]::before {
-  border-color: #498515;
-  background: #a5ed3a;
+.orbit-face .orbit-side-label[data-answer] {
+  color: light-dark(#0966d8, #87bfff);
 }
 .orbit-face hr#answer {
   border: 0;
-  height: 1px;
-  background: var(--study-rule);
+  height: 0;
+  border-top: 1px solid var(--study-rule);
   margin: 22px 0 17px;
 }
 .orbit-face:has(.orbit-side-label[data-answer]) .orbit-question {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.5;
   font-weight: 500;
   letter-spacing: -0.018em;
 }
 
 @media (min-width: 720px) {
-  body:has(#qa > .orbit-face) {
-    background: var(--study-paper);
-  }
   #qa:has(> .orbit-face) {
     --group-review: 1;
     min-height: 0;
-    padding-block: 10px 0;
+    padding-block: 18px 22px;
   }
-  #qa > .orbit-face {
-    padding: 36px 40px;
-    border-radius: 16px;
-    background: var(--study-paper);
-    box-shadow: 0 2px 6px #121b2c05;
-  }
-  .orbit-face .orbit-question,
-  .orbit-face .orbit-answer {
-    text-wrap: balance;
-  }
+
   .orbit-face:has(.orbit-side-label[data-answer]) .orbit-question {
     color: var(--study-ink);
   }
@@ -112,6 +142,7 @@ body:has(#qa > .orbit-face) {
 
 .orbit-face .orbit-prose,
 .orbit-face:has(.orbit-side-label[data-answer]) .orbit-question.orbit-prose {
+  font-family: var(--study-font);
   font-size: var(--study-prose-size);
   font-weight: 400;
   line-height: var(--study-prose-leading);
@@ -138,9 +169,9 @@ body:has(#qa > .orbit-face) {
   margin: 0.65em 0;
 }
 .orbit-face[data-cloze-card] .cloze {
-  --cloze-ink: #075e8a;
-  --cloze-fill: #e2f3fd;
-  --cloze-line: #68abc9;
+  --cloze-ink: light-dark(#094d9d, #a8d2ff);
+  --cloze-fill: light-dark(#e5f0ff, #203d61);
+  --cloze-line: light-dark(#3382ee, #519cfb);
   color: var(--cloze-ink);
   background: var(--cloze-fill);
   border-radius: 0.2em;
@@ -157,11 +188,6 @@ body:has(#qa > .orbit-face) {
   background-color: var(--cloze-fill);
   padding-inline: 0.55em;
 }
-.nightMode .orbit-face[data-cloze-card] .cloze {
-  --cloze-ink: #a9dfff;
-  --cloze-fill: #173546;
-  --cloze-line: #65a6c6;
-}
 .orbit-face .orbit-cloze-extra {
   margin-block-start: 1em;
   padding-block-start: 0.8em;
@@ -173,17 +199,32 @@ body:has(#qa > .orbit-face) {
   letter-spacing: normal;
   text-wrap: wrap;
 }
+/* Anki marks each part of a typed comparison independently. */
+.orbit-face #typeans .typeGood {
+  color: light-dark(#0b6342, #acf1ce);
+  background: light-dark(#dcf6eb, #143e32);
+}
+.orbit-face #typeans .typeBad {
+  color: light-dark(#a4203b, #ffbac4);
+  background: light-dark(#ffe6e9, #592431);
+  text-decoration: line-through;
+}
+.orbit-face #typeans .typeMissed {
+  color: light-dark(#8f4703, #fdd394);
+  background: light-dark(#fff0da, #49331c);
+  text-decoration: underline;
+}
 .orbit-face input#typeans {
   display: block;
   margin-top: 0.55em;
   padding: 4px 10px;
   border: 1px solid var(--study-rule);
   border-radius: 8px;
-  background: var(--study-paper);
+  background: var(--study-surface);
   color: inherit;
 }
 .orbit-face input#typeans:focus-visible {
-  outline: 2px solid #0083c2;
+  outline: 2px solid light-dark(#0966d8, #87bfff);
 }
 .orbit-face #image-occlusion-container {
   max-width: 100%;
@@ -192,16 +233,13 @@ body:has(#qa > .orbit-face) {
   margin: 0.5em 0;
   padding: 5px 12px;
   border: 1px solid var(--study-rule);
-  border-radius: 999px;
-  background: var(--study-paper);
+  border-radius: 7px;
+  background: var(--study-surface);
   color: var(--study-ink);
 }
 .orbit-face figcaption {
   color: var(--study-caption);
-  font:
-    400 14px/1.45 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: 400 14px/1.45 var(--study-font);
   letter-spacing: normal;
 }
 .orbit-face .orbit-table-scroll,
@@ -215,31 +253,178 @@ body:has(#qa > .orbit-face) {
   padding-block: 0.25em;
   overflow-y: hidden;
 }
-.orbit-table-scroll table {
-  border-spacing: 0;
+/* Data needs more room than a paragraph. Cap the measure of adjacent prose. */
+#qa > .orbit-face:has(.orbit-table-scroll) {
+  width: min(100%, 760px);
+  padding: clamp(16px, 3vw, 40px);
 }
-:where(.orbit-table-scroll) caption {
+#qa > .orbit-face:has(.orbit-table-scroll tr > :nth-child(7)) {
+  width: min(100%, 1120px);
+}
+.orbit-table-scroll:has(tr > :nth-child(7)) :where(th, td) {
+  padding-inline: 7px;
+}
+.orbit-face:has(.orbit-table-scroll) :is(p, ol, ul, blockquote) {
+  max-inline-size: 68ch;
+}
+html[data-stock-preview] body.card {
+  grid-template-columns: minmax(0, 1fr);
+  --study-rule: light-dark(#e3e6ec, #373940);
+  --study-caption: light-dark(#596476, #a2a4af);
+  --study-surface: light-dark(#ffffff, #17181b);
+}
+.orbit-table-scroll {
+  --table-head: light-dark(#f4f6f9, #212227);
+  --table-rule: light-dark(#edf0f3, #292a30);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  max-block-size: 420px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: light-dark(#b2b8c4, #555761) transparent;
+  border: 1px solid var(--study-rule);
+  border-radius: 11px;
+  font:
+    400 14px/20px system-ui,
+    -apple-system,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  text-wrap: wrap;
+  letter-spacing: normal;
+}
+.orbit-table-scroll:focus-visible {
+  outline: 2px solid light-dark(#0966d8, #87bfff);
+  outline-offset: 2px;
+}
+.orbit-table-scroll > table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+.orbit-table-scroll caption {
+  padding: 12px 14px;
+  font-weight: 600;
   text-align: start;
 }
 .orbit-table-scroll :where(th, td) {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--study-rule);
+  padding: 9px 14px;
+  border-block-end: 1px solid var(--table-rule);
   overflow-wrap: normal;
+  vertical-align: middle;
+}
+.orbit-table-scroll :where(tbody:last-child, tfoot) > tr:last-child > * {
+  border-block-end: 0;
+}
+.orbit-table-scroll th:not([align]) {
+  text-align: start;
+}
+.orbit-table-scroll :is(thead, th, tfoot) {
+  font-weight: 550;
+}
+.orbit-table-scroll thead,
+.orbit-table-scroll th[scope="col"] {
+  background: var(--table-head);
+  color: var(--study-caption);
+  font-size: 13px;
+}
+.orbit-table-scroll thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+.orbit-table-scroll tbody tr:nth-child(even) {
+  background: light-dark(#f8f9fa, #1b1c20);
+}
+.orbit-table-scroll tbody tr:hover {
+  background: light-dark(#edf4ff, #202d40);
+}
+.orbit-table-scroll
+  > table:not(:has([rowspan], [colspan]))
+  > tbody
+  > tr
+  > th[scope="row"]:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  background-color: var(--study-surface);
+  border-inline-end: 1px solid var(--table-rule);
+  max-width: 32vw;
+  overflow-wrap: anywhere;
+}
+.orbit-table-scroll :is(td, th).orbit-number {
+  text-align: end;
+}
+.orbit-table-scroll td.orbit-number {
+  white-space: nowrap;
+}
+:is(.orbit-face, html[data-stock-preview] #qa) pre {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font:
+    400 13px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: normal;
+  background: light-dark(#f6f7f9, #111215);
+  padding: 12px 14px;
+  border: 1px solid var(--study-rule);
+  border-radius: 10px;
+}
+.orbit-face :not(pre) > code {
+  font-size: 0.9em;
+  background: light-dark(#f1f3f6, #26282e);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.orbit-face .orbit-prose :is(h1, h2, h3, h4) {
+  margin-block: 0 0.4em;
+  font: 600 1.15em/1.35 var(--study-font);
+  letter-spacing: -0.015em;
+}
+.orbit-face .orbit-prose :is(h1, h2, h3, h4) + p {
+  margin-block-start: 0;
+}
+.orbit-face .orbit-prose blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid light-dark(#7db6ff, #315884);
+}
+.orbit-face .orbit-prose :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.orbit-face .orbit-prose li + li {
+  margin-block-start: 0.3em;
 }
 
 @media (max-width: 640px) {
-  body:has(#qa > .orbit-face) {
-    background: var(--study-paper);
-  }
   #qa:has(> .orbit-face) {
-    padding: 0;
+    padding: 16px 12px;
   }
-  #qa > .orbit-face {
-    width: 100%;
+  .orbit-table-scroll :where(th, td) {
+    padding: 7px 8px;
+  }
+  .orbit-table-scroll th[scope="row"] {
+    min-width: min(25vw, 94px);
+  }
+  /* Long text and wide tables need the entire reading width on narrow screens. */
+  #qa:has(> .orbit-face .orbit-prose) {
+    padding: 0;
+    background: var(--study-surface);
+  }
+  #qa > .orbit-face:has(.orbit-prose) {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    padding: 16px clamp(12px, 4vw, 24px);
+  }
+  #qa > .orbit-face {
+    --study-prompt-size: 21px;
+    --study-prompt-leading: 30px;
+    padding: 24px clamp(14px, 4vw, 24px);
   }
 }
 

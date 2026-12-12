@@ -58,12 +58,13 @@ export function BarChart({
           accessibilityLayer
           data={data}
           title={title}
-          maxBarSize={32}
+          maxBarSize={compact ? 28 : 32}
           margin={{ top: compact ? 24 : 8, right: 8, bottom: 0, left: 0 }}
         >
-          <CartesianGrid vertical={false} />
+          <CartesianGrid vertical={false} strokeDasharray="3 4" />
           <XAxis
             dataKey="label"
+            tick={{ fill: "var(--orbit-neutral-500)" }}
             tickLine={false}
             axisLine={false}
             minTickGap={compact ? 0 : 12}
@@ -73,6 +74,7 @@ export function BarChart({
           <YAxis
             hide={compact}
             width="auto"
+            tick={{ fill: "var(--orbit-neutral-500)" }}
             tickLine={false}
             axisLine={false}
             allowDecimals={unit === "minutes"}
@@ -84,7 +86,7 @@ export function BarChart({
               key={key}
               dataKey={key}
               stackId="reviews"
-              radius={series.length === 1 ? [2, 2, 0, 0] : 0}
+              radius={series.length === 1 ? [5, 5, 0, 0] : 0}
               fill={`var(--color-${key})`}
               isAnimationActive={false}
             >

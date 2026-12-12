@@ -37,11 +37,11 @@ export function LibraryHeading({
         >
           <SlidersHorizontal />
         </Button>
-        <Button variant="outline" onClick={newDeck} title="New deck">
+        <Button variant="ghost" onClick={newDeck} title="New deck">
           <FolderPlus data-icon="inline-start" />
           <span className="max-[440px]:sr-only">New deck</span>
         </Button>
-        <Button variant="default" onClick={addNote} title="Add note">
+        <Button variant="outline" onClick={addNote} title="Add note">
           <Plus data-icon="inline-start" />
           <span>Add note</span>
         </Button>

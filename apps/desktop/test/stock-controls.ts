@@ -3,9 +3,9 @@ import { join } from "node:path";
 import type { Page } from "playwright-core";
 
 export async function verifyStockControls(page: Page, directory: string) {
-  const action = page.getByRole("button", { name: "Study deck", exact: true });
+  const action = page.getByRole("button", { name: "Start studying Astronomy", exact: true });
   const quickStudy = page.getByRole("button", { name: "Study Astronomy", exact: true });
-  assert.equal(await quickStudy.count(), 0);
+  assert.equal(await quickStudy.count(), 1);
   const create = page.getByRole("button", { name: "New deck", exact: true });
   assert.equal(await action.getAttribute("data-slot"), "button");
   const fonts = await page.evaluate(() => ({
@@ -22,17 +22,17 @@ export async function verifyStockControls(page: Page, directory: string) {
     if (!row || !sidebar) throw Error("Missing stock table or sidebar");
     return [getComputedStyle(row).borderBottomColor, getComputedStyle(sidebar).borderRightColor];
   });
-  assert.deepEqual(borders, ["rgb(238, 238, 240)", "rgb(229, 229, 232)"]);
+  assert.deepEqual(borders, ["rgb(37, 38, 43)", "rgb(44, 45, 50)"]);
   const colors = await action.evaluate((el) => {
     const style = getComputedStyle(el);
     return {
       background: style.backgroundColor,
-      brand: style.getPropertyValue("--color-primary"),
+      brand: style.getPropertyValue("--color-action"),
       text: style.color,
       image: style.backgroundImage,
     };
   });
-  assert.equal(colors.image, "none");
+  assert.match(colors.image, /^linear-gradient/);
   assert.equal(colors.text, "rgb(255, 255, 255)");
   assert.equal(
     colors.background,

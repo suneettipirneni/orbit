@@ -49,7 +49,7 @@ export function HourlyReviews({
           onValueChange={(value) => setDays(Number(value) as HourlyPeriod)}
         />
         <Toggle
-          size="sm"
+          size="lg"
           variant="outline"
           aria-label="Show hourly table"
           pressed={table}

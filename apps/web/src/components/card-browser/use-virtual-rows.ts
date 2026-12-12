@@ -6,6 +6,7 @@ export function useVirtualRows(
   rows: { id: number }[],
   selected: number | undefined,
   extend: (direction: "before" | "after") => void,
+  rowHeight = 32,
 ) {
   "use no memo";
   // TanStack exposes a mutable instance; this hook explicitly opts out of compiler memoization.
@@ -13,13 +14,20 @@ export function useVirtualRows(
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => table.current?.parentElement ?? null,
-    estimateSize: () => 32,
+    estimateSize: () => rowHeight,
     getItemKey: (index) => rows[index].id,
     overscan: 8,
     useFlushSync: false,
   });
+  const lastHeight = useRef(rowHeight);
   const previousFirst = useRef<number | undefined>(undefined);
   const previousSelected = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (rowHeight === lastHeight.current) return;
+    lastHeight.current = rowHeight;
+    previousSelected.current = undefined;
+    virtual.measure();
+  }, [virtual, rowHeight]);
   const pendingFocus = useRef<{ index: number; column: number } | null>(null);
   function focusPending() {
     const pending = pendingFocus.current;
@@ -42,9 +50,9 @@ export function useVirtualRows(
   }, [rows, table, extend]);
   useLayoutEffect(() => {
     const oldIndex = rows.findIndex((row) => row.id === previousFirst.current);
-    if (oldIndex > 0) virtual.scrollToOffset((virtual.scrollOffset ?? 0) + oldIndex * 32);
+    if (oldIndex > 0) virtual.scrollToOffset((virtual.scrollOffset ?? 0) + oldIndex * rowHeight);
     previousFirst.current = rows[0]?.id;
-  }, [rows, virtual]);
+  }, [rows, virtual, rowHeight]);
   useLayoutEffect(() => {
     if (selected === undefined || selected === previousSelected.current) return;
     const index = rows.findIndex((row) => row.id === selected);
@@ -55,7 +63,7 @@ export function useVirtualRows(
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [selected, rows, virtual]);
+  }, [selected, rows, virtual, rowHeight]);
   const items = virtual.getVirtualItems();
   return {
     items,

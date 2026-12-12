@@ -9,12 +9,7 @@ import {
   Layers2,
   Tags,
 } from "lucide-react";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuAction,
-} from "@orbit/ui/components/ui/sidebar";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@orbit/ui/components/ui/sidebar";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { CardFlag } from "../card-flag";
 import type { SourceRow, SourceNode } from "./source-nodes";
@@ -136,11 +131,20 @@ export function SourceTree({
                   tabIndex={node.key === stop ? 0 : -1}
                   onFocus={() => setFocused(node.key)}
                   onKeyDown={(e) => keyDown(e, i)}
-                  className={node.term && branch ? "pe-7" : undefined}
+                  className="gap-2 pr-1"
                   disabled={!node.term && !branch}
                   style={{ paddingInlineStart: depth === 0 ? 8 : 32 + Math.min(depth - 1, 4) * 12 }}
                   title={node.label}
                   onClick={(e) => {
+                    if (
+                      branch &&
+                      !filtering &&
+                      e.target instanceof Element &&
+                      e.target.closest("[data-disclosure]")
+                    ) {
+                      toggle(node.key);
+                      return;
+                    }
                     if (selecting && (node.deckId !== undefined || node.term?.kind === "tag")) {
                       setBranches((current) =>
                         current.some((item) => item.key === node.key)
@@ -165,18 +169,18 @@ export function SourceTree({
                     <CardFlag index={node.flag} />
                   ) : null}
                   <span className="truncate">{node.label}</span>
-                  {!node.term && branch && <Arrow className="ml-auto text-muted-foreground" />}
+                  {branch && !filtering && (
+                    <span
+                      data-disclosure=""
+                      aria-hidden="true"
+                      title={(expanded ? "Collapse " : "Expand ") + node.label}
+                      className="ml-auto grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted"
+                    >
+                      <Arrow />
+                    </span>
+                  )}
                 </SidebarMenuButton>
               </SourceContextMenu>
-              {node.term && branch && !filtering && (
-                <SidebarMenuAction
-                  tabIndex={-1}
-                  aria-label={(expanded ? "Collapse " : "Expand ") + node.label}
-                  onClick={() => toggle(node.key)}
-                >
-                  <Arrow />
-                </SidebarMenuAction>
-              )}
             </SidebarMenuItem>
           );
         })}

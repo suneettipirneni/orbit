@@ -1,3 +1,4 @@
+import { Card } from "@orbit/ui/components/ui/card";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import {
@@ -30,7 +31,7 @@ export function ContentPreview({
   if (o.tagsColumn) mapped.push(["Tags", o.tagsColumn]);
   const displayed = raw ? columns : mapped;
   return (
-    <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+    <Card className="min-w-0 gap-0 py-0">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2">
         <h2 className="text-section">
           Content preview{" "}
@@ -48,41 +49,54 @@ export function ContentPreview({
           ]}
         />
       </header>
-      <div className="overflow-auto">
-        <Table aria-label="Content preview">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12 text-muted-foreground">#</TableHead>
-              {displayed.map(([name], i) => (
-                <TableHead key={i}>{name}</TableHead>
+      <Table
+        viewport={{ className: "max-h-96" }}
+        aria-label="Content preview"
+        className="import-sample"
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-10 text-right text-muted-foreground">#</TableHead>
+            {displayed.map(([name], i) => (
+              <TableHead key={i}>{name}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {file.rows.map((row, i) => (
+            <TableRow key={i}>
+              <TableHead
+                scope="row"
+                className="w-10 pt-2 text-right align-top font-normal text-muted-foreground"
+              >
+                {i + 1}
+              </TableHead>
+              {displayed.map(([, n], j) => (
+                <TableCell
+                  key={j}
+                  title={row[n - 1]}
+                  className="max-w-80 min-w-36 align-top whitespace-pre-wrap wrap-anywhere"
+                >
+                  {!raw && n === o.tagsColumn && j === mapped.length - 1 && row[n - 1]?.trim()
+                    ? row[n - 1]
+                        .trim()
+                        .split(/\s+/)
+                        .map((tag, index) => (
+                          <Badge
+                            variant="secondary"
+                            className="me-1 mb-1 max-w-full truncate"
+                            key={index}
+                          >
+                            {tag}
+                          </Badge>
+                        ))
+                    : row[n - 1] || "—"}
+                </TableCell>
               ))}
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {file.rows.map((row, i) => (
-              <TableRow key={i}>
-                <TableHead scope="row" className="w-12 font-normal text-muted-foreground">
-                  {i + 1}
-                </TableHead>
-                {displayed.map(([, n], j) => (
-                  <TableCell key={j} title={row[n - 1]}>
-                    {!raw && n === o.tagsColumn && j === mapped.length - 1 && row[n - 1]?.trim()
-                      ? row[n - 1]
-                          .trim()
-                          .split(/\s+/)
-                          .map((tag, index) => (
-                            <Badge variant="secondary" key={index}>
-                              {tag}
-                            </Badge>
-                          ))
-                      : row[n - 1] || "—"}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

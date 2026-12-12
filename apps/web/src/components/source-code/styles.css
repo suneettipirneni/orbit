@@ -31,31 +31,31 @@
   }
   .source-code .tok-typeName,
   .source-code .tok-tagName {
-    color: #1e6482;
+    color: light-dark(#0f6196, #85c8f1);
   }
   .source-code .tok-propertyName,
   .source-code .tok-variableName {
-    color: #67428c;
+    color: light-dark(#7445a9, #c5a5fd);
   }
   .source-code .tok-string,
   .source-code .tok-literal,
   .source-code .tok-number {
-    color: #875029;
+    color: light-dark(#9b4818, #eeb87e);
   }
   .source-code .tok-comment {
-    color: #63747c;
+    color: light-dark(#596476, #9fa6b2);
     font-style: italic;
   }
   .source-code .tok-punctuation,
   .source-code .tok-angleBracket {
-    color: #657581;
+    color: light-dark(#596476, #a0a4af);
   }
   .anki-source-token {
-    @apply inline rounded-sm border border-sky-200 bg-sky-50 px-1 font-medium text-sky-800;
+    @apply inline rounded-sm border border-primary/30 bg-selected px-1 font-medium text-accent-foreground;
     box-decoration-break: clone;
   }
   .anki-source-token small {
-    @apply mr-1 border-r border-sky-200 pr-1 text-sky-700;
+    @apply mr-1 border-r border-primary/30 pr-1 text-primary;
   }
   .anki-source-token.ProseMirror-selectednode {
     @apply outline-2 outline-sky-500;

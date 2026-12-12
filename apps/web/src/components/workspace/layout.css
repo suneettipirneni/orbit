@@ -6,7 +6,7 @@
     @apply min-h-0 min-w-0 overflow-auto md:border-l md:border-line;
   }
   .actions {
-    @apply inline-flex items-center gap-[7px];
+    @apply inline-flex items-center gap-2;
   }
   .content {
     @apply p-5;
@@ -23,10 +23,10 @@
   }
   .page-heading,
   .panel-heading {
-    @apply flex items-center justify-between gap-2.5;
+    @apply flex items-center justify-between gap-3;
   }
   .screen-title {
-    @apply flex min-w-0 flex-wrap items-baseline gap-x-2.5;
+    @apply flex min-w-0 flex-wrap items-baseline gap-x-3;
   }
   .screen-title h1 {
     @apply text-page;
@@ -37,7 +37,7 @@
   }
   @media (min-width: 921px) {
     .screen-title p:not(:empty) {
-      @apply border-l border-line pl-2.5;
+      @apply border-l border-line pl-3;
     }
   }
   .page-heading p {
@@ -63,7 +63,7 @@
 @layer components {
   @media (min-width: 1200px) {
     .workspace .inline-detail {
-      @apply w-[clamp(320px,27vw,390px)];
+      @apply w-[clamp(300px,25vw,380px)];
     }
   }
 }
@@ -71,6 +71,6 @@
 @layer base {
   :where(.workspace, dialog, [data-slot="command-list"]) * {
     scrollbar-width: thin;
-    scrollbar-color: #c7cfd7 transparent;
+    scrollbar-color: var(--orbit-neutral-175) transparent;
   }
 }

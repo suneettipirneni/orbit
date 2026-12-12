@@ -8,7 +8,9 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
 } from "@orbit/ui/components/ui/dropdown-menu";
-import { Ellipsis, Layers2, Pencil, Pause } from "lucide-react";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../lib/item-color";
+import { Ellipsis, Pencil, Pause } from "lucide-react";
 import type { StudyCard } from "./use-study-queue";
 
 interface Props {
@@ -34,11 +36,8 @@ export function StudyHeader({
   return (
     <header className="study-review-header">
       <div className="study-deck">
-        <Layers2 aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-caption text-muted-foreground">Study session</p>
-          <h1 title={card.deck}>{card.deck}</h1>
-        </div>
+        <DeckCover mini tone={itemColor(card.deck)} />
+        <h1 title={card.deck}>{card.deck.replaceAll("::", " / ")}</h1>
       </div>
       {card.showCounts && (
         <ul className="study-counts" aria-label="Study queue">
@@ -56,7 +55,7 @@ export function StudyHeader({
           <Button
             size="sm"
             variant="secondary"
-            className="rounded-full"
+
             aria-label="Auto advance on"
             title="Stop auto advance (Shift+A)"
             onClick={toggleAutoAdvance}
@@ -74,7 +73,7 @@ export function StudyHeader({
         <Button
           size="icon-sm"
           variant="ghost"
-          className="rounded-full"
+
           aria-label="Edit note"
           title="Edit note (E)"
           onClick={edit}
@@ -86,7 +85,7 @@ export function StudyHeader({
           <DropdownMenuTrigger
             aria-label="More"
             disabled={busy}
-            render={<Button size="icon-sm" variant="ghost" className="rounded-full" />}
+            render={<Button size="icon-sm" variant="ghost" />}
           >
             <Ellipsis />
           </DropdownMenuTrigger>
@@ -107,13 +106,7 @@ export function StudyHeader({
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="study-end-toolbar">
-          <Button
-            size="sm"
-            variant="secondary"
-            className="rounded-full px-4"
-            onClick={end}
-            disabled={busy}
-          >
+          <Button size="sm" variant="outline" onClick={end} disabled={busy}>
             End session
           </Button>
         </div>

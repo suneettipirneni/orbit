@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Pagination, PaginationContent, PaginationItem } from "@orbit/ui/components/ui/pagination";
 import { ResultMessage } from "@orbit/ui/components/result-message";
 import { WorkspacePath } from "../workspace/workspace-path";
-import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Image, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import type { MediaCheck } from "@orbit/contracts";
 import { useMediaLibrary } from "./use-media-library";
@@ -75,11 +75,8 @@ export function MediaLibrary({
             <AlertDescription>{s.error || error}</AlertDescription>
           </Alert>
         )}
-        <header className="mt-7 mb-5">
-          <ScreenTitle>Collection media</ScreenTitle>
-          <p className="mt-1 text-control text-muted-foreground">
-            Images, audio, and attachments used in your notes.
-          </p>
+        <header className="mt-3">
+          <ScreenTitle className="sr-only">Collection media</ScreenTitle>
         </header>
         <section className="min-w-0" aria-label="Media files">
           <div className="min-w-0 pb-4">
@@ -115,17 +112,21 @@ export function MediaLibrary({
               )
             ) : (
               <ResultMessage
+                icon={<Image aria-hidden="true" />}
+                description={
+                  files.length
+                    ? "Try another search or clear your filters."
+                    : "Add images, audio, or other attachments for your notes."
+                }
                 action={
-                  files.length > 0 && (
+                  files.length > 0 ? (
                     <Button variant="secondary" onClick={() => change({ query: "", kind: "All" })}>
                       Clear filters
                     </Button>
-                  )
+                  ) : null
                 }
               >
-                {files.length
-                  ? "No files match these filters."
-                  : "Your collection has no media files."}
+                {files.length ? "No files match these filters." : "No media files yet"}
               </ResultMessage>
             )}
             {filtered.length > 0 && (

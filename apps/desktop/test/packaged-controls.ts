@@ -35,6 +35,7 @@ try {
     core.close();
   }
   const app = await _electron.launch({
+    colorScheme: null,
     executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
   });
@@ -133,9 +134,11 @@ try {
         listLine: list.lineHeight,
       };
     });
-    assert.equal(breadcrumb.size, breadcrumb.listSize);
-    assert.equal(breadcrumb.line, breadcrumb.listLine);
-    assert.equal(breadcrumb.weight, "400");
+    assert.equal(breadcrumb.listSize, "13px");
+    assert.equal(breadcrumb.size, "15px");
+    assert.equal(breadcrumb.listLine, "20px");
+    assert.equal(breadcrumb.line, "22px");
+    assert.equal(breadcrumb.weight, "550");
     const workspace = page
       .getByRole("navigation", { name: "Preferences", exact: true })
       .getByRole("button", { name: "Workspace", exact: true });

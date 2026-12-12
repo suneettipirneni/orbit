@@ -1,3 +1,4 @@
+import { AppearanceControl } from "./appearance-control";
 import { CardNetworkControl } from "./card-network";
 import { CustomSchedulingControl } from "./custom-scheduling";
 import { useState } from "react";
@@ -5,7 +6,16 @@ import { SettingsNavigation, type SettingsSection } from "./settings-navigation"
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { StudyPreferenceControl } from "./study-preferences";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import { Archive, ArrowUpRight, Cloud, PanelsTopLeft, Settings2, UserRound } from "lucide-react";
+import {
+  Archive,
+  ArrowUpRight,
+  Cloud,
+  PanelsTopLeft,
+  Clock3,
+  Code2,
+  Globe,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
@@ -43,35 +53,25 @@ export function SettingsScreen({
   return (
     <section className="content settings-screen @container">
       <WorkspacePath title="Settings" />
-      <header className="mt-7 mb-7 max-w-[960px]">
+      <header className="sr-only">
         <ScreenTitle>Preferences</ScreenTitle>
-        <p className="mt-1 text-control text-muted-foreground">
-          Workspace and collection settings for {profile}.
-        </p>
       </header>
-      <div className="flex min-h-[480px] max-w-[960px] gap-8">
+      <div className="settings-layout">
         <SettingsNavigation section={section} onChange={setSection} />
         {section === "workspace" && (
           <section aria-label="Workspace preferences" className="min-w-0 flex-1">
-            <div>
-              <h2 className="text-sm font-semibold">Workspace</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Your profile and navigation layout.
-              </p>
-            </div>
-            <div className="mt-4 min-w-0 divide-y divide-border">
+            <h2 className="text-object">Workspace</h2>
+            <div className="settings-rows">
+              <AppearanceControl />
               <SettingsRow icon={UserRound} label="Active profile" value={profile}>
                 <Button variant="secondary" onClick={profiles}>
                   Switch profile… <ArrowUpRight aria-hidden="true" />
                 </Button>
               </SettingsRow>
-              <SettingsRow
-                icon={PanelsTopLeft}
-                label="Sidebar"
-                value="Expanded navigation or a compact rail."
-              >
+              <SettingsRow icon={PanelsTopLeft} label="Sidebar" value="Show labels or just icons.">
                 <ViewSwitch
                   label="Sidebar layout"
+                  size="lg"
                   value={collapsed}
                   options={[
                     { label: "Expanded", value: false },
@@ -87,13 +87,8 @@ export function SettingsScreen({
         )}
         {section === "collection" && (
           <section aria-label="Collection preferences" className="min-w-0 flex-1">
-            <div>
-              <h2 className="text-sm font-semibold">Collection</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Sync, recovery, and study timing.
-              </p>
-            </div>
-            <div className="mt-4 min-w-0 divide-y divide-border">
+            <h2 className="text-object">Collection</h2>
+            <div className="settings-rows">
               <SettingsRow
                 icon={Cloud}
                 label="Sync"
@@ -139,23 +134,23 @@ export function SettingsScreen({
                 )}
               </SettingsRow>
               <SettingsRow
-                icon={Settings2}
+                icon={Clock3}
                 label="Study preferences"
-                value="Day boundary and learn ahead limit"
+                value="Choose when a new day starts and how early to show cards."
               >
                 <StudyPreferenceControl profile={profile} refresh={refresh} />
               </SettingsRow>
               <SettingsRow
-                icon={Settings2}
+                icon={Code2}
                 label="Custom scheduling"
-                value="JavaScript rules across every deck in this collection."
+                value="Use the same scheduling script for all decks."
               >
                 <CustomSchedulingControl profile={profile} refresh={refresh} />
               </SettingsRow>
               <SettingsRow
-                icon={Settings2}
+                icon={Globe}
                 label="Card network access"
-                value="Allow card scripts to contact only approved HTTPS domains."
+                value="Choose which websites cards can connect to."
               >
                 <CardNetworkControl profile={profile} refresh={refresh} />
               </SettingsRow>

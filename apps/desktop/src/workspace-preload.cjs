@@ -1,5 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame) {
+  contextBridge.exposeInMainWorld("orbitAppearance", {
+    read: () => ipcRenderer.invoke("orbit:appearance"),
+    save: (mode) => ipcRenderer.invoke("orbit:appearance", mode),
+  });
   contextBridge.exposeInMainWorld("orbitQuit", {
     respond: (id, accepted) => ipcRenderer.send("orbit:quit-response", id, accepted),
     ready: (ready) => ipcRenderer.send("orbit:quit-ready", ready),

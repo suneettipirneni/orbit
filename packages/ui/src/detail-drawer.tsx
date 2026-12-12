@@ -1,3 +1,4 @@
+import { ReadingCard } from "./components/reading-card";
 import { Button } from "./button";
 import {
   Drawer,
@@ -13,6 +14,7 @@ import type { ReactNode } from "react";
 interface DetailDrawerProps {
   inline: boolean;
   density?: "compact" | "default";
+  reading?: ReactNode;
   title: string;
   description: string;
   open: boolean;
@@ -28,15 +30,15 @@ interface DetailDrawerProps {
 export function DetailDrawer(props: DetailDrawerProps) {
   const compact = props.density === "compact";
   const title = props.inline ? (
-    <h2 className="detail-title text-page">{props.title}</h2>
+    <h2 className="detail-title text-title">{props.title}</h2>
   ) : (
     <DrawerTitle>
-      <span className="detail-title text-page">{props.title}</span>
+      <span className="detail-title text-title">{props.title}</span>
     </DrawerTitle>
   );
   const details = (
     <>
-      <DrawerHeader className={compact ? "px-3 pt-2" : undefined}>
+      <DrawerHeader className={compact ? "px-5 py-3" : "px-5 pt-4"}>
         <div className="drawer-heading">
           {props.identity && <div className="drawer-identity">{props.identity}</div>}
           <div className="drawer-title-group">
@@ -68,11 +70,15 @@ export function DetailDrawer(props: DetailDrawerProps) {
         </div>
       </DrawerHeader>
       <div className="drawer-body">
-        {compact && title}
+        {props.reading !== undefined ? (
+          <ReadingCard title={compact ? title : null}>{props.reading}</ReadingCard>
+        ) : (
+          compact && title
+        )}
         {props.children}
       </div>
       {props.actions && (
-        <DrawerFooter className="drawer-footer">
+        <DrawerFooter className="drawer-footer px-5 pb-4">
           <div className="drawer-actions">{props.actions}</div>
         </DrawerFooter>
       )}

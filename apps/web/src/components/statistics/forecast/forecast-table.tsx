@@ -1,5 +1,6 @@
 import {
   Table,
+  TableMeasure,
   TableBody,
   TableCell,
   TableHead,
@@ -18,49 +19,59 @@ export function ForecastTable({
   pending: boolean;
 }) {
   const rows = cumulativeRows(bars);
+  const total = rows.at(-1)?.cumulative ?? 0;
   return (
-    <div className="max-h-64 overflow-auto" role="region" aria-label="Forecast table" tabIndex={0}>
-      <Table aria-label="Scheduled cards by due range">
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Due range</TableHead>
-            <TableHead scope="col" className="text-right">
-              Cards
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Running total
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map(({ bar, cumulative }) => {
-            return (
-              <TableRow key={bar.lower}>
-                <TableHead scope="row">{bar.label}</TableHead>
-                <TableCell className="text-right tabular-nums">
-                  {bar.values[0] ? (
-                    <Button
-                      variant="link"
-                      size="xs"
-                      disabled={pending}
-                      aria-label={`Browse ${bar.values[0]} cards · ${bar.label}`}
-                      onClick={() => browse(bar.lower, bar.upper)}
-                    >
-                      {bar.values[0].toLocaleString()}
-                    </Button>
-                  ) : (
-                    "0"
-                  )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
+    <Table
+      viewport={{
+        className: "mb-3 max-h-64 rounded-control border",
+        role: "region",
+        "aria-label": "Forecast table",
+        tabIndex: 0,
+      }}
+      aria-label="Scheduled cards by due range"
+    >
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Due range</TableHead>
+          <TableHead scope="col" className="text-right">
+            Cards
+          </TableHead>
+          <TableHead scope="col" className="text-right">
+            Running total
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(({ bar, cumulative }) => {
+          return (
+            <TableRow key={bar.lower}>
+              <TableHead scope="row">{bar.label}</TableHead>
+              <TableCell data-numeric className="py-0.5">
+                {bar.values[0] ? (
+                  <Button
+                    className="px-0"
+                    variant="link"
+                    size="xs"
+                    disabled={pending}
+                    aria-label={`Browse ${bar.values[0]} cards · ${bar.label}`}
+                    onClick={() => browse(bar.lower, bar.upper)}
+                  >
+                    {bar.values[0].toLocaleString()}
+                  </Button>
+                ) : (
+                  "0"
+                )}
+              </TableCell>
+              <TableCell data-numeric className="py-0.5">
+                <TableMeasure value={cumulative} max={total}>
                   {cumulative.toLocaleString()}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+                </TableMeasure>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
 

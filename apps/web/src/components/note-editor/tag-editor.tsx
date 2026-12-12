@@ -21,17 +21,11 @@ export function TagEditor({
     change([...new Set(next), entry].join(" "));
   }
   return (
-    <Field
-      orientation="horizontal"
-      className="min-w-0 max-w-full gap-2 px-3.5 py-1.5 min-[1100px]:flex-col min-[1100px]:items-stretch min-[1100px]:p-0"
-    >
-      <FieldLabel
-        htmlFor="note-tags-input"
-        className="flex-none! min-[1100px]:w-full min-[1100px]:text-xs min-[1100px]:text-muted-foreground"
-      >
+    <Field orientation="horizontal" className="min-w-0 max-w-full gap-2 px-3.5 py-1.5">
+      <FieldLabel htmlFor="note-tags-input" className="flex-none!">
         Tags
       </FieldLabel>
-      <InputGroup className="h-auto min-h-8 min-w-0 max-w-full flex-wrap gap-1 px-1.5 py-0.5">
+      <InputGroup className="h-auto min-h-9 min-w-0 max-w-full flex-wrap gap-1 px-1.5 py-0.5">
         {tags.map((tag, i) => (
           <Badge
             variant="secondary"

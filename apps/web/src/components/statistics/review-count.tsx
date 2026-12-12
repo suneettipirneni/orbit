@@ -16,7 +16,7 @@ export function ReviewCount({
     <Button
       variant="link"
       size="xs"
-      className="-me-[calc(--spacing(2)+1px)]"
+      className="min-w-5 justify-end px-0"
       title={label}
       aria-label={label}
       onClick={onClick}

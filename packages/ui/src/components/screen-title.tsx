@@ -6,5 +6,5 @@ export function ScreenTitle({
   className,
   ...props
 }: ComponentPropsWithRef<"h1"> & { as?: "h1" | "h2" }) {
-  return <Heading {...props} className={cn("text-page", className)} />;
+  return <Heading {...props} className={cn("text-title", className)} />;
 }

@@ -24,7 +24,7 @@ export function useTypeLibrary(profile: string, revision: number, setOpen: (b: b
   const { fields: types, error } = useBrowserDetails(load, profile, revision);
   const [s, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
-    { templates: false, list: false, order: "name", query: "", index: 0 },
+    { templates: false, list: true, order: "name", query: "", index: 0 },
   );
   const entries = (types ?? []).flatMap((type) =>
     s.templates ? type.templates.map((_, index) => ({ type, index })) : [{ type, index: -1 }],

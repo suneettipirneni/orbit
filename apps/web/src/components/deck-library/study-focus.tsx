@@ -1,37 +1,23 @@
+import { itemColor } from "../../lib/item-color";
 import type { DeckRow } from "@orbit/contracts";
-import { Button } from "@orbit/ui/button";
-import { Play, CheckCheck } from "lucide-react";
-import { DeckMark } from "./deck-mark";
+import { SessionCard } from "@orbit/ui/components/session-card";
 
-export function StudyFocus({ deck, study }: { deck?: DeckRow; study: () => void }) {
+export function StudyFocus({
+  deck,
+  study,
+  createFirst,
+}: {
+  deck?: DeckRow;
+  study: () => void;
+  createFirst?: () => void;
+}) {
   return (
-    <section className="grid gap-4" aria-label="Next study session">
-      <div className="grid gap-1">
-        <h2 className="text-section">Today</h2>
-        <p className="text-caption text-muted-foreground">Your next study session</p>
-      </div>
-      {deck ? (
-        <>
-          <div className="flex items-center gap-2.5">
-            <DeckMark name={deck.name} />
-            <div className="grid min-w-0 gap-0.5">
-              <strong className="truncate text-object">{deck.name}</strong>
-              <span className="text-caption text-muted-foreground">
-                {deck.new + deck.learning + deck.review} cards available
-              </span>
-            </div>
-          </div>
-          <Button onClick={study} className="w-full" title={"Study " + deck.name}>
-            <Play data-icon="inline-start" />
-            Study {deck.name}
-          </Button>
-        </>
-      ) : (
-        <div className="flex items-center gap-2 text-control text-muted-foreground">
-          <CheckCheck className="size-4" />
-          You’re caught up for today.
-        </div>
-      )}
-    </section>
+    <SessionCard
+      name={deck?.name}
+      tone={deck && itemColor(deck.name)}
+      count={deck ? deck.new + deck.learning + deck.review : 0}
+      onStudy={study}
+      onCreateFirst={createFirst}
+    />
   );
 }

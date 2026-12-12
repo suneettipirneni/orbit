@@ -14,19 +14,19 @@ export function SidebarIdentity({
         <Orbit />
       </span>
       <span className="brand-name">
-        <strong>
-          Orbit
-          {switchProfile && <ChevronsUpDown className="brand-switch" />}
-        </strong>
+        <strong>Orbit</strong>
         <small>{profile}</small>
       </span>
+      {switchProfile && (
+        <ChevronsUpDown className="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" />
+      )}
     </>
   );
   return switchProfile ? (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton
-          size="lg"
+          size="default"
           aria-label={"Switch profile · " + profile}
           onClick={switchProfile}
           title={"Switch profile · " + profile}

@@ -3,7 +3,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   RefreshCw,
-  Settings2,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 import type { NativeAction } from "@orbit/contracts";
@@ -12,9 +12,11 @@ type Entry = readonly [NativeAction, string, LucideIcon];
 export const collectionActions: Entry[] = [
   ["import", "Import", ArrowDownToLine],
   ["export", "Export", ArrowUpFromLine],
-  ["sync", "Sync", RefreshCw],
 ];
-export const accountActions: Entry[] = [["settings", "Settings", Settings2]];
+export const accountActions: Entry[] = [
+  ["sync", "Sync", RefreshCw],
+  ["settings", "Settings", Settings],
+];
 
 export function SidebarActions({
   entries,

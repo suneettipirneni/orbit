@@ -3,6 +3,7 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { Checkbox } from "@orbit/ui/components/ui/checkbox";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@orbit/ui/components/ui/tabs";
 import { useState } from "react";
 
 export function ControlStates() {
@@ -27,6 +28,7 @@ export function ControlStates() {
           <FieldLabel htmlFor="example-type">File type</FieldLabel>
           <SelectField
             id="example-type"
+            size="default"
             className="w-full"
             value={format}
             onValueChange={setFormat}
@@ -45,6 +47,17 @@ export function ControlStates() {
           <Input disabled value="User 1" id="locked-profile" />
         </Field>
       </div>
+      <h3>Segmented tabs</h3>
+      <Tabs defaultValue="daily">
+        <TabsList activateOnFocus variant="segmented" aria-label="Sample review breakdown">
+          <TabsTrigger value="daily">Daily</TabsTrigger>
+          <TabsTrigger value="responses">Responses</TabsTrigger>
+          <TabsTrigger value="hourly">Hourly</TabsTrigger>
+        </TabsList>
+        <TabsContent value="daily">Reviews by study day</TabsContent>
+        <TabsContent value="responses">Answers by rating</TabsContent>
+        <TabsContent value="hourly">Accuracy by local hour</TabsContent>
+      </Tabs>
       <h3>Selection</h3>
       <div className="state-examples">
         <label>

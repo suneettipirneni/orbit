@@ -5,7 +5,7 @@
   }
   .type-toolbar [data-slot="select-trigger"],
   .type-section [data-slot="select-trigger"] {
-    @apply h-7 max-w-full;
+    @apply max-w-full;
   }
   .type-results {
     @apply grid items-stretch gap-3;
@@ -15,7 +15,9 @@
     @apply flex items-center gap-1.5 break-words text-section;
   }
   .type-symbol {
-    @apply inline-grid size-6 shrink-0 place-items-center text-muted-foreground;
+    @apply inline-grid size-7 shrink-0 place-items-center rounded-lg;
+    background: var(--tone-bg);
+    color: var(--tone-fg);
   }
   .type-symbol svg {
     @apply size-3.5;
@@ -43,10 +45,13 @@
     @apply font-mono text-caption text-ink;
   }
   .type-results .type-example {
-    @apply my-1 min-h-28 grid-cols-2 divide-x divide-y-0 rounded-lg border border-line bg-muted/20;
+    @apply my-0 min-h-20 grid-cols-2 divide-x divide-y-0 rounded-lg border-0 bg-chrome;
+  }
+  .type-example:not([data-source]) > span > span {
+    @apply text-object;
   }
   .type-results .type-example > span {
-    @apply flex flex-col items-start gap-2 px-3 py-3;
+    @apply flex flex-col items-start gap-1.5 p-3;
   }
   .type-results .type-example > span > span {
     @apply line-clamp-3;
@@ -66,8 +71,24 @@
   .type-table .type-number {
     @apply w-[90px] text-right tabular-nums;
   }
+  .type-table .type-field-list {
+    @apply block whitespace-normal wrap-anywhere;
+  }
+  @container (max-width: 630px) {
+    .type-table [data-slot="table-measure"] > [aria-hidden] {
+      display: none;
+    }
+  }
+  @container (width > 630px) {
+    .type-table .type-notes {
+      @apply w-36;
+    }
+    .type-table .type-context {
+      width: 33%;
+    }
+  }
   .type-table th button {
-    @apply w-full min-w-0 py-0 text-left;
+    @apply h-auto min-h-8 w-full min-w-0 gap-2.5 py-0 text-left hover:bg-transparent;
   }
   .type-mobile-context {
     @apply hidden;
@@ -100,7 +121,7 @@
     @apply grid-cols-1 divide-x-0 divide-y;
   }
   .type-section .type-example > span {
-    @apply gap-2 px-3 py-3;
+    @apply gap-1.5 p-3;
   }
   .type-section .type-example > span > span {
     @apply line-clamp-none whitespace-pre-line;
@@ -125,7 +146,7 @@
       @apply block truncate text-caption font-normal text-muted-foreground;
     }
     .type-table .type-number {
-      @apply w-[62px];
+      @apply w-[72px] px-1;
     }
     .type-table th button {
       @apply py-1;

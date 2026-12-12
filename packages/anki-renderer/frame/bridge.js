@@ -86,7 +86,8 @@
       }
       review = !!data.review;
       document.documentElement.toggleAttribute("data-stock-review", review && !!data.stock);
-      document.getElementById("study-css").media = review && data.stock ? "all" : "not all";
+      document.documentElement.toggleAttribute("data-stock-preview", !review && !!data.stock);
+      document.getElementById("study-css").media = data.stock ? "all" : "not all";
       let html = data.html;
       if (review && data.stock) {
         if (data.stock.extraLength && html.slice(0, -data.stock.extraLength).endsWith("<br>\n")) {
@@ -210,6 +211,11 @@
     }
     if (
       navigation &&
+      !(
+        document.documentElement.hasAttribute("data-stock-preview") &&
+        event.target instanceof HTMLElement &&
+        event.target.closest(".orbit-table-scroll")
+      ) &&
       !event.shiftKey &&
       (event.key === "ArrowLeft" || event.key === "ArrowRight")
     ) {

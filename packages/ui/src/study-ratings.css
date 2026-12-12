@@ -1,7 +1,7 @@
 :root {
   --plot-again: var(--orbit-rose-600);
   --plot-hard: var(--orbit-orange-500);
-  --plot-good: var(--orbit-sky-600);
+  --plot-good: var(--orbit-sky-300);
   --plot-easy: var(--orbit-lime-600);
 }
 [data-ease="1"],
@@ -23,4 +23,12 @@
 [data-rating="4"] {
   --grade-fill: var(--orbit-lime-300);
   --grade-ink: var(--orbit-lime-950);
+}
+
+@layer components {
+  .rating-mark {
+    @apply inline-grid size-6 shrink-0 place-items-center rounded-full;
+    color: var(--grade-ink);
+    background: color-mix(in srgb, var(--grade-fill) 14%, transparent);
+  }
 }

@@ -1,15 +1,7 @@
 import { Archive, PanelsTopLeft } from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-} from "@orbit/ui/components/ui/sidebar";
+import { Button } from "@orbit/ui/button";
 export type SettingsSection = "workspace" | "collection";
+
 export function SettingsNavigation({
   section,
   onChange,
@@ -18,38 +10,28 @@ export function SettingsNavigation({
   onChange: (section: SettingsSection) => void;
 }) {
   return (
-    <Sidebar
-      collapsible="none"
-      role="navigation"
+    <nav
       aria-label="Preferences"
-      className="h-auto w-44 shrink-0 self-stretch border-r"
+      className="flex flex-wrap gap-1 @min-[680px]:w-40 @min-[680px]:flex-col"
     >
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Preferences</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {(
-                [
-                  { id: "workspace", label: "Workspace", icon: PanelsTopLeft },
-                  { id: "collection", label: "Collection", icon: Archive },
-                ] as const
-              ).map(({ id, label, icon: Icon }) => (
-                <SidebarMenuItem key={id}>
-                  <SidebarMenuButton
-                    isActive={section === id}
-                    aria-current={section === id ? "page" : undefined}
-                    onClick={() => onChange(id)}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-    </Sidebar>
+      {(
+        [
+          { id: "workspace", label: "Workspace", icon: PanelsTopLeft },
+          { id: "collection", label: "Collection", icon: Archive },
+        ] as const
+      ).map(({ id, label, icon: Icon }) => (
+        <Button
+          key={id}
+          variant="ghost"
+          size="sm"
+          className="justify-start text-muted-foreground aria-[current=page]:bg-selected aria-[current=page]:text-accent-foreground"
+          aria-current={section === id ? "page" : undefined}
+          onClick={() => onChange(id)}
+        >
+          <Icon aria-hidden="true" />
+          {label}
+        </Button>
+      ))}
+    </nav>
   );
 }

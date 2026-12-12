@@ -42,10 +42,10 @@
     @apply bg-selected/60 text-primary;
   }
   .media-art[data-kind="Video"] {
-    @apply bg-slate-100 text-slate-600;
+    @apply bg-muted text-muted-foreground;
   }
   .tile-check {
-    @apply absolute top-2.5 left-2.5 grid size-4 place-items-center rounded-sm bg-primary text-white;
+    @apply absolute top-2.5 left-2.5 grid size-4 place-items-center rounded-sm bg-primary text-primary-foreground;
   }
   .tile-check svg {
     @apply size-3;
@@ -100,6 +100,9 @@
   .media-table :is(td, th) {
     @apply h-table-row truncate px-3 py-0 text-left;
   }
+  .media-table tbody td {
+    @apply h-11 text-subtle;
+  }
   .media-table :is(td, th):nth-child(2) {
     @apply w-[14%];
   }
@@ -110,25 +113,33 @@
     @apply w-[27%] text-right tabular-nums;
   }
   .media-table th button {
-    @apply flex min-h-0 w-full min-w-0 items-center gap-1.5 p-0 text-left;
+    @apply flex min-h-0 w-full min-w-0 text-left;
   }
   .media-format {
-    @apply grid size-[18px] shrink-0 place-items-center rounded bg-chrome text-muted-foreground;
+    @apply grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground;
   }
   .media-format svg {
-    @apply size-3;
+    @apply size-3.5;
   }
   .media-format[data-kind="Image"],
   .media-format[data-kind="SVG"] {
     @apply bg-selected text-primary;
   }
   .media-format[data-kind="Audio"] {
-    @apply bg-violet-50 text-violet-700;
+    color: var(--orbit-violet-500);
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  .media-format[data-kind="Video"] {
+    color: var(--orbit-teal-500);
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
   .media-library .table-scroll {
     @apply rounded-control border border-line;
   }
   @container (max-width:540px) {
+    .media-table :is(th, td) {
+      @apply px-1.5;
+    }
     .media-table th:first-child {
       width: auto;
     }

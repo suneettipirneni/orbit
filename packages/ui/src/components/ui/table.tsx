@@ -1,15 +1,21 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+type TableProps = React.ComponentProps<"table"> & {
+  /** Keep the scroll boundary and sticky column labels on the same element. */
+  viewport?: React.ComponentProps<"div">
+}
+
+function Table({ className, viewport, ...props }: TableProps) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      {...viewport}
+      className={cn("relative w-full overflow-auto", viewport?.className)}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-control tabular-nums", className)}
         {...props}
       />
     </div>
@@ -20,7 +26,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("text-caption [&_th]:text-muted-foreground", className)}
       {...props}
     />
   )
@@ -54,7 +60,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-divider transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-accent",
+        "border-b border-divider has-aria-expanded:bg-muted/50 data-[state=selected]:bg-selected",
         className
       )}
       {...props}
@@ -67,7 +73,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-8 px-2.5 text-left align-middle font-medium whitespace-nowrap text-foreground data-[numeric=true]:text-right [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -80,7 +86,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-2.5 py-2 align-middle whitespace-nowrap data-[numeric=true]:text-right [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -101,8 +107,32 @@ function TableCaption({
   )
 }
 
+/** Visual comparison beside a visible value. Keep the text accessible even when the bar is hidden. */
+function TableMeasure({
+  value,
+  max,
+  children,
+}: {
+  value: number
+  max: number
+  children: React.ReactNode
+}) {
+  const fraction = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
+  return (
+    <span data-slot="table-measure">
+      {max > 0 && (
+        <span aria-hidden="true">
+          <span style={{ width: fraction * 100 + "%" }} />
+        </span>
+      )}
+      <span>{children}</span>
+    </span>
+  )
+}
+
 export {
   Table,
+  TableMeasure,
   TableHeader,
   TableBody,
   TableFooter,

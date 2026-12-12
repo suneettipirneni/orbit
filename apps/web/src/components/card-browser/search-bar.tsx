@@ -85,7 +85,7 @@ export function SearchBar({
           Add note
         </Button>
       </WorkspacePath>
-      <div className="browser-result-heading">
+      <div className="browser-command-bar browser-query-bar" data-workspace-toolbar="">
         <ViewSwitch
           label="Browse by"
           className="browser-scopes"
@@ -112,11 +112,6 @@ export function SearchBar({
             if (mode !== search.mode) apply({ mode });
           }}
         />
-        <span className="text-caption text-muted-foreground">
-          {search.query || search.scope !== "all" ? "Filtered collection" : "All collection items"}
-        </span>
-      </div>
-      <div className="browser-command-bar browser-query-bar" data-workspace-toolbar="">
         <div className="browser-heading">
           <div className="browser-search-tools">
             <SearchInput

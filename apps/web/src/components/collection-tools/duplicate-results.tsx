@@ -62,14 +62,16 @@ export function DuplicateResults({
         head={
           <>
             <TableHead>{field}</TableHead>
-            <TableHead>Notes</TableHead>
-            <TableHead></TableHead>
+            <TableHead data-numeric>Notes</TableHead>
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </>
         }
         render={(row) => (
           <TableRow key={row.value}>
             <TableCell title={row.value}>{row.value}</TableCell>
-            <TableCell>{row.notes.length}</TableCell>
+            <TableCell data-numeric>{row.notes.length}</TableCell>
             <TableCell>
               <Button variant="ghost" onClick={() => browse("nid:" + row.notes.join(","))}>
                 Browse notes

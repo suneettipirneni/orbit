@@ -8,7 +8,7 @@ export function tableSizing(
   layout: ColumnLayout,
 ) {
   function columnWidth(c: { key: ColumnKey; width: number }) {
-    if (layout.widths[c.key] === undefined && (c.key === "state" || c.key === "due")) {
+    if (layout.widths[c.key] === undefined) {
       return `var(--grid-${c.key}-width, ${c.width}px)`;
     }
     return c.width + "px";

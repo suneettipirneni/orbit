@@ -20,7 +20,7 @@ export function ColumnResizer({
     <div
       role="separator"
       aria-orientation="vertical"
-      className="column-resizer absolute inset-y-0 right-0 z-1 flex w-2 cursor-col-resize touch-none justify-end py-1 focus-visible:ring-2 focus-visible:ring-ring"
+      className="column-resizer absolute inset-y-0 right-0 z-1 flex w-2 cursor-col-resize touch-none justify-end py-2 focus-visible:ring-2 focus-visible:ring-ring"
       tabIndex={0}
       aria-label={"Resize " + label}
       aria-valuemin={minColumnWidth}

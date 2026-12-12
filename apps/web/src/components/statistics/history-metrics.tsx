@@ -17,11 +17,12 @@ export function HistoryMetrics({
   measure: ActivityMeasure;
   change: (measure: ActivityMeasure) => void;
 }) {
+  const activeDays = data.history.filter((day) => sum(day.answers) > 0).length;
   return (
     <>
       <ToggleGroup
         aria-label="Review history metric"
-        className="stat-metrics grid w-full grid-cols-2 items-stretch gap-0 rounded-none"
+        className="stat-metrics grid w-full grid-cols-2 items-stretch gap-2 rounded-none"
         value={[measure]}
         onValueChange={([next]) => {
           if (next === "answers" || next === "milliseconds") change(next);
@@ -34,11 +35,13 @@ export function HistoryMetrics({
               key={value}
               value={value}
               aria-label={label + ", " + total}
-              className="h-auto min-w-0 justify-between gap-3 rounded-none border-b-2 border-transparent px-5 py-5 text-left first:border-r first:border-r-border aria-pressed:border-b-primary aria-pressed:bg-selected/35 focus-visible:ring-inset"
+              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-transparent px-4 py-3 text-left aria-pressed:border-primary/20 aria-pressed:bg-selected/70 focus-visible:ring-inset"
             >
-              <span className="grid min-w-0 gap-1.5">
+              <span className="grid min-w-0 gap-1">
                 <span className="text-control font-medium text-muted-foreground">{label}</span>
-                <span className="metric-total text-metric tabular-nums">{total}</span>
+                <span className="metric-total text-display tabular-nums @max-[540px]:text-metric">
+                  {total}
+                </span>
               </span>
               <span className="metric-trend" aria-hidden="true">
                 <ActivitySparkline history={data.history} measure={value} />
@@ -50,6 +53,7 @@ export function HistoryMetrics({
       <dl className="stat-breakdown">
         {(
           [
+            ["Active days", activeDays],
             ["Cards added", data.added],
             ["Learning answers", data.learn],
             ["Relearning answers", data.relearn],

@@ -56,10 +56,9 @@ export function SyncScreen({ profile, revision }: { profile: string; revision: n
               Keep your study progress together across devices.
             </p>
           </header>
-          <div className="mb-0 max-w-5xl">
-            <Card
-              size="sm"
-              className="gap-5 rounded-t-xl rounded-b-none border border-border bg-card py-6 ring-0 @min-[650px]:flex-row @min-[650px]:items-center @min-[650px]:justify-between"
+          <Card className="mb-6 max-w-5xl gap-0 py-0">
+            <div
+              className="flex flex-col gap-5 py-6 @min-[650px]:flex-row @min-[650px]:items-center @min-[650px]:justify-between"
               aria-label="Sync account"
             >
               <CardHeader className="flex-1">
@@ -101,25 +100,25 @@ export function SyncScreen({ profile, revision }: { profile: string; revision: n
                   />
                 )}
               </CardContent>
-            </Card>
-          </div>
-          <dl
-            className="mb-6 grid max-w-5xl grid-cols-3 divide-x divide-border rounded-b-xl border-x border-b border-border bg-muted/20 py-4"
-            aria-label="Local collection"
-          >
-            {(["cards", "notes", "decks"] as const).map((key) => (
-              <div key={key} className="flex flex-wrap items-baseline justify-between gap-2 px-5">
-                <dt className="text-control capitalize text-muted-foreground">{key}</dt>
-                <dd className="text-lg font-semibold tracking-tight tabular-nums">
-                  {info[key].toLocaleString()}
-                </dd>
-              </div>
-            ))}
-          </dl>
+            </div>
+            <dl
+              className="grid grid-cols-3 divide-x divide-border border-t border-border bg-muted/50 py-4"
+              aria-label="Local collection"
+            >
+              {(["cards", "notes", "decks"] as const).map((key) => (
+                <div key={key} className="flex flex-wrap items-baseline justify-between gap-2 px-5">
+                  <dt className="text-control capitalize text-muted-foreground">{key}</dt>
+                  <dd className="text-lg font-semibold tracking-tight tabular-nums">
+                    {info[key].toLocaleString()}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
           <div className="grid min-w-0 max-w-5xl items-start gap-5 @min-[850px]:grid-cols-[minmax(0,1fr)_320px]">
             <div className="grid min-w-0 gap-4 @min-[850px]:col-start-2 @min-[850px]:row-start-1">
               {info.signedIn && (
-                <Card size="sm" className="rounded-xl border border-border ring-0">
+                <Card size="sm">
                   <CardHeader>
                     <CardTitle>Server status</CardTitle>
                     <CardDescription>Compare this collection with {info.server}.</CardDescription>
@@ -139,7 +138,7 @@ export function SyncScreen({ profile, revision }: { profile: string; revision: n
                   </CardContent>
                 </Card>
               )}
-              <Card size="sm" className="rounded-xl border border-border ring-0">
+              <Card size="sm">
                 <CardHeader className="border-b">
                   <CardTitle>Sync settings</CardTitle>
                   <CardAction>

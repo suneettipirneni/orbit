@@ -38,6 +38,6 @@
     @apply mt-2 text-caption;
   }
   .conversion-impact p {
-    @apply text-amber-900;
+    @apply text-(--phase-learning);
   }
 }

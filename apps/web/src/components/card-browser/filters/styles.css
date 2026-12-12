@@ -67,7 +67,7 @@
     @apply mt-1 flex flex-wrap gap-2;
   }
   .nested-group {
-    @apply my-0.5 rounded-control border border-line border-l-2 border-l-sky-200 bg-chrome/30 px-2.5 py-1.5;
+    @apply my-0.5 rounded-control border border-line border-l-2 border-l-primary/40 bg-chrome/30 px-2.5 py-1.5;
   }
   @media (max-width: 550px) {
     .filter-rule {

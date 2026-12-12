@@ -62,6 +62,16 @@ export function CardInspector({
       inline={wide}
       open={open}
       title={question}
+      reading={
+        info ? (
+          <div className="inspector-answer inspector-reading">
+            <FieldValues title={question} fields={info.fields} />
+            <SideMedia media={info.answerMedia} />
+          </div>
+        ) : (
+          !error && <p role="status">Loading note…</p>
+        )
+      }
       description={card.noteType + " · " + card.template}
       onOpenChange={(value) => {
         onOpenChange(value);
@@ -104,14 +114,6 @@ export function CardInspector({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      )}
-      {info ? (
-        <div className="inspector-answer inspector-reading">
-          <FieldValues title={question} fields={info.fields} />
-          <SideMedia media={info.answerMedia} />
-        </div>
-      ) : (
-        !error && <p role="status">Loading note…</p>
       )}
       <InspectorProperties card={card} tags={info?.tags ?? []} flagLabels={flagLabels} />
       {info && <InspectorHistory card={info} onInfo={onInfo} />}

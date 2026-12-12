@@ -1,3 +1,4 @@
+import { Card } from "@orbit/ui/components/ui/card";
 import { Button } from "@orbit/ui/button";
 import {
   Table,
@@ -33,8 +34,12 @@ export function AssetCollection({
             <TableRow>
               <TableHead scope="col">Filename</TableHead>
               <TableHead scope="col">Type</TableHead>
-              <TableHead scope="col">Size</TableHead>
-              <TableHead scope="col">Modified</TableHead>
+              <TableHead scope="col" data-numeric>
+                Size
+              </TableHead>
+              <TableHead scope="col" data-numeric>
+                Modified
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -50,6 +55,7 @@ export function AssetCollection({
                   <TableHead scope="row">
                     <Button
                       variant="ghost"
+                      className="justify-start gap-2.5 px-0 hover:bg-transparent"
                       id={"media-" + file.name}
                       title={file.name}
                       aria-pressed={selected === file.name}
@@ -65,8 +71,8 @@ export function AssetCollection({
                     </Button>
                   </TableHead>
                   <TableCell>{file.kind}</TableCell>
-                  <TableCell>{fileSize(file.size)}</TableCell>
-                  <TableCell>{dateTime(file.modified)}</TableCell>
+                  <TableCell data-numeric>{fileSize(file.size)}</TableCell>
+                  <TableCell data-numeric>{dateTime(file.modified)}</TableCell>
                 </TableRow>
               );
             })}
@@ -77,29 +83,31 @@ export function AssetCollection({
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(172px,100%),1fr))] content-start gap-4">
       {files.map((file) => (
-        <Button
-          variant="outline"
-          type="button"
-          className="media-tile relative grid h-auto min-w-0 grid-cols-1 content-start items-start justify-items-stretch gap-0 overflow-hidden p-0 text-left whitespace-normal rounded-lg shadow-none aria-pressed:border-primary/60 aria-pressed:bg-selected/30 aria-pressed:ring-1 aria-pressed:ring-primary/20"
-          key={file.name}
-          id={"media-" + file.name}
-          aria-label={file.name}
-          title={file.name}
-          aria-pressed={file.name === selected}
-          onClick={() => select(file)}
-        >
-          <MediaArt profile={profile} file={file} />
-          {file.name === selected && (
-            <span className="tile-check">
-              <Check />
-            </span>
-          )}
-          <strong>{file.name}</strong>
-          <small>
-            {file.name.includes(".") ? file.name.split(".").at(-1)?.toUpperCase() : file.kind} ·{" "}
-            {fileSize(file.size)}
-          </small>
-        </Button>
+        <Card key={file.name} className="gap-0 py-0">
+          <Button
+            variant="ghost"
+            type="button"
+            className="media-tile relative grid h-auto min-w-0 grid-cols-1 content-start items-start justify-items-stretch gap-0 overflow-hidden p-0 text-left whitespace-normal rounded-none aria-pressed:bg-selected/30 focus-visible:ring-inset"
+            key={file.name}
+            id={"media-" + file.name}
+            aria-label={file.name}
+            title={file.name}
+            aria-pressed={file.name === selected}
+            onClick={() => select(file)}
+          >
+            <MediaArt profile={profile} file={file} />
+            {file.name === selected && (
+              <span className="tile-check">
+                <Check />
+              </span>
+            )}
+            <strong>{file.name}</strong>
+            <small>
+              {file.name.includes(".") ? file.name.split(".").at(-1)?.toUpperCase() : file.kind} ·{" "}
+              {fileSize(file.size)}
+            </small>
+          </Button>
+        </Card>
       ))}
     </div>
   );

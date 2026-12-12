@@ -45,8 +45,12 @@ export function CardDistributionsDialog({
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" disabled={search === undefined} />}>
-        <ChartNoAxesColumn /> Card distributions
+      <DialogTrigger
+        render={
+          <Button variant="outline" title="Card distributions" disabled={search === undefined} />
+        }
+      >
+        <ChartNoAxesColumn /> <span className="@max-[400px]:sr-only">Card distributions</span>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>

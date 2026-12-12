@@ -4,6 +4,20 @@ import { ratings } from "../statistics/series";
 type Day = { label: string; full: string; count: number; answers?: readonly number[] };
 
 export function WeekChart({ days, history }: { days: Day[]; history: boolean }) {
+  if (days.length && days.every((day) => day.count === 0)) {
+    return (
+      <figure aria-label={history ? "Answers by day" : "Scheduled reviews by day"}>
+        <ol className="empty-week">
+          {days.map((day) => (
+            <li key={day.full} title={day.full}>
+              {day.label}
+              <span>0</span>
+            </li>
+          ))}
+        </ol>
+      </figure>
+    );
+  }
   return (
     <BarChart
       compact

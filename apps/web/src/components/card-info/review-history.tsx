@@ -21,12 +21,13 @@ export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
   return (
     <div className="info-history">
       <Table aria-label="Review log">
-        <TableHeader className="bg-chrome/50">
+        <TableHeader>
           <TableRow>
             <TableHead scope="col">#</TableHead>
             <TableHead scope="col" aria-sort={oldest ? "ascending" : "descending"}>
               <Button
                 variant="ghost"
+                className="px-0"
                 size="xs"
                 onClick={() => {
                   setOldest(!oldest);
@@ -37,8 +38,12 @@ export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
               </Button>
             </TableHead>
             <TableHead scope="col">Rating</TableHead>
-            <TableHead scope="col">Interval</TableHead>
-            <TableHead scope="col">Time</TableHead>
+            <TableHead scope="col" data-numeric>
+              Interval
+            </TableHead>
+            <TableHead scope="col" data-numeric>
+              Time
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -46,14 +51,14 @@ export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
             const ordinal = oldest ? i + 1 : log.length - i;
             return (
               <TableRow key={ordinal}>
-                <TableCell>{ordinal}</TableCell>
+                <TableCell className="text-caption text-muted-foreground">{ordinal}</TableCell>
                 <TableCell>
                   <time dateTime={new Date(row.timestamp * 1000).toISOString()}>
                     {date(row.timestamp)} <span>{time(row.timestamp)}</span>
                   </time>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="secondary" title={row.kind} data-rating={row.rating}>
+                  <Badge variant="ghost" title={row.kind} data-rating={row.rating}>
                     {row.rating >= 1 && row.rating <= 4 && (
                       <span
                         aria-hidden="true"
@@ -63,8 +68,8 @@ export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
                     {labels[row.rating] || row.kind}
                   </Badge>
                 </TableCell>
-                <TableCell className="tabular-nums">{interval(row.intervalSeconds)}</TableCell>
-                <TableCell className="tabular-nums">
+                <TableCell data-numeric>{interval(row.intervalSeconds)}</TableCell>
+                <TableCell data-numeric>
                   {row.rating || row.seconds ? seconds(row.seconds) : "—"}
                 </TableCell>
               </TableRow>

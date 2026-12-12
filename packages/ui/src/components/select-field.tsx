@@ -27,7 +27,7 @@ export function SelectField({
   value,
   onValueChange,
   disabled,
-  size = "sm",
+  size = "default",
   ...trigger
 }: Props) {
   const choices = items.map((item) => ({ ...item, value: String(item.value) }));

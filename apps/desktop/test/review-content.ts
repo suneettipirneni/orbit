@@ -9,6 +9,30 @@ import { root } from "@orbit/collection";
 const paragraph = "The Moon rotates once relative to the stars as it orbits Earth. ";
 const cases: { name: string; type: string; fields: Record<string, string> }[] = [
   {
+    name: "observations",
+    type: "Basic",
+    fields: {
+      Front:
+        "<p>Which site had the clearest view of the night sky?</p>" +
+        "<table><caption>Field observations · December 12</caption>" +
+        "<thead><tr><th>Station</th><th>Altitude (m)</th><th>Cloud cover</th><th>Visibility (km)</th></tr></thead>" +
+        "<tbody>" +
+        [
+          ["Lake basin", 824, "32%", 14],
+          ["South ridge", 2020, "4%", 38],
+          ["Aspen grove", 1510, "18%", 23],
+          ["East pass", 1856, "8%", 31],
+        ]
+          .map(
+            ([site, elevation, cloud, visibility]) =>
+              `<tr><th scope="row">${site}</th><td>${elevation}</td><td>${cloud}</td><td>${visibility}</td></tr>`,
+          )
+          .join("") +
+        "</tbody></table>",
+      Back: "<h3>South ridge</h3><p>Only <strong>4%</strong> of the sky was covered. Visibility reached <strong>38 km</strong>, the longest sightline of the four stations.</p>",
+    },
+  },
+  {
     name: "data",
     type: "Basic",
     fields: {
@@ -121,11 +145,19 @@ for (const sample of cases) {
       await collection.close();
     }
     const app = await _electron.launch({
+      colorScheme: null,
       executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
       env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
     });
     try {
       const page = await app.firstWindow();
+      const light = process.env.ORBIT_SCREENSHOT_THEME === "light";
+      if (light) {
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("button", { name: "Light", exact: true }).click();
+        await page.locator("html[data-theme=light]").waitFor();
+        await page.getByRole("button", { name: "Deck library", exact: true }).click();
+      }
       await page.getByRole("button", { name: "Default", exact: true }).click();
       const [review] = await Promise.all([
         app.waitForEvent("window"),
@@ -166,6 +198,16 @@ for (const sample of cases) {
             width,
           );
           await review.evaluate(() => document.fonts.ready);
+          const palette = await frame.locator(".orbit-face").evaluate((el) => ({
+            ink: getComputedStyle(el).color,
+            surface: getComputedStyle(el).backgroundColor,
+          }));
+          assert.deepEqual(
+            palette,
+            light
+              ? { ink: "rgb(23, 29, 39)", surface: "rgb(255, 255, 255)" }
+              : { ink: "rgb(239, 240, 243)", surface: "rgb(23, 24, 27)" },
+          );
           const overflow = await review.evaluate(
             () => document.documentElement.scrollWidth > innerWidth,
           );
@@ -174,6 +216,16 @@ for (const sample of cases) {
             false,
             `${sample.name} ${side} ${width}: outer horizontal overflow`,
           );
+          if (side === "back") {
+            const grades = review.locator(".study-grade button");
+            assert.equal(await grades.count(), 4);
+            assert.ok(
+              await grades.evaluateAll((buttons) =>
+                buttons.every((button) => button.scrollWidth <= button.clientWidth + 1),
+              ),
+              "Rating content fits at " + width,
+            );
+          }
           if (sample.name === "figure" || (sample.name === "cloze" && side === "back")) {
             assert.equal(
               await frame
@@ -182,6 +234,32 @@ for (const sample of cases) {
                 .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
               true,
             );
+          }
+          if (sample.name === "observations" || sample.name === "data") {
+            const scroller = frame.locator(".orbit-table-scroll");
+            const layout = await scroller.evaluate((el) => ({
+              pageFits: document.documentElement.scrollWidth <= innerWidth,
+              wide: el.scrollWidth > el.clientWidth,
+              numbers: el.querySelectorAll(".orbit-number").length,
+              headers: el.querySelectorAll("th").length,
+            }));
+            assert.ok(layout.pageFits, JSON.stringify(layout));
+            if (sample.name === "observations") {
+              assert.equal(layout.numbers, 15);
+              assert.equal(layout.headers, 8);
+            } else {
+              assert.equal(layout.headers, 0);
+              if (width === 400) assert.ok(layout.wide);
+            }
+            if (layout.wide) {
+              await scroller.press("ArrowRight");
+              await review.waitForTimeout(250);
+              assert.ok(await scroller.evaluate((el) => el.scrollLeft > 0));
+              await scroller.evaluate((el) => {
+                el.scrollLeft = 0;
+                (el as HTMLElement).blur();
+              });
+            }
           }
           if (sample.name === "math") {
             const equation = frame.locator('mjx-container[display="true"]').first();

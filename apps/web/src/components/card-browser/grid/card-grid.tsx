@@ -1,3 +1,5 @@
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../../lib/item-color";
 import { useRowDrag } from "../use-row-drag";
 import { useCardDeckDrag } from "../card-deck-drag";
 import { useRef } from "react";
@@ -57,7 +59,7 @@ export function CardGrid({
   const keys = options.columns.map((c) => c.key);
   const showState = keys.includes("state");
   const table = useRef<HTMLTableElement>(null);
-  const virtual = useVirtualRows(table, rows, selected, extend);
+  const virtual = useVirtualRows(table, rows, selected, extend, options.reading ? 56 : 32);
   const range = useCellRange(
     rows,
     keys,
@@ -93,6 +95,7 @@ export function CardGrid({
         aria-multiselectable="true"
         aria-rowcount={result.total + 1}
         aria-colcount={keys.length + 1}
+        data-reading={options.reading || undefined}
         data-pinned={options.pinned}
         style={sizing.table}
         onCopy={(e) => {
@@ -165,7 +168,7 @@ export function CardGrid({
                   const Cell = key === "question" ? TableHead : TableCell;
                   return (
                     <Cell
-                      className="h-table-row py-0"
+                      className="h-table-row px-2 py-0"
                       key={key}
                       role="gridcell"
                       data-column={key}
@@ -183,7 +186,11 @@ export function CardGrid({
                       aria-selected={(range.multiple && range.contains(p)) || undefined}
                       scope={key === "question" ? "row" : undefined}
                       tabIndex={key === "question" ? undefined : active ? 0 : -1}
-                      title={value}
+                      title={
+                        options.reading && key === "question" && card.answer
+                          ? value + "\n" + card.answer
+                          : value
+                      }
                       onFocus={() => range.focusCell(p)}
                       onKeyDown={(e) => void range.keyDown(e, p)}
                       onPointerDown={(e) => {
@@ -208,13 +215,20 @@ export function CardGrid({
                           {...deckDrag?.row(card.id, true)}
                           variant="ghost"
                           size="xs"
-                          className="w-full justify-start px-0 text-left @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
+                          className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
                           id={"card-" + card.id}
                           aria-pressed={selected === card.id}
                           aria-haspopup={wide ? undefined : "dialog"}
                           tabIndex={active ? 0 : -1}
                           dir="auto"
-                          aria-description={hasNoteMark(card.tags) ? "Marked note" : undefined}
+                          aria-description={
+                            [
+                              hasNoteMark(card.tags) && "Marked note",
+                              options.reading && card.answer,
+                            ]
+                              .filter(Boolean)
+                              .join(". ") || undefined
+                          }
                         >
                           {hasNoteMark(card.tags) && <NoteMarkIcon marked />}
                           {card.flag > 0 && (
@@ -223,12 +237,28 @@ export function CardGrid({
                               label={flagName(card.flag, flagLabels) + " flag"}
                             />
                           )}
-                          <BrowserFieldText value={value} appearance={card.appearance} title />
+                          {options.reading ? (
+                            <span className="grid min-w-0 flex-1 gap-0.5 text-start">
+                              <BrowserFieldText value={value} appearance={card.appearance} title />
+                              <span
+                                aria-hidden="true"
+                                dir="auto"
+                                className="row-answer truncate text-caption text-muted-foreground"
+                              >
+                                {card.answer || "—"}
+                              </span>
+                            </span>
+                          ) : (
+                            <BrowserFieldText value={value} appearance={card.appearance} title />
+                          )}
                         </Button>
                       ) : key === "noteFld" || key === "answer" ? (
                         <BrowserFieldText value={value} appearance={card.appearance} />
                       ) : key === "deck" ? (
-                        <span className="block truncate">{value}</span>
+                        <span className="flex items-center gap-1.5">
+                          <DeckCover mini tone={itemColor(value)} />
+                          <span className="truncate">{value}</span>
+                        </span>
                       ) : key === "tags" ? (
                         <TagCell tags={card.tags} />
                       ) : key === "state" ? (

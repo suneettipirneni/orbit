@@ -76,11 +76,8 @@ export function TypeLibrary({
             New note type
           </Button>
         </WorkspacePath>
-        <header className="mt-7 mb-5">
-          <ScreenTitle>Note types & templates</ScreenTitle>
-          <p className="mt-1 text-control text-muted-foreground">
-            The fields and card layouts behind your collection.
-          </p>
+        <header className="mt-3">
+          <ScreenTitle className="sr-only">Note types & templates</ScreenTitle>
         </header>
         <LibraryToolbar
           templates={s.templates}

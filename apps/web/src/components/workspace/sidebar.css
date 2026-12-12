@@ -1,14 +1,69 @@
 @layer components {
   .brand-name {
-    @apply grid min-w-0;
+    @apply flex min-w-0 flex-1 items-baseline gap-2;
   }
   .brand-name strong {
-    @apply flex items-center gap-1 text-body font-semibold;
+    @apply text-object font-[620] tracking-tight text-ink;
   }
   .brand-name small {
     @apply truncate text-caption text-muted-foreground;
   }
   .logo {
-    @apply grid size-7 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground;
+    @apply grid size-6 shrink-0 place-items-center rounded-[7px] bg-action text-action-foreground shadow-action;
+  }
+}
+@layer utilities {
+  .workspace-identity .logo svg {
+    @apply size-[17px];
+    stroke-width: 1.6;
+  }
+  .workspace-identity [data-slot="sidebar-menu-button"] {
+    @apply gap-2;
+  }
+  [data-collapsible="icon"] .brand-name {
+    @apply hidden;
+  }
+  [data-collapsible="icon"] .workspace-identity .logo {
+    @apply size-6 rounded-lg;
+  }
+  [data-collapsible="icon"] .workspace-identity .logo svg {
+    @apply size-4;
+  }
+  :is(#workspace-nav, [data-slot="sidebar-footer"]) [data-slot="sidebar-menu-button"] {
+    @apply h-8 gap-2.5 rounded-lg font-[450];
+    color: var(--navigation-ink);
+  }
+  :is(#workspace-nav, [data-slot="sidebar-footer"]) [data-slot="sidebar-menu-button"] > svg {
+    @apply size-4 text-muted-foreground;
+    stroke-width: 1.7;
+  }
+  :is(#workspace-nav, [data-slot="sidebar-footer"]) [data-slot="sidebar-menu-button"][data-active] {
+    @apply bg-selected font-medium text-accent-foreground;
+  }
+  :is(#workspace-nav, [data-slot="sidebar-footer"])
+    [data-slot="sidebar-menu-button"][data-active]
+    > svg {
+    @apply text-primary;
+  }
+  :is(#workspace-nav, [data-slot="sidebar-footer"])
+    [data-slot="sidebar-menu-button"]:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+  .collection-navigation {
+    @apply mt-2;
+  }
+  .collection-navigation::before {
+    content: "";
+    @apply mx-2 mb-2 block h-px bg-line;
+  }
+  .collection-navigation [aria-expanded] > svg {
+    @apply size-3.5;
+  }
+  [data-slot="sidebar-footer"] [data-slot="sidebar-menu"] {
+    @apply gap-0;
+  }
+  #workspace-nav [data-slot="sidebar-group-label"] {
+    @apply text-caption font-semibold text-muted-foreground;
   }
 }

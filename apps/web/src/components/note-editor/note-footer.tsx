@@ -1,6 +1,7 @@
 import { DialogFooter } from "@orbit/ui/components/ui/dialog";
 import { Checkbox } from "@orbit/ui/components/ui/checkbox";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
+import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { Button } from "@orbit/ui/button";
 import type { EntryControls } from "./entry-session";
 interface Props {
@@ -61,8 +62,18 @@ export function NoteFooter({
           ) : (
             <span>{cardCount + (cardCount === 1 ? " linked card" : " linked cards")}</span>
           )}
-          <Button type="submit" disabled={!dirty || saving || mediaBusy}>
+          <Button
+            type="submit"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
+            disabled={!dirty || saving || mediaBusy}
+          >
             {saving ? "Saving…" : entry?.copying ? "Add copy" : entry ? "Add note" : "Save changes"}
+            <Kbd
+              aria-hidden="true"
+              className="border-transparent bg-white/15 text-current max-[640px]:hidden"
+            >
+              ⌘↵
+            </Kbd>
           </Button>
         </>
       )}

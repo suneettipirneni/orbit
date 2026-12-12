@@ -5,7 +5,9 @@ export function TagCell({ tags }: { tags: string[] }) {
   const tag = subjectTags[0] ?? tags[0];
   return (
     <span className="grid-tags">
-      <span className="min-w-0 truncate text-control">{tag}</span>
+      <span className="min-w-0 truncate rounded-md bg-muted/65 px-1.5 py-0.5 text-caption text-subtle">
+        {tag}
+      </span>
       {subjectTags.length > 1 && <Badge variant="outline">+{subjectTags.length - 1}</Badge>}
     </span>
   );

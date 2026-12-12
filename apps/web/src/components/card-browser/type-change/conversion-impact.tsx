@@ -19,7 +19,7 @@ export function ConversionImpact({
   return (
     <div className="col-span-2 text-caption text-muted-foreground" role="status">
       {!!losses.length && (
-        <p className="font-medium text-amber-900">Removes {losses.join(" and ")}.</p>
+        <p className="font-medium text-(--phase-learning)">Removes {losses.join(" and ")}.</p>
       )}
       {mapping.cloze && <p>Unmatched cards can be removed during cloze conversion.</p>}
       <p>Changing note type requires a one-way sync.</p>

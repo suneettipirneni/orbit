@@ -1,3 +1,4 @@
+import { OperationStatus } from "@orbit/ui/components/operation-status";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { FieldSet } from "@orbit/ui/components/ui/field";
 import { WorkspacePath } from "../workspace/workspace-path";
@@ -46,6 +47,7 @@ export function TextImport({
             Choose file…
           </Button>
         </div>
+        {s.pending && <OperationStatus title={s.phase ?? "Working"} description={s.file.name} />}
         {s.error && (
           <Alert variant="destructive">
             <AlertDescription>{s.error}</AlertDescription>

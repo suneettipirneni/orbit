@@ -1,3 +1,4 @@
+import { AppWindow, PanelsTopLeft, PanelRight, PanelBottom } from "lucide-react";
 import { useState } from "react";
 import {
   Select,
@@ -15,6 +16,7 @@ const layouts = [
   { value: "bottom", label: "Editor: bottom" },
 ] as const;
 export type EditorLayout = (typeof layouts)[number]["value"];
+const icons = { dialog: AppWindow, auto: PanelsTopLeft, right: PanelRight, bottom: PanelBottom };
 const key = "orbit.browser.editor-layout";
 
 export function useEditorLayout() {
@@ -38,6 +40,7 @@ export function EditorLayoutSelect({
   value: EditorLayout;
   change: (value: EditorLayout) => void;
 }) {
+  const Icon = icons[value];
   return (
     <Select
       items={layouts}
@@ -46,8 +49,14 @@ export function EditorLayoutSelect({
         if (value) change(value);
       }}
     >
-      <SelectTrigger size="sm" aria-label="Browser editor layout">
-        <SelectValue />
+      <SelectTrigger
+        size="sm"
+        aria-label="Browser editor layout"
+        title={"Editor layout · " + value}
+        className="gap-1 border-transparent bg-transparent px-2 text-muted-foreground shadow-none hover:bg-muted hover:text-ink enabled:hover:not-focus-visible:border-transparent"
+      >
+        <Icon aria-hidden="true" className="size-4" />
+        <SelectValue className="sr-only" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>

@@ -19,17 +19,12 @@
   .backup-retention span {
     @apply text-muted-foreground;
   }
-  .backup-files {
-    @apply overflow-hidden rounded-lg border border-line;
-  }
   .backup-tools {
-    @apply flex items-center justify-between gap-2 border-b border-line p-2;
+    @apply flex items-center justify-between gap-2 border-b border-line px-3 py-2;
   }
-  .backup-table thead {
-    @apply bg-chrome/65;
-  }
+
   .backup-table :is(td, th) {
-    @apply h-table-row truncate px-2 py-0 text-left;
+    @apply h-table-row truncate px-3 py-0 text-left;
   }
   .backup-table th:first-child {
     @apply w-auto;
@@ -44,7 +39,7 @@
     @apply mt-2 text-control;
   }
   .backup-properties dl div {
-    @apply grid grid-cols-[75px_minmax(0,1fr)] gap-2 py-0.5;
+    @apply grid grid-cols-[75px_minmax(0,1fr)] gap-2 py-1;
   }
   .backup-properties dt,
   .backup-message {
@@ -57,7 +52,7 @@
     @apply mt-2;
   }
   .backup-comparison :is(th, td) {
-    @apply h-7 text-right tabular-nums;
+    @apply h-table-row py-0 text-right tabular-nums;
   }
   .backup-comparison th:first-child {
     @apply text-left capitalize;

@@ -6,7 +6,7 @@ import { itemColor } from "../../lib/item-color";
 import { WeekChart } from "./week-chart";
 import { useState } from "react";
 import type { DeckRow, StudyStatistics } from "@orbit/contracts";
-import { dateLabel, sum } from "../statistics/series";
+import { dateLabel, sum, duration } from "../statistics/series";
 import { DeckMark } from "./deck-mark";
 
 export function StudyOutlook({
@@ -45,7 +45,7 @@ export function StudyOutlook({
           };
         });
   return (
-    <section className="study-outlook block [&_[data-slot=chart]]:h-36" aria-label="Study overview">
+    <section className="study-outlook [&_[data-slot=chart]]:h-28" aria-label="Study overview">
       <div className="outlook-series">
         <header>
           <div>
@@ -59,9 +59,7 @@ export function StudyOutlook({
             {period !== "availability" && (
               <p>
                 {days ? sum(days.map((d) => d.count)).toLocaleString() : "—"}{" "}
-                {period === "forecast"
-                  ? "scheduled in the next 7 days"
-                  : "answers in the last 7 days"}
+                {period === "forecast" ? "due in the next 7 days" : "answers in the last 7 days"}
               </p>
             )}
           </div>
@@ -77,6 +75,12 @@ export function StudyOutlook({
             onChange={setPeriod}
           />
         </header>
+        {data?.history.length && period !== "availability" ? (
+          <p className="weekly-total">
+            Last 7 days · {sum(data.history.flatMap((day) => day.answers)).toLocaleString()} reviews
+            · {duration(sum(data.history.flatMap((day) => day.milliseconds)))}{" "}
+          </p>
+        ) : null}
         {period !== "availability" &&
           (error ? (
             <Alert variant="destructive">
@@ -90,7 +94,6 @@ export function StudyOutlook({
       </div>
       {period === "availability" && (
         <div className="outlook-load border-0 pt-0">
-          <h2 className="sr-only">Available by deck</h2>
           {leaders.length ? (
             <ul>
               {leaders.map(({ deck, due }) => (

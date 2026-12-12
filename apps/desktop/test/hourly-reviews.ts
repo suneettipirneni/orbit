@@ -74,6 +74,10 @@ try {
       }),
       "Every tab, the chart and its controls must remain visible at 320px",
     );
+    assert.ok(
+      await page.locator(".statistics").evaluate((el) => el.scrollWidth <= el.clientWidth),
+      "Statistics toolbar and content fit at 320px",
+    );
     await capture("hourly-320");
     assert.ok(
       await page.locator(".workspace-path").evaluate((header) => {

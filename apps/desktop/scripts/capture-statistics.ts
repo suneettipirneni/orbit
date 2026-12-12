@@ -10,6 +10,7 @@ try {
   seedHourlyReviews(join(profile, "User 1", "collection.anki2"));
   await mkdir(out, { recursive: true });
   const app = await _electron.launch({
+    colorScheme: null,
     executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });

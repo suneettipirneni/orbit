@@ -111,7 +111,7 @@ export function BackupPanel({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : fields ? (
-          <Table className="backup-comparison">
+          <Table aria-label="Restore comparison" className="backup-comparison">
             <TableHeader>
               <TableRow>
                 <TableHead>Collection</TableHead>
@@ -124,9 +124,9 @@ export function BackupPanel({
               {(["decks", "notes", "cards", "reviews"] as const).map((k) => (
                 <TableRow key={k}>
                   <TableHead scope="row">{k}</TableHead>
-                  <TableCell>{current[k].toLocaleString()}</TableCell>
-                  <TableCell>{fields.counts[k].toLocaleString()}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell data-numeric>{current[k].toLocaleString()}</TableCell>
+                  <TableCell data-numeric>{fields.counts[k].toLocaleString()}</TableCell>
+                  <TableCell data-numeric className="text-muted-foreground">
                     {fields.counts[k] === current[k]
                       ? "—"
                       : (fields.counts[k] > current[k] ? "+" : "") +

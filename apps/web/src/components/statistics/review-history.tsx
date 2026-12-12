@@ -1,7 +1,13 @@
 import type { ActivityMeasure } from "./activity-sparkline";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { useState } from "react";
-import { Card, CardHeader, CardTitle, CardAction, CardContent } from "@orbit/ui/components/ui/card";
+import {
+  CardHeader,
+  CardTitle,
+  CardAction,
+  CardContent,
+  CardDescription,
+} from "@orbit/ui/components/ui/card";
 import type { StudyDay } from "@orbit/contracts";
 import { BarChart } from "./bar-chart";
 import { dateLabel, duration, number, ratings, sum, totals } from "./series";
@@ -27,15 +33,17 @@ export function ReviewHistory({
     return count > (best?.count ?? 0) ? { date: day.date, count } : best;
   }, undefined);
   return (
-    <Card
-      size="sm"
-      className="stat-history min-w-0 rounded-xl border border-border py-4 gap-3 ring-0 [&_[data-slot=chart]]:h-44"
-    >
-      <CardHeader>
+    <section className="stat-history grid min-w-0 grid-cols-1 gap-4 border-t border-line py-5 [&_[data-slot=chart]]:h-48">
+      <CardHeader className="min-w-0">
         <CardTitle>
-          <h2>Review history</h2>
+          <h2 className="text-title">Review history</h2>
         </CardTitle>
-        <CardAction>
+        <CardDescription className="@max-[380px]:col-span-full">
+          {peak
+            ? `${dateLabel(peak.date)} · ${metric === "answers" ? number(peak.count) + " reviews" : duration(peak.count)} on your busiest day`
+            : "No reviews in this period"}
+        </CardDescription>
+        <CardAction className="@max-[380px]:row-span-1">
           <SelectField
             aria-label="Group review history"
             value={bucket}
@@ -48,16 +56,7 @@ export function ReviewHistory({
           />
         </CardAction>
       </CardHeader>
-      <CardContent>
-        {peak && (
-          <p className="mb-2 flex flex-wrap items-baseline gap-x-1.5 text-control text-muted-foreground">
-            <strong className="font-medium text-foreground">Busiest day</strong>
-            {dateLabel(peak.date)} ·{" "}
-            {metric === "answers"
-              ? number(peak.count) + (peak.count === 1 ? " review" : " reviews")
-              : duration(peak.count)}
-          </p>
-        )}
+      <CardContent className="min-w-0">
         <BarChart
           key={bucket + "-" + metric}
           bars={bars}
@@ -67,6 +66,6 @@ export function ReviewHistory({
         />
         {metric === "milliseconds" && <small>Time in minutes</small>}
       </CardContent>
-    </Card>
+    </section>
   );
 }

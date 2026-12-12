@@ -53,6 +53,13 @@ export function NoteInspector({
       inline={wide}
       open={open}
       title={note.title}
+      reading={
+        details && (
+          <div className="inspector-answer inspector-reading">
+            <FieldValues fields={details.fields} title={note.title} />
+          </div>
+        )
+      }
       description={note.noteType}
       closeIcon={<X />}
       identity={mark}
@@ -112,9 +119,6 @@ export function NoteInspector({
         </Alert>
       ) : details ? (
         <>
-          <div className="inspector-answer">
-            <FieldValues fields={details.fields} title={note.title} />
-          </div>
           <NoteTags tags={details.tags} />
           <section className="inspector-cards">
             <header>

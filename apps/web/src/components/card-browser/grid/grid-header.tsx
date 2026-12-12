@@ -68,7 +68,7 @@ export function GridHeader({
               column={key}
               label={label}
               width={width}
-              className="h-8 px-2"
+              className={numeric ? "h-8 pl-1 pr-2" : "h-8 px-2"}
               data-numeric={numeric}
               aria-sort={order ? (order === "asc" ? "ascending" : "descending") : undefined}
             >
@@ -77,18 +77,21 @@ export function GridHeader({
                   <Button
                     variant="ghost"
                     className={
-                      numeric ? "grid-sort justify-end px-0" : "grid-sort justify-start px-0"
+                      numeric
+                        ? "grid-sort justify-end gap-0.5 px-0"
+                        : "grid-sort justify-start px-0"
                     }
                     size="xs"
                     aria-label={"Sort by " + label.toLowerCase()}
                     onClick={() => sortBy(key)}
                   >
-                    {label}
-                    <Icon />
+                    {numeric && order && <Icon className="size-2.5 text-primary" />}
+                    <span className="truncate">{label}</span>
+                    {!numeric && <Icon />}
                   </Button>
                 ) : (
-                  <span>
-                    {label}
+                  <span className="min-w-0">
+                    <span className="truncate">{label}</span>
                     {key === "question" && pinned && (
                       <Pin
                         aria-label="Pinned column"

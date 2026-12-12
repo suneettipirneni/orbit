@@ -22,7 +22,7 @@ import { MediaLogDialog } from "./media-log-dialog";
 
 export function SyncHistory({ activity }: { activity?: SyncActivity }) {
   return (
-    <Card size="sm" className="min-w-0 gap-0 rounded-xl border border-border ring-0">
+    <Card size="sm" className="min-w-0 gap-0 ">
       <CardHeader className="border-b">
         <CardTitle>Session activity</CardTitle>
         <CardDescription>Collection and media transfers in this session.</CardDescription>
@@ -32,7 +32,7 @@ export function SyncHistory({ activity }: { activity?: SyncActivity }) {
       </CardHeader>
       <CardContent className="px-0">
         {activity?.events.length ? (
-          <Table aria-label="Sync session activity">
+          <Table viewport={{ className: "max-h-96" }} aria-label="Sync session activity">
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Time</TableHead>
@@ -43,8 +43,12 @@ export function SyncHistory({ activity }: { activity?: SyncActivity }) {
             <TableBody>
               {activity.events.map((event, i) => (
                 <TableRow key={activity.events.length - i + ":" + event.at}>
-                  <TableCell>{new Date(event.at).toLocaleTimeString()}</TableCell>
-                  <TableCell>
+                  <TableCell className="align-top text-muted-foreground">
+                    <time dateTime={new Date(event.at).toISOString()}>
+                      {new Date(event.at).toLocaleTimeString()}
+                    </time>
+                  </TableCell>
+                  <TableCell className="align-top">
                     <Badge variant="secondary">{event.source}</Badge>
                   </TableCell>
                   <TableCell className="wrap-anywhere whitespace-normal">{event.message}</TableCell>

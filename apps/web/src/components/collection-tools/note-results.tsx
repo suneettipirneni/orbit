@@ -25,8 +25,10 @@ export function EmptyResults({
         <>
           <TableHead>Note</TableHead>
           <TableHead className="empty-templates">Card templates</TableHead>
-          <TableHead>Empty cards</TableHead>
-          <TableHead></TableHead>
+          <TableHead data-numeric>Empty cards</TableHead>
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
         </>
       }
       render={(row) => (
@@ -47,7 +49,7 @@ export function EmptyResults({
           <TableCell className="empty-templates" title={row.templates.join(", ")}>
             {row.templates.join(", ")}
           </TableCell>
-          <TableCell>
+          <TableCell data-numeric>
             {row.cards.length} of {row.totalCards}
             {row.allEmpty ? " · all cards" : ""}
           </TableCell>

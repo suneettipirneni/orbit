@@ -152,7 +152,6 @@ export function NoteForm({
       </DialogHeader>
       <div className="editor-workspace">
         <aside className="editor-properties" aria-label="Note properties">
-          <h3 className="editor-properties-title">Note properties</h3>
           <EditorContext
             templatesSaved={templatesSaved}
             values={draft.values}
@@ -184,7 +183,7 @@ export function NoteForm({
         </aside>
         <div className="draft-columns" data-preview={preview}>
           <div className="draft-authoring bg-background">
-            <div className="authoring-heading">
+            <div className="sr-only">
               <h3>Content</h3>
               <span>{note.fields.length} fields</span>
             </div>

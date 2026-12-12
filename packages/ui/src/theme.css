@@ -2,49 +2,89 @@
 @import "shadcn/tailwind.css";
 @import "./typography.css";
 @import "./foundations.css";
+@import "./deck-cover.css";
+@import "./table.css";
 
 :root {
-  --brand-action: var(--orbit-sky-600);
-  --brand-hover: var(--orbit-sky-700);
-  --brand-ink: var(--orbit-sky-800);
-  --brand-accent: var(--orbit-sky-500);
-  --brand-wash: var(--orbit-sky-50);
-  --activity-low: var(--orbit-sky-50);
-  --activity-mid: var(--orbit-sky-200);
-  --activity-high: var(--orbit-sky-700);
+  --navigation-ink: var(--orbit-neutral-700);
+  --phase-new: var(--orbit-sky-300);
+  --phase-learning: var(--orbit-amber-600);
+  --phase-review: var(--orbit-green-600);
+  --brand-action: var(--orbit-blue-600);
+  --brand-hover: var(--orbit-blue-700);
+  --brand-ink: var(--orbit-blue-800);
+  --brand-accent: var(--orbit-blue-500);
+  --brand-wash: var(--orbit-blue-50);
+  --activity-low: var(--orbit-blue-50);
+  --activity-mid: var(--orbit-blue-200);
+  --activity-high: var(--orbit-blue-500);
 }
 
 @theme {
-  --color-surface: var(--orbit-neutral-0);
+  --color-surface: var(--orbit-neutral-50);
+  --color-raised: var(--orbit-neutral-75);
+  --color-field: var(--orbit-neutral-25);
+  --color-subtle: var(--orbit-neutral-700);
+  --spacing-control: 2rem;
+  --spacing-control-sm: 1.75rem;
   --color-chrome: var(--orbit-neutral-25);
   --color-ink: var(--orbit-neutral-900);
   --color-line: var(--orbit-neutral-150);
   --color-divider: var(--orbit-neutral-100);
-  --color-muted: var(--orbit-neutral-50);
-  --color-button-neutral: var(--orbit-neutral-50);
-  --color-button-neutral-hover: var(--orbit-neutral-100);
-  --color-button-neutral-pressed: var(--orbit-neutral-150);
-  --color-primary: var(--brand-action);
+  --color-muted: var(--orbit-neutral-150);
+  --color-button-neutral: var(--orbit-neutral-150);
+  --color-button-neutral-hover: var(--orbit-neutral-175);
+  --color-button-neutral-pressed: var(--orbit-neutral-200);
+  --color-primary: var(--brand-accent);
+  --color-action: var(--brand-action);
+  --color-action-foreground: #ffffff;
+  --color-segment: var(--orbit-neutral-175);
+  --color-segment-track: var(--orbit-neutral-100);
   --color-primary-hover: var(--brand-hover);
   --color-selected: var(--brand-wash);
   --color-focus: var(--brand-accent);
   --color-selection-edge: var(--brand-accent);
   --color-destructive: var(--orbit-red-800);
-  --shadow-action:
-    inset 0 1px 0 rgb(255 255 255 / 18%), inset 0 -1px 0 rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 8%);
-  --radius-control: 6px;
+  --shadow-action: inset 0 1px 0 #ffffff38, inset 0 0 0 1px #ffffff0c, 0 2px 5px #0002;
+  --shadow-field: inset 0 1px 2px #0001;
+  --shadow-segment: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0003;
+  --shadow-control: inset 0 1px 0 #ffffff08, 0 1px 2px #0002;
+  --shadow-surface: 0 1px 2px #0001;
+  --shadow-popover: 0 12px 32px -6px #0008, 0 2px 8px #0004;
+  --shadow-dialog: 0 26px 80px -12px #000b, 0 6px 16px #0005;
+  --color-control-hover: var(--orbit-neutral-300);
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-control: 8px;
   --radius-button: 8px;
-  --radius-button-sm: 6px;
-  --radius-button-lg: 10px;
-  --radius-panel: 8px;
+  --radius-button-sm: 5px;
+  --radius-button-lg: 7px;
+  --radius-panel: 10px;
+  --radius-sheet: 16px;
+  --shadow-sheet: inset 0 1px #ffffff06, 0 3px 6px #0002, 0 12px 30px -12px #0005;
 }
 
+:root[data-theme="light"] {
+  --shadow-sheet: 0 1px 3px #10182808, 0 10px 26px -12px #10182826;
+  --color-field: #ffffff;
+  --color-segment: #ffffff;
+  --color-button-neutral: var(--orbit-neutral-100);
+  --color-button-neutral-hover: var(--orbit-neutral-150);
+  --color-button-neutral-pressed: var(--orbit-neutral-175);
+  --shadow-action: inset 0 1px 0 #ffffff40, 0 1px 2px #1018281a;
+  --shadow-field: 0 1px 2px #10182808;
+  --shadow-control: 0 1px 2px #1018280d;
+  --shadow-segment: 0 1px 3px #10182820;
+  --shadow-popover: 0 8px 24px -4px #10182822, 0 1px 4px #1018280a;
+  --shadow-dialog: 0 22px 60px -10px #10182830, 0 5px 14px #1018280a;
+}
 @theme inline {
   --color-background: var(--color-surface);
   --color-foreground: var(--color-ink);
-  --color-card: var(--color-surface);
+  --color-card: var(--color-raised);
   --color-card-foreground: var(--color-ink);
-  --color-popover: var(--color-surface);
+  --color-popover: var(--color-raised);
   --color-popover-foreground: var(--color-ink);
   --color-primary-foreground: var(--orbit-neutral-0);
   --color-secondary: var(--secondary);
@@ -54,7 +94,7 @@
   --color-accent-foreground: var(--brand-ink);
   --color-destructive-foreground: var(--orbit-neutral-0);
   --color-border: var(--color-line);
-  --color-input: var(--orbit-neutral-200);
+  --color-input: var(--orbit-neutral-175);
   --color-ring: var(--color-focus);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -104,5 +144,27 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .session-card {
+    @apply grid min-w-0 content-center items-center justify-items-start gap-x-6 gap-y-3;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .session-card > .deck-cover {
+    @apply row-span-2;
+  }
+  .session-identity {
+    @apply min-w-0 self-end;
+  }
+  .session-identity p {
+    @apply text-control text-muted-foreground tabular-nums;
+  }
+  .session-identity h2 {
+    @apply mt-0.5 text-display wrap-anywhere;
+  }
+  .session-card > :last-child {
+    @apply self-start;
   }
 }

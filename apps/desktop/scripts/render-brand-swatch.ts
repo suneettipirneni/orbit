@@ -14,8 +14,52 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(pathToFileURL(join(directory, "brand-guide.html")).href);
-  await page.getByRole("heading", { name: "Orbit brand guide" }).waitFor();
+  await page.getByRole("heading", { name: "Orbit design system" }).waitFor();
   await page.evaluate(() => document.fonts.ready);
+  for (const [mode, color] of [
+    ["Light", "#0966d8"],
+    ["Dark", "#096bdc"],
+  ]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    assert.equal(
+      await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--brand-action").trim(),
+      ),
+      color,
+    );
+    assert.ok((await page.locator("#direction").innerText()).toLowerCase().includes(color));
+  }
+  const session = page.getByRole("region", { name: "Next study session" });
+  for (const deck of ["Geology", "Natural history"]) {
+    await session.getByRole("button", { name: "Start studying " + deck }).click();
+  }
+  await session.getByRole("heading", { name: "All caught up" }).waitFor();
+  await page.getByRole("button", { name: "Reset sample" }).click();
+  const table = page.getByRole("table", { name: "Sample review counts" });
+  const sort = table.getByRole("button", { name: "Reviews" });
+  await sort.click();
+  assert.equal(await table.locator("tbody th").first().innerText(), "Natural history");
+  await table.getByRole("button", { name: "Astronomy" }).click();
+  assert.equal(await table.locator("tr[data-state=selected] th").innerText(), "Astronomy");
+  assert.ok(
+    await table.evaluate((table) => {
+      const viewport = table.parentElement!;
+      return (
+        viewport.scrollTop > 0 &&
+        Math.abs(
+          viewport.getBoundingClientRect().top -
+            table.querySelector("th")!.getBoundingClientRect().top,
+        ) <= 1
+      );
+    }),
+  );
+  await sort.click();
+  const reviewer = page.locator("#review");
+  await reviewer.getByRole("button", { name: "Show answer" }).click();
+  await reviewer.getByText("Proxima Centauri").waitFor();
+  await reviewer.getByRole("button", { name: "Good", exact: true }).click();
+  await reviewer.getByText("Good selected").waitFor();
+  await reviewer.getByRole("button", { name: "Show answer" }).click();
   const metric = page.getByRole("button", { name: "Reviews, 48" });
   const total = metric.locator(".metric-total");
   assert.deepEqual(
@@ -23,14 +67,26 @@ try {
       const style = getComputedStyle(node);
       return [style.fontSize, style.lineHeight, style.fontWeight];
     }),
-    ["22px", "28px", "500"],
+    ["26px", "32px", "600"],
   );
-  assert.ok(await page.evaluate(() => document.fonts.check('500 16px "Inter Variable"')));
+  assert.ok(
+    await page.evaluate(
+      async () => (await document.fonts.load('500 16px "Inter Variable"')).length > 0,
+    ),
+  );
+  const titleStyle = await session.getByRole("heading").evaluate((el) => {
+    const { fontFamily, fontSize, fontWeight } = getComputedStyle(el);
+    return { fontFamily, fontSize, fontWeight };
+  });
+  assert.match(titleStyle.fontFamily, /-apple-system|system-ui/);
+  assert.equal(titleStyle.fontSize, "26px");
+  assert.equal(titleStyle.fontWeight, "600");
   const specimen = (role: string) => page.locator("dt").filter({ hasText: role }).locator("+ dd");
   for (const [role, size, leading] of [
-    ["Screen or dialog", "18px", "24px"],
-    ["Section heading", "14px", "20px"],
-    ["Study prompt", "20px", "30px"],
+    ["Screen or deck title", "18px", "24px"],
+    ["Dialog title", "16px", "24px"],
+    ["Section heading", "13px", "20px"],
+    ["Study prompt", "26px", "36px"],
   ]) {
     const actual = await specimen(role).evaluate((el) => {
       const style = getComputedStyle(el);

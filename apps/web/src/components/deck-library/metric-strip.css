@@ -1,144 +1,163 @@
 @layer components {
   .study-metrics {
-    @apply grid grid-cols-3 gap-4 rounded-panel border border-line bg-surface p-4;
+    @apply grid min-w-0 flex-1 gap-3 tabular-nums;
   }
-  .study-metric {
-    @apply min-w-0 border-l border-line pl-4 first:border-0 first:pl-0;
+  .session-card + .study-metrics {
+    flex: none;
   }
-  .study-metric:first-child {
-    @apply col-span-1;
+  .study-metrics h2 {
+    @apply text-object;
   }
-  .study-metric:first-child .metric-reading {
-    @apply justify-start;
+  .metric-today {
+    @apply grid grid-cols-3 gap-3;
   }
-  .study-metric:not(:first-child) .activity-sparkline {
-    @apply hidden;
+  .metric-today article {
+    @apply flex flex-col-reverse items-start gap-0.5 text-caption text-muted-foreground;
   }
-  .study-worklist {
-    @apply my-5 overflow-hidden rounded-panel border border-line bg-surface;
+  .metric-today strong {
+    @apply text-metric font-semibold text-ink wrap-anywhere;
   }
-  .metric-reading strong {
-    @apply text-metric tabular-nums;
-  }
-  .metric-reading small {
+  .metric-today strong > span {
     @apply text-control font-normal text-muted-foreground;
   }
-  .study-metrics .activity-sparkline {
-    @apply h-8 max-w-20 text-primary;
+  .metric-period {
+    @apply sr-only;
   }
   .metric-mix {
-    @apply flex h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted;
+    @apply flex flex-wrap gap-x-4 gap-y-2 text-caption text-muted-foreground;
   }
-  .study-metrics [data-phase="learning"] {
-    @apply bg-amber-400;
-  }
-  .study-metrics [data-phase="review"] {
-    @apply bg-emerald-500;
-  }
-  .queue .panel-heading {
-    @apply flex flex-wrap items-center gap-2 px-3 py-2;
-  }
-  .queue-title {
-    @apply mr-auto inline-flex items-baseline gap-x-2;
-  }
-  .queue-title span {
-    @apply text-caption text-muted-foreground tabular-nums;
-  }
-  .queue-tools {
+  .metric-mix span {
     @apply flex items-center gap-1.5;
   }
-  .queue .deck-tree-cell .deck-mark {
-    @apply size-[18px] rounded;
-    background: var(--tone-bg);
+  .metric-mix span i {
+    @apply size-1.5 rounded-full;
   }
-  .queue .deck-tree-cell .deck-mark svg {
-    color: var(--tone-fg);
+  .phase-bar {
+    @apply flex h-1 w-full gap-0.5 overflow-hidden rounded-full;
+  }
+  .phase-bar i {
+    @apply min-w-px rounded-full;
+  }
+  @container library (max-width:700px) {
+    .study-metrics {
+      @apply gap-2;
+    }
+    .study-metrics h2,
+    .phase-bar {
+      @apply sr-only;
+    }
+    .metric-today article {
+      @apply flex-row flex-wrap items-baseline gap-x-1;
+    }
+    .metric-today strong {
+      @apply text-control;
+    }
+    .metric-today {
+      @apply flex flex-wrap justify-between gap-1;
+    }
+  }
+  .queue .panel-heading {
+    @apply mb-3 gap-2;
+  }
+  .queue .panel-heading > span {
+    @apply rounded-md bg-muted/70 px-1.5 py-0.5;
   }
   .queue .table-scroll {
-    @apply overflow-auto border-t border-line;
+    @apply rounded-control border border-line;
   }
-  .queue thead {
-    @apply bg-chrome;
+  .queue tbody th[scope="row"] {
+    @apply h-13;
   }
-  .queue .count {
-    @apply rounded-none bg-transparent;
+  .queue .queue-phase {
+    @apply mr-1 size-1.5 rounded-full;
+  }
+  @container queue (max-width: 700px) {
+    .queue .queue-phase {
+      display: none;
+    }
+  }
+  .queue thead th {
+    @apply h-9;
+  }
+
+  .queue-tools {
+    @apply flex max-w-full items-center gap-2;
+  }
+  .queue-tools .search {
+    @apply w-40 min-w-0;
+  }
+  .queue .table-scroll {
+    @apply overflow-hidden;
+  }
+
+  .queue table {
+    @apply table-fixed;
+  }
+  .queue thead th:first-child {
+    @apply pl-4;
   }
   .queue .queue-ready {
     @apply font-semibold text-ink;
   }
-  .queue .queue-zero {
-    @apply text-muted-foreground/70;
+  .queue tbody tr:focus-within {
+    @apply bg-muted/60;
   }
-  @container (max-width:540px) {
-    .study-metrics {
-      @apply py-2.5;
-    }
-    .study-metrics article {
-      @apply px-2;
-    }
-    .study-metrics .metric-reading {
-      @apply gap-1;
-    }
-    .study-metrics header {
-      @apply text-caption;
-    }
-    .metric-mix,
-    .study-metrics .activity-sparkline {
-      @apply max-w-10;
-    }
-    .queue table {
-      @apply min-w-0 table-fixed;
-    }
+  .deck-keybar {
+    @apply flex flex-wrap items-center gap-x-5 gap-y-1 pt-3;
+  }
+  @container queue (max-width: 879px) {
     .queue thead th:first-child {
-      width: 36%;
-    }
-    .queue thead th:nth-child(4) {
-      width: 20%;
-    }
-    .queue-tools .search {
-      @apply w-[clamp(96px,26cqi,130px)];
-    }
-    .queue-tools [data-slot="toggle"] {
-      @apply px-1.5;
+      width: 34%;
     }
   }
-  @container (max-width:420px) {
+  @container queue (max-width: 600px) {
     .queue .panel-heading {
-      @apply grid grid-cols-1 gap-1;
+      @apply px-0 py-0;
     }
     .queue-tools .search {
       @apply flex-1;
     }
+    .queue .panel-heading > div,
+    .queue-tools {
+      @apply w-full;
+    }
+    .queue-tools [data-slot="toggle"] {
+      @apply px-1.5;
+    }
+    .deck-keybar {
+      @apply hidden;
+    }
   }
-  @container (max-width:340px) {
-    .study-metrics .metric-mix,
-    .study-metrics .activity-sparkline {
-      @apply hidden;
+  @container queue (max-width: 511px) {
+    .queue .deck-cover {
+      width: 19px;
     }
-    .queue .deck-tree-cell .deck-mark {
-      @apply hidden;
+    .queue table,
+    .queue thead,
+    .queue tbody {
+      @apply block;
     }
-    .study-metrics p .week-period-long {
-      @apply hidden;
+    .queue tr {
+      @apply grid grid-cols-4 items-center;
     }
-    .study-metrics .week-period-short {
-      @apply inline;
-    }
-    .study-metrics .metric-period {
+    .queue thead th:first-child,
+    .queue thead th:has(.sr-only) {
       @apply sr-only;
     }
-    .queue thead th:first-child {
-      width: 39%;
+    .queue thead th:has(.queue-sort):not(.deck-available) {
+      @apply flex items-center justify-center;
     }
-    .queue thead th:nth-child(3),
-    .queue thead th:last-child {
-      width: 13%;
+    .queue tbody th:first-child {
+      @apply col-span-3 flex w-full min-w-0 items-center;
     }
-    .queue thead th:nth-child(4) {
-      width: 19%;
+    .queue tbody .deck-tree-cell {
+      @apply w-full;
     }
-    .queue thead th:nth-child(5) {
-      width: 16%;
+    .queue tbody td:has(button) {
+      @apply col-start-4 row-start-1 w-full;
+    }
+    .queue tbody td:has(.count):not(.deck-available) {
+      @apply row-start-2 pb-2;
     }
   }
 }

@@ -21,6 +21,7 @@ import { listen, openImportStaging } from "@orbit/api";
 import { startWorkspaceEngine } from "@orbit/collection";
 import { installMenu } from "./menu.ts";
 import { installWorkspaceQuit } from "./workspace-quit.ts";
+import { loadAppearance } from "./appearance.ts";
 import { createWindow } from "./window.ts";
 
 const base = resolve(
@@ -65,7 +66,9 @@ async function start() {
   );
   const origin = new URL(server.url).origin;
   const executable = clozeExecutable();
+  const installAppearance = await loadAppearance(userData);
   const window = createWindow("Orbit", 1280, 800, origin, "workspace", !!executable);
+  installAppearance(window, origin);
   const profiles = installProfileControls(window, origin, base, profile.name, profile);
   installCardNetworkPolicy(
     window.webContents.session,

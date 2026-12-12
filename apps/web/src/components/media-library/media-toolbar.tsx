@@ -28,18 +28,20 @@ export function MediaToolbar({
   const kinds = ["All", "Image", "SVG", "Audio", "Video", "Other"] as const;
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 ">
-        <CatalogFilter
-          label="File type"
-          value={kind}
-          onChange={filter}
-          options={kinds.flatMap((value) => {
-            const count =
-              value === "All" ? files.length : files.filter((file) => file.kind === value).length;
-            return count || value === kind ? [{ value, label: value, count }] : [];
-          })}
-        />
-      </div>
+      {files.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CatalogFilter
+            label="File type"
+            value={kind}
+            onChange={filter}
+            options={kinds.flatMap((value) => {
+              const count =
+                value === "All" ? files.length : files.filter((file) => file.kind === value).length;
+              return count || value === kind ? [{ value, label: value, count }] : [];
+            })}
+          />
+        </div>
+      )}
       <CatalogToolbar
         className="media-toolbar mb-0! border-b-0! pb-0!"
         searchLabel="Search media"

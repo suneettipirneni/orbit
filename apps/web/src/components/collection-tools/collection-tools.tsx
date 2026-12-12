@@ -1,3 +1,4 @@
+import { OperationStatus } from "@orbit/ui/components/operation-status";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { FieldError, FieldSet } from "@orbit/ui/components/ui/field";
 import { WorkspacePath } from "../workspace/workspace-path";
@@ -53,13 +54,10 @@ export function CollectionTools({
           Run checks
         </Button>
       </WorkspacePath>
-      <header className="mt-7 mb-6">
+      <header className="sr-only">
         <ScreenTitle>Collection health</ScreenTitle>
-        <p className="mt-1 text-control text-muted-foreground">
-          Review issues and clean up your collection.
-        </p>
       </header>
-      <FieldSet className="mt-0 min-w-0 max-w-none" disabled={s.pending} aria-busy={s.pending}>
+      <FieldSet className="mt-4 min-w-0 max-w-none" disabled={s.pending} aria-busy={s.pending}>
         <CheckResults tab={s.tab} counts={counts} select={select}>
           {s.tab === "Duplicates" ? (
             <section aria-label="Duplicates check" className="grid gap-2">
@@ -85,9 +83,10 @@ export function CollectionTools({
           )}
           {(error || s.error) && <FieldError>{s.error || error}</FieldError>}
           {s.pending ? (
-            <p role="status" className="empty">
-              Running {s.tab.toLowerCase()} operation…
-            </p>
+            <OperationStatus
+              title={`Checking ${s.tab.toLowerCase()}`}
+              description="Results will appear here when this operation finishes."
+            />
           ) : s.tab === "Media files" && s.media ? (
             <MediaResults
               key={s.media.checked}

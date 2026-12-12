@@ -25,7 +25,7 @@ export function CheckResults({
     label: counts[index] === undefined ? value : value + " (" + counts[index] + ")",
   }));
   return (
-    <div className="grid min-w-0 items-start gap-5 @min-[850px]:grid-cols-[208px_minmax(0,1fr)]">
+    <div className="grid min-w-0 items-start gap-3 @min-[880px]:grid-cols-[168px_minmax(0,1fr)] @min-[880px]:gap-6">
       <header className="hidden items-center @max-[650px]:flex justify-between gap-2 border-b px-3 py-2">
         <h2>Check</h2>
         <SelectField
@@ -36,12 +36,13 @@ export function CheckResults({
         />
       </header>
       <nav aria-label="Check results" className="@max-[650px]:hidden">
-        <SidebarMenu>
+        <SidebarMenu className="max-w-full flex-row flex-wrap gap-1 @min-[880px]:flex-col">
           {options.map(({ value }, index) => {
             const Icon = [Files, FileMinus, Copy, Database][index];
             return (
               <SidebarMenuItem key={value}>
                 <SidebarMenuButton
+                  className="text-muted-foreground data-active:bg-selected data-active:text-accent-foreground"
                   isActive={tab === value}
                   aria-current={tab === value ? "page" : undefined}
                   aria-controls="collection-check-results"
@@ -59,9 +60,10 @@ export function CheckResults({
         </SidebarMenu>
       </nav>
       <section
+        role="region"
         id="collection-check-results"
         aria-label={tab}
-        className="grid min-w-0 content-start gap-3 overflow-hidden rounded-xl border border-border bg-card p-5"
+        className="grid min-w-0 content-start gap-3 border-b border-line pb-4"
       >
         {children}
       </section>

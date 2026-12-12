@@ -41,6 +41,7 @@ const schedule = scheduleSnapshot(profile);
 const executablePath: string = createRequire(import.meta.url)("electron");
 for (const phase of ["exercise", "restart"] as const) {
   const runtime = await _electron.launch({
+    colorScheme: null,
     executablePath,
     args: [join(root, "apps/desktop")],
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
@@ -62,10 +63,10 @@ for (const phase of ["exercise", "restart"] as const) {
     }
     await checkType(page, [
       // The workspace identity now shares one compact breadcrumb/action bar.
-      [".workspace-path h1", 13, 20, 400],
-      ['.workspace-path h1 [aria-current="page"]', 13, 20, 400],
-      [".metric-reading strong", 22, 28, 500],
-      [".queue-title h2", 14, 20, 550],
+      [".workspace-path h1", 15, 22, 550],
+      ['.workspace-path h1 [aria-current="page"]', 15, 22, 550],
+      [".metric-today strong", 20, 26, 550],
+      [".queue .panel-heading h2", 18, 24, 600],
     ]);
     await verifyWindowFrame(page);
     await verifyStockControls(page, directory);
@@ -145,9 +146,9 @@ for (const phase of ["exercise", "restart"] as const) {
     await page.getByRole("heading", { name: "Review history", exact: true }).waitFor();
     const checkInspectorType = () =>
       checkType(page, [
-        [".detail-title", 18, 24, 550],
-        [".inspector-answer dd", 13, 20, 400],
-        ['section[aria-label="Review history"] h3', 14, 20, 550],
+        [".detail-title", 18, 24, 600],
+        [".inspector-answer dd", 15, 21, 400],
+        ['section[aria-label="Review history"] h3', 13, 20, 550],
       ]);
     await checkInspectorType();
     const widths = await page.locator(".grid-scroll").evaluate((el) => {

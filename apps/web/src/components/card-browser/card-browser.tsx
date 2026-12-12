@@ -110,7 +110,7 @@ export function CardBrowser({
     extend,
     retryExtension,
   ] = useCardSearch(revision, initialQuery ?? "", initialMode, {
-    cardAnswer: options.columns.some((column) => column.key === "answer"),
+    cardAnswer: options.reading || options.columns.some((column) => column.key === "answer"),
     cardRetrievability: options.columns.some(({ key }) => key === "retrievability"),
     noteFaces: noteOptions.columns.some(({ key }) => key === "question" || key === "answer"),
     noteRetrievability: noteOptions.columns.some(({ key }) => key === "retrievability"),
@@ -540,6 +540,11 @@ export function CardBrowser({
             )}
             {result && !error && result.total > 0 && (
               <ResultPaging
+                view={
+                  search.mode === "cards"
+                    ? { reading: options.reading, change: options.changeReading }
+                    : undefined
+                }
                 result={result}
                 navigation={!showInInspector && nav}
                 loading={!!extending}

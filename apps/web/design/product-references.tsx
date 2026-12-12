@@ -1,5 +1,17 @@
 const references = [
   [
+    "Untitled UI",
+    "Table headers and rows",
+    "The queue keeps search and filters with its heading. Deck icons, numeric columns and row actions share fixed alignment.",
+    "https://www.untitledui.com/react/components/tables",
+  ],
+  [
+    "Kumo UI",
+    "Resource tables",
+    "A single framed surface joins the toolbar and table, with separate treatment for hover and selection.",
+    "https://kumo-ui.com/components/table/",
+  ],
+  [
     "Gr8r Studio",
     "Desktop workspace",
     "Quiet navigation, aligned content edges and lighter internal dividers keep the work surface dominant.",

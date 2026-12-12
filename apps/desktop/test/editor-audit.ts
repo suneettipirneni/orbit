@@ -37,13 +37,16 @@ try {
       await verifyFontFamilyField(page);
       const font = await page.evaluate(async () => {
         await document.fonts.ready;
-        return (
-          Array.from(document.fonts).some(
-            (face) => face.family.includes("Inter Variable") && face.status === "loaded",
-          ) && getComputedStyle(document.body).fontFamily.includes("Inter Variable")
-        );
+        const fallback = await document.fonts.load('500 13px "Inter Variable"');
+        return {
+          stack: getComputedStyle(document.body).fontFamily,
+          bundled: fallback.some((face) => face.status === "loaded"),
+        };
       });
-      assert.equal(font, true, "Workspace should load its bundled Inter font");
+      // Chromium may serialize BlinkMacSystemFont as "system-ui".
+      assert.equal(font.stack.split(",")[0], "-apple-system");
+      assert.match(font.stack, /"Inter Variable", system-ui, sans-serif$/);
+      assert.ok(font.bundled, "The bundled Inter fallback must load offline");
       await page.getByRole("button", { name: "Activity", exact: true }).click();
       await page.getByRole("figure", { name: "Answers by day" }).waitFor();
       await page.getByRole("button", { name: "Forecast", exact: true }).click();
@@ -59,7 +62,7 @@ try {
       await chooseOption(noteType, { label: "Basic" });
       const front = dialog.getByRole("textbox", { name: "Front", exact: true });
       const back = dialog.getByRole("textbox", { name: "Back", exact: true });
-      assert.equal(await front.evaluate((el) => getComputedStyle(el).fontSize), "13px");
+      assert.equal(await front.evaluate((el) => getComputedStyle(el).fontSize), "15px");
       // Keep the tall editor while reserving the redesigned dialog’s 20px outer margin.
       const editorBounds = await dialog.boundingBox();
       assert.ok(editorBounds && editorBounds.height >= 740 && editorBounds.height <= 780);

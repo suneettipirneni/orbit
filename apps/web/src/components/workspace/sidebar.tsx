@@ -1,4 +1,6 @@
+import { Button } from "@orbit/ui/button";
 import { useState } from "react";
+import { AppearanceControl } from "../settings/appearance-control";
 import { FinderTrigger } from "./finder-trigger";
 import { useFinderShortcut } from "./use-finder-shortcut";
 import {
@@ -11,16 +13,21 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuAction,
   useSidebar,
 } from "@orbit/ui/components/ui/sidebar";
 import type { DeckRow, NativeAction } from "@orbit/contracts";
 import { WorkspaceFinder } from "./workspace-finder";
 import { SidebarIdentity } from "./sidebar-identity";
 import { SidebarLink } from "./sidebar-link";
-import { DeckMark } from "../deck-library/deck-mark";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../lib/item-color";
+import { ChevronDown, Play } from "lucide-react";
 import { SidebarActions, collectionActions, accountActions } from "./sidebar-actions";
 import type { Screen } from "./navigation";
 interface SidebarProps {
+  createDeck: () => void;
+  studyDeck: (id: number) => void;
   mountSources: (element: HTMLDivElement | null) => void;
   pins: DeckRow[];
   decks: DeckRow[];
@@ -36,6 +43,8 @@ interface SidebarProps {
 
 export function Sidebar({
   mountSources,
+  createDeck,
+  studyDeck,
   pins,
   decks,
   searchCards,
@@ -47,6 +56,7 @@ export function Sidebar({
   screen,
   navigate,
 }: SidebarProps) {
+  const [collectionOpen, setCollectionOpen] = useState(true);
   const [finderOpen, setFinderOpen] = useState(false);
   useFinderShortcut(() => setFinderOpen(true));
   const { isMobile, open, setOpenMobile } = useSidebar();
@@ -82,7 +92,7 @@ export function Sidebar({
         <SidebarContent className="pb-2">
           <nav className="w-full min-w-0" aria-label="Workspace" id="workspace-nav">
             <SidebarGroup>
-              <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+              <SidebarGroupLabel className="sr-only">Workspace</SidebarGroupLabel>
               <SidebarMenu>
                 {(["Deck library", "Card browser", "Statistics", "Note types"] as const).map(
                   (label) => (
@@ -111,18 +121,56 @@ export function Sidebar({
                         aria-label={"Open pinned deck " + deck.name}
                         onClick={() => choose(deck.id)}
                       >
-                        <DeckMark name={deck.name} />
+                        <DeckCover mini tone={itemColor(deck.name)} />
                         <span>{deck.name}</span>
                       </SidebarMenuButton>
+                      {desktop && deck.new + deck.learning + deck.review > 0 && (
+                        <SidebarMenuAction
+                          showOnHover
+                          type="button"
+                          aria-label={"Study pinned deck " + deck.name}
+                          title={"Study " + deck.name}
+                          onClick={() => {
+                            dismiss();
+                            studyDeck(deck.id);
+                          }}
+                        >
+                          <Play className="size-3 fill-current" />
+                        </SidebarMenuAction>
+                      )}
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
               </SidebarGroup>
             )}
             {desktop && (
-              <SidebarGroup>
-                <SidebarGroupLabel>Collection</SidebarGroupLabel>
-                <SidebarMenu>
+              <SidebarGroup className="collection-navigation">
+                {(isMobile || open) && (
+                  <SidebarGroupLabel
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
+                      />
+                    }
+                    aria-label="Collection links"
+                    aria-expanded={collectionOpen}
+                    aria-controls="collection-links"
+                    onClick={() => setCollectionOpen(!collectionOpen)}
+                    className="w-full justify-between hover:text-ink"
+                  >
+                    Collection
+                    <ChevronDown
+                      className={collectionOpen ? "size-3" : "size-3 -rotate-90"}
+                      aria-hidden="true"
+                    />
+                  </SidebarGroupLabel>
+                )}
+                <SidebarMenu
+                  id="collection-links"
+                  className={!collectionOpen && (isMobile || open) ? "hidden" : undefined}
+                >
                   {(["Collection media", "Collection tools", "Backups"] as const).map((label) => (
                     <SidebarLink
                       key={label}
@@ -133,9 +181,7 @@ export function Sidebar({
                   ))}
                   <SidebarActions
                     entries={collectionActions}
-                    current={
-                      screen === "Import" ? "import" : screen === "Sync" ? "sync" : undefined
-                    }
+                    current={screen === "Import" ? "import" : undefined}
                     native={act}
                   />
                 </SidebarMenu>
@@ -143,12 +189,19 @@ export function Sidebar({
             )}
           </nav>
         </SidebarContent>
+        {!desktop && (isMobile || open) && (
+          <SidebarFooter className="@container">
+            <AppearanceControl />
+          </SidebarFooter>
+        )}
         {desktop && (
-          <SidebarFooter className="border-t">
+          <SidebarFooter>
             <SidebarMenu>
               <SidebarActions
                 entries={accountActions}
-                current={screen === "Settings" ? "settings" : undefined}
+                current={
+                  screen === "Settings" ? "settings" : screen === "Sync" ? "sync" : undefined
+                }
                 native={act}
               />
             </SidebarMenu>
@@ -161,6 +214,15 @@ export function Sidebar({
         decks={decks}
         desktop={desktop}
         navigate={go}
+        addNote={() => act("addNote")}
+        createDeck={() => {
+          dismiss();
+          createDeck();
+        }}
+        studyDeck={(id) => {
+          dismiss();
+          studyDeck(id);
+        }}
         select={choose}
         search={(query) => {
           dismiss();

@@ -1,13 +1,7 @@
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@orbit/ui/components/ui/card";
-import { Clock3, Layers2, Play, Undo2 } from "lucide-react";
+import { Play, Undo2 } from "lucide-react";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../lib/item-color";
 import { Button } from "@orbit/ui/button";
 import { useReviewSummary } from "./use-review-summary";
 import { SessionRatingRing } from "./session-rating-ring";
@@ -37,91 +31,77 @@ export function ReviewSummaryScreen() {
     <main className="study-complete">
       <header>
         <span>
-          <Layers2 />
-          {summary.deck}
-        </span>
-        <span title="Session duration">
-          <Clock3 />
-          {elapsed(summary.elapsedSeconds)}
+          <DeckCover mini tone={itemColor(summary.deck)} />
+          {summary.deck.replaceAll("::", " / ")}
         </span>
       </header>
       <div className="completion-body">
-        <article className="w-full max-w-[460px]">
-          <Card>
-            <CardHeader>
-              <div className="completion-heading">
-                <SessionRatingRing ratings={summary.ratings} endedEarly={summary.endedEarly} />
-                <div>
-                  <CardTitle>
-                    <h1>{summary.endedEarly ? "Session ended" : "Session complete"}</h1>
-                  </CardTitle>
-                  <CardDescription>
-                    <p>
-                      {total ? (
-                        <>
-                          {total} {total === 1 ? "answer" : "answers"} · {summary.uniqueCards}{" "}
-                          {summary.uniqueCards === 1 ? "card" : "cards"}
-                        </>
-                      ) : (
-                        "No cards graded"
-                      )}
-                    </p>
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+        <article className="w-full max-w-[510px]">
+          <div className="completion-heading">
+            <SessionRatingRing ratings={summary.ratings} endedEarly={summary.endedEarly} />
+            <h1>{summary.endedEarly ? "Session ended" : "Session complete"}</h1>
+            {!total && <p className="text-muted-foreground">No cards graded</p>}
+          </div>
+          <dl className="session-totals">
+            <div>
+              <dt>Cards</dt>
+              <dd>{summary.uniqueCards.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>Answers</dt>
+              <dd>{total.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>Study time</dt>
+              <dd>{elapsed(summary.elapsedSeconds)}</dd>
+            </div>
+          </dl>
+          {total > 0 && (
+            <RatingDistribution
+              ratings={summary.ratings}
+              pending={pending}
+              browse={(rating) => void act("browse", rating)}
+            />
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          <footer className="mt-6 flex w-full flex-wrap items-center gap-2">
             {total > 0 && (
-              <CardContent>
-                <RatingDistribution
-                  ratings={summary.ratings}
-                  pending={pending}
-                  browse={(rating) => void act("browse", rating)}
-                />
-              </CardContent>
+              <Button
+                variant="ghost"
+                disabled={pending || !summary.canUndo}
+                title={
+                  summary.canUndo
+                    ? undefined
+                    : "The last collection change is no longer this rating."
+                }
+                onClick={() => void act("undo")}
+              >
+                <Undo2 />
+                Undo last rating
+              </Button>
             )}
-            {error && (
-              <CardContent>
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              </CardContent>
-            )}
-            <CardFooter>
-              <footer className="flex w-full flex-wrap items-center gap-2">
-                {total > 0 && (
-                  <Button
-                    variant="outline"
-                    disabled={pending || !summary.canUndo}
-                    title={
-                      summary.canUndo
-                        ? undefined
-                        : "The last collection change is no longer this rating."
-                    }
-                    onClick={() => void act("undo")}
-                  >
-                    <Undo2 />
-                    Undo last rating
-                  </Button>
-                )}
-                <div className="ml-auto flex flex-wrap justify-end gap-2">
-                  <Button
-                    autoFocus={!summary.endedEarly}
-                    variant={summary.endedEarly ? "secondary" : "default"}
-                    disabled={pending}
-                    onClick={() => void act("close")}
-                  >
-                    Close window
-                  </Button>
-                  {summary.endedEarly && (
-                    <Button autoFocus disabled={pending} onClick={() => void act("resume")}>
-                      <Play />
-                      Resume study
-                    </Button>
-                  )}
-                </div>
-              </footer>
-            </CardFooter>
-          </Card>
+            <div className="ml-auto flex flex-wrap justify-end gap-2">
+              <Button
+                autoFocus={!summary.endedEarly}
+                variant={summary.endedEarly ? "secondary" : "default"}
+                disabled={pending}
+                onClick={() => void act("close")}
+              >
+                Close window
+              </Button>
+              {summary.endedEarly && (
+                <Button autoFocus disabled={pending} onClick={() => void act("resume")}>
+                  <Play />
+                  Resume study
+                </Button>
+              )}
+            </div>
+          </footer>
         </article>
       </div>
     </main>

@@ -1,6 +1,6 @@
 @layer components {
   .inline-detail {
-    @apply flex min-h-0 flex-col overflow-hidden border-l border-line bg-surface;
+    @apply flex min-h-0 flex-col overflow-hidden border-l border-line bg-chrome;
   }
   .drawer-heading {
     @apply flex items-start gap-2;
@@ -9,7 +9,7 @@
     @apply min-w-0 flex-1;
   }
   .drawer-body {
-    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2;
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2;
   }
   .detail-title {
     overflow-wrap: anywhere;
@@ -23,7 +23,7 @@
   .drawer-identity .deck-mark {
     @apply size-9 rounded-[9px] border;
     background: var(--tone-bg);
-    border-color: color-mix(in srgb, var(--tone-fg) 22%, white);
+    border-color: color-mix(in srgb, var(--tone-fg) 22%, var(--color-line));
   }
   [data-density="compact"] .drawer-heading {
     @apply items-center gap-1;

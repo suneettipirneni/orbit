@@ -160,7 +160,7 @@ function ProfileWorkspace({
   return (
     <TooltipProvider>
       <SidebarProvider
-        style={{ "--sidebar-width": "13.75rem" } as CSSProperties}
+        style={{ "--sidebar-width": "13.5rem" } as CSSProperties}
         open={!data.sidebarCollapsed}
         onOpenChange={(open) => {
           if (open === data.sidebarCollapsed) toggleRail();
@@ -168,6 +168,8 @@ function ProfileWorkspace({
         className={data.sidebarCollapsed ? "workspace rail" : "workspace"}
       >
         <Sidebar
+          createDeck={() => dispatch({ type: "create", open: true })}
+          studyDeck={(id) => native("study", id)}
           mountSources={setSourceHost}
           cardInfo={cardInfo}
           screen={screen}

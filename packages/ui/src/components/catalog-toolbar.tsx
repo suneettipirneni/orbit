@@ -19,7 +19,7 @@ interface CatalogToolbarProps {
 export function CatalogToolbar(props: CatalogToolbarProps) {
   return (
     <div
-      className={`mb-2 flex flex-wrap items-center gap-1.5 border-b border-line pb-2 ${props.className ?? ""}`}
+      className={`mb-3 flex flex-wrap items-center gap-2 border-b border-line pb-3 ${props.className ?? ""}`}
     >
       <InputGroup className={`w-52 @max-[520px]:w-full ${props.searchClassName ?? ""}`}>
         <InputGroupInput
@@ -34,7 +34,7 @@ export function CatalogToolbar(props: CatalogToolbarProps) {
         </InputGroupAddon>
       </InputGroup>
       {props.filters}
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-2">
         {props.sort}
         <ViewSwitch
           size="lg"

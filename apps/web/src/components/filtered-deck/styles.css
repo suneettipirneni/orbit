@@ -65,7 +65,7 @@
     overflow-wrap: anywhere;
   }
   .filter-query-actions .filter-count {
-    @apply flex-none rounded bg-selected px-2 py-1 font-semibold text-sky-800;
+    @apply flex-none rounded bg-selected px-2 py-1 font-semibold text-accent-foreground;
   }
   .filter-preview thead th {
     @apply text-left;

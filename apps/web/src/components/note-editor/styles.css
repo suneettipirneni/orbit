@@ -9,10 +9,10 @@
     @apply flex min-h-0 flex-1 flex-col;
   }
   .note-heading {
-    @apply shrink-0 px-5 py-3;
+    @apply shrink-0 px-4 py-3;
   }
   .editor-context {
-    @apply grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-line bg-chrome/40 px-5 py-2;
+    @apply grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-line bg-chrome/40 px-4 py-2;
   }
   .editor-context:not(:has([data-slot="select-trigger"])) {
     @apply items-center py-2;
@@ -182,7 +182,7 @@
     @apply flex min-h-12 items-center gap-2;
   }
   .draft-face {
-    @apply min-h-[150px] flex-1 overflow-hidden rounded-control border border-line bg-white;
+    @apply min-h-[150px] flex-1 overflow-hidden rounded-control border border-line bg-surface;
   }
   .draft-face iframe {
     min-height: 150px;
@@ -300,7 +300,7 @@
     @apply max-h-20 overflow-y-auto rounded-control bg-chrome px-2 py-1.5 whitespace-pre-wrap wrap-anywhere;
   }
   .cloze-suggestion mark {
-    @apply rounded-sm bg-sky-200 text-ink;
+    @apply rounded-sm bg-selected text-ink;
   }
   .cloze-suggestion footer {
     @apply justify-end;
@@ -358,7 +358,32 @@
     @apply pl-1 text-muted-foreground;
   }
   .draft-preview .draft-face {
-    @apply self-stretch;
+    @apply self-center rounded-sheet shadow-sheet;
+  }
+  .draft-preview:has(.draft-faces) .draft-face {
+    height: min(100%, max(240px, 42dvh));
+    width: 100%;
+  }
+  .draft-authoring .note-field {
+    @apply mb-3 rounded-xl border border-line bg-surface last:mb-0;
+  }
+  .draft-authoring .note-field:has(.note-rich:focus) {
+    @apply border-focus ring-2 ring-focus/15;
+  }
+  .draft-authoring .note-field-label {
+    @apply min-h-10 px-2 py-1;
+  }
+  .draft-authoring .note-field:has(.note-rich:focus) .field-name-tools {
+    @apply text-primary;
+  }
+  .draft-authoring .note-rich {
+    @apply px-4 pt-1 pb-4 text-reading leading-relaxed;
+  }
+  .note-form .field-name-tools button.field-disclosure {
+    @apply bg-transparent text-muted-foreground;
+  }
+  .draft-authoring .field-tools {
+    @apply gap-1 text-muted-foreground;
   }
   @media (min-height: 600px) {
     .note-form-body
@@ -383,13 +408,13 @@
     @apply flex min-h-0 flex-1 flex-col;
   }
   .editor-properties {
-    @apply min-w-0 shrink-0;
+    @apply min-w-0 shrink-0 max-h-[36dvh] overflow-y-auto;
   }
   .editor-properties .editor-context {
-    @apply gap-x-5 bg-background px-5 py-3;
+    @apply gap-x-5 bg-background px-4 py-3;
   }
   .editor-property-tags {
-    @apply shrink-0 border-t border-line px-5 py-2;
+    @apply shrink-0 border-t border-line px-4 py-2;
   }
   .editor-property-tags > [data-slot="field"] {
     @apply p-0;
@@ -412,84 +437,56 @@
 
 @layer components {
   .note-heading {
-    @apply px-6 py-4;
-  }
-  .editor-properties-title,
-  .authoring-heading h3 {
-    @apply text-control font-semibold text-foreground;
-  }
-  .editor-properties-title {
-    @apply hidden;
-  }
-  .authoring-heading {
-    @apply flex min-h-12 shrink-0 items-center justify-between border-b border-line px-5;
-  }
-  .authoring-heading > span {
-    @apply text-caption text-muted-foreground;
+    @apply px-4 py-3;
   }
   .draft-authoring .note-toolbar {
-    @apply bg-chrome/30 px-4 py-2;
+    @apply min-h-12 gap-0.5 border-b border-line bg-surface px-4;
   }
   .note-field-label {
     @apply pb-2;
   }
   .note-field .note-rich {
-    @apply text-sm leading-6;
+    @apply text-reading;
   }
   .editor-property-tags {
-    @apply py-4;
+    @apply py-3;
   }
   @media (min-width: 1100px) {
     .note-editor:has(> .note-form) {
-      --editor-width: 1020px;
+      --editor-width: 850px;
     }
     .note-editor:has(.draft-columns[data-preview="true"]) {
-      --editor-width: 1320px;
+      --editor-width: 1150px;
     }
-    .editor-workspace {
-      @apply flex-row;
+    .note-editor .editor-properties {
+      @apply grid grid-cols-[minmax(0,1.8fr)_minmax(240px,1fr)] items-center border-b border-line bg-surface;
     }
-    .editor-properties {
-      @apply flex w-52 flex-col overflow-y-auto border-r border-line bg-chrome/30;
-    }
-    .editor-properties-title {
-      @apply flex min-h-12 shrink-0 items-center px-5;
-    }
-    .note-form .editor-properties .editor-context {
-      @apply flex flex-col items-stretch gap-5 border-0 bg-transparent px-5 py-4;
-    }
-    .editor-properties .editor-context > [data-slot="field"] {
-      @apply flex-col items-stretch gap-2;
+    .editor-properties .editor-context {
+      @apply gap-3 border-0 px-4 py-2;
     }
     .editor-properties .editor-context [data-slot="field-label"] {
       @apply text-caption text-muted-foreground;
     }
     .editor-properties .context-value {
-      @apply min-h-7 text-control;
-    }
-    .editor-properties .editor-context .inspect-schema {
-      @apply -mx-2 ml-0 h-auto justify-start whitespace-normal px-0;
+      @apply min-h-7 min-w-0 text-control;
     }
     .editor-properties .schema-panel:not([hidden]) {
-      @apply flex max-h-none flex-col gap-4 border-0 bg-transparent px-5;
-    }
-    .editor-properties .schema-panel h3 {
-      @apply mb-1 text-caption font-medium text-muted-foreground;
+      @apply order-last col-span-full;
     }
     .editor-properties .editor-property-tags {
-      @apply mx-5 border-t px-0;
+      @apply min-w-0 border-0 py-2 pl-1;
     }
-    .editor-properties [data-slot="input-group"] {
-      @apply flex-wrap;
+    .editor-properties .editor-property-tags [data-slot="field"] {
+      @apply p-0;
     }
     .draft-columns[data-preview="true"] {
       @apply grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)];
     }
     .draft-preview {
-      @apply gap-4 bg-chrome/40 px-5 pt-0 pb-5;
+      @apply gap-0 bg-chrome px-6 pt-0 pb-6;
     }
     .draft-authoring .note-form-body {
-      @apply px-6 py-5;
+      @apply px-5 py-4;
     }
   }
 }

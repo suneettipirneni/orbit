@@ -54,23 +54,6 @@ export function WorkspacePath({
           <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
           <Breadcrumb className="min-w-0">
             <BreadcrumbList>
-              {location && (
-                <>
-                  <BreadcrumbItem className="hidden max-w-28 min-[921px]:inline-flex @max-[1100px]/browser:hidden">
-                    <BreadcrumbLink
-                      className="truncate"
-                      href="#deck-library"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        location.home();
-                      }}
-                    >
-                      {location.profile}
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator className="hidden min-[921px]:block @max-[1100px]/browser:hidden" />
-                </>
-              )}
               {backToBrowser && (
                 <>
                   <BreadcrumbItem>
@@ -89,8 +72,13 @@ export function WorkspacePath({
                 </>
               )}
               <BreadcrumbItem>
-                <h1 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
-                  <BreadcrumbPage>{title}</BreadcrumbPage>
+                <h1
+                  className="text-object"
+                  id={headingId}
+                  ref={headingRef}
+                  tabIndex={headingRef ? -1 : undefined}
+                >
+                  <BreadcrumbPage className="font-semibold text-ink">{title}</BreadcrumbPage>
                 </h1>
               </BreadcrumbItem>
             </BreadcrumbList>

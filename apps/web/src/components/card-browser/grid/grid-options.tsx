@@ -110,8 +110,29 @@ function useColumns<K extends ColumnKey>(
   };
 }
 
+const readingKey = "orbit.cardGrid.reading";
+
 export function useGridOptions() {
-  return useColumns("orbit.cardGrid.v1", columns, "question", defaults, "Pin question");
+  const grid = useColumns("orbit.cardGrid.v1", columns, "question", defaults, "Pin question");
+  const [reading, setReading] = useState(() => {
+    try {
+      return localStorage.getItem(readingKey) === "true";
+    } catch {
+      return false;
+    }
+  });
+  return {
+    ...grid,
+    reading,
+    changeReading(enabled: boolean) {
+      setReading(enabled);
+      try {
+        localStorage.setItem(readingKey, String(enabled));
+      } catch {
+        // Continue with the window's preference if storage isn't available.
+      }
+    },
+  };
 }
 
 export function useNoteGridOptions() {

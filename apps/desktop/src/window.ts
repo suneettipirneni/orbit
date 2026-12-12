@@ -1,4 +1,4 @@
-import { BrowserWindow, systemPreferences } from "electron";
+import { BrowserWindow, nativeTheme, systemPreferences } from "electron";
 import { fileURLToPath } from "node:url";
 
 export function createWindow(
@@ -20,7 +20,7 @@ export function createWindow(
         titleBarOverlay: true,
         trafficLightPosition: { x: 14, y: 17 },
       } as const)),
-    backgroundColor: "#ffffff",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#17181b" : "#ffffff",
     webPreferences: {
       contextIsolation: true,
       sandbox: true,

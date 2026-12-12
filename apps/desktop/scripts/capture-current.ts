@@ -11,6 +11,7 @@ await mkdir(output, { recursive: true });
 try {
   seedSidebar(join(profile, "User 1", "collection.anki2"));
   const app = await _electron.launch({
+    colorScheme: null,
     executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });

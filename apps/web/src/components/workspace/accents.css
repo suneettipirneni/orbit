@@ -1,31 +1,31 @@
 @layer components {
   [data-tone="iris"] {
-    --tone-bg: #f0eaff;
-    --tone-fg: #633aa3;
+    --tone-fg: light-dark(#5c4fc0, #afa6ff);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="lagoon"] {
-    --tone-bg: #ddf4fc;
-    --tone-fg: #086788;
+    --tone-fg: light-dark(#096596, #76bfed);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="rose"] {
-    --tone-bg: #ffe9ef;
-    --tone-fg: #9a3657;
+    --tone-fg: light-dark(#b32947, #f496a3);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="indigo"] {
-    --tone-bg: #e8edff;
-    --tone-fg: #424fa4;
+    --tone-fg: light-dark(#3c57a4, #94abff);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="amber"] {
-    --tone-bg: #fff0d1;
-    --tone-fg: #87500a;
+    --tone-fg: light-dark(#915412, #efbd6f);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="teal"] {
-    --tone-bg: #dbf5eb;
-    --tone-fg: #176951;
+    --tone-fg: light-dark(#14765e, #72d3b1);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="berry"] {
-    --tone-bg: #f9e6f6;
-    --tone-fg: #893e81;
+    --tone-fg: light-dark(#8a4099, #d79be9);
+    --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
 
   .deck-mark {
@@ -51,7 +51,7 @@
   }
 
   .grid-state[data-state] {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap text-control font-normal text-ink;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap text-caption font-medium text-ink;
     --state-dot: var(--orbit-neutral-500);
   }
   .grid-state[data-state]::before {
@@ -60,13 +60,13 @@
     background: var(--state-dot);
   }
   .grid-state[data-state="New"] {
-    --state-dot: var(--brand-accent);
+    --state-dot: var(--phase-new);
   }
   .grid-state[data-state="Review"] {
-    --state-dot: var(--orbit-green-600);
+    --state-dot: var(--phase-review);
   }
   .grid-state[data-state="Learning"] {
-    --state-dot: var(--orbit-amber-600);
+    --state-dot: var(--phase-learning);
   }
   .grid-state[data-state="Relearning"] {
     --state-dot: var(--orbit-orange-600);
@@ -80,7 +80,8 @@
 }
 
 @layer components {
-  .card-grid .deck-label .deck-mark {
-    @apply text-muted-foreground/70;
+  .grid-state[data-slot="badge"] {
+    background: color-mix(in srgb, var(--state-dot) 9%, var(--color-surface));
+    border-color: color-mix(in srgb, var(--state-dot) 22%, var(--color-surface));
   }
 }

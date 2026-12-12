@@ -35,7 +35,7 @@ export async function verifyReviewDrilldown(workspace: Page, directory: string) 
   await easy.waitFor();
   const grades = await reviewer.locator("[data-rating] button").evaluateAll((buttons) =>
     buttons.map((button) => ({
-      color: getComputedStyle(button).backgroundColor,
+      color: getComputedStyle(button.querySelector(".rating-mark")!).color,
       left: button.getBoundingClientRect().left,
       right: button.getBoundingClientRect().right,
     })),
@@ -85,7 +85,12 @@ export async function verifyReviewDrilldown(workspace: Page, directory: string) 
   await nextReview.getByRole("button", { name: /^Easy/ }).click();
   const completed = await reopened;
   await completed.getByRole("heading", { name: "Session complete" }).waitFor();
-  assert.equal(await completed.locator(".completion-heading p").innerText(), "1 answer · 1 card");
+  const totals = completed.locator(".session-totals");
+  for (const label of ["Cards", "Answers"]) {
+    const value = totals.locator("div").filter({ hasText: label }).locator("dd");
+    assert.equal(await value.innerText(), "1");
+  }
+  assert.ok(await totals.getByText("Study time").isVisible());
   await completed.screenshot({ path: join(directory, "session-complete.png"), scale: "css" });
   await completed.setViewportSize({ width: 390, height: 640 });
   assert.ok(await completed.getByRole("button", { name: "Close window" }).isVisible());

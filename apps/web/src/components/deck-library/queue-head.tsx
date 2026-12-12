@@ -15,10 +15,10 @@ export function QueueHead({
   return (
     <TableHeader>
       <TableRow>
-        <TableHead scope="col" className="h-8">
+        <TableHead scope="col" className="h-8 text-muted-foreground">
           Deck
         </TableHead>
-        <TableHead scope="col" className="deck-path h-8">
+        <TableHead scope="col" className="deck-path h-8 text-muted-foreground">
           Parent deck
         </TableHead>
         {(["new", "learning", "review", "available", "total"] as const).map((key) => {
@@ -41,10 +41,17 @@ export function QueueHead({
               <Button
                 variant="ghost"
                 size="xs"
-                className="queue-sort px-1"
+                className="queue-sort px-0 font-medium text-muted-foreground"
                 aria-label={"Sort by " + key}
                 onClick={() => sort(key)}
               >
+                {(key === "new" || key === "learning" || key === "review") && (
+                  <span
+                    aria-hidden="true"
+                    className="queue-phase"
+                    style={{ backgroundColor: "var(--phase-" + key + ")" }}
+                  />
+                )}
                 {key}
                 <Icon aria-hidden="true" />
               </Button>
@@ -52,7 +59,7 @@ export function QueueHead({
           );
         })}
         {actions && (
-          <TableHead className="w-20">
+          <TableHead className="w-24">
             <span className="sr-only">Actions</span>
           </TableHead>
         )}

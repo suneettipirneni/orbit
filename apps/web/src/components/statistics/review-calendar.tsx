@@ -1,3 +1,4 @@
+import { Card } from "@orbit/ui/components/ui/card";
 import type { BrowseReviews } from "./review-count";
 import { Button } from "@orbit/ui/button";
 import { Calendar, CalendarDayButton } from "@orbit/ui/components/ui/calendar";
@@ -51,7 +52,7 @@ export function ReviewCalendar({
   const byDate = new Map(history.map((day) => [day.date, day]));
   const count = (date: Date) => sum(byDate.get(dateKey(date))?.answers ?? []);
   return (
-    <section className="stat-panel review-calendar">
+    <Card className="stat-panel review-calendar">
       <header>
         <h2>Review calendar</h2>
         <div className="activity-legend" aria-label="Reviews per day: 1–9, 10–39, 40 or more">
@@ -63,6 +64,7 @@ export function ReviewCalendar({
         </div>
       </header>
       <Calendar
+        className="mx-auto bg-transparent"
         aria-label="Day to inspect"
         mode="single"
         required
@@ -102,6 +104,6 @@ export function ReviewCalendar({
           </Button>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

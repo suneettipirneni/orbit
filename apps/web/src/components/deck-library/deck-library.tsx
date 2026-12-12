@@ -68,15 +68,7 @@ export function DeckLibrary({
             newDeck={onCreate}
             addNote={() => native("addNote")}
           />
-          <div className="content" data-inspecting={detailsOpen}>
-            <header className="flex items-end justify-between gap-4">
-              <div className="grid gap-1">
-                <h1 className="text-page">Your decks</h1>
-                <p className="text-control text-muted-foreground">
-                  Choose a deck to study or inspect its schedule.
-                </p>
-              </div>
-            </header>
+          <div className="content">
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -98,7 +90,7 @@ export function DeckLibrary({
                 {organization.error && <span role="alert">{organization.error}</span>}
               </div>
             )}
-            <div className="library-study-layout">
+            <div className="library-plan">
               <div className="study-worklist">
                 <DeckTable
                   tree={tree}
@@ -112,27 +104,32 @@ export function DeckLibrary({
                   }}
                 />
               </div>
-              {!detailsOpen && (
-                <aside className="library-today" aria-label="Today’s study plan">
+              <div className="library-today">
+                {data.desktop && !detailsOpen && (
                   <StudyFocus
                     deck={nextDeck || undefined}
+                    createFirst={
+                      data.decks.every((item) => item.total === 0)
+                        ? () => native("addNote")
+                        : undefined
+                    }
                     study={() => nextDeck && native("study", nextDeck.id)}
                   />
-                  <MetricStrip library={data} decks={top} stats={outlook.data} />
-                  <div className="library-overview">
-                    <StudyOutlook
-                      decks={top}
-                      data={outlook.data}
-                      error={outlook.error}
-                      select={(id) => {
-                        organization.close();
-                        returnFocus.current = document.getElementById("deck-" + id);
-                        onSelect(id);
-                      }}
-                    />
-                  </div>
-                </aside>
-              )}
+                )}
+                <MetricStrip library={data} decks={top} />
+              </div>
+              <div className="library-overview">
+                <StudyOutlook
+                  decks={top}
+                  data={outlook.data}
+                  error={outlook.error}
+                  select={(id) => {
+                    organization.close();
+                    returnFocus.current = document.getElementById("deck-" + id);
+                    onSelect(id);
+                  }}
+                />
+              </div>
             </div>
           </div>
         </div>

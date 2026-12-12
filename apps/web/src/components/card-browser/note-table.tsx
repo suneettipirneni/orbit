@@ -114,8 +114,9 @@ export function NoteTable({
                       aria-label={"Sort by " + label.toLowerCase()}
                       onClick={() => sortBy(key)}
                     >
-                      {label}
-                      {order === "asc" ? <ArrowUp /> : order === "desc" ? <ArrowDown /> : null}
+                      {numeric && order && (order === "asc" ? <ArrowUp /> : <ArrowDown />)}
+                      <span className="truncate">{label}</span>
+                      {!numeric && order && (order === "asc" ? <ArrowUp /> : <ArrowDown />)}
                     </Button>
                   ) : (
                     <span className="text-caption font-medium text-muted-foreground">{label}</span>
@@ -159,7 +160,7 @@ export function NoteTable({
                   if (key === "noteFld")
                     return (
                       <TableHead
-                        className="h-table-row py-0"
+                        className="h-table-row px-2 py-0"
                         key={key}
                         data-column={key}
                         scope="row"
@@ -169,7 +170,7 @@ export function NoteTable({
                           title={row.title}
                           variant="ghost"
                           size="xs"
-                          className="w-full justify-start px-0 text-left @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
+                          className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
                           id={"note-" + row.id}
                           aria-pressed={row.id === selected}
                           aria-haspopup={wide ? undefined : "dialog"}
@@ -189,7 +190,7 @@ export function NoteTable({
                   const value = noteValue(row, key);
                   return (
                     <TableCell
-                      className="py-0"
+                      className="px-2 py-0"
                       key={key}
                       data-column={key}
                       data-numeric={numeric}

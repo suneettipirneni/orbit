@@ -1,3 +1,4 @@
+import { PaneHeader } from "@orbit/ui/components/pane-header";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { ResultMessage } from "@orbit/ui/components/result-message";
@@ -79,11 +80,8 @@ export function BackupManager({
             {busy ? "Creating…" : "Create backup"}
           </Button>
         </WorkspacePath>
-        <header className="mt-7 mb-5">
+        <header className="sr-only">
           <ScreenTitle>Restore points</ScreenTitle>
-          <p className="mt-1 text-control text-muted-foreground">
-            Saved copies of your collection and review history.
-          </p>
         </header>
         {loadError || error ? (
           <Alert variant="destructive">
@@ -98,25 +96,26 @@ export function BackupManager({
         )}
         {data && (
           <section
-            className="mt-5 mb-6 grid gap-0 overflow-hidden rounded-xl border border-border @min-[680px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
+            className="grid items-center border-b border-line py-2 @min-[680px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
+            role="region"
             aria-label="Backup totals"
           >
-            <dl className="grid grid-cols-2 divide-x divide-border bg-card py-5">
-              <div className="flex flex-col gap-2 px-5">
+            <dl className="grid grid-cols-2 divide-x divide-border py-2">
+              <div className="flex flex-col gap-0.5 px-4 first:pl-0">
                 <dt className="text-xs text-muted-foreground">Saved backups</dt>
                 <dd className="text-xl font-semibold tracking-tight tabular-nums">
                   {data.files.length.toLocaleString()}
                 </dd>
               </div>
-              <div className="flex flex-col gap-2 px-5">
+              <div className="flex flex-col gap-0.5 px-4 first:pl-0">
                 <dt className="text-xs text-muted-foreground">Storage used</dt>
                 <dd className="text-xl font-semibold tracking-tight tabular-nums">
                   {fileSize(data.files.reduce((n, f) => n + f.size, 0))}
                 </dd>
               </div>
             </dl>
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-muted/20 px-5 py-4 @min-[680px]:border-t-0 @min-[680px]:border-l">
-              <div className="grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 @min-[680px]:pl-4 @min-[680px]:border-t-0 @min-[680px]:border-l">
+              <div className="grid gap-0.5">
                 <h2 className="text-control font-medium">Retention policy</h2>
                 <p className="text-xs text-muted-foreground tabular-nums">
                   {data.retention.daily} daily · {data.retention.weekly} weekly ·{" "}
@@ -131,9 +130,8 @@ export function BackupManager({
             </div>
           </section>
         )}
-        <div className="backup-files rounded-xl border border-border bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <h2 className="mr-auto text-control font-semibold">Backup history</h2>
+        <section className="backup-files">
+          <PaneHeader title="Backup history" className="px-0 py-2">
             <InputGroup className="search min-w-0 max-w-64 flex-1">
               <InputGroupInput
                 type="search"
@@ -149,7 +147,7 @@ export function BackupManager({
             <Button variant="ghost" size="icon-sm" aria-label="Refresh backups" onClick={refresh}>
               <RefreshCw />
             </Button>
-          </div>
+          </PaneHeader>
           {data ? (
             rows.length ? (
               <div className="table-scroll">
@@ -175,12 +173,12 @@ export function BackupManager({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-auto max-w-full justify-start gap-3 px-0 py-3 text-left"
+                            className="h-auto max-w-full justify-start gap-2 px-0 py-1.5 text-left"
                             id={"backup-" + row.id}
                             aria-pressed={open && file?.id === row.id}
                             aria-haspopup={wide ? undefined : "dialog"}
                           >
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/50">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/50">
                               <Archive className="size-4 text-muted-foreground" />
                             </span>
                             <span className="grid min-w-0 gap-1">
@@ -199,23 +197,27 @@ export function BackupManager({
               </div>
             ) : (
               <ResultMessage
+                icon={<Archive aria-hidden="true" />}
+                description={
+                  query
+                    ? "Try another name or clear your search."
+                    : "Save a restore point for your notes and review history."
+                }
                 action={
-                  query && (
+                  query ? (
                     <Button variant="secondary" onClick={() => patch({ query: "" })}>
                       Clear search
                     </Button>
-                  )
+                  ) : null
                 }
               >
-                {query
-                  ? "No backups match this search."
-                  : "This profile has no backups yet. Create a backup to save your notes and review history."}
+                {query ? "No backups match this search." : "No backups yet"}
               </ResultMessage>
             )
           ) : (
             !loadError && <p role="status">Loading backups…</p>
           )}
-        </div>
+        </section>
       </div>
       {data && file && open && (
         <BackupPanel

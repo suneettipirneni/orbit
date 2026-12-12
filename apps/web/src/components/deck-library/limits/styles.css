@@ -31,7 +31,7 @@
     @apply font-medium text-ink wrap-anywhere;
   }
   .limit-impact {
-    @apply col-span-2 text-caption text-sky-900 wrap-anywhere;
+    @apply col-span-2 text-caption text-accent-foreground wrap-anywhere;
   }
   .limits-table input {
     @apply h-7 w-full min-w-0 px-2 tabular-nums;

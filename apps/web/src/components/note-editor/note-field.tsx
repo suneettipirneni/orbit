@@ -118,7 +118,10 @@ export function NoteField({
             />
           </Suspense>
         ) : (
-          <InputGroup className="h-auto items-stretch">
+          <InputGroup
+            variant="embedded"
+            className="h-auto items-stretch has-[[data-slot=input-group-control]:focus-visible]:ring-0"
+          >
             <div
               data-slot="input-group-control"
               aria-disabled={disabled || undefined}

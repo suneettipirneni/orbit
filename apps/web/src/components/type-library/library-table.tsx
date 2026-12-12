@@ -1,9 +1,9 @@
-import { Badge } from "@orbit/ui/components/ui/badge";
 import { Braces, Layers2, PanelsTopLeft } from "lucide-react";
 import { itemColor } from "../../lib/item-color";
 import { Button } from "@orbit/ui/button";
 import {
   Table,
+  TableMeasure,
   TableHeader,
   TableHead,
   TableCell,
@@ -22,6 +22,7 @@ export function LibraryTable({
   choose: (entry: CatalogEntry) => void;
 }) {
   const templates = entries[0]?.index >= 0;
+  const largest = entries.reduce((max, { type }) => Math.max(max, type.notes), 0);
   return (
     <div className="type-results table-scroll" data-list="true">
       <Table className="type-table" aria-label={templates ? "Card templates" : "Note types"}>
@@ -32,11 +33,11 @@ export function LibraryTable({
               {templates ? "Note type" : "Fields"}
             </TableHead>
             {!templates && (
-              <TableHead scope="col" className="type-number">
+              <TableHead scope="col" data-numeric className="type-number">
                 Templates
               </TableHead>
             )}
-            <TableHead scope="col" className="type-number">
+            <TableHead scope="col" data-numeric className="type-number type-notes">
               Notes
             </TableHead>
           </TableRow>
@@ -73,22 +74,18 @@ export function LibraryTable({
                   </Button>
                 </TableHead>
                 <TableCell className="type-context" title={context}>
-                  {templates ? (
-                    context
-                  ) : (
-                    <div className="flex items-center gap-1 overflow-hidden">
-                      {type.fields.map((field) => (
-                        <Badge key={field.name} variant="secondary">
-                          {field.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
+                  <span className="type-field-list">{context}</span>
                 </TableCell>
                 {!templates && (
-                  <TableCell className="type-number">{type.templates.length}</TableCell>
+                  <TableCell className="type-number" data-numeric>
+                    {type.templates.length}
+                  </TableCell>
                 )}
-                <TableCell className="type-number">{type.notes.toLocaleString()}</TableCell>
+                <TableCell className="type-number type-notes">
+                  <TableMeasure value={type.notes} max={largest}>
+                    {type.notes.toLocaleString()}
+                  </TableMeasure>
+                </TableCell>
               </TableRow>
             );
           })}

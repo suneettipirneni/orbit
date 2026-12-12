@@ -39,7 +39,7 @@ export function Statistics({ decks, initialDeck, revision, desktop, study, brows
   return (
     <div className="content statistics">
       <WorkspacePath title="Statistics">
-        <div className="actions">
+        <div className="actions @max-[400px]:[&_button]:size-8 @max-[400px]:[&_button]:p-0">
           <CardDistributionsDialog
             browse={browse}
             search={data?.scopeQuery}
@@ -48,16 +48,21 @@ export function Statistics({ decks, initialDeck, revision, desktop, study, brows
           />
           {desktop && deck ? (
             <Button
+              title="Study deck"
               disabled={!deck.new && !deck.learning && !deck.review}
               onClick={() => study(deck.id)}
             >
               <Play />
-              Study deck
+              <span className="@max-[400px]:sr-only">Study deck</span>
             </Button>
           ) : (
-            <Button disabled={!data} onClick={() => data && browse(data.scopeQuery)}>
+            <Button
+              title="Browse cards"
+              disabled={!data}
+              onClick={() => data && browse(data.scopeQuery)}
+            >
               <Layers2 />
-              Browse cards
+              <span className="@max-[400px]:sr-only">Browse cards</span>
             </Button>
           )}
         </div>

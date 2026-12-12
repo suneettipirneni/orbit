@@ -2,7 +2,7 @@
   .grid-scroll {
     @apply isolate max-w-full;
     scrollbar-width: thin;
-    --question-width: clamp(240px, calc(100cqw - 490px - 24px), 286px);
+    --question-width: clamp(240px, calc(100cqw - 520px - 24px), 286px);
     scroll-padding-left: 32px;
   }
   .browser-content > .table-scroll {
@@ -20,10 +20,11 @@
     @apply table-fixed border-separate border-spacing-0;
   }
   .card-grid :is(th, td) {
-    @apply border-t-0 border-b border-line/70;
+    @apply border-t-0 border-b border-divider/65;
   }
   .card-grid thead th {
-    @apply sticky top-0 z-2 border-b border-r border-line bg-chrome font-medium;
+    @apply sticky top-0 z-2 border-b border-line font-medium;
+    background: var(--table-header);
   }
   .card-grid thead th:last-child {
     @apply border-r-0;
@@ -39,7 +40,7 @@
     @apply bg-surface;
   }
   .card-grid tbody tr:hover :is(.grid-check, [data-column="question"]) {
-    @apply bg-muted;
+    background: color-mix(in srgb, var(--color-muted) 52%, var(--color-surface));
   }
   .card-grid tbody tr[data-state="selected"] :is(.grid-check, [data-column="question"]) {
     @apply bg-selected;
@@ -48,13 +49,10 @@
     box-shadow: inset 2px 0 var(--color-primary);
   }
   .card-grid[data-pinned="true"] [data-column="question"] {
-    @apply sticky left-8 z-1 border-r border-line;
+    @apply sticky left-8 z-1;
   }
   .card-grid[data-pinned="true"] thead [data-column="question"] {
     @apply z-3;
-  }
-  .card-grid thead [data-numeric="true"] {
-    @apply px-1.5;
   }
   .card-grid td[data-numeric="true"] {
     @apply text-right tabular-nums;
@@ -91,6 +89,17 @@
   .card-grid [data-grid-cell] button:focus-visible {
     outline: none;
   }
+  /* Protect the question column when a desktop inspector shares the window. */
+  @container (max-width: 785px) {
+    .grid-scroll {
+      --grid-deck-width: 100px;
+      --grid-tags-width: 80px;
+      --grid-state-width: 78px;
+    }
+    .card-grid [data-column="deck"] .deck-cover {
+      display: none;
+    }
+  }
   @container (max-width:360px) {
     .grid-scroll {
       --grid-due-width: 62px;
@@ -104,7 +113,7 @@
     .grid-scroll {
       --question-width: clamp(
         108px,
-        calc(100cqw - 40px - var(--grid-due-width, 73px) - var(--grid-state-width, 88px)),
+        calc(100cqw - 40px - var(--grid-due-width, 80px) - var(--grid-state-width, 88px)),
         275px
       );
       max-height: 65dvh;
@@ -116,7 +125,7 @@
     @apply flex min-w-0 items-center gap-0.5;
   }
   .column-heading .grid-sort {
-    @apply min-w-0 flex-1 gap-0.5;
+    @apply min-w-0 flex-1 gap-0.5 text-caption;
   }
   .column-heading > span {
     @apply flex flex-1 items-center gap-1;
@@ -156,7 +165,8 @@
     @apply relative;
   }
   .card-grid [data-numeric="true"] .column-filter {
-    @apply absolute right-0 bg-chrome;
+    @apply absolute -left-1;
+    background: var(--table-header);
   }
   .card-grid [data-column="tags"] {
     @apply pr-1.5;

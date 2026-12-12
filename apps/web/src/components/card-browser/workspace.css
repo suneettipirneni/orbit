@@ -69,7 +69,7 @@
   .browser-content
     .browser-table
     tr[data-inspected]
-    th[scope="row"]:not([data-range="true"]):not(:has(button:focus-visible)) {
+    > :first-child:not([data-range="true"]):not(:has(button:focus-visible)) {
     box-shadow: inset 2px 0 var(--color-selection-edge);
   }
   .browser-row-title {
@@ -152,7 +152,7 @@
     }
   }
   @container (max-width: 540px) {
-    .browser-heading .browser-scopes svg {
+    .browser-scopes svg {
       @apply hidden;
     }
   }
@@ -175,10 +175,10 @@
 
 @layer components {
   .browser-query-bar {
-    @apply gap-2 px-3 py-2;
+    @apply gap-2 px-3 py-3;
   }
   .browser-query-bar .browser-heading {
-    @apply min-w-48 max-w-none;
+    @apply min-w-44 max-w-none;
   }
   .browser-query-bar .browser-switcher {
     @apply shrink-0;
@@ -194,52 +194,61 @@
       @apply px-3;
     }
     .browser-query-bar .browser-heading {
-      @apply basis-full;
+      @apply order-first basis-full;
     }
     .browser-query-bar .browser-switcher {
-      @apply ml-0 w-full justify-start;
+      @apply ml-auto justify-start;
     }
     .browser-query-bar .quick-filters {
-      @apply flex;
+      @apply hidden;
     }
   }
 }
 
 @layer components {
-  .browser-result-heading {
-    @apply flex min-h-10 shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-2;
-  }
   .browser-query-bar {
-    @apply gap-3 border-b-0 px-3 py-2;
+    @apply border-b-0;
   }
   .browser-content > .table-scroll {
-    @apply mx-3 mb-3 max-w-[calc(100%-1.5rem)] rounded-lg border border-line;
+    @apply w-full border-t border-line;
   }
   .browser-content .browser-paging {
-    @apply px-5 py-3;
+    @apply px-3 py-2;
   }
   .browser-table tbody :is(td, th) {
     @apply h-table-row;
   }
+  .browser-table [data-column] {
+    @apply px-2;
+  }
+  .browser-table .column-resizer [data-slot="separator"] {
+    @apply bg-border;
+  }
+  .browser-table .column-resizer:is(:hover, :focus-visible) [data-slot="separator"] {
+    @apply bg-primary;
+  }
+  .browser-table thead th:is(:hover, :focus-within) {
+    @apply text-ink;
+  }
+  .browser-table
+    tbody
+    [data-column]:is([data-numeric="true"], [data-column="deck"], [data-column="due"]) {
+    @apply text-subtle;
+  }
+  .browser-table tbody tr[data-inspected] .browser-row-title {
+    @apply font-semibold;
+  }
   .browser-table .browser-row-title {
-    @apply text-sm;
+    @apply text-control;
   }
   .browser-table thead th {
-    @apply h-10 border-r-0 bg-chrome text-caption text-muted-foreground;
+    @apply h-table-row border-r-0 text-caption text-muted-foreground;
+    background: var(--table-header);
   }
   .browser-table tbody tr:last-child > :is(th, td) {
     @apply border-b-0;
   }
   @container (max-width: 645px) {
-    .browser-result-heading {
-      @apply px-3;
-    }
-    .browser-result-heading > span {
-      @apply hidden;
-    }
-    .browser-query-bar {
-      @apply px-3;
-    }
     .browser-content > .table-scroll {
       @apply mx-3 max-w-[calc(100%-1.5rem)];
     }
@@ -295,10 +304,19 @@
     @apply flex-col;
   }
   .browser-inline-editor .editor-properties {
-    @apply w-full flex-none overflow-visible border-r-0;
+    @apply block w-full flex-none border-r-0;
   }
-  .browser-inline-editor .editor-properties-title {
-    @apply hidden;
+  .browser-inline-editor .editor-properties {
+    container: editor-properties / inline-size;
+  }
+  @container editor-properties (width < 600px) {
+    .editor-properties .editor-context [data-slot="field-label"],
+    .editor-properties .inspect-schema span {
+      @apply sr-only;
+    }
+    .editor-properties .editor-context .inspect-schema {
+      @apply size-7 justify-center p-0;
+    }
   }
   .browser-inline-editor .note-form .editor-properties .editor-context {
     @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 px-4 py-2;
@@ -320,5 +338,29 @@
   }
   .browser-inline-editor .draft-columns[data-preview="true"] .draft-authoring {
     @apply flex;
+  }
+}
+
+@layer components {
+  .browser-content .browser-paging:has(.grid-density) {
+    @apply min-h-10 flex-wrap gap-y-1 px-3 py-1.5;
+  }
+  .browser-content .grid-density button {
+    @apply gap-1.5 text-caption;
+  }
+  @container (max-width: 540px) {
+    .browser-content .grid-density button span {
+      display: none;
+    }
+  }
+  .browser-table[data-reading] tbody [data-column="question"] button {
+    @apply h-auto min-h-[55px] py-1;
+  }
+  .browser-table[data-reading] .browser-row-title {
+    @apply truncate font-semibold text-ink;
+    display: block;
+  }
+  .browser-table[data-reading] tbody tr[data-inspected] .row-answer {
+    @apply text-subtle;
   }
 }

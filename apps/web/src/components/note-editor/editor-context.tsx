@@ -7,6 +7,8 @@ import {
 import { Button } from "@orbit/ui/button";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
 import { SelectField } from "@orbit/ui/components/select-field";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../lib/item-color";
 import { DeckMark } from "../deck-library/deck-mark";
 import { TemplateEditor } from "../template-editor/template-editor";
 import { useState } from "react";
@@ -44,7 +46,7 @@ export function EditorContext({
         <div className="editor-context">
           <Field
             orientation="horizontal"
-            className="min-w-0 max-w-full gap-1.5 *:data-[slot=field-label]:flex-none min-[1100px]:flex-col min-[1100px]:items-stretch min-[1100px]:gap-2"
+            className="min-w-0 max-w-full gap-1.5 *:data-[slot=field-label]:flex-none"
           >
             <FieldLabel htmlFor="editor-destination-deck">Deck</FieldLabel>
             {destination ? (
@@ -67,14 +69,14 @@ export function EditorContext({
               />
             ) : (
               <span className="context-value">
-                <DeckMark name={note.deck} />
+                <DeckCover mini tone={itemColor(note.deck)} />
                 <DeckPath name={note.deck} compact />
               </span>
             )}
           </Field>
           <Field
             orientation="horizontal"
-            className="min-w-0 max-w-full gap-1.5 *:data-[slot=field-label]:flex-none min-[1100px]:flex-col min-[1100px]:items-stretch min-[1100px]:gap-2"
+            className="min-w-0 max-w-full gap-1.5 *:data-[slot=field-label]:flex-none"
           >
             <FieldLabel htmlFor="editor-destination-model">Note type</FieldLabel>
             {destination ? (

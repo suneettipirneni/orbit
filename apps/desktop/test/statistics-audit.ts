@@ -61,9 +61,12 @@ try {
         newest.answers.map(String),
       );
       const rowHeight = (await rows.first().boundingBox())!.height;
-      assert.ok(rowHeight >= 35 && rowHeight <= 37, "daily review row height: " + rowHeight);
+      assert.ok(rowHeight >= 31 && rowHeight <= 33, "daily review row height: " + rowHeight);
       await page.screenshot({ path: join(directory, "statistics-wide.png") });
-      await page.getByRole("tab", { name: "Review responses", exact: true }).click();
+      const breakdown = page.getByRole("tablist", { name: "Review breakdown" });
+      await breakdown.getByRole("tab", { name: "Daily reviews" }).press("ArrowRight");
+      await breakdown.getByRole("tab", { name: "Review responses", selected: true }).waitFor();
+      await breakdown.locator('[data-slot="tabs-indicator"]').waitFor();
       await page.getByRole("table", { name: "Review responses" }).getByText("Avg. time").waitFor();
       await page.getByRole("tab", { name: "Daily reviews", exact: true }).click();
       await page.getByRole("button", { name: /^Review time,/ }).click();

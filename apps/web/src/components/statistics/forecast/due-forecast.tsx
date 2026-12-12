@@ -1,3 +1,5 @@
+import { Card } from "@orbit/ui/components/ui/card";
+import { ChartColumn, Table2 } from "lucide-react";
 import { useReducer } from "react";
 import type { StudyStatistics } from "@orbit/contracts";
 import { SelectField } from "@orbit/ui/components/select-field";
@@ -20,7 +22,7 @@ export function DueForecast({
 }) {
   const { fields, error } = useBrowserDetails(load, data.scopeQuery, data);
   return (
-    <section className="stat-panel" aria-label="Due forecast">
+    <Card role="region" className="stat-panel @container" aria-label="Due forecast">
       {error ? (
         <FieldError>{error}</FieldError>
       ) : fields ? (
@@ -33,7 +35,7 @@ export function DueForecast({
       ) : (
         <p role="status">Loading due forecast…</p>
       )}
-    </section>
+    </Card>
   );
 }
 function ForecastChart({
@@ -81,6 +83,15 @@ function ForecastChart({
             { value: 0, label: "All scheduled" },
           ]}
         />
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={state.table ? "Show forecast chart" : "Show forecast table"}
+          onClick={() => patch({ table: !state.table })}
+        >
+          {state.table ? <ChartColumn /> : <Table2 />}
+          <span className="@max-[380px]:sr-only">{state.table ? "Chart" : "Table"}</span>
+        </Button>
       </header>
       {data.haveBacklog && (
         <Field orientation="horizontal">
@@ -95,14 +106,6 @@ function ForecastChart({
       )}
       {state.error && <FieldError role="alert">{state.error}</FieldError>}
       {drilldown.error && <FieldError role="alert">{drilldown.error}</FieldError>}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-pressed={state.table}
-        onClick={() => patch({ table: !state.table })}
-      >
-        {state.table ? "Show forecast chart" : "Show forecast table"}
-      </Button>
       {state.table ? (
         <ForecastTable bars={report.bars} browse={drilldown.open} pending={drilldown.pending} />
       ) : (
@@ -113,7 +116,7 @@ function ForecastChart({
           title="Scheduled cards by due day"
         />
       )}
-      <dl className="grid grid-cols-4 gap-3 text-xs text-muted-foreground">
+      <dl className="mt-auto grid grid-cols-4 gap-3 border-t pt-3 text-caption text-muted-foreground @max-[370px]:grid-cols-2">
         {[
           ["Total", report.total],
           ["Average / day", report.average],

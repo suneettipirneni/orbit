@@ -2,6 +2,7 @@
 @import "@orbit/ui/theme.css";
 @import "@orbit/ui/study-ratings.css";
 @import "../src/components/study-review/styles.css";
+@import "../src/components/workspace/review-colors.css";
 @import "../src/components/statistics/styles.css";
 @source "./";
 @source "../src/components/statistics/history-metrics.tsx";
@@ -42,15 +43,16 @@
     @apply border-b pt-12 pb-6;
   }
   .guide h1 {
-    @apply text-page;
+    @apply text-title;
   }
   .guide main > section {
     @apply scroll-mt-4 border-b py-7;
   }
-  .guide h2 {
+  .guide main > section > h2 {
     @apply text-object;
   }
-  .guide h3 {
+  .guide main > section > h3,
+  .state-board h3 {
     @apply mt-4 mb-1.5 text-control font-semibold;
   }
   .guide main > header p,
@@ -128,13 +130,13 @@
     @apply bg-selected;
   }
   .control-specimen > span,
-  .rating-specimen p {
+  .rating-specimen > p {
     @apply flex items-center gap-1 text-caption text-muted-foreground;
   }
   .rating-specimen .study-response {
-    @apply min-h-12 border-0 px-0;
+    @apply min-h-12 border-0 bg-transparent px-0;
   }
-  .rating-specimen p {
+  .rating-specimen > p {
     @apply mt-1;
   }
   @media (max-width: 760px) {

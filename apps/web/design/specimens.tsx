@@ -13,19 +13,24 @@ import {
   DialogFooter,
   DialogClose,
 } from "@orbit/ui/components/ui/dialog";
+import { ReadingCard } from "@orbit/ui/components/reading-card";
+import { ratingName } from "@orbit/ui/components/rating-mark";
 import { StudyGrades, type Rating } from "../src/components/study-review/study-grades";
 import { contrast, token } from "./scales";
 
 const candidates = [
-  ["Accent sky", "--brand-accent", "Focus outlines and chart marks"],
-  ["Action sky", "--brand-action", "Primary actions with white labels"],
-  ["Deep sky", "--brand-ink", "Pressed controls and text on blue"],
+  ["Focus", "--brand-accent", "Focus outlines and chart marks"],
+  ["Action", "--brand-action", "Primary action"],
+  ["Hover", "--brand-hover", "Pointer over primary action"],
 ];
 export function Candidates() {
   return (
     <div className="candidate-grid">
       {candidates.map(([label, name, role]) => {
         const value = token(name);
+        const ink = token(
+          name === "--brand-accent" ? "--color-primary-foreground" : "--color-action-foreground",
+        );
         return (
           <article key={name} className="candidate">
             <div className="candidate-color" style={{ background: value }} />
@@ -36,13 +41,13 @@ export function Candidates() {
               <div className="candidate-test">
                 <span
                   className={buttonVariants()}
-                  style={{ "--color-primary": value } as CSSProperties}
+                  style={{ backgroundColor: value, color: ink } as CSSProperties}
                 >
                   Study deck
                 </span>
                 <strong>
-                  {contrast(value, "#ffffff").toFixed(2)}:1
-                  {contrast(value, "#ffffff") < 4.5 && " · Below AA"}
+                  {contrast(value, ink).toFixed(2)}:1
+                  {contrast(value, ink) < 4.5 && " · Below AA"}
                 </strong>
               </div>
             </div>
@@ -112,24 +117,37 @@ export function ControlSpecimen() {
 }
 export function RatingSpecimen() {
   const [rating, rate] = useState<Rating>();
-  const names = ["Again", "Hard", "Good", "Easy"];
+  const [revealed, reveal] = useState(false);
   return (
     <div className="rating-specimen">
+      <ReadingCard title={<h3 className="text-title">Which star is nearest the Sun?</h3>}>
+        {revealed && (
+          <p className="mt-3 border-t border-line pt-3 text-reading">Proxima Centauri</p>
+        )}
+      </ReadingCard>
       <StudyGrades
-        answer
+        answer={revealed}
         disabled={false}
         intervals={["1m", "6m", "10m", "3d"]}
-        reveal={() => {}}
-        rate={rate}
+        reveal={() => {
+          reveal(true);
+          rate(undefined);
+        }}
+        rate={(value) => {
+          rate(value);
+          reveal(false);
+        }}
       />
       <p role="status">
         {rating ? (
           <>
             <Check size={13} />
-            {names[rating - 1]} selected
+            {ratingName(rating)} selected
           </>
-        ) : (
+        ) : revealed ? (
           "Select a rating to try the control."
+        ) : (
+          "Reveal the answer to see the intervals."
         )}
       </p>
     </div>

@@ -6,14 +6,19 @@ import ratings from "../../../packages/ui/src/study-ratings.css?raw";
 import phases from "../src/components/workspace/accents.css?raw";
 import { Fragment } from "react";
 
+// The isolated renderer defines its desktop scale before narrow-window overrides.
+const studyDefaults = studyFace.split("@media")[0];
 const declarations = new Map(
   Array.from(
-    (foundations + theme + typography + ratings + studyFace).matchAll(/(--[\w-]+):\s*([^;]+);/g),
+    (foundations + theme + typography + ratings + studyDefaults).matchAll(
+      /(--[\w-]+):\s*([^;]+);/g,
+    ),
     (m) => [m[1], m[2]],
   ),
 );
 export function token(name: string): string {
-  const value = declarations.get(name);
+  const current = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const value = current.startsWith("#") ? current : declarations.get(name);
   if (!value) throw Error("Missing design token " + name);
   const alias = /^var\((--[\w-]+)\)$/.exec(value);
   return alias ? token(alias[1]) : value;
@@ -50,7 +55,7 @@ function Swatches({ items }: { items: Sample[] }) {
 export function Foundations() {
   return (
     <>
-      {["Neutral", "Sky"].map((family) => (
+      {["Neutral", "Blue"].map((family) => (
         <Fragment key={family}>
           <h3>{family}</h3>
           <Swatches
@@ -64,7 +69,7 @@ export function Foundations() {
       <h3>Status and chart colors</h3>
       <Swatches
         items={[...declarations.keys()]
-          .filter((name) => name.startsWith("--orbit-") && !/^--orbit-(neutral|sky)-/.test(name))
+          .filter((name) => name.startsWith("--orbit-") && !/^--orbit-(neutral|blue)-/.test(name))
           .map((name) => ({ name, label: name.slice(8) }))}
       />
     </>
@@ -73,9 +78,9 @@ export function Foundations() {
 const roles = [
   [
     "Actions and selection",
-    ["Primary", "--color-primary"],
+    ["Primary", "--color-action"],
     ["Hover", "--color-primary-hover"],
-    ["Pressed ink", "--color-accent-foreground"],
+    ["Selected text", "--color-accent-foreground"],
     ["Focus", "--color-focus"],
     ["Selected row", "--color-selected"],
   ],
@@ -89,6 +94,8 @@ const roles = [
     "Surfaces and text",
     ["Canvas", "--color-surface"],
     ["Chrome", "--color-chrome"],
+    ["Raised", "--color-raised"],
+    ["Field", "--color-field"],
     ["Secondary", "--color-secondary"],
     ["Divider", "--color-line"],
     ["Input stroke", "--color-input"],
@@ -131,7 +138,9 @@ function typeWeight(name: string, emphasis?: string) {
 }
 export function TypeScale() {
   const examples = [
-    ["page", "Card browser", "Screen or dialog"],
+    ["display", "Astronomy", "Next deck"],
+    ["title", "Natural history", "Screen or deck title"],
+    ["page", "Edit note", "Dialog title"],
     ["object", "Stellar parallax", "Selected object"],
     ["section", "Review history", "Section heading"],
     ["metric", "18 cards", "Queue count"],
@@ -179,7 +188,7 @@ export function TypeScale() {
           <dt>
             Study prompt
             <code>
-              {promptSize} / {promptLeading} · 550
+              {promptSize} / {promptLeading} · 500
             </code>
           </dt>
           <dd
@@ -187,8 +196,8 @@ export function TypeScale() {
               fontFamily: token("--study-font"),
               fontSize: promptSize,
               lineHeight: promptLeading,
-              fontWeight: 550,
-              letterSpacing: "-0.023em",
+              fontWeight: 500,
+              letterSpacing: "-0.02em",
             }}
           >
             What does stellar parallax measure?

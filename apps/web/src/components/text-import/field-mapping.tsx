@@ -1,3 +1,4 @@
+import { Card } from "@orbit/ui/components/ui/card";
 import { SelectField } from "@orbit/ui/components/select-field";
 import {
   Table,
@@ -46,7 +47,7 @@ export function FieldMapping({
     ...(!type ? automatic.map((n, i) => ["Note field " + (i + 1), n]) : []),
   ] as [string, number][];
   return (
-    <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+    <Card className="min-w-0 gap-0 py-0">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2">
         <h2 className="text-section">Field mapping</h2>
         <Button
@@ -65,47 +66,45 @@ export function FieldMapping({
           Reset mapping
         </Button>
       </header>
-      <div className="overflow-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Destination</TableHead>
-              <TableHead>File column</TableHead>
-              <TableHead>Sample value</TableHead>
+      <Table viewport={{ className: "max-h-96" }}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Destination</TableHead>
+            <TableHead>File column</TableHead>
+            <TableHead>Sample value</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {type?.fields.map((field, i) => (
+            <TableRow key={i}>
+              <TableHead scope="row">{field}</TableHead>
+              <TableCell>
+                {column(field, o.fields[i] || 0, (n) =>
+                  patch({ fields: o.fields.map((v, j) => (j === i ? n : v)) }),
+                )}
+              </TableCell>
+              <TableCell>{sample[o.fields[i] - 1] || "—"}</TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {type?.fields.map((field, i) => (
-              <TableRow key={i}>
-                <TableHead scope="row">{field}</TableHead>
+          ))}
+          <TableRow>
+            <TableHead scope="row">Tags</TableHead>
+            <TableCell>{column("Tags", o.tagsColumn, (n) => patch({ tagsColumn: n }))}</TableCell>
+            <TableCell>{sample[o.tagsColumn - 1] || "—"}</TableCell>
+          </TableRow>
+          {fixed
+            .filter(([, n]) => n > 0)
+            .map(([label, n]) => (
+              <TableRow key={label}>
+                <TableHead scope="row">{label}</TableHead>
                 <TableCell>
-                  {column(field, o.fields[i] || 0, (n) =>
-                    patch({ fields: o.fields.map((v, j) => (j === i ? n : v)) }),
-                  )}
+                  {n}
+                  {file.labels[n - 1] && " · " + file.labels[n - 1]}
                 </TableCell>
-                <TableCell>{sample[o.fields[i] - 1] || "—"}</TableCell>
+                <TableCell>{sample[n - 1] || "—"}</TableCell>
               </TableRow>
             ))}
-            <TableRow>
-              <TableHead scope="row">Tags</TableHead>
-              <TableCell>{column("Tags", o.tagsColumn, (n) => patch({ tagsColumn: n }))}</TableCell>
-              <TableCell>{sample[o.tagsColumn - 1] || "—"}</TableCell>
-            </TableRow>
-            {fixed
-              .filter(([, n]) => n > 0)
-              .map(([label, n]) => (
-                <TableRow key={label}>
-                  <TableHead scope="row">{label}</TableHead>
-                  <TableCell>
-                    {n}
-                    {file.labels[n - 1] && " · " + file.labels[n - 1]}
-                  </TableCell>
-                  <TableCell>{sample[n - 1] || "—"}</TableCell>
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

@@ -12,7 +12,8 @@ export function ActivitySparkline({
 }) {
   if (!history.length) return null;
   const daily = history.map((day) => sum(day[measure]));
-  const peak = Math.max(1, ...daily);
+  const peak = Math.max(0, ...daily);
+  if (peak === 0) return null;
   const points = daily
     .map((value, index) => {
       const x = history.length === 1 ? 50 : (100 * index) / (history.length - 1);

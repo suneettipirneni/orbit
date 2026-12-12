@@ -198,6 +198,25 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
   await qa.getByText("custom script ran").waitFor();
   assert.equal(await qa.locator(".orbit-face").count(), 0);
 
+  const sampleTable = await col.addNote({
+    deckId: 1,
+    noteTypeId: id("Basic"),
+    fields: {
+      Front:
+        '<table><caption>Passes</caption><thead><tr><th>Site</th><th>Count</th></tr></thead><tbody><tr><th scope="row">North</th><td>18</td></tr><tr><th scope="row">South</th><td>21</td></tr></tbody></table>',
+      Back: '<table><tr><th colspan="2">Totals</th></tr><tr><td>18</td><td>21</td></tr></table>',
+    },
+  });
+  await show(await col.renderCard(sampleTable.cardIds[0], "question"));
+  const previewTable = qa.getByRole("region", { name: "Passes" });
+  await previewTable.waitFor();
+  assert.equal(await previewTable.locator(".orbit-number").count(), 3);
+  assert.equal(await qa.locator(".orbit-face").count(), 0);
+  await show(await col.renderCard(sampleTable.cardIds[0], "answer"), true, true);
+  await qa.locator(".orbit-answer .orbit-table-scroll").waitFor();
+  assert.equal(await qa.locator(".orbit-table-scroll").count(), 2);
+  assert.equal(await qa.locator(".orbit-answer .orbit-number").count(), 0);
+
   const long = await col.addNote({
     deckId: 1,
     noteTypeId: id("Basic"),

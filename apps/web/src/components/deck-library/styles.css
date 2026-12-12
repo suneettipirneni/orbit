@@ -5,17 +5,14 @@
   .library-column {
     @apply flex min-h-0 min-w-0 flex-1 flex-col;
   }
-  .library-workspace .content {
-    @apply py-0;
-  }
   .queue {
-    container-type: inline-size;
+    container: queue / inline-size;
   }
   .deck-path,
   .deck-available {
     @apply hidden;
   }
-  @container (min-width:640px) {
+  @container queue (min-width:880px) {
     .deck-parent-caption {
       @apply hidden;
     }
@@ -24,10 +21,10 @@
       @apply table-cell;
     }
     .queue th:first-child {
-      width: 28%;
+      width: 30%;
     }
     .deck-path {
-      @apply w-[22%] truncate text-left;
+      @apply w-[18%] truncate text-left;
     }
   }
   .queue tr[data-state="selected"] {
@@ -55,13 +52,13 @@
     @apply font-semibold;
   }
   .count.new {
-    @apply text-sky-700;
+    @apply text-primary;
   }
   .count.learning {
-    @apply text-amber-700;
+    color: var(--phase-learning);
   }
   .count.review {
-    @apply text-emerald-700;
+    color: var(--phase-review);
   }
   .deck-total {
     @apply font-medium text-ink;
@@ -228,16 +225,16 @@
     @apply hidden;
   }
   .queue[data-nested="true"] .deck-tree-cell .tree-spacer {
-    @apply w-5;
+    @apply w-6;
   }
 }
 
 @layer components {
   .queue .queue-sort {
-    @apply inline-flex min-h-6 items-center justify-center gap-0.5 p-0 capitalize;
+    @apply relative inline-flex min-h-6 items-center justify-center gap-0.5 p-0 capitalize;
   }
   .queue .queue-sort svg {
-    @apply size-2.5 shrink-0 opacity-45;
+    @apply size-2.5 shrink-0 opacity-50;
   }
   .queue th:is(:hover, :focus-within, [aria-sort]) .queue-sort svg {
     @apply opacity-100;
@@ -248,7 +245,13 @@
   .queue .search input::-webkit-search-cancel-button {
     display: none;
   }
-  @container (max-width: 480px) {
+  @container queue (width > 920px) {
+    .queue .queue-sort svg {
+      position: absolute;
+      left: calc(100% + 2px);
+    }
+  }
+  @container queue (max-width: 920px) {
     .queue th:not([aria-sort]) .queue-sort svg {
       @apply hidden;
     }
@@ -260,122 +263,50 @@
 
 @layer components {
   .library-workspace .library-column > .content {
-    @apply flex min-h-0 flex-1 flex-col gap-4 px-5 py-5;
+    @apply flex min-h-0 flex-1 flex-col overflow-y-auto p-0;
+    container: library / inline-size;
   }
-  .library-overview {
-    @apply min-w-0 shrink-0 rounded-panel border border-line bg-surface;
-  }
-  .library-workspace .study-worklist {
-    @apply m-0 min-w-0 shrink-0 overflow-hidden rounded-panel border border-line bg-surface;
-  }
-  .library-workspace .queue {
-    @apply m-0;
-  }
-  .library-workspace .queue .panel-heading {
-    @apply min-h-14 px-3;
-  }
-  .library-workspace .queue .table-scroll {
-    @apply rounded-none;
-  }
-  .library-workspace .queue th:first-child {
-    @apply pl-3;
-  }
-  .library-workspace .queue :is(th, td):last-child {
-    @apply pr-3;
-  }
-  .library-overview .study-outlook {
-    @apply m-0 block rounded-none border-0;
-  }
-  .library-overview .outlook-series {
-    @apply p-4;
-  }
-  @container (max-width: 700px) {
-    .library-overview {
-      @apply grid-cols-1 gap-4;
-    }
-    .library-overview .study-outlook {
-      @apply border-0;
-    }
-  }
-  @container (max-width: 540px) {
-    .library-workspace .library-column > .content {
-      @apply gap-3 px-3 pb-3;
-    }
-    .library-overview {
-      @apply py-3;
-    }
-  }
-}
-
-@layer components {
-  .library-study-layout {
-    @apply grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_260px] items-start gap-6;
-  }
-  .library-workspace .study-worklist {
-    @apply rounded-none border-0;
-  }
-  .library-workspace .queue .panel-heading {
-    @apply min-h-12 px-0;
+  .library-plan {
+    @apply mx-auto grid w-full min-w-0 max-w-[1140px] content-start;
+    padding: clamp(24px, 4cqi, 48px) clamp(20px, 4cqi, 52px);
+    gap: clamp(28px, 4cqi, 44px);
   }
   .library-today {
-    @apply grid gap-5 border-l border-line pl-5;
+    @apply order-first flex min-w-0 items-center gap-8;
   }
-  .library-today .study-metrics {
-    @apply grid-cols-2 gap-x-3 gap-y-4 rounded-none border-0 border-y py-4 px-0;
+  .library-today .session-card {
+    @apply flex-1;
   }
-  .library-today .study-metric {
-    @apply border-0 p-0;
+  .library-today .session-card + .study-metrics {
+    @apply w-[44%] border-l border-line;
+    padding-inline-start: clamp(22px, 4cqi, 48px);
   }
-  .library-today .study-metric:first-child {
-    @apply col-span-2;
+  .library-overview {
+    @apply min-w-0 border-t border-line pt-6;
   }
-  .library-today .study-metric header {
-    @apply mb-1;
+  .study-worklist {
+    @apply min-w-0;
   }
-  .library-today .study-metric p {
-    @apply mt-1;
+  @container library (max-width:700px) {
+    .library-today {
+      @apply flex-col items-stretch gap-5;
+    }
+    .library-today .session-card + .study-metrics {
+      @apply w-full border-0 pl-0;
+    }
+    .session-identity h2 {
+      @apply text-title;
+    }
+    .library-overview {
+      @apply pt-4;
+    }
   }
-  .library-today .metric-reading strong {
-    @apply text-stat;
-  }
-  .library-today .library-overview {
-    @apply rounded-none border-0;
-  }
-  .library-today .outlook-series {
-    @apply p-0;
-  }
-  .library-today .outlook-series header {
-    @apply grid gap-2;
-  }
-  .library-today .outlook-switch {
-    @apply max-w-full;
-  }
-  .library-workspace [data-inspecting="true"] .library-study-layout {
-    @apply grid-cols-1;
-  }
-  @container (max-width: 850px) {
-    .library-study-layout {
-      @apply grid-cols-1;
+  @container library (max-width:480px) {
+    .library-plan {
+      @apply gap-5 px-3 py-5;
     }
     .library-today {
-      @apply grid-cols-2 border-t border-l-0 pt-4 pl-0;
-    }
-    .library-today .study-metrics {
-      @apply border-y-0 border-l py-0 pl-4;
-    }
-    .library-today .library-overview {
-      @apply col-span-2;
-    }
-  }
-  @container (max-width: 480px) {
-    .library-today {
-      @apply grid-cols-1;
-    }
-    .library-today .study-metrics {
-      @apply border-l-0 pl-0;
-    }
-    .library-today .library-overview {
-      @apply col-span-1;
+      @apply px-1;
     }
   }
 }

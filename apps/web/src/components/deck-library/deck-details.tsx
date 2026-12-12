@@ -1,7 +1,8 @@
 import { DeckOptions } from "./presets/deck-options";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { DeleteDeckPanel } from "./deletion/delete-deck-panel";
-import { DeckMark } from "./deck-mark";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../lib/item-color";
 import { ScheduledCards } from "./scheduled-cards";
 import { DeckCommands } from "./deck-commands";
 import { useState } from "react";
@@ -203,7 +204,7 @@ export function DeckDetails({
       />
       <DetailDrawer
         inline={inline}
-        identity={<DeckMark name={deck.name} />}
+        identity={<DeckCover tone={itemColor(deck.name)} className="w-8" />}
         title={deck.name}
         description={description}
         open={open && (inline || panel !== "options")}

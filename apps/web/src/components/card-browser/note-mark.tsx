@@ -9,7 +9,11 @@ export function NoteMarkIcon({ marked }: { marked: boolean }) {
   return (
     <Star
       aria-hidden="true"
-      className={marked ? "size-3 shrink-0 fill-amber-200 text-amber-700" : "size-3 shrink-0"}
+      className={
+        marked
+          ? "size-3 shrink-0 fill-(--phase-learning) text-(--phase-learning)"
+          : "size-3 shrink-0"
+      }
     />
   );
 }

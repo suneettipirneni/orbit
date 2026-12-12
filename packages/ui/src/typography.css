@@ -1,11 +1,19 @@
 @theme {
-  --font-sans: "Inter Variable", Inter, -apple-system, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 550;
+  --text-display: 26px;
+  --text-display--line-height: 32px;
+  --text-display--letter-spacing: -0.035em;
+  --text-display--font-weight: 600;
+  --text-title: 18px;
+  --text-title--line-height: 24px;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 600;
 
-  --spacing-table-row: 2.25rem;
+  --spacing-table-row: 2rem;
 
   --text-caption: 12px;
   --text-caption--line-height: 16px;
@@ -13,7 +21,7 @@
   --text-control--line-height: 20px;
   --text-body: 13px;
   --text-body--line-height: 20px;
-  --text-section: 14px;
+  --text-section: 13px;
   --text-section--line-height: var(--text-body--line-height);
   --text-section--font-weight: var(--font-weight-semibold);
   --text-reading: 15px;
@@ -22,7 +30,7 @@
   --text-object--line-height: 22px;
   --text-object--letter-spacing: -0.015em;
   --text-object--font-weight: var(--font-weight-semibold);
-  --text-page: 18px;
+  --text-page: 16px;
   --text-page--line-height: 24px;
   --text-page--letter-spacing: -0.018em;
   --text-page--font-weight: var(--font-weight-semibold);
@@ -30,8 +38,8 @@
   --text-stat--line-height: 22px;
   --text-stat--font-weight: var(--font-weight-medium);
   --text-stat--letter-spacing: var(--text-object--letter-spacing);
-  --text-metric: 22px;
-  --text-metric--line-height: 28px;
+  --text-metric: 20px;
+  --text-metric--line-height: 26px;
   --text-metric--letter-spacing: var(--text-stat--letter-spacing);
   --text-metric--font-weight: var(--text-stat--font-weight);
 
