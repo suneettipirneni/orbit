@@ -38,7 +38,10 @@ const nativeInventory: {
   target: string;
   packages: { name: string; noticeFiles: string[] }[];
 } = JSON.parse(await readFile(join(nativeDirectory, "third-party-native-inventory.json"), "utf8"));
-assert.equal(nativeInventory.target, "aarch64-apple-darwin");
+assert.equal(
+  nativeInventory.target,
+  process.arch === "x64" ? "x86_64-apple-darwin" : "aarch64-apple-darwin",
+);
 for (const name of ["anki", "napi", "fsrs", "percent-encoding-iri", "intl_pluralrules"])
   assert.ok(
     nativeInventory.packages.some((entry) => entry.name === name && entry.noticeFiles.length),
