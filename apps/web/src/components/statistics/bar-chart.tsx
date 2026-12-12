@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useId } from "react";
 import { number } from "./series";
 
 export interface Bar {
@@ -33,6 +34,7 @@ export function BarChart({
   title: string;
   compact?: boolean;
 }) {
+  const gradient = useId();
   const config: ChartConfig = {};
   const keys = series.map((label, i) => {
     const key = "series" + i;
@@ -61,6 +63,14 @@ export function BarChart({
           maxBarSize={compact ? 28 : 32}
           margin={{ top: compact ? 24 : 8, right: 8, bottom: 0, left: 0 }}
         >
+          {series.length === 1 && (
+            <defs>
+              <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                <stop stopColor="var(--chart-highlight)" />
+                <stop offset="1" stopColor="var(--orbit-blue-400)" />
+              </linearGradient>
+            </defs>
+          )}
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
           <XAxis
             dataKey="label"
@@ -87,7 +97,7 @@ export function BarChart({
               dataKey={key}
               stackId="reviews"
               radius={series.length === 1 ? [5, 5, 0, 0] : 0}
-              fill={`var(--color-${key})`}
+              fill={series.length === 1 ? `url(#${gradient})` : `var(--color-${key})`}
               isAnimationActive={false}
             >
               {compact && index === keys.length - 1 && (

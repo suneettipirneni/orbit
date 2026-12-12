@@ -28,23 +28,11 @@
     --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
 
-  .deck-mark {
-    @apply inline-grid size-[18px] shrink-0 place-items-center rounded-[5px];
-    color: var(--tone-fg);
-  }
-  .deck-mark svg,
-  .deck-tree-cell .deck-mark svg {
-    @apply size-3;
-    color: inherit;
-  }
   .deck-label {
     @apply inline-flex max-w-full items-center gap-1.5 align-middle;
   }
   .card-grid .deck-label {
     @apply gap-1;
-  }
-  .card-grid .deck-label .deck-mark {
-    @apply size-3.5;
   }
   .deck-label > span:last-child {
     @apply truncate;

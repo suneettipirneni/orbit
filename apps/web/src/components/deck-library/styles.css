@@ -8,23 +8,21 @@
   .queue {
     container: queue / inline-size;
   }
-  .deck-path,
   .deck-available {
     @apply hidden;
   }
   @container queue (min-width:880px) {
-    .deck-parent-caption {
-      @apply hidden;
-    }
-    .deck-path,
     .deck-available {
-      @apply table-cell;
+      @apply table-cell w-[18%];
     }
     .queue th:first-child {
-      width: 30%;
+      width: 34%;
     }
-    .deck-path {
-      @apply w-[18%] truncate text-left;
+    .available-measure {
+      @apply mx-auto flex max-w-28 items-center gap-2;
+    }
+    .available-measure .count {
+      @apply m-0 px-0 text-right;
     }
   }
   .queue tr[data-state="selected"] {
@@ -218,13 +216,10 @@
 }
 
 @layer components {
-  .queue[data-nested="false"] .deck-path {
-    display: none;
-  }
   .queue[data-nested="false"] .tree-spacer {
     @apply hidden;
   }
-  .queue[data-nested="true"] .deck-tree-cell .tree-spacer {
+  .queue[data-nested="true"] .deck-tree-cell :is(.tree-spacer, .deck-expander) {
     @apply w-6;
   }
 }
@@ -239,7 +234,7 @@
   .queue th:is(:hover, :focus-within, [aria-sort]) .queue-sort svg {
     @apply opacity-100;
   }
-  .queue[data-flat="true"] :is(.deck-path, .tree-spacer) {
+  .queue[data-flat="true"] .tree-spacer {
     @apply hidden;
   }
   .queue .search input::-webkit-search-cancel-button {
@@ -268,11 +263,35 @@
   }
   .library-plan {
     @apply mx-auto grid w-full min-w-0 max-w-[1140px] content-start;
-    padding: clamp(24px, 4cqi, 48px) clamp(20px, 4cqi, 52px);
-    gap: clamp(28px, 4cqi, 44px);
+    padding: clamp(24px, 3.4cqi, 40px) clamp(20px, 4cqi, 52px);
+    gap: clamp(24px, 3cqi, 36px);
   }
   .library-today {
     @apply order-first flex min-w-0 items-center gap-8;
+  }
+  .library-plan:has(.session-card) {
+    position: relative;
+    isolation: isolate;
+  }
+  .library-plan:has(.session-card)::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: clamp(190px, 23cqi, 260px);
+    background:
+      radial-gradient(
+        ellipse 32% 100% at 6% -10%,
+        color-mix(in srgb, var(--brand-accent) 16%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        ellipse 50% 98% at 28% -35%,
+        color-mix(in srgb, var(--icon-templates) 12%, transparent),
+        transparent
+      );
+    mask-image: linear-gradient(to right, transparent, black 9%, black 90%, transparent);
+    pointer-events: none;
   }
   .library-today .session-card {
     @apply flex-1;

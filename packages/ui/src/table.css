@@ -37,3 +37,30 @@
     }
   }
 }
+
+@layer components {
+  .phase-bar {
+    @apply flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted;
+  }
+  .phase-bar > i {
+    @apply min-w-px rounded-full;
+  }
+  .phase-bar > [data-phase="new"] {
+    background: var(--phase-new);
+  }
+  .phase-bar > [data-phase="learning"] {
+    background: var(--phase-learning);
+  }
+  .phase-bar > [data-phase="review"] {
+    background: var(--phase-review);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .phase-bar > i {
+      transition: flex-grow var(--motion-travel) var(--ease-settle);
+    }
+    .phase-bar {
+      animation: orbit-measure var(--motion-travel) var(--ease-settle);
+      transform-origin: left;
+    }
+  }
+}

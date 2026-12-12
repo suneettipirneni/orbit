@@ -1,3 +1,4 @@
+import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
 import { useState } from "react";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -19,6 +20,7 @@ const decks = [
   { name: "Natural history", count: 5, correct: 4 },
 ];
 export function TableSpecimen() {
+  const motion = useRowMotion();
   const [ascending, setAscending] = useState(false);
   const [selected, select] = useState(decks[1].name);
   return (
@@ -32,7 +34,10 @@ export function TableSpecimen() {
                 variant="ghost"
                 size="xs"
                 className="px-0"
-                onClick={() => setAscending(!ascending)}
+                onClick={() => {
+                  motion.beforeReorder();
+                  setAscending(!ascending);
+                }}
               >
                 {ascending ? <ArrowUp /> : <ArrowDown />} Reviews
               </Button>
@@ -42,7 +47,7 @@ export function TableSpecimen() {
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody ref={motion.body}>
           {(ascending ? decks.toReversed() : decks).map(({ name, count, correct }) => (
             <TableRow
               key={name}

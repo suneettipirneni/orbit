@@ -1,3 +1,4 @@
+import { OrbitPlanet } from "./orbit-planet";
 import { ArrowRight, Check, Play } from "lucide-react";
 import { DeckCover } from "./deck-cover";
 import { Button } from "./ui/button";
@@ -13,8 +14,12 @@ interface SessionCardProps {
 export function SessionCard({ name, tone, count, onStudy, onCreateFirst }: SessionCardProps) {
   return (
     <section className="session-card" aria-label="Next study session">
-      <DeckCover large tone={tone} />
-      <div className="session-identity">
+      {name ? (
+        <DeckCover key={name} large tone={tone} />
+      ) : (
+        <OrbitPlanet celebrate={!onCreateFirst} />
+      )}
+      <div key={"identity-" + name} className="session-identity">
         <p>
           {name
             ? `Up next · ${count.toLocaleString()} ${count === 1 ? "card" : "cards"}`
@@ -25,11 +30,15 @@ export function SessionCard({ name, tone, count, onStudy, onCreateFirst }: Sessi
         <h2>{name ?? (onCreateFirst ? "Your first card" : "All caught up")}</h2>
       </div>
       {name ? (
-        <Button className="px-4" onClick={onStudy} aria-label={"Start studying " + name}>
+        <Button
+          className="rounded-full px-4"
+          onClick={onStudy}
+          aria-label={"Start studying " + name}
+        >
           <Play className="size-3 fill-current" data-icon="inline-start" /> Start studying
         </Button>
       ) : onCreateFirst ? (
-        <Button onClick={onCreateFirst}>
+        <Button className="rounded-full px-4" onClick={onCreateFirst}>
           Create first note <ArrowRight data-icon="inline-end" />
         </Button>
       ) : (

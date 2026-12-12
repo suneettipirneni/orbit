@@ -17,3 +17,25 @@
     }
   }
 }
+
+@layer components {
+  .preference-icon {
+    @apply grid size-6 shrink-0 place-items-center rounded-[6px] bg-action text-white;
+    background-image: linear-gradient(#ffffff36, transparent);
+    box-shadow:
+      inset 0 1px 1px #ffffff45,
+      0 1px 2px #0002;
+  }
+  .preference-icon[data-color="violet"] {
+    background-color: #8050e9;
+  }
+  .preference-icon[data-color="mint"] {
+    background-color: #00885c;
+  }
+  .preference-icon[data-color="amber"] {
+    background-color: #c36308;
+  }
+  .preference-icon[data-color="slate"] {
+    background-color: #526078;
+  }
+}

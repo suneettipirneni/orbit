@@ -1,3 +1,5 @@
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../src/lib/item-color";
 import { PaneHeader } from "@orbit/ui/components/pane-header";
 import { KeyHint } from "@orbit/ui/components/key-hint";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
@@ -19,6 +21,7 @@ export function SessionSpecimen() {
       <div className="@container p-3 sm:p-6">
         <SessionCard
           name={deck?.name}
+          tone={deck && itemColor(deck.name)}
           count={deck?.count ?? 0}
           onStudy={() => setIndex(index + 1)}
         />
@@ -42,7 +45,10 @@ export function SessionSpecimen() {
                 key={name}
                 className="flex items-center justify-between gap-2 border-b border-divider px-4 py-2"
               >
-                {name}
+                <span className="flex items-center gap-3">
+                  <DeckCover tone={itemColor(name)} />
+                  {name}
+                </span>
                 <span className="text-caption text-muted-foreground">
                   {i < index ? "Reviewed" : count + " new"}
                 </span>

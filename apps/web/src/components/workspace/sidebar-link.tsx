@@ -16,6 +16,7 @@ export function SidebarLink({
     <SidebarMenuItem>
       <SidebarMenuButton
         size="default"
+        data-destination={screen}
         tooltip={screen}
         aria-label={screen}
         isActive={active}

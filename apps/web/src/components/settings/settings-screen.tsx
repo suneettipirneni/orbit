@@ -68,7 +68,12 @@ export function SettingsScreen({
                   Switch profile… <ArrowUpRight aria-hidden="true" />
                 </Button>
               </SettingsRow>
-              <SettingsRow icon={PanelsTopLeft} label="Sidebar" value="Show labels or just icons.">
+              <SettingsRow
+                icon={PanelsTopLeft}
+                tone="violet"
+                label="Sidebar"
+                value="Show labels or just icons."
+              >
                 <ViewSwitch
                   label="Sidebar layout"
                   size="lg"
@@ -114,6 +119,7 @@ export function SettingsScreen({
               </SettingsRow>
               <SettingsRow
                 icon={Archive}
+                tone="mint"
                 label="Backups"
                 value={
                   policy &&
@@ -135,6 +141,7 @@ export function SettingsScreen({
               </SettingsRow>
               <SettingsRow
                 icon={Clock3}
+                tone="amber"
                 label="Study preferences"
                 value="Choose when a new day starts and how early to show cards."
               >
@@ -142,6 +149,7 @@ export function SettingsScreen({
               </SettingsRow>
               <SettingsRow
                 icon={Code2}
+                tone="slate"
                 label="Custom scheduling"
                 value="Use the same scheduling script for all decks."
               >
@@ -149,6 +157,7 @@ export function SettingsScreen({
               </SettingsRow>
               <SettingsRow
                 icon={Globe}
+                tone="violet"
                 label="Card network access"
                 value="Choose which websites cards can connect to."
               >

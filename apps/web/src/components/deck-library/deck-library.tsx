@@ -108,6 +108,7 @@ export function DeckLibrary({
                 {data.desktop && !detailsOpen && (
                   <StudyFocus
                     deck={nextDeck || undefined}
+                    deckPath={nextDeck ? tree.paths.get(nextDeck.id) : undefined}
                     createFirst={
                       data.decks.every((item) => item.total === 0)
                         ? () => native("addNote")
@@ -116,7 +117,7 @@ export function DeckLibrary({
                     study={() => nextDeck && native("study", nextDeck.id)}
                   />
                 )}
-                <MetricStrip library={data} decks={top} />
+                <MetricStrip history={outlook.data?.history} library={data} decks={top} />
               </div>
               <div className="library-overview">
                 <StudyOutlook
@@ -167,6 +168,7 @@ export function DeckLibrary({
               pinned={data.pinnedDecks.includes(deck.id)}
               onPin={() => onPin(deck.id, !data.pinnedDecks.includes(deck.id))}
               deck={deck}
+              deckPath={tree.paths.get(deck.id)}
               query={deckQuery(data.decks, deck.id)}
               revision={data.fetchedAt}
               browseCard={browseCard}

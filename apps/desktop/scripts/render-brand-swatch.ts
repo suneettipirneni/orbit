@@ -60,7 +60,7 @@ try {
   await reviewer.getByRole("button", { name: "Good", exact: true }).click();
   await reviewer.getByText("Good selected").waitFor();
   await reviewer.getByRole("button", { name: "Show answer" }).click();
-  const metric = page.getByRole("button", { name: "Reviews, 48" });
+  const metric = page.getByRole("button", { name: "Reviews 48" });
   const total = metric.locator(".metric-total");
   assert.deepEqual(
     await total.evaluate((node) => {
@@ -98,7 +98,7 @@ try {
   assert.equal(await studyProse.evaluate((el) => getComputedStyle(el).fontSize), "16px");
   const trend = await metric.locator("svg").boundingBox();
   assert.ok(trend && trend.width >= 72);
-  await page.getByRole("button", { name: /^Review time,/ }).click();
+  await page.getByRole("button", { name: /^Review time \d/ }).click();
   assert.equal(await metric.getAttribute("aria-pressed"), "false");
   await metric.click();
   await page.getByLabel("Deck name", { exact: true }).focus();

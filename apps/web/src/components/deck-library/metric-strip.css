@@ -12,7 +12,13 @@
     @apply grid grid-cols-3 gap-3;
   }
   .metric-today article {
-    @apply flex flex-col-reverse items-start gap-0.5 text-caption text-muted-foreground;
+    @apply flex flex-col items-start gap-0.5 text-caption text-muted-foreground;
+  }
+  .metric-today article > span {
+    @apply flex items-center gap-1.5;
+  }
+  .metric-today svg {
+    @apply size-3.5;
   }
   .metric-today strong {
     @apply text-metric font-semibold text-ink wrap-anywhere;
@@ -26,24 +32,22 @@
   .metric-mix {
     @apply flex flex-wrap gap-x-4 gap-y-2 text-caption text-muted-foreground;
   }
-  .metric-mix span {
+  .phase-label {
     @apply flex items-center gap-1.5;
   }
-  .metric-mix span i {
+  .phase-label i {
     @apply size-1.5 rounded-full;
-  }
-  .phase-bar {
-    @apply flex h-1 w-full gap-0.5 overflow-hidden rounded-full;
-  }
-  .phase-bar i {
-    @apply min-w-px rounded-full;
   }
   @container library (max-width:700px) {
     .study-metrics {
       @apply gap-2;
     }
-    .study-metrics h2,
-    .phase-bar {
+    .study-metrics > header:has(.study-days) {
+      @apply mb-1;
+    }
+    .study-metrics > header:not(:has(.study-days)),
+    .metric-mix .phase-bar,
+    .metric-today svg {
       @apply sr-only;
     }
     .metric-today article {

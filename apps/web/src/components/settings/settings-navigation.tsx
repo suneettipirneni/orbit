@@ -1,4 +1,5 @@
 import { Archive, PanelsTopLeft } from "lucide-react";
+import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { Button } from "@orbit/ui/button";
 export type SettingsSection = "workspace" | "collection";
 
@@ -9,10 +10,12 @@ export function SettingsNavigation({
   section: SettingsSection;
   onChange: (section: SettingsSection) => void;
 }) {
+  const track = useSelectionTrack<HTMLElement>(section);
   return (
     <nav
+      ref={track}
       aria-label="Preferences"
-      className="flex flex-wrap gap-1 @min-[680px]:w-40 @min-[680px]:flex-col"
+      className="selection-track flex flex-wrap gap-1 @min-[680px]:w-40 @min-[680px]:flex-col"
     >
       {(
         [
@@ -24,7 +27,7 @@ export function SettingsNavigation({
           key={id}
           variant="ghost"
           size="sm"
-          className="justify-start text-muted-foreground aria-[current=page]:bg-selected aria-[current=page]:text-accent-foreground"
+          className="justify-start text-muted-foreground aria-[current=page]:bg-transparent aria-[current=page]:text-accent-foreground"
           aria-current={section === id ? "page" : undefined}
           onClick={() => onChange(id)}
         >

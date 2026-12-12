@@ -1,0 +1,57 @@
+@layer components {
+  .orbit-planet {
+    width: 100%;
+    display: block;
+    overflow: visible;
+    filter: drop-shadow(0 6px 12px #2386ff28);
+  }
+  .session-card > .orbit-planet {
+    grid-row: span 2;
+    width: clamp(86px, 13cqi, 152px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .planet-body,
+    .planet-eyes,
+    .planet-sparks {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .planet-body {
+      animation: orbit-hop 660ms var(--ease-settle);
+    }
+    .planet-sparks {
+      animation: orbit-spark 600ms 100ms var(--ease-settle) backwards;
+    }
+    .orbit-planet:not([data-celebrate]) .planet-eyes {
+      animation: orbit-blink 160ms 760ms ease-in-out;
+    }
+  }
+}
+@keyframes orbit-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.65) rotate(-14deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.05) rotate(5deg);
+  }
+  76% {
+    transform: translateY(1px) scale(0.98) rotate(-2deg);
+  }
+}
+@keyframes orbit-spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.42) rotate(-12deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.1) rotate(3deg);
+  }
+}
+@keyframes orbit-blink {
+  50% {
+    transform: scaleY(0.08);
+  }
+}

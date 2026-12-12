@@ -6,6 +6,8 @@ Orbit is a keyboard-first Mac study workspace. Start with the controls in `packa
 
 Dark is the default. Settings → Workspace → Appearance offers Light, Dark and System. The Mac preference belongs to the app and persists across profiles and launches. System follows macOS. In the browser, use the sidebar appearance switch. The browser stores its own choice for this origin.
 
+The fixed Mac sidebar uses the system sidebar material. It follows window focus, with a light tint in both themes and higher contrast labels over the blur. Keep the reading canvas and separate study windows opaque. Use solid chrome for the compact drawer, browser, Reduce Transparency and Increase Contrast.
+
 | Role                        | Dark    | Light   |
 | --------------------------- | ------- | ------- |
 | Sidebar and secondary panes | #111215 | #F6F7F9 |
@@ -14,10 +16,10 @@ Dark is the default. Settings → Workspace → Appearance offers Light, Dark an
 | Main text                   | #EFF0F3 | #171D27 |
 | Supporting text             | #A4A6B0 | #596476 |
 | Primary button              | #096BDC | #0966D8 |
-| Focus and links             | #62AAFF | #0966D8 |
-| Selection                   | #192A42 | #E5F0FF |
+| Focus and links             | #58AFFF | #0966D8 |
+| Selection                   | #152F50 | #DFEDFF |
 
-Use `foundations.css` for palette values, `theme.css` for roles, geometry and elevation, and `study-ratings.css` for the four ratings. A filled action uses white text on blue. Focus and inline links use a separate blue for contrast. A selected row has a continuous tint. Keep separators quiet and reserve deep shadows for floating controls. Use 4 px spacing increments and 8 px control corners.
+Use `foundations.css` for palette values, `theme.css` for roles, geometry and elevation, and `study-ratings.css` for the four ratings. A filled action uses white text on blue. Focus and inline links use a separate blue for contrast. A selected row has a continuous tint. Use solid blue with white ink for the active sidebar destination. Color the inactive symbols by task, keeping labels neutral. Keep separators quiet and reserve deep shadows for floating controls. Use 4 px spacing increments and 8 px control corners.
 
 ## Type and content
 
@@ -51,6 +53,14 @@ Use the native Mac system family, with bundled Inter and system sans fallbacks. 
 - Collection maintenance can collapse independently. Keep Sync and Settings in the desktop footer. A pinned deck with available cards offers a direct study action on hover and keyboard focus.
 - Pair scheduling marks with text. Pair ratings with labels, icons, intervals and keyboard hints. Retention bars use eligible reviews within each cohort. An empty cohort has no percentage.
 - Apply the study palette only to unmodified stock templates. The isolated frame in `packages/anki-renderer/frame/study-face.css` follows the host color scheme. Keep authored templates, user fonts, math and code formatting intact.
+
+## Motion and deck identity
+
+- Show the last seven local study days in order. Fill a day for at least one answer and outline the current day. Hover, drag or use the arrow keys to inspect a day’s review count and time. Use the planet on first use and when caught up. Celebrate a finished session with recorded answers once, keeping an early exit resumable.
+- Use the canonical deck path for artwork. A child inherits its root deck’s color and silhouette across the queue, pins, search, inspector and reviewer. Small covers omit the fine sky details.
+- Use `PhaseBar` beside exact counts. Today and the inspector show the mix of available cards. Queue rows use the whole deck as the denominator, leaving unavailable cards neutral.
+- Give press feedback 90 ms, content changes 160 ms and spatial movement 260 ms. Keep hit targets, keyboard focus and text in place when a selection moves. Use `ViewSwitch` for exclusive options and segmented tabs for panels.
+- Capture row positions only before a user reorders a list. Cap displacement at 8 px and keep clipped rows still. A second action interrupts the first. Skip motion when the system requests reduced motion.
 
 ## Verification
 

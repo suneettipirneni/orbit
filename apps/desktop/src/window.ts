@@ -9,6 +9,7 @@ export function createWindow(
   surface: "workspace" | "viewer" | "study" = "viewer",
   clozeSuggestions = false,
 ) {
+  const sidebarMaterial = process.platform === "darwin" && surface === "workspace";
   const window = new BrowserWindow({
     title,
     width,
@@ -20,7 +21,13 @@ export function createWindow(
         titleBarOverlay: true,
         trafficLightPosition: { x: 14, y: 17 },
       } as const)),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#17181b" : "#ffffff",
+    ...(sidebarMaterial
+      ? ({
+          vibrancy: "sidebar",
+          visualEffectState: "followWindow",
+          backgroundColor: "#00000000",
+        } as const)
+      : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#17181b" : "#ffffff" }),
     webPreferences: {
       contextIsolation: true,
       sandbox: true,

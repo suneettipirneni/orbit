@@ -1,3 +1,4 @@
+import { deckPaths } from "../../lib/deck-paths";
 import { useState } from "react";
 import type { DeckRow } from "@orbit/contracts";
 
@@ -17,11 +18,9 @@ export function useDeckTree(decks: DeckRow[]) {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const parents = new Set(decks.map((d) => d.parentId).filter((id) => id !== null));
-  const paths = new Map<number, string>();
+  const paths = deckPaths(decks);
   const hidden = new Set<number>();
   for (const d of decks) {
-    const path = d.parentId === null ? d.name : (paths.get(d.parentId) ?? "") + "::" + d.name;
-    paths.set(d.id, path);
     if (d.parentId !== null && (hidden.has(d.parentId) || collapsed.has(d.parentId)))
       hidden.add(d.id);
   }
@@ -55,6 +54,7 @@ export function useDeckTree(decks: DeckRow[]) {
     collapsed,
     parents,
     rows,
+    paths,
     path: (id: number) => paths.get(id)?.replaceAll("::", " / "),
     reveal,
     toggle,

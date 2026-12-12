@@ -1,3 +1,4 @@
+import { OrbitPlanet } from "@orbit/ui/components/orbit-planet";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Play, Undo2 } from "lucide-react";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
@@ -38,7 +39,11 @@ export function ReviewSummaryScreen() {
       <div className="completion-body">
         <article className="w-full max-w-[510px]">
           <div className="completion-heading">
-            <SessionRatingRing ratings={summary.ratings} endedEarly={summary.endedEarly} />
+            {!summary.endedEarly && total > 0 ? (
+              <OrbitPlanet celebrate />
+            ) : (
+              <SessionRatingRing ratings={summary.ratings} endedEarly={summary.endedEarly} />
+            )}
             <h1>{summary.endedEarly ? "Session ended" : "Session complete"}</h1>
             {!total && <p className="text-muted-foreground">No cards graded</p>}
           </div>

@@ -3,7 +3,7 @@
     @apply h-dvh min-h-0 overflow-hidden bg-chrome;
   }
   .canvas {
-    @apply min-h-0 min-w-0 overflow-auto md:border-l md:border-line;
+    @apply min-h-0 min-w-0 overflow-auto;
   }
   .actions {
     @apply inline-flex items-center gap-2;
@@ -72,5 +72,32 @@
   :where(.workspace, dialog, [data-slot="command-list"]) * {
     scrollbar-width: thin;
     scrollbar-color: var(--orbit-neutral-175) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-layout > section,
+  .canvas > :first-child {
+    animation: orbit-fade var(--motion-swap) var(--ease-settle);
+  }
+  .outlook-series figure,
+  .outlook-load,
+  #collection-links:not(.hidden) {
+    animation: orbit-swap var(--motion-swap) var(--ease-settle);
+  }
+  .collection-navigation [aria-expanded] > svg,
+  .deck-expander svg {
+    transition: rotate var(--motion-swap) var(--ease-settle);
+  }
+  .selection-track [aria-current="page"] > svg {
+    animation: workspace-select var(--motion-travel) var(--ease-spring);
+  }
+}
+@keyframes workspace-select {
+  0% {
+    scale: 0.88;
+  }
+  55% {
+    scale: 1.1;
   }
 }

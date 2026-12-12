@@ -27,6 +27,7 @@ export function AppearanceControl() {
     <SettingsRow
       label="Appearance"
       icon={SunMoon}
+      tone="slate"
       value={
         error ? (
           <span role="alert" className="text-destructive">
