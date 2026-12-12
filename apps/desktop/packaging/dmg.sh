@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-image=apps/desktop/dist/Orbit-macOS-x64.dmg
+image=apps/desktop/dist/Orbit-macOS-arm64.dmg
 mountpoint=$(mktemp -d)
 cleanup() {
   if [[ -d "$mountpoint/Orbit.app" ]]; then hdiutil detach "$mountpoint"; fi
@@ -18,7 +18,7 @@ contents="$mountpoint/Orbit.app/Contents"
 codesign --verify --deep --strict "$mountpoint/Orbit.app"
 for binary in "$contents/MacOS/Orbit" \
   "$contents/Resources/app/packages/anki-core/dist/orbit-anki.node" \
-  "$contents/Resources/app/packages/anki-renderer/dist/orbit-unicase-x64.dylib"; do
-  test "$(lipo -archs "$binary")" = x86_64
+  "$contents/Resources/app/packages/anki-renderer/dist/orbit-unicase-arm64.dylib"; do
+  test "$(lipo -archs "$binary")" = arm64
 done
-(cd apps/desktop/dist && shasum -a 256 Orbit-macOS-x64.dmg > SHA256SUMS)
+(cd apps/desktop/dist && shasum -a 256 Orbit-macOS-arm64.dmg > SHA256SUMS)
