@@ -3,10 +3,11 @@ const filename = "Orbit-macOS-arm64.dmg";
 
 export async function latestInstaller(request = fetch) {
   // A source-only release should not hide the last usable installer.
+  const signal = AbortSignal.timeout(4500);
   for (let page = 1; page <= 3; page++) {
     const response = await request(
       `https://api.github.com/repos/${repository}/releases?per_page=30&page=${page}`,
-      { headers: { "User-Agent": "orbit-download-site" }, signal: AbortSignal.timeout(4500) },
+      { headers: { "User-Agent": "orbit-download-site" }, signal },
     );
     if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
     const releases = await response.json();

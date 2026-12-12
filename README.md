@@ -4,7 +4,7 @@ Orbit is a local-first Electron app for Anki collections. The workspace, editor 
 
 ## Open Orbit on macOS
 
-[Download Orbit for Apple silicon](https://github.com/suneettipirneni/orbit/releases/latest). Open the DMG and drag Orbit into Applications. The app is ad-hoc signed and has not been notarized by Apple. macOS may block it.
+[Download Orbit for Apple silicon](https://orbit-flashcards.vercel.app). Open the DMG and drag Orbit into Applications. The app is ad-hoc signed and has not been notarized by Apple. macOS may block it.
 
 See the [download site and release workflow](apps/site/README.md) for publishing instructions.
 

@@ -13,7 +13,8 @@ const types = {
   ".woff2": "font/woff2",
 };
 createServer(async (request, response) => {
-  const path = new URL(request.url, "http://localhost").pathname;
+  const path = URL.parse(request.url, "http://localhost")?.pathname;
+  if (!path) return response.writeHead(400).end();
   if (path === "/api/release") return release(request, response);
   try {
     const file = path === "/" ? "/index.html" : path;
