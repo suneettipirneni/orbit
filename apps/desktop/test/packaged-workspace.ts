@@ -93,6 +93,16 @@ try {
       review.getByRole("button", { name: /^Easy/ }).click(),
     ]);
     await summary.getByRole("heading", { name: "Session complete" }).waitFor();
+    await summary.locator(".orbit-planet[data-celebrate]").waitFor();
+    await summary.emulateMedia({ reducedMotion: "reduce", colorScheme: null });
+    assert.equal(
+      await summary
+        .locator(".planet-body")
+        .evaluate((node) => getComputedStyle(node).animationName),
+      "none",
+    );
+    await page.locator('.study-days [data-active] [aria-current="date"]').waitFor();
+    assert.equal(await page.locator(".study-days time").count(), 7);
   } finally {
     await runtime.close();
   }

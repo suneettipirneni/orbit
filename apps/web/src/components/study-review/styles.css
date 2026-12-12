@@ -60,6 +60,11 @@
   }
   .study-grade button[data-slot="button"] {
     @apply h-auto min-h-14 justify-start gap-2.5 rounded-xl bg-raised px-3 py-2 text-left font-semibold shadow-control;
+    background-image: linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--grade-fill) 9%, transparent),
+      transparent 85%
+    );
     @apply motion-safe:transition-colors;
   }
   .study-grade button[data-slot="button"]:is(:hover, :focus-visible):enabled {
@@ -128,13 +133,35 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     .study-grade {
-      animation: study-grade-in 160ms ease-out;
+      animation: study-grade-in var(--motion-travel) var(--ease-spring) backwards;
+    }
+    .study-grade:nth-child(2) {
+      animation-delay: 16ms;
+    }
+    .study-grade:nth-child(3) {
+      animation-delay: 32ms;
+    }
+    .study-grade:nth-child(4) {
+      animation-delay: 48ms;
     }
   }
   @keyframes study-grade-in {
     from {
       opacity: 0.45;
-      transform: translateY(3px);
+      transform: translateY(8px) scale(0.97);
     }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-grade .rating-mark {
+    transition: scale var(--motion-swap) var(--ease-spring);
+  }
+  .study-grade button:enabled:is(:hover, :focus-visible) .rating-mark {
+    scale: 1.12;
+  }
+}
+@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .study-stage[data-grouped] .study-content {
+    transition: flex-basis var(--motion-travel) var(--ease-settle);
   }
 }

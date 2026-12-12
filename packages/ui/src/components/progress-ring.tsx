@@ -25,7 +25,7 @@ export function ProgressRing({
             cx="44"
             cy="44"
             r="39"
-            className="stroke-primary motion-safe:transition-[stroke-dasharray]"
+            className="progress-arc stroke-primary"
             pathLength="100"
             strokeDasharray={progress + " 100"}
             strokeLinecap={progress < 3 || progress > 97 ? "butt" : "round"}

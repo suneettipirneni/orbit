@@ -31,6 +31,7 @@ export function SidebarActions({
     <SidebarMenuItem key={action}>
       <SidebarMenuButton
         size="default"
+        data-destination={label}
         tooltip={label}
         aria-label={label}
         isActive={action === current}

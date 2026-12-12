@@ -39,6 +39,7 @@
 @import "./components/workspace/review-colors.css";
 @import "./components/deck-library/outlook.css";
 @import "./components/deck-library/metric-strip.css";
+@import "./components/deck-library/study-days.css";
 
 @import "./components/workspace/workspace-path.css";
 @import "./components/workspace/window-frame.css";

@@ -4,7 +4,8 @@
     container: outlook / inline-size;
   }
   .outlook-series {
-    @apply grid min-w-0 items-center gap-x-9 gap-y-3;
+    @apply grid min-w-0 content-start items-start gap-x-9 gap-y-3;
+    grid-template-rows: auto 1fr;
     grid-template-columns: auto minmax(0, 1fr);
   }
   .outlook-series header {
@@ -13,17 +14,8 @@
   .outlook-series h2 {
     @apply mb-1 text-object;
   }
-  .outlook-series figure {
+  .outlook-series :is(figure, .outlook-load) {
     @apply col-start-2 row-span-2 row-start-1 min-w-0;
-  }
-  .outlook-series:only-child {
-    @apply items-start;
-  }
-  .outlook-series:not(:only-child) {
-    @apply grid-cols-1;
-  }
-  .outlook-series:not(:only-child) header {
-    @apply flex-row flex-wrap items-center justify-between;
   }
   .outlook-series .weekly-total {
     @apply col-start-1 text-caption;
@@ -35,19 +27,22 @@
     .outlook-series header {
       @apply flex-row flex-wrap items-center justify-between gap-2;
     }
-    .outlook-series figure {
+    .outlook-series :is(figure, .outlook-load) {
       @apply col-start-auto row-auto;
     }
     .outlook-series .weekly-total {
       @apply order-last;
     }
   }
+  @container outlook (max-width: 380px) {
+    .outlook-series header {
+      @apply flex-col items-start;
+    }
+  }
   .study-outlook p {
     @apply text-caption text-muted-foreground;
   }
-  .outlook-load ul {
-    @apply mt-1;
-  }
+
   .outlook-load li + li {
     @apply border-t border-line/60;
   }
@@ -63,13 +58,13 @@
   .empty-week span {
     @apply font-medium text-body tabular-nums text-ink;
   }
-  :is(.deck-counts, .metric-mix) [data-phase="new"] {
+  :is(.deck-counts dt, .phase-label) > [data-phase="new"] {
     background: var(--phase-new);
   }
-  :is(.deck-counts, .metric-mix) [data-phase="learning"] {
+  :is(.deck-counts dt, .phase-label) > [data-phase="learning"] {
     background: var(--phase-learning);
   }
-  :is(.deck-counts, .metric-mix) [data-phase="review"] {
+  :is(.deck-counts dt, .phase-label) > [data-phase="review"] {
     background: var(--phase-review);
   }
   .deck-session .deck-counts {
@@ -86,5 +81,8 @@
   }
   .deck-session .deck-counts dd {
     @apply mt-0.5 text-section;
+  }
+  .deck-session .phase-bar {
+    @apply mt-3;
   }
 }

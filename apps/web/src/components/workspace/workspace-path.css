@@ -19,3 +19,9 @@
     @apply static;
   }
 }
+
+@media (max-width: 480px) {
+  .workspace-context:has(.library-date) {
+    display: none;
+  }
+}

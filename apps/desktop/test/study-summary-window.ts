@@ -69,6 +69,7 @@ export async function verifyEarlySummary(runtime: ElectronApplication, workspace
     const summary = await opening;
     await summary.getByRole("heading", { name: "Session ended" }).waitFor();
     await summary.getByText("No cards graded", { exact: true }).waitFor();
+    assert.equal(await summary.locator(".orbit-planet[data-celebrate]").count(), 0);
     await current.getByText("No current review card.").waitFor();
     assert.equal(await summary.getByRole("button", { name: "Undo last rating" }).count(), 0);
     const closed = summary.waitForEvent("close");

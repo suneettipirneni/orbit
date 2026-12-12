@@ -38,9 +38,9 @@ try {
       await chooseOption(scope, { label: "Astronomy" });
       const count = expected.history.reduce((a, d) => a + d.answers.reduce((x, y) => x + y), 0);
       await page
-        .getByRole("button", { name: "Reviews, " + count.toLocaleString("en-US"), exact: true })
+        .getByRole("button", { name: "Reviews " + count.toLocaleString("en-US"), exact: true })
         .waitFor();
-      const metric = page.getByRole("button", { name: /^Reviews,/ });
+      const metric = page.getByRole("button", { name: /^Reviews \d/ });
       const label = (await metric.getByText("Reviews", { exact: true }).boundingBox())!;
       const value = (await metric.locator(".metric-total").boundingBox())!;
       const trend = (await metric.locator("svg").boundingBox())!;
@@ -69,7 +69,7 @@ try {
       await breakdown.locator('[data-slot="tabs-indicator"]').waitFor();
       await page.getByRole("table", { name: "Review responses" }).getByText("Avg. time").waitFor();
       await page.getByRole("tab", { name: "Daily reviews", exact: true }).click();
-      await page.getByRole("button", { name: /^Review time,/ }).click();
+      await page.getByRole("button", { name: /^Review time \d/ }).click();
       const day = page.locator("button[data-day]:enabled").first();
       await day.click();
       assert.equal(await day.getAttribute("data-selected-single"), "true");

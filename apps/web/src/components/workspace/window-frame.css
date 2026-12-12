@@ -1,3 +1,19 @@
+/* Only the fixed Mac sidebar exposes the native material behind the web view. */
+@media (width >= 48rem) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  html[data-native-sidebar]:has(.workspace) {
+    &,
+    body,
+    .workspace {
+      background-color: transparent;
+    }
+    [data-slot="sidebar-inner"] {
+      background: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
+      --navigation-ink: var(--color-ink);
+      --color-muted-foreground: var(--orbit-neutral-700);
+    }
+  }
+}
+
 @layer components {
   html[data-window-controls] {
     --window-controls-width: env(titlebar-area-x, 78px);

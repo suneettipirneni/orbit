@@ -1,3 +1,5 @@
+import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
+import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { KeyHint } from "@orbit/ui/components/key-hint";
 import { PaneHeader } from "@orbit/ui/components/pane-header";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyEvent } from "react";
@@ -16,7 +18,7 @@ import { Table, TableHead, TableCell, TableRow, TableBody } from "@orbit/ui/comp
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { itemColor } from "../../lib/item-color";
 import type { useDeckTree } from "./use-deck-tree";
-import { ChevronDown, ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
+import { ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
 
 export function DeckTable({
   tree,
@@ -42,6 +44,7 @@ export function DeckTable({
     path,
     toggle,
   } = tree;
+  const motion = useRowMotion();
   const [order, setOrder] = useState<QueueOrder>();
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -102,6 +105,7 @@ export function DeckTable({
     document.getElementById("deck-" + sorted[next].id)?.focus();
   }
   function sort(column: QueueColumn) {
+    motion.beforeReorder();
     setOrder((previous) => {
       if (previous?.column !== column) return { column, direction: "descending" };
       return previous.direction === "descending" ? { column, direction: "ascending" } : undefined;
@@ -120,7 +124,10 @@ export function DeckTable({
             variant="outline"
             size="lg"
             pressed={availableOnly}
-            onPressedChange={setAvailableOnly}
+            onPressedChange={(checked) => {
+              motion.beforeReorder();
+              setAvailableOnly(checked);
+            }}
             className="shrink-0"
           >
             <ListFilter className="size-3.5" aria-hidden="true" /> Available only
@@ -157,7 +164,7 @@ export function DeckTable({
       <div className="table-scroll">
         <Table>
           <QueueHead order={order} sort={sort} actions={!!study} />
-          <TableBody>
+          <TableBody ref={motion.body}>
             {sorted.map((deck) => (
               <TableRow
                 key={deck.id}
@@ -184,10 +191,13 @@ export function DeckTable({
                         aria-label={(collapsed.has(deck.id) ? "Expand " : "Collapse ") + deck.name}
                         onClick={(e) => {
                           e.stopPropagation();
+                          motion.beforeReorder();
                           toggle(deck.id);
                         }}
                       >
-                        {collapsed.has(deck.id) ? <ChevronRight /> : <ChevronDown />}
+                        <ChevronRight
+                          className={collapsed.has(deck.id) ? undefined : "rotate-90"}
+                        />
                       </Button>
                     ) : (
                       <span className="tree-spacer" aria-hidden="true" />
@@ -198,12 +208,13 @@ export function DeckTable({
                       className="h-auto min-h-8 min-w-0 max-w-full justify-start gap-3.5 px-1 text-ink hover:bg-transparent"
                       title={path(deck.id)}
                       aria-label={deck.name}
+                      aria-description={deck.parentId ? path(deck.parentId) : undefined}
                       id={"deck-" + deck.id}
                       aria-haspopup={inline ? undefined : "dialog"}
                       type="button"
                       aria-pressed={selected === deck.id}
                     >
-                      <DeckCover tone={itemColor(deck.name)} />
+                      <DeckCover tone={itemColor(tree.paths.get(deck.id) ?? deck.name)} />
                       <span className="flex min-w-0 flex-col items-start">
                         <span className="max-w-full truncate">
                           {flat && deck.parentId ? path(deck.id) : deck.name}
@@ -213,7 +224,7 @@ export function DeckTable({
                             className={
                               deck.filtered
                                 ? "text-caption font-normal text-muted-foreground"
-                                : "deck-parent-caption max-w-full truncate text-caption font-normal text-muted-foreground"
+                                : "max-w-full truncate text-caption font-normal text-muted-foreground"
                             }
                           >
                             {deck.filtered
@@ -227,26 +238,26 @@ export function DeckTable({
                     </Button>
                   </div>
                 </TableHead>
-                <TableCell
-                  className="deck-path px-2 py-0 text-muted-foreground"
-                  title={path(deck.id)}
-                >
-                  {deck.parentId ? path(deck.parentId) : "—"}
-                </TableCell>
                 {(["new", "learning", "review"] as const).map((key) => (
                   <TableCell key={key} className="px-1 py-0">
                     <span className={"count " + (deck[key] ? key : "queue-zero")}>{deck[key]}</span>
                   </TableCell>
                 ))}
                 <TableCell className="deck-available px-1 py-0">
-                  <span
-                    className={
-                      "count " +
-                      (deck.new + deck.learning + deck.review ? "queue-ready" : "queue-zero")
-                    }
+                  <div
+                    className="available-measure"
+                    title={`${deck.new + deck.learning + deck.review} of ${deck.total} cards available`}
                   >
-                    {deck.new + deck.learning + deck.review}
-                  </span>
+                    <PhaseBar counts={deck} total={deck.total} />
+                    <span
+                      className={
+                        "count " +
+                        (deck.new + deck.learning + deck.review ? "queue-ready" : "queue-zero")
+                      }
+                    >
+                      {deck.new + deck.learning + deck.review}
+                    </span>
+                  </div>
                 </TableCell>
                 <TableCell className="px-1 py-0">
                   <span className="count deck-total">{deck.total}</span>

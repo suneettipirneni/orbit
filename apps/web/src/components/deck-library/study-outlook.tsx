@@ -26,6 +26,7 @@ export function StudyOutlook({
     .filter(({ due }) => due > 0)
     .sort((a, b) => b.due - a.due)
     .slice(0, 4);
+  const reviews = data ? sum(data.history.flatMap((day) => day.answers)) : 0;
   const last = data?.history.at(-1)?.date;
   const days =
     period === "history"
@@ -56,10 +57,19 @@ export function StudyOutlook({
                   ? "Upcoming reviews"
                   : "Review activity"}
             </h2>
-            {period !== "availability" && (
+            {period === "availability" ? (
+              <p>
+                {sum(decks.map((d) => d.new + d.learning + d.review)).toLocaleString()} available
+                today
+              </p>
+            ) : (
               <p>
                 {days ? sum(days.map((d) => d.count)).toLocaleString() : "—"}{" "}
-                {period === "forecast" ? "due in the next 7 days" : "answers in the last 7 days"}
+                {period === "forecast"
+                  ? "due in the next 7 days"
+                  : reviews === 1
+                    ? "answer in the last 7 days"
+                    : "answers in the last 7 days"}
               </p>
             )}
           </div>
@@ -75,10 +85,10 @@ export function StudyOutlook({
             onChange={setPeriod}
           />
         </header>
-        {data?.history.length && period !== "availability" ? (
+        {data?.history.length ? (
           <p className="weekly-total">
-            Last 7 days · {sum(data.history.flatMap((day) => day.answers)).toLocaleString()} reviews
-            · {duration(sum(data.history.flatMap((day) => day.milliseconds)))}{" "}
+            Last 7 days · {reviews.toLocaleString()} {reviews === 1 ? "review" : "reviews"} ·{" "}
+            {duration(sum(data.history.flatMap((day) => day.milliseconds)))}
           </p>
         ) : null}
         {period !== "availability" &&
@@ -91,36 +101,36 @@ export function StudyOutlook({
           ) : (
             <p role="status">Loading study activity…</p>
           ))}
-      </div>
-      {period === "availability" && (
-        <div className="outlook-load border-0 pt-0">
-          {leaders.length ? (
-            <ul>
-              {leaders.map(({ deck, due }) => (
-                <li
-                  key={deck.id}
-                  className="grid grid-cols-[minmax(0,1fr)_25%_auto] items-center gap-2"
-                  data-tone={itemColor(deck.name)}
-                >
-                  <Button
-                    variant="ghost"
-                    className="min-w-0 justify-self-start"
-                    onClick={() => select(deck.id)}
+        {period === "availability" && (
+          <div className="outlook-load">
+            {leaders.length ? (
+              <ul>
+                {leaders.map(({ deck, due }) => (
+                  <li
+                    key={deck.id}
+                    className="grid grid-cols-[minmax(0,1fr)_25%_auto] items-center gap-2"
+                    data-tone={itemColor(deck.name)}
                   >
-                    <DeckMark name={deck.name} />
-                    <span className="truncate">{deck.name}</span>
-                    <span className="sr-only">available, inspect deck</span>
-                  </Button>
-                  <Progress aria-hidden="true" value={(100 * due) / leaders[0].due} />
-                  <strong>{due}</strong>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No cards available today.</p>
-          )}
-        </div>
-      )}
+                    <Button
+                      variant="ghost"
+                      className="min-w-0 justify-self-start"
+                      onClick={() => select(deck.id)}
+                    >
+                      <DeckMark name={deck.name} />
+                      <span className="truncate">{deck.name}</span>
+                      <span className="sr-only">available, inspect deck</span>
+                    </Button>
+                    <Progress aria-hidden="true" value={(100 * due) / leaders[0].due} />
+                    <strong>{due}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No cards available today.</p>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

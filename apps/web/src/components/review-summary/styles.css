@@ -17,11 +17,21 @@
   .completion-heading {
     @apply flex flex-col items-center gap-2;
   }
+  .completion-heading .orbit-planet {
+    width: clamp(120px, 25vh, 174px);
+  }
+  .completion-body:has(.orbit-planet) {
+    background: radial-gradient(
+      ellipse 320px 190px at 50% 12%,
+      color-mix(in srgb, var(--brand-accent) 12%, transparent),
+      transparent
+    );
+  }
   .completion-heading h1 {
     @apply text-display;
   }
   .session-totals {
-    @apply my-6 grid grid-cols-3 divide-x divide-line text-center;
+    @apply my-5 grid grid-cols-3 divide-x divide-line text-center;
   }
   .session-totals div {
     @apply flex flex-col-reverse gap-1;
@@ -58,6 +68,12 @@
   .rating-distribution > div {
     @apply relative grid min-h-10 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 border-t border-line/70 text-control;
   }
+  .rating-distribution [data-slot="progress-track"] {
+    @apply h-1.5;
+  }
+  .rating-distribution [data-slot="progress-indicator"] {
+    @apply rounded-full;
+  }
   .rating-distribution dt {
     @apply flex items-center gap-2 text-subtle;
   }
@@ -68,6 +84,10 @@
     @apply grid grid-cols-[minmax(0,1fr)_3ch_1.5rem] items-center gap-2 text-right font-medium tabular-nums;
   }
   @media (prefers-reduced-motion: no-preference) {
+    .rating-distribution [data-slot="progress-indicator"] {
+      transform-origin: left;
+      animation: orbit-measure 420ms 100ms var(--ease-settle) backwards;
+    }
     .completion-heading,
     .summary-ratings {
       animation: summary-appear 200ms ease-out;

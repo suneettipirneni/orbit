@@ -55,7 +55,7 @@ function TabsList({
       {variant === "segmented" && (
         <TabsPrimitive.Indicator
           data-slot="tabs-indicator"
-          className="pointer-events-none absolute top-0 left-0 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-[5px] bg-segment shadow-segment motion-safe:transition-[translate,width,height] motion-safe:duration-200 motion-safe:ease-out"
+          className="pointer-events-none absolute top-0 left-0 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-[5px] bg-segment shadow-segment"
         />
       )}
       {children}

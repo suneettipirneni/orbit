@@ -35,6 +35,9 @@
   .stat-breakdown dd {
     @apply font-medium text-foreground tabular-nums;
   }
+  .statistics .stat-metrics.selection-track::before {
+    @apply rounded-xl border border-primary/20 bg-selected/70 shadow-none;
+  }
   .statistics .stat-metrics button {
     @apply rounded-xl;
   }
@@ -195,5 +198,19 @@
   .review-calendar button[data-selected-single="true"] {
     outline: 2px solid var(--brand-ink);
     outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stat-metrics [aria-pressed="true"] .activity-sparkline {
+    animation: trace-activity 460ms var(--ease-settle);
+  }
+}
+@keyframes trace-activity {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }

@@ -18,9 +18,6 @@ export function QueueHead({
         <TableHead scope="col" className="h-8 text-muted-foreground">
           Deck
         </TableHead>
-        <TableHead scope="col" className="deck-path h-8 text-muted-foreground">
-          Parent deck
-        </TableHead>
         {(["new", "learning", "review", "available", "total"] as const).map((key) => {
           const direction = order?.column === key ? order.direction : undefined;
           const Icon =

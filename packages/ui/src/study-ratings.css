@@ -29,6 +29,6 @@
   .rating-mark {
     @apply inline-grid size-6 shrink-0 place-items-center rounded-full;
     color: var(--grade-ink);
-    background: color-mix(in srgb, var(--grade-fill) 14%, transparent);
+    background: color-mix(in srgb, var(--grade-fill) 21%, transparent);
   }
 }

@@ -18,7 +18,7 @@ try {
     const page = await app.firstWindow();
     await (await app.browserWindow(page)).evaluate((win) => win.setContentSize(1360, 1000));
     await page.getByRole("button", { name: "Statistics", exact: true }).click();
-    await page.getByRole("button", { name: /^Reviews,/ }).waitFor();
+    await page.getByRole("button", { name: /^Reviews \d/ }).waitFor();
     await page.getByRole("table", { name: "Daily reviews" }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({

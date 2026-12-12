@@ -1,3 +1,4 @@
+import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { ToggleGroup, ToggleGroupItem } from "@orbit/ui/components/ui/toggle-group";
 import type { StudyStatistics } from "@orbit/contracts";
 import { ActivitySparkline, type ActivityMeasure } from "./activity-sparkline";
@@ -17,12 +18,14 @@ export function HistoryMetrics({
   measure: ActivityMeasure;
   change: (measure: ActivityMeasure) => void;
 }) {
+  const track = useSelectionTrack<HTMLDivElement>(measure);
   const activeDays = data.history.filter((day) => sum(day.answers) > 0).length;
   return (
     <>
       <ToggleGroup
+        ref={track}
         aria-label="Review history metric"
-        className="stat-metrics grid w-full grid-cols-2 items-stretch gap-2 rounded-none"
+        className="selection-track stat-metrics grid w-full grid-cols-2 items-stretch gap-2 rounded-none"
         value={[measure]}
         onValueChange={([next]) => {
           if (next === "answers" || next === "milliseconds") change(next);
@@ -34,8 +37,7 @@ export function HistoryMetrics({
             <ToggleGroupItem
               key={value}
               value={value}
-              aria-label={label + ", " + total}
-              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-transparent px-4 py-3 text-left aria-pressed:border-primary/20 aria-pressed:bg-selected/70 focus-visible:ring-inset"
+              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-transparent px-4 py-3 text-left aria-pressed:bg-transparent focus-visible:ring-inset"
             >
               <span className="grid min-w-0 gap-1">
                 <span className="text-control font-medium text-muted-foreground">{label}</span>

@@ -67,7 +67,7 @@ export function StudyGrades({ answer, disabled, intervals, replay, reveal, rate 
       ) : (
         <Button
           size="lg"
-          className="h-10 gap-3 rounded-xl px-5"
+          className="h-10 gap-3 rounded-full px-5"
           title="Show answer (Space)"
           disabled={disabled}
           onClick={reveal}

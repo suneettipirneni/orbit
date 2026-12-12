@@ -1,6 +1,7 @@
 import { DeckOptions } from "./presets/deck-options";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { DeleteDeckPanel } from "./deletion/delete-deck-panel";
+import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { itemColor } from "../../lib/item-color";
 import { ScheduledCards } from "./scheduled-cards";
@@ -12,7 +13,6 @@ import {
   ArrowDownToLine,
   PanelsTopLeft,
   ChevronRight,
-  Layers2,
   Pin,
   Play,
   Plus,
@@ -35,6 +35,7 @@ interface Props {
   pinned: boolean;
   onPin: () => void;
   deck: DeckRow;
+  deckPath?: string;
   onBrowse: () => void;
   onStatistics: () => void;
   childrenDecks: DeckRow[];
@@ -49,6 +50,7 @@ interface Props {
 
 export function DeckDetails({
   deck,
+  deckPath,
   pinned,
   onPin,
   onBrowse,
@@ -126,6 +128,7 @@ export function DeckDetails({
           <h3>Available today</h3>
           <strong>{available}</strong>
         </header>
+        {available > 0 && <PhaseBar counts={deck} />}
         <dl className="deck-counts">
           {(["new", "learning", "review"] as const).map((key) => (
             <div key={key} className={key}>
@@ -181,7 +184,7 @@ export function DeckDetails({
               key={child.id}
               onClick={() => onSelect(child.id)}
             >
-              <Layers2 />
+              <DeckCover mini tone={itemColor(deckPath ?? deck.name)} />
               {child.name}
               <span className="subdeck-count" aria-label={child.total + " cards"}>
                 {child.total}
@@ -204,7 +207,7 @@ export function DeckDetails({
       />
       <DetailDrawer
         inline={inline}
-        identity={<DeckCover tone={itemColor(deck.name)} className="w-8" />}
+        identity={<DeckCover tone={itemColor(deckPath ?? deck.name)} className="w-8" />}
         title={deck.name}
         description={description}
         open={open && (inline || panel !== "options")}

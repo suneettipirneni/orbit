@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame) {
+  if (process.platform === "darwin") {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.setAttribute("data-native-sidebar", "");
+    });
+  }
   contextBridge.exposeInMainWorld("orbitAppearance", {
     read: () => ipcRenderer.invoke("orbit:appearance"),
     save: (mode) => ipcRenderer.invoke("orbit:appearance", mode),

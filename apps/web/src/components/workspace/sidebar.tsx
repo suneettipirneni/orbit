@@ -1,4 +1,5 @@
 import { Button } from "@orbit/ui/button";
+import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { useState } from "react";
 import { AppearanceControl } from "../settings/appearance-control";
 import { FinderTrigger } from "./finder-trigger";
@@ -21,6 +22,7 @@ import { WorkspaceFinder } from "./workspace-finder";
 import { SidebarIdentity } from "./sidebar-identity";
 import { SidebarLink } from "./sidebar-link";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { deckPaths } from "../../lib/deck-paths";
 import { itemColor } from "../../lib/item-color";
 import { ChevronDown, Play } from "lucide-react";
 import { SidebarActions, collectionActions, accountActions } from "./sidebar-actions";
@@ -56,6 +58,10 @@ export function Sidebar({
   screen,
   navigate,
 }: SidebarProps) {
+  const paths = pins.length ? deckPaths(decks) : undefined;
+  const navigationTrack = useSelectionTrack<HTMLUListElement>(cardInfo ? undefined : screen);
+  const collectionTrack = useSelectionTrack<HTMLUListElement>(screen);
+  const accountTrack = useSelectionTrack<HTMLUListElement>(screen);
   const [collectionOpen, setCollectionOpen] = useState(true);
   const [finderOpen, setFinderOpen] = useState(false);
   useFinderShortcut(() => setFinderOpen(true));
@@ -93,7 +99,7 @@ export function Sidebar({
           <nav className="w-full min-w-0" aria-label="Workspace" id="workspace-nav">
             <SidebarGroup>
               <SidebarGroupLabel className="sr-only">Workspace</SidebarGroupLabel>
-              <SidebarMenu>
+              <SidebarMenu ref={navigationTrack} className="selection-track">
                 {(["Deck library", "Card browser", "Statistics", "Note types"] as const).map(
                   (label) => (
                     <SidebarLink
@@ -121,7 +127,7 @@ export function Sidebar({
                         aria-label={"Open pinned deck " + deck.name}
                         onClick={() => choose(deck.id)}
                       >
-                        <DeckCover mini tone={itemColor(deck.name)} />
+                        <DeckCover mini tone={itemColor(paths?.get(deck.id) ?? deck.name)} />
                         <span>{deck.name}</span>
                       </SidebarMenuButton>
                       {desktop && deck.new + deck.learning + deck.review > 0 && (
@@ -168,8 +174,13 @@ export function Sidebar({
                   </SidebarGroupLabel>
                 )}
                 <SidebarMenu
+                  ref={collectionTrack}
                   id="collection-links"
-                  className={!collectionOpen && (isMobile || open) ? "hidden" : undefined}
+                  className={
+                    !collectionOpen && (isMobile || open)
+                      ? "selection-track hidden"
+                      : "selection-track"
+                  }
                 >
                   {(["Collection media", "Collection tools", "Backups"] as const).map((label) => (
                     <SidebarLink
@@ -196,7 +207,7 @@ export function Sidebar({
         )}
         {desktop && (
           <SidebarFooter>
-            <SidebarMenu>
+            <SidebarMenu ref={accountTrack} className="selection-track">
               <SidebarActions
                 entries={accountActions}
                 current={

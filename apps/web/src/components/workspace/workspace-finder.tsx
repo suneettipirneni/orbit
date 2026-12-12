@@ -11,6 +11,7 @@ import { useState } from "react";
 import { KeyHint } from "@orbit/ui/components/key-hint";
 import { ArrowUpRight, Layers2, FolderPlus, SquarePen, Play } from "lucide-react";
 import type { DeckRow } from "@orbit/contracts";
+import { deckPaths } from "../../lib/deck-paths";
 import { DeckMark } from "../deck-library/deck-mark";
 import { screenIcons } from "./screen-icons";
 import type { Screen } from "./navigation";
@@ -51,13 +52,11 @@ export function WorkspaceFinder({
       : []),
   ];
   const pages = screens.filter((s) => s.toLowerCase().includes(term));
-  const paths = new Map<number, string>();
+  const paths = deckPaths(decks);
   const matches = decks
     .map((d) => {
-      const parent = d.parentId !== null ? paths.get(d.parentId) : "";
-      const path = parent ? parent + " / " + d.name : d.name;
-      paths.set(d.id, path);
-      return { deck: d, path };
+      const name = paths.get(d.id) ?? d.name;
+      return { deck: d, path: name.replaceAll("::", " / "), name };
     })
     .filter((d) => d.path.toLowerCase().includes(term))
     .slice(0, 8);
@@ -127,13 +126,13 @@ export function WorkspaceFinder({
           )}
           {matches.length > 0 && (
             <CommandGroup heading="Decks">
-              {matches.map(({ deck, path }) => (
+              {matches.map(({ deck, path, name }) => (
                 <CommandItem
                   key={deck.id}
                   value={"deck-" + deck.id}
                   onSelect={() => go(() => select(deck.id))}
                 >
-                  <DeckMark name={path} />
+                  <DeckMark name={name} />
                   <span className="truncate">{path}</span>
                   <CommandShortcut className="shrink-0 tabular-nums">{deck.total}</CommandShortcut>
                 </CommandItem>

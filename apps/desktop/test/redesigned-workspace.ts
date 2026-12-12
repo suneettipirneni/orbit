@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { root } from "@orbit/collection";
 import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
-import { verifyWindowFrame } from "./window-frame.ts";
+import { verifySidebarMaterial, verifyWindowFrame } from "./window-frame.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-redesign-workspace-"));
 try {
@@ -26,6 +26,17 @@ try {
     const appearance = (mode: string) => page.locator('html[data-theme="' + mode + '"]').waitFor();
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await appearance("dark");
+    const days = page.getByRole("slider", { name: "Study activity over the last seven days" });
+    await days.focus();
+    await days.press("ArrowLeft");
+    assert.equal(await days.inputValue(), "5");
+    const readout = page.locator(".day-readout");
+    await readout.waitFor();
+    assert.equal(await readout.textContent(), await days.getAttribute("aria-valuetext"));
+    await days.press("End");
+    assert.equal(await days.inputValue(), "6");
+    await days.press("Escape");
+    assert.ok(await readout.isHidden());
     const collection = button("Collection links");
     await collection.click();
     assert.ok(await button("Backups").isHidden());
@@ -35,9 +46,60 @@ try {
     const session = page.getByRole("region", { name: "Next study session" });
     await session.getByRole("button", { name: "Start studying Geology" }).waitFor();
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [1360, 768, 390, 320]) {
+    const cover = (name: string) => button(name).locator(".deck-cover").getAttribute("data-cover");
+    const family = await cover("Natural history");
+    assert.ok(family);
+    assert.equal(await cover("Field guide"), family);
+
+    const chart = page.getByRole("group", { name: "Chart series" });
+    const position = await chart.boundingBox();
+    await button("Activity").click();
+    await button("By deck").click();
+    const after = await chart.boundingBox();
+    assert.ok(
+      position &&
+        after &&
+        Math.abs(position.x - after.x) <= 1 &&
+        Math.abs(position.y - after.y) <= 1,
+      "Keep the chart controls in place when changing views",
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page
+        .locator(".study-days li")
+        .first()
+        .evaluate((el) => getComputedStyle(el).transitionDuration),
+      "0s",
+    );
+    await button("Forecast").click();
+    const indicator = await chart.evaluate((group) => {
+      const active = group.querySelector<HTMLElement>('[aria-pressed="true"]')!;
+      const track = getComputedStyle(group, "::before");
+      return {
+        duration: track.transitionDuration,
+        offset: track.translate,
+        width: track.width,
+        target: [active.offsetLeft, active.offsetTop, active.offsetWidth],
+      };
+    });
+    assert.equal(indicator.duration, "0s");
+    assert.equal(indicator.offset, indicator.target[0] + "px " + indicator.target[1] + "px");
+    assert.equal(indicator.width, indicator.target[2] + "px");
+    await page.emulateMedia({ reducedMotion: null, colorScheme: null });
+    for (const width of [1360, 1000, 768, 390, 320]) {
       await window.evaluate((win, size) => win.setContentSize(size, 800), width);
       await page.waitForFunction((size) => innerWidth === size, width);
+      await days.hover();
+      await readout.waitFor();
+      assert.ok(
+        await readout.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const toolbar = document.querySelector(".workspace-path")!.getBoundingClientRect();
+          return box.top >= toolbar.bottom && box.left >= 0 && box.right <= innerWidth;
+        }),
+        "Study activity clears the toolbar at " + width,
+      );
+      await page.mouse.move(0, 0);
       const bounds = await page.locator('.queue [data-slot="table-container"]').evaluate((el) => ({
         viewport: el.clientWidth,
         table: el.scrollWidth,
@@ -105,6 +167,8 @@ try {
       const theme = actual.dark ? "dark" : "light";
       await appearance(theme);
       await review.locator('html[data-theme="' + theme + '"]').waitFor();
+      await verifySidebarMaterial(page);
+      assert.equal(await review.locator("html[data-native-sidebar]").count(), 0);
       if (ink) assert.equal(await face.evaluate((el) => getComputedStyle(el).color), ink);
     }
     await review.close();

@@ -52,3 +52,41 @@ export async function verifyWindowFrame(
     assert.ok(frame.clearOfTitle && frame.clickable, JSON.stringify(frame));
   }
 }
+
+export async function verifySidebarMaterial(page: Page) {
+  if (process.platform !== "darwin") return;
+  const session = await page.context().newCDPSession(page);
+  try {
+    for (const [name, value] of [
+      ["prefers-reduced-transparency", "no-preference"],
+      ["prefers-reduced-transparency", "reduce"],
+      ["prefers-contrast", "more"],
+    ]) {
+      await session.send("Emulation.setEmulatedMedia", { features: [{ name, value }] });
+      const layers = await page.evaluate(() => {
+        const alpha = (selector: string) => {
+          const color = getComputedStyle(document.querySelector(selector)!).backgroundColor;
+          const ctx = document.createElement("canvas").getContext("2d")!;
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return ctx.getImageData(0, 0, 1, 1).data[3];
+        };
+        return {
+          base: ["html", "body", "#root", ".workspace"].map(alpha),
+          sidebar: alpha('[data-slot="sidebar-inner"]'),
+          content: alpha(".canvas"),
+          contrast: matchMedia("(prefers-contrast: no-preference)").matches,
+        };
+      });
+      assert.equal(layers.content, 255);
+      if (value === "no-preference" && layers.contrast) {
+        assert.deepEqual(layers.base, [0, 0, 0, 0]);
+        assert.ok(layers.sidebar < 128);
+      } else {
+        assert.equal(layers.sidebar, 255);
+      }
+    }
+  } finally {
+    await session.detach();
+  }
+}
