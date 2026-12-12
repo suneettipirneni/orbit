@@ -4,6 +4,10 @@ Orbit is a local-first Electron app for Anki collections. The workspace, editor 
 
 ## Open Orbit on macOS
 
+[Download Orbit for Apple silicon](https://orbit-flashcards.vercel.app). Open the DMG and drag Orbit into Applications. The app is ad-hoc signed and has not been notarized by Apple. macOS may block it.
+
+See the [download site and release workflow](apps/site/README.md) for publishing instructions.
+
 Build with Node 24, pnpm 12, the macOS command-line tools, Rust/Cargo and Protocol Buffers (protoc). Run `pnpm install` and `pnpm package:mac`. Open `apps/desktop/dist/Orbit.app` in Finder. The bundle includes Electron, the React workspace, the Node collection runtime and a local ad-hoc signature. Orbit → About Orbit shows the local build number.
 
 See [source build and generated assets](docs/source-build.md) for pinned build

@@ -241,6 +241,8 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
 
+  apps/site: {}
+
   apps/web:
     dependencies:
       '@fontsource-variable/inter':

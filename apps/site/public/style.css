@@ -1,0 +1,373 @@
+@font-face {
+  font-family: Inter;
+  src: url("/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #080932;
+  --blue: #1816eb;
+  --copy: #313654;
+  --content: min(88vw, 1060px);
+  color: var(--ink);
+  font:
+    415 16px/1.45 Inter,
+    sans-serif;
+  letter-spacing: -0.018em;
+}
+body {
+  margin: 0;
+  background: white url("/sky.webp") center top / 100% clamp(950px, 99vw, 1310px) no-repeat;
+}
+a {
+  text-decoration: none;
+  color: inherit;
+}
+a:hover {
+  color: var(--blue);
+}
+a:focus-visible {
+  outline: 3px solid #352bea;
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  flex: none;
+}
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+header,
+footer {
+  width: min(90vw, 1260px);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header {
+  height: clamp(72px, 6.5vw, 94px);
+}
+.brand,
+nav,
+.github {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  gap: 0.25em;
+  font-size: clamp(26px, 2.55vw, 35px);
+  font-weight: 770;
+  letter-spacing: -0.055em;
+}
+.brand img {
+  width: 1.38em;
+  height: 1.38em;
+  margin-inline: -0.12em -0.06em;
+}
+nav {
+  gap: clamp(24px, 3.4vw, 48px);
+  font-weight: 540;
+}
+.github {
+  gap: 0.5em;
+  font-weight: 610;
+}
+.github svg:first-child {
+  width: 1.35em;
+  height: 1.35em;
+}
+nav .github {
+  padding-left: clamp(24px, 3.4vw, 48px);
+  border-left: 1px solid #10184b44;
+}
+.arrow {
+  width: 0.88em;
+  height: 0.88em;
+  vertical-align: -0.04em;
+  margin-left: -0.17em;
+}
+.hero {
+  text-align: center;
+  padding: clamp(64px, 7.3vw, 112px) 0 0;
+}
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2 {
+  font-weight: 770;
+  letter-spacing: -0.062em;
+  line-height: 1.02;
+}
+h1 {
+  font-size: clamp(68px, 9.3vw, 124px);
+}
+em {
+  font:
+    italic 600 1.08em/0.92 "Times New Roman",
+    Times,
+    serif;
+  letter-spacing: -0.054em;
+  color: var(--blue);
+}
+.intro {
+  font-size: clamp(19px, 2vw, 26px);
+  line-height: 1.34;
+  color: var(--copy);
+  width: min(86%, 26em);
+  text-wrap: balance;
+  margin: clamp(18px, 1.85vw, 26px) auto 0;
+  letter-spacing: -0.018em;
+}
+#download {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  justify-content: center;
+  margin-top: clamp(26px, 2.65vw, 38px);
+  min-height: 2.95em;
+  padding: 0.7em 1.95em;
+  border-radius: 100px;
+  background: linear-gradient(#416bff, #113bf7 68%, #0a2ae3);
+  box-shadow:
+    inset 0 1px 2px #ffffff80,
+    0 3px 5px #1a34e736,
+    0 9px 19px #1c31ee29;
+  color: white;
+  font-size: clamp(20px, 1.92vw, 24px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+#download svg {
+  height: 1.35em;
+  width: 1.35em;
+  transform: translateY(-0.07em);
+}
+#download:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 2px #ffffff80,
+    0 4px 7px #1a34e746,
+    0 12px 30px #1c31ee4a;
+}
+#download:active {
+  transform: scale(0.98);
+}
+#details,
+#notice {
+  color: var(--copy);
+  margin-inline: auto;
+  max-width: 91%;
+}
+#details {
+  font-size: 15px;
+  margin-top: 14px;
+}
+#details a {
+  font-weight: 560;
+}
+#details .arrow {
+  margin-left: 0.05em;
+}
+#notice {
+  font-size: 14px;
+  margin-top: 5px;
+  text-wrap: balance;
+}
+.preview {
+  display: block;
+  position: relative;
+  width: var(--content);
+  margin: clamp(36px, 4.1vw, 65px) auto 0;
+  border-radius: clamp(9px, 1.5vw, 20px);
+  box-shadow:
+    0 0 0 2px #ffffffbf,
+    0 7px 16px #2f3e851f,
+    0 25px 60px -12px #1d267d59;
+  cursor: zoom-in;
+}
+.preview img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: inherit;
+}
+.preview::before {
+  content: "";
+  position: absolute;
+  top: 2.1%;
+  left: 1.5%;
+  width: 1.02%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow:
+    min(1.45vw, 17px) 0 #febc2e,
+    min(2.9vw, 34px) 0 #28c840;
+}
+#features {
+  width: min(88vw, 980px);
+  margin: clamp(65px, 8vw, 125px) auto 0;
+  scroll-margin-top: 3rem;
+}
+h2 {
+  font-size: clamp(42px, 5.5vw, 68px);
+  text-align: center;
+}
+dl {
+  margin-top: clamp(24px, 3.5vw, 50px);
+}
+dl div {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 1.5%;
+}
+dl div + div {
+  border-top: 1px solid #dfe2ef;
+}
+dt {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-weight: 700;
+  font-size: clamp(19px, 2vw, 23px);
+  letter-spacing: -0.04em;
+}
+dt svg {
+  stroke: #133bff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  stroke-width: 1.9;
+  width: 1.48em;
+  height: 1.48em;
+}
+dd {
+  color: var(--copy);
+  font-size: clamp(16px, 1.65vw, 19px);
+}
+footer {
+  padding: clamp(55px, 7vw, 105px) 0 38px;
+}
+footer .brand {
+  font-size: 26px;
+}
+@media (max-width: 760px) {
+  body {
+    background-size: auto 800px;
+  }
+  nav {
+    font-size: 14px;
+    gap: 20px;
+  }
+  nav .github {
+    padding: 0;
+    border: 0;
+  }
+  nav .github :is(span, .arrow) {
+    display: none;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  h1 {
+    font-size: 10vw;
+  }
+  dl div {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 20px 0;
+  }
+  dt {
+    gap: 14px;
+  }
+  dd {
+    margin-left: 42px;
+  }
+}
+@media (max-width: 600px) {
+  body {
+    background-size: 130% 790px;
+  }
+  .hero {
+    padding-top: 48px;
+  }
+  h1 {
+    font-size: clamp(54px, 15.6vw, 80px);
+    line-height: 0.99;
+  }
+  h1 em {
+    display: block;
+  }
+  .intro {
+    font-size: 18px;
+    max-width: 23em;
+  }
+  #notice {
+    max-width: 310px;
+    font-size: 13px;
+  }
+  #details {
+    font-size: 14px;
+  }
+  #download {
+    font-size: 19px;
+  }
+  .preview {
+    width: 92vw;
+  }
+  footer {
+    font-size: 14px;
+  }
+}
+@media (max-width: 360px) {
+  nav {
+    gap: 12px;
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 23px;
+  }
+  #download {
+    padding-inline: 1.5em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .preview {
+    animation: rise 0.75s ease-out;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(15px);
+      opacity: 0.6;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #download {
+    transition: none;
+  }
+}
