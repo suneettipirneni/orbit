@@ -19,6 +19,8 @@ import {
 } from "@orbit/ui/components/ui/sidebar";
 import type { DeckRow, NativeAction } from "@orbit/contracts";
 import { WorkspaceFinder } from "./workspace-finder";
+import { WorkspaceSidebarToggle } from "./workspace-path";
+import { nativeSidebar } from "../../lib/window-controls";
 import { SidebarIdentity } from "./sidebar-identity";
 import { SidebarLink } from "./sidebar-link";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
@@ -88,9 +90,15 @@ export function Sidebar({
   }
   return (
     <aside aria-label="Workspace sidebar">
-      <SidebarRoot collapsible="icon" variant="sidebar" aria-label="Sidebar">
+      <SidebarRoot
+        collapsible={nativeSidebar ? "offcanvas" : "icon"}
+        inert={nativeSidebar && !isMobile && !open}
+        variant="sidebar"
+        aria-label="Sidebar"
+      >
         <SidebarHeader className="workspace-sidebar-heading">
           <div className="workspace-identity">
+            {nativeSidebar && isMobile && <WorkspaceSidebarToggle />}
             <SidebarIdentity
               profile={profile}
               switchProfile={desktop ? () => act("profiles") : undefined}

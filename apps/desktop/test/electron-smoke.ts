@@ -55,10 +55,22 @@ for (const phase of ["exercise", "restart"] as const) {
     if (phase === "restart") {
       await page.getByRole("button", { name: "Expand sidebar", exact: true }).waitFor();
       await verifyWindowFrame(page);
-      assert.ok(
-        await page.getByRole("button", { name: "Search workspace" }).locator("kbd").isHidden(),
-      );
-      assert.ok(await page.getByRole("button", { name: /switch profile/i }).isVisible());
+      const profileButton = page.getByRole("button", { name: /switch profile/i });
+      if (process.platform === "darwin") {
+        const focused = await profileButton.evaluate((button) => {
+          button.focus();
+          return document.activeElement === button;
+        });
+        assert.equal(focused, false, "Hidden sidebar must not receive keyboard focus");
+        await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+        await profileButton.waitFor();
+        await verifyWindowFrame(page);
+      } else {
+        assert.ok(
+          await page.getByRole("button", { name: "Search workspace" }).locator("kbd").isHidden(),
+        );
+        assert.ok(await profileButton.isVisible());
+      }
       continue;
     }
     await checkType(page, [

@@ -7,6 +7,15 @@ export async function verifyWindowFrame(
 ) {
   if (process.platform !== "darwin") return;
   await page.waitForFunction(() => document.documentElement.hasAttribute("data-window-controls"));
+  if (surface === "library") {
+    await page
+      .locator('[data-slot="sidebar-gap"]')
+      .evaluateAll((gaps) =>
+        Promise.all(
+          gaps.flatMap((gap) => gap.getAnimations().map((animation) => animation.finished)),
+        ),
+      );
+  }
   const frame = await page.evaluate((surface) => {
     const overlay = (
       navigator as Navigator & {
@@ -29,6 +38,14 @@ export async function verifyWindowFrame(
       top: header.getBoundingClientRect().top,
       drag: getComputedStyle(header).getPropertyValue("app-region"),
       controlX: controlRect.left,
+      controlRight: controlRect.right,
+      expanded: control.getAttribute("aria-expanded") === "true",
+      canvasX: document.querySelector(".canvas")?.getBoundingClientRect().left,
+      // Electron processes drag regions in document order, unlike DOM hit testing.
+      followsDragRegions: [header, document.querySelector(".workspace-identity")].every(
+        (region) =>
+          !region || region.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
       controlY: centerY,
       titleY: (title.top + title.bottom) / 2,
       clearOfTitle: controlRect.right <= title.left,
@@ -47,6 +64,10 @@ export async function verifyWindowFrame(
   assert.equal(frame.drag, "drag");
   if (surface === "library") {
     assert.equal(frame.buttonRegion, "no-drag");
+    assert.ok(frame.followsDragRegions, "The toggle must exclude both title bar drag regions");
+    assert.equal(frame.controlX, frame.inset + 8, "Keep the toggle beside the traffic lights");
+    if (frame.expanded) assert.ok(frame.canvasX! >= frame.controlRight, JSON.stringify(frame));
+    else assert.equal(frame.canvasX, 0, "The collapsed sidebar must leave no divider or rail");
     assert.ok(Math.abs(frame.controlY - frame.height / 2) <= 1, JSON.stringify(frame));
     assert.ok(Math.abs(frame.titleY - frame.controlY) <= 1, JSON.stringify(frame));
     assert.ok(frame.clearOfTitle && frame.clickable, JSON.stringify(frame));

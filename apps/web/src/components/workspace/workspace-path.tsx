@@ -10,6 +10,20 @@ import {
 import { SidebarTrigger, useSidebar } from "@orbit/ui/components/ui/sidebar";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Separator } from "@orbit/ui/components/ui/separator";
+import { nativeSidebar } from "../../lib/window-controls";
+
+export function WorkspaceSidebarToggle() {
+  const { isMobile, open, openMobile } = useSidebar();
+  const expanded = isMobile ? openMobile : open;
+  return (
+    <SidebarTrigger
+      className="rail-toggle hover:bg-transparent aria-expanded:bg-transparent"
+      aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+      aria-expanded={expanded}
+      aria-controls="workspace-nav"
+    />
+  );
+}
 
 export const WorkspaceLocation = createContext<{
   profile: string;
@@ -39,19 +53,16 @@ export function WorkspacePath({
   headingRef,
 }: Props) {
   const location = useContext(WorkspaceLocation);
-  const { isMobile, open, openMobile } = useSidebar();
-  const expanded = isMobile ? openMobile : open;
   return (
     <>
       <header className="workspace-path" data-workspace-toolbar="">
         <div className="workspace-location">
-          <SidebarTrigger
-            className="rail-toggle"
-            aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
-            aria-expanded={expanded}
-            aria-controls="workspace-nav"
-          />
-          <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
+          {!nativeSidebar && (
+            <>
+              <WorkspaceSidebarToggle />
+              <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
+            </>
+          )}
           <Breadcrumb className="min-w-0">
             <BreadcrumbList>
               {backToBrowser && (

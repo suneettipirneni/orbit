@@ -8,7 +8,8 @@ import type { EditorNavigation } from "../note-editor/use-editor-navigation";
 import { EditorLayoutSelect, useEditorLayout } from "../card-browser/editor-layout";
 import { SidebarProvider, SidebarInset } from "@orbit/ui/components/ui/sidebar";
 import { TooltipProvider } from "@orbit/ui/components/ui/tooltip";
-import { WorkspaceLocation } from "./workspace-path";
+import { WorkspaceLocation, WorkspaceSidebarToggle } from "./workspace-path";
+import { nativeSidebar } from "../../lib/window-controls";
 import { DesktopPrompts } from "./desktop-prompts";
 import { ProfileManager } from "../settings/profile-manager";
 import { DesktopExit } from "./desktop-exit";
@@ -511,6 +512,8 @@ function ProfileWorkspace({
             </Suspense>
           </WorkspaceLocation>
         </SidebarInset>
+        {/* Electron applies no-drag exclusions after the drag regions they overlap. */}
+        {nativeSidebar && <WorkspaceSidebarToggle />}
         <Suspense fallback={null}>
           {editor !== undefined && !inlineEditor && (
             <NoteEditor
