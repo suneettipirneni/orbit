@@ -653,9 +653,6 @@ footer a {
   .availability {
     margin-top: 24px;
   }
-  .availability br {
-    display: none;
-  }
   #start {
     display: block;
     padding: 54px 0;
