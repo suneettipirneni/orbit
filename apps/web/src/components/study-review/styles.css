@@ -159,7 +159,10 @@
       animation: study-grade-in var(--motion-swap) var(--ease-settle);
     }
     .study-grade[data-selected] button::before {
-      animation: study-grade-fill var(--motion-press) var(--ease-settle);
+      animation: study-grade-fill var(--motion-swap) ease-out;
+    }
+    .study-stage:has(.study-grade[data-selected]) .study-content {
+      animation: study-depart var(--motion-swap) ease-in 80ms forwards;
     }
   }
   @keyframes study-grade-fill {
@@ -170,8 +173,15 @@
       clip-path: circle(190% at 24px 50%);
     }
   }
+  @keyframes study-depart {
+    to {
+      opacity: 0.6;
+      transform: translateX(-6px);
+    }
+  }
   @keyframes study-deal {
     from {
+      opacity: 0.6;
       transform: translateX(8px);
     }
   }

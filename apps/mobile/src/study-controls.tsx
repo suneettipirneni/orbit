@@ -9,7 +9,10 @@ import {
   VStack,
 } from "@expo/ui/swift-ui";
 import {
+  Animation,
+  animation,
   accessibilityLabel,
+  scaleEffect,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -56,6 +59,7 @@ export function StudyActions({
   revealed,
   intervals,
   busy,
+  selected,
   rate,
   reveal,
 }: {
@@ -63,6 +67,7 @@ export function StudyActions({
   revealed: boolean;
   intervals: string[];
   busy: boolean;
+  selected?: Grade;
   rate: (grade: Grade) => void;
   reveal: () => void;
 }) {
@@ -73,6 +78,7 @@ export function StudyActions({
     <HStack key={start} spacing={9}>
       {grades.slice(start, start + 4 / rows.length).map((grade, index) => {
         const i = start + index;
+        const chosen = selected === grade;
         const name = grade[0].toUpperCase() + grade.slice(1);
         return (
           <Button
@@ -83,6 +89,9 @@ export function StudyActions({
               buttonBorderShape("roundedRectangle", 24),
               controlSize("small"),
               disabled(busy),
+              ...(chosen ? [tint(gradeColors[i])] : []),
+              scaleEffect(chosen ? 0.95 : 1),
+              animation(Animation.easeOut({ duration: 0.14 }), chosen),
               accessibilityLabel(name + ", " + intervals[i]),
             ]}
           >

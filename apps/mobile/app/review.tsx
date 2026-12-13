@@ -1,8 +1,14 @@
+import { ratingFeedbackMs } from "@orbit/contracts/study-review";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
-import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeInDown, FadeInRight, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  FadeInRight,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
@@ -19,8 +25,8 @@ const gradeImpact = {
   easy: ImpactFeedbackStyle.Soft,
 } satisfies Record<Grade, ImpactFeedbackStyle>;
 
-const deal = FadeInRight.duration(165)
-  .withInitialValues({ opacity: 0.9, transform: [{ translateX: 14 }] })
+const deal = FadeInRight.duration(190)
+  .withInitialValues({ opacity: 0.6, transform: [{ translateX: 8 }] })
   .reduceMotion(ReduceMotion.System);
 const showRatings = FadeInDown.duration(180)
   .withInitialValues({ opacity: 0.85, transform: [{ translateY: 6 }] })
@@ -56,6 +62,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const [answers, count] = useState(0);
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
+  const [selected, select] = useOptimistic<Grade | undefined>(undefined);
+  const reduceMotion = useReducedMotion();
   const [solid, setSolid] = useState(!glassAvailable);
 
   const { bottom, left, right } = useSafeAreaInsets();
@@ -83,7 +91,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         if (grade && turn) {
           // Acknowledge the accepted tap without delaying or failing the grade.
           void impactAsync(gradeImpact[grade]).catch(() => {});
-          await db.grade(turn.id, grade);
+          if (!reduceMotion) select(grade);
+          // Save immediately, but let the native button finish before nextTurn
+          // issues another card and starts its timer.
+          await Promise.all([
+            db.grade(turn.id, grade),
+            reduceMotion
+              ? undefined
+              : new Promise<void>((resolve) => setTimeout(resolve, ratingFeedbackMs)),
+          ]);
           if (signal.aborted) return;
           count((n) => n + 1);
         } else if (!grade && answers > 0) {
@@ -214,6 +230,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 revealed={revealed}
                 intervals={turn.intervals}
                 busy={busy}
+                selected={selected}
                 reveal={() => reveal(true)}
                 rate={rate}
               />

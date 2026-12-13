@@ -1,4 +1,6 @@
 import type { BrowserWindow } from "electron";
+import { setTimeout as delay } from "node:timers/promises";
+import { ratingFeedbackMs } from "@orbit/contracts/study-review";
 import { performance } from "node:perf_hooks";
 import type { Call, Commands, PreparedStudyTurn, ReviewCardPosition } from "@orbit/contracts";
 import type { reviewSummaryWindow } from "./review-summary-window.ts";
@@ -137,7 +139,7 @@ export function desktopStudy({
       }),
     ]);
     if (session !== s || committed !== revision) return;
-    return { card: s.present(next), face: { id: next.cardId, frame, card: face } };
+    return { card: next, face: { id: next.cardId, frame, card: face } };
   }
   async function advance(input: Commands["gradeStudyCard" | "buryStudyCard"]["input"]) {
     const s = current(input.id);
@@ -145,6 +147,9 @@ export function desktopStudy({
     if (s.finished || !card || input.turn !== s.turn) throw Error("This card has already changed.");
     const previousRevision = revision;
     const target = { cardId: card.cardId, deckId: s.deck.id, turn: card.turn };
+    // Save and prepare in parallel with the feedback. Only presentation (and
+    // its answer timer) or the final summary needs to wait for the button.
+    const feedback = "rating" in input && input.animateRating ? delay(ratingFeedbackMs) : undefined;
     let prepared: PreparedStudyTurn | undefined;
     advancing = true;
     try {
@@ -163,9 +168,13 @@ export function desktopStudy({
 
       // Read failures must never retry a committed rating. A refresh without
       // a payload uses the normal queue read and its existing retry UI.
-      const next = await prepareNext(s, revision).catch(() => undefined);
-      if (next === null) await finish(s, false);
-      else prepared = next;
+      const committed = revision;
+      const next = await prepareNext(s, committed).catch(() => undefined);
+      if (feedback) await feedback;
+      if (session === s && revision === committed) {
+        if (next === null) await finish(s, false);
+        else if (next) prepared = { card: s.present(next.card), face: next.face };
+      }
     } finally {
       advancing = false;
       if (session === s && !s.finished) viewer.refresh(prepared);

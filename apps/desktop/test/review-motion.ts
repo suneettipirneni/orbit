@@ -101,6 +101,11 @@ try {
     });
     const reserved = await review.locator("iframe:not([title])").elementHandle();
     assert.equal(await review.locator('iframe[title="Study card"]').count(), 1);
+    await review.evaluate(() => {
+      document.addEventListener("animationend", (event) => {
+        if (event.animationName === "study-grade-fill") performance.mark("test:rating-filled");
+      });
+    });
     await review.keyboard.press("3");
     await frame.getByRole("img", { name: "Blank" }).waitFor();
     assert.equal(
@@ -111,6 +116,11 @@ try {
       await reserved!.evaluate((el) => el === document.querySelector('iframe[title="Study card"]')),
     );
     assert.equal(reads.filter((name) => name === "gradeStudyCard").length, 1);
+    assert.equal(
+      await review.evaluate(() => performance.getEntriesByName("test:rating-filled").length),
+      1,
+      "A fast successful grade must finish its button animation before the next question",
+    );
     // The owner chose the cloze card after grading. The presenter must
     // receive its queue entry and face without renderer round trips.
     for (const command of ["studyQueue", "templateFrame", "previewFace"])
