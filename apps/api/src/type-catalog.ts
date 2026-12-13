@@ -11,8 +11,11 @@ export async function catalogExamples(source: CatalogSource, call: Call) {
   if (faces.length !== samples.length)
     throw Error("The note type samples changed. Reopen the library.");
   const byId = new Map(types.map((type) => [type.id, type]));
-  for (const [i, { modelId, ordinal }] of samples.entries()) {
-    Object.assign(byId.get(modelId)!.templates[ordinal], faces[i], { sample: true });
+  for (const [i, { modelId, ordinal, cardId }] of samples.entries()) {
+    Object.assign(byId.get(modelId)!.templates[ordinal], faces[i], {
+      sample: true,
+      sampleCardId: cardId,
+    });
   }
   return types;
 }

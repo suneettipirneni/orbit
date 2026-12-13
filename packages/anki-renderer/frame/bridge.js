@@ -8,6 +8,7 @@
   let previewControls = false;
   let nativePlayback = false;
   let review = false;
+  let inline = false;
   let includeQuestionAudio = false;
   function playEntries(entries) {
     if (
@@ -55,7 +56,7 @@
   window.bridgeCommand = window.pycmd = function (command) {
     if (command === "ans") reveal();
     if (typeof command !== "string") return false;
-    if (review && /^orbit:face-height:\d{1,8}$/.test(command))
+    if ((review || inline) && /^orbit:face-height:\d{1,8}$/.test(command))
       send({ type: "height", height: Number(command.slice("orbit:face-height:".length)) });
     const match = /^play:([qa]):(\d+)$/.exec(command);
     if (match) playback(match[1] === "q" ? "question" : "answer", [Number(match[2])]);
@@ -84,6 +85,8 @@
         restore.observe(root, { childList: true });
       }
       review = !!data.review;
+      inline = !!data.inline;
+      document.documentElement.toggleAttribute("data-inline-preview", inline && !!data.stock);
       document.documentElement.toggleAttribute("data-stock-review", review && !!data.stock);
       document.documentElement.toggleAttribute("data-stock-preview", !review && !!data.stock);
       document.getElementById("study-css").media = data.stock ? "all" : "not all";
@@ -125,33 +128,35 @@
       document.documentElement.classList.toggle("night-mode", data.night);
       // Apply before scripts run as well as in Anki's asynchronous render hook.
       document.body.className = data.bodyClass;
+      // The reviewer normally focuses #typeans after showing a question.
+      // An inline preview must not take focus from the Browser's selected row.
+      if (inline) document.getElementById("qa").inert = true;
       if (side === "question") window._showQuestion(html, "", data.bodyClass);
       else window._showAnswer(html, data.bodyClass);
       // The first DOM mutation happens while Anki still has #qa hidden. Wait
       // for its render job (including scripts and typesetting) to finish.
-      if (review) {
-        window._queueAction(() => {
-          if (revision !== data.revision) return;
-          send({ type: "ready" });
-          if (data.scheduling && side === "question") {
-            const renderedRevision = revision;
-            window.orbitScheduling.run(data.scheduling).then(
-              (states) => {
-                if (revision === renderedRevision)
-                  send({ type: "scheduling-result", turn: data.scheduling.turn, states });
-              },
-              (error) => {
-                if (revision === renderedRevision)
-                  send({
-                    type: "scheduling-error",
-                    turn: data.scheduling.turn,
-                    error: String(error?.message || error),
-                  });
-              },
-            );
-          }
-        });
-      }
+      window._queueAction(() => {
+        if (revision !== data.revision) return;
+        if (inline) document.getElementById("qa").inert = false;
+        send({ type: "ready" });
+        if (review && data.scheduling && side === "question") {
+          const renderedRevision = revision;
+          window.orbitScheduling.run(data.scheduling).then(
+            (states) => {
+              if (revision === renderedRevision)
+                send({ type: "scheduling-result", turn: data.scheduling.turn, states });
+            },
+            (error) => {
+              if (revision === renderedRevision)
+                send({
+                  type: "scheduling-error",
+                  turn: data.scheduling.turn,
+                  error: String(error?.message || error),
+                });
+            },
+          );
+        }
+      });
     };
     port.start();
   });

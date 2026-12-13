@@ -53,6 +53,13 @@ export async function verifyNoteHistory(page: Page, runtime: ElectronApplication
   await page
     .getByRole("button", { name: "What does stellar parallax measure?", exact: true })
     .click();
+  const reveal = panel.getByRole("button", { name: "Back", exact: true, pressed: false });
+  const preview = panel.frameLocator('iframe[title="Card preview"]');
+  async function expectAnswer(answer: string) {
+    await reveal.click();
+    await preview.getByText(answer, { exact: false }).waitFor();
+  }
+  await reveal.click();
   await panel.getByRole("button", { name: "Edit note", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Edit note" });
   const back = editor.getByRole("textbox", { name: "Back", exact: true });
@@ -60,11 +67,11 @@ export async function verifyNoteHistory(page: Page, runtime: ElectronApplication
   const after = "An apparent shift in a star’s position relative to distant stars.";
   await back.fill(after);
   await editor.getByRole("button", { name: "Save changes", exact: true }).click();
-  await panel.getByText(after, { exact: true }).waitFor();
+  await expectAnswer(after);
   await menuAction(runtime, "undo", "Note");
-  await panel.getByText(before, { exact: true }).waitFor();
+  await expectAnswer(before);
   await menuAction(runtime, "redo", "Note");
-  await panel.getByText(after, { exact: true }).waitFor();
+  await expectAnswer(after);
   await menuAction(runtime, "undo", "Note");
-  await panel.getByText(before, { exact: true }).waitFor();
+  await expectAnswer(before);
 }

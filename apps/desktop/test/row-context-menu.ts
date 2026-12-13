@@ -41,7 +41,7 @@ export async function verifyRowContextMenu(page: Page) {
   assert.ok(await cell.evaluate((el) => document.activeElement === el));
   await title.click({ button: "right" });
   await menu.getByRole("menuitem", { name: "Card info", exact: true }).click();
-  await page.locator("[data-card-question] h2").waitFor();
+  await page.frameLocator('[data-card-text] iframe[title="Card preview"]').locator("#qa").waitFor();
   await page.getByRole("link", { name: "Back to card browser" }).click();
   await scrollBrowser(page, "start");
   assert.equal(await rows.first().getByRole("checkbox").isChecked(), false);

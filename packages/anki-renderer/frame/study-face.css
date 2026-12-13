@@ -21,6 +21,16 @@ html[data-stock-preview] body.card {
   padding: 24px;
   overflow-wrap: anywhere;
 }
+html[data-inline-preview] body.card {
+  padding: 0;
+}
+html[data-inline-preview] #qa {
+  padding: 10px 4px;
+  box-sizing: border-box;
+}
+html[data-inline-preview] #qa img:not(.latex, #image-occlusion-container img) {
+  max-height: 360px;
+}
 html[data-stock-preview] .card .cloze {
   color: light-dark(#094d9d, #a8d2ff);
 }
@@ -149,10 +159,10 @@ body:has(#qa > .orbit-face) {
 .orbit-face .orbit-prose > :last-child {
   margin-block-end: 0;
 }
-.orbit-face :where(img, video, audio, iframe, svg, canvas) {
+:is(.orbit-face, html[data-inline-preview] #qa) :where(img, video, audio, iframe, svg, canvas) {
   max-inline-size: 100%;
 }
-.orbit-face :where(img, video) {
+:is(.orbit-face, html[data-inline-preview] #qa) :where(img, video) {
   object-fit: contain;
 }
 /* Imported Anki formulas can have opaque white paper or transparent pixels. */
@@ -183,7 +193,7 @@ body:has(#qa > .orbit-face) {
   display: block;
   margin-block: 0.5em;
 }
-.orbit-face figure {
+:is(.orbit-face, html[data-inline-preview] #qa) figure {
   margin: 0.65em 0;
 }
 .orbit-face[data-cloze-card] .cloze {
@@ -285,11 +295,11 @@ body:has(#qa > .orbit-face) {
 }
 .orbit-face .orbit-table-scroll,
 .orbit-face pre,
-.orbit-face mjx-container[display="true"] {
+:is(.orbit-face, html[data-inline-preview] #qa) mjx-container[display="true"] {
   max-width: 100%;
   overflow-x: auto;
 }
-.orbit-face mjx-container[display="true"] {
+:is(.orbit-face, html[data-inline-preview] #qa) mjx-container[display="true"] {
   /* Math glyphs extend past the line box; reserve room before scrolling wide equations. */
   padding-block: 0.25em;
   overflow-y: hidden;

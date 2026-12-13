@@ -153,12 +153,12 @@ for (const phase of ["exercise", "restart"] as const) {
       .getByRole("button", { name: "What does stellar parallax measure?", exact: true })
       .click();
     await page.getByRole("heading", { name: "Review history", exact: true }).waitFor();
-    const checkInspectorType = () =>
-      checkType(page, [
-        [".detail-title", 18, 24, 600],
-        [".inspector-answer dd", 15, 21, 400],
-        ['section[aria-label="Review history"] h3', 13, 20, 550],
-      ]);
+    const checkInspectorType = async () => {
+      const prompt = page.frameLocator('iframe[title="Card preview"]').locator("#qa");
+      await prompt.getByText("What does stellar parallax measure?", { exact: true }).waitFor();
+      assert.equal(await prompt.evaluate((el) => getComputedStyle(el).fontSize), "16px");
+      await checkType(page, [['section[aria-label="Review history"] h3', 13, 20, 550]]);
+    };
     await checkInspectorType();
     const widths = await page.locator(".grid-scroll").evaluate((el) => {
       const cell = el.querySelector("tbody [data-column=question]")!;

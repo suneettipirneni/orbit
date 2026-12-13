@@ -186,10 +186,17 @@ if (faceRoot) {
   function reportSize() {
     const face = faceRoot.querySelector(":scope > .orbit-face");
     if (face?.dataset.side === "reviewQuestion") promptLayout = measurePrompt(face);
+    // Image occlusion sizes its canvas against the viewport. Give it a
+    // stable viewport instead of feeding its measurement back into itself.
+    const inline = document.documentElement.hasAttribute("data-inline-preview");
+    const grouped =
+      face && getComputedStyle(faceRoot).getPropertyValue("--group-review").trim() === "1";
     const height =
-      face && getComputedStyle(faceRoot).getPropertyValue("--group-review").trim() === "1"
-        ? Math.ceil(faceRoot.getBoundingClientRect().height)
-        : 0;
+      inline && faceRoot.querySelector("#image-occlusion-container")
+        ? 260
+        : inline || grouped
+          ? Math.ceil(faceRoot.getBoundingClientRect().height)
+          : 0;
     if (height !== lastHeight && typeof window.pycmd === "function") {
       lastHeight = height;
       window.pycmd("orbit:face-height:" + height);

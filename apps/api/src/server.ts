@@ -292,7 +292,6 @@ export async function listen(
       else if (command === "saveFields" && validFieldChange(input))
         result = await call(command, input);
       else if (
-        desktop &&
         command === "previewFace" &&
         Number.isSafeInteger(input?.cardId) &&
         input.cardId > 0 &&

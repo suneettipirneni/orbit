@@ -1,3 +1,4 @@
+import { InlineCardPreview } from "../card-preview/inline-card-preview";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -79,10 +80,13 @@ export function CardInspector({
           failure={() => null}
         >
           {(info) => (
-            <div className="inspector-answer inspector-reading">
-              <FieldValues title={question} fields={info.fields} />
-              <SideMedia media={info.answerMedia} />
-            </div>
+            <InlineCardPreview cardId={card.id} revision={revision} alternate="Fields">
+              <div className="inspector-answer inspector-reading">
+                <FieldValues fields={info.fields} />
+                <SideMedia media={info.questionMedia} />
+                <SideMedia media={info.answerMedia} />
+              </div>
+            </InlineCardPreview>
           )}
         </Read>
       }

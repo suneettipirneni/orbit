@@ -58,6 +58,9 @@
   .reading-card .detail-title {
     @apply block text-title text-balance;
   }
+  .reading-card:has(.inline-card-preview) .detail-title {
+    @apply sr-only;
+  }
   .drawer-body .reading-card {
     @apply mb-4;
   }
