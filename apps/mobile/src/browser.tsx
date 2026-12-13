@@ -1,10 +1,15 @@
-import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useDeckRoutes, useStudyLayout } from "./layout";
+import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
 import { pendingRead } from "@orbit/react-hooks";
 import { Suspense, use, startTransition, useCallback, useRef, useState, memo } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { cards, db, message, type CardRow } from "./collection";
+import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
+import { labelStyle } from "@expo/ui/swift-ui/modifiers";
+import { StudySplit, DetailPane, useCompactSearch } from "./split";
+import { CardInspector } from "./card-detail";
 import { Cover } from "./artwork";
-import { Icon, LoadError, Skeleton, State, color, s } from "./ui";
+import { ScreenFrame, InSplitView, Icon, LoadError, Skeleton, State, color, s } from "./ui";
 
 const labels = ["All cards", "Due", "New", "Marked"];
 const scopes = ["", "is:due", "is:new", "tag:marked"];
@@ -15,16 +20,33 @@ function Separator() {
 }
 
 export default function Browse() {
-  const { deck, name } = useLocalSearchParams<{ deck?: string; name?: string }>();
+  const { deck, name, card } = useLocalSearchParams<{
+    deck?: string;
+    name?: string;
+    card?: string;
+  }>();
+  const pushed = useSegments().at(-1) === "cards";
+  const { wide, pad } = useStudyLayout();
+
+  // Let SwiftUI measure the sidebar before React lays out the result rows.
+  // Doing both during a native stack transition can block text measurement.
+  const [measured, setMeasured] = useState(false);
+  const ready = pad || !wide || measured;
+  const [width, measure] = useState(0);
+  // The native tab sidebar already owns navigation on iPad. Measure the
+  // remaining pane, including changes from window resizing and sidebar toggles.
+  const columns = pad && width >= 680;
+  const [selected, select] = useState<string | undefined>(card);
   const [text, query] = useState("");
   const [scope, filter] = useState(0);
-  const [initial] = useState(pendingRead<CardPage>);
+  const [initial, reset] = useState(pendingRead<CardPage>);
   const [result, show] = useState<CardPage>();
   const [error, fail] = useState("");
   const loadMore = useRef<(() => void) | undefined>(undefined);
   const term = text.trim();
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       let active = true;
       let cursor: string | undefined;
       async function fetchPage() {
@@ -61,8 +83,120 @@ export default function Browse() {
         loadMore.current = undefined;
         if (cursor) void db.endSearch(cursor);
       };
-    }, [deck, term, scope, initial]),
+    }, [deck, term, scope, initial, ready]),
   );
+  const split = !pad && (wide || !!selected);
+  const searchRef = useCompactSearch(split, text);
+  const active = result?.rows.find((item) => item.id === selected)?.id ?? result?.rows[0]?.id;
+  const list = error ? (
+    <LoadError error={error} />
+  ) : (
+    <Suspense fallback={<CardListLoading />}>
+      <CardList
+        initial={initial.promise}
+        selection={split || columns ? active : undefined}
+        select={split || columns ? select : undefined}
+        page={result}
+        scope={scope}
+        text={text}
+        more={() => loadMore.current?.()}
+        inDeck={pushed}
+      />
+    </Suspense>
+  );
+  const empty = (
+    <View style={[s.screen, s.center]}>
+      <Icon name="rectangle.stack" size={44} tint={color.muted} />
+      <Text style={s.heading}>{result || error ? "No card selected" : "Loading cards"}</Text>
+    </View>
+  );
+  const detail =
+    active && !error ? (
+      <CardInspector
+        key={active}
+        id={active}
+        onDeleted={() => {
+          select(undefined);
+          show(undefined);
+          reset(pendingRead<CardPage>());
+        }}
+      />
+    ) : pad ? (
+      empty
+    ) : (
+      <DetailPane>{empty}</DetailPane>
+    );
+  if (split)
+    return (
+      <StudySplit
+        title={name || "Cards"}
+        prompt="Search cards"
+        query={text}
+        onSearch={(value) => {
+          select(undefined);
+          query(value);
+        }}
+        selected={!!selected}
+        onBack={() => select(undefined)}
+        actions={
+          <>
+            {pushed && (
+              <ToolbarItem placement="topBarLeading">
+                <Button
+                  label="Back"
+                  systemImage="chevron.backward"
+                  modifiers={[labelStyle("iconOnly")]}
+                  onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))}
+                />
+              </ToolbarItem>
+            )}
+            <ToolbarItem placement="topBarTrailing">
+              <Menu
+                label={"Filter cards, " + labels[scope]}
+                systemImage={
+                  scope ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
+                }
+                modifiers={[labelStyle("iconOnly")]}
+              >
+                {labels.map((label, i) => (
+                  <Button
+                    key={label}
+                    label={label}
+                    systemImage={scope === i ? "checkmark" : undefined}
+                    onPress={() => {
+                      select(undefined);
+                      filter(i);
+                    }}
+                  />
+                ))}
+              </Menu>
+            </ToolbarItem>
+            <ToolbarItem placement="topBarTrailing">
+              <Button
+                label="Add note"
+                systemImage="plus"
+                modifiers={[labelStyle("iconOnly")]}
+                onPress={() => router.push({ pathname: "/editor", params: { deck } })}
+              />
+            </ToolbarItem>
+          </>
+        }
+        sidebar={
+          <RNHostView>
+            <View
+              style={{ flex: 1 }}
+              onLayout={(event) => {
+                if (event.nativeEvent.layout.width > 0) setMeasured(true);
+              }}
+            >
+              {list}
+            </View>
+          </RNHostView>
+        }
+      >
+        {detail}
+      </StudySplit>
+    );
   const filterMenu = (
     <Stack.Toolbar.Menu
       accessibilityLabel={"Filter cards, " + labels[scope]}
@@ -70,7 +204,14 @@ export default function Browse() {
       tintColor={scope ? color.blue : undefined}
     >
       {labels.map((label, i) => (
-        <Stack.Toolbar.MenuAction key={label} isOn={i === scope} onPress={() => filter(i)}>
+        <Stack.Toolbar.MenuAction
+          key={label}
+          isOn={i === scope}
+          onPress={() => {
+            select(undefined);
+            filter(i);
+          }}
+        >
           {label}
         </Stack.Toolbar.MenuAction>
       ))}
@@ -80,47 +221,76 @@ export default function Browse() {
     <>
       <Stack.Screen
         options={{
-          title: name || "Card browser",
+          title: pad ? "" : name || "Browse",
+          headerBackVisible: pushed,
+          headerTransparent: false,
+          headerStyle: { backgroundColor: color.bg },
         }}
       />
       <Stack.SearchBar
+        ref={searchRef}
         placeholder="Search cards"
-        placement={deck ? "stacked" : "automatic"}
+        placement={pad ? "integratedButton" : pushed ? "stacked" : "automatic"}
         autoCapitalize="none"
         hideWhenScrolling={false}
         obscureBackground={false}
         hideNavigationBar={false}
-        onChangeText={(event) => query(event.nativeEvent.text)}
+        onChangeText={(event) => {
+          select(undefined);
+          query(event.nativeEvent.text);
+        }}
         onCancelButtonPress={() => query("")}
       />
-      {!deck && <Stack.Toolbar placement="left">{filterMenu}</Stack.Toolbar>}
-      <Stack.Toolbar placement="right">
-        {deck ? filterMenu : null}
+      {!pad && !pushed && <Stack.Toolbar placement="left">{filterMenu}</Stack.Toolbar>}
+      <Stack.Toolbar placement={pad ? "left" : "right"}>
+        {pad || pushed ? filterMenu : null}
         <Stack.Toolbar.Button
           icon="plus"
           accessibilityLabel="Add note"
           onPress={() => router.push({ pathname: "/editor", params: { deck: deck || undefined } })}
         />
       </Stack.Toolbar>
-      {error ? (
-        <LoadError error={error} />
+      {pad ? (
+        <ScreenFrame>
+          <InSplitView value={true}>
+            <View
+              style={[s.screen, { flexDirection: "row" }]}
+              onLayout={(e) => measure(e.nativeEvent.layout.width)}
+            >
+              <View
+                style={
+                  columns
+                    ? {
+                        width: Math.min(380, width * 0.39),
+                        borderRightWidth: 1,
+                        borderColor: color.line,
+                      }
+                    : s.screen
+                }
+              >
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  style={[s.title, { fontSize: 34, marginHorizontal: 20, marginTop: 6 }]}
+                >
+                  {name || "Browse"}
+                </Text>
+                {list}
+              </View>
+              {columns && <View style={s.screen}>{detail}</View>}
+            </View>
+          </InSplitView>
+        </ScreenFrame>
       ) : (
-        <Suspense fallback={<CardListLoading />}>
-          <CardList
-            initial={initial.promise}
-            page={result}
-            scope={scope}
-            text={text}
-            more={() => loadMore.current?.()}
-            inDeck={!!deck}
-          />
-        </Suspense>
+        list
       )}
     </>
   );
 }
 
 function CardList({
+  selection,
+  select,
   initial,
   page,
   scope,
@@ -128,6 +298,8 @@ function CardList({
   more,
   inDeck,
 }: {
+  selection?: string;
+  select?: (id: string) => void;
   initial: Promise<CardPage>;
   page?: CardPage;
   scope: number;
@@ -137,55 +309,77 @@ function CardList({
 }) {
   const result = page ?? use(initial);
   const renderRow = useCallback(
-    ({ item }: { item: CardRow }) => <Row item={item} inDeck={inDeck} />,
-    [inDeck],
+    ({ item }: { item: CardRow }) => (
+      <Row item={item} inDeck={inDeck} selected={selection === item.id} select={select} />
+    ),
+    [inDeck, selection, select],
   );
   return (
-    <FlatList
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[s.page, { gap: 0 }]}
-      style={s.screen}
-      data={result.rows}
-      keyExtractor={keyFor}
-      onEndReachedThreshold={0.75}
-      onEndReached={more}
-      ListHeaderComponent={
-        <View style={{ gap: 14, paddingBottom: 10 }}>
-          <Text style={s.caption}>
-            {scope ? labels[scope] + " · " : ""}
-            {cards(result.total)}
-          </Text>
-        </View>
-      }
-      ListEmptyComponent={
-        <View style={s.center}>
-          <Icon name="rectangle.stack" size={38} tint={color.muted} />
-          <Text style={s.heading}>{text || scope ? "No matching cards" : "No cards yet"}</Text>
-          <Text style={s.sub}>
-            {text || scope ? "Try another search or filter." : "Add a note to get started."}
-          </Text>
-        </View>
-      }
-      ItemSeparatorComponent={Separator}
-      renderItem={renderRow}
-    />
+    <ScreenFrame transparent>
+      <FlatList
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[s.page, { gap: 0 }, select && { paddingHorizontal: 10 }]}
+        style={[s.screen, select && { backgroundColor: "transparent" }]}
+        data={result.rows}
+        keyExtractor={keyFor}
+        onEndReachedThreshold={0.75}
+        onEndReached={more}
+        ListHeaderComponent={
+          <View style={{ gap: 14, paddingBottom: 10, paddingHorizontal: select ? 10 : 0 }}>
+            <Text style={s.caption}>
+              {scope ? labels[scope] + " · " : ""}
+              {cards(result.total)}
+            </Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={s.center}>
+            <Icon name="rectangle.stack" size={38} tint={color.muted} />
+            <Text style={s.heading}>{text || scope ? "No matching cards" : "No cards yet"}</Text>
+            <Text style={s.sub}>
+              {text || scope ? "Try another search or filter." : "Add a note to get started."}
+            </Text>
+          </View>
+        }
+        ItemSeparatorComponent={select ? undefined : Separator}
+        renderItem={renderRow}
+      />
+    </ScreenFrame>
   );
 }
 
-const Row = memo(function Row({ item, inDeck }: { item: CardRow; inDeck: boolean }) {
+const Row = memo(function Row({
+  item,
+  inDeck,
+  selected,
+  select,
+}: {
+  selected: boolean;
+  select?: (id: string) => void;
+  item: CardRow;
+  inDeck: boolean;
+}) {
+  const routes = useDeckRoutes();
   const path = item.deck.split(" › ");
   return (
     <Pressable
       accessibilityRole="button"
-      style={({ pressed }) => [s.item, { paddingHorizontal: 0, opacity: pressed ? 0.6 : 1 }]}
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        s.item,
+        { paddingHorizontal: select ? 10 : 0, opacity: pressed ? 0.6 : 1 },
+        selected && { backgroundColor: color.selected, borderRadius: 16 },
+      ]}
       onPress={() =>
-        router.push({
-          pathname: inDeck ? "/card-detail" : "/browse/card",
-          params: { id: item.id },
-        })
+        select
+          ? select(item.id)
+          : router.push({
+              pathname: inDeck ? routes.card : "/browse/card",
+              params: { id: item.id },
+            })
       }
     >
       <View style={{ flex: 1, gap: 8 }}>
@@ -202,7 +396,7 @@ const Row = memo(function Row({ item, inDeck }: { item: CardRow; inDeck: boolean
         </View>
       </View>
       {item.marked && <Icon name="star.fill" tint={color.orange} size={16} />}
-      <Icon name="chevron.right" tint={color.muted} size={14} />
+      {!select && <Icon name="chevron.right" tint={color.muted} size={14} />}
     </Pressable>
   );
 });

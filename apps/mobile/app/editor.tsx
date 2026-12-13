@@ -3,7 +3,7 @@ import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { db, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
 import { Cover } from "../src/artwork";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
@@ -59,6 +59,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
         tags: "",
       },
   );
+  const { fontScale } = useWindowDimensions();
   const [focused, focus] = useState(-1);
   const [dirty, mark] = useState(false);
   const { pending: busy, run } = useButtonAction();
@@ -140,13 +141,15 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
             </Host>
           )}
         </View>
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 14, flexDirection: "row", flexWrap: "wrap" }}>
           {draft.fields.map((value, i) => (
             <View
               key={draft.labels[i]}
               style={[
                 s.panel,
                 {
+                  flexGrow: 1,
+                  flexBasis: draft.fields.length === 2 && fontScale <= 1.2 ? 264 : "100%",
                   padding: 15,
                   gap: 10,
                   borderWidth: 1,
@@ -179,7 +182,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
             </View>
           ))}
         </View>
-        <View style={{ gap: 8 }}>
+        <View style={[s.panel, { padding: 15, gap: 8 }]}>
           <View style={[s.row, { gap: 7 }]}>
             <Icon name="tag" size={15} tint={color.muted} />
             <Text style={s.sub}>Tags</Text>
@@ -188,7 +191,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
             accessibilityLabel="Tags"
             returnKeyType="done"
             clearButtonMode="while-editing"
-            style={s.field}
+            style={[s.body, { padding: 0, minHeight: 32 }]}
             placeholder="Separate tags with spaces"
             autoCapitalize="none"
             autoCorrect={false}

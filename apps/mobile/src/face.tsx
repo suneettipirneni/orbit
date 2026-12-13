@@ -21,10 +21,12 @@ export function ReadingCard({
   face,
   revealed,
   compact = false,
+  spacious = false,
 }: {
   face: Face;
   revealed: boolean;
   compact?: boolean;
+  spacious?: boolean;
 }) {
   const dark = useColorScheme() === "dark";
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -56,7 +58,12 @@ export function ReadingCard({
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 26, flexGrow: 1, justifyContent: "center", gap: 14 }}
+        contentContainerStyle={{
+          padding: spacious ? 40 : 26,
+          flexGrow: 1,
+          justifyContent: "center",
+          gap: 14,
+        }}
       >
         <Text maxFontSizeMultiplier={1.5} style={[s.sub, { textAlign: "center" }]}>
           Question
@@ -66,7 +73,11 @@ export function ReadingCard({
           selectable
           style={[
             s.title,
-            { fontSize: revealed ? 19 : 26, fontWeight: "500", textAlign: "center" },
+            {
+              fontSize: spacious ? (revealed ? 24 : 34) : revealed ? 19 : 26,
+              fontWeight: "500",
+              textAlign: "center",
+            },
           ]}
         >
           {front}
@@ -86,7 +97,11 @@ export function ReadingCard({
             <Text
               maxFontSizeMultiplier={2}
               selectable
-              style={[s.title, { textAlign: "center", fontWeight: "600" }]}
+              style={[
+                s.title,
+                { textAlign: "center", fontWeight: "600" },
+                spacious && { fontSize: 34 },
+              ]}
             >
               {back}
             </Text>
@@ -102,6 +117,9 @@ export function ReadingCard({
   const html =
     '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src file: data:; media-src file: data:; font-src file: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
+    (dark
+      ? '<meta name="color-scheme" content="dark">'
+      : '<meta name="color-scheme" content="light">') +
     "<style>" +
     face.css +
     " body.card{padding:20px;overflow-wrap:anywhere;margin:0}img,video,audio{max-width:100%}" +

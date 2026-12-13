@@ -1,7 +1,11 @@
+import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Suspense, use } from "react";
 import { Alert, Text, View, useWindowDimensions } from "react-native";
+import { Button, Menu, ToolbarItem } from "@expo/ui/swift-ui";
+import { labelStyle, disabled } from "@expo/ui/swift-ui/modifiers";
+import { DetailPane } from "./split";
 import { Cover } from "./artwork";
 import { grades } from "./collection";
 import type { SFSymbol } from "expo-symbols";
@@ -12,21 +16,48 @@ import { Count, Icon, Page, LoadError, Skeleton, State, color, gradeColors, s } 
 
 export default function Card() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <CardInspector id={id} />;
+}
+export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const focused = useIsFocused();
+  const { pad } = useStudyLayout();
   const { source } = useAsyncRead(loadDetail, id, undefined, { enabled: focused });
   return (
-    <Suspense fallback={<CardLoading />}>
-      <CardContent id={id} source={source} />
+    <Suspense
+      fallback={
+        onDeleted && !pad ? (
+          <DetailPane>
+            <CardLoading />
+          </DetailPane>
+        ) : (
+          <CardLoading />
+        )
+      }
+    >
+      <CardContent onDeleted={onDeleted} id={id} source={source} />
     </Suspense>
   );
 }
 async function loadDetail(id: string): Promise<Detail> {
   return JSON.parse(await db.detail(id));
 }
-function CardContent({ id, source }: { id: string; source: Promise<ReadResult<Detail>> }) {
+function CardContent({
+  id,
+  source,
+  onDeleted,
+}: {
+  onDeleted?: () => void;
+  id: string;
+  source: Promise<ReadResult<Detail>>;
+}) {
   const { pending, run } = useButtonAction();
+  const { pad } = useStudyLayout();
+  const routes = useDeckRoutes();
   const result = use(source);
-  if (result.error !== undefined) return <LoadError error={result.error} />;
+  if (result.error !== undefined) {
+    const error = <LoadError error={result.error} />;
+    return onDeleted && !pad ? <DetailPane>{error}</DetailPane> : error;
+  }
   const detail = result.data;
   const noteID = detail?.draft.id;
   function remove() {
@@ -39,25 +70,164 @@ function CardContent({ id, source }: { id: string; source: Promise<ReadResult<De
         onPress: () =>
           run((signal) =>
             db.deleteNote(noteID).then(() => {
-              if (!signal.aborted) router.back();
+              if (!signal.aborted) (onDeleted ?? router.back)();
             }, report),
           ),
       },
     ]);
   }
+  const edit = () => router.push({ pathname: "/editor", params: { card: id } });
+  const showDeck = () =>
+    router.navigate({ pathname: routes.deck, params: { id: detail.draft.deckID } });
+  const body = (
+    <Page maxWidth={pad ? padContentWidth : 720}>
+      <ReadingCard face={detail.face} revealed compact />
+      <View style={[s.panel, s.pad]}>
+        <Property icon="square.stack.3d.up" title="Deck">
+          <Cover name={detail.deck} width={17} />
+          <Text style={[s.body, { fontSize: 15, flexShrink: 1 }]}>
+            {detail.deck?.replaceAll("::", " › ")}
+          </Text>
+        </Property>
+        <Property icon="circle.dotted" title="State">
+          <State queue={detail.queue} />
+        </Property>
+        {detail.interval > 0 && (
+          <Property icon="calendar" title="Interval">
+            <Text style={s.body}>
+              {detail.interval} {detail.interval === 1 ? "day" : "days"}
+            </Text>
+          </Property>
+        )}
+        <Property icon="tag" title="Tags">
+          {detail.draft.tags ? (
+            detail.draft.tags.split(" ").map((t) => (
+              <Text
+                key={t}
+                style={[
+                  s.caption,
+                  {
+                    backgroundColor: color.raised,
+                    paddingHorizontal: 7,
+                    paddingVertical: 4,
+                    borderRadius: 6,
+                    overflow: "hidden",
+                    color: color.text,
+                  },
+                ]}
+              >
+                {t}
+              </Text>
+            ))
+          ) : (
+            <Text style={s.sub}>None</Text>
+          )}
+        </Property>
+      </View>
+
+      <View style={[s.panel, s.pad]}>
+        <View style={s.between}>
+          <View style={[s.row, { gap: 7 }]}>
+            <Text accessibilityRole="header" style={s.heading}>
+              Review history
+            </Text>
+            <Count n={detail.reviews} />
+          </View>
+          <Text style={s.sub}>
+            {detail.lapses} {detail.lapses === 1 ? "lapse" : "lapses"}
+          </Text>
+        </View>
+        {!detail.history?.length && <Text style={s.sub}>No recorded reviews.</Text>}
+        {detail.history?.map((entry) => {
+          const time = new Date(entry.timestamp);
+          return (
+            <View
+              key={entry.timestamp}
+              style={[
+                s.between,
+                { borderBottomWidth: 0.5, borderColor: color.line, paddingBottom: 12 },
+              ]}
+            >
+              <View style={[s.row, { gap: 7, flexWrap: "wrap" }]}>
+                <Text style={[s.body, { fontSize: 14 }]}>
+                  {time.toLocaleDateString("en", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </Text>
+                <Text style={s.caption}>
+                  {time.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  s.caption,
+                  {
+                    color: gradeColors[entry.rating - 1] ?? color.muted,
+                    textTransform: "capitalize",
+                  },
+                ]}
+              >
+                {grades[entry.rating - 1] ?? "Manual"}
+              </Text>
+              <Text style={s.sub}>{(entry.milliseconds / 1000).toFixed(1)} s</Text>
+            </View>
+          );
+        })}
+        {detail.reviews > 30 && <Text style={s.sub}>Showing the latest 30 entries.</Text>}
+      </View>
+    </Page>
+  );
+  if (onDeleted && !pad)
+    return (
+      <DetailPane
+        actions={
+          <>
+            <ToolbarItem placement="topBarTrailing">
+              <Button
+                label="Edit note"
+                systemImage="pencil"
+                modifiers={[labelStyle("iconOnly"), disabled(!noteID || pending)]}
+                onPress={edit}
+              />
+            </ToolbarItem>
+            <ToolbarItem placement="topBarTrailing">
+              <Menu
+                label="Card options"
+                systemImage="ellipsis"
+                modifiers={[labelStyle("iconOnly"), disabled(!noteID || pending)]}
+              >
+                <Button label="Show deck" systemImage="rectangle.stack" onPress={showDeck} />
+                <Button
+                  label="Delete note"
+                  systemImage="trash"
+                  role="destructive"
+                  onPress={remove}
+                />
+              </Menu>
+            </ToolbarItem>
+          </>
+        }
+      >
+        {body}
+      </DetailPane>
+    );
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: "Card",
-          headerTransparent: false,
-        }}
-      />
+      {!onDeleted && (
+        <Stack.Screen
+          options={{
+            title: "Card",
+            headerTransparent: false,
+          }}
+        />
+      )}
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon="pencil"
           accessibilityLabel="Edit note"
-          onPress={() => router.push({ pathname: "/editor", params: { card: id } })}
+          onPress={edit}
           disabled={!noteID || pending}
         />
         <Stack.Toolbar.Menu
@@ -65,12 +235,7 @@ function CardContent({ id, source }: { id: string; source: Promise<ReadResult<De
           accessibilityLabel="Card options"
           disabled={!noteID || pending}
         >
-          <Stack.Toolbar.MenuAction
-            icon="rectangle.stack"
-            onPress={() =>
-              detail && router.navigate({ pathname: "/deck", params: { id: detail.draft.deckID } })
-            }
-          >
+          <Stack.Toolbar.MenuAction icon="rectangle.stack" onPress={showDeck}>
             Show deck
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="trash" destructive onPress={remove}>
@@ -79,103 +244,7 @@ function CardContent({ id, source }: { id: string; source: Promise<ReadResult<De
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
 
-      <Page>
-        <ReadingCard face={detail.face} revealed compact />
-        <View style={[s.panel, s.pad]}>
-          <Property icon="square.stack.3d.up" title="Deck">
-            <Cover name={detail.deck} width={17} />
-            <Text style={[s.body, { fontSize: 15, flexShrink: 1 }]}>
-              {detail.deck?.replaceAll("::", " › ")}
-            </Text>
-          </Property>
-          <Property icon="circle.dotted" title="State">
-            <State queue={detail.queue} />
-          </Property>
-          {detail.interval > 0 && (
-            <Property icon="calendar" title="Interval">
-              <Text style={s.body}>
-                {detail.interval} {detail.interval === 1 ? "day" : "days"}
-              </Text>
-            </Property>
-          )}
-          <Property icon="tag" title="Tags">
-            {detail.draft.tags ? (
-              detail.draft.tags.split(" ").map((t) => (
-                <Text
-                  key={t}
-                  style={[
-                    s.caption,
-                    {
-                      backgroundColor: color.raised,
-                      paddingHorizontal: 7,
-                      paddingVertical: 4,
-                      borderRadius: 6,
-                      overflow: "hidden",
-                      color: color.text,
-                    },
-                  ]}
-                >
-                  {t}
-                </Text>
-              ))
-            ) : (
-              <Text style={s.sub}>None</Text>
-            )}
-          </Property>
-        </View>
-
-        <View style={s.line} />
-        <View style={{ gap: 12 }}>
-          <View style={s.between}>
-            <View style={[s.row, { gap: 7 }]}>
-              <Text style={s.heading}>Review history</Text>
-              <Count n={detail.reviews} />
-            </View>
-            <Text style={s.sub}>
-              {detail.lapses} {detail.lapses === 1 ? "lapse" : "lapses"}
-            </Text>
-          </View>
-          {!detail.history?.length && <Text style={s.sub}>No recorded reviews.</Text>}
-          {detail.history?.map((entry) => {
-            const time = new Date(entry.timestamp);
-            return (
-              <View
-                key={entry.timestamp}
-                style={[
-                  s.between,
-                  { borderBottomWidth: 0.5, borderColor: color.line, paddingBottom: 12 },
-                ]}
-              >
-                <View style={[s.row, { gap: 7, flexWrap: "wrap" }]}>
-                  <Text style={[s.body, { fontSize: 14 }]}>
-                    {time.toLocaleDateString("en", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </Text>
-                  <Text style={s.caption}>
-                    {time.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    s.caption,
-                    {
-                      color: gradeColors[entry.rating - 1] ?? color.muted,
-                      textTransform: "capitalize",
-                    },
-                  ]}
-                >
-                  {grades[entry.rating - 1] ?? "Manual"}
-                </Text>
-                <Text style={s.sub}>{(entry.milliseconds / 1000).toFixed(1)} s</Text>
-              </View>
-            );
-          })}
-          {detail.reviews > 30 && <Text style={s.sub}>Showing the latest 30 entries.</Text>}
-        </View>
-      </Page>
+      {body}
     </>
   );
 }
