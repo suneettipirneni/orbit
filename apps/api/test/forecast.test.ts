@@ -30,6 +30,7 @@ test("forecast API validates scope, preference and inclusive bounds before dispa
     ])
       assert.equal((await post("forecastCardSearch", input)).status, 400);
     assert.equal((await post("dueForecast", { search: 1 })).status, 400);
+    assert.equal((await post("statistics", { days: 30, includeForecast: "false" })).status, 400);
     assert.equal((await post("setForecastBacklog", { show: "true" })).status, 400);
     assert.equal(calls.length, 0);
     for (const [command, input] of [
