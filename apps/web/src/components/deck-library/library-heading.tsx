@@ -43,7 +43,7 @@ export function LibraryHeading({
         </Button>
         <Button variant="outline" onClick={addNote} title="Add note">
           <Plus data-icon="inline-start" />
-          <span>Add note</span>
+          <span className="max-[380px]:sr-only">Add note</span>
         </Button>
       </div>
     </WorkspacePath>

@@ -209,20 +209,26 @@ export function useStudySets(
         size="sm"
         variant="ghost"
         disabled={disabled}
+        aria-label="Add to set"
+        title="Add to set"
+        className="batch-secondary-action"
         onClick={() => show("save", [...batch.cardIds!])}
       >
         <FolderPlus />
-        Add to set
+        <span>Add to set</span>
       </Button>
       {desktop && (
         <Button
           size="sm"
           variant="ghost"
           disabled={disabled}
+          aria-label="Share"
+          title="Share"
+          className="batch-secondary-action"
           onClick={() => show("share", [...batch.cardIds!])}
         >
           <Share />
-          Share
+          <span>Share</span>
         </Button>
       )}
       {active && !recent && !snapshot && (

@@ -48,6 +48,32 @@ struct CollectionTests {
         let result = try await Collection(folder: folder).history()
         #expect(result.map(\.ref) == [events[0].ref] + events.map(\.ref))
     }
+    @Test func filterCatalogAndSavedFace() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = Collection(folder: folder)
+        let deck = try await db.saveDeck("Natural history::Field guide")
+        try await db.save(NoteDraft(deckID: deck, fields: ["<b>Moss</b>", "Observed"], tags: "plot::north"))
+        #expect(try await db.filterValues("deck").contains("Natural history::Field guide"))
+        #expect(try await db.filterValues("tag").contains("plot"))
+        #expect(try await db.filterValues("tag").contains("plot::north"))
+        let page = try await db.browse(#"(deck:"Natural history" OR tag:other) -is:suspended tag:plot"#, scope: "is:new", deckID: deck)
+        let row = try #require(page.rows.first)
+        // New Basic input is plain text. Editing a saved field accepts Anki HTML.
+        let original = try await db.detail(row.id)
+        #expect(original.face.front.contains("&lt;b&gt;Moss&lt;/b&gt;"))
+        var draft = original.draft
+        draft.fields[0] = "<b>Moss</b>"
+        try await db.save(draft)
+        let detail = try await db.detail(row.id)
+        #expect(try await db.filterValues("note").contains(detail.noteType ?? ""))
+        #expect(try await db.filterValues("card").contains(detail.template ?? ""))
+        #expect(detail.face.front.contains("<b>Moss</b>"))
+        #expect(detail.face.back.contains("Observed"))
+        #expect(detail.history.isEmpty)
+        await #expect(throws: OrbitError.self) { try await db.filterValues("unknown") }
+    }
+
     @Test func offlineStudy() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

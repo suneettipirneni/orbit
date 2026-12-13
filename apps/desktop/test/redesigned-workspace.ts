@@ -46,6 +46,11 @@ try {
     assert.ok(await button("Backups").isVisible());
     const session = page.getByRole("region", { name: "Next study session" });
     await session.getByRole("button", { name: "Start studying Geology" }).waitFor();
+    await button("Browse cards in Geology").click();
+    await button("Quartz").waitFor();
+    assert.equal(await button("Moss").count(), 0);
+    await button("Deck library").click();
+    await days.waitFor();
     await page.evaluate(() => document.fonts.ready);
     const cover = (name: string) => button(name).locator(".deck-cover").getAttribute("data-cover");
     const family = await cover("Natural history");
@@ -73,6 +78,13 @@ try {
       "0s",
     );
     await button("Forecast").click();
+    // Selection geometry is published by ResizeObserver before paint.
+    await chart.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
     const indicator = await chart.evaluate((group) => {
       const active = group.querySelector<HTMLElement>('[aria-pressed="true"]')!;
       const track = getComputedStyle(group, "::before");
@@ -138,6 +150,15 @@ try {
     await page.locator('.queue button[id^="deck-"]:focus').waitFor();
     await page.keyboard.press("ArrowUp");
     assert.ok(await search.evaluate((el) => el === document.activeElement));
+    await search.fill("Natural history");
+    await search.press("ArrowDown");
+    const [keyboardReview] = await Promise.all([
+      waitForReviewer(app),
+      page.keyboard.press("Meta+Enter"),
+    ]);
+    await keyboardReview.getByRole("button", { name: "Show answer", exact: true }).waitFor();
+    await keyboardReview.close();
+    await search.fill("");
     await page.keyboard.press("Control+k");
     const finder = page.locator('[data-slot="command-input"]');
     await finder.fill("New deck");

@@ -12,6 +12,12 @@ public final class OrbitAnkiModule: Module {
 
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
+        View(CardSearchView.self) {
+            Events("onSearch")
+            Prop("value") { (view: CardSearchView, value: SearchValue) in
+                view.apply(value)
+            }
+        }
         let db = collection
 
         AsyncFunction("timeMachine") { () async throws -> String in
@@ -63,6 +69,12 @@ public final class OrbitAnkiModule: Module {
         }
         AsyncFunction("decks") { () async throws -> String in
             try await json(db.decks())
+        }
+        AsyncFunction("matchingCards") { (query: String) async throws -> [String] in
+            try await db.search(query, scope: "", deckID: nil)
+        }
+        AsyncFunction("filterValues") { (field: String) async throws -> [String] in
+            try await db.filterValues(field)
         }
         AsyncFunction("browse") { (text: String, scope: String, deck: String?) async throws -> String in
             try await json(db.browse(text, scope: scope, deckID: deck))

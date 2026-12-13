@@ -223,8 +223,8 @@ export function Sidebar({
           </nav>
         </SidebarContent>
         {!desktop && (isMobile || open) && (
-          <SidebarFooter className="@container">
-            <AppearanceControl />
+          <SidebarFooter className="@container border-t border-line p-3">
+            <AppearanceControl compact />
           </SidebarFooter>
         )}
         {desktop && (

@@ -40,9 +40,9 @@ function Metric({
     >
       <View style={[s.row, { gap: 6 }]}>
         <Icon name={time ? "clock.fill" : "checkmark.circle.fill"} size={16} tint={tint} />
-        <Text style={[s.label, { fontSize: 16, color: tint }]}>{label}</Text>
+        <Text style={[s.label, { flexShrink: 1, fontSize: 16, color: tint }]}>{label}</Text>
       </View>
-      <View style={s.between}>
+      <View style={[s.between, { flexWrap: "wrap" }]}>
         <Text style={[s.value, { fontSize: 28 }]}>{value}</Text>
         {!!total && (
           <Host style={{ height: 38, width: 84 }} aria-hidden>
@@ -94,18 +94,19 @@ function Ratings({ days, day }: { days: Day[]; day?: Day }) {
           {day ? "No answers on this day." : "Rate a card during study to see the breakdown."}
         </Text>
       )}
-      {entries.map(({ x, y, color: tint }) => (
-        <View key={x} accessible style={s.row}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tint }} />
-          <Text style={[s.body, { flex: 1, textTransform: "capitalize" }]}>{x}</Text>
-          <Text style={[s.label, { fontVariant: ["tabular-nums"] }]}>{y.toLocaleString()}</Text>
-          <Text
-            style={[s.sub, { minWidth: 48, textAlign: "right", fontVariant: ["tabular-nums"] }]}
-          >
-            {total ? Math.round((y / total) * 100) + "%" : "—"}
-          </Text>
-        </View>
-      ))}
+      {total > 0 &&
+        entries.map(({ x, y, color: tint }) => (
+          <View key={x} accessible style={s.row}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tint }} />
+            <Text style={[s.body, { flex: 1, textTransform: "capitalize" }]}>{x}</Text>
+            <Text style={[s.label, { fontVariant: ["tabular-nums"] }]}>{y.toLocaleString()}</Text>
+            <Text
+              style={[s.sub, { minWidth: 48, textAlign: "right", fontVariant: ["tabular-nums"] }]}
+            >
+              {Math.round((y / total) * 100) + "%"}
+            </Text>
+          </View>
+        ))}
     </View>
   );
 }

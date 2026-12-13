@@ -22,7 +22,7 @@ import {
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useWindowDimensions, View, Text as Caption } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { grades, type Grade } from "./collection";
 import { color, glassAvailable, gradeColors, s } from "./ui";
 
@@ -52,23 +52,22 @@ export function StudyProgress({ answers, remaining }: { answers: number; remaini
 }
 
 export function StudyActions({
+  twoRows,
   revealed,
   intervals,
   busy,
   rate,
   reveal,
 }: {
+  twoRows: boolean;
   revealed: boolean;
   intervals: string[];
   busy: boolean;
   rate: (grade: Grade) => void;
   reveal: () => void;
 }) {
-  const { width, height, fontScale } = useWindowDimensions();
-  const { left, right } = useSafeAreaInsets();
-  const available = width - left - right;
-  const rows =
-    height > 520 && (available < 375 || (fontScale > 1.2 && available < 560)) ? [0, 2] : [0];
+  const { height } = useWindowDimensions();
+  const rows = twoRows ? [0, 2] : [0];
   const compact = height < 500 || rows.length > 1;
   const actions = rows.map((start) => (
     <HStack key={start} spacing={9}>

@@ -28,6 +28,8 @@ export type Face = { front: string; back: string; css: string; media: string };
 export type Detail = {
   face: Face;
   draft: Draft;
+  noteType?: string;
+  template?: string;
   reviews: number;
   queue: number;
   interval: number;
@@ -63,6 +65,8 @@ export const db = requireNativeModule<{
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
   decks(): Promise<string>;
+  matchingCards(query: string): Promise<string[]>;
+  filterValues(field: string): Promise<string[]>;
   browse(text: string, scope: string, deck: string | null): Promise<string>;
   more(cursor: string): Promise<string>;
   endSearch(cursor: string): Promise<void>;

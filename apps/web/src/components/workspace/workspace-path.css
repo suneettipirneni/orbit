@@ -21,6 +21,12 @@
 }
 
 @media (max-width: 480px) {
+  .workspace-location:has(.library-actions) {
+    @apply gap-1.5 pr-2;
+  }
+  .library-actions {
+    @apply gap-1;
+  }
   .workspace-context:has(.library-date) {
     display: none;
   }

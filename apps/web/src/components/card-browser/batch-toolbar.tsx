@@ -62,6 +62,9 @@ export function BatchToolbar({
       <ButtonGroup aria-label="Organize selected notes">
         <Button
           id="open-card-move"
+          title="Move deck"
+          aria-label="Move deck"
+          className="batch-organize"
           data-workspace-command=""
           variant="ghost"
           size="sm"
@@ -70,10 +73,13 @@ export function BatchToolbar({
           onClick={() => batch.dispatch({ type: "open", panel: "move" })}
         >
           <Layers2 />
-          Move deck
+          <span>Move deck</span>
         </Button>
         <Button
           id="open-batch-tags"
+          title="Tags"
+          aria-label="Tags"
+          className="batch-organize"
           data-workspace-command=""
           variant="ghost"
           size="sm"
@@ -82,7 +88,7 @@ export function BatchToolbar({
           onClick={() => batch.dispatch({ type: "open", panel: "tags" })}
         >
           <Tags />
-          Tags
+          <span>Tags</span>
         </Button>
         <SelectionMark batch={batch} mode={mode} revision={revision} current={current} />
       </ButtonGroup>

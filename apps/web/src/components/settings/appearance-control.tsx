@@ -4,7 +4,7 @@ import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { readAppearance, saveAppearance, type Appearance } from "../../lib/appearance";
 import { SettingsRow } from "./settings-row";
 
-export function AppearanceControl() {
+export function AppearanceControl({ compact = false }: { compact?: boolean }) {
   const [mode, setMode] = useState<Appearance>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -19,56 +19,60 @@ export function AppearanceControl() {
       if (!signal.aborted) setError("Could not save appearance. Try again.");
     }
   }
-  return (
-    <SettingsRow
+  const feedback = error && (
+    <span role="alert" className="text-destructive">
+      {error}
+    </span>
+  );
+  const control = mode && (
+    <ViewSwitch<Appearance>
       label="Appearance"
-      icon={SunMoon}
-      tone="slate"
-      value={
-        error ? (
-          <span role="alert" className="text-destructive">
-            {error}
-          </span>
-        ) : undefined
+      value={mode}
+      className={
+        compact ? "w-full [&_button]:flex-1 [&_svg]:hidden" : "@max-[430px]:[&_svg]:hidden"
       }
-    >
-      {mode && (
-        <ViewSwitch<Appearance>
-          label="Appearance"
-          value={mode}
-          className="@max-[430px]:[&_svg]:hidden"
-          options={[
-            {
-              label: (
-                <>
-                  <Sun />
-                  Light
-                </>
-              ),
-              value: "light",
-            },
-            {
-              label: (
-                <>
-                  <Moon />
-                  Dark
-                </>
-              ),
-              value: "dark",
-            },
-            {
-              label: (
-                <>
-                  <Monitor />
-                  System
-                </>
-              ),
-              value: "system",
-            },
-          ]}
-          changeAction={change}
-        />
-      )}
+      options={[
+        {
+          label: (
+            <>
+              <Sun />
+              Light
+            </>
+          ),
+          value: "light",
+        },
+        {
+          label: (
+            <>
+              <Moon />
+              Dark
+            </>
+          ),
+          value: "dark",
+        },
+        {
+          label: (
+            <>
+              <Monitor />
+              System
+            </>
+          ),
+          value: "system",
+        },
+      ]}
+      changeAction={change}
+    />
+  );
+  if (compact)
+    return (
+      <>
+        {feedback}
+        {control}
+      </>
+    );
+  return (
+    <SettingsRow label="Appearance" icon={SunMoon} tone="slate" value={feedback}>
+      {control}
     </SettingsRow>
   );
 }

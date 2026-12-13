@@ -66,7 +66,7 @@
     @apply size-4;
   }
   :is(#workspace-nav, [data-slot="sidebar-footer"]) [data-slot="sidebar-menu-button"] {
-    @apply h-8 gap-2.5 rounded-lg font-[450];
+    @apply h-8 gap-2.5 rounded-lg px-2.5 font-[450];
     color: var(--navigation-ink);
   }
   :is(#workspace-nav, [data-slot="sidebar-footer"]) [data-slot="sidebar-menu-button"] > svg {
@@ -92,18 +92,21 @@
     [aria-current="page"] {
     background: transparent;
   }
+  #workspace-nav [data-slot="sidebar-menu"] {
+    @apply gap-0.5;
+  }
   .collection-navigation {
-    @apply mt-2;
+    @apply mt-1;
   }
   .collection-navigation::before {
     content: "";
-    @apply mx-2 mb-2 block h-px bg-line;
+    @apply mx-2 mb-3 block h-px bg-line;
   }
   .collection-navigation [aria-expanded] > svg {
     @apply size-3.5;
   }
   [data-slot="sidebar-footer"] [data-slot="sidebar-menu"] {
-    @apply gap-0;
+    @apply gap-0.5;
   }
   #workspace-nav [data-slot="sidebar-group-label"] {
     @apply text-caption font-semibold text-muted-foreground;

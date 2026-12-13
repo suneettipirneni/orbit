@@ -1,10 +1,10 @@
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
-import { Suspense, use } from "react";
+import { Suspense, use, useState } from "react";
 import { Alert, Text, View, useWindowDimensions } from "react-native";
-import { Button, Menu, ToolbarItem } from "@expo/ui/swift-ui";
-import { labelStyle, disabled } from "@expo/ui/swift-ui/modifiers";
+import { Button, Menu, ToolbarItem, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
+import { labelStyle, disabled, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { DetailPane } from "./split";
 import { Cover } from "./artwork";
 import { grades } from "./collection";
@@ -81,7 +81,7 @@ function CardContent({
     router.navigate({ pathname: routes.deck, params: { id: detail.draft.deckID } });
   const body = (
     <Page maxWidth={pad ? padContentWidth : 720}>
-      <ReadingCard face={detail.face} revealed compact />
+      <SavedCard key={id} detail={detail} />
       <View style={[s.panel, s.pad]}>
         <Property icon="square.stack.3d.up" title="Deck">
           <Cover name={detail.deck} width={17} />
@@ -248,6 +248,46 @@ function CardContent({
     </>
   );
 }
+export function SavedCard({ detail }: { detail: Detail }) {
+  const [side, setSide] = useState("Front");
+
+  return (
+    <View style={[s.panel, s.pad]}>
+      {!!detail.noteType && (
+        <Text style={s.caption}>
+          {[detail.noteType, detail.template].filter(Boolean).join(" · ")}
+        </Text>
+      )}
+      <Host style={{ width: "100%", height: 42 }}>
+        <Picker
+          label="Card preview"
+          selection={side}
+          onSelectionChange={setSide}
+          modifiers={[pickerStyle("segmented")]}
+        >
+          {["Front", "Back", "Fields"].map((name) => (
+            <Option key={name} modifiers={[tag(name)]}>
+              {name}
+            </Option>
+          ))}
+        </Picker>
+      </Host>
+      {side === "Fields" ? (
+        detail.draft.fields.map((value, i) => (
+          <View key={i} style={{ gap: 6 }}>
+            <Text style={s.caption}>{detail.draft.labels[i]}</Text>
+            <Text selectable style={s.body}>
+              {value || "—"}
+            </Text>
+          </View>
+        ))
+      ) : (
+        <ReadingCard face={detail.face} revealed={side === "Back"} compact />
+      )}
+    </View>
+  );
+}
+
 function Property({
   icon,
   title,

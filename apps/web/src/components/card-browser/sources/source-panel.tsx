@@ -31,7 +31,11 @@ export function SourcePanel({
   const [state, dispatch] = tree;
   const rows = visibleSources(nodes, state.expanded, "");
   return (
-    <SidebarGroup aria-label="Browse collection" data-workspace-events={commands}>
+    <SidebarGroup
+      className="mt-2 border-t border-line pt-2"
+      aria-label="Browse collection"
+      data-workspace-events={commands}
+    >
       <SidebarGroupLabel>Browse collection</SidebarGroupLabel>
       <SourceTree
         move={move}

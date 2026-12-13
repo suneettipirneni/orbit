@@ -8,7 +8,7 @@
     }
     [data-slot="sidebar-inner"] {
       background: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
-      --navigation-ink: var(--color-ink);
+      --navigation-ink: color-mix(in srgb, var(--color-ink) 70%, var(--color-subtle));
       --color-muted-foreground: var(--orbit-neutral-700);
     }
   }

@@ -64,6 +64,7 @@ struct ReviewEntry: Encodable, Sendable {
 struct CardDetail: Encodable, Sendable {
     let face: Face
     let draft: NoteDraft
+    let noteType, template: String?
     let reviews, queue, interval, lapses: Int
     let deck: String
     let history: [ReviewEntry]

@@ -544,7 +544,8 @@ function ProfileWorkspace({
                     dispatch({
                       type: "navigate",
                       screen: "Card browser",
-                      cardQuery: deckQuery(data.decks, id),
+                      browserMode: "cards",
+                      cardQuery: id === undefined ? "" : deckQuery(data.decks, id),
                     })
                   }
                   wide={wide}

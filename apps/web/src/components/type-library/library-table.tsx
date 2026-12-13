@@ -33,7 +33,7 @@ export function LibraryTable({
               {templates ? "Note type" : "Fields"}
             </TableHead>
             {!templates && (
-              <TableHead scope="col" data-numeric className="type-number">
+              <TableHead scope="col" data-numeric className="type-number type-templates">
                 Templates
               </TableHead>
             )}
@@ -62,22 +62,29 @@ export function LibraryTable({
                   <Button
                     id={"type-" + key}
                     variant="ghost"
-                    className="w-full justify-start px-0"
+                    className="h-auto w-full justify-start gap-2.5 px-0 py-1 text-left hover:bg-transparent"
                     aria-pressed={selected === key}
                     title={name}
                   >
                     <span className="type-symbol" data-tone={itemColor(type.name)}>
                       <Icon aria-hidden="true" />
                     </span>
-                    <span className="truncate">{name}</span>
-                    {templates && <small className="type-mobile-context">{type.name}</small>}
+                    <span className="min-w-0 whitespace-normal wrap-anywhere">
+                      {name}
+                      <small className="type-mobile-context">
+                        {templates
+                          ? type.name
+                          : type.templates.length +
+                            (type.templates.length === 1 ? " template" : " templates")}
+                      </small>
+                    </span>
                   </Button>
                 </TableHead>
                 <TableCell className="type-context" title={context}>
                   <span className="type-field-list">{context}</span>
                 </TableCell>
                 {!templates && (
-                  <TableCell className="type-number" data-numeric>
+                  <TableCell className="type-number type-templates" data-numeric>
                     {type.templates.length}
                   </TableCell>
                 )}

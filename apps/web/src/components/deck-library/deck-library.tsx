@@ -1,7 +1,7 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { AsyncContent } from "../../lib/async-content";
 import { FirstSession } from "@orbit/ui/components/session-card";
-import { StudyFocus } from "./study-focus";
+import { CollectionFocus, StudyFocus } from "./study-focus";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { deckQuery } from "./deck-query";
 import { StudyOutlook } from "./study-outlook";
@@ -26,7 +26,7 @@ interface Props {
   deck?: DeckRow;
   active: boolean;
   browseCard: (id: number) => void;
-  browseDeck: (id: number) => void;
+  browseDeck: (id?: number) => void;
   showStatistics: (id: number) => void;
   wide: boolean;
   detailsOpen: boolean;
@@ -103,7 +103,7 @@ export function DeckLibrary({
     data.fetchedAt,
     !!deck && active && detailsOpen && organization.editing !== deck.id,
   );
-  const showSession = data.desktop && !detailsOpen;
+  const showSession = !detailsOpen;
   const firstSession =
     showSession &&
     data.decks.every((item) => item.total === 0) &&
@@ -146,16 +146,24 @@ export function DeckLibrary({
                 {firstSession ? (
                   <FirstSession
                     create={() => native("addNote")}
-                    importCards={() => native("import")}
+                    importCards={data.desktop ? () => native("import") : undefined}
                   />
                 ) : (
-                  showSession && (
+                  showSession &&
+                  (data.desktop ? (
                     <StudyFocus
                       deck={nextDeck || undefined}
+                      browse={browseDeck}
                       deckPath={nextDeck ? tree.paths.get(nextDeck.id) : undefined}
                       study={() => nextDeck && native("study", nextDeck.id)}
                     />
-                  )
+                  ) : (
+                    <CollectionFocus
+                      roots={top}
+                      deckCount={data.decks.length}
+                      browse={() => browseDeck()}
+                    />
+                  ))
                 )}
                 {!firstSession && (
                   <MetricStrip history={outlook.data?.history} library={data} decks={top} />
@@ -164,7 +172,8 @@ export function DeckLibrary({
               <div className="study-worklist">
                 <DeckTable
                   tree={tree}
-                  study={data.desktop ? (id) => native("study", id) : undefined}
+                  action={data.desktop ? "study" : "browse"}
+                  open={data.desktop ? (id) => native("study", id) : browseDeck}
                   inline={wide}
                   selected={detailsOpen ? deck?.id : undefined}
                   select={(id) => {
@@ -174,7 +183,7 @@ export function DeckLibrary({
                   }}
                 />
               </div>
-              {(!firstSession || outlook.error) && (
+              {(!data.desktop || !firstSession || outlook.error) && (
                 <div className="library-overview">
                   <AsyncContent
                     source={outlook.source}

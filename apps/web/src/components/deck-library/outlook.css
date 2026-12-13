@@ -43,6 +43,9 @@
     @apply text-caption text-muted-foreground;
   }
 
+  .outlook-load ul {
+    @apply max-h-48 overflow-auto overscroll-contain pr-1;
+  }
   .outlook-load li + li {
     @apply border-t border-line/60;
   }

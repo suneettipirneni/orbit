@@ -1,7 +1,6 @@
 import { Chart, Host, type ChartDataPoint } from "@expo/ui/swift-ui";
 import { Text, View } from "react-native";
-import { sum, type Day } from "./collection";
-import { color, s } from "./ui";
+import { s } from "./ui";
 
 export function Ring({
   data,
@@ -48,23 +47,6 @@ export function Ring({
       >
         {label}
       </Text>
-    </View>
-  );
-}
-
-export function ActiveDays({ days, size = 110 }: { days: Day[]; size?: number }) {
-  const marks = days.map((day) => ({
-    x: String(day.date),
-    y: 1,
-    color: sum(day.ratings) ? color.green : color.raised,
-  }));
-  const active = days.filter((day) => sum(day.ratings) > 0).length;
-  return (
-    <View
-      accessible
-      accessibilityLabel={active + " active days in the last " + days.length + " days"}
-    >
-      <Ring data={marks} label="active days" value={active + "/" + days.length} size={size} />
     </View>
   );
 }

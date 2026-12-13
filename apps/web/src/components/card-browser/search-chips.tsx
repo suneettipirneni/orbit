@@ -12,6 +12,7 @@ import {
 } from "./search-query";
 
 interface Props {
+  deckNames?: ReadonlyMap<number, string>;
   changes?: boolean;
   query: string;
   parts: SearchPart[];
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function SearchChips({
+  deckNames,
   changes,
   query,
   parts,
@@ -76,9 +78,17 @@ export function SearchChips({
           <span className="truncate">{text}</span>
         </Button>
       );
-    const { field, operator, value, negative, from, to } = chipLabel(query, term, changes);
+    const chip = chipLabel(query, term, changes);
+    const { operator, negative, from, to } = chip;
+    // Display a readable path while preserving the exact ID and edit offsets in the query.
+    const deck = key === "did" ? deckNames?.get(Number(chip.value)) : undefined;
+    const fieldKey = deck ? "deck" : key;
+    const field = deck ? filters.deck : chip.field;
+    const value = deck ?? chip.value;
     const description =
-      (Object.hasOwn(filters, key) ? filters[key] : field) + (negative ? " Not " : " ") + value;
+      (Object.hasOwn(filters, fieldKey) ? filters[fieldKey] : field) +
+      (negative ? " Not " : " ") +
+      value;
     const negate = (negative ? "Include " : "Exclude ") + field + " " + value;
     return (
       <span className="search-chip" data-search-tone={tokenTone(key)}>
@@ -93,8 +103,8 @@ export function SearchChips({
           aria-expanded={selected === start}
           onClick={(event) => edit(start, end, event.currentTarget)}
         >
-          <FilterIcon field={key} />
-          <span className="truncate" data-field={key}>
+          <FilterIcon field={fieldKey} />
+          <span className="truncate" data-field={fieldKey}>
             {field}
           </span>
         </Button>
@@ -116,7 +126,7 @@ export function SearchChips({
           size="xs"
           className="min-w-0 shrink rounded-none px-1.5 text-caption text-ink"
           aria-label={"Edit " + description}
-          title={text}
+          title={deck ? deck + " · " + text : text}
           disabled={disabled}
           aria-expanded={selected === from}
           onClick={(event) => edit(from, to, event.currentTarget)}

@@ -286,6 +286,32 @@ extension Collection {
         return CardPage(rows: result, total: total, cursor: rest.isEmpty ? nil : token)
     }
 
+    // Read the catalogs, not the first page of cards. Parent tags can match
+    // a whole branch even when no note carries the parent by itself.
+    func filterValues(_ field: String) throws -> [String] {
+        let sql: String
+        switch field {
+        case "deck": sql = "SELECT name FROM decks"
+        case "tag": sql = "SELECT tag FROM tags"
+        case "note": sql = "SELECT name FROM notetypes"
+        case "card": sql = "SELECT name FROM templates"
+        default: throw OrbitError("Unknown filter field.")
+        }
+        var names: [String: String] = [:]
+        for row in try rows(sql, []) {
+            guard var name = row.first as? String else { continue }
+            if field == "deck" { name = name.replacingOccurrences(of: "\u{1f}", with: "::") }
+            names[name.lowercased()] = name
+            if field == "tag" {
+                while let separator = name.range(of: "::", options: .backwards) {
+                    name = String(name[..<separator.lowerBound])
+                    names[name.lowercased()] = name
+                }
+            }
+        }
+        return names.values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     func search(_ text: String, scope: String, deckID: String?) throws -> [String] {
         var nodes: [Object] = [text, scope].filter { !$0.isEmpty }.map { ["parsableText": $0] }
         if let deckID { nodes.append(["deck": try call("GetDeck", ["did": deckID]).read("name") as String]) }
@@ -330,7 +356,14 @@ extension Collection {
                 return ReviewEntry(timestamp: time, rating: ease, milliseconds: ms)
             }
         let deck = try call("GetDeck", ["did": draft.deckID])
-        return try CardDetail(face: render(id), draft: draft, reviews: card.read("reps"),
+        let names = try rows("""
+            SELECT n.name, t.name FROM notetypes n JOIN templates t ON n.id=t.ntid
+            JOIN cards c ON c.id=? WHERE n.id=? AND (t.ord=c.ord OR t.ord=0)
+            ORDER BY t.ord DESC LIMIT 1
+            """, [id, type]).first
+        return try CardDetail(face: render(id), draft: draft,
+                              noteType: names?[0] as? String, template: names?[1] as? String,
+                              reviews: card.read("reps"),
                               queue: card.read("queue"), interval: card.read("interval"),
                               lapses: card.read("lapses"), deck: deck.read("name"), history: history)
     }

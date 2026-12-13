@@ -440,6 +440,7 @@ export function CardBrowser({
             }}
           >
             <SearchBar
+              decks={decks}
               editorControls={editorControls}
               refresh={onChanged}
               duplicateSearch={

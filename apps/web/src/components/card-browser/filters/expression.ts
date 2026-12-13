@@ -1,29 +1,12 @@
 import type { CardScope } from "@orbit/contracts";
-export const fields = {
-  state: "Card state",
-  mark: "Note mark",
-  deck: "Deck",
-  tag: "Tag",
-  note: "Note type",
-  card: "Card type",
-  flag: "Flag",
-  ivl: "Interval (days)",
-  reps: "Reviews",
-  lapses: "Lapses",
-  added: "Added in last (days)",
-  rated: "Answer history",
-  introduced: "First studied (days)",
-  edited: "Note edited (days)",
-} as const;
-export const changeFields = {
-  change: "Change type",
-  property: "Changed property",
-  before: "Before",
-  after: "After",
-  source: "Source",
-  steps: "Event count",
-} as const;
-export type Field = keyof typeof fields | keyof typeof changeFields;
+import { choices, escapeFilterValue, type Field } from "@orbit/contracts/search";
+export {
+  fields,
+  changeFields,
+  choices,
+  escapeFilterValue,
+  type Field,
+} from "@orbit/contracts/search";
 export type Rule = {
   id: string;
   type: "rule";
@@ -33,30 +16,6 @@ export type Rule = {
   rating?: string;
 };
 export type Group = { id: string; type: "group"; join: "all" | "any"; items: (Rule | Group)[] };
-export const choices: Partial<Record<Field, string[]>> = {
-  change: [
-    "Unsuspended",
-    "Suspended",
-    "Flag",
-    "Fields",
-    "Tags",
-    "Added",
-    "Deleted",
-    "Deck",
-    "Decks",
-    "Study sets",
-    "Schedule",
-    "Reviews",
-    "Lapses",
-    "Note type",
-    "Buried",
-    "Unburied",
-  ],
-  source: ["Browser", "Editor", "Study", "Study set", "Undo", "Redo"],
-  mark: ["marked"],
-  state: ["new", "due", "review", "learn", "suspended", "buried"],
-  flag: ["0", "1", "2", "3", "4", "5", "6", "7"],
-};
 export const dayWindow = (field: Field) => ["added", "introduced", "edited"].includes(field);
 export const numeric = (field: Field) =>
   dayWindow(field) || ["ivl", "reps", "lapses", "steps"].includes(field);
@@ -134,11 +93,6 @@ function expression(item: Rule | Group): string {
   if (field === "flag") return prefix + "flag:" + value;
   const escaped = escapeFilterValue(value);
   return prefix + '"' + field + ":" + (op === "contains" ? "*" + escaped + "*" : escaped) + '"';
-}
-export function escapeFilterValue(value: string) {
-  return Array.from(value, (char) =>
-    ['"', String.fromCharCode(92), "*", "_"].includes(char) ? String.fromCharCode(92) + char : char,
-  ).join("");
 }
 export function buildQuery(base: string, tree: Group) {
   return combineQuery(base, expression(tree));
