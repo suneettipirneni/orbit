@@ -68,19 +68,7 @@ body:has(#qa > .orbit-face) {
 }
 #qa
   > .orbit-face:not(
-    :has(
-      .orbit-prose,
-      input,
-      table,
-      pre,
-      img,
-      video,
-      audio,
-      canvas,
-      iframe,
-      mjx-container,
-      .orbit-cloze-extra
-    )
+    :has(.orbit-prose, input, table, pre, img, video, audio, canvas, iframe, mjx-container)
   ) {
   display: flex;
   flex-direction: column;
@@ -123,6 +111,12 @@ body:has(#qa > .orbit-face) {
 }
 
 @media (min-width: 720px) {
+  html[data-stock-review] body:has(#qa > .orbit-face) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    align-content: safe center;
+  }
   #qa:has(> .orbit-face) {
     --group-review: 1;
     min-height: 0;
@@ -161,6 +155,30 @@ body:has(#qa > .orbit-face) {
 .orbit-face :where(img, video) {
   object-fit: contain;
 }
+/* Imported Anki formulas can have opaque white paper or transparent pixels. */
+:is(.orbit-face, html[data-stock-preview] #qa) img.latex {
+  vertical-align: middle;
+  mix-blend-mode: multiply;
+  filter: none;
+}
+@media (prefers-color-scheme: dark) {
+  :is(.orbit-face, html[data-stock-preview] #qa) img.latex {
+    mix-blend-mode: screen;
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+.orbit-face img.latex[alt^="\\begin{displaymath}"] {
+  display: block;
+  margin: 0.5em auto;
+}
+.orbit-face[data-cloze-card] .cloze:has(> img.latex, > mjx-container) {
+  display: inline-block;
+  vertical-align: middle;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-block: 0.2em;
+  padding: 0.22em 0.35em;
+}
 :where(.orbit-face) :where(video[controls], audio[controls]) {
   display: block;
   margin-block: 0.5em;
@@ -169,35 +187,58 @@ body:has(#qa > .orbit-face) {
   margin: 0.65em 0;
 }
 .orbit-face[data-cloze-card] .cloze {
-  --cloze-ink: light-dark(#094d9d, #a8d2ff);
-  --cloze-fill: light-dark(#e5f0ff, #203d61);
-  --cloze-line: light-dark(#3382ee, #519cfb);
+  --cloze-ink: light-dark(#07458e, #c9e3ff);
+  --cloze-fill: light-dark(#dfedff, #203d61);
+  --cloze-line: light-dark(#0966d8, #58afff);
   color: var(--cloze-ink);
   background: var(--cloze-fill);
-  border-radius: 0.2em;
+  border-radius: 0.26em;
   box-decoration-break: clone;
-  padding: 0.015em 0.18em;
+  padding: 0.035em 0.23em;
   font-weight: 600;
-  border-block-end: 1px solid var(--cloze-line);
 }
 .orbit-face[data-cloze-card] .cloze[data-cloze] {
-  background-color: transparent;
-  border-block-end-style: dashed;
+  color: light-dark(#0656bb, #87bfff);
+  background: color-mix(in srgb, var(--cloze-line) 9%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--cloze-line) 75%, transparent);
+  outline-offset: -1px;
 }
 .orbit-face[data-cloze-card] .cloze.orbit-blank {
-  background-color: var(--cloze-fill);
-  padding-inline: 0.55em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 2.7em;
+  height: 1.2em;
+  font-size: 1em;
+  padding: 0;
+  line-height: 1;
+}
+.orbit-face[data-cloze-card] .orbit-blank::before {
+  content: "";
+  width: 0.16em;
+  height: 0.16em;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    -0.34em 0,
+    0.34em 0;
+}
+.orbit-face .orbit-extra-label {
+  align-self: stretch;
+  justify-content: center;
+  border-block-start: 1px solid var(--study-rule);
+  margin: 20px 0 6px;
+  padding-block-start: 16px;
+}
+.orbit-face:has(.orbit-prose, img, table, pre, video) .orbit-extra-label {
+  justify-content: start;
 }
 .orbit-face .orbit-cloze-extra {
-  margin-block-start: 1em;
-  padding-block-start: 0.8em;
-  border-block-start: 1px solid var(--study-rule);
-  color: var(--study-caption);
-  font-size: 16px;
-  line-height: 1.5;
-  font-weight: 400;
+  color: var(--study-ink);
+  font: 400 var(--study-prose-size) / var(--study-prose-leading) var(--study-font);
   letter-spacing: normal;
-  text-wrap: wrap;
+  text-wrap: pretty;
 }
 /* Anki marks each part of a typed comparison independently. */
 .orbit-face #typeans .typeGood {
@@ -429,36 +470,83 @@ html[data-stock-preview] body.card {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .orbit-face[data-side="reviewQuestion"] {
-    animation: study-arrive 170ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  .orbit-face[data-reposition] > .orbit-side-label:first-child {
+    animation: study-label 260ms cubic-bezier(0.2, 0.85, 0.24, 1);
   }
-  .orbit-answer,
+  .orbit-face[data-reposition] > .orbit-question,
+  .orbit-face[data-cloze-card][data-reposition] > .orbit-answer {
+    align-self: center;
+    max-width: 100%;
+    animation: study-prompt 260ms cubic-bezier(0.2, 0.85, 0.24, 1);
+  }
+  .orbit-face:not([data-cloze-card]) > .orbit-answer,
   .orbit-side-label[data-answer] {
-    animation: study-reveal 210ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: study-reveal 210ms cubic-bezier(0.2, 0.85, 0.24, 1) 55ms backwards;
   }
   .orbit-face hr#answer {
-    transform-origin: left center;
-    animation: study-divide 170ms ease-out;
+    animation: study-divide 210ms cubic-bezier(0.2, 0.85, 0.24, 1) 25ms backwards;
   }
-  .orbit-face:dir(rtl) hr#answer {
-    transform-origin: right center;
+  .orbit-face[data-cloze-card] .orbit-answer .cloze {
+    animation: study-fill 260ms cubic-bezier(0.2, 0.85, 0.24, 1) backwards;
+  }
+  .orbit-face[data-cloze-card] .orbit-answer .orbit-word {
+    display: inline-block;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    line-height: 1.2;
+  }
+  .orbit-face[data-cloze-card] .orbit-answer .orbit-fill {
+    animation-name: study-fill, study-expand;
+    animation-duration: 210ms, 150ms;
+    animation-delay: 55ms, 0ms;
+  }
+  .orbit-face .orbit-cloze-extra,
+  .orbit-face .orbit-extra-label {
+    animation: study-reveal 210ms cubic-bezier(0.2, 0.85, 0.24, 1) 90ms backwards;
   }
 }
-@keyframes study-arrive {
+@keyframes study-label {
   from {
-    opacity: 0.65;
-    transform: translateY(5px);
+    transform: translateY(var(--label-shift));
+  }
+}
+@keyframes study-expand {
+  from {
+    width: var(--blank-width);
+    overflow: clip;
+    white-space: nowrap;
+  }
+  to {
+    width: var(--word-width);
+    overflow: clip;
+    white-space: nowrap;
+  }
+}
+@keyframes study-prompt {
+  from {
+    transform: translateY(var(--prompt-shift)) scale(var(--prompt-scale));
+  }
+}
+@keyframes study-fill {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(0.32em) scale(0.96);
+  }
+  60% {
+    filter: blur(0);
+    background-color: color-mix(in srgb, var(--cloze-line) 34%, transparent);
   }
 }
 @keyframes study-reveal {
   from {
-    opacity: 0.2;
-    transform: translateY(7px);
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 @keyframes study-divide {
   from {
-    opacity: 0.4;
-    transform: scaleX(0.8);
+    opacity: 0;
+    transform: scaleX(0.4);
   }
 }

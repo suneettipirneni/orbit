@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { CoreCollection } from "@orbit/anki-core";
 import type { Model } from "./context.ts";
+import { encodeAttribute } from "../template/html.ts";
 
 interface Formula {
   filename: string;
@@ -73,7 +74,26 @@ function buildImage(core: CoreCollection, model: Model, formula: Formula) {
     rmSync(directory, { recursive: true, force: true });
   }
 }
-export function renderLatex(core: CoreCollection, model: Model, text: string) {
+// Anki expands [$] and [$$] into math wrappers. Only those and explicit
+// math environments can be displayed without a full LaTeX document.
+function mathJaxSource(body: string) {
+  const source = body.trim();
+  const env = /^\\begin\{(displaymath|math)\}([\s\S]+)\\end\{\1\}$/.exec(source);
+  // The reviewer detects literal delimiters before parsing the HTML.
+  if (env) {
+    const body = encodeAttribute(env[2]!);
+    return env[1] === "math" ? "\\(" + body + "\\)" : "\\[" + body + "\\]";
+  }
+  const inline = /^\$([^$]+)\$$/.exec(source);
+  if (inline) return "\\(" + encodeAttribute(inline[1]!) + "\\)";
+}
+
+export function extractLatex(
+  core: CoreCollection,
+  model: Model,
+  text: string,
+  useMathJax: boolean,
+) {
   const result = core.invoke<{ text: string; latex: Formula[] }>("ExtractLatex", {
     text,
     svg: model.latexsvg,
@@ -82,8 +102,27 @@ export function renderLatex(core: CoreCollection, model: Model, text: string) {
   const missing = result.latex.filter(
     ({ filename }) => !existsSync(join(core.mediaDirectory, filename)),
   );
-  if (!missing.length) return result.text;
-  if (!core.invoke<{ val: boolean }>("GetConfigBool", { key: "RENDER_LATEX" }).val) {
+  const generate =
+    missing.length > 0 &&
+    core.invoke<{ val: boolean }>("GetConfigBool", { key: "RENDER_LATEX" }).val;
+  if (!useMathJax || generate || !missing.length) return { text: result.text, missing, generate };
+
+  // Keep cached images and never run a compiler when generation is disabled.
+  const replacements = new Map<string, string>();
+  for (const formula of missing) {
+    const source = mathJaxSource(formula.latexBody);
+    if (source) replacements.set(formula.filename, source);
+  }
+  const html = result.text.replace(
+    /<img class=latex alt="[^"]*" src="(latex-[a-f0-9]+\.(?:png|svg))">/g,
+    (image, filename) => replacements.get(filename) ?? image,
+  );
+  return { text: html, missing: missing.filter((f) => !replacements.has(f.filename)), generate };
+}
+export function renderLatex(core: CoreCollection, model: Model, text: string, useMathJax = false) {
+  const result = extractLatex(core, model, text, useMathJax);
+  if (!result.missing.length) return result.text;
+  if (!result.generate) {
     return (
       result.text +
       core.invoke<{ val: string }>("TranslateString", { moduleIndex: 26, messageIndex: 35 }).val
@@ -91,7 +130,7 @@ export function renderLatex(core: CoreCollection, model: Model, text: string) {
   }
   return (
     result.text +
-    missing
+    result.missing
       .map((formula) => buildImage(core, model, formula))
       .filter(Boolean)
       .join("\n")

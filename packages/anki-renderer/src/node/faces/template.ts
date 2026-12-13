@@ -6,7 +6,12 @@ import { renderLatex } from "./latex.ts";
 function playButton(command: string) {
   return `<a class="replay-button soundLink" href=# onclick="pycmd('${command}'); return false;" draggable="false"><svg class="playImage" viewBox="0 0 64 64" version="1.1"><circle cx="32" cy="32" r="29" /><path d="M56.502,32.301l-37.502,20.101l0.329,-40.804l37.173,20.703Z" /></svg></a>`;
 }
-export function templateFaces(core: CoreCollection, ctx: FaceContext, input: FaceInput) {
+export function templateFaces(
+  core: CoreCollection,
+  ctx: FaceContext,
+  input: FaceInput,
+  stock: boolean,
+) {
   const partial =
     "cardId" in input
       ? partialRender(core, "RenderExistingCard", {
@@ -28,7 +33,7 @@ export function templateFaces(core: CoreCollection, ctx: FaceContext, input: Fac
     key: "HIDE_AUDIO_PLAY_BUTTONS",
   }).val;
   function prepare(text: string) {
-    const styled = `<style>${"note" in input && input.layout ? input.layout.css : partial.css}</style>${renderLatex(core, ctx.model, text)}`;
+    const styled = `<style>${"note" in input && input.layout ? input.layout.css : partial.css}</style>${renderLatex(core, ctx.model, text, stock)}`;
     const encoded = core.invoke<{ val: string }>("EncodeIriPaths", { val: styled }).val;
     return encoded.replace(/\[anki:(play:[qa]:\d+)\]/g, (_, command: string) =>
       hidden ? "" : playButton(command),
