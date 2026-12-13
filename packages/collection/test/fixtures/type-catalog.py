@@ -43,6 +43,7 @@ try:
                         back=strip_html_media(t["afmt"]).strip()[:240])
             if ordinal in samples:
                 face = catalog_sample_faces(col, [samples[ordinal]])[0]
+                face["sampleCardId"] = samples[ordinal]
             templates.append(dict(name=t["name"], sample=ordinal in samples, **face))
         types.append(dict(id=m["id"], name=m["name"], notes=len(notes),
                           sampleId=notes[0] if notes else None, cloze=bool(m["type"]),

@@ -33,16 +33,18 @@ export function useLibrary(initial: ReturnType<typeof getLibrary>) {
       background = window.setTimeout(refreshNow, 200);
     }
     window.addEventListener("orbit:refresh", changed);
-    // Showing a freshly loaded hidden Electron window also produces focus.
-    // Only re-read on returning from another window.
-    const returning = () => window.addEventListener("focus", refreshNow);
-    if (document.hasFocus() || !window.orbitQuit) returning();
-    else window.addEventListener("blur", returning, { once: true });
+    // Focusing a card iframe blurs the parent window, but the document
+    // still has focus. Refreshing on the way back would discard typed input.
+    function leaving() {
+      if (!document.hasFocus()) window.addEventListener("focus", refreshNow, { once: true });
+    }
+    window.addEventListener("blur", leaving);
+    if (!window.orbitQuit) leaving();
     return () => {
       reading.current?.abort();
       window.clearTimeout(background);
       window.removeEventListener("orbit:refresh", changed);
-      window.removeEventListener("blur", returning);
+      window.removeEventListener("blur", leaving);
       window.removeEventListener("focus", refreshNow);
     };
   }, []);

@@ -33,7 +33,10 @@ export async function verifyEarlySummary(runtime: ElectronApplication, workspace
   const openingCurrent = runtime.waitForEvent("window");
   await studyCommand(runtime, "review-info-current");
   const current = await openingCurrent;
-  await current.locator("[data-card-question] h2").waitFor();
+  await current
+    .frameLocator('[data-card-text] iframe[title="Card preview"]')
+    .locator("#qa")
+    .waitFor();
   const openingPrevious = runtime.waitForEvent("window");
   await studyCommand(runtime, "review-info-previous");
   const previous = await openingPrevious;
@@ -81,7 +84,11 @@ export async function verifyEarlySummary(runtime: ElectronApplication, workspace
       await native.dispose();
     }
     await closed;
-    if (action === "resume") await current.locator("[data-card-question] h2").waitFor();
+    if (action === "resume")
+      await current
+        .frameLocator('[data-card-text] iframe[title="Card preview"]')
+        .locator("#qa")
+        .waitFor();
   }
   await workspace.getByRole("button", { name: "Astronomy", exact: true }).click();
   await current.close();

@@ -137,9 +137,8 @@ try {
       );
       if (name === "Card browser")
         await page
-          .locator(".inline-detail .inspector-answer dd")
-          .filter({ hasText: "Observation" })
-          .first()
+          .frameLocator('.inline-detail iframe[title="Card preview"]')
+          .getByText(/^Specimen/)
           .waitFor();
     }
     assert.equal(requests.filter((name) => name === "cardInfo").length, 2);
@@ -147,7 +146,7 @@ try {
     assert.ok(!requests.includes("statistics"), "resuming the same library reloaded the outlook");
     // A held details read must be superseded. Verify the actual answer,
     // not just a title which is already available on the grid row.
-    const details = page.locator(".inline-detail .inspector-answer");
+    const details = page.frameLocator('.inline-detail iframe[title="Card preview"]').locator("#qa");
     await details.waitFor();
     const questions = page.locator("[data-browser-row] button[id^=card-]");
     const third = (await questions.nth(2).innerText()).replace("Specimen", "Observation");
@@ -168,7 +167,11 @@ try {
       await questions.nth(1).click();
       await page.getByRole("status", { name: "Loading note" }).waitFor();
       await questions.nth(2).click();
-      await details.getByText(third, { exact: true }).waitFor();
+      await page.locator(".inline-card-preview").getByRole("button", { name: "Back" }).click();
+      await page
+        .frameLocator('.inline-detail iframe[title="Card preview"]')
+        .getByText(third, { exact: false })
+        .waitFor();
     } finally {
       releaseDetails();
     }

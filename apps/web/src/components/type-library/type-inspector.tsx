@@ -1,3 +1,4 @@
+import { InlineCardPreview } from "../card-preview/inline-card-preview";
 import { TypeActions } from "./type-actions";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { Example } from "./example";
@@ -8,6 +9,7 @@ import { entryKey, type CatalogEntry } from "./catalog-entry";
 export function TypeInspector({
   entry,
   profile,
+  revision,
   index,
   wide,
   close,
@@ -21,6 +23,7 @@ export function TypeInspector({
 }: {
   entry: CatalogEntry;
   profile?: string;
+  revision: number;
   index: number;
   wide: boolean;
   close: () => void;
@@ -81,7 +84,17 @@ export function TypeInspector({
         {template && (
           <>
             <h4>{template.sample ? "Example card" : "Template source"}</h4>
-            <Example profile={profile} template={template} />
+            {template.sampleCardId ? (
+              <InlineCardPreview
+                cardId={template.sampleCardId}
+                revision={revision}
+                alternate="Text"
+              >
+                <Example profile={profile} template={template} />
+              </InlineCardPreview>
+            ) : (
+              <Example profile={profile} template={template} />
+            )}
           </>
         )}
       </section>

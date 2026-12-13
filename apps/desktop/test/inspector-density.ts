@@ -81,7 +81,8 @@ export async function verifyLongerHistory(page: Page) {
 
 export async function verifyLongQuestion(page: Page, runtime: ElectronApplication) {
   const panel = page.locator(".detail-drawer");
-  const original = await panel.locator(".detail-title").innerText();
+  const preview = panel.frameLocator('iframe[title="Card preview"]');
+  const original = await preview.locator("#qa").innerText();
   const edit = panel.getByRole("button", { name: "Edit note" });
   await edit.click();
   const editor = page.getByRole("dialog", { name: "Edit note" });
@@ -90,10 +91,12 @@ export async function verifyLongQuestion(page: Page, runtime: ElectronApplicatio
     "How does the angular displacement change with distance?";
   await editor.getByRole("textbox", { name: "Front", exact: true }).fill(question);
   await editor.getByRole("button", { name: "Save changes" }).click();
-  await panel.getByRole("heading", { name: question, exact: true }).waitFor();
+  await preview.getByText(question, { exact: true }).waitFor();
   await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(320, 420));
   await page.waitForFunction(() => innerHeight === 420);
-  assert.deepEqual(await panel.locator(".note-fields dt").allTextContents(), ["Answer"]);
+  await panel.getByRole("button", { name: "Fields", exact: true }).click();
+  await panel.locator(".note-fields").waitFor();
+  assert.deepEqual(await panel.locator(".note-fields dt").allTextContents(), ["Front", "Back"]);
   await panel
     .getByText("Apparent displacement as Earth orbits the Sun.", { exact: true })
     .scrollIntoViewIfNeeded();
@@ -104,7 +107,7 @@ export async function verifyLongQuestion(page: Page, runtime: ElectronApplicatio
     const body = boundsOf(".drawer-body");
     const footer = boundsOf(".drawer-footer");
     return {
-      titleScrolled: boundsOf(".detail-title").top < body.top,
+      titleScrolled: boundsOf(".note-fields dd").top < body.top,
       historyVisible: boundsOf("section:has(> header h3)").bottom <= footer.top,
       footerFits: footer.bottom <= innerHeight && footer.top >= body.bottom - 1,
     };
@@ -113,5 +116,5 @@ export async function verifyLongQuestion(page: Page, runtime: ElectronApplicatio
   await edit.click({ trial: true });
   await panel.getByRole("button", { name: "Preview" }).click({ trial: true });
   await menuAction(runtime, "undo", "Note");
-  await panel.getByRole("heading", { name: original, exact: true }).waitFor();
+  await preview.getByText(original, { exact: true }).waitFor();
 }

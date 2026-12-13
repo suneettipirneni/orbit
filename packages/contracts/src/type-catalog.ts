@@ -19,6 +19,7 @@ export interface CatalogTemplate {
   frontImage?: string;
   backImage?: string;
   sample: boolean;
+  sampleCardId?: number;
 }
 export interface CatalogType {
   id: number;

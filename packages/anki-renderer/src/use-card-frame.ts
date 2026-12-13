@@ -29,11 +29,12 @@ function sendFace(
     bodyClass,
     night,
     audio,
-    autoplay,
+    autoplay: props.presentation !== "inline" && autoplay,
     autoplaySequence: face.autoplaySequence,
     replayQuestionOnAnswer,
     scheduling: props.scheduling,
     review: props.presentation === "review",
+    inline: props.presentation === "inline",
     stock: face.stock,
     navigation: !!props.onNavigate,
     previewControls: !!props.onToggleBackOnly,
@@ -94,13 +95,10 @@ export function useCardFrame(props: AnkiCardProps) {
         [1, 2, 3, 4].includes(data.rating)
       )
         current.onRate?.(data.rating);
-      if (
-        current.presentation === "review" &&
-        data.type === "height" &&
-        Number.isSafeInteger(data.height) &&
-        data.height >= 0
-      )
-        current.onStudyHeight?.(data.height);
+      if (data.type === "height" && Number.isSafeInteger(data.height) && data.height >= 0) {
+        if (current.presentation === "review") current.onStudyHeight?.(data.height);
+        if (current.presentation === "inline") current.onPreviewHeight?.(data.height);
+      }
       if (current.presentation === "review") {
         if (data.type === "auto-advance") current.onAutoAdvance?.();
         if (data.type === "edit") current.onEdit?.();

@@ -10,7 +10,7 @@ export interface AnkiCardProps {
   frameUrl: string;
   face: RenderedFace;
   title?: string;
-  presentation?: "review";
+  presentation?: "review" | "inline";
   onShowInfo?: (position: "current" | "previous") => void;
   onAutoAdvance?: () => void;
   onEdit?: () => void;
@@ -19,6 +19,7 @@ export interface AnkiCardProps {
   onSchedulingError?: (message: string) => void;
   onFaceReady?: (face: RenderedFace) => void;
   onStudyHeight?: (height: number) => void;
+  onPreviewHeight?: (height: number) => void;
   className?: string;
   style?: CSSProperties;
   ref?: Ref<AnkiCardHandle>;

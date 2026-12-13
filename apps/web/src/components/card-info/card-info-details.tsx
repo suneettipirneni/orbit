@@ -6,7 +6,7 @@ import { NoteDetails } from "./note-details";
 export function CardInfoDetails({ card, asOf }: { card: CardInfo; asOf: number }) {
   return (
     <>
-      <CardOverview card={card} />
+      <CardOverview card={card} revision={asOf} />
       <ReviewActivity log={card.log} asOf={asOf} />
       <NoteDetails card={card} />
     </>

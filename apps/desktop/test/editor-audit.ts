@@ -146,6 +146,9 @@ try {
       await row.click();
       const drawer = page.getByRole("dialog");
       await drawer.getByText("Card 1", { exact: true }).waitFor();
+      const preview = page.frameLocator('iframe[title="Card preview"]');
+      const prompt = preview.getByText("What causes the phases of the Moon?", { exact: true });
+      await prompt.waitFor();
       const withinViewport = await drawer.evaluate((el) => {
         const rect = el.getBoundingClientRect();
         return (
@@ -159,8 +162,21 @@ try {
       await page.waitForFunction(() => document.activeElement?.id.startsWith("note-"));
       await page.getByRole("button", { name: "Cards", exact: true }).click();
       await row.click();
+      await prompt.waitFor();
+      const showBack = async () => {
+        await page.locator(".inline-card-preview").getByRole("button", { name: "Back" }).click();
+        const image = preview.locator('#qa img[src*="lunar"]');
+        await image.waitFor();
+        assert.ok(await image.evaluate((node: HTMLImageElement) => node.naturalWidth > 0));
+        await preview.locator(".replay-button").first().waitFor();
+        assert.doesNotMatch(await preview.locator("#qa").innerText(), /anki:play:/);
+      };
+      await showBack();
       await drawer.getByRole("button", { name: "Card info", exact: true }).click();
       await page.getByText("This card has no review history.").waitFor();
+      await prompt.waitFor();
+      await showBack();
+      await page.locator("[data-card-text]").getByRole("button", { name: "Text" }).click();
       await page.locator(".side-image").waitFor();
       assert.doesNotMatch(await page.locator("[data-card-text]").innerText(), /anki:play:/);
       await page.getByText("2 attachments", { exact: true }).click();

@@ -101,7 +101,10 @@ try {
       .getByRole("button", { name: "Shale", exact: true })
       .click();
     await page.locator(".inline-detail .detail-title").filter({ hasText: "Shale" }).waitFor();
-    await page.locator(".inline-detail .inspector-answer").waitFor();
+    await page
+      .frameLocator('.inline-detail iframe[title="Card preview"]')
+      .getByText("Shale", { exact: true })
+      .waitFor();
     page.off("request", record);
     assert.equal(reads.filter((command) => command === "noteDetails").length, 1);
     assert.ok(!reads.includes("previewCard"), "closed preview should not receive follow requests");

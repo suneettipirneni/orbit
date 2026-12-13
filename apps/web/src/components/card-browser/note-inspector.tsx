@@ -1,3 +1,4 @@
+import { InlineCardPreview } from "../card-preview/inline-card-preview";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -65,11 +66,18 @@ export function NoteInspector({
       open={open}
       title={note.title}
       reading={
-        details && (
+        details &&
+        (details.cards[0] ? (
+          <InlineCardPreview cardId={details.cards[0].id} revision={revision} alternate="Fields">
+            <div className="inspector-answer inspector-reading">
+              <FieldValues fields={details.fields} />
+            </div>
+          </InlineCardPreview>
+        ) : (
           <div className="inspector-answer inspector-reading">
             <FieldValues fields={details.fields} title={note.title} />
           </div>
-        )
+        ))
       }
       description={note.noteType}
       closeIcon={<X />}

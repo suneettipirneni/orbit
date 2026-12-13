@@ -139,6 +139,7 @@ export function TypeLibrary({
       </section>
       {current && open && (!s.modal || wide) && (
         <TypeInspector
+          revision={revision}
           profile={desktop ? profile : undefined}
           entry={current}
           index={idx}

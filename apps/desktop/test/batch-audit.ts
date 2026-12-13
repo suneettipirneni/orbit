@@ -41,16 +41,15 @@ export async function verifyBatch(page: Page, engine: { call: Call }, directory:
   await verifyGrid(page, directory);
   const last = page.locator(".browser-table tbody button").last();
   const question = await last.innerText();
+  const preview = page.frameLocator('[data-card-text] iframe[title="Card preview"]');
   await last.click();
   await page.getByRole("button", { name: "Card info", exact: true }).click();
-  await page.locator("[data-card-question]").getByText(question, { exact: true }).waitFor();
+  await preview.getByText(question, { exact: true }).waitFor();
   await page.getByRole("button", { name: "Next card", exact: true }).click();
-  await page.waitForFunction((q) => {
-    const next = document.querySelector("[data-card-question] h2")?.textContent;
-    return !!next && next !== q;
-  }, question);
+  await preview.getByText(question, { exact: true }).waitFor({ state: "hidden" });
+  await preview.getByText(/^Specimen /).waitFor();
   await page.getByRole("button", { name: "Previous card", exact: true }).click();
-  await page.locator("[data-card-question]").getByText(question, { exact: true }).waitFor();
+  await preview.getByText(question, { exact: true }).waitFor();
   await page.getByRole("link", { name: "Back to card browser" }).click();
   await page.getByRole("button", { name: "Close details" }).click();
   await scrollBrowser(page, "start");
