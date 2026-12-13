@@ -12,8 +12,9 @@ async function refresh() {
     notes.parentElement.href =
       "https://github.com/suneettipirneni/orbit/blob/main/docs/source-build.md";
     notes.textContent = "Build guide";
-    document.querySelector("#notice").textContent =
-      "The first Apple silicon Mac installer is coming soon.";
+    document.querySelector("#notice").textContent = "No Mac installer is currently available.";
+    document.querySelector("#install").textContent =
+      "Download the source and follow the build guide to install Orbit on your Mac.";
     return;
   }
   download.href = installer.url;

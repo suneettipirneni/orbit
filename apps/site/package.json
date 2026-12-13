@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node -e \"require('node:fs').cpSync('public', 'dist', {recursive:true})\"",
-    "check": "node --check api/release.js && node --check public/download.js",
-    "test": "node --test release.test.js",
+    "check": "node --check api/release.js && node --check public/download.js && node --check public/tour.js",
+    "test": "node --test *.test.js",
     "dev": "node dev.js"
   }
 }
