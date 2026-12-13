@@ -24,6 +24,20 @@ try {
     await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
     assert.equal(await page.locator(".inline-detail").count(), 0);
     await verifyWindowFrame(page);
+    if (process.platform === "darwin") {
+      await window.evaluate((win) => win.setContentSize(1360, 500));
+      await page.waitForFunction(() => innerHeight === 500);
+      const underlap = await page.locator(".library-column > .content").evaluate((viewport) => {
+        viewport.scrollTop = 80;
+        const toolbar = viewport.querySelector(".workspace-path")!.getBoundingClientRect();
+        const plan = viewport.querySelector(".library-plan")!.getBoundingClientRect();
+        viewport.scrollTop = 0;
+        return toolbar.top === 0 && plan.top < toolbar.bottom;
+      });
+      assert.ok(underlap, "The library scrolls beneath its fixed toolbar");
+      await window.evaluate((win) => win.setContentSize(1360, 800));
+      await page.waitForFunction(() => innerHeight === 800);
+    }
     const appearance = (mode: string) => page.locator('html[data-theme="' + mode + '"]').waitFor();
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await appearance("dark");

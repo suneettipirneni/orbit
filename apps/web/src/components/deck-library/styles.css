@@ -259,7 +259,11 @@
 @layer components {
   .library-workspace .library-column > .content {
     @apply flex min-h-0 flex-1 flex-col overflow-y-auto p-0;
+    --content-gutter: 0px;
     container: library / inline-size;
+  }
+  .library-column > .content > .workspace-path + .library-plan {
+    margin-block-start: 0;
   }
   .library-plan {
     @apply mx-auto grid w-full min-w-0 max-w-[1140px] content-start;

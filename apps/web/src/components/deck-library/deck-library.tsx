@@ -113,13 +113,13 @@ export function DeckLibrary({
     <div className="library-workspace">
       <div className="workspace-body">
         <div className="library-column">
-          <LibraryHeading
-            timestamp={data.fetchedAt}
-            manageFields={manageFields}
-            newDeck={onCreate}
-            addNote={() => native("addNote")}
-          />
           <div className="content">
+            <LibraryHeading
+              timestamp={data.fetchedAt}
+              manageFields={manageFields}
+              newDeck={onCreate}
+              addNote={() => native("addNote")}
+            />
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>

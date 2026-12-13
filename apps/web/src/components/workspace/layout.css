@@ -14,6 +14,12 @@
   }
   .content:has(> .workspace-path) {
     padding-top: 0;
+    scroll-padding-block-start: var(--toolbar-height, 45px);
+  }
+  @media (width < 1200px) {
+    .canvas:has(.workspace-path) {
+      scroll-padding-block-start: 45px;
+    }
   }
   .content > .workspace-path {
     margin-inline: calc(-1 * var(--content-gutter));

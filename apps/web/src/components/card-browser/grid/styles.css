@@ -21,6 +21,23 @@
     scroll-padding-left: inherit;
     scrollbar-width: thin;
   }
+  /* Let rows pass under the Mac toolbar. Keep extra panels in normal flow. */
+  html[data-native-sidebar] .browser-controls {
+    @apply sticky top-0 z-10;
+  }
+  html[data-native-sidebar] .browser-controls + .table-scroll {
+    --inset: var(--toolbar-height, 0px);
+    margin-top: calc(-1 * var(--inset));
+    min-height: calc(var(--inset) + 5rem);
+    border-top: 0;
+    > [data-slot="table-container"] {
+      padding-top: var(--inset);
+      scroll-padding-top: calc(var(--inset) + var(--spacing-table-row));
+    }
+    .browser-table thead th {
+      border-top: 1px solid var(--color-line);
+    }
+  }
   .grid-scroll:has([data-pinned="true"]) {
     scroll-padding-left: calc(32px + var(--question-width));
   }

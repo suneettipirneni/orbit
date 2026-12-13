@@ -29,6 +29,23 @@
   }
 }
 
+/* Sample the scrolling document inside the window, above the native backing. */
+html[data-native-sidebar] {
+  .workspace-path,
+  .browser-controls {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
+    @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+      background-color: color-mix(in srgb, var(--color-surface) 65%, transparent);
+      backdrop-filter: saturate(160%) blur(16px);
+    }
+  }
+  .browser-controls :is(.workspace-path, .browser-query-bar) {
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+}
+
 @layer components {
   html[data-native-sidebar] {
     /* Anchor the toggle to the window, independent of the sliding sidebar. */

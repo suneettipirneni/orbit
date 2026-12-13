@@ -6,9 +6,28 @@ import {
   type RefObject,
   type UIEvent,
 } from "react";
-import { measureRow, observeViewport } from "../../lib/use-collection-window";
+import { measureRow } from "../../lib/use-collection-window";
 import type { CardSort } from "@orbit/contracts";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+
+// Exclude both the toolbar (scrollport padding) and sticky column headers from the
+// space available for rows when scrolling a keyboard target into view.
+function observeGridViewport<T extends Element>(
+  instance: Virtualizer<HTMLElement, T>,
+  resize: (rect: { width: number; height: number }) => void,
+) {
+  const viewport = instance.scrollElement;
+  if (!viewport) return;
+  const header = viewport.querySelector("thead");
+  const observer = new ResizeObserver(([{ contentRect }]) => {
+    resize({
+      width: Math.round(contentRect.width),
+      height: Math.max(0, Math.floor(contentRect.height) - (header?.offsetHeight ?? 0)),
+    });
+  });
+  observer.observe(viewport);
+  return () => observer.disconnect();
+}
 
 export function useVirtualRows(
   table: RefObject<HTMLTableElement | null>,
@@ -28,7 +47,7 @@ export function useVirtualRows(
     estimateSize: () => rowHeight,
     getItemKey,
     measureElement: measureRow,
-    observeElementRect: observeViewport,
+    observeElementRect: observeGridViewport,
     initialRect: { width: 0, height: rowHeight * 16 },
     overscan: 8,
     // Commit the visible range on the scroll event, before painting. Rows
@@ -105,8 +124,9 @@ export function useVirtualRows(
       if (existing && container) {
         const bounds = existing.getBoundingClientRect();
         const viewport = container.getBoundingClientRect();
-        const header = table.current?.tHead?.getBoundingClientRect().height ?? 0;
-        if (bounds.top >= viewport.top + header && bounds.bottom <= viewport.bottom) {
+        const headerBottom =
+          table.current?.tHead?.querySelector("th")?.getBoundingClientRect().bottom ?? viewport.top;
+        if (bounds.top >= headerBottom && bounds.bottom <= viewport.bottom) {
           const cell = existing.children[column + 1] as HTMLElement;
           (cell.querySelector<HTMLElement>("button") ?? cell).focus({ preventScroll: true });
           return;
