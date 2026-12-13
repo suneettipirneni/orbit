@@ -105,10 +105,16 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
             studySet: action.studySet,
             cardQuery: action.cardQuery,
             browserMode: action.browserMode,
-            detailsOpen: state.wide,
+            detailsOpen:
+              state.wide && (action.screen !== "Deck library" || state.selected !== undefined),
           };
     case "resize":
-      return { ...state, wide: action.wide, detailsOpen: action.wide };
+      return {
+        ...state,
+        wide: action.wide,
+        detailsOpen:
+          action.wide && (state.screen !== "Deck library" || state.selected !== undefined),
+      };
     case "details":
       return { ...state, detailsOpen: action.open };
     case "selectDeck":

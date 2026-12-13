@@ -27,7 +27,7 @@
     @apply shrink-0;
   }
   .note-toolbar {
-    @apply flex flex-wrap items-center gap-1 border-b border-line px-4 py-1.5;
+    @apply flex flex-wrap items-center gap-1 border-b border-line bg-chrome/40 px-4 py-2;
   }
   .note-form-body {
     @apply flex min-h-0 flex-col overflow-y-auto;
@@ -65,7 +65,7 @@
     @apply min-h-[clamp(180px,44dvh,640px)];
   }
   .note-rich {
-    @apply whitespace-pre-wrap outline-none;
+    @apply leading-relaxed whitespace-pre-wrap outline-none;
   }
   .note-rich :is(b, strong) {
     @apply font-bold;

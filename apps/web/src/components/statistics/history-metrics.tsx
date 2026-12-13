@@ -25,7 +25,7 @@ export function HistoryMetrics({
       <ToggleGroup
         ref={track}
         aria-label="Review history metric"
-        className="selection-track stat-metrics grid w-full grid-cols-2 items-stretch gap-2 rounded-none"
+        className="selection-track stat-metrics grid w-full grid-cols-2 items-stretch gap-3 rounded-none"
         value={[measure]}
         onValueChange={([next]) => {
           if (next === "answers" || next === "milliseconds") change(next);
@@ -37,7 +37,7 @@ export function HistoryMetrics({
             <ToggleGroupItem
               key={value}
               value={value}
-              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-transparent px-4 py-3 text-left aria-pressed:bg-transparent focus-visible:ring-inset"
+              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-left aria-pressed:bg-transparent focus-visible:ring-inset"
             >
               <span className="grid min-w-0 gap-1">
                 <span className="text-control font-medium text-muted-foreground">{label}</span>

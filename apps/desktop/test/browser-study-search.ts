@@ -10,7 +10,26 @@ export async function verifyStudySearch(page: Page, defaultQuery: string) {
       name: second ? "Second search expression" : "Search expression",
       exact: true,
     });
-  await button("Card browser").click();
+  await page.getByRole("heading", { name: "28 cards", exact: true }).waitFor();
+  await button("Browse cards in Astronomy").click();
+  await page.getByText("15 matching cards", { exact: true }).waitFor();
+  await button("Remove Deck Astronomy").waitFor();
+  const initial = page.getByRole("searchbox", { name: "Search cards" });
+  assert.match(await initial.inputValue(), /^did:\d+$/);
+  assert.ok(await initial.evaluate((el) => parseFloat(getComputedStyle(el).textIndent) < 0));
+  await button("Deck library").click();
+  const find = page.getByRole("searchbox", { name: "Find deck" });
+  await find.click();
+  await find.fill("Geography");
+  await page.getByText("1 deck", { exact: true }).waitFor();
+  await find.press("ArrowDown");
+  await page.locator(".queue [data-row-focus]:focus").waitFor();
+  await page.keyboard.press("Control+Enter");
+  await page.getByText("6 matching cards", { exact: true }).waitFor();
+  await button("Deck library").click();
+  await button("Clear deck search").click();
+  await button("Browse all cards").click();
+  await page.getByText("28 matching cards", { exact: true }).waitFor();
   const cards = page.getByRole("grid", { name: "Cards" });
   await cards.locator("tbody tr").first().waitFor();
   await button("Search options").click();

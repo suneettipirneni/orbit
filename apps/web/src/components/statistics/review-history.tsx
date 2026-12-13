@@ -38,12 +38,12 @@ export function ReviewHistory({
         <CardTitle>
           <h2 className="text-title">Review history</h2>
         </CardTitle>
-        <CardDescription className="@max-[380px]:col-span-full">
+        <CardDescription className="@max-[380px]:col-span-full @max-[380px]:row-start-2">
           {peak
             ? `${dateLabel(peak.date)} · ${metric === "answers" ? number(peak.count) + " reviews" : duration(peak.count)} on your busiest day`
             : "No reviews in this period"}
         </CardDescription>
-        <CardAction className="@max-[380px]:row-span-1">
+        <CardAction className="@max-[380px]:row-span-1 @max-[380px]:row-start-1">
           <SelectField
             aria-label="Group review history"
             value={bucket}

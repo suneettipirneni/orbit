@@ -1,6 +1,6 @@
 # Orbit mobile
 
-Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Decks, Statistics and Search have independent native navigation stacks. Find decks filters the library. Browse cards stays inside the selected deck, leaving the Search tab independent. Touch and hold a deck to see quick actions. The editor and deck naming open as sheets.
+Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Decks, Statistics and Browse have independent native navigation stacks. Find decks filters the library. Browse cards stays inside the selected deck, leaving the Browse tab independent. Touch and hold a deck to see quick actions. The editor and deck naming open as sheets.
 
 Study is a full-screen session. Expo UI supplies the deck picker, chart controls, study progress and rating buttons. The review card uses Liquid Glass where supported, with a solid surface on older systems and when Reduce Transparency is on. At large text sizes the ratings move into two rows.
 
@@ -18,7 +18,9 @@ The first build generates the iOS project, installs pods and compiles the pinned
 
 ## Study and transfer
 
-Start with a note, import an Anki deck package from Files, or choose the optional six-card Astronomy deck. Use the plus button in Decks to add a note or deck. Enter `Languages::Italian` for a nested deck. Search accepts Anki search syntax, including `tag:marked`. Use the filter menu to narrow results to due, new or marked cards. Editing an existing note exposes its Anki HTML.
+Start with a note, import an Anki deck package from Files, or choose the optional six-card Astronomy deck. Use the plus button in Decks to add a note or deck. Enter `Languages::Italian` for a nested deck. Search accepts Anki search syntax, including `tag:marked`. Tap a suggestion to complete a search using deck names, tags, note types or card templates from your collection. Tap a token in the iOS search field to edit or remove the filter. Backspace also removes selected tokens. Orbit keeps up to 12 recent searches on the device. Focus an empty search and tap the trash icon to clear them.
+
+The filter menu includes due, new, learning, review, marked, suspended and buried cards. Choose **Note types & templates** to preview a saved example or browse matching cards. Open a card to switch between Front, Back and Fields. Editing an existing note exposes its Anki HTML.
 
 Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export are for transferring copies. There is no automatic synchronization or reconciliation of review histories.
 
@@ -26,11 +28,11 @@ The native module serializes collection access, renders cards and uses Anki for 
 
 ## Study sets
 
-In Search or a deck’s card list, tap **Select**, check cards, and tap the selected count. Save a named set, add to another set, change suspension, or share through the iOS share sheet. **Share for study** suggests unsuspending the selection. **Export states** includes the current suspension decisions.
+In Browse or a deck’s card list, tap **Select**, check cards, and tap the selected count. Save a named set, add to another set, change suspension, or share through the iOS share sheet. **Share for study** suggests unsuspending the selection. **Export states** includes the current suspension decisions.
 
 Tap **Study sets** to revisit a set, browse **Unsuspended today**, or open a Share Tools v1 `.ankipatch` or `.antipatch` from Files. Review proposed changes before applying them. Saving a set keeps its references without changing card states. Sets and activity live on this device. Mobile uses its own collection and only tracks unsuspensions made here.
 
-Open **Search → Study sets → Time Machine** to compare card state, review counts and set membership recorded on this device. Tap **Calendar** to choose local start and end dates and times. Tap a chart bar to narrow the interval. Expand a net change to see its steps in order. Choose **Whole card** to include other changes to that card in the period. Switch between net changes and individual events, then review the matching cards to save or share a selection. History is retained for up to 30 days and can be cleared independently of saved sets.
+Open **Browse → Study sets → Time Machine** to compare card state, review counts and set membership recorded on this device. Search recorded values or combine filters such as `change:Reviews steps:>1` and `deck:Astronomy`. Time Machine keeps a separate list of recent searches. Tap **Dates** to choose local start and end dates and times. Tap a chart bar to narrow the interval. Expand a net change to see its steps in order. Choose **Whole card** to include other changes to that card in the period. Switch between net changes and individual events, then review the matching cards to save or share a selection. History is retained for up to 30 days and can be cleared independently of saved sets.
 
 ## Check
 

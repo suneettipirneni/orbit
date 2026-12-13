@@ -6,10 +6,8 @@ import type { QueueColumn, QueueOrder } from "./queue-order";
 export function QueueHead({
   order,
   sort,
-  actions,
 }: {
   order?: QueueOrder;
-  actions?: boolean;
   sort: (column: QueueColumn) => void;
 }) {
   return (
@@ -55,11 +53,9 @@ export function QueueHead({
             </TableHead>
           );
         })}
-        {actions && (
-          <TableHead className="w-24">
-            <span className="sr-only">Actions</span>
-          </TableHead>
-        )}
+        <TableHead className="w-24">
+          <span className="sr-only">Actions</span>
+        </TableHead>
       </TableRow>
     </TableHeader>
   );

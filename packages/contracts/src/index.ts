@@ -548,7 +548,10 @@ export interface Commands
   };
   toggleBrowserCards: { input: BrowserToggle; output: { changed: number } };
   changeCards: { input: { cardIds: number[] } & CardAction; output: { changed: number } };
-  browserFilterValues: { input: { field: "deck" | "tag" | "note" | "card" }; output: string[] };
+  browserFilterValues: {
+    input: { field: import("./search.ts").CollectionField };
+    output: string[];
+  };
   moveDestinations: { input: Record<string, never>; output: MoveDestination[] };
   moveCards: {
     input: { cardIds: number[]; deckId: number };

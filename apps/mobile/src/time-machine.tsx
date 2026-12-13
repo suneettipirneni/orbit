@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { cardKey, type CardRef } from "@orbit/contracts/study-sets";
 import { DatePicker, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { Button, color, Icon, s } from "./ui";
-import { cards } from "./collection";
+import { parseChangeQuery, compileChangeFilter } from "@orbit/contracts/change-query";
+import { CardSearch } from "./card-search";
+import { cards, db, message } from "./collection";
 
 export type HistoricalChange = {
   ref: CardRef;
@@ -14,6 +16,8 @@ export type HistoricalChange = {
   time: number;
   source: string;
   title?: string;
+  id?: string;
+  deck?: string;
 };
 function category(event: HistoricalChange) {
   if (event.field === "State") return event.after === "Active" ? "Unsuspended" : "Suspended";
@@ -27,7 +31,9 @@ function Choice({ title, active, choose }: { title: string; active: boolean; cho
       accessibilityState={{ selected: active }}
       onPress={choose}
       style={{
-        padding: 9,
+        minHeight: 44,
+        justifyContent: "center",
+        paddingHorizontal: 10,
         backgroundColor: active ? color.selected : color.surface,
         borderRadius: 12,
       }}
@@ -36,6 +42,50 @@ function Choice({ title, active, choose }: { title: string; active: boolean; cho
     </Pressable>
   );
 }
+type Match = (event: HistoricalChange, steps: number) => boolean;
+async function changeSearch(query: string): Promise<Match> {
+  const tree = parseChangeQuery(query);
+  if (!tree) {
+    const needle = query.toLowerCase();
+    return (e) =>
+      [e.title, e.deck, e.field, e.before, e.after, e.source, category(e)].some((s) =>
+        s?.toLowerCase().includes(needle),
+      );
+  }
+  const lookups = new Map<string, Set<string>>();
+  const match = compileChangeFilter<string>(tree, (expression) => {
+    if (!lookups.has(expression)) lookups.set(expression, new Set());
+    return lookups.get(expression)!;
+  });
+  for (const [expression, ids] of lookups) {
+    for (const id of await db.matchingCards(expression)) ids.add(id);
+  }
+  return (e, steps) => match({ ...e, origin: e.source }, category(e), steps, e.id);
+}
+function useChangeSearch(text: string): { match?: Match; error?: string } {
+  const query = text.trim();
+  const [result, set] = useState<{ query: string; match?: Match; error?: string }>();
+  useEffect(() => {
+    if (!query) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      changeSearch(query).then(
+        (match) => {
+          if (active) set({ query, match });
+        },
+        (error) => {
+          if (active) set({ query, error: message(error) });
+        },
+      );
+    }, 140);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  return query && query === result?.query ? result : {};
+}
+
 const durations = { "1 hour": 1, "24 hours": 24, "7 days": 168, "30 days": 720 };
 export function TimeMachine({
   events,
@@ -48,6 +98,8 @@ export function TimeMachine({
   review: (refs: CardRef[]) => void;
   clear: () => void;
 }) {
+  const [query, search] = useState("");
+  const result = useChangeSearch(query);
   const [now] = useState(Date.now);
   const [setName, scopeTo] = useState("");
   const selected = sets.find((set) => set.name === setName);
@@ -92,7 +144,13 @@ export function TimeMachine({
   const rows = net
     ? [...changes.values()].filter((e) => e.before !== e.after).sort((a, b) => a.time - b.time)
     : period;
-  const visible = rows.filter((e) => type === "All" || category(e) === type).reverse();
+  const matches = result.match;
+  const filtered = matches
+    ? rows.filter((e) => matches(e, counts.get(cardKey(e.ref) + e.field) ?? 1))
+    : query.trim()
+      ? []
+      : rows;
+  const visible = filtered.filter((e) => type === "All" || category(e) === type).reverse();
   const refs = [...new Map(visible.map((e) => [cardKey(e.ref), e.ref])).values()];
   const start = until - duration + ((bucket ?? 0) * duration) / 24;
   const end = bucket === undefined ? until : start + duration / 24;
@@ -105,6 +163,9 @@ export function TimeMachine({
     });
   return (
     <FlatList
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
       data={visible}
       keyExtractor={(row, i) =>
         net ? JSON.stringify([cardKey(row.ref), row.field, start, end, setName]) : String(i)
@@ -112,6 +173,14 @@ export function TimeMachine({
       contentContainerStyle={s.page}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
+          <CardSearch
+            changes
+            text={query}
+            change={(text) => {
+              filter("All");
+              search(text);
+            }}
+          />
           {sets.length > 0 && (
             <View style={s.between}>
               <Text style={s.label}>Study set</Text>
@@ -136,7 +205,7 @@ export function TimeMachine({
               </Host>
             </View>
           )}
-          <ScrollView horizontal contentContainerStyle={{ gap: 6 }}>
+          <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
             {Object.entries(durations).map(([key, h]) => (
               <Choice
                 key={key}
@@ -150,12 +219,8 @@ export function TimeMachine({
                 }}
               />
             ))}
-            <Choice
-              title="Calendar"
-              active={!!custom}
-              choose={() => range(until - duration, until)}
-            />
-          </ScrollView>
+            <Choice title="Dates" active={!!custom} choose={() => range(until - duration, until)} />
+          </View>
           {custom &&
             (["from", "to"] as const).map((key) => (
               <Host key={key} matchContents={{ vertical: true }} style={{ width: "100%" }}>
@@ -180,40 +245,49 @@ export function TimeMachine({
             ))}
           <View style={{ backgroundColor: color.surface, padding: 16, borderRadius: 14, gap: 9 }}>
             <View style={s.between}>
-              <Text style={s.label}>{period.length} events</Text>
+              <Text style={s.label}>
+                {period.length} {period.length === 1 ? "event" : "events"}
+              </Text>
             </View>
             <Text style={s.sub}>
               {date(start)} → {date(end)}
             </Text>
-            <View style={{ height: 72, flexDirection: "row", gap: 3 }}>
-              {bins.map((count, i) => (
-                <Pressable
-                  key={i}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    date(until - duration + (i * duration) / 24) + ", " + count + " events"
-                  }
-                  accessibilityState={{ selected: i === bucket }}
-                  onPress={() => {
-                    pick(i === bucket ? undefined : i);
-                    filter("All");
-                  }}
-                  style={{ flex: 1, justifyContent: "flex-end" }}
-                >
-                  <View
-                    style={{
-                      height: count ? Math.max(3, (70 * count) / Math.max(...bins)) : 1,
-                      backgroundColor:
-                        count && (bucket === undefined || bucket === i) ? color.blue : color.line,
-                      borderRadius: 4,
-                    }}
-                  />
-                </Pressable>
-              ))}
-            </View>
-            <Text style={s.caption}>Tap a bar to isolate a period. Tap again to reset.</Text>
+            {bins.some(Boolean) && (
+              <>
+                {" "}
+                <View style={{ height: 72, flexDirection: "row", gap: 3 }}>
+                  {bins.map((count, i) => (
+                    <Pressable
+                      key={i}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        date(until - duration + (i * duration) / 24) + ", " + count + " events"
+                      }
+                      accessibilityState={{ selected: i === bucket }}
+                      onPress={() => {
+                        pick(i === bucket ? undefined : i);
+                        filter("All");
+                      }}
+                      style={{ flex: 1, justifyContent: "flex-end" }}
+                    >
+                      <View
+                        style={{
+                          height: count ? Math.max(3, (70 * count) / Math.max(...bins)) : 1,
+                          backgroundColor:
+                            count && (bucket === undefined || bucket === i)
+                              ? color.blue
+                              : color.line,
+                          borderRadius: 4,
+                        }}
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={s.caption}>Tap a bar to isolate a period. Tap again to reset.</Text>
+              </>
+            )}
           </View>
-          <View style={{ flexDirection: "row", gap: 6 }}>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
             <Choice
               title="Net changes"
               active={net}
@@ -231,15 +305,20 @@ export function TimeMachine({
               }}
             />
           </View>
-          <ScrollView horizontal contentContainerStyle={{ gap: 6 }}>
-            {["All", ...new Set(rows.map(category))].map((key) => (
-              <Choice key={key} title={key} active={type === key} choose={() => filter(key)} />
-            ))}
-          </ScrollView>
+          {rows.length > 0 && (
+            <ScrollView horizontal contentContainerStyle={{ gap: 6 }}>
+              {["All", ...new Set(rows.map(category))].map((key) => (
+                <Choice key={key} title={key} active={type === key} choose={() => filter(key)} />
+              ))}
+            </ScrollView>
+          )}
           {refs.length > 0 ? (
             <Button label={"Review " + cards(refs.length)} press={() => review(refs)} />
           ) : (
-            <Text style={s.sub}>No matching changes in this period.</Text>
+            <Text style={s.sub}>
+              {result.error ||
+                (query.trim() && !matches ? "Searching…" : "No matching changes in this period.")}
+            </Text>
           )}
         </View>
       }
@@ -252,22 +331,24 @@ export function TimeMachine({
         />
       )}
       ListFooterComponent={
-        <Pressable
-          accessibilityRole="button"
-          style={{ paddingVertical: 16 }}
-          onPress={() =>
-            Alert.alert(
-              "Clear Time Machine?",
-              "Remove history for the entire profile, including Unsuspended today. Cards and saved sets stay intact.",
-              [
-                { text: "Cancel", style: "cancel" },
-                { text: "Clear history", style: "destructive", onPress: clear },
-              ],
-            )
-          }
-        >
-          <Text style={[s.label, { color: color.red }]}>Clear history…</Text>
-        </Pressable>
+        events.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            style={{ paddingVertical: 16 }}
+            onPress={() =>
+              Alert.alert(
+                "Clear Time Machine?",
+                "Remove history for the entire profile, including Unsuspended today. Cards and saved sets stay intact.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Clear history", style: "destructive", onPress: clear },
+                ],
+              )
+            }
+          >
+            <Text style={[s.label, { color: color.red }]}>Clear history…</Text>
+          </Pressable>
+        ) : undefined
       }
     />
   );

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./change-query": "./src/change-query.ts",
+    "./search": "./src/search.ts",
+    "./study-review": "./src/study-review.ts",
     "./study-sets": "./src/study-sets.ts"
   },
   "scripts": {

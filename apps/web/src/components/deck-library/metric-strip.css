@@ -67,10 +67,7 @@
     @apply rounded-md bg-muted/70 px-1.5 py-0.5;
   }
   .queue .table-scroll {
-    @apply rounded-control border border-line;
-  }
-  .queue tbody th[scope="row"] {
-    @apply h-13;
+    @apply overflow-hidden rounded-xl border border-line;
   }
   .queue .queue-phase {
     @apply mr-1 size-1.5 rounded-full;
@@ -90,9 +87,6 @@
   .queue-tools .search {
     @apply w-40 min-w-0;
   }
-  .queue .table-scroll {
-    @apply overflow-hidden;
-  }
 
   .queue table {
     @apply table-fixed;
@@ -108,6 +102,12 @@
   }
   .deck-keybar {
     @apply flex flex-wrap items-center gap-x-5 gap-y-1 pt-3;
+  }
+  .queue .search:focus-within .deck-search-hint {
+    @apply hidden;
+  }
+  .queue .table-scroll tr[data-state="selected"] > :first-child {
+    box-shadow: inset 3px 0 var(--color-selection-edge);
   }
   @container queue (max-width: 879px) {
     .queue thead th:first-child {
@@ -157,11 +157,22 @@
     .queue tbody .deck-tree-cell {
       @apply w-full;
     }
+    .queue tbody tr[data-index] {
+      @apply gap-y-0.5 pt-1;
+    }
     .queue tbody td:has(button) {
       @apply col-start-4 row-start-1 w-full;
     }
     .queue tbody td:has(.count):not(.deck-available) {
-      @apply row-start-2 pb-2;
+      @apply row-start-2;
+    }
+  }
+}
+
+@layer utilities {
+  @container queue (max-width: 600px) {
+    .queue .deck-search-hint {
+      display: none;
     }
   }
 }

@@ -22,10 +22,12 @@ export function SettingsRow({
         </span>
         <div className="min-w-0">
           <h3 className="text-control font-semibold">{label}</h3>
-          {value && <p className="mt-0.5 text-caption text-muted-foreground">{value}</p>}
+          {value && (
+            <p className="mt-0.5 text-control wrap-anywhere text-muted-foreground">{value}</p>
+          )}
         </div>
       </div>
-      <div className="flex shrink-0 items-center">{children}</div>
+      <div className="ml-auto flex max-w-full flex-wrap items-center">{children}</div>
     </div>
   );
 }

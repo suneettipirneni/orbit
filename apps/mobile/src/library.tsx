@@ -243,8 +243,7 @@ export function LibraryOverview({
       >
         <View style={cell}>{lead}</View>
         {sample}
-        {populated &&
-          (columns ? [outlook, progress, recent, queue] : [progress, queue, outlook, recent])}
+        {populated && [progress, queue, outlook, recent]}
       </View>
     </Page>
   );

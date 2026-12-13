@@ -37,10 +37,12 @@ function layout(bars: Bar[], count: number, width: number, fractional: boolean) 
     });
   });
   const longest = Math.max(1, ...bars.map((bar) => (bar.axisLabel ?? bar.label).length));
+  // Reserve a full interval per label, including the two half intervals at the edges.
   const stride = Math.max(1, Math.ceil((longest * 8 + 12) / slot));
-  const first = Math.floor(((bars.length - 1) % stride) / 2);
+  const intervals = Math.max(0, Math.floor(bars.length / stride) - 1);
+  const first = Math.floor((bars.length - 1 - intervals * stride) / 2);
   const labels = bars.flatMap((bar, i) =>
-    i % stride === first
+    i >= first && (i - first) % stride === 0 && i <= first + intervals * stride
       ? [{ x: ((i + 0.5) / bars.length) * 100, label: bar.axisLabel ?? bar.label }]
       : [],
   );

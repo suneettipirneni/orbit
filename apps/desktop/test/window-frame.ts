@@ -74,8 +74,12 @@ export async function verifyWindowFrame(
   }
 }
 
-export async function verifySidebarMaterial(page: Page) {
+export async function verifySidebarMaterial(
+  page: Page,
+  panel?: ".inline-detail" | ".browser-inline-editor",
+) {
   if (process.platform !== "darwin") return;
+  if (panel) await page.locator(panel).waitFor();
   const session = await page.context().newCDPSession(page);
   try {
     for (const [name, value] of [
@@ -84,27 +88,67 @@ export async function verifySidebarMaterial(page: Page) {
       ["prefers-contrast", "more"],
     ]) {
       await session.send("Emulation.setEmulatedMedia", { features: [{ name, value }] });
-      const layers = await page.evaluate(() => {
-        const alpha = (selector: string) => {
-          const color = getComputedStyle(document.querySelector(selector)!).backgroundColor;
+      const layers = await page.evaluate((panel) => {
+        const alpha = (element: Element) => {
+          const color = getComputedStyle(element).backgroundColor;
           const ctx = document.createElement("canvas").getContext("2d")!;
           ctx.fillStyle = color;
           ctx.fillRect(0, 0, 1, 1);
           return ctx.getImageData(0, 0, 1, 1).data[3];
         };
+        const inspector = panel && document.querySelector(panel);
+        const backing = [];
+        for (let node = inspector?.parentElement; node; node = node.parentElement) {
+          backing.push(alpha(node));
+        }
+        const content = inspector?.parentElement?.querySelector(
+          ":scope > :is(.content, .library-column, .browser-workspace)",
+        );
+        const canvas = document.querySelector(".canvas")!;
+        const toolbar = Array.from(
+          document.querySelectorAll(".browser-controls, .workspace-path"),
+        ).find((el) => el.getBoundingClientRect().height > 0)!;
+        const columns = toolbar.parentElement!.querySelector(
+          ".browser-controls + .table-scroll thead th",
+        );
         return {
-          base: ["html", "body", "#root", ".workspace"].map(alpha),
-          sidebar: alpha('[data-slot="sidebar-inner"]'),
-          content: alpha(".canvas"),
+          gap: columns
+            ? columns.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom
+            : 0,
+          toolbar: alpha(toolbar),
+          filter: getComputedStyle(toolbar).backdropFilter,
+          base: ["html", "body", "#root", ".workspace"].map((selector) =>
+            alpha(document.querySelector(selector)!),
+          ),
+          sidebar: alpha(document.querySelector('[data-slot="sidebar-inner"]')!),
+          content: content && alpha(content),
+          canvas: alpha(canvas),
+          backing,
+          inspector: inspector && alpha(inspector),
           contrast: matchMedia("(prefers-contrast: no-preference)").matches,
         };
-      });
-      assert.equal(layers.content, 255);
+      }, panel);
+      assert.ok(Math.abs(layers.gap) <= 1, "Column headers must meet the browser toolbar");
+      if (!panel) assert.equal(layers.canvas, 255);
       if (value === "no-preference" && layers.contrast) {
         assert.deepEqual(layers.base, [0, 0, 0, 0]);
         assert.ok(layers.sidebar < 128);
+        assert.ok(layers.toolbar > 0 && layers.toolbar < 255);
+        assert.match(layers.filter, /blur\(/);
+        if (panel) {
+          assert.equal(layers.content, 255);
+          assert.equal(layers.inspector, layers.sidebar);
+          assert.ok(
+            layers.backing.every((alpha) => alpha === 0),
+            "No opaque layer should mask native vibrancy",
+          );
+        }
       } else {
+        assert.equal(layers.canvas, 255);
         assert.equal(layers.sidebar, 255);
+        assert.equal(layers.toolbar, 255);
+        assert.equal(layers.filter, "none");
+        if (panel) assert.equal(layers.inspector, 255);
       }
     }
   } finally {

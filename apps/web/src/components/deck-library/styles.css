@@ -259,46 +259,85 @@
 @layer components {
   .library-workspace .library-column > .content {
     @apply flex min-h-0 flex-1 flex-col overflow-y-auto p-0;
+    --content-gutter: 0px;
     container: library / inline-size;
+  }
+  .library-column > .content > .workspace-path + .library-plan {
+    margin-block-start: 0;
   }
   .library-plan {
     @apply mx-auto grid w-full min-w-0 max-w-[1140px] content-start;
-    padding: clamp(24px, 3.4cqi, 40px) clamp(20px, 4cqi, 52px);
-    gap: clamp(24px, 3cqi, 36px);
+    padding: clamp(20px, 2.5cqi, 32px) clamp(20px, 3.2cqi, 40px);
+    gap: clamp(20px, 2.4cqi, 28px);
   }
   .library-today {
     @apply flex min-w-0 items-center gap-8;
   }
-  .library-plan:has(.session-card) {
-    position: relative;
-    isolation: isolate;
+  .library-today:has(.study-metrics) {
+    @apply rounded-sheet border border-line bg-raised/50;
+    padding: clamp(16px, 2.3cqi, 28px);
   }
-  .library-plan:has(.session-card)::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0 0 auto;
-    height: clamp(190px, 23cqi, 260px);
-    background:
-      radial-gradient(
-        ellipse 32% 100% at 6% -10%,
-        color-mix(in srgb, var(--brand-accent) 16%, transparent),
-        transparent
-      ),
-      radial-gradient(
-        ellipse 50% 98% at 28% -35%,
-        color-mix(in srgb, var(--icon-templates) 12%, transparent),
-        transparent
-      );
-    mask-image: linear-gradient(to right, transparent, black 9%, black 90%, transparent);
-    pointer-events: none;
+  .library-today:has(.session-card) {
+    background-image: radial-gradient(
+      ellipse 52% 140% at 0 0,
+      color-mix(in srgb, var(--brand-accent) 12%, transparent),
+      transparent
+    );
+  }
+  .library-today .deck-cover[data-large] {
+    width: clamp(64px, 8.8cqi, 100px);
+    box-shadow: 0 5px 32px color-mix(in srgb, var(--cover) 18%, transparent);
+  }
+  @container library (max-width: 920px) {
+    .library-today .session-card {
+      @apply gap-x-3;
+    }
+  }
+  @container library (max-width: 440px) or (700px < width <= 948px) {
+    .library-today .session-actions {
+      gap: 4px;
+    }
+    .library-today .session-actions > [data-variant="ghost"] span {
+      display: none;
+    }
+    .library-today .session-actions > [data-variant="ghost"] {
+      width: 32px;
+      padding-inline: 0;
+    }
+  }
+  .collection-covers {
+    @apply row-span-2 grid place-items-center;
+    width: clamp(88px, 14cqi, 166px);
+  }
+  .library-today .collection-covers .deck-cover[data-large] {
+    grid-area: 1 / 1;
+    width: clamp(50px, 7.6cqi, 86px);
+    margin: 0;
+    transform-origin: 50% 90%;
+  }
+  .collection-covers .deck-cover::before,
+  .collection-covers .deck-cover::after {
+    display: none;
+  }
+  .collection-covers .deck-cover:first-child {
+    z-index: 1;
+    transform: rotate(-5deg) translateY(-4%);
+  }
+  .collection-covers .deck-cover:nth-child(2) {
+    transform: translateX(-26%) rotate(-22deg);
+  }
+  .collection-covers .deck-cover:nth-child(3) {
+    transform: translateX(26%) rotate(12deg);
+  }
+  .collection-covers:has(:nth-child(2):last-child) .deck-cover:first-child {
+    transform: translateX(12%) rotate(4deg);
   }
   .library-today .session-card {
     @apply flex-1;
   }
   .library-today .session-card + .study-metrics {
-    @apply w-[44%] border-l border-line;
-    padding-inline-start: clamp(22px, 4cqi, 48px);
+    @apply w-[46%] border-l border-line;
+    padding-inline-start: clamp(20px, 3cqi, 36px);
   }
   .library-overview {
     @apply min-w-0 border-t border-line pt-6;
@@ -311,7 +350,7 @@
       @apply flex-col items-stretch gap-5;
     }
     .library-today .session-card + .study-metrics {
-      @apply w-full border-0 pl-0;
+      @apply w-full border-t border-l-0 pt-4 pl-0;
     }
     .session-identity h2 {
       @apply text-title;
@@ -321,11 +360,23 @@
     }
   }
   @container library (max-width:480px) {
-    .library-plan {
-      @apply gap-5 px-3 py-5;
+    .library-today .deck-cover[data-large] {
+      width: clamp(48px, 16cqi, 68px);
     }
-    .library-today {
-      @apply px-1;
+    .collection-covers {
+      width: 25cqi;
+    }
+    .library-today .collection-covers .deck-cover[data-large] {
+      width: 14cqi;
+    }
+    .library-today .session-card:has(.collection-covers) {
+      @apply gap-y-2;
+    }
+    .library-plan {
+      @apply gap-5 px-3 py-4;
+    }
+    .library-today:has(.study-metrics) {
+      @apply p-3;
     }
   }
 }

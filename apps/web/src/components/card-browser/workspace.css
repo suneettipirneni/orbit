@@ -7,7 +7,7 @@
     container: browser / inline-size;
   }
   .browser-query-bar {
-    @apply grid min-w-0 items-start gap-2 bg-surface px-3 py-3;
+    @apply grid min-w-0 items-start gap-2 bg-surface px-4 py-2.5;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
   }
   .browser-query-bar .browser-scopes {
@@ -37,6 +37,15 @@
     }
   }
   @container browser (width < 540px) {
+    .browser-controls .workspace-location {
+      @apply gap-1.5 pr-2;
+    }
+    .browser-controls .workspace-context {
+      @apply sr-only;
+    }
+    .browser-controls .workspace-commands {
+      @apply gap-1;
+    }
     .browser-query-bar .browser-scopes svg,
     .browser-switcher :is(.filter-trigger-label, [data-slot="action-menu-label"]) {
       @apply hidden;
@@ -48,9 +57,14 @@
       @apply hidden;
     }
   }
+  @container browser (width < 380px) {
+    .browser-controls .workspace-commands .browser-add-note {
+      @apply w-8 px-0;
+    }
+  }
   @container browser (width < 410px) {
     .browser-query-bar {
-      @apply gap-x-1;
+      @apply gap-x-1 px-2;
     }
     .browser-view-bar [data-slot="select-trigger"] {
       @apply max-w-full gap-1 px-1.5;
@@ -81,7 +95,7 @@
     box-shadow: inset 2px 0 var(--color-selection-edge);
   }
   .browser-row-title {
-    @apply block min-w-0 truncate text-control;
+    @apply block min-w-0 truncate text-control font-medium;
   }
   .browser-content .browser-paging {
     @apply mt-auto px-3;
@@ -213,6 +227,8 @@
     .browser-editor-workspace[data-editor-layout="auto"],
     .browser-editor-workspace[data-editor-layout="right"] {
       @apply grid-cols-[minmax(380px,1fr)_minmax(440px,42%)] grid-rows-[minmax(0,1fr)];
+      --editor-backing: var(--sidebar-material);
+      --editor-chrome: transparent;
     }
     .browser-inline-editor {
       @apply border-l;
@@ -224,6 +240,11 @@
   @media (min-width: 1050px) {
     .browser-editor-workspace[data-editor-layout="right"] {
       @apply grid-cols-[minmax(280px,1fr)_minmax(400px,44%)] grid-rows-[minmax(0,1fr)];
+      --editor-backing: var(--sidebar-material);
+      --editor-chrome: transparent;
+    }
+    .browser-editor-workspace[data-editor-layout="right"] .browser-inline-editor {
+      @apply border-l;
     }
   }
 }

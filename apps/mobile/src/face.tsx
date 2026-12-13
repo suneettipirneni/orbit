@@ -40,17 +40,18 @@ export function ReadingCard({
     face.css.includes("font-family: arial;");
   if (basic && compact)
     return (
-      <View style={[s.panel, s.pad, { gap: 12 }]}>
-        <Text selectable style={s.label}>
+      <View style={{ gap: 16, minHeight: 100, justifyContent: "center", paddingVertical: 12 }}>
+        <Text selectable style={[revealed ? s.body : s.heading, { textAlign: "center" }]}>
           {front}
         </Text>
-        <View style={s.line} />
-        <View style={{ gap: 5 }}>
-          <Text style={[s.caption, { color: color.blue }]}>Answer</Text>
-          <Text selectable style={s.body}>
-            {back}
-          </Text>
-        </View>
+        {revealed && (
+          <>
+            <View style={s.line} />
+            <Text selectable style={[s.heading, { textAlign: "center" }]}>
+              {back}
+            </Text>
+          </>
+        )}
       </View>
     );
   if (basic)
@@ -131,7 +132,7 @@ export function ReadingCard({
     "</body>";
   const baseUrl = face.media.replace(/\/?$/, "/");
   return (
-    <View style={compact ? [s.panel, { height: 260 }] : { flex: 1 }}>
+    <View style={compact ? { height: 260, borderRadius: 12, overflow: "hidden" } : { flex: 1 }}>
       <WebView
         source={{ html, baseUrl }}
         allowingReadAccessToURL={baseUrl}

@@ -84,12 +84,14 @@ export function BatchCardActions({
       <DropdownMenu>
         <DropdownMenuTrigger
           id="batch-more-actions"
+          title="More"
+          className="batch-secondary-action"
           aria-label="More"
           disabled={batch.saving}
           render={<Button variant="ghost" size="sm" />}
         >
           <Ellipsis />
-          More
+          <span>More</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent aria-label="More" align="end" className="min-w-52">
           <DropdownMenuSub>

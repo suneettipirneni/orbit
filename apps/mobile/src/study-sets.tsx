@@ -17,6 +17,7 @@ import {
 import { db, report, cards } from "./collection";
 import { Button, color, Icon, s } from "./ui";
 import { TimeMachine, type HistoricalChange } from "./time-machine";
+import { OrbitPlanet } from "./artwork";
 import { Row } from "./browser-row";
 
 type LocalCard = { id: string; ref: CardRef; deck: string; title: string; suspended: boolean };
@@ -63,7 +64,7 @@ function Link({ label, press, danger }: { label: string; press: () => void; dang
     <Pressable
       accessibilityRole="button"
       onPress={press}
-      style={{ minHeight: 40, justifyContent: "center" }}
+      style={{ minHeight: 44, justifyContent: "center" }}
     >
       <Text style={[s.label, { color: danger ? color.red : color.blue }]}>{label}</Text>
     </Pressable>
@@ -102,8 +103,13 @@ export function StudySets({
   async function explore() {
     const events: HistoricalChange[] = JSON.parse(await db.timeMachine());
     const refs = [...new Map(events.map((e) => [cardKey(e.ref), e.ref])).values()];
-    const titles = new Map((await readCards([], refs)).map((c) => [cardKey(c.ref), c.title]));
-    timeline(events.map((e) => ({ ...e, title: titles.get(cardKey(e.ref)) })));
+    const current = new Map((await readCards([], refs)).map((c) => [cardKey(c.ref), c]));
+    timeline(
+      events.map((e) => {
+        const card = current.get(cardKey(e.ref));
+        return { ...e, id: card?.id, title: card?.title, deck: card?.deck };
+      }),
+    );
   }
   function close() {
     timeline(undefined);
@@ -230,7 +236,7 @@ export function StudySets({
       >
         <SafeAreaView style={s.screen} edges={["bottom", "left", "right"]}>
           <View style={[s.between, { paddingHorizontal: 20, paddingTop: 12 }]}>
-            <Text style={s.heading}>
+            <Text style={[s.heading, { flexShrink: 1 }]}>
               {history
                 ? "Time Machine"
                 : review
@@ -427,6 +433,7 @@ export function StudySets({
               />
               <Button
                 label="Open study set"
+                secondary
                 icon="folder"
                 action={() => run(pick)}
                 disabled={busy}
@@ -435,18 +442,36 @@ export function StudySets({
                 <Pressable
                   key={item.name}
                   accessibilityRole="button"
-                  style={s.between}
+                  style={[
+                    s.between,
+                    s.panel,
+                    { minHeight: 58, paddingHorizontal: 14, paddingVertical: 10 },
+                  ]}
                   onPress={() => void run(async () => present(await resolve(item)))}
                 >
+                  <Icon name={item.name === recent ? "calendar" : "folder.fill"} />
                   <Text style={[s.label, { flex: 1 }]}>{item.name}</Text>
                   <Text style={s.sub}>{cards(item.refs.length)}</Text>
                   <Icon name="chevron.right" size={14} />
                 </Pressable>
               ))}
-              <Text style={s.sub}>
-                Select cards in Search to save a set or share it with someone studying the same
-                deck.
-              </Text>
+              {shelf?.length === 1 && (
+                <View style={[s.center, { gap: 10 }]}>
+                  <OrbitPlanet />
+                  <Text style={[s.heading, { textAlign: "center" }]}>Study across decks</Text>
+                  <Text style={[s.sub, { textAlign: "center" }]}>
+                    Save a group of cards or share it with someone studying the same deck.
+                  </Text>
+                </View>
+              )}
+              <Button
+                label="Select cards"
+                icon="checkmark.circle"
+                press={() => {
+                  close();
+                  if (!selected) toggle();
+                }}
+              />
             </ScrollView>
           )}
         </SafeAreaView>

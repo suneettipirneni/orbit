@@ -33,11 +33,12 @@ export const color = {
   canvas: pair("#111215", "#f5f6f9"),
   violet: pair("#b094ff", "#6d40be"),
   selected: pair("#152f50", "#dfedff"),
-  surface: pair("#1c1c1e", "#f6f7fa"),
+  surface: pair("#191a1e", "#f5f6f9"),
+  inset: pair("#24262c", "#ffffff"),
   raised: pair("#393940", "#e9ebf1"),
   text: pair("#f3f4f7", "#171d27"),
   muted: pair("#aaadb8", "#596476"),
-  line: pair("#34353b", "#dedfe5"),
+  line: pair("#383a41", "#dcdee6"),
   blue: pair("#62b4ff", "#0861c4"),
   action: "#0968d9",
   green: pair("#35d8a5", "#08795c"),
@@ -224,7 +225,7 @@ export function CardHeader({
         inset && { paddingTop: cardInset, paddingHorizontal: cardInset, paddingBottom: 5 },
       ]}
     >
-      <Text accessibilityRole="header" style={s.heading}>
+      <Text accessibilityRole="header" style={[s.heading, { flexShrink: 1 }]}>
         {title}
       </Text>
       {children}
@@ -234,7 +235,7 @@ export function CardHeader({
 
 export function Week({ days }: { days: Day[] }) {
   return (
-    <View style={{ flexDirection: "row", gap: 5 }}>
+    <View style={{ flexDirection: "row", gap: 4, flexWrap: "wrap" }}>
       {days.map((day, i) => {
         const date = new Date(day.date),
           active = sum(day.ratings) > 0;
@@ -326,18 +327,20 @@ export function PhaseBar({ counts, total = sum(counts) }: { counts: number[]; to
     </View>
   );
 }
-export function Legend({ counts }: { counts: number[] }) {
+export function Legend({ counts, hideEmpty }: { counts: number[]; hideEmpty?: boolean }) {
   return (
     <View style={[s.row, { flexWrap: "wrap", columnGap: 18, rowGap: 7 }]}>
-      {counts.map((n, i) => (
-        <View style={[s.row, { gap: 5 }]} key={names[i]}>
-          <Dot tint={phases[i]} />
-          <Text maxFontSizeMultiplier={1.5} style={s.caption}>
-            <Text style={{ color: color.text, fontVariant: ["tabular-nums"] }}>{n}</Text>{" "}
-            {names[i].toLowerCase()}
-          </Text>
-        </View>
-      ))}
+      {counts.map((n, i) =>
+        hideEmpty && !n ? null : (
+          <View style={[s.row, { gap: 5 }]} key={names[i]}>
+            <Dot tint={phases[i]} />
+            <Text maxFontSizeMultiplier={1.5} style={s.caption}>
+              <Text style={{ color: color.text, fontVariant: ["tabular-nums"] }}>{n}</Text>{" "}
+              {names[i].toLowerCase()}
+            </Text>
+          </View>
+        ),
+      )}
     </View>
   );
 }
@@ -352,16 +355,16 @@ export const s = StyleSheet.create({
     paddingHorizontal: pageInset,
     paddingTop: 14,
     paddingBottom: 38,
-    gap: 24,
+    gap: 18,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
   },
-  pad: { padding: cardInset, gap: 16 },
+  pad: { padding: cardInset, gap: 14 },
   center: { justifyContent: "center", alignItems: "center", gap: 18, padding: 24 },
   panel: {
     backgroundColor: color.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
     borderCurve: "continuous",
@@ -376,10 +379,10 @@ export const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   title: { color: color.text, fontSize: 26, fontWeight: "700", letterSpacing: -0.55 },
-  heading: { color: color.text, fontSize: 19, fontWeight: "600", letterSpacing: -0.32 },
+  heading: { color: color.text, fontSize: 18, fontWeight: "600", letterSpacing: -0.3 },
   label: { color: color.text, fontSize: 17, fontWeight: "600", letterSpacing: -0.25 },
   body: { color: color.text, fontSize: 17 },
-  sub: { color: color.muted, fontSize: 14, lineHeight: 19 },
+  sub: { color: color.muted, fontSize: 15 },
   value: { fontSize: 22, fontWeight: "600", color: color.text, fontVariant: ["tabular-nums"] },
   line: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   item: {

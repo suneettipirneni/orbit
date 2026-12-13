@@ -53,7 +53,7 @@ export function DetailPane({ actions, children }: { actions?: ReactNode; childre
 export function StudySplit({
   title,
   prompt,
-  query,
+  query = "",
   onSearch,
   sidebar,
   actions,
@@ -62,9 +62,9 @@ export function StudySplit({
   onBack,
 }: {
   title: string;
-  prompt: string;
-  query: string;
-  onSearch: (text: string) => void;
+  prompt?: string;
+  query?: string;
+  onSearch?: (text: string) => void;
   sidebar: ReactElement;
   actions: ReactNode;
   children: ReactElement;
@@ -103,11 +103,15 @@ export function StudySplit({
                 <Toolbar
                   modifiers={[
                     navigationTitle(title),
-                    searchable(text, {
-                      placement: "navigationBarDrawer",
-                      prompt,
-                      onChange: onSearch,
-                    }),
+                    ...(prompt && onSearch
+                      ? [
+                          searchable(text, {
+                            placement: "navigationBarDrawer",
+                            prompt,
+                            onChange: onSearch,
+                          }),
+                        ]
+                      : []),
                   ]}
                 >
                   {sidebar}

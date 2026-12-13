@@ -62,7 +62,7 @@
     @apply sr-only;
   }
   .drawer-body .reading-card {
-    @apply mb-4;
+    @apply mb-5;
   }
   .drawer-body .reading-card ~ section {
     @apply mx-1;

@@ -107,7 +107,17 @@ function StudyTurn({
   const rate = (rating: Rating) => {
     if (ready && answer)
       void perform(
-        (signal) => request("gradeStudyCard", { id, turn: card.turn, rating }, signal),
+        (signal) =>
+          request(
+            "gradeStudyCard",
+            {
+              id,
+              turn: card.turn,
+              rating,
+              animateRating: window.matchMedia("(prefers-reduced-motion: no-preference)").matches,
+            },
+            signal,
+          ),
         rating,
       );
   };

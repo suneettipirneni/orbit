@@ -42,6 +42,21 @@ interface Props {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
+// Include wrapped actions and the browser's search row in the scroll inset.
+function measureToolbar(header: HTMLElement | null) {
+  if (!header || !nativeSidebar) return;
+  const toolbar = header.closest(".browser-controls") ?? header;
+  const parent = toolbar.parentElement!;
+  const observer = new ResizeObserver(([entry]) => {
+    parent.style.setProperty("--toolbar-height", entry.borderBoxSize[0].blockSize + "px");
+  });
+  observer.observe(toolbar, { box: "border-box" });
+  return () => {
+    observer.disconnect();
+    parent.style.removeProperty("--toolbar-height");
+  };
+}
+
 export function WorkspacePath({
   title,
   detail,
@@ -55,7 +70,7 @@ export function WorkspacePath({
   const location = useContext(WorkspaceLocation);
   return (
     <>
-      <header className="workspace-path" data-workspace-toolbar="">
+      <header ref={measureToolbar} className="workspace-path" data-workspace-toolbar="">
         <div className="workspace-location">
           {!nativeSidebar && (
             <>

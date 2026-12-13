@@ -5,9 +5,9 @@ import type { Page } from "playwright-core";
 export async function verifyDensity(page: Page, directory: string) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: "Card browser", exact: true }).click();
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   const grid = page.getByRole("grid", { name: "Cards" });
   await grid.locator("tbody tr").first().waitFor();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await grid.getByRole("columnheader", { name: /State/ }).waitFor();
   const dimensions = await grid.evaluate((el) => {
     const rows = Array.from(el.querySelectorAll("tbody tr"), (r) => r.getBoundingClientRect());

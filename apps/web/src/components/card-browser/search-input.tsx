@@ -25,6 +25,8 @@ import {
   type Suggestion,
 } from "./search-query";
 import type { BrowserFilters } from "./filters/use-browser-filters";
+import type { DeckRow } from "@orbit/contracts";
+import { deckPaths } from "../../lib/deck-paths";
 import { SearchChips } from "./search-chips";
 import { SearchHighlights } from "./search-highlights";
 import { SearchSuggestions } from "./search-suggestions";
@@ -33,6 +35,7 @@ const loadNames = (field: CollectionField | undefined, signal: AbortSignal) =>
   field ? request("browserFilterValues", { field }, signal) : Promise.resolve(undefined);
 
 interface Props {
+  decks?: DeckRow[];
   filters: BrowserFilters;
   mode: BrowserMode | "changes";
   query: string;
@@ -42,7 +45,16 @@ interface Props {
   onSearch: (value: string) => void;
 }
 
-export function SearchInput({ filters, mode, query, draft, disabled, onDraft, onSearch }: Props) {
+export function SearchInput({
+  decks,
+  filters,
+  mode,
+  query,
+  draft,
+  disabled,
+  onDraft,
+  onSearch,
+}: Props) {
   const input = useSearchShortcut();
   const changes = mode === "changes";
   const { history, load } = useSearchHistory(changes);
@@ -60,6 +72,11 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
   const { parts, prefix, join } = useMemo(
     () => searchParts(draft, terms, editing),
     [draft, terms, editing],
+  );
+  const hasDeckIds = parts.some(({ term }) => term.key === "did");
+  const deckNames = useMemo(
+    () => (hasDeckIds && decks ? deckPaths(decks) : undefined),
+    [hasDeckIds, decks],
   );
   const last = parts.at(-1)?.term;
   const row = useRef<HTMLDivElement>(null);
@@ -188,6 +205,7 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
       <InputGroup className="h-auto min-h-control">
         <div ref={row} className="search-parts">
           <SearchChips
+            deckNames={deckNames}
             changes={changes}
             query={draft}
             parts={parts}
@@ -202,7 +220,6 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
               <span aria-hidden="true" className="search-measure">
                 {draft.slice(prefix)}
               </span>
-              <SearchHighlights input={input} terms={terms} query={draft} prefix={prefix} />
               <InputGroupInput
                 type="search"
                 ref={input}
@@ -333,6 +350,8 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
                   }
                 }}
               />
+              {/* The input ref must be mounted before measuring an initial filter. */}
+              <SearchHighlights input={input} terms={terms} query={draft} prefix={prefix} />
             </div>
           </SearchChips>
         </div>

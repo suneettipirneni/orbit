@@ -1,8 +1,14 @@
+import { ratingFeedbackMs } from "@orbit/contracts/study-review";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
-import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeInDown, FadeInRight, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  FadeInRight,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
@@ -19,11 +25,11 @@ const gradeImpact = {
   easy: ImpactFeedbackStyle.Soft,
 } satisfies Record<Grade, ImpactFeedbackStyle>;
 
-const deal = FadeInRight.duration(220)
-  .withInitialValues({ opacity: 0.45, transform: [{ translateX: 26 }] })
+const deal = FadeInRight.duration(190)
+  .withInitialValues({ opacity: 0.6, transform: [{ translateX: 8 }] })
   .reduceMotion(ReduceMotion.System);
 const showRatings = FadeInDown.duration(180)
-  .withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] })
+  .withInitialValues({ opacity: 0.85, transform: [{ translateY: 6 }] })
   .reduceMotion(ReduceMotion.System);
 
 export default function Review() {
@@ -56,12 +62,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const [answers, count] = useState(0);
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
+  const [selected, select] = useOptimistic<Grade | undefined>(undefined);
+  const reduceMotion = useReducedMotion();
   const [solid, setSolid] = useState(!glassAvailable);
 
   const { bottom, left, right } = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const safeWidth = width - left - right;
   const spacious = safeWidth >= 640 && height >= 530;
+  const twoRows = height > 520 && (safeWidth < 375 || (fontScale > 1.2 && safeWidth < 560));
   const short = height < 500 || (fontScale > 1.6 && height < 820);
 
   const present = useCallback((next: Turn | null) => {
@@ -82,7 +91,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         if (grade && turn) {
           // Acknowledge the accepted tap without delaying or failing the grade.
           void impactAsync(gradeImpact[grade]).catch(() => {});
-          await db.grade(turn.id, grade);
+          if (!reduceMotion) select(grade);
+          // Save immediately, but let the native button finish before nextTurn
+          // issues another card and starts its timer.
+          await Promise.all([
+            db.grade(turn.id, grade),
+            reduceMotion
+              ? undefined
+              : new Promise<void>((resolve) => setTimeout(resolve, ratingFeedbackMs)),
+          ]);
           if (signal.aborted) return;
           count((n) => n + 1);
         } else if (!grade && answers > 0) {
@@ -157,9 +174,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               </View>
             )}
             <View style={{ flex: 1, justifyContent: "center" }}>
-              <Animated.View
-                key={turn.id}
-                entering={deal}
+              <View
                 style={{
                   height: "100%",
                   maxHeight: short
@@ -187,20 +202,22 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                       borderCurve: "continuous",
                     }}
                   >
-                    <ReadingCard spacious={spacious} face={turn.face} revealed={revealed} />
+                    <Animated.View key={turn.id} entering={deal} style={{ flex: 1 }}>
+                      <ReadingCard spacious={spacious} face={turn.face} revealed={revealed} />
+                    </Animated.View>
                   </View>
                 </View>
-              </Animated.View>
+              </View>
             </View>
             {!short && <StudyProgress answers={answers} remaining={turn.remaining} />}
             <Animated.View
               style={
-                !short && safeWidth >= 375 && fontScale <= 1.2
+                !short && height > 520
                   ? {
                       width: "100%",
                       maxWidth: revealed ? 620 : 420,
                       alignSelf: "center",
-                      minHeight: 94,
+                      minHeight: twoRows ? 146 : 94,
                       justifyContent: "center",
                     }
                   : undefined
@@ -209,9 +226,11 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               entering={revealed ? showRatings : undefined}
             >
               <StudyActions
+                twoRows={twoRows}
                 revealed={revealed}
                 intervals={turn.intervals}
                 busy={busy}
+                selected={selected}
                 reveal={() => reveal(true)}
                 rate={rate}
               />

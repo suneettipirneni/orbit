@@ -158,3 +158,19 @@
     }
   }
 }
+
+@layer utilities {
+  @container browser (max-width: 740px) {
+    .batch-toolbar :is(.batch-organize, .batch-secondary-action, .batch-preview) {
+      @apply size-8 p-0;
+    }
+    .batch-toolbar .batch-organize span {
+      display: none;
+    }
+  }
+  @container browser (max-width: 510px) {
+    .batch-toolbar .batch-count {
+      @apply w-full flex-wrap justify-center pr-0;
+    }
+  }
+}

@@ -657,7 +657,12 @@ export async function listen(
         validOperationTicket(input.turn) &&
         [1, 2, 3, 4].includes(input.rating)
       )
-        result = await call(command, { id: input.id, turn: input.turn, rating: input.rating });
+        result = await call(command, {
+          id: input.id,
+          turn: input.turn,
+          rating: input.rating,
+          animateRating: input.animateRating === true,
+        });
       else if (
         desktop &&
         command === "showStudyInfo" &&

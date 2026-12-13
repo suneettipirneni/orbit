@@ -10,8 +10,10 @@ import { Plus, Replace, Bookmark, Files, Layers2 } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { FilterBuilder } from "./filters/filter-builder";
 import type { CardSearch } from "./use-card-search";
+import type { DeckRow } from "@orbit/contracts";
 
 interface Props {
+  decks: DeckRow[];
   editorControls?: ReactNode;
   replace: () => void;
   replacing: boolean;
@@ -31,6 +33,7 @@ interface Props {
   searchesOpen: boolean;
 }
 export function SearchBar({
+  decks,
   editorControls,
   replace,
   replacing,
@@ -79,9 +82,9 @@ export function SearchBar({
           <Bookmark />
           <span>Saved searches</span>
         </Button>
-        <Button className="browser-add-note" onClick={onAdd}>
+        <Button className="browser-add-note" title="Add note" onClick={onAdd}>
           <Plus />
-          Add note
+          <span className="@max-[380px]/browser:sr-only">Add note</span>
         </Button>
       </WorkspacePath>
       <div className="browser-command-bar browser-query-bar" data-workspace-toolbar="">
@@ -113,6 +116,7 @@ export function SearchBar({
         />
         <div className="browser-heading">
           <SearchInput
+            decks={decks}
             filters={filters}
             disabled={saving}
             mode={search.mode}

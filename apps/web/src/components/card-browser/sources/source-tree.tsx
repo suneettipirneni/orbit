@@ -1,6 +1,7 @@
 import { useCollectionWindow } from "../../../lib/use-collection-window";
 import { useCallback, useRef } from "react";
 import {
+  ListChecks,
   BookOpen,
   FolderOpen,
   Bookmark,
@@ -14,6 +15,8 @@ import {
 } from "lucide-react";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@orbit/ui/components/ui/sidebar";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { itemColor } from "../../../lib/item-color";
 import { CardFlag } from "../card-flag";
 import type { SourceRow, SourceNode } from "./source-nodes";
 import { SourceContextMenu } from "./source-context-menu";
@@ -108,8 +111,10 @@ export function SourceTree({
             setSelecting(value);
             setBranches([]);
           }}
+          className="justify-start gap-2 px-2 text-caption text-muted-foreground"
           aria-label="Select branches to move"
         >
+          <ListChecks className="size-3.5" aria-hidden="true" />
           {selecting ? `${branches.length} selected · Done` : "Select branches"}
         </Toggle>
       )}
@@ -193,6 +198,8 @@ export function SourceTree({
                 >
                   {depth === 0 ? (
                     <Icon />
+                  ) : node.deckId !== undefined && node.term?.kind === "deck" ? (
+                    <DeckCover tone={itemColor(node.term.value)} mini />
                   ) : node.flag !== undefined ? (
                     <CardFlag index={node.flag} />
                   ) : null}

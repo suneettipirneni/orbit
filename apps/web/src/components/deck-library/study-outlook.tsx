@@ -20,11 +20,13 @@ export function StudyOutlook({
   select: (id: number) => void;
 }) {
   const [period, setPeriod] = useState<"forecast" | "history" | "availability">("forecast");
-  const leaders = decks
-    .map((deck) => ({ deck, due: deck.new + deck.learning + deck.review }))
-    .filter(({ due }) => due > 0)
-    .sort((a, b) => b.due - a.due)
-    .slice(0, 4);
+  const leaders =
+    period !== "availability"
+      ? []
+      : decks
+          .map((deck) => ({ deck, due: deck.new + deck.learning + deck.review }))
+          .filter(({ due }) => due > 0)
+          .sort((a, b) => b.due - a.due);
   const reviews = data ? sum(data.history.flatMap((day) => day.answers)) : 0;
   const last = data?.history.at(-1)?.date;
   const days =

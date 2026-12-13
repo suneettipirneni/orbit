@@ -9,7 +9,10 @@ import {
   VStack,
 } from "@expo/ui/swift-ui";
 import {
+  Animation,
+  animation,
   accessibilityLabel,
+  scaleEffect,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -22,7 +25,7 @@ import {
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useWindowDimensions, View, Text as Caption } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { grades, type Grade } from "./collection";
 import { color, glassAvailable, gradeColors, s } from "./ui";
 
@@ -52,28 +55,30 @@ export function StudyProgress({ answers, remaining }: { answers: number; remaini
 }
 
 export function StudyActions({
+  twoRows,
   revealed,
   intervals,
   busy,
+  selected,
   rate,
   reveal,
 }: {
+  twoRows: boolean;
   revealed: boolean;
   intervals: string[];
   busy: boolean;
+  selected?: Grade;
   rate: (grade: Grade) => void;
   reveal: () => void;
 }) {
-  const { width, height, fontScale } = useWindowDimensions();
-  const { left, right } = useSafeAreaInsets();
-  const available = width - left - right;
-  const rows =
-    height > 520 && (available < 375 || (fontScale > 1.2 && available < 560)) ? [0, 2] : [0];
+  const { height } = useWindowDimensions();
+  const rows = twoRows ? [0, 2] : [0];
   const compact = height < 500 || rows.length > 1;
   const actions = rows.map((start) => (
     <HStack key={start} spacing={9}>
       {grades.slice(start, start + 4 / rows.length).map((grade, index) => {
         const i = start + index;
+        const chosen = selected === grade;
         const name = grade[0].toUpperCase() + grade.slice(1);
         return (
           <Button
@@ -84,6 +89,9 @@ export function StudyActions({
               buttonBorderShape("roundedRectangle", 24),
               controlSize("small"),
               disabled(busy),
+              ...(chosen ? [tint(gradeColors[i])] : []),
+              scaleEffect(chosen ? 0.95 : 1),
+              animation(Animation.easeOut({ duration: 0.14 }), chosen),
               accessibilityLabel(name + ", " + intervals[i]),
             ]}
           >

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Pressable, View, Text } from "react-native";
+import { Pressable, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Cover } from "./artwork";
 import { Icon, State, s, color } from "./ui";
@@ -23,6 +23,7 @@ export const Row = memo(function Row({
   inDeck: boolean;
 }) {
   const routes = useDeckRoutes();
+  const large = useWindowDimensions().fontScale > 1.4;
   const path = item.deck.split(" › ");
   return (
     <Pressable
@@ -50,15 +51,19 @@ export const Row = memo(function Row({
         />
       )}
       <View style={{ flex: 1, gap: 8 }}>
-        <Text style={s.label} numberOfLines={2}>
+        <Text style={s.label} numberOfLines={large ? undefined : 2}>
           {item.title}
         </Text>
-        <View style={[s.row, { gap: 9 }]}>
+        <View style={[s.row, { gap: 9, flexWrap: "wrap" }]}>
           <Cover name={path[0]} width={14} />
-          <Text style={[s.caption, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="head">
+          <Text
+            style={[s.caption, { flexShrink: 1 }]}
+            numberOfLines={large ? undefined : 1}
+            ellipsizeMode="head"
+          >
             {item.deck}
           </Text>
-          <Text style={s.caption}>·</Text>
+          {!large && <Text style={s.caption}>·</Text>}
           {status ? <Text style={s.caption}>{status}</Text> : <State queue={item.queue} />}
         </View>
       </View>

@@ -24,6 +24,20 @@ try {
     await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
     assert.equal(await page.locator(".inline-detail").count(), 0);
     await verifyWindowFrame(page);
+    if (process.platform === "darwin") {
+      await window.evaluate((win) => win.setContentSize(1360, 500));
+      await page.waitForFunction(() => innerHeight === 500);
+      const underlap = await page.locator(".library-column > .content").evaluate((viewport) => {
+        viewport.scrollTop = 80;
+        const toolbar = viewport.querySelector(".workspace-path")!.getBoundingClientRect();
+        const plan = viewport.querySelector(".library-plan")!.getBoundingClientRect();
+        viewport.scrollTop = 0;
+        return toolbar.top === 0 && plan.top < toolbar.bottom;
+      });
+      assert.ok(underlap, "The library scrolls beneath its fixed toolbar");
+      await window.evaluate((win) => win.setContentSize(1360, 800));
+      await page.waitForFunction(() => innerHeight === 800);
+    }
     const appearance = (mode: string) => page.locator('html[data-theme="' + mode + '"]').waitFor();
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await appearance("dark");
@@ -46,6 +60,12 @@ try {
     assert.ok(await button("Backups").isVisible());
     const session = page.getByRole("region", { name: "Next study session" });
     await session.getByRole("button", { name: "Start studying Geology" }).waitFor();
+    await button("Browse cards in Geology").click();
+    await button("Quartz").waitFor();
+    await verifySidebarMaterial(page, ".inline-detail");
+    assert.equal(await button("Moss").count(), 0);
+    await button("Deck library").click();
+    await days.waitFor();
     await page.evaluate(() => document.fonts.ready);
     const cover = (name: string) => button(name).locator(".deck-cover").getAttribute("data-cover");
     const family = await cover("Natural history");
@@ -73,6 +93,13 @@ try {
       "0s",
     );
     await button("Forecast").click();
+    // Selection geometry is published by ResizeObserver before paint.
+    await chart.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
     const indicator = await chart.evaluate((group) => {
       const active = group.querySelector<HTMLElement>('[aria-pressed="true"]')!;
       const track = getComputedStyle(group, "::before");
@@ -138,6 +165,15 @@ try {
     await page.locator('.queue button[id^="deck-"]:focus').waitFor();
     await page.keyboard.press("ArrowUp");
     assert.ok(await search.evaluate((el) => el === document.activeElement));
+    await search.fill("Natural history");
+    await search.press("ArrowDown");
+    const [keyboardReview] = await Promise.all([
+      waitForReviewer(app),
+      page.keyboard.press("Meta+Enter"),
+    ]);
+    await keyboardReview.getByRole("button", { name: "Show answer", exact: true }).waitFor();
+    await keyboardReview.close();
+    await search.fill("");
     await page.keyboard.press("Control+k");
     const finder = page.locator('[data-slot="command-input"]');
     await finder.fill("New deck");
@@ -182,6 +218,7 @@ try {
     assert.equal(await page.getByRole("textbox", { name: "Filter browser sidebar" }).count(), 0);
     await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
     await verifyWindowFrame(page);
+    await verifySidebarMaterial(page, ".inline-detail");
     await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     await page.getByRole("treeitem", { name: "Geology", exact: true }).waitFor();
     console.log(

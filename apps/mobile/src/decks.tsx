@@ -1,5 +1,5 @@
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
-import { ActiveDays } from "./study-charts";
+import { Week } from "./ui";
 import { Link, router } from "expo-router";
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { FlatList, Pressable, Text, View, useWindowDimensions } from "react-native";
@@ -81,30 +81,22 @@ export function Session({
   const start = ready > 0 && (
     <Button inline icon="play.fill" label="Start studying" press={() => study(deck)} />
   );
-  const stack = fontScale > 1.4 || room < 314;
+  const stack = fontScale > 1.4 || room < 320;
   return (
     <View
       onLayout={(e) => measure(e.nativeEvent.layout.width)}
-      style={{ gap: wide ? 24 : 16, flexGrow: detail ? 0 : 1 }}
+      style={{ gap: 18, flexGrow: detail ? 0 : 1 }}
     >
       <View
         style={[
           s.row,
-          !wide && { gap: 22, paddingVertical: 6, paddingLeft: 4 },
-          wide && {
-            padding: 24,
-            flexGrow: detail ? 0 : 1,
-            overflow: "hidden",
-            borderRadius: s.panel.borderRadius,
-            borderCurve: "continuous",
-            backgroundColor: color.surface,
-            gap: 24,
-          },
+          s.panel,
+          { padding: wide ? 24 : cardInset, gap: wide ? 24 : 18, flexGrow: detail ? 0 : 1 },
           stack && { flexDirection: "column", alignItems: "flex-start" },
         ]}
       >
         <Glow name={path} />
-        <Cover name={path} width={wide ? (room >= 440 ? 112 : 92) : 84} />
+        <Cover name={path} width={stack ? 56 : wide ? (room >= 440 ? 110 : 88) : 74} />
         <View
           style={[
             { flexShrink: 1, maxWidth: "100%", gap: 4, alignItems: "flex-start" },
@@ -142,7 +134,9 @@ export function Session({
   );
 }
 export function Today({ data, expanded }: { data: Library; expanded?: boolean }) {
-  const stacked = useWindowDimensions().fontScale > 1.25;
+  const { fontScale } = useWindowDimensions();
+  const [width, measure] = useState(0);
+  const stacked = width > 0 && width < 300 * fontScale;
   const today = data.days.at(-1);
   const seconds = today?.seconds ?? 0;
   const counts = [0, 1, 2].map((i) => sum(data.decks.map((d) => phaseCounts(d)[i])));
@@ -162,43 +156,44 @@ export function Today({ data, expanded }: { data: Library; expanded?: boolean })
     },
   ] as const;
   return (
-    <View style={[s.panel, s.pad, { flexGrow: 1 }]}>
+    <View style={[s.panel, s.pad, { flexGrow: 1, justifyContent: "space-between" }]}>
       <CardHeader title={expanded ? "Study progress" : "Today"}>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={() => router.navigate("/statistics")}
-        >
-          <Text style={s.link}>Statistics</Text>
-        </Pressable>
+        <Week days={data.days} />
       </CardHeader>
       <View
-        style={[
-          { flexGrow: 1, justifyContent: "center" },
-          stacked ? { gap: 14, alignItems: "center" } : [s.row, { gap: expanded ? 24 : 14 }],
-        ]}
+        onLayout={(e) => measure(e.nativeEvent.layout.width)}
+        style={stacked ? { gap: 10 } : [s.row, { gap: 8, alignItems: "flex-start" }]}
       >
-        <ActiveDays days={data.days} size={expanded ? 114 : 94} />
-        <View style={[{ gap: 10 }, stacked ? { width: "100%" } : { flex: 1 }]}>
-          {metrics.map((metric) => (
-            <View key={metric.title} accessible style={s.between}>
-              <View style={[s.row, { gap: 6 }]}>
-                <Icon name={metric.icon} tint={metric.tint} size={16} />
-                <Text style={s.sub}>{metric.title}</Text>
-              </View>
-              <Text style={[s.value, { fontSize: expanded ? 21 : 18, color: metric.tint }]}>
-                {metric.value}
-              </Text>
+        {metrics.map((metric) => (
+          <View key={metric.title} accessible style={stacked ? s.between : { flex: 1, gap: 5 }}>
+            <View style={[s.row, { gap: 5 }]}>
+              {(stacked || width >= 355 * fontScale) && (
+                <Icon name={metric.icon} size={14} tint={metric.tint} />
+              )}
+              <Text style={[s.caption, { flexShrink: 1 }]}>{metric.title}</Text>
             </View>
-          ))}
-        </View>
+            <Text style={[s.value, { fontSize: expanded ? 25 : 21 }]}>{metric.value}</Text>
+          </View>
+        ))}
       </View>
-      {sum(counts) > 0 && (
-        <View style={{ gap: 10 }}>
-          <PhaseBar counts={counts} />
-          <Legend counts={counts} />
+      {sum(counts) > 0 && <PhaseBar counts={counts} />}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="View statistics"
+        hitSlop={8}
+        onPress={() => router.navigate("/statistics")}
+        style={({ pressed }) => [s.between, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        {sum(counts) > 0 ? (
+          <Legend counts={counts} hideEmpty />
+        ) : (
+          <Text style={s.sub}>No cards due</Text>
+        )}
+        <View style={[s.row, { gap: 2 }]}>
+          <Text style={[s.caption, { color: color.blue }]}>Statistics</Text>
+          <Icon name="chevron.right" size={11} />
         </View>
-      )}
+      </Pressable>
     </View>
   );
 }
@@ -255,7 +250,7 @@ const QueueRow = memo(function QueueRow({
                 style={{
                   ...s.row,
                   backgroundColor: color.surface,
-                  borderRadius: 16,
+                  borderRadius: s.panel.borderRadius,
                   gap: 10,
                   paddingVertical: 13,
                   paddingLeft: nested ? 0 : parent ? 32 : cardInset,

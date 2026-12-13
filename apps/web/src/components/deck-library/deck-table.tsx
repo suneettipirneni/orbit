@@ -2,6 +2,7 @@ import { useCollectionWindow } from "../../lib/use-collection-window";
 import { Fragment, useCallback } from "react";
 import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
+import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { KeyHint } from "@orbit/ui/components/key-hint";
 import { PaneHeader } from "@orbit/ui/components/pane-header";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyEvent } from "react";
@@ -20,20 +21,22 @@ import { Table, TableHead, TableCell, TableRow, TableBody } from "@orbit/ui/comp
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { itemColor } from "../../lib/item-color";
 import type { useDeckTree } from "./use-deck-tree";
-import { ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
 
 export function DeckTable({
   tree,
   selected,
   inline,
   select,
-  study,
+  action,
+  open,
 }: {
   tree: ReturnType<typeof useDeckTree>;
   inline: boolean;
   selected: number | undefined;
   select: (id: number) => void;
-  study?: (id: number) => void;
+  action: "study" | "browse";
+  open: (id: number) => void;
 }) {
   const {
     query,
@@ -46,6 +49,7 @@ export function DeckTable({
     path,
     toggle,
   } = tree;
+  const study = action === "study";
   const motion = useRowMotion();
   const [order, setOrder] = useState<QueueOrder>();
   const searchInput = useRef<HTMLInputElement>(null);
@@ -88,7 +92,7 @@ export function DeckTable({
     return (
       height > 0 && (
         <TableRow aria-hidden="true" className="border-0 hover:bg-transparent" style={{ height }}>
-          <TableCell className="p-0" colSpan={study ? 7 : 6} />
+          <TableCell className="p-0" colSpan={7} />
         </TableRow>
       )
     );
@@ -166,6 +170,11 @@ export function DeckTable({
             <InputGroupAddon>
               <Search aria-hidden="true" />
             </InputGroupAddon>
+            {!query && (
+              <InputGroupAddon align="inline-end" className="deck-search-hint">
+                <Kbd>/</Kbd>
+              </InputGroupAddon>
+            )}
             {query && (
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
@@ -185,10 +194,11 @@ export function DeckTable({
       </PaneHeader>
       <div className="table-scroll">
         <Table aria-rowcount={sorted.length + 1}>
-          <QueueHead order={order} sort={sort} actions={!!study} />
+          <QueueHead order={order} sort={sort} />
           <TableBody ref={motion.body}>
             {windowed.visible.map(({ index, gap }) => {
               const deck = sorted[index];
+              const enabled = !study || deck.new + deck.learning + deck.review > 0;
               return (
                 <Fragment key={deck.id}>
                   {spacer(gap)}
@@ -205,7 +215,10 @@ export function DeckTable({
                     data-state={selected === deck.id ? "selected" : undefined}
                     onClick={() => select(deck.id)}
                   >
-                    <TableHead scope="row" className="h-13 pr-1 pl-3 @max-[601px]:pl-1">
+                    <TableHead
+                      scope="row"
+                      className="h-13 pr-1 pl-3 @max-[601px]:pl-1 @max-[512px]:h-11"
+                    >
                       <div
                         className="deck-tree-cell"
                         style={{
@@ -243,6 +256,20 @@ export function DeckTable({
                           aria-label={deck.name}
                           aria-description={deck.parentId ? path(deck.parentId) : undefined}
                           data-row-focus=""
+                          aria-keyshortcuts={enabled ? "Meta+Enter Control+Enter" : undefined}
+                          onKeyDown={(event) => {
+                            if (
+                              !enabled ||
+                              event.key !== "Enter" ||
+                              !(event.metaKey || event.ctrlKey) ||
+                              event.altKey ||
+                              event.shiftKey ||
+                              event.nativeEvent.isComposing
+                            )
+                              return;
+                            event.preventDefault();
+                            if (!event.repeat) open(deck.id);
+                          }}
                           id={"deck-" + deck.id}
                           aria-haspopup={inline ? undefined : "dialog"}
                           type="button"
@@ -250,7 +277,7 @@ export function DeckTable({
                         >
                           <DeckCover tone={itemColor(tree.paths.get(deck.id) ?? deck.name)} />
                           <span className="flex min-w-0 flex-col items-start">
-                            <span className="max-w-full truncate font-semibold">
+                            <span className="max-w-full truncate text-[14px] font-semibold">
                               {flat && deck.parentId ? path(deck.id) : deck.name}
                             </span>
                             {(deck.filtered || (!flat && deck.parentId)) && (
@@ -273,7 +300,7 @@ export function DeckTable({
                       </div>
                     </TableHead>
                     {(["new", "learning", "review"] as const).map((key) => (
-                      <TableCell key={key} className="px-1 py-0">
+                      <TableCell key={key} className="px-1 py-0 @max-[512px]:pb-2.5">
                         <span className={"count " + (deck[key] ? key : "queue-zero")}>
                           {deck[key]}
                         </span>
@@ -295,29 +322,31 @@ export function DeckTable({
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="px-1 py-0">
+                    <TableCell className="px-1 py-0 @max-[512px]:pb-2.5">
                       <span className="count deck-total">{deck.total}</span>
                     </TableCell>
-                    {study && (
-                      <TableCell className="py-0 pr-4 pl-0 text-right @max-[601px]:pr-2">
-                        <Button
-                          variant="ghost"
-                          className="rounded-full px-2.5 font-medium text-subtle enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
-                          size="sm"
-                          data-study=""
-                          aria-label={"Study " + deck.name}
-                          disabled={deck.new + deck.learning + deck.review === 0}
-                          onClick={(event) => event.stopPropagation()}
-                          action={() => study(deck.id)}
-                        >
+                    <TableCell className="py-0 pr-3 pl-0 text-right @max-[601px]:pr-2">
+                      <Button
+                        variant="ghost"
+                        className="rounded-full px-2.5 font-medium text-subtle @max-[512px]:min-h-8 @max-[360px]:min-w-8 enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
+                        size="sm"
+                        data-study={study ? "" : undefined}
+                        aria-label={(study ? "Study " : "Browse cards in ") + deck.name}
+                        disabled={!enabled}
+                        onClick={(event) => event.stopPropagation()}
+                        action={() => open(deck.id)}
+                      >
+                        {study ? (
                           <Play
                             className="size-3 fill-current group-enabled/button:text-primary"
                             data-icon="inline-start"
                           />
-                          <span className="@max-[360px]:sr-only">Study</span>
-                        </Button>
-                      </TableCell>
-                    )}
+                        ) : (
+                          <ArrowUpRight className="size-3.5" data-icon="inline-start" />
+                        )}
+                        <span className="@max-[360px]:sr-only">{study ? "Study" : "Browse"}</span>
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 </Fragment>
               );
@@ -335,6 +364,7 @@ export function DeckTable({
                 onClick={() => {
                   setQuery("");
                   setAvailableOnly(false);
+                  searchInput.current?.focus();
                 }}
               >
                 Clear filters
@@ -346,9 +376,11 @@ export function DeckTable({
         </ResultMessage>
       )}
       <footer className="deck-keybar">
-        <KeyHint keys={["/"]}>Find</KeyHint>
         <KeyHint keys={["↑", "↓"]}>Navigate</KeyHint>
         <KeyHint keys={["↵"]}>Inspect</KeyHint>
+        <KeyHint keys={[navigator.platform.includes("Mac") ? "⌘" : "Ctrl", "↵"]}>
+          {study ? "Study" : "Browse"}
+        </KeyHint>
       </footer>
     </section>
   );
