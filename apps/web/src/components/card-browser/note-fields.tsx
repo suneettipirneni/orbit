@@ -1,3 +1,4 @@
+import { Tags } from "lucide-react";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import type { CardFields } from "@orbit/contracts";
 
@@ -37,7 +38,10 @@ export function NoteTags({ tags }: { tags: string[] }) {
   if (!tags.length) return null;
   return (
     <section className="note-inspector-tags">
-      <h3>Tags</h3>
+      <h3>
+        <Tags aria-hidden="true" className="size-3.5" />
+        Tags
+      </h3>
       <TagList tags={tags} />
     </section>
   );

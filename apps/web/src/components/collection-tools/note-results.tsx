@@ -1,5 +1,5 @@
 import { TableHead, TableCell, TableRow } from "@orbit/ui/components/ui/table";
-import { ResultMessage } from "@orbit/ui/components/result-message";
+import { CheckPassed } from "./check-passed";
 import type { ReactNode } from "react";
 import { Button } from "@orbit/ui/button";
 import type { EmptyCardGroup } from "@orbit/contracts";
@@ -13,7 +13,7 @@ export function EmptyResults({
   action: ReactNode;
   browse: (query: string, mode: "notes" | "cards") => void;
 }) {
-  if (!rows.length) return <ResultMessage>No empty cards found.</ResultMessage>;
+  if (!rows.length) return <CheckPassed>No empty cards found.</CheckPassed>;
   return (
     <ResultsTable
       label="Notes with empty cards"

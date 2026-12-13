@@ -6,12 +6,10 @@ export function StudyFocus({
   deck,
   deckPath,
   study,
-  createFirst,
 }: {
   deck?: DeckRow;
   deckPath?: string;
   study: () => void;
-  createFirst?: () => void;
 }) {
   return (
     <SessionCard
@@ -19,7 +17,6 @@ export function StudyFocus({
       tone={deck && itemColor(deckPath ?? deck.name)}
       count={deck ? deck.new + deck.learning + deck.review : 0}
       onStudy={study}
-      onCreateFirst={createFirst}
     />
   );
 }

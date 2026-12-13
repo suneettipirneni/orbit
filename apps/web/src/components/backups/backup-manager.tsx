@@ -1,3 +1,4 @@
+import { CollectionIntro } from "../workspace/collection-intro";
 import { PaneHeader } from "@orbit/ui/components/pane-header";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -71,14 +72,40 @@ export function BackupManager({
       patch({ busy: false });
     }
   }
+  const empty = data?.files.length === 0;
+  const refreshButton = (
+    <Button variant="ghost" size="icon-sm" aria-label="Refresh backups" onClick={refresh}>
+      <RefreshCw />
+    </Button>
+  );
+  const createBackup = (
+    <Button onClick={() => void create()} disabled={busy}>
+      <Plus />
+      {busy ? "Creating…" : "Create backup"}
+    </Button>
+  );
   return (
     <div className="workspace-body">
       <div className="content backup-manager @container">
         <WorkspacePath title="Backups">
-          <Button onClick={() => void create()} disabled={busy}>
-            <Plus />
-            {busy ? "Creating…" : "Create backup"}
-          </Button>
+          {empty ? (
+            <>
+              <BackupSettingsControl
+                profile={profile}
+                settings={data.retention}
+                refresh={refresh}
+                standalone
+              />
+              {refreshButton}
+            </>
+          ) : loadError ? (
+            <>
+              {createBackup}
+              {refreshButton}
+            </>
+          ) : data ? (
+            createBackup
+          ) : null}
         </WorkspacePath>
         <header className="sr-only">
           <ScreenTitle>Restore points</ScreenTitle>
@@ -94,7 +121,7 @@ export function BackupManager({
             </p>
           )
         )}
-        {data && (
+        {data && !empty && (
           <section
             className="grid items-center border-b border-line py-2 @min-[680px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
             role="region"
@@ -131,25 +158,37 @@ export function BackupManager({
           </section>
         )}
         <section className="backup-files">
-          <PaneHeader title="Backup history" className="px-0 py-2">
-            <InputGroup className="search min-w-0 max-w-64 flex-1">
-              <InputGroupInput
-                type="search"
-                placeholder="Search backups"
-                aria-label="Search backups"
-                value={query}
-                onChange={(e) => patch({ query: e.target.value })}
-              />
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
-            </InputGroup>
-            <Button variant="ghost" size="icon-sm" aria-label="Refresh backups" onClick={refresh}>
-              <RefreshCw />
-            </Button>
-          </PaneHeader>
+          {data && !empty && (
+            <PaneHeader title="Backup history" className="px-0 py-2">
+              <InputGroup className="search min-w-0 max-w-64 flex-1">
+                <InputGroupInput
+                  type="search"
+                  placeholder="Search backups"
+                  aria-label="Search backups"
+                  value={query}
+                  onChange={(e) => patch({ query: e.target.value })}
+                />
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+              </InputGroup>
+              {refreshButton}
+            </PaneHeader>
+          )}
           {data ? (
-            rows.length ? (
+            empty ? (
+              <CollectionIntro
+                art="backups"
+                title="No backups yet"
+                description="Back up your notes and review history. Media files are stored separately."
+              >
+                {createBackup}
+                <p className="mt-2 text-caption text-muted-foreground tabular-nums">
+                  Retention · {data.retention.daily} daily · {data.retention.weekly} weekly ·{" "}
+                  {data.retention.monthly} monthly
+                </p>
+              </CollectionIntro>
+            ) : rows.length ? (
               <div className="table-scroll">
                 <Table className="backup-table table-fixed">
                   <TableHeader>
@@ -198,20 +237,14 @@ export function BackupManager({
             ) : (
               <ResultMessage
                 icon={<Archive aria-hidden="true" />}
-                description={
-                  query
-                    ? "Try another name or clear your search."
-                    : "Save a restore point for your notes and review history."
-                }
+                description="Try another name or clear your search."
                 action={
-                  query ? (
-                    <Button variant="secondary" onClick={() => patch({ query: "" })}>
-                      Clear search
-                    </Button>
-                  ) : null
+                  <Button variant="secondary" onClick={() => patch({ query: "" })}>
+                    Clear search
+                  </Button>
                 }
               >
-                {query ? "No backups match this search." : "No backups yet"}
+                No backups match this search.
               </ResultMessage>
             )
           ) : (

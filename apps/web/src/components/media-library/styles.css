@@ -154,11 +154,8 @@
     }
   }
   @container (max-width:430px) {
-    .media-library .page-heading {
-      @apply flex-wrap;
-    }
     .media-actions {
-      @apply gap-1;
+      @apply flex-wrap justify-end gap-1;
     }
 
     .media-tiles {

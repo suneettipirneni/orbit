@@ -7,19 +7,21 @@ export function tableSizing(
   primary: ColumnKey,
   layout: ColumnLayout,
 ) {
-  function columnWidth(c: { key: ColumnKey; width: number }) {
-    if (layout.widths[c.key] === undefined) {
-      return `var(--grid-${c.key}-width, ${c.width}px)`;
-    }
-    return c.width + "px";
+  type Column = (typeof columns)[number];
+  function defaultWidth(c: Column) {
+    return `var(--grid-${c.key}-width, ${c.defaultWidth}px)`;
+  }
+  function columnWidth(c: Column) {
+    return layout.widths[c.key] === undefined ? defaultWidth(c) : c.width + "px";
   }
   const otherWidths = columns.filter((c) => c.key !== primary).map(columnWidth);
   // Keep the flexible column at its natural width as a neighboring edge moves.
   // Percentages follow the scrollport, including its scrollbar and borders.
-  const delta = columns.reduce(
-    (sum, c) => sum + (c.key === primary ? 0 : c.width - c.defaultWidth),
-    0,
-  );
+  // A narrow grid may have a smaller default than the column definition.
+  const adjustments = columns
+    .filter((c) => c.key !== primary && layout.widths[c.key] !== undefined)
+    .map((c) => ` + ${c.width}px - ${defaultWidth(c)}`)
+    .join("");
   const width = layout.widths[primary];
   const primaryWidth =
     width === undefined
@@ -32,10 +34,9 @@ export function tableSizing(
   return {
     table: {
       minWidth: size,
-      width: primaryWidth ? size : delta ? `calc(100% + ${delta}px)` : undefined,
+      width: primaryWidth ? size : adjustments ? `calc(100%${adjustments})` : undefined,
     } satisfies CSSProperties,
-    column: (c: { key: ColumnKey; width: number }) =>
-      c.key === primary ? primaryWidth : columnWidth(c),
+    column: (c: Column) => (c.key === primary ? primaryWidth : columnWidth(c)),
     scroll:
       primaryWidth && primary === layout.pinned
         ? { scrollPaddingLeft: `calc(32px + ${primaryWidth})` }

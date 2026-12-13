@@ -1,18 +1,22 @@
 import { Badge } from "@orbit/ui/components/ui/badge";
 import type { CardInfo } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
-import { ArrowUpRight } from "lucide-react";
-import { date, interval, seconds } from "../card-info/format";
+import { ArrowUpRight, History } from "lucide-react";
+import { ReviewRating } from "../card-info/review-rating";
+import { date, interval, seconds, time } from "../card-info/format";
 
 export function InspectorHistory({ card, onInfo }: { card: CardInfo; onInfo: () => void }) {
   return (
-    <section aria-label="Review history" className="mt-4 border-t border-line pt-3">
+    <section
+      aria-label="Review history"
+      className="@container/history mt-4 border-t border-line pt-3"
+    >
       <header className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <h3 className="text-section">Review history</h3>
           <Badge variant="outline">
-            {card.reviews}
-            <span className="sr-only"> reviews</span>
+            {card.log.length}
+            <span className="sr-only"> entries</span>
           </Badge>
         </div>
         <Button
@@ -26,44 +30,46 @@ export function InspectorHistory({ card, onInfo }: { card: CardInfo; onInfo: () 
           <ArrowUpRight aria-hidden="true" />
         </Button>
       </header>
-      <dl className="mb-2 grid grid-cols-2 gap-4 text-control [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-1 [&_dt]:text-muted-foreground [&_dd]:font-medium [&_dd]:tabular-nums">
-        <div>
-          <dt>Lapses</dt>
-          <dd>{card.lapses}</dd>
-        </div>
-        <div>
-          <dt>Interval</dt>
-          <dd>{interval(card.intervalDays * 86400)}</dd>
-        </div>
-      </dl>
+      {(card.reviews > 0 || card.intervalDays > 0 || card.lapses > 0) && (
+        <dl className="mb-2 grid grid-cols-2 gap-4 text-control [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-1 [&_dt]:text-muted-foreground [&_dd]:font-medium [&_dd]:tabular-nums">
+          <div>
+            <dt>Lapses</dt>
+            <dd>{card.lapses}</dd>
+          </div>
+          <div>
+            <dt>Interval</dt>
+            <dd>{interval(card.intervalDays * 86400)}</dd>
+          </div>
+        </dl>
+      )}
       {card.log.length > 0 ? (
-        <ul className="divide-y divide-divider">
+        <ul className="grid grid-cols-[minmax(0,1fr)_auto_minmax(2.5rem,auto)] gap-x-2 divide-y divide-divider">
           {card.log.slice(0, 8).map((row) => (
             <li
-              className="grid min-h-8 grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-2 text-control tabular-nums"
+              className="col-span-full grid min-h-8 grid-cols-subgrid items-center text-control tabular-nums"
               key={row.timestamp + "-" + row.rating}
             >
-              <time>{date(row.timestamp)}</time>
-              <span
-                className="inline-flex items-center gap-1.5 text-caption font-medium text-[var(--rating-ink)]"
-                data-rating={row.rating}
+              <time
+                dateTime={new Date(row.timestamp * 1000).toISOString()}
+                title={time(row.timestamp)}
               >
-                {row.rating >= 1 && row.rating <= 4 && (
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full bg-[var(--rating-color)]"
-                  />
-                )}
-                {["", "Again", "Hard", "Good", "Easy"][row.rating] || row.kind}
-              </span>
+                {date(row.timestamp)}
+                <span className="ml-2 hidden text-caption text-muted-foreground @min-[290px]/history:inline">
+                  {time(row.timestamp)}
+                </span>
+              </time>
+              <ReviewRating event={row} />
               <small className="text-right text-caption text-muted-foreground">
-                {seconds(row.seconds)}
+                {row.rating || row.seconds ? seconds(row.seconds) : "—"}
               </small>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-control text-muted-foreground">No recorded reviews.</p>
+        <p className="flex items-center gap-2 py-2 text-control text-muted-foreground">
+          <History aria-hidden="true" className="size-3.5" />
+          No recorded reviews.
+        </p>
       )}
     </section>
   );

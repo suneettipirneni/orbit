@@ -55,3 +55,40 @@
     transform: scaleY(0.08);
   }
 }
+
+@layer components {
+  .first-session {
+    @apply flex w-full flex-col items-center gap-1 text-center;
+    padding-block: clamp(8px, 4dvh, 48px);
+    background: radial-gradient(
+      ellipse 50% 42% at 50% 42%,
+      color-mix(in srgb, var(--brand-accent) 12%, transparent),
+      transparent
+    );
+  }
+  .first-session-art {
+    @apply mb-3 flex items-center justify-center;
+    width: min(88%, 300px);
+  }
+  .first-session-art .orbit-planet {
+    @apply relative z-1;
+    width: 66%;
+  }
+  .first-session-art .deck-cover {
+    margin: 0;
+    width: 17%;
+    rotate: -17deg;
+  }
+  .first-session-art .deck-cover:last-child {
+    rotate: 14deg;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .first-session-art .deck-cover {
+      transition: translate var(--motion-travel) var(--ease-spring);
+    }
+    .first-session:has(button:first-child:is(:hover, :focus-visible)) .deck-cover:first-child,
+    .first-session:has(button:last-child:is(:hover, :focus-visible)) .deck-cover:last-child {
+      translate: 0 -6px;
+    }
+  }
+}

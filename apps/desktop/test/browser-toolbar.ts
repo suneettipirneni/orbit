@@ -39,6 +39,16 @@ try {
     await page.getByRole("button", { name: "Card browser", exact: true }).click();
     await page.getByRole("button", { name: "Moss", exact: true }).click();
     const moss = page.getByRole("button", { name: "Moss", exact: true });
+    const deck = page
+      .locator('tbody [data-column="deck"][title="Natural history::Field guide"]')
+      .first();
+    const leaf = deck.getByText("Field guide", { exact: true });
+    await leaf.waitFor();
+    assert.ok(await deck.locator(".deck-cover").isVisible(), "Room for the deck cover");
+    assert.ok(
+      await leaf.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      "The subdeck name fits beside the inspector",
+    );
     const compact = page.getByRole("button", { name: "Compact rows" });
     const reading = page.getByRole("button", { name: "Reading rows" });
     assert.equal(await compact.getAttribute("aria-pressed"), "true");
@@ -97,6 +107,12 @@ try {
     assert.match(await picker.innerText(), /New/);
     await page.getByRole("button", { name: "Notes", exact: true }).click();
     await page.getByText("4 matching notes", { exact: true }).waitFor({ state: "attached" });
+    const type = page.locator("tbody").getByText("Basic (and reversed card)", { exact: true });
+    await type.waitFor();
+    assert.ok(
+      await type.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      "The reversed note type fits",
+    );
     const search = page.getByRole("searchbox", { name: "Search notes" });
     await search.fill("Moss");
     await search.press("Enter");

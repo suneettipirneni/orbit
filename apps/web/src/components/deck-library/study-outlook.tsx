@@ -1,8 +1,7 @@
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import { Progress } from "@orbit/ui/components/ui/progress";
+import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { Button } from "@orbit/ui/button";
-import { itemColor } from "../../lib/item-color";
 import { WeekChart } from "./week-chart";
 import { useState } from "react";
 import type { DeckRow, StudyStatistics } from "@orbit/contracts";
@@ -45,6 +44,7 @@ export function StudyOutlook({
             full: date.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
           };
         });
+  const total = days && sum(days.map((day) => day.count));
   return (
     <section className="study-outlook [&_[data-slot=chart]]:h-28" aria-label="Study overview">
       <div className="outlook-series">
@@ -62,9 +62,15 @@ export function StudyOutlook({
                 {sum(decks.map((d) => d.new + d.learning + d.review)).toLocaleString()} available
                 today
               </p>
+            ) : total === 0 ? (
+              <p>
+                {period === "forecast"
+                  ? "No reviews due in the next 7 days"
+                  : "No reviews in the last 7 days"}
+              </p>
             ) : (
               <p>
-                {days ? sum(days.map((d) => d.count)).toLocaleString() : "—"}{" "}
+                {total?.toLocaleString() ?? "—"}{" "}
                 {period === "forecast"
                   ? "due in the next 7 days"
                   : reviews === 1
@@ -85,7 +91,7 @@ export function StudyOutlook({
             onChange={setPeriod}
           />
         </header>
-        {data?.history.length ? (
+        {data && reviews > 0 ? (
           <p className="weekly-total">
             Last 7 days · {reviews.toLocaleString()} {reviews === 1 ? "review" : "reviews"} ·{" "}
             {duration(sum(data.history.flatMap((day) => day.milliseconds)))}
@@ -108,19 +114,20 @@ export function StudyOutlook({
                 {leaders.map(({ deck, due }) => (
                   <li
                     key={deck.id}
-                    className="grid grid-cols-[minmax(0,1fr)_25%_auto] items-center gap-2"
-                    data-tone={itemColor(deck.name)}
+                    className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3"
                   >
                     <Button
                       variant="ghost"
-                      className="min-w-0 justify-self-start"
+                      className="min-w-0 max-w-full justify-self-start"
                       onClick={() => select(deck.id)}
                     >
                       <DeckMark name={deck.name} />
                       <span className="truncate">{deck.name}</span>
-                      <span className="sr-only">available, inspect deck</span>
+                      <span className="sr-only">
+                        Inspect deck, {deck.new} new, {deck.learning} learning, {deck.review} review
+                      </span>
                     </Button>
-                    <Progress aria-hidden="true" value={(100 * due) / leaders[0].due} />
+                    <PhaseBar counts={deck} total={leaders[0].due} />
                     <strong>{due}</strong>
                   </li>
                 ))}

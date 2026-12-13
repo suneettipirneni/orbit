@@ -11,7 +11,7 @@ export function DeckPath({ name, compact = false }: { name: string; compact?: bo
     >
       {!compact && parent && (
         <>
-          <span className="min-w-0 truncate text-muted-foreground">{parent}</span>
+          <span className="deck-parent min-w-0 truncate text-muted-foreground">{parent}</span>
           <span className="shrink-0 text-muted-foreground" aria-hidden="true">
             ›
           </span>

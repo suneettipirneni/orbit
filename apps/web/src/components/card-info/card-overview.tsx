@@ -2,7 +2,9 @@ import { Card, CardContent, CardHeader } from "@orbit/ui/components/ui/card";
 import { TagList } from "../card-browser/note-fields";
 import { Button } from "@orbit/ui/button";
 import { useState } from "react";
-import { Layers2, Copy, Check, ChevronRight } from "lucide-react";
+import { DeckMark } from "../deck-library/deck-mark";
+import { DeckPath } from "../deck-library/deck-path";
+import { Copy, Check, ChevronRight } from "lucide-react";
 import type { CardInfo } from "@orbit/contracts";
 import { SideMedia } from "./side-media";
 import { Schedule } from "./schedule";
@@ -43,10 +45,10 @@ export function CardOverview({ card }: { card: CardInfo }) {
       role="region"
       aria-label="Card content and schedule"
     >
-      <CardHeader className="card-context flex flex-wrap items-center">
+      <CardHeader className="card-context flex flex-wrap items-center border-b border-line pb-3">
         <span>
-          <Layers2 className="size-4 text-muted-foreground" />
-          {card.deck}
+          <DeckMark name={card.deck} />
+          <DeckPath name={card.deck} />
         </span>
         <ChevronRight />
         <span>

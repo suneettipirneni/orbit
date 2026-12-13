@@ -1,4 +1,4 @@
-import { ScreenTitle } from "@orbit/ui/components/screen-title";
+import { CollectionIntro } from "../workspace/collection-intro";
 import { fileSize } from "../backups/format";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Pagination, PaginationContent, PaginationItem } from "@orbit/ui/components/ui/pagination";
@@ -45,13 +45,20 @@ export function MediaLibrary({
     pick,
     check,
   } = useMediaLibrary(profile, revision, setOpen, checked);
+  const empty = loaded && !files.length;
+  const addFile = (
+    <Button disabled={s.busy} onClick={() => void pick()}>
+      <Plus />
+      Add file…
+    </Button>
+  );
   return (
     <div className="workspace-body media-workspace">
       <section className="content media-library">
         <WorkspacePath
           title="Collection media"
           detail={
-            loaded && (
+            files.length > 0 && (
               <>
                 {files.length.toLocaleString()} {files.length === 1 ? "file" : "files"} ·{" "}
                 {fileSize(files.reduce((total, file) => total + file.size, 0))}
@@ -64,10 +71,7 @@ export function MediaLibrary({
               <Check />
               Check media
             </Button>
-            <Button disabled={s.busy} onClick={() => void pick()}>
-              <Plus />
-              Add file…
-            </Button>
+            {(files.length > 0 || error) && addFile}
           </div>
         </WorkspacePath>
         {(error || s.error) && (
@@ -75,93 +79,102 @@ export function MediaLibrary({
             <AlertDescription>{s.error || error}</AlertDescription>
           </Alert>
         )}
-        <header className="mt-3">
-          <ScreenTitle className="sr-only">Collection media</ScreenTitle>
-        </header>
-        <section className="min-w-0" aria-label="Media files">
-          <div className="min-w-0 pb-4">
-            <MediaToolbar
-              files={files}
-              query={s.query}
-              kind={s.kind}
-              sort={s.sort}
-              list={s.list}
-              search={(query) => change({ query })}
-              filter={(kind) => change({ kind })}
-              view={(list) => patch({ list })}
-              order={(sort) => change({ sort })}
-            />
-          </div>
-          <div className="min-w-0 border-t border-border pt-4">
-            {visible.length ? (
-              <AssetCollection
-                files={visible}
-                profile={profile}
-                selected={open ? chosen?.name : undefined}
-                list={s.list}
-                select={(file) => {
-                  patch({ selected: file.name });
-                  setOpen(true);
-                }}
-              />
-            ) : !loaded ? (
-              !error && (
-                <p role="status" className="empty">
-                  Loading media…
-                </p>
-              )
-            ) : (
-              <ResultMessage
-                icon={<Image aria-hidden="true" />}
-                description={
-                  files.length
-                    ? "Try another search or clear your filters."
-                    : "Add images, audio, or other attachments for your notes."
-                }
-                action={
-                  files.length > 0 ? (
-                    <Button variant="secondary" onClick={() => change({ query: "", kind: "All" })}>
-                      Clear filters
-                    </Button>
-                  ) : null
-                }
-              >
-                {files.length ? "No files match these filters." : "No media files yet"}
-              </ResultMessage>
-            )}
-            {filtered.length > 0 && (
-              <Pagination className="mt-4 items-center justify-end gap-2" aria-label="Media pages">
-                <span>
-                  {page * pageSize + 1}–{page * pageSize + visible.length} of{" "}
-                  {filtered.length.toLocaleString()}
-                </span>
-                <PaginationContent>
-                  <PaginationItem>
-                    <Button
-                      size="icon-sm"
-                      variant="outline"
-                      aria-label="Previous media page"
-                      disabled={!page}
-                      onClick={() => change({ page: page - 1 })}
-                    >
-                      <ChevronLeft />
-                    </Button>
-                  </PaginationItem>
-                  <PaginationItem>
-                    <Button
-                      size="icon-sm"
-                      variant="outline"
-                      aria-label="Next media page"
-                      disabled={page >= last}
-                      onClick={() => change({ page: page + 1 })}
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            )}
-          </div>
+        <section className="mt-3 min-w-0" aria-label="Media files">
+          {empty ? (
+            <CollectionIntro
+              art="media"
+              title="No media files yet"
+              description="Add images, audio, or video to use in your notes."
+            >
+              {addFile}
+            </CollectionIntro>
+          ) : !loaded ? (
+            !error && (
+              <p role="status" className="empty">
+                Loading media…
+              </p>
+            )
+          ) : (
+            <>
+              <div className="min-w-0 pb-4">
+                <MediaToolbar
+                  files={files}
+                  query={s.query}
+                  kind={s.kind}
+                  sort={s.sort}
+                  list={s.list}
+                  search={(query) => change({ query })}
+                  filter={(kind) => change({ kind })}
+                  view={(list) => patch({ list })}
+                  order={(sort) => change({ sort })}
+                />
+              </div>
+              <div className="min-w-0 border-t border-border pt-4">
+                {visible.length ? (
+                  <AssetCollection
+                    files={visible}
+                    profile={profile}
+                    selected={open ? chosen?.name : undefined}
+                    list={s.list}
+                    select={(file) => {
+                      patch({ selected: file.name });
+                      setOpen(true);
+                    }}
+                  />
+                ) : (
+                  <ResultMessage
+                    icon={<Image aria-hidden="true" />}
+                    description="Try another search or clear your filters."
+                    action={
+                      <Button
+                        variant="secondary"
+                        onClick={() => change({ query: "", kind: "All" })}
+                      >
+                        Clear filters
+                      </Button>
+                    }
+                  >
+                    No files match these filters.
+                  </ResultMessage>
+                )}
+                {filtered.length > 0 && (
+                  <Pagination
+                    className="mt-4 items-center justify-end gap-2"
+                    aria-label="Media pages"
+                  >
+                    <span>
+                      {page * pageSize + 1}–{page * pageSize + visible.length} of{" "}
+                      {filtered.length.toLocaleString()}
+                    </span>
+                    <PaginationContent>
+                      <PaginationItem>
+                        <Button
+                          size="icon-sm"
+                          variant="outline"
+                          aria-label="Previous media page"
+                          disabled={!page}
+                          onClick={() => change({ page: page - 1 })}
+                        >
+                          <ChevronLeft />
+                        </Button>
+                      </PaginationItem>
+                      <PaginationItem>
+                        <Button
+                          size="icon-sm"
+                          variant="outline"
+                          aria-label="Next media page"
+                          disabled={page >= last}
+                          onClick={() => change({ page: page + 1 })}
+                        >
+                          <ChevronRight />
+                        </Button>
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                )}
+              </div>
+            </>
+          )}
         </section>
       </section>
       {open && chosen && (

@@ -2,7 +2,9 @@ import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { useState } from "react";
 import { request } from "../../lib/api";
-import { AppWindow, FileChartColumn, Files, Pencil, X } from "lucide-react";
+import { DeckPath } from "../deck-library/deck-path";
+import { DeckMark } from "../deck-library/deck-mark";
+import { AppWindow, ChevronRight, FileChartColumn, Files, Pencil, X } from "lucide-react";
 import type { BrowserNote, PreviewSearch } from "@orbit/contracts";
 import type { ReactNode } from "react";
 import { CopyNoteButton } from "./copy-note-button";
@@ -63,7 +65,7 @@ export function NoteInspector({
       description={note.noteType}
       closeIcon={<X />}
       identity={mark}
-      accessory={<CopyNoteButton onClick={onCopy} />}
+      accessory={<CopyNoteButton iconOnly onClick={onCopy} />}
       returnFocus={returnFocus}
       onOpenChange={(value) => {
         onOpenChange(value);
@@ -122,7 +124,7 @@ export function NoteInspector({
           <NoteTags tags={details.tags} />
           <section className="inspector-cards">
             <header>
-              <div className="flex items-center gap-1.5">
+              <div className="mr-auto flex items-center gap-1.5">
                 <h3>Cards</h3>
                 <Badge variant="outline">{details.cards.length}</Badge>
               </div>
@@ -148,19 +150,21 @@ export function NoteInspector({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="justify-between gap-2 px-0"
+                    className="h-auto w-full gap-2 py-2 text-left"
                     type="button"
                     onClick={() => onShowCards("cid:" + card.id)}
                   >
-                    <span className="min-w-0 text-left">
+                    <DeckMark name={card.deck} />
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{card.template}</span>
-                      <small className="block text-caption text-muted-foreground">
+                      <small className="flex text-caption text-muted-foreground">
                         <DeckPath name={card.deck} />
                       </small>
                     </span>
                     <Badge variant="secondary" className="grid-state" data-state={card.state}>
                       {card.state}
                     </Badge>
+                    <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   </Button>
                 </li>
               ))}
@@ -175,4 +179,3 @@ export function NoteInspector({
     </DetailDrawer>
   );
 }
-import { DeckPath } from "../deck-library/deck-path";

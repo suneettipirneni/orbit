@@ -70,6 +70,7 @@ export function CollectionTools({
           ) : s.tab === "Media files" && s.media && !s.pending ? null : (
             <CheckActions
               tab={s.tab}
+              pending={s.pending}
               run={check}
               checked={s.finished[s.tab]}
               count={

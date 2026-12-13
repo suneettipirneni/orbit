@@ -1,6 +1,5 @@
 import { CalendarDays, CircleDot, Flag, Layers2, Tags } from "lucide-react";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../lib/item-color";
+import { DeckMark } from "../deck-library/deck-mark";
 import { DeckPath } from "../deck-library/deck-path";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import type { BrowserCard } from "@orbit/contracts";
@@ -24,7 +23,7 @@ export function InspectorProperties({ card, tags, flagLabels }: Props) {
           </dt>
           <dd>
             <span className="deck-label flex items-center gap-1.5">
-              <DeckCover mini tone={itemColor(card.deck)} />
+              <DeckMark name={card.deck} />
               <DeckPath name={card.deck} />
             </span>
           </dd>

@@ -8,10 +8,14 @@ export function WeekChart({ days, history }: { days: Day[]; history: boolean }) 
     return (
       <figure aria-label={history ? "Answers by day" : "Scheduled reviews by day"}>
         <ol className="empty-week">
-          {days.map((day) => (
-            <li key={day.full} title={day.full}>
-              {day.label}
-              <span>0</span>
+          {days.map((day, index) => (
+            <li
+              key={day.full}
+              aria-current={index === (history ? days.length - 1 : 0) ? "date" : undefined}
+            >
+              <span>{day.label}</span>
+              <span>{day.full}</span>
+              <span className="sr-only">{history ? "0 answers" : "0 reviews due"}</span>
             </li>
           ))}
         </ol>

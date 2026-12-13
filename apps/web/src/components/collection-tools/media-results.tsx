@@ -5,7 +5,7 @@ import {
   CollapsibleContent,
 } from "@orbit/ui/components/ui/collapsible";
 import { TableHead, TableCell, TableRow } from "@orbit/ui/components/ui/table";
-import { ResultMessage } from "@orbit/ui/components/result-message";
+import { CheckPassed } from "./check-passed";
 import { Checkbox } from "@orbit/ui/components/ui/checkbox";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { ChevronRight } from "lucide-react";
@@ -105,9 +105,9 @@ export function MediaResults({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">{toolbarHeader}</div>
-          <ResultMessage action={data.haveTrash ? actions : undefined}>
+          <CheckPassed action={data.haveTrash ? actions : undefined}>
             No missing or unused media files found.
-          </ResultMessage>
+          </CheckPassed>
         </>
       )}
       <Collapsible className="check-report">

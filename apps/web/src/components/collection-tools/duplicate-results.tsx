@@ -1,7 +1,7 @@
 import { TableHead, TableCell, TableRow } from "@orbit/ui/components/ui/table";
 import { Button } from "@orbit/ui/button";
 import type { DuplicateGroup } from "@orbit/contracts";
-import { ResultMessage } from "@orbit/ui/components/result-message";
+import { CheckPassed } from "./check-passed";
 import { ResultsTable } from "./results-table";
 export function DuplicateResults({
   rows,
@@ -22,7 +22,7 @@ export function DuplicateResults({
 }) {
   if (!rows.length)
     return (
-      <ResultMessage>
+      <CheckPassed>
         No duplicate values found in {field}
         {query && (
           <>
@@ -31,7 +31,7 @@ export function DuplicateResults({
           </>
         )}
         .
-      </ResultMessage>
+      </CheckPassed>
     );
   return (
     <>

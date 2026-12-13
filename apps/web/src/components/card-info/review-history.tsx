@@ -1,4 +1,4 @@
-import { Badge } from "@orbit/ui/components/ui/badge";
+import { ReviewRating } from "./review-rating";
 import {
   Table,
   TableHeader,
@@ -13,7 +13,6 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReviewEvent } from "@orbit/contracts";
 import { date, time, seconds, interval } from "./format";
 
-const labels = ["", "Again", "Hard", "Good", "Easy"];
 export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
   const [oldest, setOldest] = useState(false);
   const [limit, setLimit] = useState(30);
@@ -58,15 +57,7 @@ export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
                   </time>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="ghost" title={row.kind} data-rating={row.rating}>
-                    {row.rating >= 1 && row.rating <= 4 && (
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full bg-[var(--rating-color)]"
-                      />
-                    )}
-                    {labels[row.rating] || row.kind}
-                  </Badge>
+                  <ReviewRating event={row} />
                 </TableCell>
                 <TableCell data-numeric>{interval(row.intervalSeconds)}</TableCell>
                 <TableCell data-numeric>
