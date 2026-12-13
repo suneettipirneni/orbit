@@ -2,6 +2,10 @@
 
 Orbit is a local-first Electron app for Anki collections. The workspace, editor and reviewer run in React. Electron hosts the native menus and a private TypeScript loopback API. A supervised Node utility process owns the live collection and calls Anki’s Rust engine through Node-API. Keeping the owner in its own process lets the API read committed SQLite snapshots while Anki schedules reviews.
 
+## Orbit on iPhone and iPad
+
+The [Expo and React Native app](apps/mobile/README.md) uses the same Anki engine with a separate on-device collection. Transfer decks as `.apkg` files.
+
 ## Open Orbit on macOS
 
 [Download Orbit for Apple silicon](https://orbit-flashcards.vercel.app). Open the DMG and drag Orbit into Applications. The app is ad-hoc signed and has not been notarized by Apple. macOS may block it.

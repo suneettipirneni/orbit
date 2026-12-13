@@ -1,0 +1,124 @@
+import { requireNativeModule } from "expo";
+import { Alert, AppState } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+
+export interface Deck {
+  deckId: string;
+  name: string;
+  children: Deck[];
+  newCount: number;
+  learnCount: number;
+  reviewCount: number;
+  totalIncludingChildren: number;
+  filtered: boolean;
+}
+
+export type Day = { date: number; ratings: number[]; seconds: number };
+export type Library = { decks: Deck[]; days: Day[]; forecast: number[] };
+export type Draft = {
+  id?: string;
+  deckID: string;
+  labels: string[];
+  fields: string[];
+  tags: string;
+};
+export type CardRow = { id: string; deck: string; title: string; marked: boolean; queue: number };
+export type Face = { front: string; back: string; css: string; media: string };
+export type Detail = {
+  face: Face;
+  draft: Draft;
+  reviews: number;
+  queue: number;
+  interval: number;
+  lapses: number;
+  deck: string;
+  history: { timestamp: number; rating: number; milliseconds: number }[];
+};
+export type Turn = {
+  id: string;
+  deckName: string;
+  face: Face;
+  remaining: number;
+  counts: number[];
+  intervals: string[];
+};
+export const grades = ["again", "hard", "good", "easy"] as const;
+export type Grade = (typeof grades)[number];
+
+export const db = requireNativeModule<{
+  library(): Promise<string>;
+  saveDeck(name: string, id: string | null): Promise<string>;
+  deleteDeck(id: string): Promise<void>;
+  sampleDeck(): Promise<void>;
+  deleteNote(id: string): Promise<void>;
+  saveNote(draft: string): Promise<void>;
+  importDeck(uri: string, withScheduling: boolean): Promise<string>;
+  exportDeck(id: string): Promise<string>;
+  search(text: string, scope: string, deck: string | null): Promise<string[]>;
+  page(ids: string[]): Promise<string>;
+  detail(id: string): Promise<string>;
+  next(deck: string): Promise<string>;
+  grade(token: string, grade: Grade): Promise<void>;
+  undo(): Promise<void>;
+}>("OrbitAnki");
+
+export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
+export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+export const cards = (n: number) => n + (n === 1 ? " card" : " cards");
+
+export function flatten(decks: Deck[], parent = ""): (Deck & { path: string })[] {
+  return decks.flatMap((d) => {
+    const path = parent + d.name;
+    return [{ ...d, path }, ...flatten(d.children, path + "::")];
+  });
+}
+
+export function message(error: unknown) {
+  return (
+    String(error instanceof Error ? error.message : error)
+      .split("→ Caused by: ")
+      .pop() ?? "Try again."
+  );
+}
+
+export function report(error: unknown) {
+  Alert.alert("Couldn’t finish", message(error));
+}
+
+export async function library(): Promise<Library> {
+  return JSON.parse(await db.library());
+}
+
+export function useLibrary() {
+  const [data, set] = useState<Library>();
+  const [error, fail] = useState("");
+  const request = useRef(0);
+  const refresh = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const result = await library();
+      if (request.current === id) {
+        set(result);
+        fail("");
+      }
+    } catch (e) {
+      if (request.current === id) fail(message(e));
+    }
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+      const timer = setInterval(refresh, 60000);
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") void refresh();
+      });
+      return () => {
+        ++request.current;
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [refresh]),
+  );
+  return { data, error, refresh };
+}

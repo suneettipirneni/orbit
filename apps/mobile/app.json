@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Orbit",
+    "slug": "orbit-flashcards",
+    "scheme": "orbit",
+    "version": "0.1.0",
+    "platforms": ["ios"],
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "app.orbitflashcards.mobile",
+      "supportsTablet": true
+    },
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "18.0"
+          }
+        }
+      ]
+    ]
+  }
+}
