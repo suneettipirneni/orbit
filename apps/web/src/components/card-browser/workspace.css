@@ -227,6 +227,8 @@
     .browser-editor-workspace[data-editor-layout="auto"],
     .browser-editor-workspace[data-editor-layout="right"] {
       @apply grid-cols-[minmax(380px,1fr)_minmax(440px,42%)] grid-rows-[minmax(0,1fr)];
+      --editor-backing: var(--sidebar-material);
+      --editor-chrome: transparent;
     }
     .browser-inline-editor {
       @apply border-l;
@@ -238,6 +240,11 @@
   @media (min-width: 1050px) {
     .browser-editor-workspace[data-editor-layout="right"] {
       @apply grid-cols-[minmax(280px,1fr)_minmax(400px,44%)] grid-rows-[minmax(0,1fr)];
+      --editor-backing: var(--sidebar-material);
+      --editor-chrome: transparent;
+    }
+    .browser-editor-workspace[data-editor-layout="right"] .browser-inline-editor {
+      @apply border-l;
     }
   }
 }

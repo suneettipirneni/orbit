@@ -1,15 +1,30 @@
-/* Only the fixed Mac sidebar exposes the native material behind the web view. */
+/* Electron supplies one native sidebar material behind the whole Mac workspace. */
 @media (width >= 48rem) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
   html[data-native-sidebar]:has(.workspace) {
+    --sidebar-material: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
     &,
     body,
-    .workspace {
+    .workspace,
+    .canvas:has(.inline-detail, .browser-inline-editor) {
       background-color: transparent;
     }
-    [data-slot="sidebar-inner"] {
-      background: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
+    /* Move the opaque backing onto the work area only while a panel is open. */
+    .workspace-body:has(> .inline-detail) > :is(.content, .library-column),
+    .browser-editor-workspace[data-editor-layout] > .browser-workspace:not(:has(.inline-detail)) {
+      background-color: var(--color-background);
+    }
+    [data-slot="sidebar-inner"],
+    .workspace-body > .inline-detail {
+      background: var(--sidebar-material);
       --navigation-ink: color-mix(in srgb, var(--color-ink) 70%, var(--color-subtle));
       --color-muted-foreground: var(--orbit-neutral-700);
+    }
+    /* Preserve solid writing surfaces and bottom editors. */
+    .browser-inline-editor {
+      background-color: var(--editor-backing, var(--color-background));
+    }
+    .browser-inline-editor :is(.editor-context, .draft-authoring, .note-toolbar) {
+      background-color: var(--editor-chrome, var(--color-background));
     }
   }
 }

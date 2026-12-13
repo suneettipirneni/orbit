@@ -48,6 +48,7 @@ try {
     await session.getByRole("button", { name: "Start studying Geology" }).waitFor();
     await button("Browse cards in Geology").click();
     await button("Quartz").waitFor();
+    await verifySidebarMaterial(page, ".inline-detail");
     assert.equal(await button("Moss").count(), 0);
     await button("Deck library").click();
     await days.waitFor();
@@ -203,6 +204,7 @@ try {
     assert.equal(await page.getByRole("textbox", { name: "Filter browser sidebar" }).count(), 0);
     await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
     await verifyWindowFrame(page);
+    await verifySidebarMaterial(page, ".inline-detail");
     await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     await page.getByRole("treeitem", { name: "Geology", exact: true }).waitFor();
     console.log(

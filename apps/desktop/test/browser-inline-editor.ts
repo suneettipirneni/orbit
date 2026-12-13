@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { _electron } from "playwright-core";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { root } from "@orbit/collection";
+import { verifySidebarMaterial } from "./window-frame.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-inline-editor-"));
 try {
@@ -37,6 +38,7 @@ try {
     await page.getByRole("button", { name: "Edit note", exact: true }).click();
     const editor = page.getByRole("region", { name: "Note editor", exact: true });
     await editor.waitFor();
+    await verifySidebarMaterial(page, ".browser-inline-editor");
     const field = editor.locator('[contenteditable="true"]').first();
     await field.fill("Changed specimen");
     const before = await editor.boundingBox();
