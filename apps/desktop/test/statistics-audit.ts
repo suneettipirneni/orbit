@@ -53,8 +53,23 @@ try {
         if (command === "dueForecast") await forecastGate;
         await route.continue();
       });
+      // A wall-clock threshold is sensitive to CI load. Count the synchronous
+      // layout reads that blocked the first frame on an uncached axis instead.
+      const finishMeasurement = await page.evaluateHandle(() => {
+        const rect = Element.prototype.getBoundingClientRect;
+        let reads = 0;
+        Element.prototype.getBoundingClientRect = function () {
+          if (this.id === "recharts_measurement_span") reads++;
+          return rect.call(this);
+        };
+        return () => {
+          Element.prototype.getBoundingClientRect = rect;
+          return reads;
+        };
+      });
       await page.getByRole("button", { name: "Statistics", exact: true }).click();
-      await Promise.all([reportStarted, forecastStarted]);
+      const [report] = await Promise.all([reportStarted, forecastStarted]);
+      assert.equal(report.postDataJSON().input.includeForecast, false);
       await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
       assert.equal(await page.getByText("Loading statistics…").count(), 0);
       releaseReport();
@@ -63,6 +78,14 @@ try {
       releaseForecast();
       await page.getByLabel("Forecast period").waitFor();
       await page.unroute("**/api");
+      const charts = page.locator(".statistics figure:has([data-slot=chart])");
+      for (const chart of [charts.first(), charts.nth(1)]) {
+        await chart.locator(".recharts-bar-rectangle").first().waitFor();
+        await chart.locator(".recharts-xAxis-tick-labels text").first().waitFor();
+      }
+      const reads = await finishMeasurement.evaluate((finish) => finish());
+      assert.ok(reads < 10, "Unexpected chart text measurements: " + reads);
+      await finishMeasurement.dispose();
       const scope = page.getByLabel("Deck scope");
       await chooseOption(scope, { label: "Astronomy" });
       const count = expected.history.reduce((a, d) => a + d.answers.reduce((x, y) => x + y), 0);

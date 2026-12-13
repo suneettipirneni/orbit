@@ -25,6 +25,7 @@ function run(request: BatchRead) {
         request.input.days,
         request.timing,
         request.input.deckId,
+        request.input.includeForecast,
       );
     case "statisticsCards":
       return readStudyCardSearch(request.path, request.input, request.cutoff);

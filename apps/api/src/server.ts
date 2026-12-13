@@ -552,12 +552,21 @@ export async function listen(
       else if (
         command === "statistics" &&
         [7, 30, 365].includes(input?.days) &&
+        (input.includeForecast === undefined || typeof input.includeForecast === "boolean") &&
         (input.deckId === undefined || (Number.isSafeInteger(input.deckId) && input.deckId > 0))
       )
         result = await reads.current(
           (path, { studyTiming }) => {
             if (!studyTiming) throw Error("The scheduler clock is unavailable.");
-            return batch.statistics(path, { days: input.days, deckId: input.deckId }, studyTiming);
+            return batch.statistics(
+              path,
+              {
+                days: input.days,
+                deckId: input.deckId,
+                includeForecast: input.includeForecast,
+              },
+              studyTiming,
+            );
           },
           { includeStudyTiming: true },
         );

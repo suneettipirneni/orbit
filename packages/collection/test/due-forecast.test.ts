@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -49,6 +50,50 @@ test("native due forecast retains backlog and long horizons and saves only its o
     (await cardDistributionCommands(core).dueForecast({ search: "deck:missing" })).days,
     {},
   );
+});
+
+test("repeat Statistics visits reuse only the current unmodified deck forecast", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-revisit-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, "collection.anki2");
+  const { fsrsId } = seedDistributions(path);
+  using core = openCollection(path, { allowSnapshotReaders: true });
+  const api = cardDistributionCommands(core);
+  const graphs = t.mock.method(core, "invokeAsync");
+  const all = () => api.dueForecast({ search: "" });
+  const first = await all();
+  assert.deepEqual(await all(), first);
+  assert.equal(graphs.mock.callCount(), 1);
+
+  const card = core.invoke<{ deckId: string; due: number }>("GetCard", { cid: fsrsId });
+  core.invoke("UpdateCards", { cards: [{ ...card, due: card.due + 4 }] });
+  const changed = await all();
+  assert.notDeepEqual(changed.days, first.days);
+  assert.equal(graphs.mock.callCount(), 2);
+  const scope = { search: "did:" + card.deckId };
+  const scoped = await api.dueForecast(scope);
+  assert.deepEqual(await api.dueForecast(scope), scoped);
+  assert.equal(graphs.mock.callCount(), 3);
+  await api.dueForecast({ search: "is:due" });
+  await api.dueForecast({ search: "is:due" });
+  assert.equal(graphs.mock.callCount(), 5);
+
+  // A commit from another connection does not increment total_changes().
+  using writer = new DatabaseSync(path);
+  const beforeWrite = await all();
+  writer.prepare("UPDATE cards SET due = due + 1 WHERE id = ?").run(fsrsId);
+  assert.notDeepEqual((await all()).days, beforeWrite.days);
+
+  const invoke = core.invoke;
+  const timing = invoke<{ nextDayAt: string }>("SchedTimingToday");
+  t.mock.method(core, "invoke", (method: string, input?: object) =>
+    method === "SchedTimingToday"
+      ? { ...timing, nextDayAt: String(Number(timing.nextDayAt) + 86400) }
+      : invoke(method, input),
+  );
+  const beforeRollover = graphs.mock.callCount();
+  await all();
+  assert.equal(graphs.mock.callCount(), beforeRollover + 1);
 });
 
 test("forecast drilldown matches native bucket membership for every queue and filtered due", async (t) => {

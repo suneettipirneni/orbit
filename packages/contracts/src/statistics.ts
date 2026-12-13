@@ -12,6 +12,7 @@ export interface StudyStatistics {
   relearn: number;
   added: number;
   retention: { young: [number, number]; mature: [number, number] };
+  /** Scheduled counts for 30 days, or an empty array when includeForecast is false. */
   forecast: number[];
   scopeQuery: string;
 }

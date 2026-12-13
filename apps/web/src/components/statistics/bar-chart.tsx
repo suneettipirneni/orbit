@@ -9,6 +9,7 @@ import {
   BarChart as RechartsBarChart,
   CartesianGrid,
   LabelList,
+  usePlotArea,
   XAxis,
   YAxis,
 } from "recharts";
@@ -19,6 +20,33 @@ export interface Bar {
   label: string;
   axisLabel?: string;
   values: readonly number[];
+}
+
+// Recharts otherwise writes and measures a DOM span for every candidate tick,
+// forcing repeated layout during the view transition. Use single-line labels
+// and show the middle category of each equally sized slice of the plot.
+const singleLineTick = { width: 0, fill: "var(--orbit-neutral-500)" };
+
+function CategoryAxis({ bars, compact }: { bars: Bar[]; compact: boolean }) {
+  const width = usePlotArea()?.width ?? 0;
+  const labels = new Map(bars.map((bar) => [bar.label, bar.axisLabel ?? bar.label]));
+  const longest = bars.reduce((max, bar) => Math.max(max, (bar.axisLabel ?? bar.label).length), 0);
+  // Budget 8px per character plus a 12px gap. Keep all seven labels in the deck outlook.
+  const capacity = Math.max(1, Math.floor(width / (longest * 8 + 12)));
+  const step = compact ? 1 : Math.max(1, Math.ceil(bars.length / capacity));
+  const start = Math.floor((step + (bars.length % step)) / 2);
+  const ticks = bars.filter((_, i) => i % step === start).map((bar) => bar.label);
+  return (
+    <XAxis
+      dataKey="label"
+      tick={singleLineTick}
+      tickLine={false}
+      axisLine={false}
+      interval={0}
+      ticks={ticks}
+      tickFormatter={(label) => labels.get(label) ?? label}
+    />
+  );
 }
 
 export function BarChart({
@@ -47,7 +75,6 @@ export function BarChart({
     };
     return key;
   });
-  const axisLabels = new Map(bars.map((bar) => [bar.label, bar.axisLabel]));
   const data = bars.map((bar) => ({
     label: bar.label,
     total: bar.values.reduce((total, value) => total + value, 0),
@@ -71,20 +98,18 @@ export function BarChart({
               </linearGradient>
             </defs>
           )}
-          <CartesianGrid vertical={false} strokeDasharray="3 4" />
-          <XAxis
-            dataKey="label"
-            tick={{ fill: "var(--orbit-neutral-500)" }}
-            tickLine={false}
-            axisLine={false}
-            minTickGap={compact ? 0 : 12}
-            interval={compact ? 0 : undefined}
-            tickFormatter={(label) => axisLabels.get(label) ?? label}
+          {/* Recharts still computes vertical coordinates when the lines are hidden. */}
+          <CartesianGrid
+            vertical={false}
+            verticalCoordinatesGenerator={() => []}
+            strokeDasharray="3 4"
           />
+          <CategoryAxis bars={bars} compact={compact} />
           <YAxis
             hide={compact}
             width="auto"
-            tick={{ fill: "var(--orbit-neutral-500)" }}
+            tick={singleLineTick}
+            interval={0}
             tickLine={false}
             axisLine={false}
             allowDecimals={unit === "minutes"}

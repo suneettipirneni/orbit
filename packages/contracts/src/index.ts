@@ -524,7 +524,10 @@ export interface Commands
     input: { startMs: number; endMs: number; deckId?: number; rating?: number };
     output: string;
   };
-  statistics: { input: { days: StatisticsDays; deckId?: number }; output: StudyStatistics };
+  statistics: {
+    input: { days: StatisticsDays; deckId?: number; includeForecast?: boolean };
+    output: StudyStatistics;
+  };
   changeSavedSearch: { input: SavedSearchChange; output: null };
   undoTags: { input: { ticket: string }; output: null };
   browserSelection: { input: TagSelection; output: BrowserSelection };

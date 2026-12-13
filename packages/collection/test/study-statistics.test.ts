@@ -20,8 +20,13 @@ test("study reports and live-card searches match Anki across scheduling boundari
     reports: [number | null, StatisticsDays, StudyStatistics][];
     searches: [Commands["statisticsCards"]["input"], number[], string][];
   } = JSON.parse(await readFile(reference, "utf8"));
-  for (const [deck, days, report] of expected.reports)
+  for (const [deck, days, report] of expected.reports) {
     assert.deepEqual(readStudyStatistics(path, days, expected.timing, deck ?? undefined), report);
+    assert.deepEqual(readStudyStatistics(path, days, expected.timing, deck ?? undefined, false), {
+      ...report,
+      forecast: [],
+    });
+  }
   for (const [input, ids, query] of expected.searches) {
     const result = readStudyCardSearch(path, input, expected.timing.cutoff);
     assert.deepEqual(result.ids, ids);

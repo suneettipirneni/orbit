@@ -44,6 +44,7 @@ export function readStudyStatistics(
   days: StatisticsDays,
   timing: StudyTiming,
   deckId?: number,
+  includeForecast = true,
 ): StudyStatistics {
   return withReadOnlyCollection(path, (db) => {
     const scope = deckScope(db, deckId);
@@ -84,7 +85,7 @@ export function readStudyStatistics(
       relearn,
       added: Number(added.count),
       retention,
-      forecast: dueForecast(db, timing, scope),
+      forecast: includeForecast ? dueForecast(db, timing, scope) : [],
       scopeQuery: scope.query,
     };
   });

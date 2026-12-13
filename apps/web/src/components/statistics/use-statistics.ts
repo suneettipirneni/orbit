@@ -26,7 +26,9 @@ function prepareReport(
   revision: number,
   signal: AbortSignal,
 ) {
-  const report = loadReport({ days, deckId }, signal);
+  // This screen reads the full native forecast below. Only the deck library
+  // needs the 30-day summary, which would scan the same cards a second time.
+  const report = loadReport({ days, deckId, includeForecast: false }, signal);
   const forecast = (search: string) => request("dueForecast", { search }, signal);
   return {
     days,
