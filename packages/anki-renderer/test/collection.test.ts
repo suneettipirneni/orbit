@@ -147,6 +147,92 @@ test("Node can author, search, render, update, reopen, export and import a real 
   assert.equal(types.find((x) => x.id === restored.noteTypeId)?.css, ".card { color: navy }");
 });
 
+const legacyBasicCss = `.card {
+ font-family: arial;
+ font-size: 20px;
+ text-align: center;
+ color: black;
+ background-color: white;
+}
+`;
+
+test("imported Basic and reversed cards use Orbit only with the default legacy layout", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-legacy-basic-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const col = await openAnkiCollection(join(dir, "collection.anki2"), { create: true });
+  t.after(() => col.close());
+  const divider = "{{FrontSide}}\n\n<hr id=answer>\n\n";
+  const noteTypeId = await col.createNoteType({
+    name: "Imported vocabulary",
+    kind: "standard",
+    fields: ["Front", "Back"],
+    css: legacyBasicCss,
+    templates: [
+      { name: "Forward", question: "{{Front}}", answer: divider + "{{Back}}" },
+      { name: "Reverse", question: "{{Back}}", answer: divider + "{{Front}}" },
+    ],
+  });
+  const { cardIds } = await col.addNote({
+    noteTypeId,
+    deckId: 1,
+    fields: { Front: "Velocity", Back: "Rate of change of position" },
+  });
+  assert.equal(cardIds.length, 2);
+  for (const cardId of cardIds) {
+    assert.deepEqual((await col.renderCard(cardId, "question")).stock, { kind: "basic" });
+    assert.deepEqual((await col.renderCard(cardId, "answer")).stock, { kind: "basic" });
+  }
+  await col.updateTemplates(noteTypeId, { css: legacyBasicCss.replace("white", "ivory") });
+  assert.equal((await col.renderCard(cardIds[0], "question")).stock, null);
+  await col.updateTemplates(noteTypeId, {
+    css: legacyBasicCss,
+    templates: [{ ordinal: 1, question: "<b>{{Back}}</b>" }],
+  });
+  assert.equal((await col.renderCard(cardIds[1], "answer")).stock, null);
+});
+
+test("legacy cloze cards use Orbit until the author customizes the layout or styling", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-legacy-cloze-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const col = await openAnkiCollection(join(dir, "collection.anki2"), { create: true });
+  t.after(() => col.close());
+  const css = `${legacyBasicCss}
+
+.cloze {
+ font-weight: bold;
+ color: blue;
+}`;
+  const question = "{{cloze:Text}}";
+  const answer = "{{cloze:Text}}<br>\n{{Extra}}";
+  const noteTypeId = await col.createNoteType({
+    name: "Cloze+",
+    kind: "cloze",
+    fields: ["Text", "Extra"],
+    css,
+    templates: [{ name: "Cloze", question, answer }],
+  });
+  const extra = "Units of force 🌍";
+  const { cardIds } = await col.addNote({
+    noteTypeId,
+    deckId: 1,
+    fields: { Text: "Force is {{c1::mass}} times {{c2::acceleration}}.", Extra: extra },
+  });
+  for (const cardId of cardIds) {
+    assert.deepEqual((await col.renderCard(cardId, "question")).stock, { kind: "cloze" });
+    assert.deepEqual((await col.renderCard(cardId, "answer")).stock, {
+      kind: "cloze",
+      extraLength: extra.length,
+    });
+  }
+  await col.updateTemplates(noteTypeId, { css: css.replace("blue", "orange") });
+  assert.equal((await col.renderCard(cardIds[0], "question")).stock, null);
+  await col.updateTemplates(noteTypeId, {
+    css,
+    templates: [{ ordinal: 0, answer: `<section>${answer}</section>` }],
+  });
+  assert.equal((await col.renderCard(cardIds[0], "answer")).stock, null);
+});
+
 test("stock note types and native filters respect reverse, grouped cloze, type comparison and AV sides", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "orbit-card-filters-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

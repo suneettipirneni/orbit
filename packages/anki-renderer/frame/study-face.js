@@ -19,7 +19,7 @@ function formatClozeHints(content) {
     )
       continue;
     if (first === last && first.data === "[...]") {
-      first.data = "…";
+      first.data = "";
       hint.classList.add("orbit-blank");
       hint.setAttribute("role", "img");
       hint.setAttribute("aria-label", "Blank");
@@ -30,8 +30,57 @@ function formatClozeHints(content) {
   }
 }
 
+// Anki replaces the whole question on reveal. Retain just the positions of
+// centered prompts so the repeated question can move into its smaller slot.
+let promptLayout;
+function measurePrompt(face) {
+  if (getComputedStyle(face).display !== "flex") return;
+  const caption = face.querySelector(":scope > .orbit-side-label");
+  const prompt = face.querySelector(":scope > .orbit-question, :scope > .orbit-answer");
+  if (!caption || !prompt) return;
+  const style = getComputedStyle(prompt);
+  return {
+    caption: caption.offsetTop,
+    center: prompt.offsetTop + prompt.offsetHeight / 2,
+    size: parseFloat(style.fontSize),
+    single: prompt.offsetHeight <= Math.ceil(parseFloat(style.lineHeight)),
+    blanks: Array.from(prompt.querySelectorAll(".cloze[data-cloze]"), (el) => el.offsetWidth),
+  };
+}
+
+function movePrompt(face) {
+  const from = promptLayout;
+  promptLayout = undefined;
+  if (!from || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  const to = measurePrompt(face);
+  if (!to) return;
+  const scale = from.single && to.single ? from.size / to.size : 1;
+  face.style.setProperty("--label-shift", from.caption - to.caption + "px");
+  face.style.setProperty("--prompt-shift", from.center - to.center + "px");
+  face.style.setProperty("--prompt-scale", scale);
+  face.dataset.reposition = "";
+  // Grow a short answer from its hint's actual width without reflowing paragraphs.
+  if (from.single && to.single && from.blanks.length) {
+    const words = face.querySelectorAll(".orbit-answer .orbit-word");
+    if (words.length !== from.blanks.length) return;
+    const widths = Array.from(words, (word) => word.offsetWidth);
+    words.forEach((word, i) => {
+      word.style.setProperty("--blank-width", from.blanks[i] + "px");
+      word.style.setProperty("--word-width", widths[i] + "px");
+      word.classList.add("orbit-fill");
+    });
+  }
+}
+
 function formatContent(content) {
-  if (content.parentElement.hasAttribute("data-cloze-card")) formatClozeHints(content);
+  if (content.parentElement.hasAttribute("data-cloze-card")) {
+    formatClozeHints(content);
+    // Only unbroken words can lift as a unit. Phrases retain inline wrapping.
+    for (const word of content.querySelectorAll(".cloze[data-ordinal]:not([data-cloze])")) {
+      if (!word.childElementCount && /^\S{1,20}$/u.test(word.textContent))
+        word.classList.add("orbit-word");
+    }
+  }
   // Long answers and structured material need a reading size, even on a short card.
   if (
     content.innerText.trim().length > 240 ||
@@ -105,7 +154,16 @@ function arrangeFace() {
   while (face.firstChild && face.firstChild !== boundary) body.append(face.firstChild);
   face.prepend(caption, body);
   formatContent(body);
-  if (answerOnly && boundary) presentTables(boundary);
+  if (face.hasAttribute("data-cloze-card") && !answerOnly) {
+    const count = body.querySelectorAll(".cloze[data-cloze]").length;
+    if (count) caption.textContent = count === 1 ? "Fill in the blank" : "Fill in the blanks";
+  }
+  if (answerOnly && boundary) {
+    formatContent(boundary);
+    const extra = label("Extra");
+    boundary.before(extra);
+    extra.classList.add("orbit-extra-label");
+  }
   if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
   if (separator) {
     const answer = label("Answer");
@@ -116,6 +174,7 @@ function arrangeFace() {
     while (content.nextSibling) content.append(content.nextSibling);
     formatContent(content);
   }
+  if (separator || (answerOnly && face.hasAttribute("data-cloze-card"))) movePrompt(face);
 }
 
 const faceRoot = document.querySelector("#qa");
@@ -126,6 +185,7 @@ if (faceRoot) {
   let lastHeight = 0;
   function reportSize() {
     const face = faceRoot.querySelector(":scope > .orbit-face");
+    if (face?.dataset.side === "reviewQuestion") promptLayout = measurePrompt(face);
     const height =
       face && getComputedStyle(faceRoot).getPropertyValue("--group-review").trim() === "1"
         ? Math.ceil(faceRoot.getBoundingClientRect().height)

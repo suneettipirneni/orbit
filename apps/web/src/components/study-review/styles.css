@@ -1,6 +1,6 @@
 @layer components {
   .study-review {
-    @apply flex h-dvh flex-col overflow-hidden bg-chrome;
+    @apply flex h-dvh flex-col overflow-clip bg-chrome;
   }
   .study-review-header {
     @apply flex shrink-0 items-center gap-x-5 gap-y-2 border-b border-line/70 bg-chrome py-2 pr-4;
@@ -50,8 +50,11 @@
   .study-content {
     @apply min-h-0 flex-1;
   }
+  .study-stage:not([data-rendered]) :is(.study-content, .study-response) {
+    opacity: 0;
+  }
   .study-response {
-    @apply relative flex min-h-19 shrink-0 items-center justify-center gap-2 bg-chrome px-3 py-3;
+    @apply relative flex min-h-20 shrink-0 items-center justify-center gap-2 bg-chrome px-3 py-3;
     container: response / inline-size;
     padding-inline: max(12px, calc((100% - 720px) / 2));
   }
@@ -70,6 +73,21 @@
   .study-grade button[data-slot="button"]:is(:hover, :focus-visible):enabled {
     background-color: color-mix(in srgb, var(--grade-fill) 12%, var(--color-raised));
     border-color: color-mix(in srgb, var(--grade-fill) 55%, var(--color-line));
+  }
+  .study-grade[data-selected] button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--grade-fill) 26%, transparent);
+  }
+  .study-grade[data-selected] .study-interval {
+    color: inherit;
+  }
+  .study-grade[data-selected] .rating-mark {
+    background: var(--grade-fill);
+    color: light-dark(white, var(--orbit-neutral-0));
   }
   @container response (max-width: 630px) {
     .study-grade button[data-slot="button"] {
@@ -93,14 +111,16 @@
   }
   @media (min-width: 720px) {
     .study-stage[data-grouped] {
-      justify-content: safe center;
-    }
-    .study-stage[data-grouped] .study-content {
-      flex: 0 1 auto;
+      container-type: size;
     }
     .study-stage[data-grouped] .study-response {
       border: 0;
       padding-block: 0 24px;
+    }
+    /* Keep the iframe at its final height. Only the controls move up into
+       unused space below a short card, never over a long answer or an alert. */
+    .study-stage[data-grouped] .study-content + .study-response {
+      translate: 0 min(0px, (var(--study-height) + 100% - 100cqh) / 2);
     }
   }
   @media (max-width: 480px) {
@@ -132,25 +152,75 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
+    :root:has(.study-review) {
+      view-transition-name: none;
+    }
+    :root:has(.study-review)::view-transition {
+      pointer-events: none;
+    }
+    .study-stage[data-rendered] {
+      view-transition-name: study-card;
+      animation: study-deal var(--motion-travel) var(--ease-settle);
+    }
+    ::view-transition-old(study-card) {
+      animation: study-depart 210ms ease-in-out both;
+    }
     .study-grade {
-      animation: study-grade-in var(--motion-travel) var(--ease-spring) backwards;
+      animation: study-grade-in var(--motion-travel) var(--ease-spring) 32ms backwards;
     }
     .study-grade:nth-child(2) {
-      animation-delay: 16ms;
+      animation-delay: 48ms;
     }
     .study-grade:nth-child(3) {
-      animation-delay: 32ms;
+      animation-delay: 64ms;
     }
     .study-grade:nth-child(4) {
-      animation-delay: 48ms;
+      animation-delay: 80ms;
+    }
+    .study-grade[data-selected] {
+      animation: none;
+    }
+    .study-grade[data-selected] button::before {
+      animation: study-grade-fill var(--motion-press) var(--ease-settle);
+    }
+  }
+  @keyframes study-grade-fill {
+    from {
+      clip-path: circle(12px at 24px 50%);
+    }
+    to {
+      clip-path: circle(190% at 24px 50%);
+    }
+  }
+  @keyframes study-depart {
+    to {
+      opacity: 0;
+      transform: translateX(-54px) scale(0.97);
+    }
+  }
+  @keyframes study-deal {
+    from {
+      opacity: 0;
+      transform: translateX(42px) scale(0.98);
     }
   }
   @keyframes study-grade-in {
     from {
-      opacity: 0.45;
-      transform: translateY(8px) scale(0.97);
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
     }
   }
+}
+/* The selected grade stays legible while the pending request disables all four buttons. */
+.study-grade[data-selected] button[data-slot="button"] {
+  @apply relative isolate opacity-100;
+  border-color: var(--grade-fill);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--grade-fill) 24%, transparent);
+  transition: none;
+}
+/* The outgoing snapshot can outlive a very fast grade request. */
+:root:active-view-transition .study-grade[data-selected] button::before {
+  animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .study-grade .rating-mark {
@@ -158,10 +228,5 @@
   }
   .study-grade button:enabled:is(:hover, :focus-visible) .rating-mark {
     scale: 1.12;
-  }
-}
-@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
-  .study-stage[data-grouped] .study-content {
-    transition: flex-basis var(--motion-travel) var(--ease-settle);
   }
 }

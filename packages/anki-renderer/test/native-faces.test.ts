@@ -19,6 +19,8 @@ test("browser templates, playback settings and cached classic LaTeX use the acti
     .entries.find((x) => x.name === "Basic")!.id;
   const encoded = core.invoke<{ json: string }>("GetNotetypeLegacy", { ntid: modelId });
   const model = JSON.parse(Buffer.from(encoded.json, "base64").toString("utf8"));
+  // Custom templates retain Anki's image output and generation warning.
+  model.css += "\n.card { font-size: 22px; }";
   model.tmpls[0].bqfmt = "Browser {{Front}}";
   model.tmpls[0].bafmt = "{{FrontSide}} | browser {{Back}}";
   core.invoke("UpdateNotetypeLegacy", {
@@ -46,6 +48,19 @@ test("browser templates, playback settings and cached classic LaTeX use the acti
   const cached = renderFace(core, { cardId, side: "answer" });
   assert.ok(cached.html.includes(filename));
   assert.doesNotMatch(cached.html, /generation is disabled/);
+
+  const clozeId = core
+    .invoke<{ entries: { id: string; name: string }[] }>("GetNotetypeNames")
+    .entries.find((x) => x.name === "Cloze")!.id;
+  const cloze = core.invoke<{ fields: string[] }>("NewNote", { ntid: clozeId });
+  cloze.fields = ["{{c1::Variable}}", "Formula:<br>\n[$]x[/$]"];
+  const added = core.invoke<{ noteId: string }>("AddNote", { note: cloze, deckId: 1 });
+  const clozeCard = Number(core.query("select id from cards where nid=?", [added.noteId])[0][0]);
+  const answer = renderFace(core, { cardId: clozeCard, side: "answer" });
+  assert.ok(answer.stock?.extraLength);
+  const extra = answer.html.slice(-answer.stock.extraLength);
+  assert.ok(extra.startsWith("Formula:<br>\n"));
+  assert.ok(extra.includes(filename));
 });
 
 test("malformed imported browser templates show Anki's localized error on both faces", async (t) => {

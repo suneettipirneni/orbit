@@ -13,12 +13,21 @@ export type { Rating };
 interface Props {
   answer: boolean;
   disabled: boolean;
+  selected?: Rating;
   intervals?: string[];
   replay?: () => void;
   reveal: () => void;
   rate: (value: Rating) => void;
 }
-export function StudyGrades({ answer, disabled, intervals, replay, reveal, rate }: Props) {
+export function StudyGrades({
+  answer,
+  disabled,
+  selected,
+  intervals,
+  replay,
+  reveal,
+  rate,
+}: Props) {
   return (
     <footer className="study-response">
       {replay && (
@@ -37,7 +46,12 @@ export function StudyGrades({ answer, disabled, intervals, replay, reveal, rate 
           {ratingValues.map((value, index) => {
             const label = ratingName(value);
             return (
-              <div key={value} className="study-grade" data-rating={value}>
+              <div
+                key={value}
+                className="study-grade"
+                data-rating={value}
+                data-selected={selected === value || undefined}
+              >
                 <Button
                   variant="outline"
                   size="lg"

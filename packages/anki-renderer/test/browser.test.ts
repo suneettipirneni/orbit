@@ -189,11 +189,36 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
     deckId: 1,
     fields: { Text: "Earth orbits {{c1::the Sun}}.", "Back Extra": "One orbit per year 🌍" },
   });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await show(await col.renderCard(cloze.cardIds[0], "question"), true, true);
-  await frame.locator(".orbit-blank").waitFor();
+  await frame.getByRole("img", { name: "Blank" }).waitFor();
+  assert.equal(await qa.locator(".orbit-side-label").innerText(), "Fill in the blank");
   await show(await col.renderCard(cloze.cardIds[0], "answer"), true, true);
   await qa.locator(".orbit-cloze-extra").getByText("One orbit per year 🌍").waitFor();
   assert.equal(await qa.locator(".cloze").innerText(), "the Sun");
+  const fillAnimation = () =>
+    qa.locator(".cloze").evaluate((el) => getComputedStyle(el).animationName);
+  assert.equal(await fillAnimation(), "study-fill");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await fillAnimation(), "none");
+  await page.emulateMedia({ reducedMotion: null });
+  const math = await col.addNote({
+    noteTypeId: id("Cloze"),
+    deckId: 1,
+    fields: {
+      Text: "Current is {{c1::[latex]\\begin{math}\\frac{Q}{t}\\end{math}[/latex]}}.",
+      "Back Extra": "[$]t &gt; 0[/$] [$$]Q = I \\times t[/$$]",
+    },
+  });
+  await show(await col.renderCard(math.cardIds[0], "question"), true, true);
+  await frame.getByRole("img", { name: "Blank" }).waitFor();
+  assert.equal(await qa.locator("mjx-container").count(), 0);
+  await show(await col.renderCard(math.cardIds[0], "answer"), true, true);
+  await qa.locator(".cloze mjx-container mjx-mfrac").waitFor();
+  await qa.locator('.orbit-cloze-extra mjx-container[display="true"]').waitFor();
+  assert.equal(await qa.locator(".orbit-cloze-extra mjx-container").count(), 2);
+  assert.equal(await qa.locator("img.latex, mjx-merror").count(), 0);
+  assert.doesNotMatch(await qa.innerText(), /generation is disabled/);
   await show(await col.renderCard(note.cardIds[0], "question"), true, true);
   await qa.getByText("custom script ran").waitFor();
   assert.equal(await qa.locator(".orbit-face").count(), 0);

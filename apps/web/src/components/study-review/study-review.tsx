@@ -2,7 +2,7 @@ import { useStudyScheduling } from "./use-study-scheduling";
 import { Alert, AlertAction, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { AnkiCard, type AnkiCardHandle, type RenderedFace } from "@orbit/anki-renderer";
 import { Button } from "@orbit/ui/button";
-import { useReducer, useRef, useState } from "react";
+import { useReducer, useRef, useState, type CSSProperties } from "react";
 import { request } from "../../lib/api";
 import { usePreviewFace } from "../card-preview/use-preview-face";
 import { StudyGrades, type Rating } from "./study-grades";
@@ -18,6 +18,7 @@ interface TurnState {
   typed?: string;
   renderedFace?: RenderedFace;
   pending: boolean;
+  rating?: Rating;
   error: string;
   height: number;
 }
@@ -55,14 +56,14 @@ function StudyTurn({
     face?.side === side &&
     state.renderedFace === face;
 
-  async function perform(operation: () => Promise<unknown>, graded = false) {
+  async function perform(operation: () => Promise<unknown>, advance?: Rating | "bury") {
     if (actionPending.current) return;
     actionPending.current = true;
-    update({ pending: true, error: "" });
+    update({ pending: true, rating: advance === "bury" ? undefined : advance, error: "" });
     let committed = false;
     try {
       await operation();
-      if (graded) {
+      if (advance) {
         committed = true;
         refresh();
       }
@@ -72,7 +73,7 @@ function StudyTurn({
     } finally {
       if (!committed) {
         actionPending.current = false;
-        update({ pending: false });
+        update({ pending: false, rating: undefined });
       }
     }
   }
@@ -81,7 +82,7 @@ function StudyTurn({
   };
   const rate = (rating: Rating) => {
     if (ready && answer)
-      void perform(() => request("gradeStudyCard", { id, turn: card.turn, rating }), true);
+      void perform(() => request("gradeStudyCard", { id, turn: card.turn, rating }), rating);
   };
   const edit = () => {
     setAutoAdvance(false);
@@ -109,7 +110,7 @@ function StudyTurn({
       else if (advance?.answerAction === 1) rate(1);
       else if (advance?.answerAction === 2) rate(3);
       else if (advance?.answerAction === 3) rate(2);
-      else void perform(() => request("buryStudyCard", { id, turn: card.turn }), true);
+      else void perform(() => request("buryStudyCard", { id, turn: card.turn }), "bury");
     },
   });
   useStudyKeys((action) => {
@@ -138,11 +139,13 @@ function StudyTurn({
           {state.reminder}
         </p>
       )}
-      <div className="study-stage" data-grouped={!!state.height || undefined}>
-        <div
-          className="study-content"
-          style={state.height ? { flexBasis: state.height } : undefined}
-        >
+      <div
+        className="study-stage"
+        data-grouped={!!state.height || undefined}
+        data-rendered={state.renderedFace?.side}
+        style={{ "--study-height": state.height + "px" } as CSSProperties}
+      >
+        <div className="study-content">
           {face && result && (
             <AnkiCard
               scheduling={scheduling.scheduling}
@@ -178,7 +181,8 @@ function StudyTurn({
           </div>
         )}
         <StudyGrades
-          answer={answer}
+          answer={state.renderedFace?.side === "answer"}
+          selected={state.rating}
           disabled={!ready}
           intervals={card.showIntervals && scheduling.ready ? scheduling.intervals : undefined}
           reveal={reveal}
