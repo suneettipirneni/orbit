@@ -58,9 +58,12 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const { pending: busy, run } = useButtonAction();
   const [solid, setSolid] = useState(!glassAvailable);
 
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
-  const short = height < 500 || fontScale > 1.6;
+  const safeWidth = width - left - right;
+  const spacious = safeWidth >= 640 && height >= 530;
+  const short = height < 500 || (fontScale > 1.6 && height < 820);
+
   const present = useCallback((next: Turn | null) => {
     reveal(false);
     set(next);
@@ -135,7 +138,19 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       ) : turn ? (
         <View style={{ flex: 1, backgroundColor: color.canvas }}>
           {!solid && <StudyBackdrop name={turn.deckName} />}
-          <View style={[s.page, { flex: 1, paddingBottom: Math.max(bottom, 16), gap: 14 }]}>
+          <View
+            style={[
+              s.page,
+              {
+                flex: 1,
+                maxWidth: spacious ? 780 : 720,
+                paddingBottom: Math.max(bottom, 16),
+                paddingLeft: 18 + left,
+                paddingRight: 18 + right,
+                gap: spacious && height >= 740 ? 22 : 14,
+              },
+            ]}
+          >
             {!short && (
               <View style={{ alignItems: "center", gap: 12 }}>
                 <Legend counts={turn.counts} />
@@ -147,7 +162,11 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 entering={deal}
                 style={{
                   height: "100%",
-                  maxHeight: short ? undefined : Math.max(height * 0.55, 320),
+                  maxHeight: short
+                    ? undefined
+                    : spacious
+                      ? Math.min(height * 0.6, 540)
+                      : Math.max(height * 0.55, 320),
                 }}
               >
                 <View style={{ flex: 1 }}>
@@ -168,7 +187,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                       borderCurve: "continuous",
                     }}
                   >
-                    <ReadingCard face={turn.face} revealed={revealed} />
+                    <ReadingCard spacious={spacious} face={turn.face} revealed={revealed} />
                   </View>
                 </View>
               </Animated.View>
@@ -176,8 +195,14 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
             {!short && <StudyProgress answers={answers} remaining={turn.remaining} />}
             <Animated.View
               style={
-                !short && width >= 375 && fontScale <= 1.2
-                  ? { minHeight: 94, justifyContent: "center" }
+                !short && safeWidth >= 375 && fontScale <= 1.2
+                  ? {
+                      width: "100%",
+                      maxWidth: revealed ? 620 : 420,
+                      alignSelf: "center",
+                      minHeight: 94,
+                      justifyContent: "center",
+                    }
                   : undefined
               }
               key={revealed ? "ratings" : "reveal"}

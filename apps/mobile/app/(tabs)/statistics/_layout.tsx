@@ -1,1 +1,5 @@
-export { TabStack as default } from "../../../src/ui";
+import { TabStack } from "../../../src/ui";
+
+export default function StatisticsStack() {
+  return <TabStack rootTitle="Statistics" />;
+}

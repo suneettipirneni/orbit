@@ -1,3 +1,5 @@
+import { useStudyLayout } from "./layout";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Button as NativeButton, Host, Label } from "@expo/ui/swift-ui";
 import {
   buttonStyle,
@@ -11,11 +13,12 @@ import {
 import { isLiquidGlassAvailable, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { Stack } from "expo-router";
-import { type PropsWithChildren } from "react";
+import { createContext, useContext, type PropsWithChildren } from "react";
 import { useButtonAction, type ButtonAction } from "@orbit/react-hooks";
 import {
   type ViewStyle,
   DynamicColorIOS,
+  useWindowDimensions,
   ScrollView,
   StyleSheet,
   Text,
@@ -26,12 +29,12 @@ import { sum, type Day, type Deck } from "./collection";
 
 const pair = (dark: string, light: string) => DynamicColorIOS({ dark, light });
 export const color = {
-  bg: pair("#17181b", "#ffffff"),
+  bg: pair("#000000", "#ffffff"),
   canvas: pair("#111215", "#f5f6f9"),
   violet: pair("#b094ff", "#6d40be"),
   selected: pair("#152f50", "#dfedff"),
-  surface: pair("#202125", "#f6f7fa"),
-  raised: pair("#303138", "#e9ebf1"),
+  surface: pair("#1c1c1e", "#f6f7fa"),
+  raised: pair("#393940", "#e9ebf1"),
   text: pair("#f3f4f7", "#171d27"),
   muted: pair("#aaadb8", "#596476"),
   line: pair("#34353b", "#dedfe5"),
@@ -82,6 +85,7 @@ export function Button({
   inline?: boolean;
 } & ({ press: () => void; action?: never } | { action: ButtonAction; press?: never })) {
   const { pending, activate } = useButtonAction();
+  const { fontScale } = useWindowDimensions();
   const style = glassAvailable
     ? secondary
       ? "glass"
@@ -91,8 +95,16 @@ export function Button({
       : "borderedProminent";
   return (
     <Host
-      matchContents={inline ? true : { vertical: true }}
-      style={inline ? { maxWidth: "100%" } : { width: "100%" }}
+      matchContents={inline ? false : { vertical: true }}
+      style={
+        inline
+          ? {
+              maxWidth: "100%",
+              width: 50 + 122 * Math.min(1.7, fontScale),
+              height: 34 + 20 * Math.min(1.7, fontScale),
+            }
+          : { width: "100%" }
+      }
       modifiers={[dynamicTypeSize({ max: "accessibility1" })]}
     >
       <NativeButton
@@ -118,22 +130,41 @@ export function Button({
     </Host>
   );
 }
+// The split host already clears the vertical system bars for both columns.
+export const InSplitView = createContext(false);
+export function ScreenFrame({
+  children,
+  transparent = false,
+}: PropsWithChildren<{ transparent?: boolean }>) {
+  const inSplit = useContext(InSplitView);
+  return (
+    <SafeAreaView
+      edges={inSplit ? [] : ["left", "right"]}
+      style={transparent ? { flex: 1 } : s.screen}
+    >
+      {children}
+    </SafeAreaView>
+  );
+}
 export function Page({
   children,
   compact = false,
   editing = false,
-}: PropsWithChildren<{ compact?: boolean; editing?: boolean }>) {
+  maxWidth = 720,
+}: PropsWithChildren<{ compact?: boolean; editing?: boolean; maxWidth?: number }>) {
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets={editing}
-      keyboardShouldPersistTaps="handled"
-      style={s.screen}
-      contentContainerStyle={[s.page, compact && { gap: 18, paddingTop: 8 }]}
-    >
-      {children}
-    </ScrollView>
+    <ScreenFrame>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets={editing}
+        keyboardShouldPersistTaps="handled"
+        style={s.screen}
+        contentContainerStyle={[s.page, { maxWidth }, compact && { gap: 18, paddingTop: 8 }]}
+      >
+        {children}
+      </ScrollView>
+    </ScreenFrame>
   );
 }
 export function Skeleton({ width = "100%", height = 16 }: Pick<ViewStyle, "width" | "height">) {
@@ -152,17 +183,55 @@ export function LoadError({ error, retry }: { error: string; retry?: ButtonActio
     </View>
   );
 }
-export function TabStack() {
+export function TabStack({ rootTitle }: { rootTitle?: string }) {
+  // Configure the stack before its first render, including while a pane is
+  // suspended, so a default route title never covers a split toolbar.
+  const { wide, pad } = useStudyLayout();
   return (
     <Stack
-      screenOptions={{
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: "minimal",
-        contentStyle: { backgroundColor: color.bg },
+      screenOptions={({ route }) => {
+        const root = route.name === "index";
+        const large = (root && !!rootTitle) || (pad && route.name === "deck");
+        const split =
+          !pad && wide && ((root && rootTitle !== "Statistics") || route.name === "cards");
+        return {
+          title: root ? (rootTitle ?? "") : "",
+          headerShown: !split,
+          headerLargeTitleEnabled: large,
+          headerTransparent: large,
+          headerLargeTitleShadowVisible: false,
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: "minimal",
+          contentStyle: { backgroundColor: color.bg },
+        };
       }}
     />
   );
 }
+// List rows supply their own insets. Keep the title aligned with padded cards
+// without shrinking the rows' touch targets or their pressed backgrounds.
+export const cardInset = 18;
+export const pageInset = 20;
+export function CardHeader({
+  title,
+  inset = false,
+  children,
+}: PropsWithChildren<{ title: string; inset?: boolean }>) {
+  return (
+    <View
+      style={[
+        s.between,
+        inset && { paddingTop: cardInset, paddingHorizontal: cardInset, paddingBottom: 5 },
+      ]}
+    >
+      <Text accessibilityRole="header" style={s.heading}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 export function Week({ days }: { days: Day[] }) {
   return (
     <View style={{ flexDirection: "row", gap: 5 }}>
@@ -280,7 +349,7 @@ export const s = StyleSheet.create({
   caption: { fontSize: 13, color: color.muted, fontWeight: "500" },
   screen: { flex: 1, backgroundColor: color.bg },
   page: {
-    paddingHorizontal: 18,
+    paddingHorizontal: pageInset,
     paddingTop: 14,
     paddingBottom: 38,
     gap: 24,
@@ -288,7 +357,7 @@ export const s = StyleSheet.create({
     maxWidth: 720,
     alignSelf: "center",
   },
-  pad: { padding: 18, gap: 16 },
+  pad: { padding: cardInset, gap: 16 },
   center: { justifyContent: "center", alignItems: "center", gap: 18, padding: 24 },
   panel: {
     backgroundColor: color.surface,
@@ -317,7 +386,7 @@ export const s = StyleSheet.create({
     flexDirection: "row",
     gap: 14,
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: cardInset,
     paddingVertical: 15,
     minHeight: 54,
   },
