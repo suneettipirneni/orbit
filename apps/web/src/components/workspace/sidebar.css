@@ -23,12 +23,14 @@
   [data-destination="Sync"] {
     --symbol: var(--icon-library);
   }
+  [data-destination="Study sets"],
   [data-destination="Card browser"] {
     --symbol: var(--icon-browser);
   }
   [data-destination="Statistics"] {
     --symbol: var(--icon-statistics);
   }
+  [data-destination="Time Machine"],
   [data-destination="Note types"] {
     --symbol: var(--icon-templates);
   }

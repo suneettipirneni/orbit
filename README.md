@@ -32,6 +32,34 @@ Orbit opens its own profile under `~/Library/Application Support/Orbit`. Set `OR
 
 **Edit menu** names the last collection change you can undo and the next change you can redo. On Mac, use **⌘⌥Z** for collection undo and **⇧⌘⌥Z** for redo. On Windows and Linux, use **Ctrl+Alt+Z** and **Ctrl+Alt+Shift+Z**. Text fields keep their standard editing shortcuts.
 
+## Time Machine
+
+Open **Time Machine** in the sidebar. Choose a preset, select a day or two endpoints in **Calendar**, or drag across the chart to zoom into a batch of edits. Calendar days start at local midnight. **Today** follows your Anki study day. The two handles also support arrow keys for seconds and Shift + arrow keys for minutes.
+
+**Net changes** compares the first and last recorded value of each property in the period. **All events** includes repeated actions, undo and redo. Filter by change type or search the current title, deck, origin and recorded values. Expand a row to inspect both values and follow each recorded step in chronological order. **Whole card** includes other properties and reversals within the selected time and study set, even if they fall outside the search. **Browse**, **Add to study set** and **Share** use the distinct available cards across matching pages. Sharing proposes unsuspension and leaves the rest of the history private.
+
+Use the Card browser’s search chips or **Filters** to combine current card criteria with recorded changes. For example, `tag:lecture change:Fields source:Editor steps:>1` finds repeated field edits on cards currently tagged lecture. `before:*calculated* after:*measured*` checks the two recorded values. Use `property:Front` for a particular field. The source of a net change is the last recorded action. Time Machine keeps recent searches only while the screen is open.
+
+Open a saved set’s history from **Study sets** or choose a set at the top of **Time Machine**. The comparison includes the history of its current cards, even before they joined, plus changes to the set itself, including removals. **Add to study set** creates a set or adds the matches to an existing set, skipping duplicates.
+
+Desktop tracks local card additions and deletions, suspension, burial, flags, moves, scheduling, review and lapse counts, tags, note type conversions, field edits, deck names and study set membership. Note edits are shown for each affected card. External edits, sync, imports of decks or collections, media, templates and settings are outside this history. The timeline supports comparison and selection. It cannot restore deleted content.
+
+History stays in the local profile for up to 30 days. It can contain field excerpts, tag names and titles of deleted cards. Clear it from **Time Machine → About Time Machine → Clear history**. Existing manual unsuspensions migrate on first use. Earlier actions that were never recorded cannot be reconstructed.
+
+## Study sets and sharing
+
+Open **Study sets** in the sidebar to find a saved set, open a shared file, or start a **New set**. In **Card browser**, check cards and choose **Add to set**. Name a new set or add to an existing one. Select a set beside Saved searches to browse, filter, study or share its cards. A card can belong to multiple sets without changing decks. In Notes view the selection includes all sibling cards. Use Cards view to pick an individual cloze.
+
+After a lecture, open **Study sets → Unsuspended today**. Choose **Time range** to narrow the results to one class or a batch. Orbit records manual unsuspensions made in this desktop profile for 30 days, starting when this version is installed. The view excludes currently suspended cards. Use **Clear history** in the view’s menu to remove the activity log.
+
+- **Share** on checked cards or **Share all** on a set saves a Share Tools v1 `.ankipatch` suggesting that the recipient unsuspend those cards. To share exact suspension states, choose **More → Export selection → Current suspension states** in Cards view.
+- **Import** or **Open With → Orbit** opens a review grid. Check the proposed changes, then apply them in one undoable action. Suggested suspensions start unchecked. **Save set** keeps all references without changing the schedule. **Keep set when applying** also retains the set if the changes are undone.
+- Both people need matching cards. Orbit matches note GUIDs and card ordinals, skips ambiguous or unavailable matches, and can resolve missing references in a saved set after a later deck import. Patch files contain identifiers and target states. They do not contain study history, card text or media. Orbit also accepts `.antipatch` as an alternate extension for the same format. The file limit is 10 MB and 50,000 cards.
+
+Sets and activity are local to the profile. They are stored beside the collection and are outside Anki sync and collection backups. Export sets separately to share or transfer them.
+
+## Library and study
+
 **Deck library** lists the scheduler's available new, learning and review counts for each deck. Select a deck to inspect it. The Electron Workspace menu contains New Deck, Add Note, Card Browser, Saved Searches and Study Selected Deck. The sidebar also opens the card browser, statistics, preferences, import, export and sync. **Settings** brings the sidebar layout, sync settings and backup retention into the workspace. **Study preferences** sets the next-day boundary and learn ahead limit. Choose **Organize deck** in the detail panel or **Workspace → Organize Selected Deck…** to rename or move a deck with its subdecks. The preview shows the new path and card counts before saving. Use **Undo** in the library to restore the previous location. Pin a deck from its detail panel to keep it in the sidebar. The sidebar rail preference is saved per profile.
 
 **Delete deck** in the inspector or **Workspace → Delete Selected Deck…** previews the entire branch. It counts cards and notes to delete, lists included subdecks, and shows how many cards will return to their home decks. Anki recreates its Default deck if it belongs to the deleted branch. Use **Undo** in the library to restore the branch.

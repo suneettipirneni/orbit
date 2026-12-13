@@ -24,6 +24,14 @@ Each installation owns its own collection. Export a deck from desktop Orbit as a
 
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 
+## Study sets
+
+In Search or a deck’s card list, tap **Select**, check cards, and tap the selected count. Save a named set, add to another set, change suspension, or share through the iOS share sheet. **Share for study** suggests unsuspending the selection. **Export states** includes the current suspension decisions.
+
+Tap **Study sets** to revisit a set, browse **Unsuspended today**, or open a Share Tools v1 `.ankipatch` or `.antipatch` from Files. Review proposed changes before applying them. Saving a set keeps its references without changing card states. Sets and activity live on this device. Mobile uses its own collection and only tracks unsuspensions made here.
+
+Open **Search → Study sets → Time Machine** to compare card state, review counts and set membership recorded on this device. Tap **Calendar** to choose local start and end dates and times. Tap a chart bar to narrow the interval. Expand a net change to see its steps in order. Choose **Whole card** to include other changes to that card in the period. Switch between net changes and individual events, then review the matching cards to save or share a selection. History is retained for up to 30 days and can be cleared independently of saved sets.
+
 ## Check
 
 ```sh

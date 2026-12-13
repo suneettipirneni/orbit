@@ -1,11 +1,10 @@
 import type { CSSProperties } from "react";
-import type { ColumnKey } from "./columns";
 import type { ColumnLayout } from "./use-column-layout";
 
-export function tableSizing(
-  columns: { key: ColumnKey; width: number; defaultWidth: number }[],
-  primary: ColumnKey,
-  layout: ColumnLayout,
+export function tableSizing<Key extends string>(
+  columns: { key: Key; width: number; defaultWidth: number }[],
+  primary: Key,
+  layout: ColumnLayout<Key>,
 ) {
   type Column = (typeof columns)[number];
   function defaultWidth(c: Column) {

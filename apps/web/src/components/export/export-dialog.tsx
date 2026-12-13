@@ -102,7 +102,7 @@ export function ExportDialog({
               {s.result.count !== null && (
                 <small>
                   {s.result.count.toLocaleString()}{" "}
-                  {s.format === "cards"
+                  {s.format === "cards" || s.format === "ankipatch"
                     ? s.result.count === 1
                       ? "card"
                       : "cards"

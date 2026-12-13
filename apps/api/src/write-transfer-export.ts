@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -26,6 +26,17 @@ export async function writeTransferExport(
     check();
     await call("verifyImportCollection", identity);
     check();
+  }
+  if (options.format === "ankipatch") {
+    if (!options.selection || options.selection.mode !== "cards")
+      throw Error("Select individual cards first.");
+    const patch = await call("createStudyPatch", {
+      collectionId: options.patch?.collectionId ?? context.collectionId,
+      ids: options.selection.ids,
+      exact: options.patch?.exact ?? true,
+    });
+    await writeFile(outputPath, patch.text, { flag: "wx", mode: 0o600 });
+    return patch.count;
   }
   if (options.format === "notes" || options.format === "cards") {
     const scratch = await mkdtemp(join(tmpdir(), "orbit-snapshot-"));

@@ -12,6 +12,7 @@ import {
 } from "./search-query";
 
 interface Props {
+  changes?: boolean;
   query: string;
   parts: SearchPart[];
   trailing?: Conjunction;
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export function SearchChips({
+  changes,
   query,
   parts,
   trailing,
@@ -74,7 +76,7 @@ export function SearchChips({
           <span className="truncate">{text}</span>
         </Button>
       );
-    const { field, operator, value, negative, from, to } = chipLabel(query, term);
+    const { field, operator, value, negative, from, to } = chipLabel(query, term, changes);
     const description =
       (Object.hasOwn(filters, key) ? filters[key] : field) + (negative ? " Not " : " ") + value;
     const negate = (negative ? "Include " : "Exclude ") + field + " " + value;

@@ -1,6 +1,8 @@
 import { transferSession } from "./transfer-session.ts";
 import { dialog, shell, type BrowserWindow } from "electron";
-import { dirname } from "node:path";
+import { patchBytes, patchExtension } from "@orbit/contracts";
+import { readFile, stat } from "node:fs/promises";
+import { basename, dirname } from "node:path";
 import type { Call, Commands } from "@orbit/contracts";
 import { replaceCollection, collectionPackage } from "./desktop-collection-import.ts";
 import { desktopExport } from "./desktop-export.ts";
@@ -58,6 +60,21 @@ export function desktopTransfers(
     context: Commands["transferContext"]["output"],
     check: () => void,
   ) {
+    if (patchExtension.test(path)) {
+      const info = await stat(path);
+      if (!info.isFile() || info.size > patchBytes)
+        throw Error("Choose a study patch up to 10 MB.");
+      const text = await readFile(path, "utf8");
+      check();
+      await engine("queueStudyPatch", {
+        collectionId: context.collectionId,
+        name: basename(path).replace(patchExtension, ""),
+        text,
+      });
+      check();
+      window.webContents.send("orbit:event", "studyPatch");
+      return null;
+    }
     if (collectionPackage(path)) {
       await restore({ path }, context, check);
       return null;
@@ -102,7 +119,17 @@ export function desktopTransfers(
         ? [
             {
               name: "Supported files",
-              extensions: ["apkg", "colpkg", "zip", "csv", "tsv", "txt", "db"],
+              extensions: [
+                "ankipatch",
+                "antipatch",
+                "apkg",
+                "colpkg",
+                "zip",
+                "csv",
+                "tsv",
+                "txt",
+                "db",
+              ],
             },
           ]
         : undefined,

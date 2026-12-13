@@ -44,7 +44,7 @@ function useColumns<K extends ColumnKey>(
   pinLabel?: string,
 ) {
   const [options, setOptions] = useState(() => readOptions(storageKey, available, fixed, defaults));
-  const layout = useColumnLayout(
+  const layout = useColumnLayout<ColumnKey>(
     storageKey + ".layout",
     available.map((c) => c.key),
     options.pinned && pinLabel ? fixed : undefined,

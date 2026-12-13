@@ -7,6 +7,7 @@ import { scopedSearch } from "./filters/expression";
 import { useStudySearchShortcut } from "./use-study-search-shortcut";
 
 interface Props {
+  setTitle?: string;
   draft: string;
   scope: CardScope;
   searches: SavedSearch[];
@@ -15,11 +16,11 @@ interface Props {
   disabled: boolean;
 }
 
-export function StudySearch({ draft, scope, searches, refresh, built, disabled }: Props) {
+export function StudySearch({ setTitle, draft, scope, searches, refresh, built, disabled }: Props) {
   const [seed, setSeed] = useState<FilterSeed>();
   const [building, setBuilding] = useState(false);
   function open(term: 0 | 1) {
-    if (!disabled && !seed) setSeed({ search: scopedSearch(draft, scope), term });
+    if (!disabled && !seed) setSeed({ setTitle, search: scopedSearch(draft, scope), term });
   }
   function close() {
     if (!building) setSeed(undefined);

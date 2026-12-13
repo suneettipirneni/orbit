@@ -27,6 +27,7 @@ const resources = join(contents, "Resources");
 const info = join(contents, "Info.plist");
 const identifier = "app.orbitstudy.desktop";
 const documents = [
+  { CFBundleTypeName: "Orbit study set", CFBundleTypeExtensions: ["ankipatch", "antipatch"] },
   { CFBundleTypeName: "Anki deck package", CFBundleTypeExtensions: ["apkg"] },
   { CFBundleTypeName: "Anki collection package", CFBundleTypeExtensions: ["colpkg"] },
 ].map((type) => ({ ...type, CFBundleTypeRole: "Viewer", LSHandlerRank: "Alternate" }));

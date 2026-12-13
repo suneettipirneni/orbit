@@ -18,10 +18,11 @@ import type { BrowserFilters, Filters } from "./use-browser-filters";
 interface Props {
   filters: BrowserFilters;
   scope: CardScope;
+  history?: boolean;
 }
-export function FilterBuilder({ filters, scope }: Props) {
-  const [draft, setDraft] = useState<Filters>();
+export function FilterBuilder({ filters, scope, history }: Props) {
   const count = (filters.current ? countRules(filters.current.tree) : 0) + Number(scope !== "all");
+  const [draft, setDraft] = useState<Filters>();
   return (
     <Dialog
       open={!!draft}
@@ -32,7 +33,9 @@ export function FilterBuilder({ filters, scope }: Props) {
       }}
     >
       <DialogTrigger
-        render={<Button variant={count ? "secondary" : "outline"} />}
+        render={
+          <Button size={history ? "sm" : "default"} variant={count ? "secondary" : "outline"} />
+        }
         aria-label={count ? `Filters (${count})` : "Filters"}
         title="Filters"
       >
@@ -71,7 +74,16 @@ export function FilterBuilder({ filters, scope }: Props) {
                   Search within <code>{draft.base}</code>
                 </div>
               )}
-              <ConditionGroup value={draft.tree} change={(tree) => setDraft({ ...draft, tree })} />
+              {history && (
+                <p className="mb-3 text-control text-muted-foreground">
+                  Before and After use recorded values. Card filters use the current collection.
+                </p>
+              )}
+              <ConditionGroup
+                history={history}
+                value={draft.tree}
+                change={(tree) => setDraft({ ...draft, tree })}
+              />
             </div>
             <DialogFooter>
               <Button

@@ -1,3 +1,4 @@
+import { useStudySets, type StudySetEntry } from "../study-sets/use-study-sets";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { useInspectorSelection } from "./use-note-fields";
 import { startTransition, useOptimistic, type ReactNode } from "react";
@@ -61,6 +62,7 @@ interface Props {
   sourceHost: HTMLElement | null;
   initialMode?: "cards" | "notes";
   initialQuery?: string;
+  initialSet?: StudySetEntry;
   savedSearches: SavedSearch[];
   searchesOpen: boolean;
   showSearches: (open: boolean) => void;
@@ -102,6 +104,7 @@ export function CardBrowser({
   decks,
   sourceHost,
   initialQuery,
+  initialSet,
   initialMode,
   savedSearches,
   searchesOpen,
@@ -196,8 +199,9 @@ export function CardBrowser({
     writeSort(search.mode, sort);
     changeSearch({ ...search, page: 0, sort }, true);
   }
-  const filters = useBrowserFilters(draft.trim(), search.scope, (query, scope) => {
-    if (!batch.saving) changeSearch({ ...search, page: 0, query, scope });
+  const sets = useStudySets(search, draft, batch, revision, changeSearch, desktop, initialSet);
+  const filters = useBrowserFilters(sets.draft.trim(), search.scope, (query, scope) => {
+    if (!batch.saving) changeSearch({ ...search, page: 0, query: sets.wrap(query), scope });
   });
   function check(ids: number[], checked: boolean, anchor?: number) {
     if (searchesOpen) showSearches(false);
@@ -357,16 +361,20 @@ export function CardBrowser({
           disabled={!!(editing || searchesOpen || batch.panel || !desktop)}
         />
         <BrowserSources
+          sets={sets}
           refresh={onChanged}
           host={sourceHost}
           decks={decks}
           saved={savedSearches}
           labels={flagLabels}
           revision={revision}
-          current={scopedSearch(draft.trim(), search.scope)}
+          current={scopedSearch(sets.draft.trim(), search.scope)}
           mode={search.mode}
           disabled={!!(editing || batch.saving || batch.panel)}
-          apply={(query) => changeSearch({ ...search, page: 0, query, scope: "all" })}
+          apply={(query) => {
+            sets.cancelPending();
+            changeSearch({ ...search, page: 0, query, scope: "all" });
+          }}
         />
         {/* A pending mode conversion still displays the old IDs. Don't let
             a follow-up command act on a card when the user asked for notes. */}
@@ -413,6 +421,7 @@ export function CardBrowser({
           </div>
           <div
             className="content browser-content"
+            data-study-set={sets.active ? "" : undefined}
             onKeyDown={(event) => {
               if (
                 (event.metaKey || event.ctrlKey) &&
@@ -445,6 +454,7 @@ export function CardBrowser({
               }
               studySearch={
                 <StudySearch
+                  setTitle={sets.title}
                   draft={draft}
                   scope={search.scope}
                   searches={savedSearches}
@@ -463,13 +473,14 @@ export function CardBrowser({
               columns={search.mode === "cards" ? options.menu : noteOptions.menu}
               searchesOpen={searchesOpen}
               onSavedSearches={() => showSearches(!searchesOpen)}
-              search={search}
-              draft={draft}
+              search={{ ...search, query: sets.query }}
+              draft={sets.draft}
               total={result?.total}
-              onDraft={(value) => dispatch({ type: "draft", value })}
-              changeSearch={changeSearch}
+              onDraft={(value) => dispatch({ type: "draft", value: sets.wrap(value) })}
+              changeSearch={(next) => changeSearch({ ...next, query: sets.wrap(next.query) })}
               onAdd={onAdd}
             />
+            {sets.panel}
             {error || previewError ? (
               <Alert variant="destructive">
                 <AlertDescription>{error || previewError}</AlertDescription>
@@ -555,6 +566,7 @@ export function CardBrowser({
             )}
             {!searchesOpen && (
               <BatchToolbar
+                setActions={sets.selection}
                 current={entry?.id}
                 onExport={exportSelection}
                 revision={revision}

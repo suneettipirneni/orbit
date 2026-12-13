@@ -1,8 +1,11 @@
+import type { StudySetEntry } from "../study-sets/use-study-sets";
 import type { MediaCheck } from "@orbit/contracts";
 export type Screen =
   | "Note types"
   | "Deck library"
   | "Card browser"
+  | "Study sets"
+  | "Time Machine"
   | "Collection media"
   | "Statistics"
   | "Deck builder"
@@ -16,6 +19,8 @@ export interface Navigation {
   mediaReport?: MediaCheck;
   filteredDeckId?: number;
   selected?: number;
+  historySetId?: string;
+  studySet?: StudySetEntry;
   cardQuery?: string;
   browserVisit?: number;
   browserMode?: "cards" | "notes";
@@ -27,7 +32,14 @@ export interface Navigation {
   searchesOpen?: boolean;
 }
 export type NavigationAction =
-  | { type: "navigate"; screen: Screen; cardQuery?: string; browserMode?: "cards" | "notes" }
+  | {
+      type: "navigate";
+      screen: Screen;
+      historySetId?: string;
+      studySet?: StudySetEntry;
+      cardQuery?: string;
+      browserMode?: "cards" | "notes";
+    }
   | { type: "mediaChecked"; report: MediaCheck }
   | { type: "fields"; open: boolean }
   | { type: "builder"; id?: number }
@@ -70,6 +82,7 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
       return {
         ...state,
         screen: "Card browser",
+        studySet: state.screen === "Card browser" ? state.studySet : undefined,
         cardQuery: state.screen === "Card browser" ? state.cardQuery : undefined,
         cardInfo: false,
         searchesOpen: action.open,
@@ -88,6 +101,8 @@ export function navigate(state: Navigation, action: NavigationAction): Navigatio
             cardInfo: false,
             searchesOpen: false,
             browserVisit: (state.browserVisit ?? 0) + 1,
+            historySetId: action.historySetId,
+            studySet: action.studySet,
             cardQuery: action.cardQuery,
             browserMode: action.browserMode,
             detailsOpen: state.wide,

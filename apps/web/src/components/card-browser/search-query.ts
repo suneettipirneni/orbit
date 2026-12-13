@@ -1,5 +1,5 @@
 import type { Commands } from "@orbit/contracts";
-import { choices, escapeFilterValue, fields } from "./filters/expression.ts";
+import { changeFields, choices, escapeFilterValue, fields } from "./filters/expression.ts";
 
 export type CollectionField = Commands["browserFilterValues"]["input"]["field"];
 export const filters: Record<string, string> = {
@@ -194,9 +194,10 @@ const fixedValues = new Map<string, string[] | undefined>([
 export function searchSuggestions(
   { key, fragment, collection }: Target,
   names: string[] = [],
+  changes = false,
 ): Suggestion[] {
   if (!key) {
-    return Object.entries(filters)
+    return Object.entries(changes ? { ...changeFields, ...filters } : filters)
       .filter(
         ([name, label]) => name.startsWith(fragment) || label.toLowerCase().startsWith(fragment),
       )
@@ -207,10 +208,18 @@ export function searchSuggestions(
       .filter(([name]) => name.startsWith(fragment))
       .map(([name, label]) => ({ key, label, text: "prop:" + name + "=", complete: false }));
   }
-  const values = collection ? names : fixedValues.get(key);
+  const values = collection
+    ? names
+    : changes && (key === "change" || key === "source")
+      ? choices[key]
+      : fixedValues.get(key);
   const suggestions: Suggestion[] = [];
   for (const label of values ?? []) {
-    if (collection ? !label.toLowerCase().includes(fragment) : !label.startsWith(fragment))
+    if (
+      collection
+        ? !label.toLowerCase().includes(fragment)
+        : !label.toLowerCase().startsWith(fragment)
+    )
       continue;
     const value = escapeFilterValue(label);
     const text = key + ":" + (/[\s()"]/.test(value) ? '"' + value + '"' : value);
@@ -257,7 +266,7 @@ const chipFields: Record<string, string> = {
   prop: "Property",
 };
 
-export function chipLabel(query: string, term: SearchTerm) {
+export function chipLabel(query: string, term: SearchTerm, changes = false) {
   const { key, start, valueStart, end } = term;
   const negative = query[start] === "-";
   const name = query.slice(start + Number(negative), valueStart - 1).replace(/^"/, "");
@@ -270,7 +279,21 @@ export function chipLabel(query: string, term: SearchTerm) {
       ? filters[key]
       : name;
   let operator = "is";
-  if (key === "is") {
+  if (changes && Object.hasOwn(changeFields, key)) {
+    field = changeFields[key as keyof typeof changeFields];
+    if (key === "steps" && /^[<>=]/.test(value)) {
+      operator = value[0];
+      value = value.slice(1);
+    } else if (
+      value.length > 1 &&
+      query[from] === "*" &&
+      query[to - 1] === "*" &&
+      query[to - 2] !== "\\"
+    ) {
+      operator = "contains";
+      value = value.slice(1, -1);
+    }
+  } else if (key === "is") {
     value = value === "learn" ? "Learning" : value.charAt(0).toUpperCase() + value.slice(1);
   } else if (key === "tag" && value === "re:^marked$") {
     value = "Marked";

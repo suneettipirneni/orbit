@@ -3,6 +3,8 @@ import {
   ArrowDownToLine,
   ChartNoAxesColumnIncreasing,
   Files,
+  Folders,
+  History,
   Images,
   Layers2,
   ListFilter,
@@ -17,6 +19,8 @@ import type { Screen } from "./navigation";
 export const screenIcons: Record<Screen, LucideIcon> = {
   "Deck library": Layers2,
   "Card browser": Table2,
+  "Study sets": Folders,
+  "Time Machine": History,
   Statistics: ChartNoAxesColumnIncreasing,
   "Note types": Files,
   "Collection media": Images,

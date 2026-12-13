@@ -7,20 +7,27 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@orbit/ui/components/ui/context-menu";
-import type { ColumnKey } from "./columns";
 import type { ColumnLayout } from "./use-column-layout";
 import { ColumnResizer } from "./column-resizer";
 
 const transferType = "application/x-orbit-browser-column";
 
-interface Props extends ComponentProps<"th"> {
-  column: ColumnKey;
+interface Props<Key extends string> extends ComponentProps<"th"> {
+  column: Key;
   label: string;
   width: number;
-  layout: ColumnLayout;
-  keys: ColumnKey[];
+  layout: ColumnLayout<Key>;
+  keys: Key[];
 }
-export function ColumnHeader({ column, label, width, layout, keys, children, ...props }: Props) {
+export function ColumnHeader<Key extends string>({
+  column,
+  label,
+  width,
+  layout,
+  keys,
+  children,
+  ...props
+}: Props<Key>) {
   const [edge, setEdge] = useState<"before" | "after">();
   const header = useRef<HTMLTableCellElement>(null);
   const movable = column !== layout.pinned;

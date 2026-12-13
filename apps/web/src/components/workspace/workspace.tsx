@@ -10,6 +10,7 @@ import { SidebarProvider, SidebarInset } from "@orbit/ui/components/ui/sidebar";
 import { TooltipProvider } from "@orbit/ui/components/ui/tooltip";
 import { WorkspaceLocation, WorkspaceSidebarToggle } from "./workspace-path";
 import { nativeSidebar } from "../../lib/window-controls";
+import { PatchInbox } from "../study-sets/patch-review";
 import { DesktopPrompts } from "./desktop-prompts";
 import { ProfileManager } from "../settings/profile-manager";
 import { DesktopExit } from "./desktop-exit";
@@ -39,6 +40,8 @@ import { navigate, initialNavigation, type NavigationAction } from "./navigation
 import { useWorkspaceEvents } from "./use-workspace-events";
 import { useWorkspaceEditor } from "./use-workspace-editor";
 
+const TimeMachine = lazy(() => import("../time-machine/time-machine"));
+const StudySetLibrary = lazy(() => import("../study-sets/study-set-library"));
 const Statistics = lazy(() =>
   import("../statistics/statistics").then((m) => ({ default: m.Statistics })),
 );
@@ -159,6 +162,8 @@ function ProfileWorkspace({
       filteredDeckId,
       mediaReport,
       cardQuery,
+      studySet,
+      historySetId,
       browserMode,
       browserVisit,
       wide,
@@ -426,6 +431,47 @@ function ProfileWorkspace({
                     dispatch({ type: "navigate", screen: "Card browser", cardQuery })
                   }
                 />
+              ) : screen === "Time Machine" ? (
+                <TimeMachine
+                  initialSetId={historySetId}
+                  revision={data.fetchedAt}
+                  desktop={data.desktop}
+                  profile={data.profile}
+                  browse={(ids) => {
+                    const prefix = "cid:" + ids.join(",");
+                    dispatch({
+                      type: "navigate",
+                      screen: "Card browser",
+                      browserMode: "cards",
+                      cardQuery: prefix,
+                      studySet: {
+                        id: "timeline",
+                        prefix,
+                        ids,
+                        suspended: 0,
+                        missing: 0,
+                        batches: [],
+                      },
+                    });
+                  }}
+                />
+              ) : screen === "Study sets" ? (
+                <StudySetLibrary
+                  history={(historySetId) =>
+                    dispatch({ type: "navigate", screen: "Time Machine", historySetId })
+                  }
+                  revision={data.fetchedAt}
+                  importFile={data.desktop ? chooseFile : undefined}
+                  browse={(entry) =>
+                    dispatch({
+                      type: "navigate",
+                      screen: "Card browser",
+                      browserMode: "cards",
+                      studySet: entry,
+                      cardQuery: entry === "new" ? "" : entry.prefix,
+                    })
+                  }
+                />
               ) : screen === "Card browser" ? (
                 <div
                   className="browser-editor-workspace"
@@ -455,6 +501,7 @@ function ProfileWorkspace({
                     onEdit={setEditor}
                     initialMode={browserMode}
                     initialQuery={cardQuery}
+                    initialSet={studySet}
                     wide={wide}
                     open={detailsOpen}
                     onOpenChange={(open) => dispatch({ type: "details", open })}
@@ -558,6 +605,7 @@ function ProfileWorkspace({
             }}
           />
         )}
+        {data.desktop && <PatchInbox key={data.profile} refresh={refresh} />}
         {data.desktop && <DesktopPrompts />}
         {data.desktop && <ProfileManager />}
       </SidebarProvider>

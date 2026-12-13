@@ -7,6 +7,13 @@ export function validExport(input: unknown): input is ExportRequest {
     typeof args.profile === "string" &&
     args.profile.length > 0 &&
     exportFormats.some((format) => format === args.format) &&
+    (args.format !== "ankipatch" ||
+      (args.selection?.mode === "cards" &&
+        (!args.patch ||
+          (typeof args.patch.name === "string" &&
+            args.patch.name.length <= 180 &&
+            typeof args.patch.exact === "boolean" &&
+            typeof args.patch.collectionId === "string")))) &&
     (args.deckId === undefined ||
       (args.format !== "colpkg" && Number.isSafeInteger(args.deckId) && args.deckId! > 0)) &&
     (args.selection === undefined ||

@@ -1,6 +1,6 @@
 import type { DeckRow, SavedSearch, SidebarTerm, SidebarType } from "@orbit/contracts";
 import { flagName } from "../card-flag";
-export type Category = "saved" | "today" | "states" | "flags" | "decks" | "types" | "tags";
+export type Category = "saved" | "sets" | "today" | "states" | "flags" | "decks" | "types" | "tags";
 export interface SourceNode {
   key: string;
   label: string;
@@ -8,6 +8,7 @@ export interface SourceNode {
   children?: SourceNode[];
   flag?: number;
   deckId?: number;
+  setId?: string;
 }
 const query = (label: string, value: string): SourceNode => ({
   key: "query:" + value,
@@ -75,7 +76,13 @@ export function sourceNodes(
   flagLabels: Record<string, string>,
   tags: string[],
   types: SidebarType[],
+  sets?: { id: string; name: string }[],
 ) {
+  const studySet = (id: string, label: string): SourceNode => ({
+    label,
+    key: "set:" + id,
+    setId: id,
+  });
   return [
     section(
       "saved",
@@ -86,9 +93,19 @@ export function sourceNodes(
         term: { kind: "search", value: query },
       })),
     ),
+    ...(sets?.length
+      ? [
+          section(
+            "sets",
+            "Study sets",
+            sets.map((s) => studySet(s.id, s.name)),
+          ),
+        ]
+      : []),
     section("today", "Today", [
       query("Due today", "prop:due=0"),
       query("Added today", "added:1"),
+      ...(sets ? [studySet("recent", "Unsuspended today")] : []),
       query("Edited today", "edited:1"),
       query("Studied today", "rated:1"),
       query("First studied today", "introduced:1"),

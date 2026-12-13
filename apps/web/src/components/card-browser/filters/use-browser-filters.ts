@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { removeSearchTerm, searchTerms } from "../search-query";
 import type { CardScope } from "@orbit/contracts";
-import { buildQuery, group, scopeRule, type Group, type Rule } from "./expression";
+import { buildQuery, group, rule, scopeRule, type Group, type Rule } from "./expression";
 
 export interface Filters {
   base: string;
@@ -31,6 +31,7 @@ export function useBrowserFilters(
   query: string,
   scope: CardScope,
   apply: (query: string, scope: CardScope) => void,
+  initialField: Rule["field"] = "state",
 ) {
   const [saved, setSaved] = useState<Filters>();
   const current = saved && buildQuery(saved.base, saved.tree) === query ? saved : undefined;
@@ -50,7 +51,7 @@ export function useBrowserFilters(
     current,
     draftForBuilder() {
       if (scope !== "all") return withRule(scopeRule(scope));
-      return current ?? { base: query, tree: group() };
+      return current ?? { base: query, tree: group([rule(initialField)]) };
     },
     submit: (next: Filters) => update(next, "all"),
     add: (item: Rule) => update(withRule(item), scope),

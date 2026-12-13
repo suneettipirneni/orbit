@@ -41,4 +41,8 @@ export async function verifyBrowserSearchHistory(page: Page, cardId: number, not
   await page.getByText("1 matching card", { exact: true }).waitFor();
   assert.equal(await search.inputValue(), card);
   await button("Clear search").click();
+  // The selected history entry clears in a transition. Start the next
+  // keyboard interaction only once the empty input has committed.
+  await button("Clear search").waitFor({ state: "hidden" });
+  assert.equal(await search.inputValue(), "");
 }

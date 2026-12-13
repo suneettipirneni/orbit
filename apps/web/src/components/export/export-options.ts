@@ -1,12 +1,14 @@
 import type { ExportFormat, ExportOption } from "@orbit/contracts";
 
 export const formats = {
+  ankipatch: ["Current suspension states", ".ankipatch"],
   apkg: ["Deck package", ".apkg"],
   colpkg: ["Collection package", ".colpkg"],
   notes: ["Notes as text", ".txt"],
   cards: ["Cards as text", ".txt"],
 } satisfies Record<ExportFormat, [string, string]>;
 export const formatOptions: Record<ExportFormat, ExportOption[]> = {
+  ankipatch: [],
   apkg: ["scheduling", "presets", "media", "legacy"],
   colpkg: ["media", "legacy"],
   notes: ["html", "tags", "deck", "notetype", "guid"],
