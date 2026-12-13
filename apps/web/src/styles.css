@@ -11,6 +11,7 @@
 @import "./components/type-library/styles.css";
 @import "@orbit/ui/detail-drawer.css";
 @import "./components/workspace/layout.css";
+@import "./components/workspace/collection-intro.css";
 @import "./components/workspace/sidebar.css";
 @import "./components/deck-library/styles.css";
 @import "./components/deck-library/limits/styles.css";

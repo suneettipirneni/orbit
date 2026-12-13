@@ -1,0 +1,104 @@
+@layer components {
+  .collection-art {
+    --glow: var(--icon-templates);
+    @apply relative isolate grid h-28 w-44 place-items-center;
+  }
+  .collection-art::before {
+    content: "";
+    position: absolute;
+    inset: -35% -20%;
+    z-index: -1;
+    background: radial-gradient(
+      ellipse,
+      color-mix(in srgb, var(--glow) 22%, transparent),
+      transparent 68%
+    );
+    pointer-events: none;
+  }
+  .collection-art > * {
+    grid-area: 1 / 1;
+  }
+  .collection-art .deck-cover {
+    width: 63px;
+    margin: 0;
+    box-shadow: none;
+  }
+  .collection-art .deck-cover:first-child {
+    transform: translate(-18px, -6px) rotate(-13deg);
+  }
+  .collection-art .deck-cover + .deck-cover {
+    transform: translate(16px, 1px) rotate(10deg);
+  }
+  .collection-art :is(.sound-tile, .play-tile, .archive-box) {
+    @apply grid place-items-center rounded-xl text-white;
+    box-shadow:
+      inset 0 1px 1px #fff9,
+      inset 0 0 0 1px #ffffff35,
+      0 5px 10px #15063930;
+  }
+  .sound-tile {
+    @apply size-14;
+    background: linear-gradient(150deg, #ffac74, #fa4276 56%, #b5118d);
+    transform: translate(-43px, 5px) rotate(-15deg);
+  }
+  .sound-tile svg {
+    @apply mr-2 size-7;
+  }
+  .play-tile {
+    @apply size-11;
+    background: linear-gradient(145deg, #69eaff, #1484ff 51%, #3334cf);
+    transform: translate(42px, 17px) rotate(13deg);
+  }
+  .play-tile svg {
+    @apply ml-0.5 size-5;
+  }
+  .collection-art[data-art="backups"] {
+    --glow: var(--icon-archive);
+  }
+  .collection-art .archive-box {
+    @apply relative h-12 w-28;
+    transform: translateY(25px);
+    background: linear-gradient(165deg, #ffd985, #ff9e22 58%, #e46916);
+  }
+  .archive-box::before {
+    content: "";
+    @apply absolute -inset-x-1 -top-1 h-3 rounded-md;
+    background: linear-gradient(#ffe499, #ffb944);
+    box-shadow:
+      inset 0 1px #fff9,
+      0 2px 3px #99410555;
+  }
+  .archive-box svg {
+    @apply mt-1.5 size-6;
+    color: #8a3c09;
+  }
+  .collection-art[data-art="check"] {
+    --glow: var(--icon-library);
+  }
+  .inspection-lens {
+    @apply relative size-16;
+    transform: translate(42px, 19px);
+    color: #b5d7ff;
+    fill: #80cfff70;
+    filter: drop-shadow(0 2px 0 #4978c6) drop-shadow(0 4px 4px #15266142);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .collection-art > * {
+      transition: translate var(--motion-travel) var(--ease-spring);
+    }
+    .collection-intro:has(button:is(:hover, :focus-visible)) .collection-art {
+      > :first-child {
+        translate: -4px -5px;
+      }
+      > :nth-child(2) {
+        translate: 2px -8px;
+      }
+      > .play-tile {
+        translate: 5px -2px;
+      }
+      > .inspection-lens {
+        translate: -10px -7px;
+      }
+    }
+  }
+}

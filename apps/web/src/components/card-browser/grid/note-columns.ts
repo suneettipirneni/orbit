@@ -24,6 +24,8 @@ const labels = {
 } satisfies Record<NoteColumnKey, string>;
 
 const noteWidths: Partial<Record<NoteColumnKey, number>> = {
+  noteType: 200,
+  template: 76,
   intervalDays: 102,
   cardEase: 88,
   due: 112,

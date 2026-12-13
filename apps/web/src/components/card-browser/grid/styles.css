@@ -89,15 +89,30 @@
   .card-grid [data-grid-cell] button:focus-visible {
     outline: none;
   }
+  .grid-deck {
+    container: deck-cell / inline-size;
+  }
+  @container deck-cell (max-width: 175px) {
+    .deck-parent {
+      @apply hidden;
+    }
+  }
+  @container deck-cell (max-width: 96px) {
+    .deck-cover {
+      display: none;
+    }
+  }
+  @container (max-width: 570px) {
+    .notes-table-scroll {
+      --grid-noteType-width: max(96px, calc(100cqw - 370px));
+    }
+  }
   /* Protect the question column when a desktop inspector shares the window. */
   @container (max-width: 785px) {
     .grid-scroll {
       --grid-deck-width: 100px;
       --grid-tags-width: 80px;
       --grid-state-width: 78px;
-    }
-    .card-grid [data-column="deck"] .deck-cover {
-      display: none;
     }
   }
   @container (max-width:360px) {

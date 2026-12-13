@@ -1,7 +1,7 @@
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
@@ -45,6 +45,34 @@ try {
     const window = await app.browserWindow(page);
     await window.evaluate((win) => win.setContentSize(1360, 800));
     const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("Create first note").click();
+    await page.getByRole("dialog").locator('[contenteditable="true"]').first().waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await button("Backups").click();
+    await page.getByRole("heading", { name: "No backups yet" }).waitFor();
+    await button("Create backup").click();
+    await page.locator(".backup-table").waitFor();
+    await page.getByRole("searchbox", { name: "Search backups" }).fill("unmatched");
+    await button("Clear search").click();
+    await page.locator(".backup-table").waitFor();
+    await button("Collection media").click();
+    await page.getByRole("heading", { name: "No media files yet" }).waitFor();
+    await window.evaluate((win) => win.setContentSize(320, 740));
+    await page.waitForFunction(() => innerWidth === 320);
+    await assertNoHorizontalOverflow(page.locator(".media-library"));
+    const sample = join(directory, "Sample.txt");
+    await writeFile(sample, "Sample observation");
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+    }, sample);
+    await button("Add file…").click();
+    await page.getByRole("region", { name: "File preview" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await assertNoHorizontalOverflow(page.locator(".media-library"));
+    await window.evaluate((win) => win.setContentSize(1360, 800));
+    await page.waitForFunction(() => innerWidth === 1360);
     for (const [screen, toolbarClass, sortLabel] of [
       ["Collection media", ".media-toolbar", "Sort media"],
       ["Note types", ".type-toolbar", "Sort note types and templates"],

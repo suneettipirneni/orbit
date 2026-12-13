@@ -1,5 +1,5 @@
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../../lib/item-color";
+import { DeckMark } from "../../deck-library/deck-mark";
+import { DeckPath } from "../../deck-library/deck-path";
 import { useRowDrag } from "../use-row-drag";
 import { useCardDeckDrag } from "../card-deck-drag";
 import { useRef } from "react";
@@ -255,9 +255,9 @@ export function CardGrid({
                       ) : key === "noteFld" || key === "answer" ? (
                         <BrowserFieldText value={value} appearance={card.appearance} />
                       ) : key === "deck" ? (
-                        <span className="flex items-center gap-1.5">
-                          <DeckCover mini tone={itemColor(value)} />
-                          <span className="truncate">{value}</span>
+                        <span className="grid-deck flex items-center gap-1.5">
+                          <DeckMark name={value} />
+                          <DeckPath name={value} />
                         </span>
                       ) : key === "tags" ? (
                         <TagCell tags={card.tags} />

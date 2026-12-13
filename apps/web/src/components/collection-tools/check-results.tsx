@@ -1,4 +1,4 @@
-import { Files, Copy, Database, FileMinus } from "lucide-react";
+import { CircleCheck, Files, Copy, Database, FileMinus } from "lucide-react";
 import { SelectField } from "@orbit/ui/components/select-field";
 import {
   SidebarMenu,
@@ -42,7 +42,7 @@ export function CheckResults({
             return (
               <SidebarMenuItem key={value}>
                 <SidebarMenuButton
-                  className="text-muted-foreground data-active:bg-selected data-active:text-accent-foreground"
+                  className="pr-8 text-muted-foreground data-active:bg-selected data-active:text-accent-foreground"
                   isActive={tab === value}
                   aria-current={tab === value ? "page" : undefined}
                   aria-controls="collection-check-results"
@@ -52,7 +52,17 @@ export function CheckResults({
                   <span>{value}</span>
                 </SidebarMenuButton>
                 {counts[index] !== undefined && (
-                  <SidebarMenuBadge>{counts[index]}</SidebarMenuBadge>
+                  <SidebarMenuBadge>
+                    {counts[index] === 0 ? (
+                      <CircleCheck
+                        role="img"
+                        aria-label="0 results"
+                        className="size-3.5 text-(--phase-review)"
+                      />
+                    ) : (
+                      counts[index]
+                    )}
+                  </SidebarMenuBadge>
                 )}
               </SidebarMenuItem>
             );
@@ -63,7 +73,7 @@ export function CheckResults({
         role="region"
         id="collection-check-results"
         aria-label={tab}
-        className="grid min-w-0 content-start gap-3 border-b border-line pb-4"
+        className="grid min-w-0 content-start gap-3 pb-4"
       >
         {children}
       </section>

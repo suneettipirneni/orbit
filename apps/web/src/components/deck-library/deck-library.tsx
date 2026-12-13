@@ -1,3 +1,4 @@
+import { FirstSession } from "@orbit/ui/components/session-card";
 import { StudyFocus } from "./study-focus";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { deckQuery } from "./deck-query";
@@ -58,6 +59,12 @@ export function DeckLibrary({
   const ready = (d: DeckRow) => d.new + d.learning + d.review > 0;
   const nextDeck = data.desktop && (deck && ready(deck) ? deck : top.find(ready));
   const outlook = useStatistics(7, undefined, data.fetchedAt);
+  const showSession = data.desktop && !detailsOpen;
+  const firstSession =
+    showSession &&
+    data.decks.every((item) => item.total === 0) &&
+    !data.reviewed &&
+    !outlook.data?.history.some((day) => day.answers.some(Boolean));
   return (
     <div className="library-workspace">
       <div className="workspace-body">
@@ -91,6 +98,25 @@ export function DeckLibrary({
               </div>
             )}
             <div className="library-plan">
+              <div className="library-today">
+                {firstSession ? (
+                  <FirstSession
+                    create={() => native("addNote")}
+                    importCards={() => native("import")}
+                  />
+                ) : (
+                  showSession && (
+                    <StudyFocus
+                      deck={nextDeck || undefined}
+                      deckPath={nextDeck ? tree.paths.get(nextDeck.id) : undefined}
+                      study={() => nextDeck && native("study", nextDeck.id)}
+                    />
+                  )
+                )}
+                {!firstSession && (
+                  <MetricStrip history={outlook.data?.history} library={data} decks={top} />
+                )}
+              </div>
               <div className="study-worklist">
                 <DeckTable
                   tree={tree}
@@ -104,33 +130,20 @@ export function DeckLibrary({
                   }}
                 />
               </div>
-              <div className="library-today">
-                {data.desktop && !detailsOpen && (
-                  <StudyFocus
-                    deck={nextDeck || undefined}
-                    deckPath={nextDeck ? tree.paths.get(nextDeck.id) : undefined}
-                    createFirst={
-                      data.decks.every((item) => item.total === 0)
-                        ? () => native("addNote")
-                        : undefined
-                    }
-                    study={() => nextDeck && native("study", nextDeck.id)}
+              {(!firstSession || outlook.error) && (
+                <div className="library-overview">
+                  <StudyOutlook
+                    decks={top}
+                    data={outlook.data}
+                    error={outlook.error}
+                    select={(id) => {
+                      organization.close();
+                      returnFocus.current = document.getElementById("deck-" + id);
+                      onSelect(id);
+                    }}
                   />
-                )}
-                <MetricStrip history={outlook.data?.history} library={data} decks={top} />
-              </div>
-              <div className="library-overview">
-                <StudyOutlook
-                  decks={top}
-                  data={outlook.data}
-                  error={outlook.error}
-                  select={(id) => {
-                    organization.close();
-                    returnFocus.current = document.getElementById("deck-" + id);
-                    onSelect(id);
-                  }}
-                />
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

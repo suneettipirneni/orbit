@@ -39,7 +39,10 @@
     --symbol: var(--icon-archive);
   }
   [data-slot="sidebar-menu"].selection-track[data-tracked]::before {
-    @apply bg-action shadow-action;
+    @apply bg-action;
+    box-shadow:
+      inset 0 1px #ffffff29,
+      0 1px 3px #0002;
     background-image: linear-gradient(to bottom, #ffffff0b, #00000005);
   }
 }

@@ -13,19 +13,21 @@
       @apply inline;
     }
   }
+  .drawer-heading:has(.copy-note-button) .drawer-title-group {
+    @apply wrap-anywhere;
+  }
   .inspector-answer .note-fields dt {
     @apply text-caption font-medium text-primary;
   }
   .inspector-answer .note-fields dd {
     @apply mt-1.5 text-reading text-ink;
   }
-  .note-inspector-tags,
   .inspector-cards {
     @apply mt-3 border-t border-line pt-3;
     container-type: inline-size;
   }
   .inspector-cards header {
-    @apply flex items-center justify-between gap-2;
+    @apply mb-1 flex flex-wrap items-center gap-1;
   }
   .inspector-cards h3 {
     @apply text-section;
@@ -36,16 +38,16 @@
     }
   }
   .note-inspector-tags {
-    @apply grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-3;
+    @apply mt-4 grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-3;
   }
   .note-inspector-tags h3 {
-    @apply text-control font-normal text-muted-foreground;
+    @apply flex items-center gap-2 text-control font-normal text-muted-foreground;
   }
   .inspector-cards .linked-cards li + li {
     @apply border-t border-line/60;
   }
-  .inspector-cards .linked-cards button {
-    @apply min-h-8;
+  .linked-cards {
+    @apply -mx-2;
   }
   .inspector-reading {
     @apply mt-3 border-t border-line pt-3;

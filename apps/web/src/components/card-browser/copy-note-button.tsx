@@ -1,7 +1,7 @@
 import { CopyPlus } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 
-export function CopyNoteButton({ onClick }: { onClick: () => void }) {
+export function CopyNoteButton({ onClick, iconOnly }: { onClick: () => void; iconOnly?: boolean }) {
   return (
     <Button
       id="create-note-copy"
@@ -16,7 +16,7 @@ export function CopyNoteButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <CopyPlus />
-      <span>Create copy</span>
+      {!iconOnly && <span>Create copy</span>}
     </Button>
   );
 }

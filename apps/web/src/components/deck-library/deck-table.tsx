@@ -132,7 +132,7 @@ export function DeckTable({
           >
             <ListFilter className="size-3.5" aria-hidden="true" /> Available only
           </Toggle>
-          <InputGroup className="search max-w-48">
+          <InputGroup className="search @min-[601px]:max-w-48">
             <InputGroupInput
               ref={searchInput}
               type="search"
@@ -216,7 +216,7 @@ export function DeckTable({
                     >
                       <DeckCover tone={itemColor(tree.paths.get(deck.id) ?? deck.name)} />
                       <span className="flex min-w-0 flex-col items-start">
-                        <span className="max-w-full truncate">
+                        <span className="max-w-full truncate font-semibold">
                           {flat && deck.parentId ? path(deck.id) : deck.name}
                         </span>
                         {(deck.filtered || (!flat && deck.parentId)) && (
@@ -266,7 +266,7 @@ export function DeckTable({
                   <TableCell className="py-0 pr-4 pl-0 text-right @max-[601px]:pr-2">
                     <Button
                       variant="ghost"
-                      className="px-2 font-medium text-subtle hover:bg-selected hover:text-accent-foreground"
+                      className="rounded-full px-2.5 font-medium text-subtle enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
                       size="sm"
                       aria-label={"Study " + deck.name}
                       disabled={deck.new + deck.learning + deck.review === 0}
@@ -275,7 +275,10 @@ export function DeckTable({
                         study(deck.id);
                       }}
                     >
-                      <Play className="size-3" data-icon="inline-start" />
+                      <Play
+                        className="size-3 fill-current group-enabled/button:text-primary"
+                        data-icon="inline-start"
+                      />
                       <span className="@max-[360px]:sr-only">Study</span>
                     </Button>
                   </TableCell>

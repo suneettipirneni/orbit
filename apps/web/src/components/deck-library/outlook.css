@@ -50,13 +50,38 @@
     @apply min-w-4 text-right font-medium tabular-nums;
   }
   .empty-week {
-    @apply mt-3 grid grid-cols-7 border-y border-line py-3 text-center text-caption text-muted-foreground;
+    @apply grid grid-cols-7 py-2 text-center text-caption text-muted-foreground;
   }
   .empty-week li {
-    @apply grid gap-2;
+    @apply grid min-w-0 justify-items-center gap-2 tabular-nums;
   }
-  .empty-week span {
-    @apply font-medium text-body tabular-nums text-ink;
+  .empty-week li::before {
+    content: "";
+    @apply col-start-1 row-start-2 h-px w-full self-center bg-line;
+  }
+  .empty-week li:first-child::before {
+    @apply w-1/2 justify-self-end;
+  }
+  .empty-week li:last-child::before {
+    @apply w-1/2 justify-self-start;
+  }
+  .empty-week li::after {
+    content: "";
+    @apply relative col-start-1 row-start-2 size-2 rounded-full border border-input bg-surface;
+  }
+  .empty-week li[aria-current] {
+    @apply font-semibold text-primary;
+  }
+  .empty-week li[aria-current]::after {
+    @apply border-primary bg-primary ring-4 ring-primary/15;
+  }
+  .empty-week li > span:nth-child(2) {
+    @apply font-medium;
+  }
+  @container outlook (max-width: 380px) {
+    .empty-week li > span:nth-child(2) {
+      @apply max-w-[4ch] text-balance;
+    }
   }
   :is(.deck-counts dt, .phase-label) > [data-phase="new"] {
     background: var(--phase-new);
