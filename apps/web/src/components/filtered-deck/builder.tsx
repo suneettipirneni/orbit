@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { FieldError, FieldSet } from "@orbit/ui/components/ui/field";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { WorkspacePath } from "../workspace/workspace-path";
@@ -54,7 +56,8 @@ function reduce(s: State, a: Action): State {
       return { ...s, busy: undefined, error: a.message, failed: s.busy };
   }
 }
-const load = (deckId: number) => request("filteredOptions", { deckId });
+const load = (deckId: number, signal?: AbortSignal) =>
+  request("filteredOptions", { deckId }, signal);
 export function FilteredBuilder(props: Props) {
   return (
     <div className="content filter-builder">
@@ -64,11 +67,11 @@ export function FilteredBuilder(props: Props) {
   );
 }
 export function FilteredDeckForm(props: Props) {
-  const { fields, error } = useBrowserDetails(load, props.deckId, 0);
-  return fields ? (
-    <BuilderForm {...props} options={fields} />
-  ) : (
-    <p role={error ? "alert" : "status"}>{error || "Loading filter settings…"}</p>
+  const { source } = useBrowserDetails(load, props.deckId, 0);
+  return (
+    <Read source={source} fallback={<SkeletonRows aria-label="Loading filter settings" rows={3} />}>
+      {(fields) => <BuilderForm {...props} options={fields} />}
+    </Read>
   );
 }
 function initialDraft(options: FilteredOptions, seed?: FilterSeed) {

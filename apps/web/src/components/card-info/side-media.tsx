@@ -11,7 +11,7 @@ import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { AttachmentPlayer } from "../note-editor/attachment-player";
 
-const imageFor = (name: string) => request("noteImage", { name });
+const imageFor = (name: string, signal?: AbortSignal) => request("noteImage", { name }, signal);
 function SideImage({ name }: { name: string }) {
   const { fields, error } = useBrowserDetails(imageFor, name, 0);
   return fields?.url ? (

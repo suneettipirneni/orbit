@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import {
   InputGroup,
@@ -27,9 +28,9 @@ export function SearchExpression({
   secondary: boolean;
   autoFocus?: boolean;
 }) {
-  const [saving, setSaving] = useState(false),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [naming, setNaming] = useState(false),
+    [error, setError] = useState("");
+  const { pending: busy, run: execute } = useButtonAction();
   const label = secondary ? "Second search expression" : "Search expression";
   return (
     <section className="filter-search">
@@ -38,10 +39,10 @@ export function SearchExpression({
         <Button
           variant="ghost"
           type="button"
-          aria-expanded={saving}
+          aria-expanded={naming}
           aria-label={"Save " + label.toLowerCase()}
           onClick={() => {
-            setSaving(!saving);
+            setNaming(!naming);
             setError("");
           }}
         >
@@ -77,26 +78,29 @@ export function SearchExpression({
           />
         )}
       </div>
-      {saving && (
+      {naming && (
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
             const name = String(new FormData(e.currentTarget).get("name"));
-            setBusy(true);
-            try {
-              await request("changeSavedSearch", {
-                action: "save",
-                name,
-                query: value,
-                scope: "all",
-              });
-              saved();
-              setSaving(false);
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
+            return execute(async (signal) => {
+              try {
+                await request(
+                  "changeSavedSearch",
+                  {
+                    action: "save",
+                    name,
+                    query: value,
+                    scope: "all",
+                  },
+                  signal,
+                );
+                saved();
+                setNaming(false);
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            });
           }}
         >
           <InputGroup>
@@ -115,7 +119,7 @@ export function SearchExpression({
           </InputGroup>
         </form>
       )}
-      {saving && error && (
+      {naming && error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>

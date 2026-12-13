@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useEffect, useState } from "react";
 import type { ReviewCardPosition } from "@orbit/contracts";
@@ -6,8 +8,8 @@ import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { CardInfoDetails } from "./card-info-details";
 
-const load = async (position: ReviewCardPosition) => ({
-  card: await request("reviewCardInfo", { position }),
+const load = async (position: ReviewCardPosition, signal?: AbortSignal) => ({
+  card: await request("reviewCardInfo", { position }, signal),
   asOf: Date.now(),
 });
 
@@ -22,7 +24,7 @@ function useReviewCardInfo(position: ReviewCardPosition) {
 }
 
 export function ReviewCardInformation({ position }: { position: ReviewCardPosition }) {
-  const { fields: snapshot, error } = useReviewCardInfo(position);
+  const { source } = useReviewCardInfo(position);
   const current = position === "current";
   return (
     <main className="flex h-dvh flex-col bg-surface">
@@ -30,21 +32,25 @@ export function ReviewCardInformation({ position }: { position: ReviewCardPositi
         <ScreenTitle>{current ? "Current card info" : "Previous card info"}</ScreenTitle>
       </header>
       <div className="card-information min-h-0 flex-1 overflow-auto px-3 py-2">
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : snapshot?.card ? (
-          <CardInfoDetails key={snapshot.card.id} card={snapshot.card} asOf={snapshot.asOf} />
-        ) : (
-          <p role="status" className="text-muted-foreground">
-            {snapshot === undefined
-              ? "Loading card…"
-              : current
-                ? "No current review card."
-                : "No previous card in this session."}
-          </p>
-        )}
+        <Read
+          source={source}
+          fallback={<SkeletonRows aria-label="Loading card" rows={3} />}
+          failure={(error) => (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        >
+          {(snapshot) =>
+            snapshot.card ? (
+              <CardInfoDetails key={snapshot.card.id} card={snapshot.card} asOf={snapshot.asOf} />
+            ) : (
+              <p role="status" className="text-muted-foreground">
+                {current ? "No current review card." : "No previous card in this session."}
+              </p>
+            )
+          }
+        </Read>
       </div>
     </main>
   );

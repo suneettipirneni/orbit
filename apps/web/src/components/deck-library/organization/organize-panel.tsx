@@ -1,3 +1,7 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction } from "@orbit/react-hooks";
+import type { ReactNode } from "react";
+import { Read } from "../../../lib/async-content";
 import { LabeledField } from "@orbit/ui/components/labeled-field";
 import { FieldError, FieldSet } from "@orbit/ui/components/ui/field";
 import { Input } from "@orbit/ui/components/ui/input";
@@ -19,11 +23,11 @@ interface Props {
   saved: (path: string, originalPath: string, ticket?: string) => void;
   returnFocus?: () => HTMLElement | null;
 }
-const load = (deckId: number) => request("organizeDeckOptions", { deckId });
+const load = (deckId: number, signal?: AbortSignal) =>
+  request("organizeDeckOptions", { deckId }, signal);
 export function OrganizePanel(props: Props) {
-  const { fields: source, error } = useBrowserDetails(load, props.deckId, 0);
-  if (source) return <DeckForm {...props} source={source} />;
-  return (
+  const { source: read } = useBrowserDetails(load, props.deckId, 0);
+  const frame = (message: ReactNode) => (
     <DetailDrawer
       open
       inline={props.wide}
@@ -35,16 +39,22 @@ export function OrganizePanel(props: Props) {
         if (!open) props.close();
       }}
     >
-      <p role={error ? "alert" : "status"} className="py-3">
-        {error || "Loading deck locations…"}
-      </p>
+      {message}
     </DetailDrawer>
+  );
+  return (
+    <Read
+      source={read}
+      fallback={frame(<SkeletonRows aria-label="Loading deck locations" rows={3} />)}
+      failure={(error) => frame(<p role="alert">{error}</p>)}
+    >
+      {(source) => <DeckForm {...props} source={source} />}
+    </Read>
   );
 }
 interface Draft {
   name: string;
   parentId: number | null;
-  busy: boolean;
   error: string;
 }
 function DeckForm({
@@ -56,10 +66,10 @@ function DeckForm({
   decks,
   returnFocus,
 }: Props & { source: DeckOrganization }) {
+  const { pending: busy, run: execute } = useButtonAction();
   const [draft, patch] = useReducer((s: Draft, p: Partial<Draft>) => ({ ...s, ...p }), {
     name: source.name,
     parentId: source.parentId,
-    busy: false,
     error: "",
   });
   const parent = source.parents.find((entry) => entry.id === draft.parentId);
@@ -67,19 +77,25 @@ function DeckForm({
   const path = parent ? parent.path + "::" + name : name;
   const valid = !!name && !draft.name.includes("::") && path !== source.path;
   async function submit() {
-    if (!valid || draft.busy) return;
-    patch({ busy: true, error: "" });
-    try {
-      const result = await request("organizeDeck", {
-        ticket: source.ticket,
-        name: draft.name,
-        parentId: draft.parentId,
-        parentPath: parent?.path ?? "",
-      });
-      saved(result.path, source.path, result.canUndo ? source.ticket : undefined);
-    } catch (e) {
-      patch({ busy: false, error: (e as Error).message });
-    }
+    if (!valid) return;
+    return execute(async (signal) => {
+      patch({ error: "" });
+      try {
+        const result = await request(
+          "organizeDeck",
+          {
+            ticket: source.ticket,
+            name: draft.name,
+            parentId: draft.parentId,
+            parentPath: parent?.path ?? "",
+          },
+          signal,
+        );
+        saved(result.path, source.path, result.canUndo ? source.ticket : undefined);
+      } catch (e) {
+        patch({ error: (e as Error).message });
+      }
+    });
   }
   return (
     <DetailDrawer
@@ -90,15 +106,15 @@ function DeckForm({
       closeIcon={<X />}
       returnFocus={returnFocus ?? (() => document.getElementById("deck-" + deckId))}
       onOpenChange={(open) => {
-        if (!open && !draft.busy) close();
+        if (!open && !busy) close();
       }}
       actions={
         <>
-          <Button variant="outline" disabled={draft.busy} onClick={close}>
+          <Button variant="outline" disabled={busy} onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" form="organize-deck" disabled={!valid || draft.busy}>
-            {draft.busy ? "Saving…" : "Save changes"}
+          <Button type="submit" form="organize-deck" disabled={!valid}>
+            {busy ? "Saving…" : "Save changes"}
           </Button>
         </>
       }
@@ -110,7 +126,7 @@ function DeckForm({
           void submit();
         }}
       >
-        <FieldSet disabled={draft.busy}>
+        <FieldSet disabled={busy}>
           <LabeledField label="Deck name">
             {(id) => (
               <Input

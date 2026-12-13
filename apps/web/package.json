@@ -16,6 +16,7 @@
     "@lezer/javascript": "^1.5.7",
     "@orbit/anki-renderer": "workspace:*",
     "@orbit/contracts": "workspace:*",
+    "@orbit/react-hooks": "workspace:*",
     "@orbit/ui": "workspace:*",
     "@tanstack/react-virtual": "^3.14.31",
     "@tiptap/core": "^3.35.1",

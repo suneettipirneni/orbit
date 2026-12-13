@@ -18,7 +18,7 @@ function CopySide({ side, text }: { side: string; text: string }) {
       aria-label={"Copy " + side}
       title={"Copy " + side}
       disabled={!text}
-      onClick={async () => {
+      action={async () => {
         try {
           await navigator.clipboard.writeText(text);
           setState("copied");

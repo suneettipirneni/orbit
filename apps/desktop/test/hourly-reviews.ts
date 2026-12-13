@@ -80,7 +80,7 @@ try {
     );
     await capture("hourly-320");
     assert.ok(
-      await page.locator(".workspace-path").evaluate((header) => {
+      await page.locator(".statistics .workspace-path").evaluate((header) => {
         const rect = header.getBoundingClientRect();
         for (const button of document.querySelectorAll(".review-calendar button")) {
           const day = button.getBoundingClientRect();

@@ -23,22 +23,20 @@ export async function checkBrowserRow(
     batch.dispatch({ type: "check", ids, checked, anchor });
     return;
   }
-  batch.dispatch({ type: "submit" });
-  try {
+  return batch.select(async (signal) => {
     const { mode, query, scope, sort } = search;
-    const ids = await request("browserRowRange", {
-      mode,
-      query,
-      scope,
-      sort,
-      anchorId: anchor,
-      targetId,
-    });
+    const ids = await request(
+      "browserRowRange",
+      {
+        mode,
+        query,
+        scope,
+        sort,
+        anchorId: anchor,
+        targetId,
+      },
+      signal,
+    );
     batch.dispatch({ type: "rangeReady", ids, checked, anchor });
-  } catch (error) {
-    batch.dispatch({
-      type: "failed",
-      message: error instanceof Error ? error.message : "Could not select the range.",
-    });
-  }
+  });
 }

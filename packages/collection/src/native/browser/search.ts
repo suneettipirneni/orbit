@@ -51,17 +51,31 @@ export function findIds(
     })
     .ids.map(Number);
 }
+// The unfiltered default order is exactly descending primary key. Keep those
+// IDs in SQLite, including for deep jumps. Anki owns all other search semantics.
 export function pageResults<T>(
-  ids: number[],
-  page: number,
+  core: CoreCollection,
+  mode: Search["mode"],
+  input: Pick<Search, "query" | "scope"> & {
+    page: number;
+    sort?: CardSort;
+    dueOrder?: "asc" | "desc";
+  },
   pageSize: number,
   describe: (id: number) => T,
 ) {
-  const current = Math.max(0, Math.min(page, Math.max(0, Math.ceil(ids.length / pageSize) - 1)));
-  return {
-    rows: ids.slice(current * pageSize, (current + 1) * pageSize).map(describe),
-    total: ids.length,
-    page: current,
-    pageSize,
-  };
+  const table = mode === "cards" ? "cards" : "notes";
+  const ids =
+    input.scope === "all" && !input.query.trim() && !input.sort && !input.dueOrder
+      ? undefined
+      : findIds(core, { ...input, mode }, input);
+  const total = ids?.length ?? Number(core.query(`SELECT count(*) FROM ${table}`)[0][0]);
+  const page = Math.max(0, Math.min(input.page, Math.ceil(total / pageSize) - 1));
+  const offset = page * pageSize;
+  const slice = ids
+    ? ids.slice(offset, offset + pageSize)
+    : core
+        .query(`SELECT id FROM ${table} ORDER BY id DESC LIMIT ? OFFSET ?`, [pageSize, offset])
+        .map(([id]) => Number(id));
+  return { rows: slice.map(describe), total, page, pageSize };
 }

@@ -1,3 +1,4 @@
+import type { RunAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Button } from "@orbit/ui/button";
 import {
@@ -34,16 +35,16 @@ const labels = {
 export function BatchOptimizationDialog({
   deckId,
   disabled,
-  setBusy,
+  runAction,
   saved,
 }: {
   deckId: number;
   disabled: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   saved: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [running, setRunning] = useState(false);
+
   return (
     <>
       <Field orientation="horizontal">
@@ -60,12 +61,12 @@ export function BatchOptimizationDialog({
       <Dialog
         open={open}
         onOpenChange={(value) => {
-          if (!running) setOpen(value);
+          if (!disabled) setOpen(value);
         }}
       >
         <DialogContent
           className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
-          showCloseButton={!running}
+          showCloseButton={!disabled}
         >
           <DialogHeader>
             <DialogTitle>Optimize all presets</DialogTitle>
@@ -77,10 +78,7 @@ export function BatchOptimizationDialog({
             <BatchForm
               deckId={deckId}
               close={() => setOpen(false)}
-              busy={(value) => {
-                setRunning(value);
-                setBusy(value);
-              }}
+              runAction={runAction}
               saved={() => {
                 setOpen(false);
                 saved();
@@ -94,16 +92,16 @@ export function BatchOptimizationDialog({
 }
 function BatchForm({
   deckId,
-  busy,
+  runAction,
   close,
   saved,
 }: {
   deckId: number;
-  busy: (value: boolean) => void;
+  runAction: RunAction;
   close: () => void;
   saved: () => void;
 }) {
-  const { state, run, stop, apply } = useBatchOptimization(deckId, busy, saved);
+  const { state, run, stop, apply } = useBatchOptimization(deckId, runAction, saved);
   const running = state.phase === "running",
     applying = state.phase === "applying";
   const changed = state.result?.rows.filter((row) => row.status === "optimized").length ?? 0;
@@ -156,15 +154,11 @@ function BatchForm({
       )}
       {state.error && <FieldError role="alert">{state.error}</FieldError>}
       <DialogFooter>
-        <Button
-          variant="secondary"
-          disabled={applying}
-          onClick={() => (running ? void stop() : close())}
-        >
+        <Button variant="secondary" disabled={applying} action={() => (running ? stop() : close())}>
           {running ? "Stop optimization" : "Close"}
         </Button>
         {!running && (
-          <Button disabled={applying} onClick={() => (state.result ? void apply() : void run())}>
+          <Button disabled={applying} action={() => (state.result ? apply() : run())}>
             {applying
               ? "Applying…"
               : state.result

@@ -1,6 +1,6 @@
 import type { PreviewCursor } from "@orbit/contracts";
 import type { BrowserWindow } from "electron";
-import { createWindow } from "./window.ts";
+import { createWindow, firstContent } from "./window.ts";
 
 export function previewWindow(onClose: () => void) {
   let window: BrowserWindow | undefined;
@@ -15,7 +15,7 @@ export function previewWindow(onClose: () => void) {
         target.searchParams.set("total", String(cursor.total));
       }
       if (!window) {
-        window = createWindow("Card preview", 760, 560, target.origin);
+        window = createWindow("Card preview", 760, 560, target.origin, "preview");
         const preview = window;
         preview.webContents.on("before-input-event", (event, input) => {
           const command =
@@ -41,11 +41,21 @@ export function previewWindow(onClose: () => void) {
         });
       }
       const viewer = window;
-      await viewer.loadURL(target.href);
-      if (!viewer.isDestroyed() && !follow) {
-        viewer.show();
-        viewer.focus();
+      const ready = !viewer.isVisible() && !follow ? firstContent(viewer) : undefined;
+      try {
+        await viewer.loadURL(target.href);
+      } catch (error) {
+        if (ready) void ready();
+        throw error;
       }
+      // Return from the serialized command before waiting for the renderer's
+      // own requests. Slow reads still get a bounded skeleton fallback.
+      if (!follow)
+        void (ready?.() ?? Promise.resolve()).then(() => {
+          if (window !== viewer || viewer.isDestroyed()) return;
+          viewer.show();
+          viewer.focus();
+        });
     },
     close() {
       window?.close();

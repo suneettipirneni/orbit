@@ -36,7 +36,7 @@ export function BatchToolbar({
               variant="ghost"
               size="sm"
               disabled={batch.saving}
-              onClick={() => void batch.undoChange()}
+              action={() => batch.undoChange()}
             >
               Undo
             </Button>
@@ -91,7 +91,7 @@ export function BatchToolbar({
           title="Preview selected cards"
           aria-label="Preview"
           disabled={batch.saving || !batch.cardIds?.size}
-          onClick={() => batch.preview(previewSearch)}
+          action={() => batch.preview(previewSearch)}
         >
           <AppWindow />
           <span>Preview</span>
@@ -104,12 +104,7 @@ export function BatchToolbar({
         </span>
       )}
       {batch.undo && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={batch.saving}
-          onClick={() => void batch.undoChange()}
-        >
+        <Button variant="ghost" size="sm" disabled={batch.saving} action={() => batch.undoChange()}>
           Undo
         </Button>
       )}

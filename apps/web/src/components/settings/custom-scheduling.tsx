@@ -1,3 +1,6 @@
+import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { Read } from "../../lib/async-content";
 import { lazy, Suspense, useState } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { Button } from "@orbit/ui/button";
@@ -20,7 +23,7 @@ import {
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 const SourceCode = lazy(() => import("../source-code/source-code"));
-const load = () => request("customScheduling", {});
+const load = (_: unknown, signal?: AbortSignal) => request("customScheduling", {}, signal);
 
 export function CustomSchedulingControl({
   profile,
@@ -30,7 +33,7 @@ export function CustomSchedulingControl({
   refresh: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: runAction } = useButtonAction();
   return (
     <Dialog
       open={open}
@@ -50,7 +53,7 @@ export function CustomSchedulingControl({
           <LoadRules
             profile={profile}
             busy={busy}
-            setBusy={setBusy}
+            runAction={runAction}
             close={() => setOpen(false)}
             saved={() => {
               setOpen(false);
@@ -65,20 +68,24 @@ export function CustomSchedulingControl({
 interface Props {
   profile: string;
   busy: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   close: () => void;
   saved: () => void;
 }
 function LoadRules(props: Props) {
   const result = useBrowserDetails(load, props.profile, 0);
-  if (!result.fields)
-    return <p role={result.error ? "alert" : "status"}>{result.error ?? "Loading rules…"}</p>;
-  return <RuleForm {...props} previous={result.fields.source} />;
+  return (
+    <Read source={result.source} fallback={<SkeletonRows aria-label="Loading rules" rows={3} />}>
+      {(fields) => {
+        return <RuleForm {...props} previous={fields.source} />;
+      }}
+    </Read>
+  );
 }
 function RuleForm({
   profile,
   busy,
-  setBusy,
+  runAction,
   close,
   saved,
   previous,
@@ -89,19 +96,18 @@ function RuleForm({
   return (
     <form
       className="flex min-h-0 flex-col gap-5"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (busy) return;
-        setBusy(true);
-        setError("");
-        try {
-          await request("saveCustomScheduling", { profile, previous, source });
-          saved();
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : "Could not save rules.");
-        } finally {
-          setBusy(false);
-        }
+
+        return runAction(async (signal) => {
+          setError("");
+          try {
+            await request("saveCustomScheduling", { profile, previous, source }, signal);
+            saved();
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Could not save rules.");
+          }
+        });
       }}
     >
       <FieldGroup>
@@ -112,7 +118,11 @@ function RuleForm({
             Saving checks syntax without running the rules.
           </FieldDescription>
           <div className="max-h-[45vh] overflow-auto [&_.tiptap]:min-h-56">
-            <Suspense fallback={<p role="status">Opening editor…</p>}>
+            <Suspense
+              fallback={
+                <Skeleton role="status" aria-label="Opening editor" className="h-48 w-full" />
+              }
+            >
               <SourceCode
                 id="custom-scheduling-source"
                 kind="javascript"

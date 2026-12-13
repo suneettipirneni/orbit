@@ -37,6 +37,32 @@ struct CollectionTests {
         #expect(try await db.library().total == 0)
     }
 
+    @Test func searchWindows() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = Collection(folder: folder)
+        let deck = try await db.saveDeck("Large")
+        let empty = try await db.browse("", scope: "", deckID: nil)
+        #expect(empty.total == 0 && empty.cursor == nil)
+        for number in 1...125 {
+            try await db.save(NoteDraft(deckID: deck, fields: ["Item \(number)", "Answer"], tags: "marked"))
+        }
+        let all = try await db.browse("", scope: "", deckID: nil)
+        let filtered = try await db.browse("Item", scope: "tag:marked", deckID: deck)
+        let cancelled = try await db.browse("Item", scope: "", deckID: nil)
+        let token = try #require(cancelled.cursor)
+        await db.endSearch(token)
+        await #expect(throws: OrbitError.self) { try await db.more(token) }
+        let ids = try await db.search("", scope: "", deckID: nil)
+        for first in [all, filtered] {
+            #expect(first.total == 125 && first.rows.count == 60)
+            let second = try await db.more(try #require(first.cursor))
+            let last = try await db.more(try #require(second.cursor))
+            #expect(last.rows.count == 5 && last.cursor == nil)
+            #expect((first.rows + second.rows + last.rows).map(\.id) == ids)
+        }
+    }
+
     @Test func deckTransfer() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

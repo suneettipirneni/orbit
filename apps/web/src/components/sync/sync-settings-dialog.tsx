@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -16,7 +17,7 @@ interface Props {
 
 export function SyncSettingsDialog({ profile, info, disabled, refresh, signOut = false }: Props) {
   const [initial, setInitial] = useState<SyncOverview | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: runAction } = useButtonAction();
   return (
     <Dialog
       open={!!initial}
@@ -45,7 +46,7 @@ export function SyncSettingsDialog({ profile, info, disabled, refresh, signOut =
             profile={profile}
             signOut={signOut}
             busy={busy}
-            setBusy={setBusy}
+            runAction={runAction}
             saved={() => {
               setInitial(null);
               refresh();

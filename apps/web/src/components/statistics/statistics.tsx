@@ -3,11 +3,12 @@ import { LabeledField } from "@orbit/ui/components/labeled-field";
 import { Tabs } from "@orbit/ui/components/ui/tabs";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { SelectField } from "@orbit/ui/components/select-field";
-import { useReducer } from "react";
+import { useReducer, use, ViewTransition } from "react";
+
 import { Layers2, Play } from "lucide-react";
 import type { DeckRow, HourlyPeriod, StatisticsDays } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
-import { useStatistics } from "./use-statistics";
+import type { ReportRequest } from "./use-statistics";
 import { CardDistributionsDialog } from "./card-distributions";
 import { HourlyReviews } from "./hourly/hourly-reviews";
 import { StatisticsReport } from "./statistics-report";
@@ -16,25 +17,33 @@ const scopeFieldLayout =
   "min-w-0 gap-1 @min-[620px]:w-auto @min-[620px]:flex-row @min-[620px]:items-center @min-[620px]:gap-2 @min-[620px]:*:w-auto";
 
 interface ReportOptions {
-  deckId?: number;
-  days: StatisticsDays;
   hourlyPeriod?: HourlyPeriod;
   hourlyTable: boolean;
 }
 interface Props {
   decks: DeckRow[];
-  initialDeck?: number;
+  report: ReportRequest;
+  changeReport: (days: StatisticsDays, deckId?: number) => void;
   revision: number;
   desktop: boolean;
   study: (id: number) => void;
   browse: (query: string) => void;
 }
-export function Statistics({ decks, initialDeck, revision, desktop, study, browse }: Props) {
-  const [{ deckId, days, hourlyPeriod, hourlyTable }, update] = useReducer(
+export function Statistics({
+  decks,
+  report,
+  changeReport,
+  revision,
+  desktop,
+  study,
+  browse,
+}: Props) {
+  const [{ hourlyPeriod, hourlyTable }, update] = useReducer(
     (state: ReportOptions, patch: Partial<ReportOptions>) => ({ ...state, ...patch }),
-    { deckId: initialDeck, days: 30, hourlyTable: false },
+    { hourlyTable: false },
   );
-  const { data, error } = useStatistics(days, deckId, revision);
+  const { days, deckId } = report;
+  const { data, error } = use(report.source);
   const deck = decks.find((d) => d.id === deckId);
   return (
     <div className="content statistics">
@@ -50,7 +59,7 @@ export function Statistics({ decks, initialDeck, revision, desktop, study, brows
             <Button
               title="Study deck"
               disabled={!deck.new && !deck.learning && !deck.review}
-              onClick={() => study(deck.id)}
+              action={() => study(deck.id)}
             >
               <Play />
               <span className="@max-[400px]:sr-only">Study deck</span>
@@ -73,8 +82,8 @@ export function Statistics({ decks, initialDeck, revision, desktop, study, brows
             <SelectField
               id={id}
               value={deckId ?? ""}
-              onValueChange={(selectionValue) =>
-                update({ deckId: selectionValue ? Number(selectionValue) : undefined })
+              changeAction={(selectionValue) =>
+                changeReport(days, selectionValue ? Number(selectionValue) : undefined)
               }
               items={[
                 { label: "All decks", value: "" },
@@ -89,9 +98,10 @@ export function Statistics({ decks, initialDeck, revision, desktop, study, brows
             <SelectField
               id={id}
               value={days}
-              onValueChange={(selectionValue) =>
-                update({ days: Number(selectionValue) as StatisticsDays, hourlyPeriod: undefined })
-              }
+              changeAction={(selectionValue) => {
+                update({ hourlyPeriod: undefined });
+                changeReport(Number(selectionValue) as StatisticsDays, deckId);
+              }}
               items={[7, 30, 365].map((n) => ({ label: "Last " + n + " days", value: n }))}
             />
           )}
@@ -108,32 +118,30 @@ export function Statistics({ decks, initialDeck, revision, desktop, study, brows
         )}
       </div>
       <Tabs defaultValue="daily" className="isolate gap-0">
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : data ? (
-          <StatisticsReport
-            key={String(deckId) + "-" + days}
-            data={data}
-            hourly={
-              <HourlyReviews
-                search={data.scopeQuery}
-                days={hourlyPeriod ?? days}
-                table={hourlyTable}
-                setDays={(hourlyPeriod) => update({ hourlyPeriod })}
-                setTable={(hourlyTable) => update({ hourlyTable })}
-                revision={revision}
-              />
-            }
-            deckId={deckId}
-            browse={browse}
-          />
-        ) : (
-          <p role="status" className="loading">
-            Loading statistics…
-          </p>
-        )}
+        <ViewTransition default="none" enter="orbit-reveal" key={String(deckId) + "-" + days}>
+          {!data ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : (
+            <StatisticsReport
+              forecast={report.forecast}
+              data={data}
+              hourly={
+                <HourlyReviews
+                  search={data.scopeQuery}
+                  days={hourlyPeriod ?? days}
+                  table={hourlyTable}
+                  setDays={(hourlyPeriod) => update({ hourlyPeriod })}
+                  setTable={(hourlyTable) => update({ hourlyTable })}
+                  revision={revision}
+                />
+              }
+              deckId={deckId}
+              browse={browse}
+            />
+          )}
+        </ViewTransition>
       </Tabs>
     </div>
   );

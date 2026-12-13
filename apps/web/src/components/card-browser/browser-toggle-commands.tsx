@@ -30,7 +30,7 @@ export function BrowserToggleCommands({
           id={id}
           data-workspace-command=""
           disabled={disabled || batch.saving || (!current && !batch.ids.size)}
-          onClick={() => void batch.toggle(action, current)}
+          action={() => batch.toggle(action, current)}
         >
           {label}
         </Button>

@@ -1,3 +1,4 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Button } from "@orbit/ui/button";
 import { Mic, Square, X } from "lucide-react";
 import type { InsertionTools } from "./attachment-tools";
@@ -15,11 +16,15 @@ export function RecordingControl({ disabled, remember, insert, busy, report }: I
     return (
       <div className="recording-controls">
         <span>
-          {recorder.elapsed !== null
-            ? "Recording " + Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0")
-            : recorder.waitingForPermission
-              ? "Opening microphone…"
-              : "Attaching audio…"}
+          {recorder.elapsed !== null ? (
+            "Recording " + Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0")
+          ) : (
+            <Skeleton
+              role="status"
+              aria-label={recorder.waitingForPermission ? "Opening microphone" : "Attaching audio"}
+              className="h-3 w-28"
+            />
+          )}
         </span>
         {recorder.elapsed !== null && (
           <Button
@@ -57,8 +62,8 @@ export function RecordingControl({ disabled, remember, insert, busy, report }: I
       title="Record audio"
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
-      onClick={() => {
-        if (remember()) void recorder.start();
+      action={() => {
+        if (remember()) return recorder.start();
       }}
     >
       <Mic />

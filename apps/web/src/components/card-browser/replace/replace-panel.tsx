@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
 import { Alert, AlertTitle, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { ReplaceFields, type ReplaceDraft } from "./replace-fields";
 import { useReducer } from "react";
@@ -10,7 +12,8 @@ import type { CardBatch } from "../use-card-batch";
 import type { BrowserMode } from "../use-card-search";
 
 const trigger = () => document.getElementById("search-options-trigger");
-const load = (key: string) => request("replaceScope", JSON.parse(key));
+const load = (key: string, signal?: AbortSignal) =>
+  request("replaceScope", JSON.parse(key), signal);
 
 export function ReplacePanel({
   batch,
@@ -36,7 +39,7 @@ export function ReplacePanel({
   const key = JSON.stringify(
     entire ? { mode: "collection", ids: [] } : { mode, ids: [...batch.ids] },
   );
-  const { fields: scope, error } = useBrowserDetails(load, key, 0);
+  const { source, fields: scope, error } = useBrowserDetails(load, key, 0);
   const field = draft.target.startsWith("field:") ? draft.target.slice(6) : "";
   const valid =
     scope && scope.notes > 0 && draft.search !== "" && (!field || scope.fields.includes(field));
@@ -75,8 +78,8 @@ export function ReplacePanel({
         id="replace-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!valid || batch.saving) return;
-          void batch.replaceNotes({
+          if (!valid) return;
+          return batch.replaceNotes({
             ticket: scope.ticket,
             target: field ? "field" : draft.target === "tags" ? "tags" : "allFields",
             field,
@@ -116,7 +119,13 @@ export function ReplacePanel({
             </AlertDescription>
           </Alert>
         )}
-        {!scope && !error && <p role="status">Reading note scope…</p>}
+        <Read
+          source={source}
+          fallback={<SkeletonRows aria-label="Reading note scope" rows={2} />}
+          failure={() => null}
+        >
+          {() => null}
+        </Read>
         {(error || batch.error) && (
           <Alert variant="destructive">
             <AlertDescription>{error || batch.error}</AlertDescription>

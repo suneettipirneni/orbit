@@ -1,52 +1,37 @@
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { useEffect, useState } from "react";
-import type { Commands, ReviewSummary } from "@orbit/contracts";
+import type { Commands } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
+const load = (_: null, signal: AbortSignal) => request("reviewSummary", {}, signal);
 export function useReviewSummary() {
-  const [summary, setSummary] = useState<ReviewSummary>();
+  const [revision, setRevision] = useState(0);
+  const { source, data: summary } = useAsyncRead(load, null, revision);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const { pending, run } = useButtonAction();
   useEffect(() => {
-    let generation = 0;
-    function refresh() {
-      const current = ++generation;
-      void request("reviewSummary", {}).then(
-        (next) => {
-          if (current === generation) {
-            setSummary(next);
-            setError("");
-          }
-        },
-        (reason: Error) => {
-          if (current === generation) setError(reason.message);
-        },
-      );
-    }
-    refresh();
+    const refresh = () => setRevision((v) => v + 1);
     window.addEventListener("orbit:refresh", refresh);
-    return () => {
-      generation++;
-      window.removeEventListener("orbit:refresh", refresh);
-    };
+    return () => window.removeEventListener("orbit:refresh", refresh);
   }, []);
-  async function act(action: Commands["reviewSummaryAction"]["input"]["action"], rating?: number) {
-    if (!summary || pending) return;
-    setPending(true);
-    setError("");
-    try {
-      await request(
-        "reviewSummaryAction",
-        action === "browse" ? { id: summary.id, action, rating } : { id: summary.id, action },
-      );
-      if (action === "browse") setPending(false);
-    } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "The study window could not complete that action.",
-      );
-      setPending(false);
-    }
+  function act(action: Commands["reviewSummaryAction"]["input"]["action"], rating?: number) {
+    if (!summary) return;
+    return run(async (signal) => {
+      setError("");
+      try {
+        await request(
+          "reviewSummaryAction",
+          action === "browse" ? { id: summary.id, action, rating } : { id: summary.id, action },
+          signal,
+        );
+      } catch (reason) {
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "The study window could not complete that action.",
+        );
+      }
+    });
   }
-  return { summary, pending, error, act };
+  return { source, pending, error, act };
 }

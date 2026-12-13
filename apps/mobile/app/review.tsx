@@ -1,15 +1,23 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
+import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeInDown, FadeInRight, ReduceMotion } from "react-native-reanimated";
-import { selectionAsync } from "expo-haptics";
+import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { db, message, type Grade, type Turn } from "../src/collection";
-import { Button, Legend, Pending, color, glassAvailable, s } from "../src/ui";
+import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
+import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { ReadingCard } from "../src/face";
 import { GlassView } from "expo-glass-effect";
 import { StudyActions, StudyProgress } from "../src/study-controls";
 import { Cover, OrbitPlanet, StudyBackdrop } from "../src/artwork";
+
+const gradeImpact = {
+  again: ImpactFeedbackStyle.Heavy,
+  hard: ImpactFeedbackStyle.Rigid,
+  good: ImpactFeedbackStyle.Light,
+  easy: ImpactFeedbackStyle.Soft,
+} satisfies Record<Grade, ImpactFeedbackStyle>;
 
 const deal = FadeInRight.duration(220)
   .withInitialValues({ opacity: 0.45, transform: [{ translateX: 26 }] })
@@ -19,56 +27,71 @@ const showRatings = FadeInDown.duration(180)
   .reduceMotion(ReduceMotion.System);
 
 export default function Review() {
-  const { deck, name } = useLocalSearchParams<{ deck: string; name: string }>();
-  const [turn, set] = useState<Turn | null>();
+  const { deck, name, session } = useLocalSearchParams<{
+    deck: string;
+    name: string;
+    session?: string;
+  }>();
+  return <StartReview key={session ?? deck} deck={deck} session={session} name={name} />;
+}
+
+type InitialTurn = Promise<ReadResult<Turn | null>>;
+function openTurn({ deck, session }: { deck: string; session?: string }) {
+  return firstTurn(deck, session);
+}
+function StartReview({ deck, session, name }: { deck: string; session?: string; name: string }) {
+  const key = useMemo(() => ({ deck, session }), [deck, session]);
+  const { source } = useAsyncRead(openTurn, key);
+  return (
+    <Suspense fallback={<ReviewLoading />}>
+      <ReviewTurn deck={deck} name={name} initial={source} />
+    </Suspense>
+  );
+}
+
+function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initial: InitialTurn }) {
+  const ready = use(initial);
+  const [turn, set] = useState(ready.data ?? null);
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
-  const [error, fail] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState(ready.error ?? "");
+  const { pending: busy, run } = useButtonAction();
   const [solid, setSolid] = useState(!glassAvailable);
-  const lock = useRef(false);
+
   const { bottom } = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const short = height < 500 || fontScale > 1.6;
-  const load = useCallback(
-    () =>
-      db.next(deck).then((raw) => {
-        const next: Turn | null = JSON.parse(raw);
-        reveal(false);
-        set(next);
-        fail("");
-      }),
-    [deck],
-  );
+  const present = useCallback((next: Turn | null) => {
+    reveal(false);
+    set(next);
+    fail("");
+  }, []);
+  const load = () => nextTurn(deck).then(present);
   useEffect(() => {
     if (!glassAvailable) return;
     const sub = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setSolid);
     void AccessibilityInfo.isReduceTransparencyEnabled().then(setSolid);
     return () => sub.remove();
   }, []);
-  useEffect(() => {
-    void load().catch((e) => fail(message(e)));
-  }, [load]);
-  async function rate(grade?: Grade) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    try {
-      if (grade && turn) {
-        await db.grade(turn.id, grade);
-        count((n) => n + 1);
-        void selectionAsync();
-      } else if (!grade && answers > 0) {
-        await db.undo();
-        count((n) => n - 1);
+  function rate(grade?: Grade) {
+    run(async (signal) => {
+      try {
+        if (grade && turn) {
+          // Acknowledge the accepted tap without delaying or failing the grade.
+          void impactAsync(gradeImpact[grade]).catch(() => {});
+          await db.grade(turn.id, grade);
+          if (signal.aborted) return;
+          count((n) => n + 1);
+        } else if (!grade && answers > 0) {
+          await db.undo();
+          if (signal.aborted) return;
+          count((n) => n - 1);
+        }
+        if (!signal.aborted) await load();
+      } catch (e) {
+        fail(message(e));
       }
-      await load();
-    } catch (e) {
-      fail(message(e));
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
+    });
   }
   return (
     <>
@@ -107,8 +130,8 @@ export default function Review() {
           disabled={!answers || busy}
         />
       </Stack.Toolbar>
-      {turn === undefined || error ? (
-        <Pending error={error} retry={() => load().catch((e) => fail(message(e)))} />
+      {error ? (
+        <LoadError error={error} retry={() => run(() => load().catch((e) => fail(message(e))))} />
       ) : turn ? (
         <View style={{ flex: 1, backgroundColor: color.canvas }}>
           {!solid && <StudyBackdrop name={turn.deckName} />}
@@ -181,5 +204,19 @@ export default function Review() {
         </View>
       )}
     </>
+  );
+}
+
+function ReviewLoading() {
+  return (
+    <View
+      accessible
+      accessibilityLabel="Loading review"
+      accessibilityState={{ busy: true }}
+      style={[s.screen, s.center]}
+    >
+      <Skeleton width="70%" height={24} />
+      <Skeleton width="45%" height={20} />
+    </View>
   );
 }

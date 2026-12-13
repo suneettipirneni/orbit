@@ -43,6 +43,35 @@ export async function verifyCheckedPreview(browser: Page, runtime: ElectronAppli
   const viewer = await popup;
   try {
     await question(viewer, selected[0]).waitFor();
+    // Make both the initial preferences read and the face independently slow.
+    let showWindow!: () => void;
+    let showFace!: () => void;
+    const preferences = new Promise<void>((done) => (showWindow = done));
+    const face = new Promise<void>((done) => (showFace = done));
+    await viewer.route("**/api", async (route) => {
+      const { command } = route.request().postDataJSON();
+      if (command === "previewPreferences") await preferences;
+      if (command === "previewFace") await face;
+      await route.continue();
+    });
+    try {
+      await viewer.reload();
+      const skeleton = viewer.getByRole("status", { name: "Loading card" });
+      await skeleton.waitFor();
+      assert.equal(await viewer.getByText(/Opening preview/i).count(), 0);
+      showWindow();
+      const flip = viewer.getByRole("button", { name: "Show back" });
+      await flip.waitFor();
+      assert.ok(await flip.isDisabled());
+      assert.ok(await skeleton.isVisible());
+      showFace();
+      await question(viewer, selected[0]).waitFor();
+      await skeleton.waitFor({ state: "hidden" });
+    } finally {
+      showWindow();
+      showFace();
+      await viewer.unroute("**/api");
+    }
     const nav = viewer.getByRole("navigation", { name: "Preview cards" });
     await nav.getByText("1 of 2").waitFor();
     assert.ok(await nav.getByRole("button", { name: "Previous card" }).isDisabled());

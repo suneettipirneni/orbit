@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { SelectField } from "@orbit/ui/components/select-field";
@@ -22,7 +24,7 @@ export function PreviewPanel({
   const [width, setWidth] = useState(400);
   const { viewport, style } = usePreviewSize(width);
   const card = useRef<AnkiCardHandle>(null);
-  const { face, error } = useTemplatePreview(input);
+  const { face, source } = useTemplatePreview(input);
   return (
     <section className="layout-preview" aria-label="Card preview">
       <header>
@@ -64,21 +66,27 @@ export function PreviewPanel({
       <div className="layout-preview-body">
         <div className="layout-viewport" ref={viewport}>
           <div className="layout-card" style={style}>
-            {error ? (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : face ? (
-              <AnkiCard
-                ref={card}
-                frameUrl={frame}
-                face={face}
-                title="Template preview"
-                onReveal={(typed) => changeSide("answer", typed)}
-              />
-            ) : (
-              <p role="status">Rendering card…</p>
-            )}
+            <Read
+              source={source}
+              fallback={
+                <Skeleton role="status" aria-label="Rendering card" className="h-32 w-full" />
+              }
+              failure={(error) => (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+            >
+              {(face) => (
+                <AnkiCard
+                  ref={card}
+                  frameUrl={frame}
+                  face={face}
+                  title="Template preview"
+                  onReveal={(typed) => changeSide("answer", typed)}
+                />
+              )}
+            </Read>
           </div>
         </div>
       </div>

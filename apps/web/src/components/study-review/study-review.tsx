@@ -1,14 +1,18 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
+
+import { useButtonAction } from "@orbit/react-hooks";
 import { useStudyScheduling } from "./use-study-scheduling";
 import { Alert, AlertAction, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { AnkiCard, type AnkiCardHandle, type RenderedFace } from "@orbit/anki-renderer";
 import { Button } from "@orbit/ui/button";
-import { useReducer, useRef, useState, type CSSProperties } from "react";
+import { useOptimistic, useReducer, useRef, useState, type CSSProperties } from "react";
 import { request } from "../../lib/api";
 import { usePreviewFace } from "../card-preview/use-preview-face";
 import { StudyGrades, type Rating } from "./study-grades";
 import { StudyHeader } from "./study-header";
 import { useStudyKeys } from "./use-study-keys";
-import { useStudyQueue, type StudyCard } from "./use-study-queue";
+import { useStudyQueue, type InitialQueue, type StudyCard } from "./use-study-queue";
 
 import { useAutoAdvance } from "./use-auto-advance";
 
@@ -17,8 +21,7 @@ interface TurnState {
   reminder: string;
   typed?: string;
   renderedFace?: RenderedFace;
-  pending: boolean;
-  rating?: Rating;
+  committed: boolean;
   error: string;
   height: number;
 }
@@ -40,57 +43,61 @@ function StudyTurn({
 }) {
   const [state, update] = useReducer(
     (s: TurnState, change: Partial<TurnState>) => ({ ...s, ...change }),
-    { pending: false, error: "", height: 0, playing: false, reminder: "" },
+    { committed: false, error: "", height: 0, playing: false, reminder: "" },
   );
   const frame = useRef<AnkiCardHandle>(null);
-  const actionPending = useRef(false);
+  const { pending, run } = useButtonAction();
+  const [selection, selectRating] = useOptimistic<Rating | undefined>(undefined);
+  const busy = pending || state.committed;
   const answer = state.typed !== undefined;
   const side = answer ? "answer" : "question";
-  const { result, error } = usePreviewFace(card.cardId, side, state.typed ?? "", revision);
+  const { result, source, error } = usePreviewFace(card.cardId, side, state.typed ?? "", revision);
   const face = result?.card.face;
   const scheduling = useStudyScheduling(id, card);
   const ready =
-    scheduling.ready &&
-    !state.pending &&
-    !error &&
-    face?.side === side &&
-    state.renderedFace === face;
+    scheduling.ready && !busy && !error && face?.side === side && state.renderedFace === face;
 
-  async function perform(operation: () => Promise<unknown>, advance?: Rating | "bury") {
-    if (actionPending.current) return;
-    actionPending.current = true;
-    update({ pending: true, rating: advance === "bury" ? undefined : advance, error: "" });
-    let committed = false;
-    try {
-      await operation();
-      if (advance) {
-        committed = true;
-        refresh();
+  function perform(
+    operation: (signal: AbortSignal) => Promise<unknown>,
+    advance?: Rating | "bury",
+  ) {
+    if (state.committed) return;
+    return run(async (signal) => {
+      if (advance && advance !== "bury") selectRating(advance);
+      update({ error: "" });
+      try {
+        await operation(signal);
+        if (advance && !signal.aborted) {
+          // A completed turn cannot be graded again while the next card is arriving.
+          update({ committed: true });
+          refresh();
+        }
+      } catch (e) {
+        if (signal.aborted) return;
+        setAutoAdvance(false);
+        update({
+          error: e instanceof Error ? e.message : "The study action failed.",
+        });
       }
-    } catch (e) {
-      setAutoAdvance(false);
-      update({ error: e instanceof Error ? e.message : "The study action failed." });
-    } finally {
-      if (!committed) {
-        actionPending.current = false;
-        update({ pending: false, rating: undefined });
-      }
-    }
+    });
   }
   const reveal = () => {
     if (ready && !answer) frame.current?.reveal();
   };
   const rate = (rating: Rating) => {
     if (ready && answer)
-      void perform(() => request("gradeStudyCard", { id, turn: card.turn, rating }), rating);
+      void perform(
+        (signal) => request("gradeStudyCard", { id, turn: card.turn, rating }, signal),
+        rating,
+      );
   };
   const edit = () => {
     setAutoAdvance(false);
-    void perform(() => request("editReviewNote", { id }));
+    void perform((signal) => request("editReviewNote", { id }, signal));
   };
   const info = (position: "current" | "previous") => {
     setAutoAdvance(false);
-    void perform(() => request("showStudyInfo", { id, position }));
+    void perform((signal) => request("showStudyInfo", { id, position }, signal));
   };
   const replay = () => frame.current?.replay();
   const advance = card.autoAdvance;
@@ -110,7 +117,8 @@ function StudyTurn({
       else if (advance?.answerAction === 1) rate(1);
       else if (advance?.answerAction === 2) rate(3);
       else if (advance?.answerAction === 3) rate(2);
-      else void perform(() => request("buryStudyCard", { id, turn: card.turn }), "bury");
+      else
+        void perform((signal) => request("buryStudyCard", { id, turn: card.turn }, signal), "bury");
     },
   });
   useStudyKeys((action) => {
@@ -129,9 +137,9 @@ function StudyTurn({
         toggleAutoAdvance={() => setAutoAdvance(!autoAdvance)}
         answer={answer}
         card={card}
-        busy={state.pending}
+        busy={busy}
         edit={edit}
-        end={() => void perform(() => request("endStudySession", { id }))}
+        end={() => void perform((signal) => request("endStudySession", { id }, signal))}
         info={info}
       />
       {state.reminder && (
@@ -146,32 +154,37 @@ function StudyTurn({
         style={{ "--study-height": state.height + "px" } as CSSProperties}
       >
         <div className="study-content">
-          {face && result && (
-            <AnkiCard
-              scheduling={scheduling.scheduling}
-              onSchedulingResult={(states) => void scheduling.accept(states)}
-              onSchedulingError={scheduling.fail}
-              ref={frame}
-              title="Study card"
-              frameUrl={result.frame}
-              face={face}
-              presentation="review"
-              onAutoAdvance={() => setAutoAdvance(!autoAdvance)}
-              onEdit={edit}
-              onShowInfo={info}
-              onFaceReady={(renderedFace) => update({ renderedFace })}
-              onStudyHeight={(height) => update({ height })}
-              onPlaybackState={(playing) => update({ playing })}
-              onPlaybackError={(message) => {
-                setAutoAdvance(false);
-                update({ error: message });
-              }}
-              onReveal={(typed) => {
-                if (ready && !answer) update({ typed, error: "", reminder: "" });
-              }}
-              onRate={rate}
-            />
-          )}
+          <Read source={source} fallback={<CardFaceLoading />} failure={() => null}>
+            {(result) => (
+              <AnkiCard
+                scheduling={scheduling.scheduling}
+                onSchedulingResult={(states) => void scheduling.accept(states)}
+                onSchedulingError={scheduling.fail}
+                ref={frame}
+                title="Study card"
+                frameUrl={result.frame}
+                face={result.card.face}
+                presentation="review"
+                onAutoAdvance={() => setAutoAdvance(!autoAdvance)}
+                onEdit={edit}
+                onShowInfo={info}
+                onFaceReady={(renderedFace) => {
+                  update({ renderedFace });
+                  window.dispatchEvent(new Event("orbit:content"));
+                }}
+                onStudyHeight={(height) => update({ height })}
+                onPlaybackState={(playing) => update({ playing })}
+                onPlaybackError={(message) => {
+                  setAutoAdvance(false);
+                  update({ error: message });
+                }}
+                onReveal={(typed) => {
+                  if (ready && !answer) update({ typed, error: "", reminder: "" });
+                }}
+                onRate={rate}
+              />
+            )}
+          </Read>
         </div>
         {(state.error || error || scheduling.error) && (
           <div className="px-3">
@@ -182,7 +195,7 @@ function StudyTurn({
         )}
         <StudyGrades
           answer={state.renderedFace?.side === "answer"}
-          selected={state.rating}
+          selected={selection}
           disabled={!ready}
           intervals={card.showIntervals && scheduling.ready ? scheduling.intervals : undefined}
           reveal={reveal}
@@ -200,9 +213,9 @@ function StudyTurn({
   );
 }
 
-export function StudyReview({ id }: { id: string }) {
+export function StudyReview({ id, initial }: { id: string; initial: InitialQueue }) {
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const { result, error, refresh } = useStudyQueue(id);
+  const { result, error, refresh } = useStudyQueue(id, initial);
   if (error)
     return (
       <main className="p-5">
@@ -216,10 +229,10 @@ export function StudyReview({ id }: { id: string }) {
         </Alert>
       </main>
     );
-  if (!result?.card)
+  if (!result.card)
     return (
       <main className="p-5" role="status">
-        {result ? "Review queue complete" : "Loading review…"}
+        Review queue complete
       </main>
     );
   return (
@@ -232,5 +245,18 @@ export function StudyReview({ id }: { id: string }) {
       revision={result.revision}
       refresh={refresh}
     />
+  );
+}
+
+function CardFaceLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading card"
+      className="flex h-full min-h-32 flex-col items-center justify-center gap-3 px-8"
+    >
+      <Skeleton className="h-5 w-2/3 max-w-96" />
+      <Skeleton className="h-5 w-1/3 max-w-48" />
+    </div>
   );
 }

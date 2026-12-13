@@ -1,3 +1,5 @@
+import { BooleanAction } from "../value-action"
+import type { ValueAction } from "@orbit/react-hooks"
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
@@ -24,7 +26,7 @@ const toggleVariants = cva(
   }
 )
 
-function Toggle({
+function ToggleControl({
   className,
   variant = "default",
   size = "default",
@@ -36,6 +38,32 @@ function Toggle({
       className={cn(toggleVariants({ variant, size, className }))}
       {...props}
     />
+  )
+}
+
+type ControlProps = Parameters<typeof ToggleControl>[0]
+type Props =
+  | (ControlProps & { changeAction?: never })
+  | (Omit<ControlProps, "onPressedChange" | "pressed" | "defaultPressed"> & {
+      pressed: boolean
+      changeAction: ValueAction<boolean>
+    })
+
+function Toggle(props: Props) {
+  if (!props.changeAction) return <ToggleControl {...props} />
+  const { changeAction, pressed, ...rest } = props
+  return (
+    <BooleanAction value={pressed} action={changeAction}>
+      {(displayed, change, pending) => (
+        <ToggleControl
+          {...rest}
+          pressed={displayed}
+          onPressedChange={change}
+          aria-busy={pending || rest["aria-busy"]}
+          data-pending={pending || undefined}
+        />
+      )}
+    </BooleanAction>
   )
 }
 

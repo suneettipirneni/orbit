@@ -28,7 +28,7 @@ export function rangeScroll(page: Page, rows: Locator) {
     });
     await settle();
     if (!atEnd) return true;
-    const loading = page.getByText("Loading more…", { exact: true });
+    const loading = page.getByRole("status", { name: "Loading more", exact: true });
     if (await loading.count()) {
       await page.waitForFunction(
         (count) =>

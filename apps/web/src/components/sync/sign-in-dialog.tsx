@@ -40,7 +40,7 @@ export function SignInDialog({
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!initial || login.busy) return;
+    if (!initial) return;
     const fields = event.currentTarget.elements;
     const account = fields.namedItem("username") as HTMLInputElement;
     const secret = fields.namedItem("password") as HTMLInputElement;
@@ -58,7 +58,7 @@ export function SignInDialog({
       missing.focus();
       return;
     }
-    void login.submit(profile, initial.settingsVersion, account.value.trim(), secret.value);
+    return login.submit(profile, initial.settingsVersion, account.value.trim(), secret.value);
   }
   return (
     <Dialog

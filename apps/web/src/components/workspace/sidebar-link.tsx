@@ -2,6 +2,11 @@ import { SidebarMenuButton, SidebarMenuItem } from "@orbit/ui/components/ui/side
 import { screenIcons } from "./screen-icons";
 import type { Screen } from "./navigation";
 
+const preload: Partial<Record<Screen, () => Promise<unknown>>> = {
+  Statistics: () => import("../statistics/statistics"),
+  "Note types": () => import("../type-library/type-library"),
+};
+
 export function SidebarLink({
   screen,
   active,
@@ -12,6 +17,9 @@ export function SidebarLink({
   navigate: (screen: Screen) => void;
 }) {
   const Icon = screenIcons[screen];
+  function prepare() {
+    void preload[screen]?.().catch(() => {});
+  }
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -21,6 +29,8 @@ export function SidebarLink({
         aria-label={screen}
         isActive={active}
         aria-current={active ? "page" : undefined}
+        onPointerEnter={prepare}
+        onFocus={prepare}
         onClick={() => navigate(screen)}
       >
         <Icon />

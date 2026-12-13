@@ -151,7 +151,7 @@ export function LayoutForm({
           removed={removed}
           added={added}
           back={() => patch({ confirming: false })}
-          save={() => void save(true)}
+          save={() => save(true)}
         />
       )}
       <div className="template-workspace">
@@ -250,7 +250,7 @@ export function LayoutForm({
               type="button"
               data-layout-save
               disabled={!dirty || s.busy || s.confirming || !!panel}
-              onClick={() => void save()}
+              action={() => save()}
             >
               {s.busy ? "Saving…" : "Save templates"}
             </Button>

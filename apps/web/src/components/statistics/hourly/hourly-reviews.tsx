@@ -1,3 +1,6 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+
+import { AsyncContent } from "../../../lib/async-content";
 import { Table2 } from "lucide-react";
 import { hourlyPeriods, type HourlyPeriod } from "@orbit/contracts";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
@@ -28,7 +31,7 @@ export function HourlyReviews({
   setTable: (value: boolean) => void;
   revision: number;
 }) {
-  const { data: hours, error } = useHourlyReviews(days, search, revision);
+  const { data: hours, source } = useHourlyReviews(days, search, revision);
   const total = hours?.reduce((s, h) => s + h.total, 0) ?? 0;
   const correct = hours?.reduce((s, h) => s + h.correct, 0) ?? 0;
   return (
@@ -46,7 +49,7 @@ export function HourlyReviews({
           aria-label="Hourly review period"
           value={days}
           items={ranges}
-          onValueChange={(value) => setDays(Number(value) as HourlyPeriod)}
+          changeAction={(value) => setDays(Number(value) as HourlyPeriod)}
         />
         <Toggle
           size="lg"
@@ -59,19 +62,34 @@ export function HourlyReviews({
           Table
         </Toggle>
       </header>
-      {error ? (
-        <FieldError>{error}</FieldError>
-      ) : !hours ? (
-        <p role="status">Loading hourly reviews…</p>
-      ) : !total ? (
-        <p role="status" className="text-muted-foreground">
-          No learning, review or relearning answers in this period.
-        </p>
-      ) : table ? (
-        <HourTable hours={hours} />
-      ) : (
-        <HourChart hours={hours} />
-      )}
+      <AsyncContent source={source} fallback={<HourlyLoading />}>
+        {({ data: hours, error }) =>
+          !hours ? (
+            <FieldError>{error}</FieldError>
+          ) : !hours.some((hour) => hour.total) ? (
+            <p role="status" className="text-muted-foreground">
+              No learning, review or relearning answers in this period.
+            </p>
+          ) : table ? (
+            <HourTable hours={hours} />
+          ) : (
+            <HourChart hours={hours} />
+          )
+        }
+      </AsyncContent>
     </section>
+  );
+}
+
+function HourlyLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading hourly reviews"
+      className="grid min-h-48 content-start gap-4 py-3"
+    >
+      <Skeleton className="h-5 w-36" />
+      <Skeleton className="h-40 w-full" />
+    </div>
   );
 }

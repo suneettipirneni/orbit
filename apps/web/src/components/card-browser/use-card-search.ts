@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useReducer, useRef } from "react";
+import { pendingRead } from "@orbit/react-hooks";
+import { startTransition, useMemo, useEffect, useEffectEvent, useReducer, useRef } from "react";
 import type { CardGridResults, NoteGridResults, Commands } from "@orbit/contracts";
 import { readSort } from "./grid/sort-preferences";
 import { request } from "../../lib/api";
@@ -6,6 +7,9 @@ import { request } from "../../lib/api";
 export type BrowserMode = "cards" | "notes";
 export type CardSearch = Commands["browseCards"]["input"] & { mode: BrowserMode };
 export type BrowserResults = CardGridResults | NoteGridResults;
+function pageRead(search: CardSearch) {
+  return { search, ...pendingRead<BrowserResults>() };
+}
 interface State {
   search: CardSearch;
   draft: string;
@@ -14,7 +18,7 @@ interface State {
   selected?: number;
   edge?: "first" | "last";
   locate?: { id: number; pageSize: number };
-  extending?: boolean;
+  extension?: Promise<void>;
   extensionError?: string;
 }
 type Action =
@@ -31,7 +35,7 @@ type Action =
   | { type: "select"; id: number }
   | { type: "preview"; id: number; page: number }
   | { type: "loaded"; search: CardSearch; result: BrowserResults }
-  | { type: "extending"; base: BrowserResults }
+  | { type: "extending"; base: BrowserResults; source: Promise<void> }
   | { type: "extended"; base: BrowserResults; result: BrowserResults }
   | { type: "extensionFailed"; base: BrowserResults; error: string }
   | { type: "failed"; search: CardSearch; error: string };
@@ -40,11 +44,11 @@ function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "extending":
       return state.result === action.base
-        ? { ...state, extending: true, extensionError: undefined }
+        ? { ...state, extension: action.source, extensionError: undefined }
         : state;
     case "extensionFailed":
       return state.result === action.base
-        ? { ...state, extending: false, extensionError: action.error }
+        ? { ...state, extension: undefined, extensionError: action.error }
         : state;
     case "extended": {
       if (state.result !== action.base) return state;
@@ -53,7 +57,7 @@ function reduce(state: State, action: Action): State {
       const second = previous ? action.base : action.result;
       return {
         ...state,
-        extending: false,
+        extension: undefined,
         result: {
           ...first,
           total: action.result.total,
@@ -109,7 +113,7 @@ function reduce(state: State, action: Action): State {
       return {
         ...state,
         result: action.result,
-        extending: false,
+        extension: undefined,
         extensionError: undefined,
         selected:
           (state.edge ? action.result.rows.at(state.edge === "first" ? 0 : -1)?.id : undefined) ??
@@ -141,6 +145,7 @@ export function useCardSearch(
     search: { query: initialQuery, scope: "all", page: 0, mode, sort: readSort(mode) },
   }));
   const search = state.search;
+  const firstPage = useMemo(() => pageRead(search), [search]);
   const refreshPage = useEffectEvent(() => {
     const current = state.result;
     const index = current?.rows.findIndex((row) => row.id === state.selected) ?? -1;
@@ -148,7 +153,8 @@ export function useCardSearch(
       ? current.page + Math.floor(index / current.pageSize)
       : search.page;
   });
-  const pendingExtension = useRef<BrowserResults | null>(null);
+
+  const extensionRequest = useRef<AbortController | null>(null);
   const extensionDirection = useRef<"before" | "after">("after");
   const locate = state.locate;
   const includeAnswer = search.mode === "cards" && visible.cardAnswer;
@@ -156,16 +162,25 @@ export function useCardSearch(
   const includeRetrievability =
     search.mode === "cards" ? visible.cardRetrievability : visible.noteRetrievability;
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    function cancel() {
+      controller.abort();
+      extensionRequest.current?.abort();
+    }
     if (locate) {
-      request("browserMatchIds", {
-        mode: search.mode,
-        query: search.query,
-        scope: search.scope,
-        order: { sort: search.sort },
-      }).then(
+      request(
+        "browserMatchIds",
+        {
+          mode: search.mode,
+          query: search.query,
+          scope: search.scope,
+          order: { sort: search.sort },
+        },
+        signal,
+      ).then(
         (ids) => {
-          if (current)
+          if (!signal.aborted)
             dispatch({
               type: "located",
               search,
@@ -173,64 +188,79 @@ export function useCardSearch(
             });
         },
         (error: Error) => {
-          if (current) dispatch({ type: "failed", search, error: error.message });
+          if (!signal.aborted) dispatch({ type: "failed", search, error: error.message });
         },
       );
-      return () => {
-        current = false;
-      };
+      return cancel;
     }
-    request(search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid", {
-      query: search.query,
-      scope: search.scope,
-      page: refreshPage(),
-      includeRetrievability,
-      ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
-      ...(search.sort ? { sort: search.sort } : {}),
-    }).then(
+    request(
+      search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
+      {
+        query: search.query,
+        scope: search.scope,
+        page: refreshPage(),
+        includeRetrievability,
+        ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
+        ...(search.sort ? { sort: search.sort } : {}),
+      },
+      signal,
+    ).then(
       (result) => {
-        if (current) dispatch({ type: "loaded", search, result });
+        if (!signal.aborted) {
+          firstPage.resolve(result);
+          startTransition(() => dispatch({ type: "loaded", search, result }));
+        }
       },
       (error: Error) => {
-        if (current) dispatch({ type: "failed", search, error: error.message });
+        if (!signal.aborted) dispatch({ type: "failed", search, error: error.message });
       },
     );
-    return () => {
-      current = false;
-    };
-  }, [search, locate, revision, includeAnswer, includeFaces, includeRetrievability]);
+    return cancel;
+  }, [firstPage, search, locate, revision, includeAnswer, includeFaces, includeRetrievability]);
   async function extend(direction: "before" | "after", retry = false) {
     const base = state.result;
-    if (
-      !base ||
-      state.extending ||
-      pendingExtension.current === base ||
-      (state.extensionError && !retry)
-    )
+    if (!base || state.extension || extensionRequest.current || (state.extensionError && !retry))
       return;
     const page =
       direction === "before"
         ? base.page - 1
         : base.page + Math.ceil(base.rows.length / base.pageSize);
     if (page < 0 || page * base.pageSize >= base.total) return;
-    pendingExtension.current = base;
+    const controller = new AbortController();
+    extensionRequest.current = controller;
+
     extensionDirection.current = direction;
-    dispatch({ type: "extending", base });
+    const extension = pendingRead<void>();
+    dispatch({ type: "extending", base, source: extension.promise });
     try {
-      const result = await request(search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid", {
-        query: search.query,
-        scope: search.scope,
-        page,
-        includeRetrievability,
-        ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
-        ...(search.sort ? { sort: search.sort } : {}),
-      });
-      dispatch({ type: "extended", base, result });
+      const result = await request(
+        search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
+        {
+          query: search.query,
+          scope: search.scope,
+          page,
+          includeRetrievability,
+          ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
+          ...(search.sort ? { sort: search.sort } : {}),
+        },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) dispatch({ type: "extended", base, result });
     } catch (error) {
-      dispatch({ type: "extensionFailed", base, error: (error as Error).message });
+      if (!controller.signal.aborted)
+        dispatch({ type: "extensionFailed", base, error: (error as Error).message });
     } finally {
-      if (pendingExtension.current === base) pendingExtension.current = null;
+      extension.resolve();
+      if (extensionRequest.current === controller) {
+        extensionRequest.current = null;
+      }
     }
   }
-  return [state, dispatch, extend, () => extend(extensionDirection.current, true)] as const;
+  return [
+    state,
+    dispatch,
+    extend,
+    () => extend(extensionDirection.current, true),
+    firstPage.promise,
+  ] as const;
 }

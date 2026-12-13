@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import type { StudyPreferences } from "@orbit/contracts";
@@ -16,7 +19,7 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 
-const load = () => request("studyPreferences", {});
+const load = (_: unknown, signal?: AbortSignal) => request("studyPreferences", {}, signal);
 
 export function StudyPreferenceControl({
   profile,
@@ -26,7 +29,7 @@ export function StudyPreferenceControl({
   refresh: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const { pending: saving, run: runAction } = useButtonAction();
   return (
     <Dialog
       open={open}
@@ -44,7 +47,7 @@ export function StudyPreferenceControl({
           <StudyPreferenceFields
             profile={profile}
             busy={saving}
-            setBusy={setSaving}
+            runAction={runAction}
             close={() => setOpen(false)}
             saved={() => {
               setOpen(false);
@@ -59,21 +62,28 @@ export function StudyPreferenceControl({
 type FormProps = {
   profile: string;
   busy: boolean;
-  setBusy: (busy: boolean) => void;
+  runAction: RunAction;
   close: () => void;
   saved: () => void;
 };
 function StudyPreferenceFields(props: FormProps) {
   const result = useBrowserDetails(load, props.profile, 0);
-  if (!result.fields)
-    return <p role={result.error ? "alert" : "status"}>{result.error ?? "Loading preferences…"}</p>;
-  return <PreferenceForm {...props} previous={result.fields} />;
+  return (
+    <Read
+      source={result.source}
+      fallback={<SkeletonRows aria-label="Loading preferences" rows={3} />}
+    >
+      {(fields) => {
+        return <PreferenceForm {...props} previous={fields} />;
+      }}
+    </Read>
+  );
 }
 function PreferenceForm({
   previous,
   profile,
   busy,
-  setBusy,
+  runAction,
   close,
   saved,
 }: FormProps & { previous: StudyPreferences }) {
@@ -90,27 +100,30 @@ function PreferenceForm({
           ),
         );
       }}
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        if (busy) return;
+
         const data = new FormData(e.currentTarget);
-        setBusy(true);
-        setError("");
-        try {
-          await request("saveStudyPreferences", {
-            profile,
-            previous,
-            settings: {
-              rollover: Number(data.get("rollover")),
-              learnAheadSecs: Number(data.get("learnAheadSecs")),
-            },
-          });
-          saved();
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : "Could not save study preferences.");
-        } finally {
-          setBusy(false);
-        }
+        return runAction(async (signal) => {
+          setError("");
+          try {
+            await request(
+              "saveStudyPreferences",
+              {
+                profile,
+                previous,
+                settings: {
+                  rollover: Number(data.get("rollover")),
+                  learnAheadSecs: Number(data.get("learnAheadSecs")),
+                },
+              },
+              signal,
+            );
+            saved();
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Could not save study preferences.");
+          }
+        });
       }}
     >
       <FieldGroup className="mb-5">

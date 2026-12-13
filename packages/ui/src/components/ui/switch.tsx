@@ -1,9 +1,11 @@
 "use client"
 
+import { BooleanAction } from "../value-action"
+import type { ValueAction } from "@orbit/react-hooks"
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch"
 import { cn } from "cn"
 
-function Switch({
+function SwitchControl({
   className,
   size = "default",
   ...props
@@ -25,6 +27,32 @@ function Switch({
         className="pointer-events-none block rounded-full bg-action-foreground ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0"
       />
     </SwitchPrimitive.Root>
+  )
+}
+
+type ControlProps = Parameters<typeof SwitchControl>[0]
+type Props =
+  | (ControlProps & { changeAction?: never })
+  | (Omit<ControlProps, "onCheckedChange" | "checked" | "defaultChecked"> & {
+      checked: boolean
+      changeAction: ValueAction<boolean>
+    })
+
+function Switch(props: Props) {
+  if (!props.changeAction) return <SwitchControl {...props} />
+  const { changeAction, checked, ...rest } = props
+  return (
+    <BooleanAction value={checked} action={changeAction}>
+      {(displayed, change, pending) => (
+        <SwitchControl
+          {...rest}
+          checked={displayed}
+          onCheckedChange={change}
+          aria-busy={pending || rest["aria-busy"]}
+          data-pending={pending || undefined}
+        />
+      )}
+    </BooleanAction>
   )
 }
 

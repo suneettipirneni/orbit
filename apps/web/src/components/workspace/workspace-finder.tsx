@@ -41,6 +41,7 @@ export function WorkspaceFinder({
 }) {
   const [query, setQuery] = useState("");
 
+  if (!open) return null;
   const term = query.trim().toLowerCase();
   const screens: Screen[] = [
     "Deck library",

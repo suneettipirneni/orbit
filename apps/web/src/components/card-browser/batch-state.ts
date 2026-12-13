@@ -19,14 +19,12 @@ type State = {
   scheduleAction?: ScheduleChange["action"];
   tagMode?: TagMode;
   undo?: Undo;
-  saving: boolean;
   error: string;
   notice: string;
 };
 export const empty: State = {
   ids: new Set(),
   panel: undefined,
-  saving: false,
   error: "",
   notice: "",
 };
@@ -42,18 +40,12 @@ type Action =
 export function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "contextRow":
-      if (state.saving) return state;
       return state.ids.has(action.id)
         ? { ...state, panel: undefined }
         : { ...empty, ids: new Set([action.id]), anchor: action.id };
     case "rangeReady":
     case "check": {
-      if (
-        action.type === "rangeReady"
-          ? !state.saving || state.anchor !== action.anchor
-          : state.saving
-      )
-        return state;
+      if (action.type === "rangeReady" && state.anchor !== action.anchor) return state;
       const ids = new Set(state.ids);
       for (const id of action.ids) {
         if (action.checked) ids.add(id);
@@ -69,7 +61,7 @@ export function reduce(state: State, action: Action): State {
         notice: action.ids.length ? "" : (action.emptyMessage ?? "No matches remain."),
       };
     case "clear":
-      return state.saving ? state : empty;
+      return empty;
     case "open":
       return {
         ...state,
@@ -79,9 +71,9 @@ export function reduce(state: State, action: Action): State {
         error: "",
       };
     case "close":
-      return state.saving ? state : { ...state, panel: undefined, error: "" };
+      return { ...state, panel: undefined, error: "" };
     case "submit":
-      return { ...state, saving: true, error: "" };
+      return { ...state, error: "" };
     case "saved":
       return {
         ...empty,
@@ -91,6 +83,6 @@ export function reduce(state: State, action: Action): State {
         undo: action.undo,
       };
     case "failed":
-      return { ...state, saving: false, error: action.message };
+      return { ...state, error: action.message };
   }
 }

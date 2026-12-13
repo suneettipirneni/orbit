@@ -7,13 +7,17 @@ export async function verifyBrowserSearchHistory(page: Page, cardId: number, not
   const menu = page.getByRole("menu", { name: "Recent searches" });
   const card = "cid:" + cardId,
     note = "nid:" + noteId;
-  await search.press("ArrowDown");
+  // Focus through a real pointer event. Programmatic focus can land between
+  // React's capture and restoration of the previous selection.
+  await search.click();
+  await page.keyboard.press("ArrowDown");
   await menu.getByText("No recent searches").waitFor();
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
   for (const query of [card, note]) {
+    await search.click();
     await search.fill(query);
-    await search.press("Enter");
+    await page.keyboard.press("Enter");
   }
   await button("Notes").click();
   await search.fill("unsubmitted");
@@ -26,7 +30,8 @@ export async function verifyBrowserSearchHistory(page: Page, cardId: number, not
   assert.equal(await search.inputValue(), card);
   await page.reload();
   await button("Card browser").click();
-  await search.press("ArrowDown");
+  await search.click();
+  await page.keyboard.press("ArrowDown");
   const newest = menu.getByRole("menuitem", { name: card, exact: true });
   await newest.waitFor();
   assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [card, note]);

@@ -1,3 +1,4 @@
+import type { RunAction } from "@orbit/react-hooks";
 import { useReducer, useState } from "react";
 import { ChartNoAxesCombined } from "lucide-react";
 import type { DeckPresets } from "@orbit/contracts";
@@ -32,14 +33,14 @@ import { RetentionEstimate } from "./retention-estimate";
 export function SimulationDialog({
   source,
   disabled,
-  setBusy,
+  runAction,
 }: {
   source: DeckPresets;
   disabled: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
 }) {
   const [open, setOpen] = useState(false);
-  const [running, setRunning] = useState(false);
+
   return (
     <>
       <Field orientation="horizontal">
@@ -58,26 +59,19 @@ export function SimulationDialog({
       <Dialog
         open={open}
         onOpenChange={(value) => {
-          if (!running) setOpen(value);
+          if (!disabled) setOpen(value);
         }}
       >
         <DialogContent
           className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl"
-          showCloseButton={!running}
+          showCloseButton={!disabled}
         >
           <DialogHeader>
             <DialogTitle>Study simulator</DialogTitle>
             <DialogDescription>{source.deckName} · Saved preset · Forecast only</DialogDescription>
           </DialogHeader>
           {open && (
-            <SimulationForm
-              source={source}
-              close={() => setOpen(false)}
-              setBusy={(value) => {
-                setRunning(value);
-                setBusy(value);
-              }}
-            />
+            <SimulationForm source={source} close={() => setOpen(false)} runAction={runAction} />
           )}
         </DialogContent>
       </Dialog>
@@ -87,11 +81,11 @@ export function SimulationDialog({
 function SimulationForm({
   source,
   close,
-  setBusy,
+  runAction,
 }: {
   source: DeckPresets;
   close: () => void;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
 }) {
   const preset = source.presets.find((p) => p.id === source.assigned)!;
   const [draft, patch] = useReducer(
@@ -105,7 +99,7 @@ function SimulationForm({
       includeExisting: true,
     },
   );
-  const simulation = useSimulation(setBusy);
+  const simulation = useSimulation(runAction);
   const busy = !!simulation.job;
   const assumptions = readAssumptions(draft);
   const stale =
@@ -178,7 +172,7 @@ function SimulationForm({
             variant="secondary"
             type="button"
             disabled={simulation.stopping}
-            onClick={() => void simulation.stop()}
+            action={() => simulation.stop()}
           >
             {simulation.stopping
               ? "Stopping…"

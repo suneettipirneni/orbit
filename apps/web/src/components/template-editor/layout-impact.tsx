@@ -36,7 +36,7 @@ export function LayoutImpact({
         <Button variant="outline" onClick={back} autoFocus>
           Keep editing
         </Button>
-        <Button onClick={save}>Apply and save</Button>
+        <Button action={save}>Apply and save</Button>
       </div>
     </Alert>
   );

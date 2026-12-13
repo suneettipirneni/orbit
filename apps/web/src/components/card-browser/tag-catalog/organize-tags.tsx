@@ -117,7 +117,7 @@ export function OrganizeTags({
               size="sm"
               variant="ghost"
               disabled={busy || !movableTagBranches(checked, "").length}
-              onClick={() => void commit("")}
+              action={() => commit("")}
             >
               <FolderTree />
               Top level
@@ -154,7 +154,7 @@ export function OrganizeTags({
                     variant="ghost"
                     className="w-full justify-start"
                     disabled={busy || !movableTagBranches(checked, name).length}
-                    onClick={() => void commit(name)}
+                    action={() => commit(name)}
                   >
                     <Tags />
                     <span className="truncate">{name}</span>

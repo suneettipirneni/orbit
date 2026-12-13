@@ -1,31 +1,17 @@
-import { useEffect, useState } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
 
 import { request } from "../../lib/api";
 
-export const loadCardInfo = (cardId: number) => request("cardInfo", { cardId });
-export const loadNoteDetails = (noteId: number) => request("noteDetails", { noteId });
+export const loadCardInfo = (cardId: number, signal?: AbortSignal) =>
+  request("cardInfo", { cardId }, signal);
+export const loadNoteDetails = (noteId: number, signal?: AbortSignal) =>
+  request("noteDetails", { noteId }, signal);
 
 export function useBrowserDetails<T, Key>(
-  load: (id: Key) => Promise<T>,
+  load: (id: Key, signal: AbortSignal) => Promise<T>,
   id: Key,
   revision: unknown,
-): { fields?: T; error?: string } {
-  const [result, setResult] = useState<{ id: Key; fields?: T; error?: string }>();
-  useEffect(() => {
-    let current = true;
-    load(id).then(
-      (value) => {
-        if (current) {
-          setResult({ id, fields: value });
-        }
-      },
-      (e: Error) => {
-        if (current) setResult({ id, error: e.message });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [load, id, revision]);
-  return result && result.id === id ? result : {};
+) {
+  const { data: fields, error, source } = useAsyncRead(load, id, revision);
+  return { fields, error, source };
 }

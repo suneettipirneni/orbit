@@ -1,3 +1,5 @@
+import { useCollectionWindow } from "../../lib/use-collection-window";
+import { Fragment, useCallback } from "react";
 import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { KeyHint } from "@orbit/ui/components/key-hint";
@@ -72,6 +74,25 @@ export function DeckTable({
   }, []);
   const flat = Boolean(query.trim()) || availableOnly;
   const sorted = orderQueue(rows, order, flat);
+  const [focused, setFocused] = useState<number>();
+  const rowKey = useCallback((index: number) => sorted[index].id, [sorted]);
+  const windowed = useCollectionWindow(
+    motion.body,
+    ".library-column > .content",
+    sorted.length,
+    52,
+    rowKey,
+    focused === undefined ? -1 : sorted.findIndex((row) => row.id === focused),
+  );
+  function spacer(height: number) {
+    return (
+      height > 0 && (
+        <TableRow aria-hidden="true" className="border-0 hover:bg-transparent" style={{ height }}>
+          <TableCell className="p-0" colSpan={study ? 7 : 6} />
+        </TableRow>
+      )
+    );
+  }
   function navigate(event: ReactKeyEvent<HTMLElement>) {
     if (
       event.ctrlKey ||
@@ -83,15 +104,16 @@ export function DeckTable({
       return;
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
-    const index = sorted.findIndex((deck) => target.id === "deck-" + deck.id);
     const searching = target === searchInput.current;
-    if (index < 0 && !searching) return;
+
     if (searching && event.key === "Escape") {
       setQuery("");
       return;
     }
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!step || !sorted.length) return;
+    const index = searching ? -1 : Number(target.closest("tr")?.dataset.index);
+    if (!searching && target.id !== "deck-" + sorted[index]?.id) return;
     event.preventDefault();
     if (index === 0 && step < 0) {
       searchInput.current?.focus();
@@ -102,7 +124,7 @@ export function DeckTable({
         ? 0
         : sorted.length - 1
       : Math.min(index + step, sorted.length - 1);
-    document.getElementById("deck-" + sorted[next].id)?.focus();
+    windowed.focus(next);
   }
   function sort(column: QueueColumn) {
     motion.beforeReorder();
@@ -162,129 +184,144 @@ export function DeckTable({
         </div>
       </PaneHeader>
       <div className="table-scroll">
-        <Table>
+        <Table aria-rowcount={sorted.length + 1}>
           <QueueHead order={order} sort={sort} actions={!!study} />
           <TableBody ref={motion.body}>
-            {sorted.map((deck) => (
-              <TableRow
-                key={deck.id}
-                className={
-                  selected === deck.id
-                    ? "selected"
-                    : "has-aria-expanded:bg-transparent has-aria-expanded:hover:bg-muted/50"
-                }
-                data-state={selected === deck.id ? "selected" : undefined}
-                onClick={() => select(deck.id)}
-              >
-                <TableHead scope="row" className="h-13 pr-1 pl-3 @max-[601px]:pl-1">
-                  <div
-                    className="deck-tree-cell"
-                    style={{ paddingInlineStart: flat ? 0 : "min(" + deck.depth * 16 + "px, 30%)" }}
+            {windowed.visible.map(({ index, gap }) => {
+              const deck = sorted[index];
+              return (
+                <Fragment key={deck.id}>
+                  {spacer(gap)}
+                  <TableRow
+                    data-index={index}
+                    aria-rowindex={index + 2}
+                    ref={windowed.measure}
+                    onFocus={() => setFocused(deck.id)}
+                    className={
+                      selected === deck.id
+                        ? "selected"
+                        : "has-aria-expanded:bg-transparent has-aria-expanded:hover:bg-muted/50"
+                    }
+                    data-state={selected === deck.id ? "selected" : undefined}
+                    onClick={() => select(deck.id)}
                   >
-                    {parents.has(deck.id) && !flat ? (
-                      <Button
-                        variant="ghost"
-                        type="button"
-                        className="deck-expander aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
-                        size="icon-xs"
-                        aria-expanded={!collapsed.has(deck.id)}
-                        aria-label={(collapsed.has(deck.id) ? "Expand " : "Collapse ") + deck.name}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          motion.beforeReorder();
-                          toggle(deck.id);
+                    <TableHead scope="row" className="h-13 pr-1 pl-3 @max-[601px]:pl-1">
+                      <div
+                        className="deck-tree-cell"
+                        style={{
+                          paddingInlineStart: flat ? 0 : "min(" + deck.depth * 16 + "px, 30%)",
                         }}
                       >
-                        <ChevronRight
-                          className={collapsed.has(deck.id) ? undefined : "rotate-90"}
-                        />
-                      </Button>
-                    ) : (
-                      <span className="tree-spacer" aria-hidden="true" />
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto min-h-8 min-w-0 max-w-full justify-start gap-3.5 px-1 text-ink hover:bg-transparent"
-                      title={path(deck.id)}
-                      aria-label={deck.name}
-                      aria-description={deck.parentId ? path(deck.parentId) : undefined}
-                      id={"deck-" + deck.id}
-                      aria-haspopup={inline ? undefined : "dialog"}
-                      type="button"
-                      aria-pressed={selected === deck.id}
-                    >
-                      <DeckCover tone={itemColor(tree.paths.get(deck.id) ?? deck.name)} />
-                      <span className="flex min-w-0 flex-col items-start">
-                        <span className="max-w-full truncate font-semibold">
-                          {flat && deck.parentId ? path(deck.id) : deck.name}
-                        </span>
-                        {(deck.filtered || (!flat && deck.parentId)) && (
-                          <span
-                            className={
-                              deck.filtered
-                                ? "text-caption font-normal text-muted-foreground"
-                                : "max-w-full truncate text-caption font-normal text-muted-foreground"
+                        {parents.has(deck.id) && !flat ? (
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            className="deck-expander aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
+                            size="icon-xs"
+                            aria-expanded={!collapsed.has(deck.id)}
+                            aria-label={
+                              (collapsed.has(deck.id) ? "Expand " : "Collapse ") + deck.name
                             }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              motion.beforeReorder();
+                              toggle(deck.id);
+                            }}
                           >
-                            {deck.filtered
-                              ? "Filtered deck"
-                              : deck.parentId
-                                ? path(deck.parentId)
-                                : ""}
-                          </span>
+                            <ChevronRight
+                              className={collapsed.has(deck.id) ? undefined : "rotate-90"}
+                            />
+                          </Button>
+                        ) : (
+                          <span className="tree-spacer" aria-hidden="true" />
                         )}
-                      </span>
-                    </Button>
-                  </div>
-                </TableHead>
-                {(["new", "learning", "review"] as const).map((key) => (
-                  <TableCell key={key} className="px-1 py-0">
-                    <span className={"count " + (deck[key] ? key : "queue-zero")}>{deck[key]}</span>
-                  </TableCell>
-                ))}
-                <TableCell className="deck-available px-1 py-0">
-                  <div
-                    className="available-measure"
-                    title={`${deck.new + deck.learning + deck.review} of ${deck.total} cards available`}
-                  >
-                    <PhaseBar counts={deck} total={deck.total} />
-                    <span
-                      className={
-                        "count " +
-                        (deck.new + deck.learning + deck.review ? "queue-ready" : "queue-zero")
-                      }
-                    >
-                      {deck.new + deck.learning + deck.review}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell className="px-1 py-0">
-                  <span className="count deck-total">{deck.total}</span>
-                </TableCell>
-                {study && (
-                  <TableCell className="py-0 pr-4 pl-0 text-right @max-[601px]:pr-2">
-                    <Button
-                      variant="ghost"
-                      className="rounded-full px-2.5 font-medium text-subtle enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
-                      size="sm"
-                      aria-label={"Study " + deck.name}
-                      disabled={deck.new + deck.learning + deck.review === 0}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        study(deck.id);
-                      }}
-                    >
-                      <Play
-                        className="size-3 fill-current group-enabled/button:text-primary"
-                        data-icon="inline-start"
-                      />
-                      <span className="@max-[360px]:sr-only">Study</span>
-                    </Button>
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-auto min-h-8 min-w-0 max-w-full justify-start gap-3.5 px-1 text-ink hover:bg-transparent"
+                          title={path(deck.id)}
+                          aria-label={deck.name}
+                          aria-description={deck.parentId ? path(deck.parentId) : undefined}
+                          data-row-focus=""
+                          id={"deck-" + deck.id}
+                          aria-haspopup={inline ? undefined : "dialog"}
+                          type="button"
+                          aria-pressed={selected === deck.id}
+                        >
+                          <DeckCover tone={itemColor(tree.paths.get(deck.id) ?? deck.name)} />
+                          <span className="flex min-w-0 flex-col items-start">
+                            <span className="max-w-full truncate font-semibold">
+                              {flat && deck.parentId ? path(deck.id) : deck.name}
+                            </span>
+                            {(deck.filtered || (!flat && deck.parentId)) && (
+                              <span
+                                className={
+                                  deck.filtered
+                                    ? "text-caption font-normal text-muted-foreground"
+                                    : "max-w-full truncate text-caption font-normal text-muted-foreground"
+                                }
+                              >
+                                {deck.filtered
+                                  ? "Filtered deck"
+                                  : deck.parentId
+                                    ? path(deck.parentId)
+                                    : ""}
+                              </span>
+                            )}
+                          </span>
+                        </Button>
+                      </div>
+                    </TableHead>
+                    {(["new", "learning", "review"] as const).map((key) => (
+                      <TableCell key={key} className="px-1 py-0">
+                        <span className={"count " + (deck[key] ? key : "queue-zero")}>
+                          {deck[key]}
+                        </span>
+                      </TableCell>
+                    ))}
+                    <TableCell className="deck-available px-1 py-0">
+                      <div
+                        className="available-measure"
+                        title={`${deck.new + deck.learning + deck.review} of ${deck.total} cards available`}
+                      >
+                        <PhaseBar counts={deck} total={deck.total} />
+                        <span
+                          className={
+                            "count " +
+                            (deck.new + deck.learning + deck.review ? "queue-ready" : "queue-zero")
+                          }
+                        >
+                          {deck.new + deck.learning + deck.review}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-1 py-0">
+                      <span className="count deck-total">{deck.total}</span>
+                    </TableCell>
+                    {study && (
+                      <TableCell className="py-0 pr-4 pl-0 text-right @max-[601px]:pr-2">
+                        <Button
+                          variant="ghost"
+                          className="rounded-full px-2.5 font-medium text-subtle enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
+                          size="sm"
+                          aria-label={"Study " + deck.name}
+                          disabled={deck.new + deck.learning + deck.review === 0}
+                          onClick={(event) => event.stopPropagation()}
+                          action={() => study(deck.id)}
+                        >
+                          <Play
+                            className="size-3 fill-current group-enabled/button:text-primary"
+                            data-icon="inline-start"
+                          />
+                          <span className="@max-[360px]:sr-only">Study</span>
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                </Fragment>
+              );
+            })}
+            {spacer(windowed.bottom)}
           </TableBody>
         </Table>
       </div>

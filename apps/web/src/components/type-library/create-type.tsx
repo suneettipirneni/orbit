@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { FieldError } from "@orbit/ui/components/ui/field";
 import { LabeledField } from "@orbit/ui/components/labeled-field";
 import {
@@ -24,12 +25,13 @@ export function CreateType({
   close: () => void;
   saved: (id: number) => void;
 }) {
+  const { pending: busy, run: execute } = useButtonAction();
   const [s, patch] = useReducer(
-    (s: { source: string; name?: string; busy: boolean; error: string }, p: Partial<typeof s>) => ({
+    (s: { source: string; name?: string; error: string }, p: Partial<typeof s>) => ({
       ...s,
       ...p,
     }),
-    { source: initial ? String(initial) : "KIND_BASIC", busy: false, error: "" },
+    { source: initial ? String(initial) : "KIND_BASIC", error: "" },
   );
   const builtIn = isStockNoteType(s.source) ? s.source : undefined;
   const baseName = builtIn ? stockNoteTypes[builtIn] : "";
@@ -40,23 +42,25 @@ export function CreateType({
   }
   const name = s.name ?? suggestion;
   async function submit() {
-    if (s.busy || !name.trim()) return;
-    patch({ busy: true, error: "" });
-    try {
-      const { id } = builtIn
-        ? await request("createStockType", { kind: builtIn, name })
-        : await request("cloneType", { modelId: Number(s.source), name });
-      saved(id);
-    } catch (e) {
-      patch({ busy: false, error: (e as Error).message });
-    }
+    if (!name.trim()) return;
+    return execute(async (signal) => {
+      patch({ error: "" });
+      try {
+        const { id } = builtIn
+          ? await request("createStockType", { kind: builtIn, name }, signal)
+          : await request("cloneType", { modelId: Number(s.source), name }, signal);
+        saved(id);
+      } catch (e) {
+        patch({ error: (e as Error).message });
+      }
+    });
   }
   return (
     <Dialog
       open
       disablePointerDismissal
       onOpenChange={(open) => {
-        if (!open && !s.busy) close();
+        if (!open && !busy) close();
       }}
     >
       <DialogContent aria-labelledby="new-type-title">
@@ -73,7 +77,7 @@ export function CreateType({
           <TypeSourceField
             types={types}
             value={s.source}
-            disabled={s.busy}
+            disabled={busy}
             change={(source) => patch({ source, error: "" })}
           />
           <LabeledField label="Name">
@@ -82,7 +86,7 @@ export function CreateType({
                 id={id}
                 autoFocus
                 required
-                disabled={s.busy}
+                disabled={busy}
                 value={name}
                 onChange={(e) => patch({ name: e.target.value })}
               />
@@ -91,10 +95,10 @@ export function CreateType({
 
           {s.error && <FieldError>{s.error}</FieldError>}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={s.busy} onClick={close}>
+            <Button type="button" variant="outline" disabled={busy} onClick={close}>
               Cancel
             </Button>
-            <Button type="submit" disabled={s.busy || !name.trim()}>
+            <Button type="submit" disabled={!name.trim()}>
               Create note type
             </Button>
           </DialogFooter>

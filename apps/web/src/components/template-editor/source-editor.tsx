@@ -1,3 +1,4 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Code2 } from "lucide-react";
 import { lazy, Suspense, useRef } from "react";
 import type { Editor } from "@tiptap/core";
@@ -53,7 +54,9 @@ export function SourceEditor({
           />
         )}
       </header>
-      <Suspense fallback={<p role="status">Opening source…</p>}>
+      <Suspense
+        fallback={<Skeleton role="status" aria-label="Opening source" className="h-36 w-full" />}
+      >
         <SourceCode
           embedded
           kind={tab === "css" ? "css" : "template"}

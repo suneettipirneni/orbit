@@ -1,3 +1,4 @@
+import { type RunAction } from "@orbit/react-hooks";
 import { useState, type FormEvent } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { Button } from "@orbit/ui/button";
@@ -37,13 +38,13 @@ export function BackupSettingsForm({
   profile,
   initial,
   busy,
-  setBusy,
+  runAction,
   close,
 }: {
   profile: string;
   initial: BackupSettings;
   busy: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   close: () => void;
 }) {
   const [previous] = useState(initial);
@@ -66,7 +67,7 @@ export function BackupSettingsForm({
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+
     const settings = { ...previous };
     for (const key of Object.keys(labels) as (keyof BackupSettings)[]) {
       const input = event.currentTarget.elements.namedItem(key) as HTMLInputElement;
@@ -80,17 +81,16 @@ export function BackupSettingsForm({
       }
       settings[key] = input.valueAsNumber;
     }
-    setBusy(true);
-    try {
-      await request("saveBackupSettings", { profile, previous, settings });
-      close();
-    } catch (reason) {
-      setError({
-        message: reason instanceof Error ? reason.message : "Could not save backup settings.",
-      });
-    } finally {
-      setBusy(false);
-    }
+    return runAction(async (signal) => {
+      try {
+        await request("saveBackupSettings", { profile, previous, settings }, signal);
+        close();
+      } catch (reason) {
+        setError({
+          message: reason instanceof Error ? reason.message : "Could not save backup settings.",
+        });
+      }
+    });
   }
   return (
     <form

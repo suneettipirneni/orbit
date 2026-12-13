@@ -1,3 +1,4 @@
+import { useValueAction, type ChangeProps } from "@orbit/react-hooks";
 import type { ComponentProps, ReactNode } from "react";
 import { useSelectionTrack } from "../hooks/use-selection-track";
 import { cn } from "cn";
@@ -10,17 +11,18 @@ export function ViewSwitch<T extends Choice>({
   value,
   options,
   onChange,
+  changeAction,
   className,
   size = "sm",
 }: {
   label: string;
   value: T;
   options: readonly { value: T; label: ReactNode; name?: string }[];
-  onChange: (value: T) => void;
   className?: string;
   size?: ComponentProps<typeof ToggleGroup>["size"];
-}) {
-  const track = useSelectionTrack<HTMLDivElement>(value);
+} & ChangeProps<T>) {
+  const { displayed, change, pending } = useValueAction(value, changeAction);
+  const track = useSelectionTrack<HTMLDivElement>(displayed);
   return (
     <ToggleGroup
       ref={track}
@@ -30,7 +32,9 @@ export function ViewSwitch<T extends Choice>({
         "selection-track gap-0.5 bg-segment-track/90 p-0.5 data-[size=sm]:rounded-lg",
         className,
       )}
-      value={[String(value)]}
+      value={[String(displayed)]}
+      aria-busy={pending || undefined}
+      data-pending={pending || undefined}
       aria-label={label}
     >
       {options.map((option) => (
@@ -39,7 +43,7 @@ export function ViewSwitch<T extends Choice>({
           className="data-[size=sm]:h-6 data-[size=lg]:h-8 px-2 text-muted-foreground hover:bg-transparent hover:text-ink transition-colors motion-reduce:transition-none aria-pressed:bg-transparent aria-pressed:text-ink"
           aria-label={option.name}
           value={String(option.value)}
-          onClick={() => onChange(option.value)}
+          onClick={() => (onChange ?? change)(option.value)}
         >
           {option.label}
         </ToggleGroupItem>

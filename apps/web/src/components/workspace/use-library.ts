@@ -1,46 +1,77 @@
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { use, useEffectEvent, useEffect, useRef, useState } from "react";
+import { useValueAction } from "@orbit/react-hooks";
 import { getLibrary, request } from "../../lib/api";
 import { useStudyDayRefresh } from "./use-study-day-refresh";
 
-export function useLibrary() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof getLibrary>>>();
-  const [error, setError] = useState("");
-  const generation = useRef(0);
-  function refresh() {
-    const current = ++generation.current;
-    return getLibrary().then(
-      (next) => {
-        if (current === generation.current) {
-          setData(next);
-          setError("");
-        }
-      },
-      (error) => {
-        if (current === generation.current)
-          setError(error instanceof Error ? error.message : "Unable to load collection.");
-      },
-    );
+export function useLibrary(initial: ReturnType<typeof getLibrary>) {
+  const ready = use(initial);
+  const [data, setData] = useState(ready.data);
+  const [error, setError] = useState(ready.error);
+  const reading = useRef<AbortController | null>(null);
+  async function refresh() {
+    reading.current?.abort();
+    const controller = new AbortController();
+    reading.current = controller;
+    const next = await getLibrary(controller.signal);
+    if (controller.signal.aborted) return;
+    if (next.data) setData(next.data);
+    setError(next.error);
   }
   const onRefresh = useEffectEvent(refresh);
   useStudyDayRefresh(data?.nextDayAt, refresh);
   useEffect(() => {
-    void onRefresh();
     window.addEventListener("orbit:refresh", onRefresh);
-    window.addEventListener("focus", onRefresh);
+    // Showing a freshly loaded hidden Electron window also produces focus.
+    // Only re-read on returning from another window.
+    const returning = () => window.addEventListener("focus", onRefresh);
+    if (document.hasFocus() || !window.orbitQuit) returning();
+    else window.addEventListener("blur", returning, { once: true });
     return () => {
+      reading.current?.abort();
       window.removeEventListener("orbit:refresh", onRefresh);
+      window.removeEventListener("blur", returning);
       window.removeEventListener("focus", onRefresh);
     };
   }, []);
-  async function toggleRail() {
-    if (!data) return;
-    const collapsed = !data.sidebarCollapsed;
+
+  const rail = useValueAction(data?.sidebarCollapsed ?? false, async (collapsed, signal) => {
     try {
-      await request("setSidebar", { collapsed });
-      await refresh();
+      await request("setSidebar", { collapsed }, signal);
+      if (!signal.aborted)
+        setData((current) =>
+          current && current.profile === data?.profile
+            ? { ...current, sidebarCollapsed: collapsed }
+            : current,
+        );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save sidebar preference.");
+      if (!signal.aborted)
+        setError(e instanceof Error ? e.message : "Could not save sidebar preference.");
+    }
+  });
+  async function pin(deckId: number, pinned: boolean, signal: AbortSignal) {
+    try {
+      await request("pinDeck", { deckId, pinned }, signal);
+      if (!signal.aborted)
+        setData((current) => {
+          if (!current || current.profile !== data?.profile) return current;
+          const pinnedDecks = current.pinnedDecks.filter((id) => id !== deckId);
+          if (pinned) pinnedDecks.push(deckId);
+          return { ...current, pinnedDecks };
+        });
+    } catch (e) {
+      if (!signal.aborted) setError(e instanceof Error ? e.message : "Could not pin deck.");
     }
   }
-  return { data, error, refresh, toggleRail, setError };
+  const visible =
+    data && data.sidebarCollapsed !== rail.displayed
+      ? { ...data, sidebarCollapsed: rail.displayed }
+      : data;
+  return {
+    data: visible,
+    error,
+    refresh,
+    pin,
+    toggleRail: () => rail.change(!rail.displayed),
+    setError,
+  };
 }

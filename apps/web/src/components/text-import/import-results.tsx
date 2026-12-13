@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Pagination, PaginationContent, PaginationItem } from "@orbit/ui/components/ui/pagination";
 import {
@@ -13,21 +14,24 @@ import { request } from "../../lib/api";
 
 type Group = ImportReport["groups"][number];
 function ResultGroup({ group, token }: { group: Group; token: string }) {
+  const { pending, run } = useButtonAction();
   const [page, setPage] = useReducer(
-    (
-      p: { offset: number; rows: string[][]; pending: boolean; error: string },
-      next: Partial<typeof p>,
-    ) => ({ ...p, ...next }),
-    { offset: 0, rows: group.examples, pending: false, error: "" },
+    (p: { offset: number; rows: string[][]; error: string }, next: Partial<typeof p>) => ({
+      ...p,
+      ...next,
+    }),
+    { offset: 0, rows: group.examples, error: "" },
   );
   async function load(offset: number) {
-    setPage({ pending: true, error: "" });
-    try {
-      const rows = await request("importRows", { token, group: group.key, offset });
-      setPage({ offset, rows, pending: false });
-    } catch (e) {
-      setPage({ pending: false, error: (e as Error).message });
-    }
+    return run(async (signal) => {
+      setPage({ error: "" });
+      try {
+        const rows = await request("importRows", { token, group: group.key, offset }, signal);
+        setPage({ offset, rows });
+      } catch (e) {
+        setPage({ error: (e as Error).message });
+      }
+    });
   }
   return (
     <Collapsible className="import-result">
@@ -55,8 +59,8 @@ function ResultGroup({ group, token }: { group: Group; token: string }) {
                   size="icon-sm"
                   variant="outline"
                   aria-label={"Previous " + group.label + " results"}
-                  disabled={page.pending || !page.offset}
-                  onClick={() => load(Math.max(0, page.offset - group.examples.length))}
+                  disabled={pending || !page.offset}
+                  action={() => load(Math.max(0, page.offset - group.examples.length))}
                 >
                   <ChevronLeft />
                 </Button>
@@ -66,8 +70,8 @@ function ResultGroup({ group, token }: { group: Group; token: string }) {
                   size="icon-sm"
                   variant="outline"
                   aria-label={"Next " + group.label + " results"}
-                  disabled={page.pending || page.offset + page.rows.length >= group.count}
-                  onClick={() => load(page.offset + page.rows.length)}
+                  disabled={pending || page.offset + page.rows.length >= group.count}
+                  action={() => load(page.offset + page.rows.length)}
                 >
                   <ChevronRight />
                 </Button>

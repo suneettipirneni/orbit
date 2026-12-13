@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { type ReactNode } from "react";
+import { AsyncContent } from "../../lib/async-content";
 import { BrowserPanelCommands } from "./browser-panel-commands";
 import { usePreviewFollow } from "./use-preview-follow";
 import { CardDeckDrag } from "./card-deck-drag";
@@ -77,6 +79,22 @@ interface Props {
   onChanged: () => void;
   onEdit: (target: NoteEditorTarget, selected?: () => void) => void;
 }
+function GridLoading({ mode }: { mode: "cards" | "notes" }) {
+  return (
+    <div role="status" aria-label={"Loading " + mode} className="min-h-0 overflow-hidden border-t">
+      <Skeleton className="h-8 rounded-none" />
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i} className="flex h-8 items-center gap-4 border-b px-3">
+          <Skeleton className="size-3" />
+          <Skeleton className={i % 2 ? "h-3 w-1/3" : "h-3 w-1/4"} />
+          <Skeleton className="ml-auto h-3 w-1/5" />
+          <Skeleton className="h-3 w-1/6" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function CardBrowser({
   decks,
   sourceHost,
@@ -105,10 +123,11 @@ export function CardBrowser({
   const options = useGridOptions();
   const noteOptions = useNoteGridOptions();
   const [
-    { search, draft, result, selected, edge, error, extending, extensionError },
+    { search, draft, result, selected, edge, error, extension, extensionError },
     dispatch,
     extend,
     retryExtension,
+    firstPage,
   ] = useCardSearch(revision, initialQuery ?? "", initialMode, {
     cardAnswer: options.reading || options.columns.some((column) => column.key === "answer"),
     cardRetrievability: options.columns.some(({ key }) => key === "retrievability"),
@@ -136,22 +155,19 @@ export function CardBrowser({
     const changedResults =
       next.query !== search.query || next.mode !== search.mode || next.scope !== search.scope;
     if (next.mode !== search.mode && next.query === search.query && next.scope === search.scope) {
-      batch.dispatch({ type: "submit" });
-      void resolveModeSelection(
-        search.mode,
-        { ...next, sort: readSort(next.mode) },
-        [...batch.ids],
-        entry?.id,
-        result?.pageSize ?? 50,
-      ).then(
-        (resolved) => {
-          dispatch({ type: "search", search: resolved.search, selectedId: resolved.selectedId });
-          batch.dispatch({ type: "matches", ids: resolved.ids, revision, emptyMessage: "" });
-          onOpenChange(wide);
-        },
-        (reason: Error) => batch.dispatch({ type: "failed", message: reason.message }),
-      );
-      return;
+      return batch.select(async (signal) => {
+        const resolved = await resolveModeSelection(
+          search.mode,
+          { ...next, sort: readSort(next.mode) },
+          [...batch.ids],
+          entry?.id,
+          result?.pageSize ?? 50,
+          signal,
+        );
+        dispatch({ type: "search", search: resolved.search, selectedId: resolved.selectedId });
+        batch.dispatch({ type: "matches", ids: resolved.ids, revision, emptyMessage: "" });
+        onOpenChange(wide);
+      });
     }
     if (changedResults) batch.dispatch({ type: "clear" });
     dispatch({
@@ -189,12 +205,12 @@ export function CardBrowser({
     void batch.selectMatches({ mode, query, scope }, revision, invert);
   }
   async function selectNotes() {
-    if (batch.saving || !batch.ids.size) return;
-    batch.dispatch({ type: "submit" });
-    try {
+    if (!batch.ids.size) return;
+    return batch.select(async (signal) => {
       const scope = await request(
         "browserSelection",
         search.mode === "notes" ? { noteIds: [...batch.ids] } : { cardIds: [...batch.ids] },
+        signal,
       );
       const query = "nid:" + scope.noteIds.join(",");
       dispatch({ type: "search", search: { ...search, scope: "all", query, page: 0 } });
@@ -204,9 +220,7 @@ export function CardBrowser({
         revision,
       });
       onOpenChange(wide);
-    } catch (error) {
-      batch.dispatch({ type: "failed", message: (error as Error).message });
-    }
+    });
   }
   function select(id: number) {
     if (searchesOpen) showSearches(false);
@@ -241,7 +255,7 @@ export function CardBrowser({
     current: selectedId ?? selected,
     mode: search.mode,
     wide,
-    loading: !!edge,
+    edge,
     disabled: browserBlocked,
     showPosition: showInInspector,
     select,
@@ -439,77 +453,80 @@ export function CardBrowser({
               <Alert variant="destructive">
                 <AlertDescription>{error || previewError}</AlertDescription>
               </Alert>
-            ) : !result ? (
-              <p className="empty" role="status">
-                Loading {search.mode}…
-              </p>
-            ) : result.total === 0 ? (
-              <ResultMessage
-                action={
-                  (search.query || search.scope !== "all") && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => changeSearch({ ...search, query: "", scope: "all", page: 0 })}
-                    >
-                      Reset filters
-                    </Button>
-                  )
-                }
-              >
-                {search.query || search.scope !== "all"
-                  ? "No " + search.mode + " match this search."
-                  : "This collection has no " + search.mode + "."}
-              </ResultMessage>
             ) : (
-              <>
-                <BrowserRowMenu
-                  batch={batch}
-                  mode={search.mode}
-                  labels={flagLabels}
-                  preview={desktop ? previewSearch : undefined}
-                  edit={onEdit}
-                  exportSelection={exportSelection}
-                  showCardInfo={openCardInfo}
-                  focusRow={(id) => {
-                    if (searchesOpen) showSearches(false);
-                    dispatch({ type: "select", id });
-                  }}
-                >
-                  {search.mode === "cards" ? (
-                    <CardGrid
-                      extend={(direction) => void extend(direction)}
-                      filterBy={filters.add}
-                      result={result as CardGridResults}
-                      options={options}
-                      sort={search.sort}
-                      sortBy={sortBy}
-                      selected={selectedId}
-                      checked={batch.ids}
-                      disabled={batch.saving}
-                      check={check}
-                      checkRow={checkRow}
-                      select={select}
-                      wide={wide}
-                      flagLabels={flagLabels}
-                    />
+              <AsyncContent source={firstPage} fallback={<GridLoading mode={search.mode} />}>
+                {(first) => {
+                  const page = result ?? first;
+                  return page.total === 0 ? (
+                    <ResultMessage
+                      action={
+                        (search.query || search.scope !== "all") && (
+                          <Button
+                            variant="secondary"
+                            onClick={() =>
+                              changeSearch({ ...search, query: "", scope: "all", page: 0 })
+                            }
+                          >
+                            Reset filters
+                          </Button>
+                        )
+                      }
+                    >
+                      {search.query || search.scope !== "all"
+                        ? "No " + search.mode + " match this search."
+                        : "This collection has no " + search.mode + "."}
+                    </ResultMessage>
                   ) : (
-                    <NoteTable
-                      extend={(direction) => void extend(direction)}
-                      checked={batch.ids}
-                      check={check}
-                      checkRow={checkRow}
-                      disabled={batch.saving}
-                      options={noteOptions}
-                      sort={search.sort}
-                      sortBy={sortBy}
-                      result={result as NoteGridResults}
-                      selected={selectedId}
-                      wide={wide}
-                      select={select}
-                    />
-                  )}
-                </BrowserRowMenu>
-              </>
+                    <BrowserRowMenu
+                      batch={batch}
+                      mode={search.mode}
+                      labels={flagLabels}
+                      preview={desktop ? previewSearch : undefined}
+                      edit={onEdit}
+                      exportSelection={exportSelection}
+                      showCardInfo={openCardInfo}
+                      focusRow={(id) => {
+                        if (searchesOpen) showSearches(false);
+                        dispatch({ type: "select", id });
+                      }}
+                    >
+                      {search.mode === "cards" ? (
+                        <CardGrid
+                          extend={(direction) => void extend(direction)}
+                          filterBy={filters.add}
+                          result={page as CardGridResults}
+                          options={options}
+                          sort={search.sort}
+                          sortBy={sortBy}
+                          selected={selectedId}
+                          checked={batch.ids}
+                          disabled={batch.saving}
+                          check={check}
+                          checkRow={checkRow}
+                          select={select}
+                          wide={wide}
+                          flagLabels={flagLabels}
+                        />
+                      ) : (
+                        <NoteTable
+                          extend={(direction) => void extend(direction)}
+                          checked={batch.ids}
+                          check={check}
+                          checkRow={checkRow}
+                          disabled={batch.saving}
+                          options={noteOptions}
+                          sort={search.sort}
+                          sortBy={sortBy}
+                          result={page as NoteGridResults}
+                          selected={selectedId}
+                          wide={wide}
+                          select={select}
+                        />
+                      )}
+                    </BrowserRowMenu>
+                  );
+                }}
+              </AsyncContent>
             )}
             {!searchesOpen && (
               <BatchToolbar
@@ -529,7 +546,7 @@ export function CardBrowser({
                     commands={
                       <SelectionCommands
                         busy={batch.saving}
-                        selectNotes={() => void selectNotes()}
+                        selectNotes={selectNotes}
                         invert={() => selectAllMatches(true)}
                       />
                     }
@@ -547,9 +564,9 @@ export function CardBrowser({
                 }
                 result={result}
                 navigation={!showInInspector && nav}
-                loading={!!extending}
+                extension={extension}
                 error={extensionError}
-                retry={() => void retryExtension()}
+                retry={retryExtension}
               />
             )}
           </div>

@@ -1,33 +1,18 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useLatestAction } from "@orbit/react-hooks";
+import { useState } from "react";
 import { request } from "../../../lib/api";
 export function useForecastDrilldown(search: string, browse: (query: string) => void) {
-  const [selection, setSelection] = useState<{ lower: number; upper: number }>();
   const [error, setError] = useState("");
-  const navigate = useEffectEvent(browse);
-  useEffect(() => {
-    if (!selection) return;
-    let current = true;
-    request("forecastCardSearch", { search, ...selection }).then(
-      (query) => {
-        if (current) navigate(query);
-      },
-      (reason: Error) => {
-        if (current) {
-          setError(reason.message);
-          setSelection(undefined);
-        }
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [search, selection]);
-  return {
-    error,
-    pending: !!selection,
-    open(lower: number, upper: number) {
+  const { change, pending } = useLatestAction<{ lower: number; upper: number }>(
+    async (selection, signal) => {
       setError("");
-      setSelection({ lower, upper });
+      try {
+        const query = await request("forecastCardSearch", { search, ...selection }, signal);
+        if (!signal.aborted) browse(query);
+      } catch (reason) {
+        if (!signal.aborted) setError((reason as Error).message);
+      }
     },
-  };
+  );
+  return { error, pending, open: (lower: number, upper: number) => change({ lower, upper }) };
 }

@@ -1,5 +1,8 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
+import type { ReadResult } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { X } from "lucide-react";
 import type { TypeChangeScope, TypeConversion } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -12,10 +15,10 @@ import { count, type CardBatch } from "../use-card-batch";
 import type { BrowserMode } from "../use-card-search";
 import { MappingForm } from "./mapping-form";
 
-const forCards = (ids: Set<number>) =>
-  request("noteTypeChangeScope", { mode: "cards", ids: [...ids] });
-const forNotes = (ids: Set<number>) =>
-  request("noteTypeChangeScope", { mode: "notes", ids: [...ids] });
+const forCards = (ids: Set<number>, signal?: AbortSignal) =>
+  request("noteTypeChangeScope", { mode: "cards", ids: [...ids] }, signal);
+const forNotes = (ids: Set<number>, signal?: AbortSignal) =>
+  request("noteTypeChangeScope", { mode: "notes", ids: [...ids] }, signal);
 const trigger = () =>
   document.getElementById("batch-more-actions") ?? document.getElementById("card-search");
 
@@ -28,14 +31,15 @@ export function TypeChangePanel({
   mode: BrowserMode;
   wide: boolean;
 }) {
-  const { fields: scope, error } = useBrowserDetails(
-    mode === "cards" ? forCards : forNotes,
-    batch.ids,
-    0,
-  );
+  const {
+    source,
+    fields: scope,
+    error,
+  } = useBrowserDetails(mode === "cards" ? forCards : forNotes, batch.ids, 0);
   return (
     <MappingPanel
-      key={scope?.ticket ?? "loading"}
+      key={scope?.ticket}
+      source={source}
       scope={scope}
       error={error}
       batch={batch}
@@ -45,22 +49,31 @@ export function TypeChangePanel({
 }
 
 function MappingPanel({
+  source,
   scope,
   error,
   batch,
   wide,
 }: {
+  source: Promise<ReadResult<TypeChangeScope>>;
   scope?: TypeChangeScope;
   error?: string;
   batch: CardBatch;
   wide: boolean;
 }) {
   const [target, setTarget] = useState(0);
-  const load = (id: number) =>
-    id && scope
-      ? request("noteTypeMapping", { ticket: scope.ticket, targetId: id })
-      : Promise.resolve(undefined);
-  const { fields: mapping, error: mappingError } = useBrowserDetails(load, target, 0);
+  const load = useCallback(
+    (id: number, signal?: AbortSignal) =>
+      id && scope
+        ? request("noteTypeMapping", { ticket: scope.ticket, targetId: id }, signal)
+        : Promise.resolve(undefined),
+    [scope],
+  );
+  const {
+    source: mappingSource,
+    fields: mapping,
+    error: mappingError,
+  } = useBrowserDetails(load, target, 0);
   const [draft, setDraft] = useState<TypeConversion>();
   const values =
     mapping &&
@@ -113,40 +126,51 @@ function MappingPanel({
         </>
       }
     >
-      {scope ? (
-        <div className="type-conversion">
-          <TypeDestination
-            types={scope.types}
-            value={target}
-            disabled={batch.saving}
-            change={setTarget}
-          />
-          {scope.siblings > 0 && (
-            <p className="sibling-count">
-              Includes {count(scope.siblings, "sibling card")} outside the selection.
-            </p>
-          )}
-          {mapping && values && (
-            <MappingForm
-              key={mapping.ticket}
-              scope={scope}
-              mapping={mapping}
-              batch={batch}
-              target={target}
-              values={values}
-              change={setDraft}
-              enabled={!!changed && !batch.saving}
+      <Read
+        source={source}
+        fallback={<SkeletonRows aria-label="Checking selected notes" rows={2} />}
+        failure={() => null}
+      >
+        {(scope) => (
+          <div className="type-conversion">
+            <TypeDestination
+              types={scope.types}
+              value={target}
+              disabled={batch.saving}
+              change={setTarget}
             />
-          )}
-          {target > 0 && !mapping && !mappingError && <p role="status">Loading mapping…</p>}
-        </div>
-      ) : (
-        !error && (
-          <p role="status" className="py-3">
-            Checking selected notes…
-          </p>
-        )
-      )}
+            {scope.siblings > 0 && (
+              <p className="sibling-count">
+                Includes {count(scope.siblings, "sibling card")} outside the selection.
+              </p>
+            )}
+            {target > 0 && (
+              <Read
+                key={target}
+                source={mappingSource}
+                fallback={<SkeletonRows aria-label="Loading mapping" rows={3} />}
+                failure={() => null}
+              >
+                {(mapping) =>
+                  mapping &&
+                  values && (
+                    <MappingForm
+                      key={mapping.ticket}
+                      scope={scope}
+                      mapping={mapping}
+                      batch={batch}
+                      target={target}
+                      values={values}
+                      change={setDraft}
+                      enabled={!!changed && !batch.saving}
+                    />
+                  )
+                }
+              </Read>
+            )}
+          </div>
+        )}
+      </Read>
       {(error || mappingError || batch.error) && (
         <Alert variant="destructive">
           <AlertDescription>{error || mappingError || batch.error}</AlertDescription>

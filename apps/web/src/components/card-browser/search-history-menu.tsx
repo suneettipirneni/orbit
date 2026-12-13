@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import type { RefObject } from "react";
 import { History } from "lucide-react";
 import {
@@ -40,19 +42,29 @@ export function SearchHistoryMenu({ history, open, onOpenChange, input, onSearch
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>Recent searches</DropdownMenuLabel>
-          {history && "entries" in history && history.entries.length ? (
-            history.entries.map((query) => (
-              <DropdownMenuItem key={query} onClick={() => onSearch(query)}>
-                <span className="truncate" title={query}>
-                  {query}
-                </span>
+          <Read
+            source={history}
+            fallback={
+              <DropdownMenuItem disabled>
+                <Skeleton role="status" aria-label="Loading recent searches" className="h-3 w-28" />
               </DropdownMenuItem>
-            ))
-          ) : (
-            <DropdownMenuItem disabled>
-              {!history ? "Loading…" : "error" in history ? history.error : "No recent searches"}
-            </DropdownMenuItem>
-          )}
+            }
+            failure={(error) => <DropdownMenuItem disabled>{error}</DropdownMenuItem>}
+          >
+            {(entries) =>
+              entries.length ? (
+                entries.map((query) => (
+                  <DropdownMenuItem key={query} onClick={() => onSearch(query)}>
+                    <span className="truncate" title={query}>
+                      {query}
+                    </span>
+                  </DropdownMenuItem>
+                ))
+              ) : (
+                <DropdownMenuItem disabled>No recent searches</DropdownMenuItem>
+              )
+            }
+          </Read>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -22,7 +22,7 @@ import { startWorkspaceEngine } from "@orbit/collection";
 import { installMenu } from "./menu.ts";
 import { installWorkspaceQuit } from "./workspace-quit.ts";
 import { loadAppearance } from "./appearance.ts";
-import { createWindow } from "./window.ts";
+import { createWindow, firstContent } from "./window.ts";
 
 const base = resolve(
   process.env.ORBIT_DATA_DIR ||
@@ -136,20 +136,7 @@ async function start() {
       if (quit.stopping && event !== "promptChanged") return;
       if (quit.stopping) window.show();
       if (event.startsWith("history ")) updateHistory(JSON.parse(event.slice(8)));
-      else if (event === "ready") {
-        void window
-          .loadURL(server.url)
-          .then(() => {
-            if (!window.isDestroyed() && !quit.stopping) {
-              window.show();
-              packages.ready(
-                (path) => transfers.openPackage(path),
-                (title, error) => desktopNotice(window, title, error),
-              );
-            }
-          })
-          .catch((error) => console.error(error));
-      } else if (event === "reload") {
+      else if (event === "reload") {
         study.reset();
         transfers.invalidate();
         cancelSuggestion();
@@ -182,12 +169,28 @@ async function start() {
     },
     profile.cancel,
   );
+  // Start Chromium and the collection utility process together. Engine calls
+  // already wait for the owner to open the profile.
+  const content = firstContent(window);
+  const loaded = window.loadURL(server.url);
+  void loaded.catch(() => {}); // Handled below, after checking engine startup.
   await engine.ready.catch(async (error) => {
     quit.allowExit();
     await server.close();
     if (!window.isDestroyed()) window.destroy();
     throw error;
   });
+  void loaded
+    .then(content)
+    .then(() => {
+      if (window.isDestroyed() || quit.stopping) return;
+      window.show();
+      packages.ready(
+        (path) => transfers.openPackage(path),
+        (title, error) => desktopNotice(window, title, error),
+      );
+    })
+    .catch((error) => console.error(error));
   await engine.closed.then(async (code) => {
     transfers.invalidate();
     study.reset();

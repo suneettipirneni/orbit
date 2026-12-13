@@ -30,7 +30,7 @@ export function ImportSettings({ file, options: o, decks, patch, parse }: Props)
             id={id}
             value={file.delimiter}
             disabled={file.fixedDelimiter}
-            onValueChange={(selectionValue) => parse(Number(selectionValue))}
+            changeAction={(selectionValue) => parse(Number(selectionValue))}
             items={separators.map((name, i) => ({ label: name, value: i }))}
           />
         )}

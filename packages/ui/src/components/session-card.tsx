@@ -53,7 +53,7 @@ export function SessionCard({ name, tone, count, onStudy }: SessionCardProps) {
       {name ? (
         <Button
           className="rounded-full px-4"
-          onClick={onStudy}
+          action={onStudy}
           aria-label={"Start studying " + name}
         >
           <Play className="size-3 fill-current" data-icon="inline-start" /> Start studying

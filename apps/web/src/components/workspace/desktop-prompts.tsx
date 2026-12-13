@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useEffect, useState } from "react";
 import type { Commands } from "@orbit/contracts";
 import { request } from "../../lib/api";
@@ -45,21 +46,24 @@ function useDesktopPrompts() {
 
 function Confirmation({ prompt }: { prompt: NonNullable<Prompt> }) {
   const [options, setOptions] = useState(prompt.packageOptions);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
-  async function answer(accepted: boolean) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await request("answerWorkspacePrompt", {
-        ticket: prompt.ticket,
-        accepted,
-        options: accepted ? options : undefined,
-      });
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not send your response.");
-      setBusy(false);
-    }
+  function answer(accepted: boolean) {
+    return execute(async (signal) => {
+      try {
+        await request(
+          "answerWorkspacePrompt",
+          {
+            ticket: prompt.ticket,
+            accepted,
+            options: accepted ? options : undefined,
+          },
+          signal,
+        );
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not send your response.");
+      }
+    });
   }
   return (
     <DesktopMessage

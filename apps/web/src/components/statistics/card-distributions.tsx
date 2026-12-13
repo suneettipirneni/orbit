@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { ChartNoAxesColumn } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -9,12 +11,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@orbit/ui/components/ui/dialog";
-import { FieldError } from "@orbit/ui/components/ui/field";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { DistributionChart } from "./distribution-chart";
 
-const loadGraph = (search: string) => request("cardDistributions", { search });
+const loadGraph = (search: string, signal?: AbortSignal) =>
+  request("cardDistributions", { search }, signal);
 
 type Browse = (query: string) => void;
 function GraphReport({
@@ -26,10 +28,17 @@ function GraphReport({
   revision: number;
   browse: Browse;
 }) {
-  const { fields, error } = useBrowserDetails(loadGraph, search, revision);
-  if (error) return <FieldError>{error}</FieldError>;
-  if (!fields) return <p role="status">Loading card distributions…</p>;
-  return <DistributionChart data={fields} scope={search} browse={browse} />;
+  const { source } = useBrowserDetails(loadGraph, search, revision);
+  return (
+    <Read
+      source={source}
+      fallback={
+        <Skeleton role="status" aria-label="Loading card distributions" className="h-64 w-full" />
+      }
+    >
+      {(fields) => <DistributionChart data={fields} scope={search} browse={browse} />}
+    </Read>
+  );
 }
 export function CardDistributionsDialog({
   search,

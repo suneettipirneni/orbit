@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -15,25 +16,26 @@ export function TypeChangeNotice({
   close: () => void;
   restored: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
-  async function undo() {
-    if (!result.ticket || busy) return;
-    setBusy(true);
-    try {
-      await request(result.undo, { ticket: result.ticket });
-      restored();
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+  function undo() {
+    const { ticket } = result;
+    if (!ticket) return;
+    return execute(async (signal) => {
+      try {
+        await request(result.undo, { ticket }, signal);
+        restored();
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    });
   }
   return (
     <Alert role="status">
       <div className="flex flex-wrap items-center gap-2">
         <AlertTitle className="min-w-0 flex-1 break-words">{result.message}</AlertTitle>
         {result.ticket && (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undo()}>
+          <Button size="sm" variant="secondary" disabled={busy} action={() => undo()}>
             Undo
           </Button>
         )}

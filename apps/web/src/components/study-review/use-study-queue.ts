@@ -1,14 +1,17 @@
-import { useEffect, useEffectEvent, useReducer, useState } from "react";
+import { use, useEffect, useEffectEvent, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Commands } from "@orbit/contracts";
+import type { readResult } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 
 export type StudyCard = NonNullable<Commands["studyQueue"]["output"]>;
 
-export function useStudyQueue(id: string) {
+export type InitialQueue = ReturnType<typeof readResult<StudyCard | null>>;
+export function useStudyQueue(id: string, initial: InitialQueue) {
+  const ready = use(initial);
   const [revision, refresh] = useReducer((n: number) => n + 1, 0);
-  const [result, setResult] = useState<{ card: StudyCard | null; revision: number }>();
-  const [error, setError] = useState("");
+  const [result, setResult] = useState({ card: ready.data ?? null, revision: 0 });
+  const [error, setError] = useState(ready.error ?? "");
   const present = useEffectEvent((card: StudyCard | null, commit: () => void) => {
     if (
       card &&
@@ -29,23 +32,23 @@ export function useStudyQueue(id: string) {
     return () => window.removeEventListener("orbit:refresh", refresh);
   }, []);
   useEffect(() => {
-    let active = true;
-    void request("studyQueue", { id }).then(
+    if (!revision) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void request("studyQueue", { id }, signal).then(
       (card) => {
-        if (!active) return;
+        if (signal.aborted) return;
         present(card, () => {
-          if (!active) return;
+          if (signal.aborted) return;
           setResult({ card, revision });
           setError("");
         });
       },
       (e: Error) => {
-        if (active) setError(e.message);
+        if (!signal.aborted) setError(e.message);
       },
     );
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [id, revision]);
   return { result, error, refresh };
 }

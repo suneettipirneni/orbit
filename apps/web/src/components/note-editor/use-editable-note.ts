@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type {
   CreationOptions,
   EditableNote,
@@ -7,28 +7,16 @@ import type {
 } from "@orbit/contracts";
 import { request } from "../../lib/api";
 type Load = { note?: EditableNote; options?: CreationOptions; error?: string };
-export function useEditableNote(target?: NoteEditorTarget) {
-  const [result, setResult] = useState<Load>({});
-  useEffect(() => {
-    let current = true;
-    const fetch =
-      target === undefined
-        ? request("creationOptions", {}).then((options) => ({ options }))
-        : "copy" in target
-          ? request("copyNoteDraft", target.copy).then((options) => ({ options }))
-          : request("editableNote", target).then((note) => ({ note }));
-    fetch.then(
-      (value) => {
-        if (current) setResult(value);
-      },
-      (error: Error) => {
-        if (current) setResult({ error: error.message });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [target]);
+export async function loadEditableNote(
+  target: NoteEditorTarget | undefined,
+  signal: AbortSignal,
+): Promise<Load> {
+  if (!target) return { options: await request("creationOptions", {}, signal) };
+  if ("copy" in target) return { options: await request("copyNoteDraft", target.copy, signal) };
+  return { note: await request("editableNote", target, signal) };
+}
+export function useEditableNote(initial: Load) {
+  const [result, setResult] = useState(initial);
   async function templatesSaved(modelId: number, templates: NoteTemplate[]) {
     const edited = result.note;
     setResult((prev) => {

@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { useId, useState } from "react";
 import { FolderPlus } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -7,7 +9,7 @@ import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { NewDeck } from "../deck-library/new-deck";
 
-const loadDecks = () => request("regularDeckNames", {});
+const loadDecks = (_: unknown, signal?: AbortSignal) => request("regularDeckNames", {}, signal);
 
 export function TemplateDeckField({
   value,
@@ -19,25 +21,35 @@ export function TemplateDeckField({
   const id = useId();
   const [creating, setCreating] = useState(false);
   const [revision, refresh] = useState(0);
-  const { fields: decks, error } = useBrowserDetails(loadDecks, null, revision);
-  const choices = [
-    { label: "Deck chosen when adding", value: "inherit" },
-    ...(decks ?? []).map((d) => ({ label: d.name, value: d.id })),
-  ];
-  if (value && !choices.some((d) => d.value === value))
-    choices.push({ label: decks ? "Unavailable deck" : "Loading deck…", value });
+  const { source, error } = useBrowserDetails(loadDecks, null, revision);
   return (
     <Field className="gap-1">
       <FieldLabel htmlFor={id}>Deck for new cards</FieldLabel>
       <div className="flex min-w-0 gap-1">
-        <SelectField
-          id={id}
-          className="min-w-0 flex-1"
-          disabled={!decks}
-          items={choices}
-          value={value ?? "inherit"}
-          onValueChange={(v) => change(v === "inherit" ? null : v)}
-        />
+        <Read
+          source={source}
+          fallback={<Skeleton role="status" aria-label="Loading deck" className="h-8 flex-1" />}
+          failure={() => null}
+        >
+          {(decks) => {
+            const choices = [
+              { label: "Deck chosen when adding", value: "inherit" },
+              ...decks.map((d) => ({ label: d.name, value: d.id })),
+            ];
+            if (value && !choices.some((d) => d.value === value))
+              choices.push({ label: "Unavailable deck", value });
+            return (
+              <SelectField
+                id={id}
+                className="min-w-0 flex-1"
+
+                items={choices}
+                value={value ?? "inherit"}
+                onValueChange={(v) => change(v === "inherit" ? null : v)}
+              />
+            );
+          }}
+        </Read>
         <Button
           type="button"
           variant="outline"

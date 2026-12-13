@@ -1,9 +1,9 @@
 import { Link, router } from "expo-router";
-import { useState } from "react";
-import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { memo, useCallback, useState, type ReactNode } from "react";
+import { FlatList, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Svg, Defs, RadialGradient, Stop, Rect } from "react-native-svg";
 import { Cover, OrbitPlanet, colors, toneFor } from "./artwork";
-import { cards, due, sum, type Deck, type Library } from "./collection";
+import { beginStudy, cards, due, sum, type Deck, type Library } from "./collection";
 import {
   Counts,
   Button,
@@ -19,7 +19,12 @@ import {
 } from "./ui";
 
 export function study(deck: Deck) {
-  router.push({ pathname: "/review", params: { deck: deck.deckId, name: deck.name } });
+  const session = beginStudy(deck.deckId);
+  if (!session) return;
+  router.push({
+    pathname: "/review",
+    params: { deck: deck.deckId, name: deck.name, session },
+  });
 }
 function Glow({ name }: { name: string }) {
   return (
@@ -155,16 +160,17 @@ export function Today({ data }: { data: Library }) {
   );
 }
 
-function QueueRow({
+const QueueRow = memo(function QueueRow({
   deck,
   parent,
-  expanded = false,
+  open,
+  toggle,
 }: {
   deck: Deck;
   parent: string;
-  expanded?: boolean;
+  open: boolean;
+  toggle: (id: string) => void;
 }) {
-  const [open, expand] = useState(expanded);
   const count = due(deck);
   const path = parent + deck.name;
   const nested = deck.children.length > 0;
@@ -176,7 +182,7 @@ function QueueRow({
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             accessibilityLabel={deck.name + " subdecks"}
-            onPress={() => expand(!open)}
+            onPress={() => toggle(deck.deckId)}
             style={{ width: 44, minHeight: 56, justifyContent: "center", alignItems: "center" }}
           >
             <Icon name={open ? "chevron.down" : "chevron.right"} tint={color.muted} size={12} />
@@ -302,34 +308,88 @@ function QueueRow({
           </View>
         )}
       </View>
-      {open &&
-        deck.children.map((child) => (
-          <View key={child.deckId}>
-            <View style={s.line} />
-            <QueueRow deck={child} expanded={expanded} parent={path + "::"} />
-          </View>
-        ))}
     </View>
   );
-}
+});
+
+type Entry = { deck: Deck; parent: string; open: boolean };
+const deckKey = (item: Entry) => item.deck.deckId;
+
+// A single scroll owner keeps both top-level and expanded subdecks virtualized.
+// Disclosure state lives above the rows so recycling never closes a branch.
 export function DeckList({
   decks,
   parent = "",
-  expanded = false,
+  search = "",
+  header,
+  footer,
+  empty,
+  compact = false,
 }: {
   decks: Deck[];
   parent?: string;
-  expanded?: boolean;
+  search?: string;
+  header: ReactNode;
+  footer?: ReactNode;
+  empty?: ReactNode;
+  compact?: boolean;
 }) {
+  const [state, setState] = useState({ search, toggled: new Set<string>() });
+  const toggle = useCallback(
+    (id: string) => {
+      setState((previous) => {
+        const toggled = new Set(previous.search === search ? previous.toggled : []);
+        if (toggled.has(id)) toggled.delete(id);
+        else toggled.add(id);
+        return { search, toggled };
+      });
+    },
+    [search],
+  );
+  const rows: Entry[] = [];
+  function visit(branch: Deck[], path: string) {
+    for (const deck of branch) {
+      const open = !!search !== (state.search === search && state.toggled.has(deck.deckId));
+      rows.push({ deck, parent: path, open });
+      if (open && deck.children.length) visit(deck.children, path + deck.name + "::");
+    }
+  }
+  visit(decks, parent);
   return (
-    <View style={s.panel}>
-      {decks.map((deck, i) => (
-        <View key={deck.deckId}>
-          {i > 0 && <View style={[s.line, { marginLeft: 62 }]} />}
-          <QueueRow deck={deck} expanded={expanded} parent={parent} />
+    <FlatList
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
+      style={s.screen}
+      contentContainerStyle={[s.page, { gap: 0 }, compact && { paddingTop: 8 }]}
+      data={rows}
+      keyExtractor={deckKey}
+      windowSize={7}
+      initialNumToRender={10}
+      ListHeaderComponent={
+        <View style={{ gap: compact ? 18 : 24, paddingBottom: rows.length ? 12 : 0 }}>
+          {header}
         </View>
-      ))}
-    </View>
+      }
+      ListFooterComponent={footer ? <View style={{ paddingTop: 18 }}>{footer}</View> : undefined}
+      ListEmptyComponent={empty ? <View style={{ paddingTop: 12 }}>{empty}</View> : undefined}
+      renderItem={({ item, index }) => (
+        <View
+          style={[
+            s.panel,
+            index > 0 && { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+            index < rows.length - 1 && {
+              borderBottomWidth: 0,
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
+            },
+          ]}
+        >
+          {index > 0 && <View style={[s.line, { marginLeft: item.parent === parent ? 62 : 18 }]} />}
+          <QueueRow {...item} toggle={toggle} />
+        </View>
+      )}
+    />
   );
 }
 export function Queue({
@@ -337,7 +397,11 @@ export function Queue({
   query,
   available,
   resetFilter,
+  header,
+  footer,
 }: {
+  header: ReactNode;
+  footer: ReactNode;
   decks: Deck[];
   query: string;
   available: boolean;
@@ -355,24 +419,31 @@ export function Queue({
   }
   const visible = needle || available ? matching(decks) : decks;
   return (
-    <View style={{ gap: 12 }}>
-      <View style={s.between}>
-        <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={s.heading}>
-          {needle ? "Results" : available ? "Available today" : "Study queue"}
-        </Text>
-        {available ? (
-          <Pressable accessibilityRole="button" hitSlop={10} onPress={resetFilter}>
-            <Text style={s.link}>Show all</Text>
-          </Pressable>
-        ) : (
-          <Text maxFontSizeMultiplier={2} style={s.sub}>
-            {visible.length} {visible.length === 1 ? "deck" : "decks"}
-          </Text>
-        )}
-      </View>
-      {visible.length ? (
-        <DeckList key={needle} decks={visible} expanded={!!needle} />
-      ) : (
+    <DeckList
+      decks={visible}
+      compact
+      search={needle}
+      footer={footer}
+      header={
+        <>
+          {header}
+          <View style={s.between}>
+            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={s.heading}>
+              {needle ? "Results" : available ? "Available today" : "Study queue"}
+            </Text>
+            {available ? (
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={resetFilter}>
+                <Text style={s.link}>Show all</Text>
+              </Pressable>
+            ) : (
+              <Text maxFontSizeMultiplier={2} style={s.sub}>
+                {visible.length} {visible.length === 1 ? "deck" : "decks"}
+              </Text>
+            )}
+          </View>
+        </>
+      }
+      empty={
         <View style={s.center}>
           <Icon
             name={needle ? "magnifyingglass" : "checkmark.circle"}
@@ -384,7 +455,7 @@ export function Queue({
             {needle ? "Try a different deck name." : "No cards are available to study."}
           </Text>
         </View>
-      )}
-    </View>
+      }
+    />
   );
 }

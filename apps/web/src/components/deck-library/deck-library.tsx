@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { AsyncContent } from "../../lib/async-content";
 import { FirstSession } from "@orbit/ui/components/session-card";
 import { StudyFocus } from "./study-focus";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -27,7 +29,7 @@ interface Props {
   wide: boolean;
   detailsOpen: boolean;
   error: string;
-  onPin: (id: number, pinned: boolean) => void;
+  onPin: (id: number, pinned: boolean, signal: AbortSignal) => Promise<void>;
   onCreate: () => void;
   onSelect: (id: number) => void;
   onOpenChange: (open: boolean) => void;
@@ -89,7 +91,7 @@ export function DeckLibrary({
                   <Button
                     variant="outline"
                     disabled={organization.busy}
-                    onClick={() => void organization.undo()}
+                    action={() => organization.undo()}
                   >
                     Undo
                   </Button>
@@ -132,16 +134,29 @@ export function DeckLibrary({
               </div>
               {(!firstSession || outlook.error) && (
                 <div className="library-overview">
-                  <StudyOutlook
-                    decks={top}
-                    data={outlook.data}
-                    error={outlook.error}
-                    select={(id) => {
-                      organization.close();
-                      returnFocus.current = document.getElementById("deck-" + id);
-                      onSelect(id);
-                    }}
-                  />
+                  <AsyncContent
+                    source={outlook.source}
+                    fallback={
+                      <Skeleton
+                        role="status"
+                        aria-label="Loading study activity"
+                        className="h-36 w-full"
+                      />
+                    }
+                  >
+                    {({ data, error }) => (
+                      <StudyOutlook
+                        decks={top}
+                        data={data}
+                        error={error}
+                        select={(id) => {
+                          organization.close();
+                          returnFocus.current = document.getElementById("deck-" + id);
+                          onSelect(id);
+                        }}
+                      />
+                    )}
+                  </AsyncContent>
                 </div>
               )}
             </div>
@@ -179,7 +194,7 @@ export function DeckLibrary({
               editFilter={() => editFilter(deck.id)}
               inline={wide}
               pinned={data.pinnedDecks.includes(deck.id)}
-              onPin={() => onPin(deck.id, !data.pinnedDecks.includes(deck.id))}
+              onPin={(next, signal) => onPin(deck.id, next, signal)}
               deck={deck}
               deckPath={tree.paths.get(deck.id)}
               query={deckQuery(data.decks, deck.id)}

@@ -52,7 +52,7 @@ export function OptimizationField({
           state.phase === "running" ||
           (state.phase === "ready" && !!state.result.optimizationId)
         }
-        onClick={optimize}
+        action={optimize}
       >
         Optimize
       </Button>

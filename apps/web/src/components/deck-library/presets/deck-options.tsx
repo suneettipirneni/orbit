@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useEffect } from "react";
 import { Layers2 } from "lucide-react";
 import {
   Dialog,
@@ -8,21 +9,30 @@ import {
   DialogTitle,
 } from "@orbit/ui/components/ui/dialog";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../../card-browser/use-note-fields";
-import { PresetForm } from "./preset-form";
-const load = (deckId: number) => request("deckPresets", { deckId });
+import { useButtonAction, readResult } from "@orbit/react-hooks";
+import { AsyncContent } from "../../../lib/async-content";
+
+export function prepareOptions(deckId: number) {
+  const controller = new AbortController();
+  const source = readResult(
+    Promise.all([import("./preset-form"), request("deckPresets", { deckId }, controller.signal)]),
+  );
+  return { source, cancel: () => controller.abort() };
+}
+
 interface Props {
   deckId: number;
   name: string;
-  open: boolean;
+  options?: ReturnType<typeof prepareOptions>;
   close: () => void;
   refresh: () => void;
 }
-export function DeckOptions({ deckId, name, open, close, refresh }: Props) {
-  const [busy, setBusy] = useState(false);
+export function DeckOptions({ deckId, name, options, close, refresh }: Props) {
+  const { pending: busy, run: runAction } = useButtonAction();
+  useEffect(() => options?.cancel, [options]);
   return (
     <Dialog
-      open={open}
+      open={!!options}
       onOpenChange={(next) => {
         if (!busy && !next) close();
       }}
@@ -35,33 +45,31 @@ export function DeckOptions({ deckId, name, open, close, refresh }: Props) {
             <span className="truncate">{name}</span>
           </DialogDescription>
         </DialogHeader>
-        {open && (
-          <LoadOptions
-            deckId={deckId}
-            busy={busy}
-            setBusy={setBusy}
-            close={close}
-            saved={() => {
-              close();
-              refresh();
+        {options && (
+          <AsyncContent
+            source={options.source}
+            fallback={<SkeletonRows aria-label="Loading deck options" rows={3} />}
+          >
+            {({ data, error }) => {
+              if (!data) return <p role="alert">{error}</p>;
+              const [{ PresetForm }, source] = data;
+              return (
+                <PresetForm
+                  deckId={deckId}
+                  source={source}
+                  busy={busy}
+                  runAction={runAction}
+                  close={close}
+                  saved={() => {
+                    close();
+                    refresh();
+                  }}
+                />
+              );
             }}
-          />
+          </AsyncContent>
         )}
       </DialogContent>
     </Dialog>
   );
-}
-function LoadOptions({
-  deckId,
-  ...props
-}: {
-  deckId: number;
-  busy: boolean;
-  setBusy: (v: boolean) => void;
-  close: () => void;
-  saved: () => void;
-}) {
-  const { fields, error } = useBrowserDetails(load, deckId, 0);
-  if (!fields) return <p role={error ? "alert" : "status"}>{error || "Loading deck options…"}</p>;
-  return <PresetForm deckId={deckId} source={fields} {...props} />;
 }

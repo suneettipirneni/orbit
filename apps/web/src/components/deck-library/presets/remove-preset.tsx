@@ -1,3 +1,4 @@
+import type { RunAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Button } from "@orbit/ui/button";
 import { Field, FieldLabel, FieldError } from "@orbit/ui/components/ui/field";
@@ -23,7 +24,7 @@ export function RemovePreset({
   presets,
   disabled,
   busy,
-  setBusy,
+  runAction,
   saved,
 }: {
   ticket: string;
@@ -32,30 +33,33 @@ export function RemovePreset({
   presets: StudyPreset[];
   disabled: boolean;
   busy: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   saved: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [replacement, setReplacement] = useState(1);
   const [error, setError] = useState("");
   async function remove() {
-    setBusy(true);
-    setError("");
-    try {
-      await request("saveDeckPreset", {
-        ticket,
-        ...(preserveAssignment ? { preserveAssignment: true } : {}),
-        presetId: preset.id,
-        changes: {},
-        replacementPresetId: replacement,
-      });
-      setOpen(false);
-      saved();
-    } catch (reason) {
-      setError((reason as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    return runAction(async (signal) => {
+      setError("");
+      try {
+        await request(
+          "saveDeckPreset",
+          {
+            ticket,
+            ...(preserveAssignment ? { preserveAssignment: true } : {}),
+            presetId: preset.id,
+            changes: {},
+            replacementPresetId: replacement,
+          },
+          signal,
+        );
+        setOpen(false);
+        saved();
+      } catch (reason) {
+        setError((reason as Error).message);
+      }
+    });
   }
   return (
     <AlertDialog
@@ -104,7 +108,7 @@ export function RemovePreset({
         {error && <FieldError role="alert">{error}</FieldError>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={busy} onClick={() => void remove()}>
+          <AlertDialogAction variant="destructive" disabled={busy} onClick={() => remove()}>
             {busy ? "Removing…" : preserveAssignment ? "Remove preset" : "Remove and reassign"}
           </AlertDialogAction>
         </AlertDialogFooter>

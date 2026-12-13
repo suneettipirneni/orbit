@@ -1,4 +1,4 @@
-import { DeckOptions } from "./presets/deck-options";
+import { DeckOptions, prepareOptions } from "./presets/deck-options";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { DeleteDeckPanel } from "./deletion/delete-deck-panel";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
@@ -33,7 +33,7 @@ interface Props {
   refresh: () => void;
   editFilter: () => void;
   pinned: boolean;
-  onPin: () => void;
+  onPin: (pinned: boolean, signal: AbortSignal) => Promise<void>;
   deck: DeckRow;
   deckPath?: string;
   onBrowse: () => void;
@@ -71,7 +71,9 @@ export function DeckDetails({
   onAction,
   returnFocus,
 }: Props) {
-  const [panel, setPanel] = useState<"study" | "limits" | "delete" | "options">();
+  const [panel, setPanel] = useState<
+    "study" | "limits" | "delete" | ReturnType<typeof prepareOptions>
+  >();
   function closePanel(trigger: string) {
     setPanel(undefined);
     onSelect(deck.id);
@@ -148,7 +150,7 @@ export function DeckDetails({
       )}
       {open && <ScheduledCards query={query} revision={revision} open={browseCard} />}
       <DeckCommands
-        options={deck.filtered ? undefined : () => setPanel("options")}
+        options={deck.filtered ? undefined : () => setPanel(prepareOptions(deck.id))}
         browse={desktop && (deck.filtered || !deck.total) ? onBrowse : undefined}
         remove={() => {
           onSelect(deck.id);
@@ -201,7 +203,7 @@ export function DeckDetails({
       <DeckOptions
         deckId={deck.id}
         name={deck.name}
-        open={panel === "options"}
+        options={panel}
         close={() => closePanel("open-deck-options")}
         refresh={refresh}
       />
@@ -210,7 +212,7 @@ export function DeckDetails({
         identity={<DeckCover tone={itemColor(deckPath ?? deck.name)} className="w-8" />}
         title={deck.name}
         description={description}
-        open={open && (inline || panel !== "options")}
+        open={open && (inline || !panel)}
         onOpenChange={onOpenChange}
         returnFocus={returnFocus}
         accessory={
@@ -220,7 +222,7 @@ export function DeckDetails({
             aria-label={pinned ? "Unpin deck" : "Pin deck"}
             title={pinned ? "Unpin deck" : "Pin deck"}
             pressed={pinned}
-            onPressedChange={onPin}
+            changeAction={onPin}
           >
             <Pin />
           </Toggle>
@@ -231,7 +233,7 @@ export function DeckDetails({
             <>
               <Button
                 disabled={!deck.total || (desktop && !available)}
-                onClick={desktop ? () => onAction("study") : onBrowse}
+                action={desktop ? () => onAction("study") : onBrowse}
               >
                 {desktop ? <Play /> : <PanelsTopLeft />}
                 {desktop ? "Study deck" : "Browse cards"}
@@ -245,7 +247,7 @@ export function DeckDetails({
             <>
               <Button
                 disabled={deck.total > 0 && available === 0}
-                onClick={() => onAction(deck.total ? "study" : "addNote")}
+                action={() => onAction(deck.total ? "study" : "addNote")}
               >
                 {deck.total ? <Play /> : <Plus />}
                 {deck.total ? "Study deck" : "Add first note"}

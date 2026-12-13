@@ -15,7 +15,6 @@ import { useDistributionDrilldown } from "./use-distribution-drilldown";
 interface Options {
   view: Distribution;
   separate: boolean;
-  saving: boolean;
   error?: string;
 }
 export function DistributionChart({
@@ -33,18 +32,17 @@ export function DistributionChart({
     {
       view: "states",
       separate: data.separateInactive,
-      saving: false,
     },
   );
-  async function setSeparate(separate: boolean) {
-    patch({ saving: true, error: undefined });
+  async function setSeparate(separate: boolean, signal: AbortSignal) {
+    patch({ error: undefined });
     try {
-      await request("setGraphInactivePreference", { separate });
+      await request("setGraphInactivePreference", { separate }, signal);
+      if (signal.aborted) return;
       patch({ separate });
     } catch (e) {
+      if (signal.aborted) return;
       patch({ error: e instanceof Error ? e.message : String(e) });
-    } finally {
-      patch({ saving: false });
     }
   }
   const rows = distributionRows(data, options.view, options.separate);
@@ -69,8 +67,8 @@ export function DistributionChart({
             <Switch
               id={id}
               checked={options.separate}
-              disabled={options.saving || drilldown.pending}
-              onCheckedChange={setSeparate}
+              disabled={drilldown.pending}
+              changeAction={setSeparate}
             />
           )}
         </LabeledField>

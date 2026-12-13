@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { Button } from "@orbit/ui/button";
@@ -14,11 +17,11 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@orbit/ui/compo
 import { Textarea } from "@orbit/ui/components/ui/textarea";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
-const load = () => request("cardNetworkSettings", {});
+const load = (_: unknown, signal?: AbortSignal) => request("cardNetworkSettings", {}, signal);
 
 export function CardNetworkControl({ profile, refresh }: { profile: string; refresh: () => void }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: runAction } = useButtonAction();
   return (
     <Dialog
       open={open}
@@ -39,7 +42,7 @@ export function CardNetworkControl({ profile, refresh }: { profile: string; refr
           <LoadDomains
             profile={profile}
             busy={busy}
-            setBusy={setBusy}
+            runAction={runAction}
             close={() => setOpen(false)}
             saved={() => {
               setOpen(false);
@@ -54,25 +57,30 @@ export function CardNetworkControl({ profile, refresh }: { profile: string; refr
 interface Props {
   profile: string;
   busy: boolean;
-  setBusy: (busy: boolean) => void;
+  runAction: RunAction;
   close: () => void;
   saved: () => void;
 }
 function LoadDomains(props: Props) {
   const result = useBrowserDetails(load, props.profile, 0);
-  if (!result.fields)
-    return (
-      <p role={result.error ? "alert" : "status"}>{result.error ?? "Loading approved domains…"}</p>
-    );
-  if (result.fields.profile !== props.profile)
-    return <p role="alert">The active profile changed. Reopen network settings.</p>;
-  return <DomainForm {...props} previous={result.fields.domains} />;
+  return (
+    <Read
+      source={result.source}
+      fallback={<SkeletonRows aria-label="Loading approved domains" rows={3} />}
+    >
+      {(fields) => {
+        if (fields.profile !== props.profile)
+          return <p role="alert">The active profile changed. Reopen network settings.</p>;
+        return <DomainForm {...props} previous={fields.domains} />;
+      }}
+    </Read>
+  );
 }
 function DomainForm({
   profile,
   previous,
   busy,
-  setBusy,
+  runAction,
   close,
   saved,
 }: Props & { previous: string[] }) {
@@ -82,26 +90,29 @@ function DomainForm({
   return (
     <form
       className="flex flex-col gap-5"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (busy) return;
-        setBusy(true);
-        setError("");
-        try {
-          await request("saveCardNetworkSettings", {
-            profile,
-            previous,
-            domains: value
-              .split("\n")
-              .map((line) => line.trim())
-              .filter(Boolean),
-          });
-          saved();
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : "Could not save approved domains.");
-        } finally {
-          setBusy(false);
-        }
+
+        return runAction(async (signal) => {
+          setError("");
+          try {
+            await request(
+              "saveCardNetworkSettings",
+              {
+                profile,
+                previous,
+                domains: value
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter(Boolean),
+              },
+              signal,
+            );
+            saved();
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Could not save approved domains.");
+          }
+        });
       }}
     >
       <Field data-invalid={!!error} data-disabled={busy}>

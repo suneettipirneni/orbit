@@ -11,6 +11,7 @@
       "supportsTablet": true
     },
     "userInterfaceStyle": "automatic",
+    "experiments": { "reactCompiler": true },
     "plugins": [
       "expo-router",
       [

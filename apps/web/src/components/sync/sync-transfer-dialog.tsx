@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useRef, useState } from "react";
 import type { Commands } from "@orbit/contracts";
@@ -28,20 +29,22 @@ export function SyncTransferDialog({
   transfer: NonNullable<Prompt["transfer"]>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const { pending, run } = useButtonAction();
+  const [stopReceipt, acknowledge] = useState<string>();
   const [error, setError] = useState("");
   const bytesComplete = transfer.total > 0 && transfer.transferred >= transfer.total;
-  const stopping = submitted || transfer.stopping;
+  const stopping = pending || stopReceipt === ticket || transfer.stopping;
   async function stop() {
-    if (stopping) return;
-    setSubmitted(true);
-    setError("");
-    try {
-      await request("answerWorkspacePrompt", { ticket, accepted: true });
-    } catch (cause) {
-      setSubmitted(false);
-      setError((cause as Error).message);
-    }
+    if (transfer.stopping || stopReceipt === ticket) return;
+    return run(async (signal) => {
+      setError("");
+      try {
+        await request("answerWorkspacePrompt", { ticket, accepted: true }, signal);
+        acknowledge(ticket);
+      } catch (cause) {
+        setError((cause as Error).message);
+      }
+    });
   }
   return (
     <Dialog
@@ -98,7 +101,7 @@ export function SyncTransferDialog({
           )}
         </div>
         <DialogFooter className="m-0 shrink-0 flex-row justify-end py-2.5">
-          <Button variant="secondary" disabled={stopping} onClick={stop}>
+          <Button variant="secondary" disabled={stopping} action={stop}>
             {action ?? "Stop sync"}
           </Button>
         </DialogFooter>

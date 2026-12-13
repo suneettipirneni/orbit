@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { LatexSettingsDialog } from "./latex-settings-dialog";
 import { TypeChangeNotice } from "./type-change-notice";
@@ -35,7 +37,7 @@ export function TypeLibrary({
   setOpen: (b: boolean) => void;
   refresh: () => void;
 }) {
-  const { types, error, s, patch, current, idx, select, visible } = useTypeLibrary(
+  const { source, types, error, s, patch, current, idx, select, visible } = useTypeLibrary(
     profile,
     revision,
     setOpen,
@@ -104,28 +106,35 @@ export function TypeLibrary({
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        ) : !types ? (
-          <p role="status">Loading note types…</p>
-        ) : visible.length ? (
-          <LibraryResults
-            profile={desktop ? profile : undefined}
-            entries={visible}
-            list={s.list}
-            selected={open && current ? entryKey(current) : undefined}
-            choose={select}
-          />
         ) : (
-          <ResultMessage
-            action={
-              s.query && (
-                <Button variant="secondary" onClick={() => patch({ query: "", index: 0 })}>
-                  Clear search
-                </Button>
+          <Read
+            source={source}
+            fallback={<SkeletonRows aria-label="Loading note types" rows={5} />}
+          >
+            {() =>
+              visible.length ? (
+                <LibraryResults
+                  profile={desktop ? profile : undefined}
+                  entries={visible}
+                  list={s.list}
+                  selected={open && current ? entryKey(current) : undefined}
+                  choose={select}
+                />
+              ) : (
+                <ResultMessage
+                  action={
+                    s.query && (
+                      <Button variant="secondary" onClick={() => patch({ query: "", index: 0 })}>
+                        Clear search
+                      </Button>
+                    )
+                  }
+                >
+                  No matching {s.templates ? "card templates" : "note types"}.
+                </ResultMessage>
               )
             }
-          >
-            No matching {s.templates ? "card templates" : "note types"}.
-          </ResultMessage>
+          </Read>
         )}
       </section>
       {current && open && (!s.modal || wide) && (

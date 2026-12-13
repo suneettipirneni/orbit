@@ -1,3 +1,4 @@
+import { useValueAction, type ChangeProps } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
@@ -9,14 +10,19 @@ export function Switcher({
   labels,
   index,
   select,
+  changeAction,
 }: {
   labels: string[];
   index: number;
-  select: (i: number) => void;
-}) {
+} & ChangeProps<number, "select">) {
+  const { displayed, change } = useValueAction(index, changeAction);
   return (
     <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
-      <Picker selection={index} onSelectionChange={select} modifiers={[pickerStyle("segmented")]}>
+      <Picker
+        selection={displayed}
+        onSelectionChange={select ?? change}
+        modifiers={[pickerStyle("segmented")]}
+      >
         {labels.map((label, i) => (
           <Option key={label} modifiers={[tag(i)]}>
             {label}
@@ -46,7 +52,11 @@ export function Outlook({ data, activity = false }: { data: Library; activity?: 
           </Text>
         </View>
         <View style={{ width: 160 }}>
-          <Switcher labels={["Forecast", "Activity"]} index={mode} select={set} />
+          <Switcher
+            labels={["Forecast", "Activity"]}
+            index={mode}
+            changeAction={(next) => set(next)}
+          />
         </View>
       </View>
       <View>

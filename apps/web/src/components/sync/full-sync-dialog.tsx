@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useRef, useState } from "react";
 import type { Commands, FullSyncDirection } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -50,18 +51,21 @@ export function FullSyncDialog({
   const { directions } = fullSync;
   const single = directions.length === 1 ? directions[0] : undefined;
   const [direction, setDirection] = useState<FullSyncDirection | undefined>(single);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   const cancelButton = useRef<HTMLButtonElement>(null);
-  async function answer(choice?: FullSyncDirection) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await request("answerWorkspacePrompt", { ticket, accepted: !!choice, direction: choice });
-    } catch (reason) {
-      setError((reason as Error).message);
-      setBusy(false);
-    }
+  function answer(choice?: FullSyncDirection) {
+    return execute(async (signal) => {
+      try {
+        await request(
+          "answerWorkspacePrompt",
+          { ticket, accepted: !!choice, direction: choice },
+          signal,
+        );
+      } catch (reason) {
+        setError((reason as Error).message);
+      }
+    });
   }
   return (
     <Dialog
@@ -124,7 +128,7 @@ export function FullSyncDialog({
           <DialogClose render={<Button ref={cancelButton} variant="secondary" disabled={busy} />}>
             Cancel
           </DialogClose>
-          <Button disabled={busy || !direction} onClick={() => answer(direction)}>
+          <Button disabled={busy || !direction} action={() => answer(direction)}>
             {direction ? copy[direction].action : "Continue"}
           </Button>
         </DialogFooter>

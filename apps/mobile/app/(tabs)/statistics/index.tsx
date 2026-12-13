@@ -1,10 +1,19 @@
+import { Suspense } from "react";
 import { Outlook } from "../../../src/outlook";
 import { Stack } from "expo-router";
 import { Text, View, useWindowDimensions } from "react-native";
 import { grades, sum, useLibrary } from "../../../src/collection";
-import { Page, Pending, Week, gradeColors, s } from "../../../src/ui";
+import { Page, LoadError, Skeleton, Week, gradeColors, s } from "../../../src/ui";
 
-export default function Statistics() {
+export default function StatisticsScreen() {
+  return (
+    <Suspense fallback={<StatisticsLoading />}>
+      <Statistics />
+    </Suspense>
+  );
+}
+
+function Statistics() {
   const stacked = useWindowDimensions().fontScale > 1.25;
   const { data, error, refresh } = useLibrary();
   const days = data?.days ?? [];
@@ -23,7 +32,7 @@ export default function Statistics() {
         }}
       />
       {error || !data ? (
-        <Pending error={error} retry={refresh} />
+        <LoadError error={error} retry={refresh} />
       ) : (
         <Page>
           <View style={s.between}>
@@ -91,5 +100,22 @@ export default function Statistics() {
         </Page>
       )}
     </>
+  );
+}
+
+function StatisticsLoading() {
+  return (
+    <View
+      accessible
+      accessibilityLabel="Loading statistics"
+      accessibilityState={{ busy: true }}
+      style={[s.screen, { gap: 20, paddingHorizontal: 20, paddingTop: 60 }]}
+    >
+      <Skeleton width="36%" height={20} />
+      <Skeleton width="100%" height={84} />
+      <Skeleton width="42%" height={20} />
+      <Skeleton width="100%" height={168} />
+      <Skeleton width="100%" height={138} />
+    </View>
   );
 }

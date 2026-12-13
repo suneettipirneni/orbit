@@ -14,7 +14,8 @@ try {
   try {
     const page = await app.firstWindow();
     page.setDefaultTimeout(7000);
-    await page.locator(".study-metrics").waitFor();
+    // Empty profiles show the first-session card until a review exists.
+    await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
     const now = Date.now();
     let requests = 0;
     let boundary = Math.floor(now / 1000) + 2;

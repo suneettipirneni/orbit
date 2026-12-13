@@ -1,3 +1,4 @@
+import type { RunAction } from "@orbit/react-hooks";
 import { RetentionWorkload } from "./retention-workload";
 import { useExitGuard } from "../../workspace/use-exit-guard";
 import { useRetentionWorkload } from "./use-retention-workload";
@@ -41,14 +42,14 @@ export function PresetForm({
   deckId,
   source,
   busy,
-  setBusy,
+  runAction,
   close,
   saved,
 }: {
   deckId: number;
   source: DeckPresets;
   busy: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   close: () => void;
   saved: () => void;
 }) {
@@ -66,8 +67,8 @@ export function PresetForm({
     },
   );
   const preset = source.presets.find((p) => p.id === state.selected)!;
-  const fit = usePresetOptimization(setBusy);
-  const workload = useRetentionWorkload(setBusy);
+  const fit = usePresetOptimization(runAction);
+  const workload = useRetentionWorkload(runAction);
   const values = fsrsValues(source, preset, state.scheduler);
   const { changes, errors } = evaluateDraft(preset.settings, state.draft, values.enabled);
   const invalidRetention = values.presetInvalid || values.deckInvalid;
@@ -110,27 +111,30 @@ export function PresetForm({
     (edited || copying || (reassigned && !state.preserveAssignment) || state.applyToChildren);
   async function save() {
     if (!canSave) return;
-    setBusy(true);
-    patch({ error: "" });
-    try {
-      await request("saveDeckPreset", {
-        ticket: source.ticket,
-        presetId: preset.id,
-        changes,
-        ...(state.preserveAssignment
-          ? { preserveAssignment: true }
-          : { applyToChildren: state.applyToChildren }),
-        optimizationId: fit.id,
-        ...values.updates,
-        ...(state.copy !== null ? { copyName: state.copy.trim() } : {}),
-        ...(state.rename !== null ? { rename: state.rename.trim() } : {}),
-      });
-      saved();
-    } catch (error) {
-      patch({ error: (error as Error).message });
-    } finally {
-      setBusy(false);
-    }
+    return runAction(async (signal) => {
+      patch({ error: "" });
+      try {
+        await request(
+          "saveDeckPreset",
+          {
+            ticket: source.ticket,
+            presetId: preset.id,
+            changes,
+            ...(state.preserveAssignment
+              ? { preserveAssignment: true }
+              : { applyToChildren: state.applyToChildren }),
+            optimizationId: fit.id,
+            ...values.updates,
+            ...(state.copy !== null ? { copyName: state.copy.trim() } : {}),
+            ...(state.rename !== null ? { rename: state.rename.trim() } : {}),
+          },
+          signal,
+        );
+        saved();
+      } catch (error) {
+        patch({ error: (error as Error).message });
+      }
+    });
   }
   const scope = state.preserveAssignment
     ? "Unused preset · no deck assignments will change."
@@ -263,7 +267,7 @@ export function PresetForm({
               ticket={source.ticket}
               preset={preset}
               busy={busy}
-              setBusy={setBusy}
+              runAction={runAction}
               saved={saved}
               preserveAssignment={state.preserveAssignment}
               disabled={
@@ -280,7 +284,7 @@ export function PresetForm({
               preset={preset}
               presets={source.presets}
               busy={busy}
-              setBusy={setBusy}
+              runAction={runAction}
               saved={saved}
               preserveAssignment={state.preserveAssignment}
               disabled={
@@ -327,7 +331,7 @@ export function PresetForm({
                         errors.has("fsrsParams6")
                       }
                       estimate={() =>
-                        void workload.estimate(workloadKey, {
+                        workload.estimate(workloadKey, {
                           ticket: source.ticket,
                           presetId: preset.id,
                           ...(fit.id
@@ -371,7 +375,7 @@ export function PresetForm({
                               : ""
                       }
                       optimize={() =>
-                        void fit.optimize({
+                        fit.optimize({
                           ticket: source.ticket,
                           presetId: preset.id,
                           relearnSteps: changes.relearnSteps ?? preset.settings.relearnSteps,
@@ -381,20 +385,18 @@ export function PresetForm({
                     <BatchOptimizationDialog
                       deckId={deckId}
                       disabled={busy || copying || reassigned || edited || !source.fsrs}
-                      setBusy={setBusy}
+                      runAction={runAction}
                       saved={saved}
                     />
                     <SimulationDialog
                       source={source}
                       disabled={busy || copying || reassigned || edited}
-                      setBusy={setBusy}
+                      runAction={runAction}
                     />
                     <EvaluationField
                       state={fit.evaluation}
                       disabled={busy || copying || reassigned || trainingChanged}
-                      evaluate={() =>
-                        void fit.evaluate({ ticket: source.ticket, presetId: preset.id })
-                      }
+                      evaluate={() => fit.evaluate({ ticket: source.ticket, presetId: preset.id })}
                     />
                   </>
                 )}
@@ -458,7 +460,7 @@ export function PresetForm({
             Cancel
           </Button>
         )}
-        <Button disabled={!canSave} onClick={() => void save()}>
+        <Button disabled={!canSave} action={() => save()}>
           {fit.state.phase === "running"
             ? "Optimizing…"
             : fit.evaluation.job

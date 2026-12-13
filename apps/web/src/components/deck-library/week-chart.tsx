@@ -1,5 +1,10 @@
-import { BarChart } from "../statistics/bar-chart";
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { lazy, Suspense, ViewTransition } from "react";
 import { ratings } from "../statistics/series";
+
+const BarChart = lazy(() =>
+  import("../statistics/bar-chart").then((m) => ({ default: m.BarChart })),
+);
 
 type Day = { label: string; full: string; count: number; answers?: readonly number[] };
 
@@ -23,16 +28,24 @@ export function WeekChart({ days, history }: { days: Day[]; history: boolean }) 
     );
   }
   return (
-    <BarChart
-      compact
-      title={history ? "Answers by day" : "Scheduled reviews by day"}
-      series={history ? ratings : ["Scheduled reviews"]}
-      unit={history ? "answers" : "reviews"}
-      bars={days.map((day) => ({
-        label: day.full,
-        axisLabel: day.label,
-        values: day.answers ?? [day.count],
-      }))}
-    />
+    <Suspense
+      fallback={
+        <Skeleton role="status" aria-label="Loading study activity" className="h-36 w-full" />
+      }
+    >
+      <ViewTransition default="none" enter="orbit-reveal">
+        <BarChart
+          compact
+          title={history ? "Answers by day" : "Scheduled reviews by day"}
+          series={history ? ratings : ["Scheduled reviews"]}
+          unit={history ? "answers" : "reviews"}
+          bars={days.map((day) => ({
+            label: day.full,
+            axisLabel: day.label,
+            values: day.answers ?? [day.count],
+          }))}
+        />
+      </ViewTransition>
+    </Suspense>
   );
 }
