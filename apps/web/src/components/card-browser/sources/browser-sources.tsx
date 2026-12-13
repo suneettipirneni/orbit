@@ -1,3 +1,4 @@
+import type { useStudySets } from "../../study-sets/use-study-sets";
 import { useSourceTree } from "./use-source-tree";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -23,6 +24,7 @@ function usePendingSearch(scope: string, revision: number) {
 }
 export function BrowserSources({
   host,
+  sets,
   decks,
   saved,
   labels,
@@ -33,6 +35,7 @@ export function BrowserSources({
   disabled,
   refresh,
 }: {
+  sets: ReturnType<typeof useStudySets>;
   host: HTMLElement | null;
   decks: DeckRow[];
   saved: SavedSearch[];
@@ -53,7 +56,16 @@ export function BrowserSources({
   const [failure, setFailure] = useState("");
   const ticketRef = usePendingSearch(JSON.stringify([current, mode, disabled]), revision);
   async function choose(node: SourceNode, event: MouseEvent) {
-    if (!node.term || disabled) return;
+    if (disabled) return;
+    if (node.setId) {
+      ++ticketRef.current;
+      setFailure("");
+      setSelection(undefined);
+      await sets.openSource(node.setId);
+      if (isMobile) setOpenMobile(false);
+      return;
+    }
+    if (!node.term) return;
     const additive = event.metaKey || event.ctrlKey;
     const join: SidebarSearch["join"] = additive
       ? event.shiftKey
@@ -73,7 +85,7 @@ export function BrowserSources({
       });
       if (ticketRef.current !== id) return;
       setSelection(join === "only" && !event.altKey ? { key: node.key, query } : undefined);
-      apply(query);
+      apply(join === "only" ? query : sets.wrap(query));
       if (isMobile) setOpenMobile(false);
     } catch (e) {
       if (ticketRef.current === id) setFailure((e as Error).message);
@@ -90,9 +102,22 @@ export function BrowserSources({
             manage={disabled ? undefined : management.manage}
             tree={tree}
             source={source}
-            nodes={sourceNodes(decks, saved, labels, fields?.tags ?? [], fields?.types ?? [])}
+            nodes={sourceNodes(
+              decks,
+              saved,
+              labels,
+              fields?.tags ?? [],
+              fields?.types ?? [],
+              sets.info?.sets,
+            )}
             choose={choose}
-            selected={selection?.query === current ? selection.key : undefined}
+            selected={
+              sets.active
+                ? "set:" + sets.active.id
+                : selection?.query === current
+                  ? selection.key
+                  : undefined
+            }
             error={failure || error}
             commands={commands}
           />,

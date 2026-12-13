@@ -46,6 +46,8 @@ export function WorkspaceFinder({
   const screens: Screen[] = [
     "Deck library",
     "Card browser",
+    "Study sets",
+    "Time Machine",
     "Statistics",
     "Note types",
     ...(desktop

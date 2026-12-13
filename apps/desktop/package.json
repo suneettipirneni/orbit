@@ -8,7 +8,7 @@
     "check": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.ts && node test/editor-audit.ts && node test/statistics-audit.ts && node test/filtered-deck-audit.ts",
     "start": "node packaging/cloze-helper.ts && electron .",
-    "test:electron": "node test/electron-smoke.ts && node test/browser-siblings.ts && node test/browser-row-range.ts && node test/electron-transfers.ts",
+    "test:electron": "node test/electron-smoke.ts && node test/browser-siblings.ts && node test/browser-row-range.ts && node test/study-sets.ts && node test/time-machine.ts && node test/electron-transfers.ts",
     "package:mac": "node packaging/macos.ts"
   },
   "dependencies": {

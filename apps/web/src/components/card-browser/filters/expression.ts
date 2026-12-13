@@ -15,7 +15,15 @@ export const fields = {
   introduced: "First studied (days)",
   edited: "Note edited (days)",
 } as const;
-export type Field = keyof typeof fields;
+export const changeFields = {
+  change: "Change type",
+  property: "Changed property",
+  before: "Before",
+  after: "After",
+  source: "Source",
+  steps: "Event count",
+} as const;
+export type Field = keyof typeof fields | keyof typeof changeFields;
 export type Rule = {
   id: string;
   type: "rule";
@@ -26,13 +34,32 @@ export type Rule = {
 };
 export type Group = { id: string; type: "group"; join: "all" | "any"; items: (Rule | Group)[] };
 export const choices: Partial<Record<Field, string[]>> = {
+  change: [
+    "Unsuspended",
+    "Suspended",
+    "Flag",
+    "Fields",
+    "Tags",
+    "Added",
+    "Deleted",
+    "Deck",
+    "Decks",
+    "Study sets",
+    "Schedule",
+    "Reviews",
+    "Lapses",
+    "Note type",
+    "Buried",
+    "Unburied",
+  ],
+  source: ["Browser", "Editor", "Study", "Study set", "Undo", "Redo"],
   mark: ["marked"],
   state: ["new", "due", "review", "learn", "suspended", "buried"],
   flag: ["0", "1", "2", "3", "4", "5", "6", "7"],
 };
 export const dayWindow = (field: Field) => ["added", "introduced", "edited"].includes(field);
 export const numeric = (field: Field) =>
-  dayWindow(field) || ["ivl", "reps", "lapses"].includes(field);
+  dayWindow(field) || ["ivl", "reps", "lapses", "steps"].includes(field);
 export function rule(field: Field = "state"): Rule {
   return {
     type: "rule",
@@ -93,6 +120,8 @@ function expression(item: Rule | Group): string {
   const value = item.value.trim();
   if (!value) return "";
   const prefix = op === "not" ? "-" : "";
+  if (field === "steps")
+    return prefix + "steps:" + (op === "gt" ? ">" : op === "lt" ? "<" : "") + value;
   if (field === "rated") {
     const when = op === "on" ? "prop:rated=" + -Number(value) : "rated:" + value;
     return prefix + when + (item.rating ? ":" + item.rating : "");

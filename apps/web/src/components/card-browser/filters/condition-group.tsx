@@ -4,8 +4,16 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
 import { RuleValue } from "./rule-value";
 import { Plus, ListTree, Trash2 } from "lucide-react";
-import { fields, rule, group, type Group, type Rule, type Field } from "./expression";
-function Condition({ value, change }: { value: Rule; change: (rule: Rule) => void }) {
+import { fields, changeFields, rule, group, type Group, type Rule, type Field } from "./expression";
+function Condition({
+  value,
+  change,
+  history,
+}: {
+  history: boolean;
+  value: Rule;
+  change: (rule: Rule) => void;
+}) {
   const { field } = value;
   return (
     <>
@@ -15,7 +23,9 @@ function Condition({ value, change }: { value: Rule; change: (rule: Rule) => voi
         onValueChange={(selectionValue) =>
           change({ ...rule(selectionValue as Field), id: value.id })
         }
-        items={Object.entries(fields).map(([k, label]) => ({ label: label, value: k }))}
+        items={Object.entries(history ? { ...changeFields, ...fields } : fields).map(
+          ([k, label]) => ({ label: label, value: k }),
+        )}
       />
       <RuleValue value={value} change={change} />
     </>
@@ -25,11 +35,14 @@ export function ConditionGroup({
   value,
   change,
   remove,
+  history = false,
 }: {
+  history?: boolean;
   value: Group;
   change: (g: Group) => void;
   remove?: () => void;
 }) {
+  const newRule = () => rule(history ? "change" : "state");
   function update(index: number, next: Rule | Group) {
     change({ ...value, items: value.items.map((item, i) => (i === index ? next : item)) });
   }
@@ -85,11 +98,16 @@ export function ConditionGroup({
           }
         >
           {item.type === "group" ? (
-            <ConditionGroup value={item} change={(g) => update(i, g)} remove={() => drop(i)} />
+            <ConditionGroup
+              history={history}
+              value={item}
+              change={(g) => update(i, g)}
+              remove={() => drop(i)}
+            />
           ) : (
             <>
               <span>{i === 0 ? "Where" : value.join === "all" ? "AND" : "OR"}</span>
-              <Condition value={item} change={(r) => update(i, r)} />
+              <Condition history={history} value={item} change={(r) => update(i, r)} />
               <Button
                 variant="ghost"
                 type="button"
@@ -108,7 +126,7 @@ export function ConditionGroup({
           variant="ghost"
           type="button"
           size="xs"
-          onClick={() => change({ ...value, items: [...value.items, rule()] })}
+          onClick={() => change({ ...value, items: [...value.items, newRule()] })}
         >
           <Plus />
           Condition
@@ -117,7 +135,7 @@ export function ConditionGroup({
           variant="ghost"
           type="button"
           size="xs"
-          onClick={() => change({ ...value, items: [...value.items, group()] })}
+          onClick={() => change({ ...value, items: [...value.items, group([newRule()])] })}
         >
           <ListTree />
           Condition group

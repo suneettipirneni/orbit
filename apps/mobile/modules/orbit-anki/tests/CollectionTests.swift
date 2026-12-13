@@ -3,6 +3,51 @@ import Testing
 @testable import OrbitAnki
 
 struct CollectionTests {
+    @Test func sharedStudyCards() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = Collection(folder: folder)
+        try await db.sampleDeck()
+        let ids = try await db.search("", scope: "", deckID: nil)
+        let cards = try await db.studyCards(ids: ids)
+        #expect(cards.count == 6)
+        let refs = cards.prefix(2).map(\.ref)
+        try await db.updateSet("Exam", refs: refs + refs, remove: false)
+        #expect(try await db.studySets().last?.refs == refs)
+        let suspend = StudyChange(card: cards[0], suspend: true)
+        _ = try await db.changeStudyCards([suspend], incoming: false)
+        let active = try await db.studyCards(refs: refs)
+        let mixed = active.map { StudyChange(card: $0, suspend: !$0.suspended) }
+        let step = try await db.changeStudyCards(mixed, incoming: true)
+        #expect(try await db.studySets().first?.refs.isEmpty == true)
+        await #expect(throws: OrbitError.self) { try await db.changeStudyCards(mixed, incoming: true) }
+        try await db.undoStudyChanges(step)
+        #expect(try await db.studyCards(refs: refs) == active)
+        _ = try await db.changeStudyCards(mixed, incoming: false)
+        #expect(try await db.studySets().first?.refs == [refs[0]])
+        let events = try await db.history()
+        #expect(events.filter { $0.source == "Undo" }.count == 2)
+        #expect(events.filter { $0.field == "State" }.count == 7)
+        try await db.clearHistory()
+        #expect(try await db.history().isEmpty)
+        #expect(try await db.studySets().last?.refs == refs)
+    }
+    @Test func compactHistory() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = Collection(folder: folder)
+        let events = (0..<200).map { index in
+            HistoryEvent(ref: StudyRef(note_guid: "test-\(index)", card_ord: 0),
+                         field: "State", before: "Suspended", after: "Active", source: "Browser")
+        }
+        try await db.record([events[0]])
+        try await db.record(events)
+        let journal = folder.appending(path: "Time Machine")
+        let file = try #require(FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil).last)
+        #expect(try Data(contentsOf: file).count < JSONEncoder().encode(events).count / 2)
+        let result = try await Collection(folder: folder).history()
+        #expect(result.map(\.ref) == [events[0].ref] + events.map(\.ref))
+    }
     @Test func offlineStudy() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -28,6 +73,7 @@ struct CollectionTests {
         #expect(try await db.library().days.last?.ratings == [0, 0, 0, 1])
         let detail = try await db.detail(row.id)
         #expect(detail.history.first?.rating == 4)
+        #expect(try await db.history().last?.field == "Reviews")
         #expect(detail.deck == "Languages::Italian")
         #expect(try await db.library().forecast.reduce(0, +) == 1)
         try await db.undo()

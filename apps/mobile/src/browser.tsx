@@ -1,18 +1,20 @@
-import { useDeckRoutes, useStudyLayout } from "./layout";
+import { Row } from "./browser-row";
+import { StudySets } from "./study-sets";
+import { useStudyLayout } from "./layout";
 import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
 import { pendingRead } from "@orbit/react-hooks";
-import { Suspense, use, startTransition, useCallback, useRef, useState, memo } from "react";
+import { Suspense, use, startTransition, useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { cards, db, message, type CardRow } from "./collection";
 import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
 import { labelStyle } from "@expo/ui/swift-ui/modifiers";
 import { StudySplit, DetailPane, useCompactSearch } from "./split";
 import { CardInspector } from "./card-detail";
-import { Cover } from "./artwork";
-import { ScreenFrame, InSplitView, Icon, LoadError, Skeleton, State, color, s } from "./ui";
 
-const labels = ["All cards", "Due", "New", "Marked"];
-const scopes = ["", "is:due", "is:new", "tag:marked"];
+import { ScreenFrame, InSplitView, Icon, LoadError, Skeleton, color, s } from "./ui";
+
+const labels = ["All cards", "Due", "New", "Marked", "Suspended"];
+const scopes = ["", "is:due", "is:new", "tag:marked", "is:suspended"];
 type CardPage = { total: number; rows: CardRow[]; cursor?: string };
 const keyFor = (item: CardRow) => item.id;
 function Separator() {
@@ -43,7 +45,12 @@ export default function Browse() {
   const [result, show] = useState<CardPage>();
   const [error, fail] = useState("");
   const loadMore = useRef<(() => void) | undefined>(undefined);
+  const [members, limit] = useState<string[]>();
+  const [checked, choose] = useState<Set<string>>();
   const term = text.trim();
+  const scoped = members
+    ? "cid:" + members.join(",") + (scopes[scope] ? " " + scopes[scope] : "")
+    : scopes[scope];
   useFocusEffect(
     useCallback(() => {
       if (!ready) return;
@@ -56,7 +63,7 @@ export default function Browse() {
           const continuation = cursor;
           const raw = continuation
             ? await db.more(continuation)
-            : await db.browse(term, scopes[scope], deck || null);
+            : await db.browse(term, scoped, deck || null);
           const page: CardPage = JSON.parse(raw);
           if (!active) {
             if (page.cursor) void db.endSearch(page.cursor);
@@ -83,7 +90,7 @@ export default function Browse() {
         loadMore.current = undefined;
         if (cursor) void db.endSearch(cursor);
       };
-    }, [deck, term, scope, initial, ready]),
+    }, [deck, term, scoped, initial, ready]),
   );
   const split = !pad && (wide || !!selected);
   const searchRef = useCompactSearch(split, text);
@@ -93,6 +100,33 @@ export default function Browse() {
   ) : (
     <Suspense fallback={<CardListLoading />}>
       <CardList
+        tools={
+          <>
+            <StudySets
+              selected={checked}
+              toggle={() => choose(checked ? undefined : new Set())}
+              finish={() => choose(undefined)}
+              refresh={() => reset(pendingRead<CardPage>())}
+              browse={(ids) => {
+                limit(ids);
+                select(undefined);
+                filter(0);
+              }}
+            />
+            {members && (
+              <Pressable accessibilityRole="button" onPress={() => limit(undefined)}>
+                <Text style={[s.caption, { color: color.blue }]}>Clear study set filter</Text>
+              </Pressable>
+            )}
+          </>
+        }
+        checked={checked}
+        toggle={(id) => {
+          const next = new Set(checked);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          choose(next);
+        }}
         initial={initial.promise}
         selection={split || columns ? active : undefined}
         select={split || columns ? select : undefined}
@@ -289,6 +323,9 @@ export default function Browse() {
 }
 
 function CardList({
+  tools,
+  checked,
+  toggle,
   selection,
   select,
   initial,
@@ -298,6 +335,9 @@ function CardList({
   more,
   inDeck,
 }: {
+  tools: React.ReactNode;
+  checked?: Set<string>;
+  toggle: (id: string) => void;
   selection?: string;
   select?: (id: string) => void;
   initial: Promise<CardPage>;
@@ -310,9 +350,15 @@ function CardList({
   const result = page ?? use(initial);
   const renderRow = useCallback(
     ({ item }: { item: CardRow }) => (
-      <Row item={item} inDeck={inDeck} selected={selection === item.id} select={select} />
+      <Row
+        item={item}
+        inDeck={inDeck}
+        selected={checked ? checked.has(item.id) : selection === item.id}
+        selecting={!!checked}
+        select={checked ? toggle : select}
+      />
     ),
-    [inDeck, selection, select],
+    [inDeck, selection, select, checked, toggle],
   );
   return (
     <ScreenFrame transparent>
@@ -329,6 +375,7 @@ function CardList({
         onEndReached={more}
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 10, paddingHorizontal: select ? 10 : 0 }}>
+            {tools}
             <Text style={s.caption}>
               {scope ? labels[scope] + " · " : ""}
               {cards(result.total)}
@@ -350,56 +397,6 @@ function CardList({
     </ScreenFrame>
   );
 }
-
-const Row = memo(function Row({
-  item,
-  inDeck,
-  selected,
-  select,
-}: {
-  selected: boolean;
-  select?: (id: string) => void;
-  item: CardRow;
-  inDeck: boolean;
-}) {
-  const routes = useDeckRoutes();
-  const path = item.deck.split(" › ");
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={({ pressed }) => [
-        s.item,
-        { paddingHorizontal: select ? 10 : 0, opacity: pressed ? 0.6 : 1 },
-        selected && { backgroundColor: color.selected, borderRadius: 16 },
-      ]}
-      onPress={() =>
-        select
-          ? select(item.id)
-          : router.push({
-              pathname: inDeck ? routes.card : "/browse/card",
-              params: { id: item.id },
-            })
-      }
-    >
-      <View style={{ flex: 1, gap: 8 }}>
-        <Text style={s.label} numberOfLines={2}>
-          {item.title}
-        </Text>
-        <View style={[s.row, { gap: 9 }]}>
-          <Cover name={path[0]} width={14} />
-          <Text style={[s.caption, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="head">
-            {item.deck}
-          </Text>
-          <Text style={s.caption}>·</Text>
-          <State queue={item.queue} />
-        </View>
-      </View>
-      {item.marked && <Icon name="star.fill" tint={color.orange} size={16} />}
-      {!select && <Icon name="chevron.right" tint={color.muted} size={14} />}
-    </Pressable>
-  );
-});
 
 function CardListLoading() {
   return (

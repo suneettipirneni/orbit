@@ -8,7 +8,7 @@ import {
   PopoverTitle,
 } from "@orbit/ui/components/ui/popover";
 import { Button } from "@orbit/ui/button";
-import { fields, rule, type Field, type Rule } from "./expression";
+import { fields, changeFields, rule, type Field, type Rule } from "./expression";
 import { RuleValue } from "./rule-value";
 
 export function FieldFilter({
@@ -54,7 +54,7 @@ export function FieldFilter({
         className="max-h-(--available-height) w-60 max-w-[calc(100vw-1rem)] overflow-y-auto"
       >
         <PopoverHeader>
-          <PopoverTitle>{fields[field]}</PopoverTitle>
+          <PopoverTitle>{{ ...fields, ...changeFields }[field]}</PopoverTitle>
         </PopoverHeader>
         {draft && (
           <form

@@ -20,7 +20,8 @@ const filterFields: Partial<Record<ColumnKey, Field>> = {
   lapses: "lapses",
 };
 interface Props {
-  filterBy: (item: Rule) => void;
+  review?: boolean;
+  filterBy?: (item: Rule) => void;
   columns: typeof availableColumns;
   layout: ColumnLayout;
   pinned: boolean;
@@ -32,6 +33,7 @@ interface Props {
   checkAll: (checked: boolean) => void;
 }
 export function GridHeader({
+  review,
   filterBy,
   columns,
   layout,
@@ -55,6 +57,11 @@ export function GridHeader({
             check={checkAll}
           />
         </TableHead>
+        {review && (
+          <TableHead scope="col" className="h-8 px-2">
+            Change
+          </TableHead>
+        )}
         {columns.map(({ key, label, numeric, width }) => {
           const order = sort?.column === key ? sort.direction : undefined;
           const Icon = order === "asc" ? ArrowUp : order === "desc" ? ArrowDown : ChevronsUpDown;
@@ -100,7 +107,7 @@ export function GridHeader({
                     )}
                   </span>
                 )}
-                {field && <FieldFilter field={field} column={label} apply={filterBy} />}
+                {field && filterBy && <FieldFilter field={field} column={label} apply={filterBy} />}
               </div>
             </ColumnHeader>
           );

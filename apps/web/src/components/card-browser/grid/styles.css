@@ -1,4 +1,12 @@
 @layer components {
+  [data-study-set] .grid-scroll,
+  .study-review-grid .grid-scroll {
+    --grid-state-width: 112px;
+    --grid-due-width: 102px;
+  }
+  .study-review-grid .card-grid [role="checkbox"][data-disabled] {
+    opacity: 0.35;
+  }
   .grid-scroll {
     @apply isolate max-w-full;
     scrollbar-width: thin;

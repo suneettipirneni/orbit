@@ -12,6 +12,7 @@ export function BatchToolbar({
   onExport,
   labels,
   selection,
+  setActions,
   previewSearch,
   mode,
   revision,
@@ -20,6 +21,7 @@ export function BatchToolbar({
   batch: CardBatch;
   onExport?: () => void;
   selection: React.ReactNode;
+  setActions: React.ReactNode;
   labels: Record<string, string>;
   previewSearch?: PreviewSearch;
   mode: "cards" | "notes";
@@ -56,6 +58,7 @@ export function BatchToolbar({
       aria-label={mode === "cards" ? "Selected card actions" : "Selected note actions"}
     >
       {selection}
+      {setActions}
       <ButtonGroup aria-label="Organize selected notes">
         <Button
           id="open-card-move"

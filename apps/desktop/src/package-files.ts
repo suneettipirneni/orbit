@@ -1,7 +1,7 @@
 import { app } from "electron";
 import { basename, resolve } from "node:path";
 
-const isPackage = (name: string) => /\.(apkg|colpkg)$/i.test(name);
+const isPackage = (name: string) => /\.(apkg|colpkg|ankipatch|antipatch)$/i.test(name);
 
 export function receivePackageFiles() {
   const files = new Set<string>();

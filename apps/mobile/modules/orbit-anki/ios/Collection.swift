@@ -3,9 +3,9 @@ import Foundation
 import COrbit
 #endif
 
-private typealias Object = [String: Any]
+typealias Object = [String: Any]
 
-private extension Dictionary where Key == String, Value == Any {
+extension Dictionary where Key == String, Value == Any {
     func read<T>(_ key: String) throws -> T {
         guard let value = self[key] as? T else {
             throw OrbitError("Anki returned an unexpected value for \(key).")
@@ -36,10 +36,11 @@ private final class Backend {
 }
 
 actor Collection {
-    private let folder: URL
+    let folder: URL
     private var media: URL { folder.appending(path: "collection.media") }
     private var backend: Backend?
-    private var issued: Turn?
+    var issued: Turn?
+    var inverses: [Int: [HistoryEvent]] = [:]
     private enum Matches {
         case all(before: String, remaining: Int)
         case filtered(ArraySlice<String>)
@@ -64,7 +65,7 @@ actor Collection {
     }
 
     @discardableResult
-    private func call(_ method: String, _ input: Object = [:]) throws -> Object {
+    func call(_ method: String, _ input: Object = [:]) throws -> Object {
         let data = try engine().data(method, input)
         guard let object = try JSONSerialization.jsonObject(with: data) as? Object else {
             throw OrbitError("Invalid response to \(method).")
@@ -72,7 +73,7 @@ actor Collection {
         return object
     }
 
-    private func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
+    func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
         let data = try engine().data("DBCommand", [
             "kind": "query", "sql": sql, "args": args, "first_row_only": false
         ])
@@ -381,17 +382,24 @@ extension Collection {
         current["customData"] = card["customData"]
         let elapsed = turn.started.duration(to: .now).components
         let ms = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+        let previous = (card["reps"] as? Int) ?? 0
         try call("AnswerCard", [
             "cardId": turn.cardID, "currentState": current,
             "newState": try states.read(grade.rawValue) as Object, "rating": grade.rawValue.uppercased(),
             "answeredAtMillis": String(Int(Date.now.timeIntervalSince1970 * 1000)),
             "millisecondsTaken": min(ms, 60_000)
         ])
+        if let ref = try? studyCards(ids: [turn.cardID]).first?.ref,
+           let step = try? call("GetUndoStatus")["lastStep"] as? Int {
+            try? record([HistoryEvent(ref: ref, field: "Reviews", before: String(previous),
+                                      after: String(previous + 1), source: grade.rawValue.capitalized)], step: step)
+        }
         issued = nil
     }
 
     func undo() throws {
-        try call("Undo")
+        let result = try call("Undo")
+        if let step = result["counter"] as? Int { recordUndo(step) }
         issued = nil
     }
 }

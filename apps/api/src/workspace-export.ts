@@ -8,6 +8,7 @@ import { transferDeckName } from "@orbit/collection/transfer-metadata";
 
 type Context = Commands["transferContext"]["output"];
 const formats = {
+  ankipatch: "Study set",
   notes: "Notes in plain text",
   cards: "Cards in plain text",
   apkg: "Deck package",
@@ -34,9 +35,12 @@ export async function exportWorkspaceFile(
       ? undefined
       : transferDeckName(join(context.folder, "collection.anki2"), options.deckId);
   const extension = format === "notes" || format === "cards" ? "txt" : format;
-  const stem = options.selection
-    ? "Selected " + options.selection.mode
-    : (deck || profile).replace(/[\\/:*?"<>|]/g, "_");
+  const stem =
+    options.format === "ankipatch" && options.patch?.name.trim()
+      ? options.patch.name.trim().replace(/[\\/:*?"<>|]/g, "_")
+      : options.selection
+        ? "Selected " + options.selection.mode
+        : (deck || profile).replace(/[\\/:*?"<>|]/g, "_");
   const suggested =
     (format === "apkg" && /^(?:collection|backup-.*)$/i.test(stem) ? "Deck - " : "") +
     stem +

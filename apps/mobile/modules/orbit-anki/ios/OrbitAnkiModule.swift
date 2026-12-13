@@ -14,6 +14,28 @@ public final class OrbitAnkiModule: Module {
         Name("OrbitAnki")
         let db = collection
 
+        AsyncFunction("timeMachine") { () async throws -> String in
+            try await json(db.history())
+        }
+        AsyncFunction("clearTimeMachine") { () async throws in
+            try await db.clearHistory()
+        }
+        AsyncFunction("studySets") { () async throws -> String in
+            try await json(db.studySets())
+        }
+        AsyncFunction("studyCards") { (ids: [String], refs: String) async throws -> String in
+            let cards = try JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8))
+            return try await json(db.studyCards(ids: ids, refs: cards))
+        }
+        AsyncFunction("updateSet") { (name: String, refs: String, remove: Bool) async throws in
+            try await db.updateSet(name, refs: JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8)), remove: remove)
+        }
+        AsyncFunction("changeStudyCards") { (changes: String, incoming: Bool) async throws -> Int in
+            try await db.changeStudyCards(JSONDecoder().decode([StudyChange].self, from: Data(changes.utf8)), incoming: incoming)
+        }
+        AsyncFunction("undoStudyChanges") { (step: Int) async throws in
+            try await db.undoStudyChanges(step)
+        }
         AsyncFunction("library") { () async throws -> String in
             try await json(db.library())
         }

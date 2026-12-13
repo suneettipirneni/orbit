@@ -3,6 +3,9 @@ import { Flag, FlagOff } from "lucide-react";
 const colors = ["", "#cb3f45", "#bd651e", "#31834b", "#277bc0", "#c24488", "#128482", "#8056ae"];
 const names = ["Remove flag", "Red", "Orange", "Green", "Blue", "Pink", "Turquoise", "Purple"];
 
+export function flagIndex(name: string) {
+  return Math.max(0, names.indexOf(name));
+}
 export function flagName(index: number, labels: Record<string, string>) {
   return labels[index] || names[index];
 }

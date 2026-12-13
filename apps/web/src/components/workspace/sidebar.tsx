@@ -111,16 +111,23 @@ export function Sidebar({
             <SidebarGroup>
               <SidebarGroupLabel className="sr-only">Workspace</SidebarGroupLabel>
               <SidebarMenu ref={navigationTrack} className="selection-track">
-                {(["Deck library", "Card browser", "Statistics", "Note types"] as const).map(
-                  (label) => (
-                    <SidebarLink
-                      key={label}
-                      screen={label}
-                      active={current === label}
-                      navigate={go}
-                    />
-                  ),
-                )}
+                {(
+                  [
+                    "Deck library",
+                    "Card browser",
+                    "Study sets",
+                    "Time Machine",
+                    "Statistics",
+                    "Note types",
+                  ] as const
+                ).map((label) => (
+                  <SidebarLink
+                    key={label}
+                    screen={label}
+                    active={current === label}
+                    navigate={go}
+                  />
+                ))}
               </SidebarMenu>
             </SidebarGroup>
             {(isMobile || open) && (

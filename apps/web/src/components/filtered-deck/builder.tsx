@@ -20,6 +20,7 @@ import { SearchExpression } from "./search-expression";
 import { PreviewTable } from "./preview-table";
 
 export interface FilterSeed {
+  setTitle?: string;
   search: string;
   term: 0 | 1;
 }
@@ -133,17 +134,27 @@ function BuilderForm({
     >
       <div className="min-w-0 rounded-panel border border-line bg-surface [&_.filter-preview]:border-t [&_.filter-preview]:border-line">
         <div className="filter-queries">
-          {draft.terms.map((term, i) => (
-            <SearchExpression
-              key={i}
-              value={term.search}
-              change={(search) => changeTerm(i, { search })}
-              searches={searches}
-              autoFocus={seed?.term === i}
-              secondary={!!i}
-              saved={refresh}
-            />
-          ))}
+          {draft.terms.map((term, i) =>
+            seed?.setTitle && seed.term === i ? (
+              <div key={i} className="grid gap-1 p-4 text-control">
+                <strong className="break-words">{seed.setTitle}</strong>
+                <span className="text-muted-foreground">
+                  Uses the current results from this study set. Suspended and buried cards are
+                  excluded.
+                </span>
+              </div>
+            ) : (
+              <SearchExpression
+                key={i}
+                value={term.search}
+                change={(search) => changeTerm(i, { search })}
+                searches={searches}
+                autoFocus={seed?.term === i}
+                secondary={!!i}
+                saved={refresh}
+              />
+            ),
+          )}
           {failed === "preview" && error && <FieldError>{error}</FieldError>}
         </div>
 

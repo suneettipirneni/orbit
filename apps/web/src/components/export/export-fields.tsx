@@ -57,7 +57,9 @@ export function ExportFields({
             value={format}
             disabled={pending}
             items={exportFormats
-              .filter((key) => !selection || key !== "colpkg")
+              .filter((key) =>
+                key === "ankipatch" ? selection?.mode === "cards" : !selection || key !== "colpkg",
+              )
               .map((key) => ({
                 value: key,
                 label: formats[key][0] + " (" + formats[key][1] + ")",
@@ -111,6 +113,9 @@ export function ExportFields({
       </FieldGroup>
       <FieldSet className="min-w-0 gap-3 @min-[540px]:border-l @min-[540px]:pl-5">
         <FieldLegend variant="label">Include</FieldLegend>
+        {format === "ankipatch" && (
+          <FieldDescription>Card identifiers and current suspension states only</FieldDescription>
+        )}
         <FieldGroup className="gap-1">
           {formatOptions[format].map((key) => (
             <Field key={key} orientation="horizontal" className="min-h-8 gap-3 py-1">
@@ -126,15 +131,17 @@ export function ExportFields({
       </FieldSet>
       <Alert className="@min-[540px]:col-span-2">
         <AlertDescription>
-          {format === "colpkg"
-            ? "Importing this package replaces the destination collection."
-            : format === "apkg"
-              ? include.includes("scheduling")
-                ? "Keeps card intervals and review history in the package."
-                : "Cards in this package start as new when imported into an empty collection."
-              : format === "notes"
-                ? "Writes one tab-separated row per note."
-                : "Writes each card’s question and answer as tab-separated text."}
+          {format === "ankipatch"
+            ? "Recipients can review both suspensions and unsuspensions before applying them."
+            : format === "colpkg"
+              ? "Importing this package replaces the destination collection."
+              : format === "apkg"
+                ? include.includes("scheduling")
+                  ? "Keeps card intervals and review history in the package."
+                  : "Cards in this package start as new when imported into an empty collection."
+                : format === "notes"
+                  ? "Writes one tab-separated row per note."
+                  : "Writes each card’s question and answer as tab-separated text."}
         </AlertDescription>
       </Alert>
     </div>

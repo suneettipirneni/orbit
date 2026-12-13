@@ -47,6 +47,13 @@ export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
 export const db = requireNativeModule<{
+  timeMachine(): Promise<string>;
+  clearTimeMachine(): Promise<void>;
+  studySets(): Promise<string>;
+  studyCards(ids: string[], refs: string): Promise<string>;
+  updateSet(name: string, refs: string, remove: boolean): Promise<void>;
+  changeStudyCards(changes: string, incoming: boolean): Promise<number>;
+  undoStudyChanges(step: number): Promise<void>;
   library(): Promise<string>;
   saveDeck(name: string, id: string | null): Promise<string>;
   deleteDeck(id: string): Promise<void>;

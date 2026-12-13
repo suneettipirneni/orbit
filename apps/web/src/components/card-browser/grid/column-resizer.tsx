@@ -1,18 +1,17 @@
 import { useRef } from "react";
 import { Separator } from "@orbit/ui/components/ui/separator";
-import type { ColumnKey } from "./columns";
 import { clampWidth, maxColumnWidth, minColumnWidth, type ColumnLayout } from "./use-column-layout";
 
-export function ColumnResizer({
+export function ColumnResizer<Key extends string>({
   column,
   label,
   width,
   layout,
 }: {
-  column: ColumnKey;
+  column: Key;
   label: string;
   width: number;
-  layout: ColumnLayout;
+  layout: ColumnLayout<Key>;
 }) {
   const drag = useRef<{ id: number; x: number; width: number } | null>(null);
   const measured = (el: HTMLElement) => el.closest("th")!.getBoundingClientRect().width;

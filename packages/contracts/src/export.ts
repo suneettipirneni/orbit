@@ -1,4 +1,4 @@
-export const exportFormats = ["apkg", "colpkg", "notes", "cards"] as const;
+export const exportFormats = ["apkg", "colpkg", "notes", "cards", "ankipatch"] as const;
 export type ExportFormat = (typeof exportFormats)[number];
 export const exportOptions = [
   "media",
@@ -22,5 +22,6 @@ export interface ExportRequest {
   deckId?: number;
   selection?: ExportSelection;
   include: ExportOption[];
+  patch?: { name: string; exact: boolean; collectionId: string };
 }
 export type ExportResult = { saved: false } | { saved: true; name: string; count: number | null };

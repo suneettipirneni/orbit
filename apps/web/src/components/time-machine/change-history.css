@@ -1,0 +1,115 @@
+.tm-history {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--tm-axis);
+}
+.tm-history-tools,
+.tm-history-pages,
+.tm-history-event,
+.tm-history-values {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tm-history-pages {
+  margin-left: auto;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.tm-history-tools button {
+  font-size: 12px;
+}
+.tm-history ol {
+  margin: 5px 0 0 8px;
+}
+.tm-history li {
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content 64px minmax(0, 1fr);
+  grid-template-areas: "time origin event";
+  gap: 0 14px;
+  padding: 4px 0 4px 18px;
+  line-height: 20px;
+}
+.tm-history li:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--tm-blue) 32%, transparent);
+}
+.tm-history li:first-child:before {
+  top: 14px;
+}
+.tm-history li:last-child:before {
+  bottom: calc(100% - 14px);
+}
+.tm-history li:after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  background: color-mix(in srgb, var(--tm-blue) 38%, var(--color-surface));
+  border-radius: 50%;
+}
+.tm-history li[data-current]:after {
+  background: var(--tm-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tm-blue) 13%, transparent);
+}
+.tm-history time {
+  grid-area: time;
+  min-width: 85px;
+  font-variant-numeric: tabular-nums;
+}
+.tm-history-origin {
+  grid-area: origin;
+}
+.tm-history-event {
+  grid-area: event;
+  color: var(--color-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tm-history-text {
+  white-space: pre-wrap;
+}
+.tm-history-text :is(ins, del) {
+  padding-inline: 1px;
+  border-radius: 3px;
+}
+.tm-history-text del + ins {
+  margin-left: 4px;
+}
+.tm-history-field {
+  color: var(--tm-axis);
+  font-weight: 500;
+  font-size: 12px;
+}
+.tm-history-values,
+.tm-history-values .tm-value {
+  max-width: 100%;
+}
+.tm-history-values .tm-value:first-child {
+  color: var(--tm-axis);
+}
+@container (max-width:646px) {
+  .tm-history li {
+    grid-template-areas: "time origin" "event event";
+    grid-template-columns: max-content 1fr;
+    gap: 2px 10px;
+  }
+  .tm-history time {
+    min-width: 0;
+  }
+  .tm-history ol {
+    margin-left: 4px;
+  }
+  .tm-history-event {
+    row-gap: 0;
+  }
+}

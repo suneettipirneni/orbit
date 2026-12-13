@@ -2,6 +2,7 @@ import { useCollectionWindow } from "../../../lib/use-collection-window";
 import { useCallback, useRef } from "react";
 import {
   BookOpen,
+  FolderOpen,
   Bookmark,
   CalendarDays,
   ChevronDown,
@@ -20,6 +21,7 @@ import { useSourceDrag, type MoveSource } from "./use-source-drag";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
 const icons = {
   saved: Bookmark,
+  sets: FolderOpen,
   today: CalendarDays,
   states: CircleDot,
   flags: Flag,
@@ -56,9 +58,11 @@ export function SourceTree({
     selecting ? branches : [],
   );
   const [focused, setFocused] = useState("");
-  const stop = rows.some((r) => r.node.key === focused && (r.node.term || r.node.children?.length))
+  const stop = rows.some(
+    (r) => r.node.key === focused && (r.node.term || r.node.setId || r.node.children?.length),
+  )
     ? focused
-    : rows.find((row) => row.node.term || row.node.children?.length)?.node.key;
+    : rows.find((row) => row.node.term || row.node.setId || row.node.children?.length)?.node.key;
   const list = useRef<HTMLUListElement>(null);
   const rowKey = useCallback((index: number) => rows[index].node.key, [rows]);
   const windowed = useCollectionWindow(
@@ -85,7 +89,13 @@ export function SourceTree({
     } else return;
     e.preventDefault();
     const delta = e.key === "End" || e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
-    while (rows[next] && !rows[next].node.term && !rows[next].node.children?.length) next += delta;
+    while (
+      rows[next] &&
+      !rows[next].node.term &&
+      !rows[next].node.setId &&
+      !rows[next].node.children?.length
+    )
+      next += delta;
     windowed.focus(next);
   }
   return (
@@ -150,7 +160,7 @@ export function SourceTree({
                   onFocus={() => setFocused(node.key)}
                   onKeyDown={(e) => keyDown(e, i)}
                   className="gap-2 pr-1"
-                  disabled={!node.term && !branch}
+                  disabled={!node.term && !node.setId && !branch}
                   style={{ paddingInlineStart: depth === 0 ? 8 : 32 + Math.min(depth - 1, 4) * 12 }}
                   title={node.label}
                   onClick={(e) => {
@@ -177,7 +187,7 @@ export function SourceTree({
                       );
                       return;
                     }
-                    if (node.term) choose(node, e);
+                    if (node.term || node.setId) choose(node, e);
                     else if (!filtering) toggle(node.key);
                   }}
                 >

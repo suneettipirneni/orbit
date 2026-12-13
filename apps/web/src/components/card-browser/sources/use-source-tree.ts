@@ -8,5 +8,5 @@ function reduce(state: State, action: { toggle: string }): State {
 }
 
 export function useSourceTree() {
-  return useReducer(reduce, { expanded: new Set(["decks"]) });
+  return useReducer(reduce, { expanded: new Set(["decks", "sets"]) });
 }

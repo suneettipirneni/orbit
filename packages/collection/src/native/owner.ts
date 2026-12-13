@@ -1,3 +1,4 @@
+import { studySetStore } from "./study-sets.ts";
 import { cardNetworkCommands } from "./card-network.ts";
 import { customSchedulingCommands } from "./custom-scheduling.ts";
 import { hourlyReviews } from "./hourly-reviews.ts";
@@ -30,7 +31,9 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
   });
   const collectionId = randomUUID().replaceAll("-", "");
   const profile = source.profile;
-  const history = collectionHistory(core, notify);
+  const sets = studySetStore(core, profile, collectionId);
+  const browser = sets.tracked("Browser");
+  const history = collectionHistory(browser, notify);
   let replaced = false;
   let released = false;
   const sync = createSyncController(core, profile, (event) => {
@@ -40,18 +43,19 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
   function revision() {
     return Number(core.query("SELECT total_changes()")[0][0]);
   }
-  const { previousNotes, ...editor } = editorCommands(core);
+  const { previousNotes, ...editor } = editorCommands(sets.tracked("Editor"));
   const legacySidebar =
     readLegacyProfile(dirname(dirname(source.databasePath)), profile)?.sidebarCollapsed ?? false;
   const routes = {
+    ...sets.routes,
     ...cardDistributionCommands(core),
     hourlyReviews: (input: Commands["hourlyReviews"]["input"]) => hourlyReviews(core, input),
     ...studyPreferenceCommands(core, profile),
     ...customSchedulingCommands(core, profile),
     ...cardNetworkCommands(profile, dirname(source.databasePath), () => notify("refresh")),
-    ...maintenanceCommands(core),
-    ...deckCommands(core),
-    ...browserCommands(core),
+    ...maintenanceCommands(browser),
+    ...deckCommands(browser),
+    ...browserCommands(browser),
     browserSearchHistory: browserSearchHistory(core, profile),
     ...editor,
     ...transferCommands(core, {
@@ -60,12 +64,13 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
       language: source.language,
       async release() {
         await sync.shutdown();
+        sets.close();
         core.close();
         released = true;
       },
     }),
-    ...libraryCommands(core, profile, legacySidebar),
-    ...studyScheduler(core),
+    ...libraryCommands(browser, profile, legacySidebar),
+    ...studyScheduler(sets.tracked("Study")),
     applyCollectionHistory: history.apply,
     collectionReadContext(input: Commands["collectionReadContext"]["input"]) {
       const timing = input.includeClock || input.includeStudyTiming ? studyTiming(core) : undefined;
@@ -113,6 +118,7 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
             waitForCompletion: true,
           });
       } finally {
+        sets.close();
         core.close();
       }
     },

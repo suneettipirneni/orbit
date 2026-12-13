@@ -191,6 +191,24 @@ export async function listen(
       const { command, input } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       let result;
       if (
+        command === "timeMachine" &&
+        (input?.setId === undefined || typeof input?.setId === "string")
+      )
+        result = await call(command, { setId: input?.setId });
+      else if (command === "studySets" || command === "studyPatchPreview")
+        result = await call(command, {});
+      else if (
+        (command === "editStudySet" ||
+          command === "studySetCards" ||
+          command === "compareTime" ||
+          command === "changeHistory" ||
+          command === "clearTimeMachine") &&
+        typeof input?.collectionId === "string"
+      )
+        result = await call(command, input);
+      else if (command === "decideStudyPatch" && typeof input?.token === "string")
+        result = await call(command, input);
+      else if (
         command === "cloneType" &&
         Number.isSafeInteger(input?.modelId) &&
         input.modelId > 0 &&

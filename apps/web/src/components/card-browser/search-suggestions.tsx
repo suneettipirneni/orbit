@@ -1,6 +1,11 @@
 import { Fragment, useLayoutEffect, useRef, type RefObject } from "react";
 import {
   CalendarDays,
+  History,
+  ArrowLeft,
+  ArrowRight,
+  PencilLine,
+  GitBranch,
   CircleDot,
   Files,
   Flag,
@@ -12,10 +17,17 @@ import {
 } from "lucide-react";
 import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { filters, tokenTone, type Suggestion } from "./search-query";
+import { changeFields } from "./filters/expression";
 import { CardFlag } from "./card-flag";
 import { suggestionAnchor } from "./search-highlights";
 
 const icons: Record<string, LucideIcon> = {
+  change: History,
+  steps: Hash,
+  property: PencilLine,
+  source: GitBranch,
+  before: ArrowLeft,
+  after: ArrowRight,
   deck: Layers2,
   tag: Tag,
   is: CircleDot,
@@ -42,6 +54,7 @@ export function FilterIcon({ field }: { field: string }) {
 }
 
 function category(key: string) {
+  if (Object.hasOwn(changeFields, key)) return "Changes";
   if (["deck", "tag", "is", "note", "card", "flag", "preset"].includes(key)) return "Collection";
   if (["added", "rated", "edited", "introduced", "prop", "resched"].includes(key))
     return "Study history";
@@ -100,7 +113,11 @@ export function SearchSuggestions({
     else document.getElementById(id + "-" + active)?.scrollIntoView({ block: "nearest" });
   }, [active, items, id]);
 
-  const title = Object.hasOwn(filters, field) ? filters[field] : "Filters";
+  const title = Object.hasOwn(filters, field)
+    ? filters[field]
+    : Object.hasOwn(changeFields, field)
+      ? changeFields[field as keyof typeof changeFields]
+      : "Filters";
   const grouped = !field && items.length > 6;
   return (
     <div ref={popup} className="search-suggestions" onMouseDown={(event) => event.preventDefault()}>

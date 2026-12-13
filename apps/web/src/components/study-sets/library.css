@@ -1,0 +1,127 @@
+.set-library {
+  --set-fill: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --set-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
+}
+.set-library .workspace-commands button,
+.set-search {
+  border-radius: 9px;
+}
+.set-search:not(:focus-within) {
+  border-color: transparent;
+  box-shadow: none;
+  background: var(--set-fill);
+}
+.set-today {
+  background: var(--set-fill);
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.set-today:hover {
+  background: var(--set-rule);
+}
+.set-day-summary > span {
+  margin-top: 2px;
+  letter-spacing: 0;
+}
+.set-day {
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 43px;
+  height: 43px;
+  text-align: center;
+  border: 1px solid var(--set-rule);
+  border-radius: 11px;
+  background: var(--color-raised);
+  box-shadow: var(--elevation-surface);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.set-day span {
+  color: var(--color-destructive);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.set-list li {
+  border-radius: 10px;
+  padding-right: 8px;
+}
+.set-list li:nth-child(odd) {
+  background: var(--set-fill);
+}
+.set-list li:hover {
+  background: var(--set-rule);
+}
+.set-open,
+.set-open:hover {
+  background: transparent;
+  padding: 13px 12px 13px 21px;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+.set-list li > button:not(.set-open) {
+  color: var(--color-muted-foreground);
+}
+.set-list li > button:not(.set-open):hover {
+  color: var(--brand-accent);
+  background: var(--color-surface);
+}
+.set-folder {
+  position: relative;
+  width: 29px;
+  height: 19px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  border-radius: 0 4px 4px 4px;
+  background: #2788d4;
+  box-shadow: 0 1px 2px #13479b26;
+}
+.set-folder:before,
+.set-folder:after {
+  content: "";
+  position: absolute;
+  left: 0;
+}
+.set-folder:before {
+  top: -3px;
+  width: 48%;
+  height: 6px;
+  border-radius: 3px 5px 0 0;
+  background: inherit;
+}
+.set-folder:after {
+  inset: 3px 0 0;
+  border-radius: 3px 3px 4px 4px;
+  background: linear-gradient(#79d5ff, #41abf4);
+  box-shadow:
+    inset 0 1px 0 #b8ecff,
+    inset 0 -1px 0 #1879d765;
+}
+@container (max-width:480px) {
+  .set-today {
+    padding: 11px;
+  }
+  .set-list li {
+    padding-right: 4px;
+    gap: 0;
+  }
+  .set-open {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 12px;
+    text-align: left;
+    padding: 10px 10px 10px 18px;
+  }
+  .set-folder {
+    grid-row: span 2;
+  }
+  .set-open span:last-child {
+    margin-left: 0;
+  }
+}

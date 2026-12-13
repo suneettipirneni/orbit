@@ -2,18 +2,18 @@ import { DeckMark } from "../../deck-library/deck-mark";
 import { DeckPath } from "../../deck-library/deck-path";
 import { useRowDrag } from "../use-row-drag";
 import { useCardDeckDrag } from "../card-deck-drag";
-import { memo, useLayoutEffect, useRef, type RefObject } from "react";
+import { useId, type ReactNode, memo, useLayoutEffect, useRef, type RefObject } from "react";
 import { useVirtualRows } from "../use-virtual-rows";
 import { VirtualSpacer } from "../virtual-spacer";
 import { Badge } from "@orbit/ui/components/ui/badge";
-import { Table, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
+import { TableBody, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
 import { RowMenuBody } from "../row-menu-body";
 import { Button } from "@orbit/ui/button";
 import { Checkbox } from "@orbit/ui/components/ui/checkbox";
 import type { Rule } from "../filters/expression";
 import { DueCell } from "./due-cell";
 import { TagCell } from "./tag-cell";
-import { tableSizing } from "./table-sizing";
+import { BrowserGrid } from "./browser-grid";
 import { BrowserFieldText } from "./browser-field-text";
 import { GridHeader } from "./grid-header";
 import type { CardGridResults, CardSort, CardSortColumn } from "@orbit/contracts";
@@ -22,9 +22,11 @@ import { hasNoteMark, NoteMarkIcon } from "../note-mark";
 import { gridValue, valueOf } from "./columns";
 import type { useGridOptions } from "./grid-options";
 import { useCellRange } from "./use-cell-range";
+type Change = { label: string; enabled: boolean; danger: boolean };
 interface Props {
+  review?: { changes: Map<number, Change>; unavailable: ReactNode; missingCount: number };
   extend: (direction: "before" | "after") => void;
-  filterBy: (item: Rule) => void;
+  filterBy?: (item: Rule) => void;
   result: CardGridResults;
   options: ReturnType<typeof useGridOptions>;
   sort?: CardSort;
@@ -39,6 +41,7 @@ interface Props {
   flagLabels: Record<string, string>;
 }
 export function CardGrid({
+  review,
   extend,
   filterBy,
   result,
@@ -55,6 +58,9 @@ export function CardGrid({
   flagLabels,
 }: Props) {
   const { rows } = result;
+  const description = useId();
+  const Body = review ? TableBody : RowMenuBody;
+  const selectable = review ? rows.filter((row) => review.changes.get(row.id)?.enabled) : rows;
   const deckDrag = useCardDeckDrag();
   const keys = options.columns.map((c) => c.key);
   const showState = keys.includes("state");
@@ -66,7 +72,7 @@ export function CardGrid({
     select,
     checkRow,
     table,
-    virtual.focus,
+    review ? (index, column) => virtual.focus(index, column + 1) : virtual.focus,
     result.page * result.pageSize + rows.length < result.total ? () => extend("after") : undefined,
   );
   const rowDrag = useRowDrag(rows, checked, disabled, check);
@@ -76,100 +82,102 @@ export function CardGrid({
   useLayoutEffect(() => {
     events.current = { range, rowDrag, deckDrag, checkRow, select };
   });
-  const count = rows.filter((r) => checked.has(r.id)).length;
-  const sizing = tableSizing(options.columns, "question", options.layout);
+  const count = selectable.filter((r) => checked.has(r.id)).length;
   return (
-    <div
-      className="table-scroll grid-scroll"
-      data-loaded-rows={rows.length}
-      style={sizing.scroll}
+    <BrowserGrid
+      columns={options.columns}
+      primary="question"
+      layout={options.layout}
+      loaded={rows.length}
+      statusWidth={review ? 126 : undefined}
       onScrollCapture={virtual.scroll}
+      description={
+        <p id={description} className="sr-only">
+          {review ? (
+            "Arrow keys move between cells. Space toggles a pending change. Shift+Space extends the selection."
+          ) : (
+            <>
+              Use arrow keys to move between cells. Hold Shift to extend a range, then copy it.
+              Space checks a card. Shift+Space checks or clears rows from the last checkbox, across
+              pages. Command+A or Control+A selects all search results. Enter opens the current row.
+              Drag a checked card's title onto a sidebar deck to move the checked cards. Move deck
+              in the selection toolbar provides the same action with the keyboard.
+            </>
+          )}
+        </p>
+      }
+      role="grid"
+      ref={table}
+      aria-label={review ? "Study set cards" : "Cards"}
+      aria-describedby={description}
+      aria-multiselectable="true"
+      aria-rowcount={result.total + 1 + (review?.missingCount ?? 0)}
+      aria-colcount={keys.length + (review ? 2 : 1)}
+      data-reading={options.reading || undefined}
+      data-pinned={options.pinned}
+      onCopy={(e) => {
+        if (e.target instanceof HTMLElement && e.target.closest("tbody [data-grid-cell]")) {
+          e.clipboardData.setData("text/plain", range.copy());
+          e.preventDefault();
+        }
+      }}
     >
-      <p id="grid-keys" className="sr-only">
-        Use arrow keys to move between cells. Hold Shift to extend a range, then copy it. Space
-        checks a card. Shift+Space checks or clears rows from the last checkbox, across pages.
-        Command+A or Control+A selects all search results. Enter opens the current row. Drag a
-        checked card's title onto a sidebar deck to move the checked cards. Move deck in the
-        selection toolbar provides the same action with the keyboard.
-      </p>
-      <Table
-        className="browser-table card-grid"
-        role="grid"
-        ref={table}
-        aria-label="Cards"
-        aria-describedby="grid-keys"
-        aria-multiselectable="true"
-        aria-rowcount={result.total + 1}
-        aria-colcount={keys.length + 1}
-        data-reading={options.reading || undefined}
-        data-pinned={options.pinned}
-        style={sizing.table}
-        onCopy={(e) => {
-          if (e.target instanceof HTMLElement && e.target.closest("tbody [data-grid-cell]")) {
-            e.clipboardData.setData("text/plain", range.copy());
-            e.preventDefault();
-          }
-        }}
-      >
-        <colgroup>
-          <col style={{ width: 32 }} />
-          {options.columns.map((c) => (
-            <col key={c.key} style={{ width: sizing.column(c) }} />
-          ))}
-        </colgroup>
-        <GridHeader
-          filterBy={filterBy}
-          columns={options.columns}
-          layout={options.layout}
-          pinned={options.pinned}
-          sort={sort}
-          sortBy={sortBy}
-          count={count}
-          total={rows.length}
-          disabled={disabled}
-          checkAll={(value) =>
-            check(
-              rows.map((row) => row.id),
-              value,
-            )
-          }
-        />
-        <RowMenuBody>
-          <VirtualSpacer height={virtual.top} columns={keys.length + 1} />
-          {virtual.items.map((item) => {
-            const row = item.index;
-            const card = rows[row];
-            const selectedForBatch = checked.has(card.id);
-            return (
-              <GridRow
-                key={card.id}
-                row={row}
-                card={card}
-                measure={virtual.measure}
-                inspected={selected === card.id}
-                selectedForBatch={selectedForBatch}
-                absoluteRow={result.page * result.pageSize + row + 2}
-                columns={options.columns}
-                reading={options.reading}
-                wide={wide}
-                showState={showState}
-                disabled={disabled}
-                flagLabels={flagLabels}
-                events={events}
-                draggable={deckDrag?.row(card.id, true).draggable}
-                activeColumn={range.end.row === row ? range.end.col : -1}
-                selection={range.multiple ? range : undefined}
-              />
-            );
-          })}
-          <VirtualSpacer height={virtual.bottom} columns={keys.length + 1} />
-        </RowMenuBody>
-      </Table>
-    </div>
+      <GridHeader
+        review={!!review}
+        filterBy={filterBy}
+        columns={options.columns}
+        layout={options.layout}
+        pinned={options.pinned}
+        sort={sort}
+        sortBy={sortBy}
+        count={count}
+        total={selectable.length}
+        disabled={disabled || !selectable.length}
+        checkAll={(value) =>
+          check(
+            selectable.map((row) => row.id),
+            value,
+          )
+        }
+      />
+      <Body>
+        <VirtualSpacer height={virtual.top} columns={keys.length + (review ? 2 : 1)} />
+        {virtual.items.map((item) => {
+          const row = item.index;
+          const card = rows[row];
+          const selectedForBatch = checked.has(card.id);
+          return (
+            <GridRow
+              key={card.id}
+              row={row}
+              card={card}
+              change={review?.changes.get(card.id)}
+              measure={virtual.measure}
+              inspected={selected === card.id}
+              selectedForBatch={selectedForBatch}
+              absoluteRow={result.page * result.pageSize + row + 2}
+              columns={options.columns}
+              reading={options.reading}
+              wide={wide}
+              showState={showState}
+              disabled={disabled || (!!review && !review.changes.get(card.id)?.enabled)}
+              flagLabels={flagLabels}
+              events={events}
+              draggable={deckDrag?.row(card.id, true).draggable}
+              activeColumn={range.end.row === row ? range.end.col : -1}
+              selection={range.multiple ? range : undefined}
+            />
+          );
+        })}
+        <VirtualSpacer height={virtual.bottom} columns={keys.length + (review ? 2 : 1)} />
+        {review?.unavailable}
+      </Body>
+    </BrowserGrid>
   );
 }
 
 type RowProps = Pick<Props, "wide" | "disabled" | "flagLabels"> & {
+  change?: Change;
   row: number;
   card: CardGridResults["rows"][number];
   measure: ReturnType<typeof useVirtualRows>["measure"];
@@ -193,6 +201,7 @@ type RowProps = Pick<Props, "wide" | "disabled" | "flagLabels"> & {
 const GridRow = memo(function GridRow({
   row,
   card,
+  change,
   measure,
   inspected,
   selectedForBatch,
@@ -222,7 +231,7 @@ const GridRow = memo(function GridRow({
       <TableCell className="grid-check py-0">
         <Checkbox
           tabIndex={-1}
-          aria-label={"Select " + card.question}
+          aria-label={change ? change.label + " · " + card.question : "Select " + card.question}
           checked={selectedForBatch}
           disabled={disabled}
           onPointerDown={(event) => events.current.rowDrag.start(event, row)}
@@ -235,6 +244,20 @@ const GridRow = memo(function GridRow({
           }}
         />
       </TableCell>
+      {change && (
+        <TableCell
+          className={
+            "px-2 py-0 text-control " +
+            (change.danger
+              ? "text-destructive"
+              : change.enabled
+                ? "text-primary"
+                : "text-muted-foreground")
+          }
+        >
+          {change.label}
+        </TableCell>
+      )}
       {columns.map(({ key, numeric }, col) => {
         const p = { row, col };
         const inRange = selection?.contains(p) ?? false;
@@ -285,7 +308,7 @@ const GridRow = memo(function GridRow({
                 variant="ghost"
                 size="xs"
                 className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
-                id={"card-" + card.id}
+                id={(change ? "review-card-" : "card-") + card.id}
                 aria-pressed={inspected}
                 aria-haspopup={wide ? undefined : "dialog"}
                 tabIndex={active ? 0 : -1}

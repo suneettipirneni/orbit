@@ -57,6 +57,10 @@ export type {
   TextPreview,
 } from "./text-import";
 import type { ExportRequest, ExportResult } from "./export";
+export * from "./time-machine.ts";
+import type { TimeMachineCommands } from "./time-machine.ts";
+import type { StudySetCommands } from "./study-sets.ts";
+export * from "./study-sets.ts";
 export * from "./export.ts";
 import type { FullSyncDirection, SyncOverview, SyncActivity, SyncSettings } from "./sync";
 export { validSyncSettings } from "./sync.ts";
@@ -424,6 +428,8 @@ export interface Commands
     MediaCommands,
     LayoutCommands,
     FieldCommands,
+    StudySetCommands,
+    TimeMachineCommands,
     CatalogCommands {
   browserSearchHistory: { input: { profile: string; query?: string }; output: string[] };
   mediaCheck: { input: Record<string, never>; output: MediaCheck };

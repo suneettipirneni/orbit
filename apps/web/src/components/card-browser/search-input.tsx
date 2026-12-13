@@ -34,7 +34,7 @@ const loadNames = (field: CollectionField | undefined, signal: AbortSignal) =>
 
 interface Props {
   filters: BrowserFilters;
-  mode: BrowserMode;
+  mode: BrowserMode | "changes";
   query: string;
   draft: string;
   disabled: boolean;
@@ -44,7 +44,8 @@ interface Props {
 
 export function SearchInput({ filters, mode, query, draft, disabled, onDraft, onSearch }: Props) {
   const input = useSearchShortcut();
-  const { history, load } = useSearchHistory();
+  const changes = mode === "changes";
+  const { history, load } = useSearchHistory(changes);
   const [historyOpen, setHistoryOpen] = useState(false);
   const id = useId();
   const [cursor, setCursor] = useState<{
@@ -80,7 +81,8 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
     const target = completionTarget(draft, terms, start, end);
     // Keep the surrounding chips in place while picking a replacement. Free
     // typing or moving the selection reveals the full editable query.
-    const picker = anchor && target && (target.collection || searchSuggestions(target).length);
+    const picker =
+      anchor && target && (target.collection || searchSuggestions(target, [], changes).length);
     setEditing(picker ? undefined : "query");
     field.focus();
     field.setSelectionRange(start, end);
@@ -101,7 +103,7 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
       ? completionTarget(draft, terms, cursor.caret, cursor.end)
       : undefined;
   const { fields: names, error } = useBrowserDetails(loadNames, target?.collection, undefined);
-  const items = target ? searchSuggestions(target, names) : [];
+  const items = target ? searchSuggestions(target, names, changes) : [];
   const status =
     target?.collection && !items.length
       ? error
@@ -186,6 +188,7 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
       <InputGroup className="h-auto min-h-control">
         <div ref={row} className="search-parts">
           <SearchChips
+            changes={changes}
             query={draft}
             parts={parts}
             trailing={join}
