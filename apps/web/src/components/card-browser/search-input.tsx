@@ -214,6 +214,8 @@ export function SearchInput({ filters, mode, query, draft, disabled, onDraft, on
                 }}
                 onClick={(event) => {
                   const field = event.currentTarget;
+                  // Keep Down available for recent searches until typing or Ctrl+Space.
+                  if (!field.value) return;
                   if (
                     prefix &&
                     prefix === draft.length &&
