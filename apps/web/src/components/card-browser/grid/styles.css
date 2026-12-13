@@ -167,9 +167,6 @@
     }
   }
   @media (min-width: 621px) {
-    .browser-workspace .browser-switcher {
-      @apply min-h-8 py-0.5;
-    }
     .browser-content .browser-paging {
       @apply py-1;
     }

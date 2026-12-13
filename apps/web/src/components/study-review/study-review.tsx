@@ -1,5 +1,4 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
-import { Read } from "../../lib/async-content";
 
 import { useButtonAction } from "@orbit/react-hooks";
 import { useStudyScheduling } from "./use-study-scheduling";
@@ -21,9 +20,10 @@ interface TurnState {
   reminder: string;
   typed?: string;
   renderedFace?: RenderedFace;
-  committed: boolean;
+  committed?: Rating | "bury";
   error: string;
   height: number;
+  revealHeight?: number;
 }
 
 function StudyTurn({
@@ -43,16 +43,21 @@ function StudyTurn({
 }) {
   const [state, update] = useReducer(
     (s: TurnState, change: Partial<TurnState>) => ({ ...s, ...change }),
-    { committed: false, error: "", height: 0, playing: false, reminder: "" },
+    { error: "", height: 0, playing: false, reminder: "" },
   );
   const frame = useRef<AnkiCardHandle>(null);
   const { pending, run } = useButtonAction();
-  const [selection, selectRating] = useOptimistic<Rating | undefined>(undefined);
-  const busy = pending || state.committed;
+  const [selection, selectRating] = useOptimistic<Rating | undefined>(
+    state.committed === "bury" ? undefined : state.committed,
+  );
+  const busy = pending || !!state.committed;
   const answer = state.typed !== undefined;
   const side = answer ? "answer" : "question";
-  const { result, source, error } = usePreviewFace(card.cardId, side, state.typed ?? "", revision);
+  const { result, error } = usePreviewFace(card.cardId, side, state.typed ?? "", revision);
   const face = result?.card.face;
+  // The frame reports its new height before it reports the answer ready. Keep
+  // the old controls at their question position until both can change together.
+  const height = state.revealHeight ?? state.height;
   const scheduling = useStudyScheduling(id, card);
   const ready =
     scheduling.ready && !busy && !error && face?.side === side && state.renderedFace === face;
@@ -69,7 +74,7 @@ function StudyTurn({
         await operation(signal);
         if (advance && !signal.aborted) {
           // A completed turn cannot be graded again while the next card is arriving.
-          update({ committed: true });
+          update({ committed: advance });
           refresh();
         }
       } catch (e) {
@@ -131,7 +136,13 @@ function StudyTurn({
   }, answer);
 
   return (
-    <main className="study-review">
+    <main
+      className="study-review"
+      data-changing={
+        (!state.renderedFace && !error && !state.error && !scheduling.error) || undefined
+      }
+      data-responding={!!selection || (state.revealHeight !== undefined && !error) || undefined}
+    >
       <StudyHeader
         autoAdvance={autoAdvance}
         toggleAutoAdvance={() => setAutoAdvance(!autoAdvance)}
@@ -149,42 +160,44 @@ function StudyTurn({
       )}
       <div
         className="study-stage"
-        data-grouped={!!state.height || undefined}
+        data-grouped={!!height || undefined}
         data-rendered={state.renderedFace?.side}
-        style={{ "--study-height": state.height + "px" } as CSSProperties}
+        style={{ "--study-height": height + "px" } as CSSProperties}
       >
         <div className="study-content">
-          <Read source={source} fallback={<CardFaceLoading />} failure={() => null}>
-            {(result) => (
-              <AnkiCard
-                scheduling={scheduling.scheduling}
-                onSchedulingResult={(states) => void scheduling.accept(states)}
-                onSchedulingError={scheduling.fail}
-                ref={frame}
-                title="Study card"
-                frameUrl={result.frame}
-                face={result.card.face}
-                presentation="review"
-                onAutoAdvance={() => setAutoAdvance(!autoAdvance)}
-                onEdit={edit}
-                onShowInfo={info}
-                onFaceReady={(renderedFace) => {
-                  update({ renderedFace });
-                  window.dispatchEvent(new Event("orbit:content"));
-                }}
-                onStudyHeight={(height) => update({ height })}
-                onPlaybackState={(playing) => update({ playing })}
-                onPlaybackError={(message) => {
-                  setAutoAdvance(false);
-                  update({ error: message });
-                }}
-                onReveal={(typed) => {
-                  if (ready && !answer) update({ typed, error: "", reminder: "" });
-                }}
-                onRate={rate}
-              />
-            )}
-          </Read>
+          {/* The study stage owns the transition. A second Suspense reveal would
+              cancel its snapshot before the sandbox has painted the card. */}
+          {!result && !error && <CardFaceLoading />}
+          {face && result && (
+            <AnkiCard
+              scheduling={scheduling.scheduling}
+              onSchedulingResult={(states) => void scheduling.accept(states)}
+              onSchedulingError={scheduling.fail}
+              ref={frame}
+              title="Study card"
+              frameUrl={result.frame}
+              face={face}
+              presentation="review"
+              onAutoAdvance={() => setAutoAdvance(!autoAdvance)}
+              onEdit={edit}
+              onShowInfo={info}
+              onFaceReady={(renderedFace) => {
+                update({ renderedFace, revealHeight: undefined });
+                window.dispatchEvent(new Event("orbit:content"));
+              }}
+              onStudyHeight={(height) => update({ height })}
+              onPlaybackState={(playing) => update({ playing })}
+              onPlaybackError={(message) => {
+                setAutoAdvance(false);
+                update({ error: message });
+              }}
+              onReveal={(typed) => {
+                if (ready && !answer)
+                  update({ typed, revealHeight: state.height, error: "", reminder: "" });
+              }}
+              onRate={rate}
+            />
+          )}
         </div>
         {(state.error || error || scheduling.error) && (
           <div className="px-3">

@@ -3,7 +3,6 @@
   let port;
   let side;
   let revision;
-  let renderObserver;
   let audio = { question: [], answer: [] };
   let navigation = false;
   let previewControls = false;
@@ -126,11 +125,13 @@
       document.documentElement.classList.toggle("night-mode", data.night);
       // Apply before scripts run as well as in Anki's asynchronous render hook.
       document.body.className = data.bodyClass;
-      // Anki replaces #qa asynchronously, after the iframe load and render request.
-      renderObserver?.disconnect();
+      if (side === "question") window._showQuestion(html, "", data.bodyClass);
+      else window._showAnswer(html, data.bodyClass);
+      // The first DOM mutation happens while Anki still has #qa hidden. Wait
+      // for its render job (including scripts and typesetting) to finish.
       if (review) {
-        renderObserver = new MutationObserver(() => {
-          renderObserver.disconnect();
+        window._queueAction(() => {
+          if (revision !== data.revision) return;
           send({ type: "ready" });
           if (data.scheduling && side === "question") {
             const renderedRevision = revision;
@@ -150,10 +151,7 @@
             );
           }
         });
-        renderObserver.observe(document.getElementById("qa"), { childList: true });
       }
-      if (side === "question") window._showQuestion(html, "", data.bodyClass);
-      else window._showAnswer(html, data.bodyClass);
     };
     port.start();
   });

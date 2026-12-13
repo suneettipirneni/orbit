@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { removeSearchTerm, searchTerms } from "../search-query";
 import type { CardScope } from "@orbit/contracts";
 import { buildQuery, group, scopeRule, type Group, type Rule } from "./expression";
 
@@ -53,15 +54,29 @@ export function useBrowserFilters(
     },
     submit: (next: Filters) => update(next, "all"),
     add: (item: Rule) => update(withRule(item), scope),
-    remove(id: string) {
-      if (current)
-        update(
-          {
-            ...current,
-            tree: { ...current.tree, items: current.tree.items.filter((item) => item.id !== id) },
-          },
-          scope,
-        );
+    remove(index: number) {
+      if (!current) return;
+      const baseTerms = searchTerms(current.base).filter((term) => term.key);
+      if (index < baseTerms.length) {
+        update({ ...current, base: removeSearchTerm(current.base, baseTerms[index]) }, scope);
+        return;
+      }
+      // The builder emits one term per leaf, in depth-first order. Keep the
+      // remaining groups editable, including when two rules look identical.
+      let position = baseTerms.length;
+      function withoutRule(tree: Group): Group {
+        return {
+          ...tree,
+          items: tree.items.map((item) =>
+            item.type === "group"
+              ? withoutRule(item)
+              : position++ === index
+                ? { ...item, value: "" }
+                : item,
+          ),
+        };
+      }
+      update({ ...current, tree: withoutRule(current.tree) }, scope);
     },
   };
 }

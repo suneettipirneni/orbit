@@ -5,7 +5,6 @@ import { SearchInput } from "./search-input";
 import { SearchOptions } from "./search-options";
 import { ManageTags } from "./tag-catalog/manage-tags";
 import type { BrowserFilters } from "./filters/use-browser-filters";
-import { AppliedFilters } from "./filters/applied-filters";
 import type { ReactNode } from "react";
 import { Plus, Replace, Bookmark, Files, Layers2 } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -113,37 +112,15 @@ export function SearchBar({
           }}
         />
         <div className="browser-heading">
-          <div className="browser-search-tools">
-            <SearchInput
-              disabled={saving}
-              mode={search.mode}
-              query={search.query}
-              draft={draft}
-              onDraft={onDraft}
-              onSearch={(query) => apply({ query })}
-            />
-            <SearchOptions disabled={saving}>
-              <Button
-                variant="ghost"
-                type="button"
-                className="replace-trigger"
-                size="sm"
-                id="open-replace"
-                data-workspace-command=""
-                aria-label="Find and replace"
-                title="Find and replace"
-                aria-expanded={replacing}
-                disabled={saving}
-                onClick={replace}
-              >
-                <Replace />
-                <span>Replace</span>
-              </Button>
-              {duplicateSearch}
-              <ManageTags disabled={saving} refresh={refresh} />
-              {studySearch}
-            </SearchOptions>
-          </div>
+          <SearchInput
+            filters={filters}
+            disabled={saving}
+            mode={search.mode}
+            query={search.query}
+            draft={draft}
+            onDraft={onDraft}
+            onSearch={(query) => apply({ query })}
+          />
         </div>
         <BrowserViews
           mode={search.mode}
@@ -153,9 +130,29 @@ export function SearchBar({
         <div className="browser-switcher">
           <FilterBuilder filters={filters} scope={search.scope} />
           {columns}
+          <SearchOptions disabled={saving}>
+            <Button
+              variant="ghost"
+              type="button"
+              className="replace-trigger"
+              size="sm"
+              id="open-replace"
+              data-workspace-command=""
+              aria-label="Find and replace"
+              title="Find and replace"
+              aria-expanded={replacing}
+              disabled={saving}
+              onClick={replace}
+            >
+              <Replace />
+              <span>Replace</span>
+            </Button>
+            {duplicateSearch}
+            <ManageTags disabled={saving} refresh={refresh} />
+            {studySearch}
+          </SearchOptions>
         </div>
       </div>
-      <AppliedFilters filters={filters} disabled={saving} />
     </div>
   );
 }

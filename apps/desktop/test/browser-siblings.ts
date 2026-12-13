@@ -1,3 +1,4 @@
+import { verifyBrowserAutocomplete } from "./browser-autocomplete.ts";
 import { verifyBrowserDuplicates } from "./browser-duplicates.ts";
 import { verifyBrowserSearchHistory } from "./browser-search-history.ts";
 import { verifyNoteCardInfo } from "./note-card-info.ts";
@@ -54,6 +55,7 @@ try {
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await button("Card browser").click();
     await verifyBrowserSearchHistory(page, reverse, fixture.selection.noteIds[0]);
+    await verifyBrowserAutocomplete(page);
     await verifyColumnLayout(page);
     await verifyBrowserDuplicates(runtime, page, path, fixture.selection.noteIds);
     const search = page.getByRole("searchbox", { name: "Search cards" });

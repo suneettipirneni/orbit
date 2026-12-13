@@ -56,6 +56,29 @@ try {
     // used to scroll even when the entire answer fit in the review window.
     const qa = frame.locator("#qa");
     await frame.locator(".orbit-question").waitFor();
+    // Keep the network response pending so the transitional state is observable
+    // even on a fast local collection.
+    async function holdFace(action: () => Promise<void>, check: () => Promise<void>) {
+      let resume!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      await review.route("**/api", async (route) => {
+        if (route.request().postDataJSON().command === "previewFace") await gate;
+        await route.continue();
+      });
+      try {
+        const loading = review.waitForRequest(
+          (req) => req.url().endsWith("/api") && req.postDataJSON().command === "previewFace",
+        );
+        await action();
+        await loading;
+        await check();
+      } finally {
+        resume();
+        await review.unrouteAll({ behavior: "wait" });
+      }
+    }
     const height = await qa.evaluate((el) => {
       const check = () => {
         if (scrollY || scrollX || document.documentElement.scrollHeight > innerHeight)
@@ -65,15 +88,41 @@ try {
       check();
       return el.clientHeight;
     });
-    await show.click();
+    await holdFace(
+      () => show.click(),
+      async () => {
+        assert.ok(await show.isDisabled());
+        assert.equal(await show.evaluate((el) => getComputedStyle(el).opacity), "1");
+      },
+    );
     await frame.locator(".orbit-answer").waitFor();
     await qa.evaluate((el) =>
       Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
     );
     assert.ok((await qa.evaluate((el) => el.clientHeight)) > height);
     assert.equal(await qa.getAttribute("data-overflow"), null);
-    await review.keyboard.press("3");
+    await holdFace(
+      () => review.keyboard.press("3"),
+      async () => {
+        // Sample beyond the old 210 ms fade, before the new iframe can paint.
+        await review.waitForTimeout(300);
+        assert.ok(
+          await review.evaluate(() => document.documentElement.matches(":active-view-transition")),
+        );
+        assert.equal(
+          await review.evaluate(
+            () =>
+              getComputedStyle(document.documentElement, "::view-transition-old(study-card)")
+                .opacity,
+          ),
+          "1",
+        );
+      },
+    );
     await frame.getByRole("img", { name: "Blank" }).waitFor();
+    await review.waitForFunction(
+      () => !document.documentElement.matches(":active-view-transition"),
+    );
     await show.click();
     await frame.getByText("Ganymede", { exact: true }).waitFor();
     assert.match(
@@ -103,6 +152,12 @@ try {
         "study-grade-fill",
       );
       assert.ok(await selected.isDisabled());
+      assert.equal(
+        await review
+          .getByRole("button", { name: "Again", exact: true })
+          .evaluate((el) => getComputedStyle(el).opacity),
+        "1",
+      );
     } finally {
       release();
     }

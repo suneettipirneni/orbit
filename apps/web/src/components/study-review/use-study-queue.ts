@@ -17,11 +17,10 @@ export function useStudyQueue(id: string, initial: InitialQueue) {
       card &&
       result?.card &&
       card.presentation !== result.card.presentation &&
-      document.startViewTransition &&
-      matchMedia("(prefers-reduced-motion: no-preference)").matches
+      document.startViewTransition
     ) {
-      // Keep only a picture of the outgoing card. Its frame, audio and shortcuts
-      // are disposed immediately, while the new sandbox loads independently.
+      // A static snapshot covers the new sandbox until its first face is ready.
+      // Dispose the old frame, audio and shortcuts immediately, even with reduced motion.
       document.startViewTransition(() => flushSync(commit));
     } else {
       commit();

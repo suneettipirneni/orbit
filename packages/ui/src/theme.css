@@ -26,6 +26,17 @@
   --activity-low: var(--orbit-blue-50);
   --activity-mid: var(--orbit-blue-200);
   --activity-high: var(--orbit-blue-500);
+  /* Tailwind inlines shadow utilities. Keep a live reference to the active theme. */
+  --elevation-action:
+    inset 0 1px 0 #ffffff38, inset 0 0 0 1px #ffffff0c, 0 2px 6px #0002,
+    0 2px 10px color-mix(in srgb, var(--brand-action) 20%, transparent);
+  --elevation-field: inset 0 1px 2px #0001;
+  --elevation-segment: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0003;
+  --elevation-control: inset 0 1px 0 #ffffff08, 0 1px 2px #0002;
+  --elevation-surface: 0 1px 2px #0001;
+  --elevation-popover: 0 12px 32px -6px #0008, 0 2px 8px #0004;
+  --elevation-dialog: 0 26px 80px -12px #000b, 0 6px 16px #0005;
+  --elevation-sheet: inset 0 1px #ffffff06, 0 3px 6px #0002, 0 12px 30px -12px #0005;
 }
 
 @theme {
@@ -53,15 +64,14 @@
   --color-focus: var(--brand-accent);
   --color-selection-edge: var(--brand-accent);
   --color-destructive: var(--orbit-red-800);
-  --shadow-action:
-    inset 0 1px 0 #ffffff38, inset 0 0 0 1px #ffffff0c, 0 2px 6px #0002,
-    0 2px 10px color-mix(in srgb, var(--brand-action) 20%, transparent);
-  --shadow-field: inset 0 1px 2px #0001;
-  --shadow-segment: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0003;
-  --shadow-control: inset 0 1px 0 #ffffff08, 0 1px 2px #0002;
-  --shadow-surface: 0 1px 2px #0001;
-  --shadow-popover: 0 12px 32px -6px #0008, 0 2px 8px #0004;
-  --shadow-dialog: 0 26px 80px -12px #000b, 0 6px 16px #0005;
+  --shadow-action: var(--elevation-action);
+  --shadow-field: var(--elevation-field);
+  --shadow-segment: var(--elevation-segment);
+  --shadow-control: var(--elevation-control);
+  --shadow-surface: var(--elevation-surface);
+  --shadow-popover: var(--elevation-popover);
+  --shadow-dialog: var(--elevation-dialog);
+  --shadow-sheet: var(--elevation-sheet);
   --color-control-hover: var(--orbit-neutral-300);
   --radius-md: 4px;
   --radius-lg: 8px;
@@ -72,22 +82,22 @@
   --radius-button-lg: 7px;
   --radius-panel: 10px;
   --radius-sheet: 16px;
-  --shadow-sheet: inset 0 1px #ffffff06, 0 3px 6px #0002, 0 12px 30px -12px #0005;
 }
 
 :root[data-theme="light"] {
-  --shadow-sheet: 0 1px 3px #10182808, 0 10px 26px -12px #10182826;
   --color-field: #ffffff;
   --color-segment: #ffffff;
   --color-button-neutral: var(--orbit-neutral-100);
   --color-button-neutral-hover: var(--orbit-neutral-150);
   --color-button-neutral-pressed: var(--orbit-neutral-175);
-  --shadow-action: inset 0 1px 0 #ffffff40, 0 2px 5px #085ed133;
-  --shadow-field: 0 1px 2px #10182808;
-  --shadow-control: 0 1px 2px #1018280d;
-  --shadow-segment: 0 1px 3px #10182820;
-  --shadow-popover: 0 8px 24px -4px #10182822, 0 1px 4px #1018280a;
-  --shadow-dialog: 0 22px 60px -10px #10182830, 0 5px 14px #1018280a;
+  --elevation-action: inset 0 1px #ffffff30, 0 1px 2px #085ed112;
+  --elevation-field: 0 1px 1px #10182805;
+  --elevation-control: 0 1px 1px #10182808;
+  --elevation-segment: 0 1px 2px #10182814;
+  --elevation-surface: 0 1px 2px #10182806;
+  --elevation-sheet: 0 2px 6px #10182808, 0 8px 20px -10px #10182814;
+  --elevation-popover: 0 2px 4px #10182807, 0 6px 18px -4px #10182816;
+  --elevation-dialog: 0 3px 8px #10182808, 0 16px 40px -10px #10182820;
 }
 @theme inline {
   --color-background: var(--color-surface);
@@ -140,6 +150,16 @@
   --chart-5: var(--orbit-pink-400);
 }
 
+@layer utilities {
+  /* Secondary surfaces (charts, toasts, and sheets) use the standard size scale. */
+  :root[data-theme="light"] .shadow-sm {
+    @apply shadow-surface;
+  }
+  :root[data-theme="light"] :is(.shadow-md, .shadow-lg, .shadow-xl) {
+    @apply shadow-popover;
+  }
+}
+
 @layer components {
   [data-slot="metric-group"] dt {
     @apply text-control text-muted-foreground;
@@ -186,5 +206,8 @@
   }
   .session-card > :last-child {
     @apply self-start;
+  }
+  :root[data-theme="light"] :is(.session-card, .study-response) > button:not([aria-label]) {
+    box-shadow: var(--elevation-action);
   }
 }
