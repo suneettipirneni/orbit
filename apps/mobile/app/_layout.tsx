@@ -1,0 +1,29 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useColorScheme } from "react-native";
+import { color } from "../src/ui";
+
+export default function Root() {
+  const theme = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
+  return (
+    <ThemeProvider value={theme}>
+      <StatusBar style="auto" />
+      <Stack
+        screenOptions={{ headerShadowVisible: false, contentStyle: { backgroundColor: color.bg } }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="review" options={{ presentation: "fullScreenModal", title: "Study" }} />
+        <Stack.Screen name="editor" options={{ presentation: "modal", title: "Add note" }} />
+        <Stack.Screen
+          name="deck-name"
+          options={{
+            presentation: "formSheet",
+            sheetAllowedDetents: [0.36, 1],
+            sheetGrabberVisible: true,
+            title: "New deck",
+          }}
+        />
+      </Stack>
+    </ThemeProvider>
+  );
+}

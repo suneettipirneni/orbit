@@ -90,6 +90,7 @@ if (!existsSync(buildHashFile)) {
   mkdirSync(dirname(buildHashFile), { recursive: true });
   writeFileSync(buildHashFile, "c06370ff");
 }
+if (process.argv.includes("--prepare-only")) process.exit(0);
 const manifest = join(root, "native/Cargo.toml");
 execFileSync(
   "cargo",

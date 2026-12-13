@@ -1,0 +1,5 @@
+module COrbit {
+  header "../ios/Orbit.h"
+  link "orbit_anki"
+  export *
+}

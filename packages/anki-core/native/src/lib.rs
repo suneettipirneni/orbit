@@ -1,17 +1,26 @@
+#[cfg(not(target_os = "ios"))]
 mod async_rpc;
+#[cfg(target_os = "ios")]
+mod ios;
+#[cfg(target_os = "ios")]
+use ios::{Error, Result};
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use anki::backend::{init_backend, Backend};
 use anki_proto::backend::{BackendError, BackendInit};
-use async_rpc::BackgroundRpc;
-use napi::bindgen_prelude::{AsyncTask, Buffer};
-use napi::Error;
-use napi::Result;
-use napi_derive::napi;
 use prost::Message;
 use prost_reflect::{DescriptorPool, DynamicMessage, MethodDescriptor, SerializeOptions};
+#[cfg(not(target_os = "ios"))]
+use {
+    async_rpc::BackgroundRpc,
+    napi::{
+        bindgen_prelude::{AsyncTask, Buffer},
+        Error, Result,
+    },
+    napi_derive::napi,
+};
 
 struct Rpc {
     service: u32,
@@ -81,11 +90,13 @@ fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, St
     String::from_utf8(json).map_err(error)
 }
 
+#[cfg(not(target_os = "ios"))]
 #[napi]
 pub struct CollectionBackend {
     backend: Backend,
 }
 
+#[cfg(not(target_os = "ios"))]
 #[napi]
 impl CollectionBackend {
     #[napi(constructor)]
