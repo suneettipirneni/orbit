@@ -21,11 +21,7 @@ if (process.isMainFrame) {
   document.addEventListener("pointerover", prepare);
   document.addEventListener("focusin", prepare);
   document.addEventListener("pointerdown", prepare);
-  if (process.platform === "darwin") {
-    document.addEventListener("DOMContentLoaded", () => {
-      document.documentElement.setAttribute("data-native-sidebar", "");
-    });
-  }
+  contextBridge.exposeInMainWorld("orbitNativeSidebar", process.platform === "darwin");
   let previewOpen = false;
   ipcRenderer.on("orbit:preview-open", (_event, open) => {
     previewOpen = open;

@@ -22,6 +22,7 @@ import { Button } from "@orbit/ui/button";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { request } from "../../lib/api";
+import { nativeSidebar } from "../../lib/window-controls";
 import { BackupSettingsControl } from "../backups/backup-settings";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { SyncSettingsDialog } from "../sync/sync-settings-dialog";
@@ -74,7 +75,7 @@ export function SettingsScreen({
                 icon={PanelsTopLeft}
                 tone="violet"
                 label="Sidebar"
-                value="Show labels or just icons."
+                value={nativeSidebar ? "Show or hide the sidebar." : "Show labels or just icons."}
               >
                 <ViewSwitch
                   label="Sidebar layout"
@@ -82,7 +83,7 @@ export function SettingsScreen({
                   value={collapsed}
                   options={[
                     { label: "Expanded", value: false },
-                    { label: "Rail", value: true },
+                    { label: nativeSidebar ? "Hidden" : "Rail", value: true },
                   ]}
                   onChange={(value) => {
                     if (value !== collapsed) toggle();

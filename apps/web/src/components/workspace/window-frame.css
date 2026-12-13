@@ -15,6 +15,38 @@
 }
 
 @layer components {
+  html[data-native-sidebar] {
+    /* Anchor the toggle to the window, independent of the sliding sidebar. */
+    --sidebar-toggle-left: calc(var(--window-controls-width, 0px) + 8px);
+    --sidebar-toggle-size: calc(7 * var(--spacing));
+    .rail-toggle {
+      position: fixed;
+      z-index: 20;
+      left: var(--sidebar-toggle-left);
+      top: calc((var(--window-heading-height, 44px) - var(--sidebar-toggle-size)) / 2);
+      app-region: no-drag;
+    }
+    .workspace-identity {
+      padding-block-start: var(--window-heading-height, 44px);
+    }
+    .workspace-location {
+      --workspace-path-inset: 0px;
+      row-gap: 4px;
+    }
+    .workspace-location [data-slot="breadcrumb"] {
+      display: flex;
+      margin-inline-start: calc(var(--sidebar-toggle-left) + var(--sidebar-toggle-size) + 12px);
+      min-height: calc(var(--window-heading-height, 44px) - 8px);
+      @media (width >= 48rem) and (prefers-reduced-motion: no-preference) {
+        transition: margin-inline-start var(--motion-travel) var(--ease-settle);
+      }
+    }
+    @media (width >= 48rem) {
+      .workspace:not(.rail) .workspace-location [data-slot="breadcrumb"] {
+        margin-inline-start: 20px;
+      }
+    }
+  }
   html[data-window-controls] {
     --window-controls-width: env(titlebar-area-x, 78px);
     --window-heading-height: env(titlebar-area-height, 42px);
@@ -25,15 +57,10 @@
       border-top-right-radius: 0;
     }
     .workspace-identity {
-      padding-block-start: var(--window-heading-height);
       app-region: drag;
     }
     .workspace-identity button {
       app-region: no-drag;
-    }
-    [data-collapsible="icon"] .workspace-identity {
-      padding-inline-start: 0;
-      padding-top: var(--window-heading-height);
     }
     .workspace-path,
     .preview-heading,
@@ -56,15 +83,20 @@
     .review-info-heading {
       padding-inline-start: calc(var(--window-controls-width) + 8px);
     }
-    .rail .workspace-path {
-      --workspace-path-inset: max(
-        8px,
-        calc(var(--window-controls-width) - var(--sidebar-width-icon) + 8px)
-      );
-    }
-    @media (max-width: 767px) {
-      .workspace .workspace-path {
-        --workspace-path-inset: calc(var(--window-controls-width) + 4px);
+    &:not([data-native-sidebar]) {
+      .workspace-identity {
+        padding-block-start: var(--window-heading-height);
+      }
+      .rail .workspace-path {
+        --workspace-path-inset: max(
+          8px,
+          calc(var(--window-controls-width) - var(--sidebar-width-icon) + 8px)
+        );
+      }
+      @media (width < 48rem) {
+        .workspace .workspace-path {
+          --workspace-path-inset: calc(var(--window-controls-width) + 4px);
+        }
       }
     }
   }

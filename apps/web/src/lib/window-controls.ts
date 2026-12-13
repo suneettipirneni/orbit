@@ -1,8 +1,17 @@
+declare global {
+  interface Window {
+    orbitNativeSidebar?: boolean;
+  }
+}
+
+export const nativeSidebar = window.orbitNativeSidebar === true;
+
 interface WindowControlsOverlay extends EventTarget {
   readonly visible: boolean;
 }
 
 export function trackWindowControls() {
+  document.documentElement.toggleAttribute("data-native-sidebar", nativeSidebar);
   const { windowControlsOverlay: overlay } = navigator as Navigator & {
     windowControlsOverlay?: WindowControlsOverlay;
   };
