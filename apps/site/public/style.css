@@ -380,19 +380,48 @@ h2 span {
 .chapters p {
   margin-left: 35px;
 }
+.enhanced .chapters li {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.enhanced .chapters li:has(p[hidden]) {
+  grid-template-rows: auto 0fr;
+}
+.enhanced .chapters p {
+  overflow: hidden;
+}
+.enhanced .chapters p[hidden] {
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  margin-block: 0;
+}
 .player {
   min-width: 0;
 }
-video {
-  display: block;
-  width: 100%;
-  height: auto;
+.screen {
+  position: relative;
+  overflow: hidden;
   aspect-ratio: 3/2;
   border-radius: 14px;
   box-shadow:
     0 0 0 1px #ffffff29,
     0 16px 40px #0003;
   background: var(--surface);
+}
+.screen video,
+.screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+}
+.screen canvas {
+  pointer-events: none;
+}
+.screen video {
+  box-shadow: 0 0 32px #0007;
 }
 .controls {
   gap: 4px;
@@ -491,6 +520,25 @@ footer a {
   gap: 6px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .enhanced .chapters li {
+    transition: grid-template-rows 400ms cubic-bezier(0.2, 0.85, 0.24, 1);
+  }
+  .enhanced .chapters p {
+    transition:
+      opacity 230ms 110ms,
+      margin 380ms ease;
+  }
+  .enhanced .chapters p[hidden] {
+    transition:
+      opacity 130ms,
+      visibility 130ms,
+      margin 380ms ease;
+  }
+  .enhanced .chapters a {
+    transition:
+      color 200ms,
+      border-color 200ms;
+  }
   :root {
     scroll-behavior: smooth;
   }
@@ -567,7 +615,7 @@ footer a {
     align-items: start;
     gap: 8px 2px;
   }
-  .enhanced li {
+  .enhanced .chapters li {
     display: contents;
   }
   .enhanced .chapters a {
@@ -596,11 +644,11 @@ footer a {
   .enhanced .chapters a span[aria-hidden] {
     display: block;
   }
-  .enhanced .chapters p {
+  .enhanced .chapters p,
+  .enhanced .chapters p[hidden] {
     grid-column: 1/-1;
     grid-row: 2;
     margin: 10px 0 0;
-    min-height: 5.1em;
   }
   .availability {
     margin-top: 24px;

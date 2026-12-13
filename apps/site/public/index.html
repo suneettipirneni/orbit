@@ -169,14 +169,17 @@
             </li>
           </ol>
           <div class="player" hidden>
-            <video
-              muted
-              playsinline
-              preload="none"
-              width="1440"
-              height="960"
-              poster="/tour/review.png"
-            ></video>
+            <div class="screen">
+              <video
+                muted
+                playsinline
+                preload="none"
+                width="1440"
+                height="960"
+                poster="/tour/review.png"
+              ></video>
+              <canvas hidden aria-hidden="true"></canvas>
+            </div>
             <div class="controls">
               <button id="play" aria-label="Play tour">
                 <svg aria-hidden="true"><use href="/art.svg#Play" /></svg>

@@ -1,6 +1,7 @@
 const tour = document.querySelector(".tour");
 const player = tour.querySelector(".player");
 const video = player.querySelector("video");
+const still = player.querySelector("canvas");
 const chapters = [...tour.querySelectorAll(".chapters a")];
 const play = player.querySelector("#play");
 const expand = player.querySelector("#expand");
@@ -10,6 +11,58 @@ const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let current = 0;
 let visible = false;
 let requested = !motion.matches && !navigator.connection?.saveData;
+let transition;
+
+function finishSlide() {
+  if (!transition) return;
+  transition.abort();
+  transition = null;
+  still.hidden = true;
+  still.width = 0;
+  still.style.backgroundImage = "";
+}
+
+// Keep the outgoing frame in place until the new clip (or paused poster) is ready.
+// Only the live video owns playback, progress, and fullscreen state.
+function holdFrame(direction) {
+  const decoded = video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
+  const waiting = transition && !decoded && !video.getAnimations().length;
+  transition?.abort();
+  if (!waiting) {
+    still.width = video.videoWidth || video.width;
+    still.height = video.videoHeight || video.height;
+    still.style.backgroundImage = decoded ? "" : `url("${video.poster}")`;
+    if (decoded) still.getContext("2d").drawImage(video, 0, 0);
+    still.hidden = false;
+  }
+  transition = new AbortController();
+  const { signal } = transition;
+  return () => {
+    if (signal.aborted) return;
+    const timing = { duration: 460, easing: "cubic-bezier(.32,.72,.24,1)", fill: "forwards" };
+    const outgoing = still.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: `translateX(${-direction * 18}%)`, opacity: 0.45 },
+      ],
+      timing,
+    );
+    const incoming = video.animate(
+      [
+        { transform: `translateX(${direction * 100}%)`, zIndex: 1 },
+        { transform: "translateX(0)", zIndex: 1 },
+      ],
+      timing,
+    );
+    signal.addEventListener("abort", () => {
+      incoming.cancel();
+      outgoing.cancel();
+    });
+    incoming.onfinish = () => {
+      if (!signal.aborted) finishSlide();
+    };
+  };
+}
 
 function updateButton() {
   const paused = video.paused;
@@ -27,12 +80,22 @@ function syncPlayback() {
     // A chapter change can interrupt a pending play request.
     if (error.name !== "AbortError") {
       requested = false;
+      finishSlide();
       updateButton();
     }
   });
 }
 
 function selectChapter(index) {
+  const direction = Math.sign(index - current);
+  const animate =
+    direction &&
+    visible &&
+    !motion.matches &&
+    !document.fullscreenElement &&
+    !video.webkitDisplayingFullscreen;
+  const slide = animate ? holdFrame(direction) : null;
+  if (!slide) finishSlide();
   current = (index + chapters.length) % chapters.length;
   chapters.forEach((chapter, i) => {
     chapter.nextElementSibling.hidden = i !== current;
@@ -49,6 +112,15 @@ function selectChapter(index) {
   progress.style.width = "0";
   player.querySelector("#position").textContent = current + 1 + " / " + chapters.length;
   syncPlayback();
+  if (slide) {
+    const { signal } = transition;
+    // A paused chapter has no video source until the visitor presses Play.
+    if (video.paused) {
+      const poster = new Image();
+      poster.src = video.poster;
+      poster.decode().then(slide, slide);
+    } else video.addEventListener("loadeddata", slide, { once: true, signal });
+  }
 }
 
 function chooseChapter(event) {
@@ -76,6 +148,7 @@ video.addEventListener("ended", () => {
   }
 });
 video.addEventListener("error", () => {
+  finishSlide();
   // If this browser can't decode the clips, retain the chapter text and file links.
   tour.classList.remove("enhanced");
   player.hidden = true;
@@ -87,6 +160,7 @@ video.addEventListener("error", () => {
   });
 });
 expand.addEventListener("click", async () => {
+  finishSlide();
   if (!video.hasAttribute("src")) video.src = chapters[current].href;
   try {
     if (video.requestFullscreen) await video.requestFullscreen();
@@ -98,6 +172,7 @@ expand.addEventListener("click", async () => {
 });
 motion.addEventListener("change", () => {
   if (motion.matches) {
+    finishSlide();
     requested = false;
     syncPlayback();
   }
