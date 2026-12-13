@@ -1,4 +1,4 @@
-import { Suspense, use, ViewTransition, type ReactNode } from "react";
+import { Suspense, use, useId, ViewTransition, type ReactNode } from "react";
 
 export function Resolve<T>({
   source,
@@ -8,6 +8,25 @@ export function Resolve<T>({
   children: (value: T) => ReactNode;
 }) {
   return children(use(source));
+}
+
+// Pair the fallback with its own content. A screen that mounts already
+// resolved has no matching snapshot and must not animate on navigation.
+export function Reveal({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+  const name = useId();
+  return (
+    <Suspense
+      fallback={
+        <ViewTransition name={name} default="none" share="orbit-placeholder">
+          {fallback}
+        </ViewTransition>
+      }
+    >
+      <ViewTransition name={name} default="none" share="orbit-reveal">
+        {children}
+      </ViewTransition>
+    </Suspense>
+  );
 }
 
 export function AsyncContent<T>({
@@ -20,11 +39,9 @@ export function AsyncContent<T>({
   children: (value: T) => ReactNode;
 }) {
   return (
-    <Suspense fallback={fallback}>
-      <ViewTransition default="none" enter="orbit-reveal">
-        <Resolve source={source}>{children}</Resolve>
-      </ViewTransition>
-    </Suspense>
+    <Reveal fallback={fallback}>
+      <Resolve source={source}>{children}</Resolve>
+    </Reveal>
   );
 }
 

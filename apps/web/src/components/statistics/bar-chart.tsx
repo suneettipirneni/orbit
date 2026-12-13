@@ -1,20 +1,6 @@
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@orbit/ui/components/ui/chart";
-import {
-  Bar as Series,
-  BarChart as RechartsBarChart,
-  CartesianGrid,
-  LabelList,
-  usePlotArea,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { useId } from "react";
-import { number } from "./series";
+import { tickStep } from "d3-array";
+import { useEffect, useId, useRef, useState } from "react";
+import { number, sum } from "./series";
 
 export interface Bar {
   label: string;
@@ -22,31 +8,47 @@ export interface Bar {
   values: readonly number[];
 }
 
-// Recharts otherwise writes and measures a DOM span for every candidate tick,
-// forcing repeated layout during the view transition. Use single-line labels
-// and show the middle category of each equally sized slice of the plot.
-const singleLineTick = { width: 0, fill: "var(--orbit-neutral-500)" };
+const ratings = ["var(--plot-again)", "var(--plot-hard)", "var(--plot-good)", "var(--plot-easy)"];
+const height = 150;
 
-function CategoryAxis({ bars, compact }: { bars: Bar[]; compact: boolean }) {
-  const width = usePlotArea()?.width ?? 0;
-  const labels = new Map(bars.map((bar) => [bar.label, bar.axisLabel ?? bar.label]));
-  const longest = bars.reduce((max, bar) => Math.max(max, (bar.axisLabel ?? bar.label).length), 0);
-  // Budget 8px per character plus a 12px gap. Keep all seven labels in the deck outlook.
-  const capacity = Math.max(1, Math.floor(width / (longest * 8 + 12)));
-  const step = compact ? 1 : Math.max(1, Math.ceil(bars.length / capacity));
-  const start = Math.floor((step + (bars.length % step)) / 2);
-  const ticks = bars.filter((_, i) => i % step === start).map((bar) => bar.label);
-  return (
-    <XAxis
-      dataKey="label"
-      tick={singleLineTick}
-      tickLine={false}
-      axisLine={false}
-      interval={0}
-      ticks={ticks}
-      tickFormatter={(label) => labels.get(label) ?? label}
-    />
+// Keep the SVG size proportional to the number of series, even for 365 daily
+// columns. Only the tooltip needs to know which column the user is inspecting.
+function layout(bars: Bar[], count: number, width: number, fractional: boolean) {
+  const peak = Math.max(0, ...bars.map((bar) => sum(bar.values)));
+  const step = Math.max(fractional ? 0.1 : 1, tickStep(0, peak, 4));
+  const divisions = Math.max(1, Math.ceil(peak / step));
+  const scale = height / (divisions * step);
+  const slot = width / Math.max(1, bars.length);
+  const size = Math.min(32, slot * 0.8);
+  const paths = Array<string>(count).fill("");
+  const totals = Array<number>(count).fill(0);
+  bars.forEach(({ values }, index) => {
+    let y = height;
+    const x = (index + 0.5) * slot - size / 2;
+    values.forEach((value, i) => {
+      if (!value) return;
+      totals[i] += value;
+      const h = value * scale;
+      const radius = count === 1 ? Math.min(5, size / 2, h) : 0;
+      paths[i] += radius
+        ? `M${x} ${y}v${radius - h}q0 ${-radius} ${radius} ${-radius}h${size - 2 * radius}q${radius} 0 ${radius} ${radius}v${h - radius}Z`
+        : `M${x} ${y}v${-h}h${size}v${h}Z`;
+      y -= h;
+    });
+  });
+  const longest = Math.max(1, ...bars.map((bar) => (bar.axisLabel ?? bar.label).length));
+  const stride = Math.max(1, Math.ceil((longest * 8 + 12) / slot));
+  const first = Math.floor(((bars.length - 1) % stride) / 2);
+  const labels = bars.flatMap((bar, i) =>
+    i % stride === first
+      ? [{ x: ((i + 0.5) / bars.length) * 100, label: bar.axisLabel ?? bar.label }]
+      : [],
   );
+  const ticks = Array.from({ length: divisions + 1 }, (_, i) => ({
+    y: 100 - (100 * i) / divisions,
+    label: number(i * step),
+  }));
+  return { paths, totals, ticks, labels };
 }
 
 export function BarChart({
@@ -54,100 +56,161 @@ export function BarChart({
   series,
   unit,
   title,
-  compact = false,
 }: {
   bars: Bar[];
   series: string[];
   unit: string;
   title: string;
-  compact?: boolean;
 }) {
   const gradient = useId();
-  const config: ChartConfig = {};
-  const keys = series.map((label, i) => {
-    const key = "series" + i;
-    config[key] = {
-      label,
-      color:
-        series.length === 1
-          ? "var(--chart-1)"
-          : ["var(--plot-again)", "var(--plot-hard)", "var(--plot-good)", "var(--plot-easy)"][i],
-    };
-    return key;
-  });
-  const data = bars.map((bar) => ({
-    label: bar.label,
-    total: bar.values.reduce((total, value) => total + value, 0),
-    ...Object.fromEntries(keys.map((key, i) => [key, bar.values[i]])),
-  }));
+  const plot = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(480);
+  const [active, inspect] = useState<number>();
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width) setWidth(entry.contentRect.width);
+    });
+    observer.observe(plot.current!);
+    return () => observer.disconnect();
+  }, []);
+  const { paths, totals, ticks, labels } = layout(bars, series.length, width, unit === "minutes");
+  const color = (i: number) => (series.length === 1 ? "var(--chart-1)" : ratings[i]);
+  const selected = active === undefined ? undefined : bars[active];
+  const center = selected ? (100 * (active! + 0.5)) / bars.length : 0;
   return (
     <figure aria-label={title}>
-      <ChartContainer config={config} className={compact ? "h-32 w-full" : "h-44 w-full"}>
-        <RechartsBarChart
-          accessibilityLayer
-          data={data}
-          title={title}
-          maxBarSize={compact ? 28 : 32}
-          margin={{ top: compact ? 24 : 8, right: 8, bottom: 0, left: 0 }}
+      <div
+        data-slot="chart"
+        className="h-44 w-full pt-2 pr-2 pb-7 text-caption text-muted-foreground tabular-nums"
+        style={{ paddingLeft: Math.max(...ticks.map((t) => t.label.length)) * 0.72 + 1 + "em" }}
+      >
+        <div
+          ref={plot}
+          className="relative h-full outline-offset-4"
+          role="application"
+          aria-label={title + ". Use the left and right arrow keys to inspect values."}
+          tabIndex={0}
+          onFocus={() => inspect(0)}
+          onBlur={() => inspect(undefined)}
+          onPointerLeave={() => inspect(undefined)}
+          onPointerMove={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            inspect(
+              Math.max(
+                0,
+                Math.min(
+                  bars.length - 1,
+                  Math.floor(((event.clientX - rect.left) / rect.width) * bars.length),
+                ),
+              ),
+            );
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") return inspect(undefined);
+            if (!bars.length) return;
+            const index = active ?? 0;
+            if (event.key === "ArrowRight") inspect(Math.min(index + 1, bars.length - 1));
+            else if (event.key === "ArrowLeft") inspect(Math.max(0, index - 1));
+            else if (event.key === "Home") inspect(0);
+            else if (event.key === "End") inspect(bars.length - 1);
+            else return;
+            event.preventDefault();
+          }}
         >
-          {series.length === 1 && (
-            <defs>
-              <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="var(--chart-highlight)" />
-                <stop offset="1" stopColor="var(--orbit-blue-400)" />
-              </linearGradient>
-            </defs>
-          )}
-          {/* Recharts still computes vertical coordinates when the lines are hidden. */}
-          <CartesianGrid
-            vertical={false}
-            verticalCoordinatesGenerator={() => []}
-            strokeDasharray="3 4"
-          />
-          <CategoryAxis bars={bars} compact={compact} />
-          <YAxis
-            hide={compact}
-            width="auto"
-            tick={singleLineTick}
-            interval={0}
-            tickLine={false}
-            axisLine={false}
-            allowDecimals={unit === "minutes"}
-            tickFormatter={number}
-          />
-          <ChartTooltip content={<ChartTooltipContent />} />
-          {keys.map((key, index) => (
-            <Series
-              key={key}
-              dataKey={key}
-              stackId="reviews"
-              radius={series.length === 1 ? [5, 5, 0, 0] : 0}
-              fill={series.length === 1 ? `url(#${gradient})` : `var(--color-${key})`}
-              isAnimationActive={false}
+          <svg
+            aria-hidden="true"
+            className="absolute size-full"
+            viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio="none"
+          >
+            {series.length === 1 && (
+              <defs>
+                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                  <stop stopColor="var(--chart-highlight)" />
+                  <stop offset="1" stopColor="var(--orbit-blue-400)" />
+                </linearGradient>
+              </defs>
+            )}
+            {ticks.map(({ y }) => (
+              <line
+                key={y}
+                y1={y + "%"}
+                y2={y + "%"}
+                x2="100%"
+                stroke="var(--color-line)"
+                strokeDasharray="3 4"
+              />
+            ))}
+            {paths.map((d, i) => (
+              <path
+                key={series[i]}
+                data-series={series[i]}
+                d={d}
+                fill={series.length === 1 ? `url(#${gradient})` : color(i)}
+              />
+            ))}
+          </svg>
+          {ticks.map(({ y, label }) => (
+            <span
+              aria-hidden
+              key={y}
+              className="absolute right-full mr-2 -translate-y-1/2"
+              style={{ top: y + "%" }}
             >
-              {compact && index === keys.length - 1 && (
-                <LabelList
-                  dataKey="total"
-                  position="top"
-                  offset={6}
-                  className="fill-muted-foreground text-caption tabular-nums"
-                  formatter={(value) => number(Number(value))}
-                />
-              )}
-            </Series>
-          ))}
-        </RechartsBarChart>
-      </ChartContainer>
-      {(!compact || series.length > 1) && (
-        <figcaption className="chart-legend">
-          {series.map((label, i) => (
-            <span key={label}>
-              <i aria-hidden="true" style={{ backgroundColor: config[keys[i]].color }} />
-              {label} <b>{number(bars.reduce((total, bar) => total + bar.values[i], 0))}</b>
+              {label}
             </span>
           ))}
-        </figcaption>
-      )}
+          {labels.map(({ x, label }) => (
+            <span
+              aria-hidden
+              key={x}
+              className="absolute top-full mt-2 -translate-x-1/2 whitespace-nowrap"
+              style={{
+                left: `clamp(${label.length * 0.36}em, ${x}%, 100% - ${label.length * 0.36}em)`,
+              }}
+            >
+              {label}
+            </span>
+          ))}
+          <div aria-live="polite" aria-atomic="true" className="pointer-events-none">
+            {selected && (
+              <>
+                <div
+                  className="absolute inset-y-0 -translate-x-1/2 bg-foreground/10"
+                  style={{ left: center + "%", width: 100 / bars.length + "%" }}
+                />
+                <div
+                  role="tooltip"
+                  className="absolute top-1 z-10 w-max max-w-full rounded-md border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+                  style={{ left: center + "%", transform: `translateX(-${center}%)` }}
+                >
+                  <strong>{selected.label}</strong>
+                  {series.map((name, i) => (
+                    <div className="flex items-center gap-3" key={name}>
+                      <span>
+                        <i
+                          className="mr-1 inline-block size-2 rounded-full"
+                          style={{ background: color(i) }}
+                        />
+                        {name}
+                      </span>
+                      <b className="ml-auto">{number(selected.values[i])}</b>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <figcaption className="chart-legend">
+        {series.map((label, i) => (
+          <span key={label}>
+            <i aria-hidden="true" style={{ backgroundColor: color(i) }} />
+            {label} <b>{number(totals[i])}</b>
+          </span>
+        ))}
+      </figcaption>
     </figure>
   );
 }

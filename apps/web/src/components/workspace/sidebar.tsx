@@ -37,6 +37,7 @@ interface SidebarProps {
   cardInfo?: boolean;
   selectDeck: (id: number) => void;
   screen: Screen;
+  destination: Screen;
   navigate: (screen: Screen) => void;
   native: (action: NativeAction) => void;
   profile: string;
@@ -56,12 +57,14 @@ export function Sidebar({
   profile,
   desktop,
   screen,
+  destination,
   navigate,
 }: SidebarProps) {
   const paths = pins.length ? deckPaths(decks) : undefined;
-  const navigationTrack = useSelectionTrack<HTMLUListElement>(cardInfo ? undefined : screen);
-  const collectionTrack = useSelectionTrack<HTMLUListElement>(screen);
-  const accountTrack = useSelectionTrack<HTMLUListElement>(screen);
+  const current = cardInfo && screen === destination ? undefined : destination;
+  const navigationTrack = useSelectionTrack<HTMLUListElement>(current);
+  const collectionTrack = useSelectionTrack<HTMLUListElement>(destination);
+  const accountTrack = useSelectionTrack<HTMLUListElement>(destination);
   const [collectionOpen, setCollectionOpen] = useState(true);
   const [finderOpen, setFinderOpen] = useState(false);
   useFinderShortcut(() => setFinderOpen(true));
@@ -105,15 +108,19 @@ export function Sidebar({
                     <SidebarLink
                       key={label}
                       screen={label}
-                      active={!cardInfo && screen === label}
+                      active={current === label}
                       navigate={go}
                     />
                   ),
                 )}
               </SidebarMenu>
             </SidebarGroup>
-            {screen === "Card browser" && !cardInfo && (isMobile || open) && (
-              <div className="w-full min-w-0" ref={mountSources} />
+            {(isMobile || open) && (
+              <div
+                hidden={screen !== "Card browser" || cardInfo}
+                className="w-full min-w-0"
+                ref={mountSources}
+              />
             )}
             {!!pins.length && (
               <SidebarGroup>
@@ -186,13 +193,13 @@ export function Sidebar({
                     <SidebarLink
                       key={label}
                       screen={label}
-                      active={screen === label}
+                      active={destination === label}
                       navigate={go}
                     />
                   ))}
                   <SidebarActions
                     entries={collectionActions}
-                    current={screen === "Import" ? "import" : undefined}
+                    current={destination === "Import" ? "import" : undefined}
                     native={act}
                   />
                 </SidebarMenu>
@@ -211,7 +218,11 @@ export function Sidebar({
               <SidebarActions
                 entries={accountActions}
                 current={
-                  screen === "Settings" ? "settings" : screen === "Sync" ? "sync" : undefined
+                  destination === "Settings"
+                    ? "settings"
+                    : destination === "Sync"
+                      ? "sync"
+                      : undefined
                 }
                 native={act}
               />

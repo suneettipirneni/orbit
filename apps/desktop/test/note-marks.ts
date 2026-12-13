@@ -49,9 +49,7 @@ export async function verifyNoteMarks(page: Page, runtime: ElectronApplication, 
       ),
   );
   await page.screenshot({ path: join(directory, "marked-notes.png"), scale: "css" });
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(320, 360),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(320, 360));
   const drawer = page.getByRole("dialog", { name: first, exact: true });
   await page.waitForFunction(() => innerWidth === 320);
   if (!(await drawer.isVisible())) await button(first).click();
@@ -65,9 +63,7 @@ export async function verifyNoteMarks(page: Page, runtime: ElectronApplication, 
   await drawer.waitFor({ state: "detached" });
   await page.getByText("1 matching card", { exact: true }).waitFor();
   await button("Undo").click();
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(1280, 800),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(1280, 800));
   await page.getByText("2 matching cards", { exact: true }).waitFor();
   await page.getByRole("button", { name: /^Filters/ }).click();
   const filter = page.getByRole("dialog", { name: "Filters" });

@@ -95,15 +95,12 @@ for (const phase of ["exercise", "restart"] as const) {
       .first()
       .waitFor();
     const plot = page.getByRole("figure", { name: "Scheduled reviews by day" });
-    await plot.getByRole("application").focus();
+    const days = plot.getByRole("img");
+    await days.first().focus();
     await page.keyboard.press("ArrowRight");
-    await plot.locator(".recharts-tooltip-wrapper").waitFor();
-    const tooltipGap = await plot.locator(".recharts-tooltip-wrapper").evaluate((el) => {
-      const value = el.querySelector(".tabular-nums")!;
-      const label = value.previousElementSibling!;
-      return value.getBoundingClientRect().left - label.getBoundingClientRect().right;
-    });
-    assert.ok(tooltipGap >= 8, "Keep chart labels separate from their values");
+    assert.ok(await days.nth(1).evaluate((el) => document.activeElement === el));
+    const label = await days.nth(1).getAttribute("aria-label");
+    await page.locator('[data-slot="tooltip-content"]').filter({ hasText: label! }).waitFor();
     await page.screenshot({ path: join(directory, "library.png") });
     await runtime.evaluate(({ Menu }) => {
       const action = Menu.getApplicationMenu()?.getMenuItemById("open-delete-deck");
@@ -193,8 +190,10 @@ for (const phase of ["exercise", "restart"] as const) {
     await verifyPreviewNavigation(page, viewer, "What does stellar parallax measure?");
     await viewer.close();
     await verifyCheckedPreview(page, runtime);
-    await runtime.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0].setContentSize(320, 640),
+    const workspace = await runtime.browserWindow(page);
+    await workspace.evaluate((win) => win.setContentSize(320, 640));
+    await page.waitForFunction(
+      () => innerWidth === 320 && !document.querySelector(".inline-detail"),
     );
     const question = page.getByRole("button", {
       name: "What does stellar parallax measure?",
@@ -216,23 +215,17 @@ for (const phase of ["exercise", "restart"] as const) {
     await verifyCompactInspector(detail);
     await page.screenshot({ path: join(directory, "compact.png") });
     await page.screenshot({ path: join(directory, "inspector-1x.png"), scale: "css" });
-    await runtime.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0].setContentSize(390, 720),
-    );
+    await workspace.evaluate((win) => win.setContentSize(390, 720));
     await page.waitForFunction(() => innerHeight === 720);
     await verifyCompactInspector(detail);
     await page.screenshot({ path: join(directory, "inspector-phone.png"), scale: "css" });
-    await runtime.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0].setContentSize(320, 360),
-    );
+    await workspace.evaluate((win) => win.setContentSize(320, 360));
     await page.waitForFunction(() => innerHeight === 360);
     await verifyCompactInspector(detail);
     await page.screenshot({ path: join(directory, "inspector-short.png"), scale: "css" });
     await verifyLongQuestion(page, runtime);
     await detail.getByRole("button", { name: "Close details" }).click();
-    await runtime.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0].setContentSize(1280, 800),
-    );
+    await workspace.evaluate((win) => win.setContentSize(1280, 800));
 
     await verifyBrowserInspection(page, directory);
     await verifyLongerHistory(page);

@@ -80,12 +80,36 @@ try {
       await page.unroute("**/api");
       const charts = page.locator(".statistics figure:has([data-slot=chart])");
       for (const chart of [charts.first(), charts.nth(1)]) {
-        await chart.locator(".recharts-bar-rectangle").first().waitFor();
-        await chart.locator(".recharts-xAxis-tick-labels text").first().waitFor();
+        const plot = chart.getByRole("application");
+        await plot.locator("path[data-series]").first().waitFor({ state: "attached" });
+        await plot.focus();
+        await plot.press("Home");
+        const tooltip = plot.getByRole("tooltip");
+        const first = await tooltip.innerText();
+        await plot.press("ArrowRight");
+        assert.notEqual(await tooltip.innerText(), first);
+        await plot.press("Escape");
+        await tooltip.waitFor({ state: "hidden" });
       }
       const reads = await finishMeasurement.evaluate((finish) => finish());
       assert.ok(reads < 10, "Unexpected chart text measurements: " + reads);
       await finishMeasurement.dispose();
+      let historyReads = 0;
+      page.on("request", (req) => {
+        if (!req.url().endsWith("/api")) return;
+        const { command, input } = req.postDataJSON();
+        if (command === "statistics" && input.days === 30) historyReads++;
+      });
+      await page.getByRole("button", { name: "Deck library", exact: true }).click();
+      await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
+      const newForecast = page.waitForRequest(
+        (req) => req.url().endsWith("/api") && req.postDataJSON().command === "dueForecast",
+      );
+      await page.getByRole("button", { name: "Statistics", exact: true }).click();
+      await newForecast;
+      await page.getByLabel("Forecast period").waitFor();
+      await page.getByRole("table", { name: "Daily reviews" }).waitFor();
+      assert.equal(historyReads, 0, "An unchanged report should reuse the previous history");
       const scope = page.getByLabel("Deck scope");
       await chooseOption(scope, { label: "Astronomy" });
       const count = expected.history.reduce((a, d) => a + d.answers.reduce((x, y) => x + y), 0);
@@ -112,6 +136,14 @@ try {
         (await rows.first().locator("td").allTextContents()).slice(1, 5),
         newest.answers.map(String),
       );
+      const history = page.getByRole("figure", { name: "Review count by date" });
+      assert.equal(await history.locator("path[data-series]").count(), 4);
+      await history.getByRole("application").press("End");
+      assert.deepEqual(
+        await history.getByRole("tooltip").locator("b").allTextContents(),
+        newest.answers.map(String),
+      );
+      await history.getByRole("application").press("Escape");
       const rowHeight = (await rows.first().boundingBox())!.height;
       assert.ok(rowHeight >= 31 && rowHeight <= 33, "daily review row height: " + rowHeight);
       await page.screenshot({ path: join(directory, "statistics-wide.png") });
@@ -129,10 +161,9 @@ try {
       assert.equal(
         await page
           .getByRole("figure", { name: "Review time in minutes" })
-          .locator(".recharts-bar")
+          .locator("path[data-series]")
           .first()
-          .locator(".recharts-bar-rectangle")
-          .count(),
+          .evaluate((el) => el.getAttribute("d")!.split("M").length - 1),
         5,
       );
       await chooseOption(page.getByLabel("Forecast period"), "31");
@@ -144,10 +175,9 @@ try {
       assert.equal(
         await page
           .getByRole("figure", { name: "Scheduled cards by due day" })
-          .locator(".recharts-bar")
+          .locator("path[data-series]")
           .first()
-          .locator(".recharts-bar-rectangle")
-          .count(),
+          .evaluate((el) => el.getAttribute("d")!.split("M").length - 1),
         expected.forecast.filter((count) => count > 0).length,
       );
       await chooseOption(page.getByLabel("Date range"), "365");

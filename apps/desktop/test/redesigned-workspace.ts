@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -144,7 +145,7 @@ try {
     await page.getByLabel("Deck name", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
     const [review] = await Promise.all([
-      app.waitForEvent("window"),
+      waitForReviewer(app),
       page.locator(".queue").getByRole("button", { name: "Study Geology", exact: true }).click(),
     ]);
     await review.getByRole("heading", { name: "Geology", exact: true }).waitFor();
@@ -158,7 +159,11 @@ try {
       ["Dark", "rgb(239, 240, 243)"],
     ] as const) {
       await button(mode).click();
-      await page.locator('button[aria-pressed="true"]').filter({ hasText: mode }).waitFor();
+      // The switch reflects the optimistic choice before Electron saves it.
+      await page
+        .locator('[aria-label="Appearance"]:not([aria-busy="true"]) button[aria-pressed="true"]')
+        .filter({ hasText: mode })
+        .waitFor();
       const actual = await app.evaluate(({ nativeTheme }) => ({
         mode: nativeTheme.themeSource,
         dark: nativeTheme.shouldUseDarkColors,

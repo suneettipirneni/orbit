@@ -1,5 +1,13 @@
 import type { StudyGrade, StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
+import type { LayoutCommands } from "./template-layout";
 export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
+
+// Only the reviewer receives the next presentation, after the previous
+// turn has been committed and Anki has selected its successor.
+export interface PreparedStudyTurn {
+  card: NonNullable<StudyReviewCommands["studyQueue"]["output"]>;
+  face: { id: number; frame: string; card: LayoutCommands["previewFace"]["output"] };
+}
 
 export interface StudyReviewCommands {
   studyQueue: {

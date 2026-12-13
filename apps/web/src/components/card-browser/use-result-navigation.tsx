@@ -1,5 +1,10 @@
-import type { KeyboardEvent } from "react";
-import { ResultNavigation, resultNavigation, type Destination } from "./result-navigation";
+import { useEffect, useEffectEvent } from "react";
+import {
+  destinations,
+  ResultNavigation,
+  resultNavigation,
+  type Destination,
+} from "./result-navigation";
 import { useResultFocus } from "./use-result-focus";
 import type { BrowserMode, BrowserResults } from "./use-card-search";
 
@@ -39,19 +44,26 @@ export function useResultNavigation({
     if (loadedIndex >= 0 && loadedIndex < result.rows.length) select(result.rows[loadedIndex].id);
     else openPage(page, destination === "previous" || destination === "last" ? "last" : "first");
   }
-  function handleKey(event: KeyboardEvent) {
+  // A View Transition snapshot can temporarily suppress React DOM events.
+  // Keep result shortcuts and native Go commands available during the reveal.
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (
+      disabled ||
+      !result ||
+      edge ||
       !event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
       event.defaultPrevented ||
-      event.nativeEvent.isComposing ||
+      event.isComposing ||
       (event.key !== "ArrowUp" && event.key !== "ArrowDown") ||
       !(event.target instanceof HTMLElement) ||
       event.target.closest(
         "input,textarea,select,[contenteditable=true],[role=menu],[role=listbox]",
       ) ||
-      !event.target.closest(".browser-table,.browser-paging,.inline-detail,.detail-drawer")
+      !event.target.closest(
+        ".browser-table,.browser-paging,.browser-workspace .inline-detail,.detail-drawer:has([aria-label='Navigate results'])",
+      )
     )
       return;
     event.preventDefault();
@@ -67,10 +79,22 @@ export function useResultNavigation({
           : "next",
       row ? Number(row.dataset.browserRow) : undefined,
     );
-  }
+  });
+  const command = useEffectEvent((event: Event) => {
+    const name = (event as CustomEvent<string>).detail;
+    const destination = destinations.find(([key]) => name === "browser-go-" + key);
+    if (destination) go(destination[0]);
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", handleKey, true);
+    window.addEventListener("orbit:workspace-command", command);
+    return () => {
+      window.removeEventListener("keydown", handleKey, true);
+      window.removeEventListener("orbit:workspace-command", command);
+    };
+  }, []);
 
   return {
-    handleKey,
     controls: navigation && (
       <ResultNavigation
         navigation={navigation}

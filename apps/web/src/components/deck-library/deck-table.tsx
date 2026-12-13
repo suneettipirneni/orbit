@@ -304,6 +304,7 @@ export function DeckTable({
                           variant="ghost"
                           className="rounded-full px-2.5 font-medium text-subtle enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
                           size="sm"
+                          data-study=""
                           aria-label={"Study " + deck.name}
                           disabled={deck.new + deck.learning + deck.review === 0}
                           onClick={(event) => event.stopPropagation()}

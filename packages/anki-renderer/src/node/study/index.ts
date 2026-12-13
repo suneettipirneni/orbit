@@ -38,10 +38,10 @@ export function studyScheduler(core: CoreCollection) {
         issued = undefined;
         return null;
       }
-      const next = fingerprint(core, top);
+      const source = customSchedulingSource(core);
+      const next = fingerprint(core, top, source);
       if (issued?.deckId !== deckId || issued.fingerprint !== next) {
         issued = undefined;
-        const source = customSchedulingSource(core);
         const states =
           source && runtime === "node"
             ? transformScheduling(source, top.states, top.context, top.card.customData)

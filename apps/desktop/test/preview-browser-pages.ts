@@ -28,7 +28,29 @@ try {
     });
     await page.getByRole("button", { name: "Card browser", exact: true }).click();
     for (const mode of ["Cards", "Notes"]) {
-      await page.getByRole("button", { name: mode, exact: true }).click();
+      const switchMode = page.getByRole("button", { name: mode, exact: true });
+      if (mode === "Notes") {
+        // Keep the identity conversion in flight. The visible Cards result
+        // must no longer accept commands intended for the incoming Notes.
+        let release!: () => void;
+        const hold = new Promise<void>((done) => {
+          release = done;
+        });
+        await page.route("**/api", async (route) => {
+          if (route.request().postDataJSON().command === "browserMatchIds") await hold;
+          await route.continue();
+        });
+        try {
+          await switchMode.click();
+          await page.locator('[inert] .browser-table[aria-label="Cards"]').waitFor();
+          const first = page.locator('[inert] button[aria-label="First result"]');
+          assert.ok(await first.isDisabled());
+          assert.equal(await first.getAttribute("data-workspace-events"), null);
+        } finally {
+          release();
+          await page.unrouteAll({ behavior: "wait" });
+        }
+      } else await switchMode.click();
       await verifySortPosition(page, mode);
       await page.locator(".browser-table").evaluate((table) => {
         table.parentElement!.scrollTop = table.parentElement!.scrollHeight;

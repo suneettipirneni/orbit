@@ -3,7 +3,7 @@ import { LabeledField } from "@orbit/ui/components/labeled-field";
 import { Tabs } from "@orbit/ui/components/ui/tabs";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { SelectField } from "@orbit/ui/components/select-field";
-import { useReducer, use, ViewTransition } from "react";
+import { useReducer, use } from "react";
 
 import { Layers2, Play } from "lucide-react";
 import type { DeckRow, HourlyPeriod, StatisticsDays } from "@orbit/contracts";
@@ -57,6 +57,7 @@ export function Statistics({
           />
           {desktop && deck ? (
             <Button
+              data-study=""
               title="Study deck"
               disabled={!deck.new && !deck.learning && !deck.review}
               action={() => study(deck.id)}
@@ -118,30 +119,29 @@ export function Statistics({
         )}
       </div>
       <Tabs defaultValue="daily" className="isolate gap-0">
-        <ViewTransition default="none" enter="orbit-reveal" key={String(deckId) + "-" + days}>
-          {!data ? (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : (
-            <StatisticsReport
-              forecast={report.forecast}
-              data={data}
-              hourly={
-                <HourlyReviews
-                  search={data.scopeQuery}
-                  days={hourlyPeriod ?? days}
-                  table={hourlyTable}
-                  setDays={(hourlyPeriod) => update({ hourlyPeriod })}
-                  setTable={(hourlyTable) => update({ hourlyTable })}
-                  revision={revision}
-                />
-              }
-              deckId={deckId}
-              browse={browse}
-            />
-          )}
-        </ViewTransition>
+        {!data ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : (
+          <StatisticsReport
+            key={String(deckId) + "-" + days}
+            forecast={report.forecast}
+            data={data}
+            hourly={
+              <HourlyReviews
+                search={data.scopeQuery}
+                days={hourlyPeriod ?? days}
+                table={hourlyTable}
+                setDays={(hourlyPeriod) => update({ hourlyPeriod })}
+                setTable={(hourlyTable) => update({ hourlyTable })}
+                revision={revision}
+              />
+            }
+            deckId={deckId}
+            browse={browse}
+          />
+        )}
       </Tabs>
     </div>
   );

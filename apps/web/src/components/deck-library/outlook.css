@@ -49,6 +49,38 @@
   .outlook-load strong {
     @apply min-w-4 text-right font-medium tabular-nums;
   }
+  .week-bars {
+    @apply grid h-28 grid-cols-7 px-1 pt-6 pb-6 text-center text-caption text-muted-foreground tabular-nums;
+    background: repeating-linear-gradient(to right, var(--color-line) 0 3px, transparent 3px 7px) 0
+      100% / 100% 1px no-repeat;
+    background-origin: content-box;
+  }
+  .week-bars li {
+    @apply min-w-0;
+  }
+  .week-bars [role="img"] {
+    @apply relative flex h-full items-end justify-center rounded-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary;
+  }
+  .week-bar {
+    @apply relative flex w-4/5 max-w-7 flex-col-reverse;
+    background: linear-gradient(var(--chart-highlight), var(--orbit-blue-400));
+    border-radius: 5px 5px 0 0;
+  }
+  .week-total,
+  .week-label {
+    @apply absolute left-1/2 -translate-x-1/2 whitespace-nowrap;
+  }
+  .week-total {
+    @apply bottom-full mb-1;
+  }
+  .week-label {
+    @apply top-full mt-1;
+  }
+  @container outlook (max-width: 420px) {
+    .week-bars {
+      font-size: 10px;
+    }
+  }
   .empty-week {
     @apply grid grid-cols-7 py-2 text-center text-caption text-muted-foreground;
   }

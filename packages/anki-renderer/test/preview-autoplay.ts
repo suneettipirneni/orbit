@@ -7,7 +7,7 @@ export async function verifyPreviewAutoplay(
   base: RenderedFace,
   show: (face: RenderedFace, nativeAudio?: boolean, review?: boolean) => Promise<void>,
 ) {
-  const frame = page.frameLocator("iframe");
+  const frame = page.frameLocator('iframe[title="Flashcard"]');
   const qa = frame.locator("#qa");
   const question = [{ kind: "file" as const, filename: "front.wav" }];
   const answer = [
@@ -18,6 +18,10 @@ export async function verifyPreviewAutoplay(
     { side: "question" as const, index: 0 },
     { side: "answer" as const, index: 1 },
   ];
+  // Review and preview own separate sandboxes. Install the probe on the
+  // preview after it has replaced the active reviewer.
+  await show({ ...base, autoplay: false, html: "<p>Preview ready</p>" }, false);
+  await qa.getByText("Preview ready", { exact: true }).waitFor();
   // Observe the real sandbox bridge after React sends the face over MessageChannel.
   await qa.evaluate(() => {
     const win = window as unknown as {
@@ -63,7 +67,8 @@ export async function verifyPreviewAutoplay(
     [[question[0], answer[1]], [answer[0]]],
     "inline replay retains original answer indices",
   );
-  await qa.press("r");
+  await qa.getByText("Audio case 1", { exact: true }).click();
+  await page.keyboard.press("r");
   assert.deepEqual(
     await captured(),
     [[question[0], answer[1]], [answer[0]], answer],

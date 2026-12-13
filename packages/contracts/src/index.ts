@@ -11,7 +11,7 @@ export * from "./presets/index.ts";
 import type { StudyPreferences } from "./study-preferences";
 export * from "./study-preferences.ts";
 import type { StudyReviewCommands } from "./study-review";
-export type { StudyQueueCard, StudyLogEntry } from "./study-review";
+export type { PreparedStudyTurn, StudyQueueCard, StudyLogEntry } from "./study-review";
 import type { ReplaceCommands } from "./note-replace";
 export type { Replacement, ReplaceScope } from "./note-replace";
 import type { CustomStudyCommands } from "./custom-study";

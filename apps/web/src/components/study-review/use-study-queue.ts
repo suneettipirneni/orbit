@@ -1,53 +1,55 @@
-import { use, useEffect, useEffectEvent, useReducer, useState } from "react";
-import { flushSync } from "react-dom";
-import type { Commands } from "@orbit/contracts";
+import { use, useEffect, useEffectEvent, useRef, useState } from "react";
+import { preload, waitForPreload } from "../../lib/preload";
+import type { Commands, PreparedStudyTurn } from "@orbit/contracts";
 import type { readResult } from "@orbit/react-hooks";
+import { prepareFace } from "../card-preview/use-preview-face";
 import { request } from "../../lib/api";
 
 export type StudyCard = NonNullable<Commands["studyQueue"]["output"]>;
 
 export type InitialQueue = ReturnType<typeof readResult<StudyCard | null>>;
-export function useStudyQueue(id: string, initial: InitialQueue) {
+export type InitialFace = ReturnType<typeof prepareFace> | undefined;
+export function useStudyQueue(id: string, initial: InitialQueue, initialFace: InitialFace) {
   const ready = use(initial);
-  const [revision, refresh] = useReducer((n: number) => n + 1, 0);
-  const [result, setResult] = useState({ card: ready.data ?? null, revision: 0 });
+  const [result, setResult] = useState({ card: ready.data ?? null, revision: 0, initialFace });
   const [error, setError] = useState(ready.error ?? "");
-  const present = useEffectEvent((card: StudyCard | null, commit: () => void) => {
-    if (
-      card &&
-      result?.card &&
-      card.presentation !== result.card.presentation &&
-      document.startViewTransition
-    ) {
-      // A static snapshot covers the new sandbox until its first face is ready.
-      // Dispose the old frame, audio and shortcuts immediately, even with reduced motion.
-      document.startViewTransition(() => flushSync(commit));
-    } else {
-      commit();
+  const reading = useRef<AbortController | null>(null);
+
+  async function refresh(prepared?: PreparedStudyTurn) {
+    reading.current?.abort();
+    const controller = new AbortController();
+    reading.current = controller;
+    const { signal } = controller;
+    try {
+      const card = prepared?.card ?? (await request("studyQueue", { id }, signal));
+      if (signal.aborted) return;
+      // A committed grade already carries the scheduler's chosen card and
+      // both faces. Edits and retries still read the current turn normally.
+      const initialFace = prepared
+        ? preload(Promise.resolve({ data: prepared.face, error: undefined }))
+        : card && card.presentation !== result.card?.presentation
+          ? prepareFace(card.cardId, false, signal)
+          : undefined;
+      // Resolve the in-memory preload before rendering the new turn. Only
+      // actual I/O needs a deadline for falling back to the card skeleton.
+      if (prepared) await initialFace;
+      else if (initialFace) await waitForPreload(initialFace, 32);
+      if (signal.aborted) return;
+      setResult((previous) => ({ card, revision: previous.revision + 1, initialFace }));
+      setError("");
+    } catch (e) {
+      if (!signal.aborted) setError((e as Error).message);
     }
+  }
+  const changed = useEffectEvent((event: Event) => {
+    void refresh((event as CustomEvent<PreparedStudyTurn | undefined>).detail);
   });
   useEffect(() => {
-    window.addEventListener("orbit:refresh", refresh);
-    return () => window.removeEventListener("orbit:refresh", refresh);
-  }, []);
-  useEffect(() => {
-    if (!revision) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    void request("studyQueue", { id }, signal).then(
-      (card) => {
-        if (signal.aborted) return;
-        present(card, () => {
-          if (signal.aborted) return;
-          setResult({ card, revision });
-          setError("");
-        });
-      },
-      (e: Error) => {
-        if (!signal.aborted) setError(e.message);
-      },
-    );
-    return () => controller.abort();
-  }, [id, revision]);
-  return { result, error, refresh };
+    window.addEventListener("orbit:refresh", changed);
+    return () => {
+      reading.current?.abort();
+      window.removeEventListener("orbit:refresh", changed);
+    };
+  }, [id]);
+  return { result, error, refresh: () => refresh() };
 }

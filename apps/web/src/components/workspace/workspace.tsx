@@ -2,6 +2,7 @@ import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { useReportNavigation } from "../statistics/use-statistics";
 
 import { FilteredBuilder } from "../filtered-deck/builder";
+import { createBrowserCache } from "../card-browser/use-card-search";
 import { CardBrowser } from "../card-browser/card-browser";
 import type { EditorNavigation } from "../note-editor/use-editor-navigation";
 import { EditorLayoutSelect, useEditorLayout } from "../card-browser/editor-layout";
@@ -15,9 +16,10 @@ import {
   useEffect,
   Activity,
   useTransition,
+  useOptimistic,
+  useMemo,
   lazy,
   Suspense,
-  ViewTransition,
   useReducer,
   useState,
   useRef,
@@ -167,7 +169,10 @@ function ProfileWorkspace({
     },
     dispatchNavigation,
   ] = useReducer(navigate, undefined, initialNavigation);
+  const browserCache = useMemo(() => createBrowserCache(data.fetchedAt), [data.fetchedAt]);
+  useEffect(() => browserCache.cancel, [browserCache]);
   const reports = useReportNavigation(screen === "Statistics", data.fetchedAt);
+  const [destination, selectDestination] = useOptimistic(screen);
   const [navigating, startNavigation] = useTransition();
   const [sourceHost, setSourceHost] = useState<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState<{ profile: string; selection?: ExportSelection }>();
@@ -193,6 +198,16 @@ function ProfileWorkspace({
   }
   function dispatch(action: NavigationAction, statisticsDeck = selected) {
     function commit() {
+      if (action.type === "navigate") {
+        if (
+          action.screen === "Card browser" &&
+          screen !== action.screen &&
+          !action.cardQuery &&
+          action.browserMode !== "notes"
+        )
+          browserCache.prepare(wide);
+        else browserCache.cancel();
+      }
       if (action.type === "navigate" && action.screen === "Statistics") {
         if (screen !== "Statistics") reports.open(30, statisticsDeck);
       } else if (
@@ -203,10 +218,14 @@ function ProfileWorkspace({
         reports.cancel();
       if (
         action.type === "navigate" &&
-        action.screen !== "Card browser" &&
+        (action.screen !== "Card browser" ||
+          (screen !== action.screen && !action.cardQuery && action.browserMode !== "notes")) &&
         action.screen !== "Deck library"
       ) {
-        startNavigation(() => dispatchNavigation(action));
+        startNavigation(() => {
+          selectDestination(action.screen);
+          dispatchNavigation(action);
+        });
       } else dispatchNavigation(action);
     }
     if (
@@ -285,6 +304,7 @@ function ProfileWorkspace({
           mountSources={setSourceHost}
           cardInfo={cardInfo}
           screen={screen}
+          destination={destination}
           navigate={(screen) => dispatch({ type: "navigate", screen })}
           desktop={data.desktop}
           decks={data.decks}
@@ -393,26 +413,25 @@ function ProfileWorkspace({
                   built={deckBuilt}
                 />
               ) : screen === "Statistics" && reports.report ? (
-                <ViewTransition default="none" enter="orbit-reveal">
-                  <Statistics
-                    key={data.profile}
-                    decks={data.decks}
-                    report={reports.report}
-                    changeReport={reports.open}
-                    revision={data.fetchedAt}
-                    desktop={data.desktop}
-                    study={(deckId) => native("study", deckId)}
-                    browse={(cardQuery) =>
-                      dispatch({ type: "navigate", screen: "Card browser", cardQuery })
-                    }
-                  />
-                </ViewTransition>
+                <Statistics
+                  key={data.profile}
+                  decks={data.decks}
+                  report={reports.report}
+                  changeReport={reports.open}
+                  revision={data.fetchedAt}
+                  desktop={data.desktop}
+                  study={(deckId) => native("study", deckId)}
+                  browse={(cardQuery) =>
+                    dispatch({ type: "navigate", screen: "Card browser", cardQuery })
+                  }
+                />
               ) : screen === "Card browser" ? (
                 <div
                   className="browser-editor-workspace"
                   data-editor-layout={inlineEditor ? editorLayout.layout : undefined}
                 >
                   <CardBrowser
+                    cache={browserCache}
                     inlineEditing={inlineEditor}
                     editorControls={editorControls}
                     sourceHost={sourceHost}
@@ -464,7 +483,8 @@ function ProfileWorkspace({
                   editFilter={(id) => dispatch({ type: "builder", id })}
                   onPin={pin}
                   data={data}
-                  deck={screen === "Deck library" ? deck : undefined}
+                  deck={deck}
+                  active={screen === "Deck library"}
                   showStatistics={(id) => {
                     dispatch({ type: "selectDeck", id });
                     dispatch({ type: "navigate", screen: "Statistics" }, id);

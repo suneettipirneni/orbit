@@ -20,17 +20,30 @@ export function useLibrary(initial: ReturnType<typeof getLibrary>) {
   const onRefresh = useEffectEvent(refresh);
   useStudyDayRefresh(data?.nextDayAt, refresh);
   useEffect(() => {
-    window.addEventListener("orbit:refresh", onRefresh);
+    let background: number | undefined;
+    function refreshNow() {
+      window.clearTimeout(background);
+      void onRefresh();
+    }
+    function changed() {
+      // A grade also changes the library. Let the active review window read
+      // its next card before rebuilding the background deck tree and charts.
+      if (!window.orbitQuit || document.hasFocus()) return refreshNow();
+      window.clearTimeout(background);
+      background = window.setTimeout(refreshNow, 200);
+    }
+    window.addEventListener("orbit:refresh", changed);
     // Showing a freshly loaded hidden Electron window also produces focus.
     // Only re-read on returning from another window.
-    const returning = () => window.addEventListener("focus", onRefresh);
+    const returning = () => window.addEventListener("focus", refreshNow);
     if (document.hasFocus() || !window.orbitQuit) returning();
     else window.addEventListener("blur", returning, { once: true });
     return () => {
       reading.current?.abort();
-      window.removeEventListener("orbit:refresh", onRefresh);
+      window.clearTimeout(background);
+      window.removeEventListener("orbit:refresh", changed);
       window.removeEventListener("blur", returning);
-      window.removeEventListener("focus", onRefresh);
+      window.removeEventListener("focus", refreshNow);
     };
   }, []);
 

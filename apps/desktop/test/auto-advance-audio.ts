@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
@@ -82,7 +83,7 @@ try {
       });
     }
     await page.keyboard.press("Escape");
-    const [review] = await Promise.all([app.waitForEvent("window"), button("Study deck").click()]);
+    const [review] = await Promise.all([waitForReviewer(app), button("Study deck").click()]);
     review.setDefaultTimeout(8000);
     const show = review.getByRole("button", { name: "Show answer", exact: true });
     await show.waitFor();

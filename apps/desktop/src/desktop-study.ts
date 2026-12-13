@@ -1,6 +1,6 @@
 import type { BrowserWindow } from "electron";
 import { performance } from "node:perf_hooks";
-import type { Call, Commands, ReviewCardPosition } from "@orbit/contracts";
+import type { Call, Commands, PreparedStudyTurn, ReviewCardPosition } from "@orbit/contracts";
 import type { reviewSummaryWindow } from "./review-summary-window.ts";
 import { studyReviewWindow } from "./study-review-window.ts";
 import { StudySession } from "./study-session.ts";
@@ -12,6 +12,8 @@ interface Options {
   summary: ReturnType<typeof reviewSummaryWindow>;
   showInfo: (position: ReviewCardPosition) => void;
   refreshInfo: () => void;
+  refreshWorkspace: () => void;
+  openFrame: () => Promise<string>;
   setMenu: (id: string | null) => void;
 }
 
@@ -22,15 +24,29 @@ export function desktopStudy({
   summary,
   showInfo,
   refreshInfo,
+  refreshWorkspace,
+  openFrame,
   setMenu,
 }: Options) {
   let session: StudySession | undefined;
+  let advancing = false;
+  let revision = 0;
+  let opening: { id: string; read: Promise<Commands["schedulerQueue"]["output"]> } | undefined;
   let pending: Promise<unknown> = Promise.resolve();
   const viewer = studyReviewWindow(workspaceUrl, (id) => {
     if (session?.id === id) reset();
   });
 
+  workspace.webContents.ipc.on("orbit:prepare-review", (event) => {
+    if (event.senderFrame === workspace.webContents.mainFrame && !session) viewer.prepare();
+  });
+  workspace.webContents.ipc.on("orbit:discard-review", (event) => {
+    if (event.senderFrame === workspace.webContents.mainFrame) viewer.discard();
+  });
+  workspace.once("closed", viewer.discard);
+
   function reset() {
+    opening = undefined;
     session = undefined;
     viewer.close();
     summary.close();
@@ -48,6 +64,11 @@ export function desktopStudy({
     workspace.focus();
   }
   async function show(s: StudySession) {
+    // Overlap the scheduler with launching Chromium. Do not start the card
+    // timer or issue a presentation until the renderer asks for this turn.
+    const read = scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" });
+    opening = { id: s.id, read };
+    void read.catch(() => {}); // queue() handles failures unless the window was closed.
     await viewer.open(s.id, s.deck.name);
     if (session === s && !s.finished) setMenu(s.id);
   }
@@ -66,7 +87,11 @@ export function desktopStudy({
   async function queue(id: string) {
     const s = current(id);
     if (s.finished) return null;
-    const card = await scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" });
+    const first = opening;
+    opening = undefined;
+    const card = await (first?.id === id
+      ? first.read
+      : scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" }));
     current(id);
     if (!card) {
       await finish(s, false);
@@ -82,7 +107,11 @@ export function desktopStudy({
       viewer.focus();
       return null;
     }
-    const deck = await scheduler("schedulerDeck", { deckId });
+    // A menu or keyboard activation may have no preceding pointer intent.
+    // Launch the renderer while the owner resolves the deck.
+    const lookup = scheduler("schedulerDeck", { deckId });
+    viewer.prepare();
+    const deck = await lookup;
     if (session?.deck.id === deck.id && session.finished && session.endedEarly) {
       summary.close();
       session.resume();
@@ -93,40 +122,55 @@ export function desktopStudy({
     await show(session);
     return null;
   }
-  async function grade(input: Commands["gradeStudyCard"]["input"]) {
+  async function prepareNext(s: StudySession, committed: number) {
+    // Only Anki knows which card follows a committed grade or burial.
+    const next = await scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" });
+    if (session !== s || committed !== revision) return;
+    if (!next) return null;
+    const [frame, face] = await Promise.all([
+      openFrame(),
+      scheduler("previewFace", {
+        cardId: next.cardId,
+        side: "question",
+        typedAnswer: "",
+        includeAnswer: true,
+      }),
+    ]);
+    if (session !== s || committed !== revision) return;
+    return { card: s.present(next), face: { id: next.cardId, frame, card: face } };
+  }
+  async function advance(input: Commands["gradeStudyCard" | "buryStudyCard"]["input"]) {
     const s = current(input.id);
     const card = s.card;
     if (s.finished || !card || input.turn !== s.turn) throw Error("This card has already changed.");
+    const previousRevision = revision;
+    const target = { cardId: card.cardId, deckId: s.deck.id, turn: card.turn };
+    let prepared: PreparedStudyTurn | undefined;
+    advancing = true;
     try {
-      const receipt = await scheduler("schedulerGrade", {
-        cardId: card.cardId,
-        deckId: s.deck.id,
-        turn: card.turn,
-        rating: input.rating,
-        elapsedMs: Math.floor(performance.now() - s.cardStarted),
-      });
+      const receipt =
+        "rating" in input
+          ? await scheduler("schedulerGrade", {
+              ...target,
+              rating: input.rating,
+              elapsedMs: Math.floor(performance.now() - s.cardStarted),
+            })
+          : await scheduler("schedulerBury", target);
       current(input.id);
       if (receipt) s.entries.push(receipt);
       s.previous = card.cardId;
       s.card = undefined;
+
+      // Read failures must never retry a committed rating. A refresh without
+      // a payload uses the normal queue read and its existing retry UI.
+      const next = await prepareNext(s, revision).catch(() => undefined);
+      if (next === null) await finish(s, false);
+      else prepared = next;
     } finally {
-      viewer.refresh();
-      refreshInfo();
-    }
-    return null;
-  }
-  async function bury(input: Commands["buryStudyCard"]["input"]) {
-    const s = current(input.id);
-    const card = s.card;
-    if (s.finished || !card || input.turn !== s.turn) throw Error("This card has already changed.");
-    try {
-      await scheduler("schedulerBury", { cardId: card.cardId, deckId: s.deck.id, turn: card.turn });
-      current(input.id);
-      s.previous = card.cardId;
-      s.card = undefined;
-    } finally {
-      viewer.refresh();
-      refreshInfo();
+      advancing = false;
+      if (session === s && !s.finished) viewer.refresh(prepared);
+      if (revision !== previousRevision) refreshWorkspace();
+      else refreshInfo();
     }
     return null;
   }
@@ -190,9 +234,8 @@ export function desktopStudy({
         return { ...ready, turn: s.turn };
       }
       case "buryStudyCard":
-        return bury(input);
       case "gradeStudyCard":
-        return grade(input);
+        return advance(input);
       case "endStudySession": {
         const s = current(input.id);
         if (!s.finished) await finish(s, true);
@@ -252,5 +295,21 @@ export function desktopStudy({
     pending = next.catch(() => {});
     return next as Promise<Commands[typeof command]["output"]>;
   };
-  return { call, reset, refresh: viewer.refresh };
+  function refresh() {
+    opening = undefined;
+    revision++;
+    // History notifications precede the mutation response. Rebuilding the
+    // deck tree here would put it ahead of the next card on the same owner.
+    if (advancing) return;
+    viewer.refresh();
+    refreshWorkspace();
+  }
+  return {
+    call,
+    reset: () => {
+      viewer.discard();
+      reset();
+    },
+    refresh,
+  };
 }

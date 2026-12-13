@@ -1,7 +1,19 @@
-import { pendingRead } from "@orbit/react-hooks";
-import { startTransition, useMemo, useEffect, useEffectEvent, useReducer, useRef } from "react";
+import { pendingRead, readResult } from "@orbit/react-hooks";
+import {
+  startTransition,
+  use,
+  useMemo,
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type { CardGridResults, NoteGridResults, Commands } from "@orbit/contracts";
+import { openingGrid } from "./grid/grid-options";
 import { readSort } from "./grid/sort-preferences";
+import { prepareInspector, loadCardInfo } from "./use-note-fields";
+import { preload, waitForPreload } from "../../lib/preload";
 import { request } from "../../lib/api";
 
 export type BrowserMode = "cards" | "notes";
@@ -10,7 +22,46 @@ export type BrowserResults = CardGridResults | NoteGridResults;
 function pageRead(search: CardSearch) {
   return { search, ...pendingRead<BrowserResults>() };
 }
+interface GridOptions {
+  cardAnswer: boolean;
+  cardRetrievability: boolean;
+  noteFaces: boolean;
+  noteRetrievability: boolean;
+}
+function gridInput(
+  search: CardSearch,
+  visible: GridOptions,
+): Commands["browseCardGrid"]["input"] & { includeFaces?: boolean } {
+  const { mode, ...input } = search;
+  return {
+    ...input,
+    includeRetrievability:
+      mode === "cards" ? visible.cardRetrievability : visible.noteRetrievability,
+    ...(mode === "cards"
+      ? { includeAnswer: visible.cardAnswer }
+      : { includeFaces: visible.noteFaces }),
+  };
+}
+
+function startGrid(search: CardSearch, visible: GridOptions, revision: number) {
+  const controller = new AbortController();
+  const input = gridInput(search, visible);
+  const read = preload(
+    request(
+      search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
+      input,
+      controller.signal,
+    ),
+  );
+  const ready = preload(
+    waitForPreload(readResult(read), 32).then(() =>
+      read.status === "fulfilled" ? read.value : undefined,
+    ),
+  );
+  return { search, revision, controller, input, read, ready };
+}
 interface State {
+  grid?: ReturnType<typeof startGrid>;
   search: CardSearch;
   draft: string;
   result?: BrowserResults;
@@ -24,6 +75,7 @@ interface State {
 type Action =
   | {
       type: "search";
+      grid?: ReturnType<typeof startGrid>;
       search: CardSearch;
       selectedId?: number;
       edge?: "first" | "last";
@@ -68,6 +120,7 @@ function reduce(state: State, action: Action): State {
     case "search":
       return {
         search: action.search,
+        grid: action.grid,
         draft: action.search.query,
         selected:
           action.selectedId ??
@@ -129,21 +182,133 @@ function reduce(state: State, action: Action): State {
   }
 }
 
+// Retain at most the opening page of the unfiltered card browser. A new
+// collection revision gets its own cache. Never retain time-sensitive filters,
+// retrievability calculations, subsequent pages or the user's selections.
+export function createBrowserCache(revision: number) {
+  type Page = { key: string; result: BrowserResults; source: Promise<BrowserResults> };
+  let page: Page | undefined;
+  let pending: ReturnType<typeof start> | undefined;
+
+  function start(
+    key: string,
+    read: Promise<BrowserResults>,
+    controller: AbortController,
+    wide: boolean,
+  ) {
+    // Start details as soon as the grid yields an ID, even if a slow read
+    // has already shown the skeleton. Never wait for a React commit or
+    // snapshot to begin the dependent request.
+    const loaded = preload(
+      readResult(read).then(({ data: result }) => {
+        if (controller.signal.aborted || !result) return;
+        page = { key, result, source: preload(Promise.resolve(result)) };
+        const first = wide ? result.rows[0] : undefined;
+        const inspector = first && {
+          id: first.id,
+          card: prepareInspector(loadCardInfo(first.id, controller.signal)),
+        };
+        return { page, inspector };
+      }),
+    );
+    const ready = preload(
+      waitForPreload(loaded, 32).then(() =>
+        loaded.status === "fulfilled" ? loaded.value : undefined,
+      ),
+    );
+    return { key, controller, read, ready, loaded };
+  }
+  function cancel() {
+    pending?.controller.abort();
+    pending = undefined;
+  }
+  return {
+    revision,
+    cancel,
+    // Start on navigation, before React mounts the browser or its sidebar.
+    // The consuming effect takes ownership of the abort signal.
+    prepare(wide: boolean) {
+      cancel();
+      const { answer, retrievability } = openingGrid();
+      const search: CardSearch = {
+        mode: "cards",
+        scope: "all",
+        query: "",
+        page: 0,
+        sort: readSort("cards"),
+      };
+      const key = openingPageKey(search, answer, retrievability);
+      if (!key) return;
+      const cached = page?.key === key ? page : undefined;
+      const controller = new AbortController();
+      const { mode: _mode, ...input } = search;
+      const read =
+        cached?.source ??
+        request(
+          "browseCardGrid",
+          { ...input, includeAnswer: answer, includeRetrievability: false },
+          controller.signal,
+        );
+      pending = start(key, read, controller, wide);
+    },
+    take(key?: string) {
+      const active = pending;
+      if (active && active.key === key) {
+        pending = undefined;
+        return active;
+      }
+      cancel();
+    },
+    get(key: string) {
+      return {
+        page: page?.key === key ? page : undefined,
+        request: pending?.key === key ? pending : undefined,
+      };
+    },
+    save(key: string, result: BrowserResults) {
+      page = { key, result, source: preload(Promise.resolve(result)) };
+    },
+  };
+}
+export type BrowserCache = ReturnType<typeof createBrowserCache>;
+
+function openingPageKey(search: CardSearch, answer: boolean, retrievability: boolean) {
+  if (
+    search.mode !== "cards" ||
+    search.scope !== "all" ||
+    search.query ||
+    search.page ||
+    retrievability
+  )
+    return;
+  return JSON.stringify([search.sort?.column, search.sort?.direction, answer]);
+}
+
 export function useCardSearch(
-  revision: number,
+  cache: BrowserCache,
   initialQuery: string,
   initialMode: BrowserMode | undefined,
-  visible: {
-    cardAnswer: boolean;
-    cardRetrievability: boolean;
-    noteFaces: boolean;
-    noteRetrievability: boolean;
-  },
+  visible: GridOptions,
 ) {
-  const [state, dispatch] = useReducer(reduce, initialMode ?? "cards", (mode): State => ({
+  const [visit] = useState(() => {
+    const mode = initialMode ?? "cards";
+    const search: CardSearch = {
+      query: initialQuery,
+      scope: "all",
+      page: 0,
+      mode,
+      sort: readSort(mode),
+    };
+    const key = openingPageKey(search, visible.cardAnswer, visible.cardRetrievability);
+    return { search, revision: cache.revision, ...(key ? cache.get(key) : undefined) };
+  });
+  const prepared = visit.request ? use(visit.request.ready) : undefined;
+  const opening = { ...visit, page: prepared?.page ?? visit.page };
+  const [state, dispatch] = useReducer(reduce, {
     draft: initialQuery,
-    search: { query: initialQuery, scope: "all", page: 0, mode, sort: readSort(mode) },
-  }));
+    search: opening.search,
+    result: opening.page?.result,
+  });
   const search = state.search;
   const firstPage = useMemo(() => pageRead(search), [search]);
   const refreshPage = useEffectEvent(() => {
@@ -157,17 +322,51 @@ export function useCardSearch(
   const extensionRequest = useRef<AbortController | null>(null);
   const extensionDirection = useRef<"before" | "after">("after");
   const locate = state.locate;
-  const includeAnswer = search.mode === "cards" && visible.cardAnswer;
-  const includeFaces = search.mode === "notes" && visible.noteFaces;
-  const includeRetrievability =
-    search.mode === "cards" ? visible.cardRetrievability : visible.noteRetrievability;
+  const {
+    includeAnswer = false,
+    includeFaces = false,
+    includeRetrievability = false,
+  } = gridInput(search, visible);
+  const grid =
+    state.grid?.search === search &&
+    !state.grid.controller.signal.aborted &&
+    state.grid.revision === cache.revision &&
+    !!state.grid.input.includeAnswer === includeAnswer &&
+    !!state.grid.input.includeFaces === includeFaces &&
+    state.grid.input.includeRetrievability === includeRetrievability
+      ? state.grid
+      : undefined;
+  const immediate = grid ? use(grid.ready) : undefined;
+  const pendingGrid = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingGrid.current?.abort(), []);
+  function send(action: Action) {
+    if (action.type !== "search" || action.locate || action.search.mode === search.mode)
+      return dispatch(action);
+    // Only a mode switch can retain the current grid. A submitted query
+    // must replace its result set immediately so follow-up sorting, selection
+    // and bulk actions cannot accidentally operate on the previous search.
+    pendingGrid.current?.abort();
+    const next = startGrid(action.search, visible, cache.revision);
+    pendingGrid.current = next.controller;
+    startTransition(() => dispatch({ ...action, grid: next }));
+  }
+  const pageKey = openingPageKey(search, includeAnswer, includeRetrievability);
+  const cached =
+    cache.revision === opening.revision &&
+    search === opening.search &&
+    pageKey === opening.page?.key
+      ? opening.page
+      : undefined;
   useEffect(() => {
-    const controller = new AbortController();
+    const openingRead = !locate && search === opening.search ? cache.take(pageKey) : undefined;
+    const controller = openingRead?.controller ?? grid?.controller ?? new AbortController();
+    if (pendingGrid.current === controller) pendingGrid.current = null;
     const { signal } = controller;
     function cancel() {
       controller.abort();
       extensionRequest.current?.abort();
     }
+    if (cached) return cancel;
     if (locate) {
       request(
         "browserMatchIds",
@@ -193,20 +392,25 @@ export function useCardSearch(
       );
       return cancel;
     }
-    request(
-      search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
-      {
-        query: search.query,
-        scope: search.scope,
-        page: refreshPage(),
-        includeRetrievability,
-        ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
-        ...(search.sort ? { sort: search.sort } : {}),
-      },
-      signal,
+    (
+      grid?.read ??
+      openingRead?.read ??
+      request(
+        search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
+        {
+          query: search.query,
+          scope: search.scope,
+          page: refreshPage(),
+          includeRetrievability,
+          ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
+          ...(search.sort ? { sort: search.sort } : {}),
+        },
+        signal,
+      )
     ).then(
       (result) => {
         if (!signal.aborted) {
+          if (pageKey && result.page === 0) cache.save(pageKey, result);
           firstPage.resolve(result);
           startTransition(() => dispatch({ type: "loaded", search, result }));
         }
@@ -216,7 +420,19 @@ export function useCardSearch(
       },
     );
     return cancel;
-  }, [firstPage, search, locate, revision, includeAnswer, includeFaces, includeRetrievability]);
+  }, [
+    cache,
+    opening.search,
+    cached,
+    grid,
+    pageKey,
+    firstPage,
+    search,
+    locate,
+    includeAnswer,
+    includeFaces,
+    includeRetrievability,
+  ]);
   async function extend(direction: "before" | "after", retry = false) {
     const base = state.result;
     if (!base || state.extension || extensionRequest.current || (state.extensionError && !retry))
@@ -256,11 +472,25 @@ export function useCardSearch(
       }
     }
   }
+  const initial =
+    visit.request &&
+    state.result &&
+    search === opening.search &&
+    cache.revision === opening.revision &&
+    pageKey === visit.request.key
+      ? use(visit.request.loaded)
+      : undefined;
   return [
-    state,
-    dispatch,
+    immediate && !state.result ? { ...state, result: immediate } : state,
+    send,
     extend,
     () => extend(extensionDirection.current, true),
-    firstPage.promise,
+    immediate && grid
+      ? grid.read
+      : opening.search === search && opening.page
+        ? opening.page.source
+        : firstPage.promise,
+    initial?.inspector,
+    grid && !immediate ? JSON.stringify(search) : undefined,
   ] as const;
 }

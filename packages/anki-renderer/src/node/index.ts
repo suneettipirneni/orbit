@@ -23,5 +23,5 @@ export { readMediaFile } from "./media/file-source.ts";
 export { writeCollectionMedia } from "./media/write.ts";
 export { readCollectionMedia } from "./media/read.ts";
 export { studyScheduler } from "./study/index.ts";
-export { renderFace } from "./faces/index.ts";
+export { renderFace, renderFaces } from "./faces/index.ts";
 export { validateCustomScheduling } from "./study/custom-scheduling/transform.ts";

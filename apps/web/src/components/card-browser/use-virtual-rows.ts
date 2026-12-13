@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject, type UIEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type RefObject,
+  type UIEvent,
+} from "react";
+import { measureRow, observeViewport } from "../../lib/use-collection-window";
+import type { CardSort } from "@orbit/contracts";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 export function useVirtualRows(
@@ -6,21 +15,29 @@ export function useVirtualRows(
   rows: { id: number }[],
   selected: number | undefined,
   extend: (direction: "before" | "after") => void,
+  sort: CardSort | undefined,
   rowHeight = 32,
 ) {
   "use no memo";
   // TanStack exposes a mutable instance; this hook explicitly opts out of compiler memoization.
+  const getItemKey = useCallback((index: number) => rows[index].id, [rows]);
   // oxlint-disable-next-line react/incompatible-library
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => table.current?.parentElement ?? null,
     estimateSize: () => rowHeight,
-    getItemKey: (index) => rows[index].id,
+    getItemKey,
+    measureElement: measureRow,
+    observeElementRect: observeViewport,
+    initialRect: { width: 0, height: rowHeight * 16 },
     overscan: 8,
-    useFlushSync: false,
+    // Commit the visible range on the scroll event, before painting. Rows
+    // that remain in the viewport are memoized, including in compact Notes.
+    useFlushSync: true,
   });
   const lastHeight = useRef(rowHeight);
-  const previousFirst = useRef<number | undefined>(undefined);
+  const previousFirst = useRef<{ id: number } | undefined>(undefined);
+  const previousSort = useRef(sort);
   const previousSelected = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
     if (rowHeight === lastHeight.current) return;
@@ -49,10 +66,15 @@ export function useVirtualRows(
     }
   }, [rows, table, extend]);
   useLayoutEffect(() => {
-    const oldIndex = rows.findIndex((row) => row.id === previousFirst.current);
+    // Only a prepended page retains the old row objects. Reversing a sort
+    // can move the same IDs to the opposite end of a brand new result.
+    const first = previousFirst.current;
+    const oldIndex = first ? rows.indexOf(first) : -1;
     if (oldIndex > 0) virtual.scrollToOffset((virtual.scrollOffset ?? 0) + oldIndex * rowHeight);
-    previousFirst.current = rows[0]?.id;
-  }, [rows, virtual, rowHeight]);
+    previousFirst.current = rows[0];
+    if (sort !== previousSort.current) previousSelected.current = undefined;
+    previousSort.current = sort;
+  }, [rows, virtual, rowHeight, sort]);
   useLayoutEffect(() => {
     if (selected === undefined || selected === previousSelected.current) return;
     const index = rows.findIndex((row) => row.id === selected);
@@ -63,7 +85,7 @@ export function useVirtualRows(
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [selected, rows, virtual, rowHeight]);
+  }, [selected, rows, virtual, rowHeight, sort]);
   const items = virtual.getVirtualItems();
   return {
     items,

@@ -3,7 +3,7 @@ import { Button } from "@orbit/ui/button";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
 import type { BrowserResults } from "./use-card-search";
 
-const destinations = [
+export const destinations = [
   ["first", "First result", ChevronsUp],
   ["previous", "Previous result", ChevronUp],
   ["next", "Next result", ChevronDown],
@@ -49,21 +49,21 @@ export function ResultNavigation({
       <ButtonGroup aria-label="Result navigation">
         {destinations.map(([key, label, Icon]) => {
           const target = navigation.target(key);
+          const unavailable =
+            disabled ||
+            target < 0 ||
+            target >= navigation.total ||
+            (showPosition && navigation.position === target);
           return (
             <Button
               key={key}
               type="button"
               variant="outline"
               size="icon-sm"
-              data-workspace-command={"browser-go-" + key}
+              data-workspace-events={unavailable ? undefined : "browser-go-" + key}
               aria-label={label}
               title={label}
-              disabled={
-                disabled ||
-                target < 0 ||
-                target >= navigation.total ||
-                (showPosition && navigation.position === target)
-              }
+              disabled={unavailable}
               onClick={() => go(key)}
             >
               <Icon />

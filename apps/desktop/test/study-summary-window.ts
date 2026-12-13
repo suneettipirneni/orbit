@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import { verifyWindowFrame } from "./window-frame.ts";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
@@ -23,7 +24,7 @@ async function studyCommand(
 
 export async function verifyEarlySummary(runtime: ElectronApplication, workspace: Page) {
   await workspace.getByRole("button", { name: "Default", exact: true }).click();
-  const openingReviewer = runtime.waitForEvent("window");
+  const openingReviewer = waitForReviewer(runtime);
   await workspace.getByRole("button", { name: "Study Astronomy", exact: true }).click();
   const reviewer = await openingReviewer;
   await reviewer.waitForURL((url) => url.pathname === "/study-review");

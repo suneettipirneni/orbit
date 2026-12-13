@@ -9,7 +9,7 @@
     @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
   }
   .browser-content > .table-scroll > [data-slot="table-container"] {
-    @apply min-h-0 max-w-full overflow-auto;
+    @apply min-h-0 max-w-full flex-1 overflow-auto;
     scroll-padding-left: inherit;
     scrollbar-width: thin;
   }

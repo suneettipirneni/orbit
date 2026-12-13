@@ -1,11 +1,36 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame) {
   window.addEventListener("orbit:content", () => ipcRenderer.send("orbit:content"), { once: true });
+  // Delay hover slightly so crossing a table of Study buttons doesn't launch Chromium.
+  let intent;
+  function prepare(event) {
+    const button = event.target.closest?.("button[data-study]:enabled");
+    if (!button) return;
+    clearTimeout(intent);
+    if (event.type === "pointerdown") ipcRenderer.send("orbit:prepare-review");
+    else
+      intent = setTimeout(() => {
+        if (button.matches(":enabled:is(:hover,:focus)")) ipcRenderer.send("orbit:prepare-review");
+      }, 65);
+  }
+  window.addEventListener("orbit:prepare-review", () => ipcRenderer.send("orbit:prepare-review"));
+  window.addEventListener("orbit:discard-review", () => {
+    clearTimeout(intent);
+    ipcRenderer.send("orbit:discard-review");
+  });
+  document.addEventListener("pointerover", prepare);
+  document.addEventListener("focusin", prepare);
+  document.addEventListener("pointerdown", prepare);
   if (process.platform === "darwin") {
     document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.setAttribute("data-native-sidebar", "");
     });
   }
+  let previewOpen = false;
+  ipcRenderer.on("orbit:preview-open", (_event, open) => {
+    previewOpen = open;
+  });
+  contextBridge.exposeInMainWorld("orbitPreviewOpen", () => previewOpen);
   contextBridge.exposeInMainWorld("orbitAppearance", {
     read: () => ipcRenderer.invoke("orbit:appearance"),
     save: (mode) => ipcRenderer.invoke("orbit:appearance", mode),
@@ -34,13 +59,15 @@ function commandScope() {
   );
 }
 function events(scope) {
-  return Array.from(scope.querySelectorAll("[data-workspace-events]")).flatMap((el) =>
-    el.dataset.workspaceEvents.split(" ").filter(Boolean),
+  return Array.from(scope.querySelectorAll("[data-workspace-events]:not([inert] *)")).flatMap(
+    (el) => el.dataset.workspaceEvents.split(" ").filter(Boolean),
   );
 }
 function commands(scope) {
   return Array.from(
-    scope.querySelectorAll('button[data-workspace-command]:enabled:not([aria-expanded="true"])'),
+    scope.querySelectorAll(
+      'button[data-workspace-command]:enabled:not([aria-expanded="true"]):not([inert] *)',
+    ),
   );
 }
 const commandName = (button) => button.dataset.workspaceCommand || button.id;
@@ -80,13 +107,34 @@ window.addEventListener("DOMContentLoaded", () => {
     if (current !== previous) ipcRenderer.send("orbit:available", ids);
     previous = current;
   }
-  new MutationObserver(update).observe(document.body, {
+  // Virtual rows, chart marks and text updates don't change the native menu.
+  const menuTarget =
+    '[data-workspace-command],[data-workspace-events],[role="dialog"],[role="alertdialog"]';
+  function affectsMenu(node) {
+    return (
+      node.nodeType === Node.ELEMENT_NODE &&
+      (node.matches(menuTarget) || node.querySelector(menuTarget))
+    );
+  }
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      if (
+        change.type === "attributes" ||
+        Array.prototype.some.call(change.addedNodes, affectsMenu) ||
+        Array.prototype.some.call(change.removedNodes, affectsMenu)
+      ) {
+        update();
+        return;
+      }
+    }
+  }).observe(document.body, {
     childList: true,
     subtree: true,
     attributes: true,
     attributeFilter: [
       "id",
       "disabled",
+      "inert",
       "data-open",
       "aria-expanded",
       "aria-modal",

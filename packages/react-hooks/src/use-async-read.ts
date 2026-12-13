@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { pendingRead, readResult } from "./read-result";
 
 export type ReadResult<T> = Awaited<ReturnType<typeof readResult<T>>>;
@@ -20,24 +20,51 @@ export function useAsyncRead<T, Key>(
   {
     enabled = true,
     keepPrevious = false,
-  }: { enabled?: boolean; keepPrevious?: boolean | "sameKey" } = {},
+    initial,
+    provided,
+    reuseOnResume = false,
+  }: {
+    enabled?: boolean;
+    keepPrevious?: boolean | "sameKey";
+    initial?: Promise<ReadResult<T>>;
+    /** Read already started by the caller for this exact key and revision. */
+    provided?: Promise<ReadResult<T>>;
+    reuseOnResume?: boolean;
+  } = {},
 ) {
   const resource = useMemo(() => createResource(load, key), [load, key]);
+  // A caller can start the first read alongside a window or screen import.
+  // Never reuse that promise after a key, loader or revision change.
+  const [seed] = useState(() => initial && { resource, revision, source: initial });
+  const preloaded =
+    provided ??
+    (seed?.resource === resource && Object.is(seed.revision, revision) ? seed.source : undefined);
   const [snapshot, setSnapshot] = useState<{
     resource: typeof resource;
+    revision: unknown;
     result: ReadResult<T>;
     source: Promise<ReadResult<T>>;
   }>();
+  const isCurrent = useEffectEvent(
+    () =>
+      snapshot?.resource === resource &&
+      Object.is(snapshot.revision, revision) &&
+      snapshot.result.error === undefined,
+  );
   useEffect(() => {
-    if (!enabled) return;
+    // Activity reconnects effects when a hidden screen returns. Only opt in
+    // for data whose revision covers all changes while the screen is hidden.
+    if (!enabled || (reuseOnResume && isCurrent())) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const source = readResult(
-      Promise.resolve().then(() => {
-        if (signal.aborted) throw signal.reason;
-        return resource.load(resource.key, signal);
-      }),
-    );
+    const source =
+      preloaded ??
+      readResult(
+        Promise.resolve().then(() => {
+          if (signal.aborted) throw signal.reason;
+          return resource.load(resource.key, signal);
+        }),
+      );
     void source.then((result) => {
       if (signal.aborted) return;
       resource.resolve(result);
@@ -45,18 +72,19 @@ export function useAsyncRead<T, Key>(
       startTransition(() => {
         setSnapshot((previous) => ({
           resource,
+          revision,
           result,
-          source: previous?.resource === resource ? source : resource.promise,
+          source: previous?.resource === resource || preloaded ? source : resource.promise,
         }));
       });
     });
     return () => controller.abort();
-  }, [resource, revision, enabled]);
+  }, [resource, revision, enabled, preloaded, reuseOnResume]);
   const retain =
     keepPrevious === true || (keepPrevious === "sameKey" && snapshot?.resource.key === key);
   const current = retain || snapshot?.resource === resource ? snapshot : undefined;
   return {
-    source: current?.source ?? resource.promise,
+    source: current?.source ?? preloaded ?? resource.promise,
     data: current?.result.data,
     error: current?.result.error,
   };
