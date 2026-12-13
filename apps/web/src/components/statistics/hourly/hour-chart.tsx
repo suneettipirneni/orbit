@@ -1,15 +1,12 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@orbit/ui/components/ui/chart";
 import type { ReviewHour } from "@orbit/contracts";
-import { number } from "../series";
+import { hourLabel, number } from "../series";
 
 const series = {
   total: { label: "Reviews", color: "var(--chart-1)" },
   rate: { label: "Correct", color: "var(--chart-2)" },
 };
-export function hourLabel(hour: number) {
-  return String(hour).padStart(2, "0") + ":00";
-}
 export function HourChart({ hours }: { hours: ReviewHour[] }) {
   const rows = hours.map(({ correct, total }, hour) => ({
     hour: hourLabel(hour),

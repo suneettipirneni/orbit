@@ -4,7 +4,6 @@ import { DeleteDeckPanel } from "./deletion/delete-deck-panel";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { itemColor } from "../../lib/item-color";
-import { ScheduledCards } from "./scheduled-cards";
 import { DeckCommands } from "./deck-commands";
 import { useState } from "react";
 import { LimitsPanel } from "./limits/limits-panel";
@@ -25,9 +24,7 @@ import { FilterMaintenance } from "../filtered-deck/maintenance";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 
 interface Props {
-  query: string;
-  revision: number;
-  browseCard: (id: number) => void;
+  scheduled: React.ReactNode;
   organize: () => void;
   deleted: (path: string, ticket?: string) => void;
   refresh: () => void;
@@ -60,9 +57,7 @@ export function DeckDetails({
   editFilter,
   onStatistics,
   childrenDecks,
-  query,
-  revision,
-  browseCard,
+  scheduled,
   desktop,
   inline,
   open,
@@ -148,7 +143,7 @@ export function DeckDetails({
       {deck.filtered && (
         <FilterMaintenance key={deck.id} id={deck.id} total={deck.total} refresh={refresh} />
       )}
-      {open && <ScheduledCards query={query} revision={revision} open={browseCard} />}
+      {open && scheduled}
       <DeckCommands
         options={deck.filtered ? undefined : () => setPanel(prepareOptions(deck.id))}
         browse={desktop && (deck.filtered || !deck.total) ? onBrowse : undefined}
@@ -232,6 +227,7 @@ export function DeckDetails({
           deck.filtered ? (
             <>
               <Button
+                data-study={desktop ? "" : undefined}
                 disabled={!deck.total || (desktop && !available)}
                 action={desktop ? () => onAction("study") : onBrowse}
               >
@@ -246,6 +242,7 @@ export function DeckDetails({
           ) : desktop ? (
             <>
               <Button
+                data-study={deck.total ? "" : undefined}
                 disabled={deck.total > 0 && available === 0}
                 action={() => onAction(deck.total ? "study" : "addNote")}
               >

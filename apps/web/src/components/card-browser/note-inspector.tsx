@@ -12,10 +12,11 @@ import type { ReactNode } from "react";
 import { CopyNoteButton } from "./copy-note-button";
 import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
-import { useBrowserDetails, loadNoteDetails } from "./use-note-fields";
+import { type InspectorRead, useBrowserDetails, loadNoteDetails } from "./use-note-fields";
 import { FieldValues, NoteTags } from "./note-fields";
 
 interface Props {
+  prepared?: InspectorRead<Awaited<ReturnType<typeof loadNoteDetails>>>;
   previewSearch: PreviewSearch;
   mark: ReactNode;
   navigation: ReactNode;
@@ -43,6 +44,7 @@ export function NoteInspector({
   wide,
   open,
   revision,
+  prepared,
   onInfo,
   onEdit,
   onCopy,
@@ -53,8 +55,9 @@ export function NoteInspector({
   const {
     source: read,
     fields: details,
+    boundary,
     error,
-  } = useBrowserDetails(loadNoteDetails, note.id, revision);
+  } = useBrowserDetails(loadNoteDetails, note.id, revision, prepared);
   return (
     <DetailDrawer
       density="compact"
@@ -127,7 +130,7 @@ export function NoteInspector({
         </Alert>
       ) : (
         <Read
-          key={note.id}
+          key={boundary}
           source={read}
           fallback={<SkeletonRows aria-label="Loading note" rows={3} />}
           failure={() => null}

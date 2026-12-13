@@ -12,35 +12,52 @@ import { usePreviewShortcuts } from "./use-preview-shortcuts";
 import type { PreviewCursor } from "@orbit/contracts";
 import { usePreviewNavigation } from "./use-preview-navigation";
 import { PreviewNavigation } from "./preview-navigation";
-import { useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { AnkiCard, type AnkiCardHandle } from "@orbit/anki-renderer";
 import { Button } from "@orbit/ui/button";
 import { Tags, Volume2 } from "lucide-react";
-import { usePreviewFace } from "./use-preview-face";
+import { usePreviewFace, type prepareFace } from "./use-preview-face";
 
 export function CardPreview({
   cardId,
   cursor,
   preferences: initial,
+  initialFace,
 }: {
   cardId: number;
   cursor?: PreviewCursor;
   preferences: PreviewPreferences;
+  initialFace: ReturnType<typeof prepareFace>;
 }) {
   const { state, dispatch, move } = usePreviewNavigation(cardId, cursor);
   const preferences = usePreviewPreferences(initial);
   const side = preferences.backOnly ? "answer" : state.side;
+  const [revision, refresh] = useReducer((value: number) => value + 1, 0);
+  useEffect(() => {
+    window.addEventListener("orbit:refresh", refresh);
+    return () => window.removeEventListener("orbit:refresh", refresh);
+  }, []);
   const card = useRef<AnkiCardHandle>(null);
   function changeBackOnly(checked: boolean) {
     dispatch({ type: "front" });
     preferences.change(checked);
   }
   const toggleBackOnly = () => changeBackOnly(!preferences.backOnly);
-  const { result, source, error } = usePreviewFace(state.id, side, state.typed);
-  const face = result?.card.face;
+  const { result, source, error, face } = usePreviewFace(
+    state.id,
+    side,
+    state.typed,
+    revision,
+    initialFace,
+    preferences.backOnly,
+  );
+  function reveal() {
+    if (result?.card.answer) dispatch({ type: "answer", typed: "" });
+    else card.current?.reveal();
+  }
   function step(direction: number) {
     if (state.moving || !face || face.side !== side || error) return;
-    if (direction > 0 && side === "question") card.current?.reveal();
+    if (direction > 0 && side === "question") reveal();
     else if (direction < 0 && side === "answer" && !preferences.backOnly)
       dispatch({ type: "front" });
     else void move(direction);
@@ -78,7 +95,7 @@ export function CardPreview({
                 onToggleBackOnly={toggleBackOnly}
                 onNavigate={step}
                 frameUrl={result.frame}
-                face={withPreviewAutoplay(result.card.face, preferences.backOnly)}
+                face={withPreviewAutoplay(face ?? result.card.face, preferences.backOnly)}
                 title="Card content"
                 onReveal={(answer) => {
                   dispatch({ type: "answer", typed: answer });
@@ -144,7 +161,7 @@ export function CardPreview({
           disabled={preferences.backOnly || !face || face.side !== side || !!error}
           onClick={() => {
             if (side === "answer") dispatch({ type: "front" });
-            else card.current?.reveal();
+            else reveal();
           }}
         >
           {side === "answer" ? "Show front" : "Show back"}

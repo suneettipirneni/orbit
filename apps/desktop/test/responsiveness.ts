@@ -28,7 +28,7 @@ try {
     // Copy the stock schema's single seed record in bulk, keeping IDs unique.
     core.query(`INSERT INTO notes
       WITH RECURSIVE series(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM series WHERE i < ${count - 1})
-      SELECT id+i,guid||i,mid,mod,usn,tags,flds||i,sfld,csum,flags,data FROM notes,series`);
+      SELECT id+i,guid||i,mid,mod,usn,tags,'Specimen '||i||char(31)||'Observation '||i,'Specimen '||i,csum,flags,data FROM notes,series`);
     core.query(`INSERT INTO cards
       SELECT c.id+n.id-c.nid,n.id,did,ord,c.mod,c.usn,type,queue,due+n.id-c.nid,ivl,factor,reps,lapses,left,odue,odid,c.flags,c.data
       FROM cards c,notes n WHERE n.id != c.nid`);
@@ -119,6 +119,7 @@ try {
     await search.focus();
     await page.keyboard.press("ArrowDown");
     await page.locator('.queue button[aria-label="Default"]:focus').waitFor();
+    requests.length = 0;
     for (const name of ["Card browser", "Deck library", "Card browser"]) {
       const button = page.getByRole("button", { name, exact: true });
       const start = await button.evaluate((el) => {
@@ -134,7 +135,47 @@ try {
         "to visible rows (ms)",
         Math.round((await page.evaluate(() => performance.now())) - start),
       );
+      if (name === "Card browser")
+        await page
+          .locator(".inline-detail .inspector-answer dd")
+          .filter({ hasText: "Observation" })
+          .first()
+          .waitFor();
     }
+    assert.equal(requests.filter((name) => name === "cardInfo").length, 2);
+    assert.equal(requests.filter((name) => name === "browseCardGrid").length, 1);
+    assert.ok(!requests.includes("statistics"), "resuming the same library reloaded the outlook");
+    // A held details read must be superseded. Verify the actual answer,
+    // not just a title which is already available on the grid row.
+    const details = page.locator(".inline-detail .inspector-answer");
+    await details.waitFor();
+    const questions = page.locator("[data-browser-row] button[id^=card-]");
+    const third = (await questions.nth(2).innerText()).replace("Specimen", "Observation");
+    let releaseDetails!: () => void;
+    const held = new Promise<void>((resolve) => {
+      releaseDetails = resolve;
+    });
+    requests.length = 0;
+    let block = true;
+    await page.route("**/api", async (route) => {
+      if (block && route.request().postDataJSON().command === "cardInfo") {
+        block = false;
+        await held;
+      }
+      await route.continue();
+    });
+    try {
+      await questions.nth(1).click();
+      await page.getByRole("status", { name: "Loading note" }).waitFor();
+      await questions.nth(2).click();
+      await details.getByText(third, { exact: true }).waitFor();
+    } finally {
+      releaseDetails();
+    }
+    await page.unrouteAll({ behavior: "wait" });
+    assert.equal(requests.filter((name) => name === "cardInfo").length, 2);
+    assert.ok(!requests.includes("previewCard"), "closed preview followed the selection");
+    assert.ok((await details.innerText()).includes(third));
     const sources = page.getByRole("tree", { name: "Browser sources" });
     const items = sources.getByRole("treeitem");
     await items.first().waitFor();
@@ -147,6 +188,14 @@ try {
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const home = button("Deck library");
     await home.click();
+    await page.locator(".scheduled-list p").waitFor();
+    // Invalidate the opening page. The next visit must issue a fresh read.
+    const changed = page.waitForResponse(
+      (res) => res.url().endsWith("/api") && res.request().postDataJSON().command === "browseCards",
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("orbit:refresh")));
+    await changed;
+    requests.length = 0;
     await search.fill("Group");
     const viewport = page.locator(".library-column > .content");
     await viewport.evaluate((el) => (el.scrollTop = 5000));
@@ -181,12 +230,27 @@ try {
     await search.waitFor({ state: "hidden" });
     await home.click();
     await search.waitFor();
+    await page.locator(".scheduled-list p").waitFor();
+    assert.ok(!requests.includes("browseCards"), "unchanged schedule was read again");
+    assert.ok(!requests.includes("statistics"), "unchanged outlook was read again");
     assert.equal(await search.inputValue(), "Group");
     assert.ok(await viewport.evaluate((el) => el.scrollTop > 4000));
     await button("Clear deck search").click();
     await viewport.evaluate((el) => (el.scrollTop = 0));
     await button("Study Default").waitFor();
     console.log("Deck library retained its filter and scroll position.");
+
+    // The resume optimization is only valid until the collection changes.
+    const refreshed = Promise.all(
+      ["library", "statistics", "browseCards"].map((command) =>
+        page.waitForResponse(
+          (res) => res.url().endsWith("/api") && res.request().postDataJSON().command === command,
+        ),
+      ),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("orbit:refresh")));
+    await refreshed;
+    console.log("Library reads were reused on resume and invalidated on refresh.");
 
     // Hold the first write indefinitely. The next intent must abort it, not
     // wait behind it, even while the control still shows its optimistic value.

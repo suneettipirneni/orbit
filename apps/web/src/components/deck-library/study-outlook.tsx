@@ -46,7 +46,7 @@ export function StudyOutlook({
         });
   const total = days && sum(days.map((day) => day.count));
   return (
-    <section className="study-outlook [&_[data-slot=chart]]:h-28" aria-label="Study overview">
+    <section className="study-outlook" aria-label="Study overview">
       <div className="outlook-series">
         <header>
           <div>

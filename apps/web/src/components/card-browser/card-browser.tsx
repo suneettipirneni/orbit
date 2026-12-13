@@ -1,5 +1,6 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
-import { type ReactNode } from "react";
+import { useInspectorSelection } from "./use-note-fields";
+import { startTransition, useOptimistic, type ReactNode } from "react";
 import { AsyncContent } from "../../lib/async-content";
 import { BrowserPanelCommands } from "./browser-panel-commands";
 import { usePreviewFollow } from "./use-preview-follow";
@@ -52,9 +53,10 @@ import { useGridOptions, useNoteGridOptions } from "./grid/grid-options";
 import { Button } from "@orbit/ui/button";
 import { ResultPaging } from "./result-paging";
 import { SearchBar } from "./search-bar";
-import { useCardSearch, type CardSearch } from "./use-card-search";
+import { useCardSearch, type CardSearch, type BrowserCache } from "./use-card-search";
 
 interface Props {
+  cache: BrowserCache;
   decks: DeckRow[];
   sourceHost: HTMLElement | null;
   initialMode?: "cards" | "notes";
@@ -96,6 +98,7 @@ function GridLoading({ mode }: { mode: "cards" | "notes" }) {
 }
 
 export function CardBrowser({
+  cache,
   decks,
   sourceHost,
   initialQuery,
@@ -128,12 +131,16 @@ export function CardBrowser({
     extend,
     retryExtension,
     firstPage,
-  ] = useCardSearch(revision, initialQuery ?? "", initialMode, {
+    firstInspector,
+    pendingSearchKey,
+  ] = useCardSearch(cache, initialQuery ?? "", initialMode, {
     cardAnswer: options.reading || options.columns.some((column) => column.key === "answer"),
     cardRetrievability: options.columns.some(({ key }) => key === "retrievability"),
     noteFaces: noteOptions.columns.some(({ key }) => key === "question" || key === "answer"),
     noteRetrievability: noteOptions.columns.some(({ key }) => key === "retrievability"),
   });
+  const [destination, selectMode] = useOptimistic(search.mode);
+  const switchingMode = destination !== search.mode;
   const previewSearch = {
     query: search.query,
     scope: search.scope,
@@ -144,6 +151,7 @@ export function CardBrowser({
   const exportSelection = onExport && (() => onExport({ mode: search.mode, ids: [...batch.ids] }));
   const entry =
     result?.rows.find((row) => row.id === selected) ?? (wide ? result?.rows[0] : undefined);
+  const inspectorSelection = useInspectorSelection(search, revision, entry?.id);
   const followError = usePreviewFollow(desktop, entry?.id, previewSearch);
   const locationError = usePreviewLocation(desktop, search, result?.pageSize ?? 50, (id, page) => {
     dispatch({ type: "preview", id, page });
@@ -156,6 +164,7 @@ export function CardBrowser({
       next.query !== search.query || next.mode !== search.mode || next.scope !== search.scope;
     if (next.mode !== search.mode && next.query === search.query && next.scope === search.scope) {
       return batch.select(async (signal) => {
+        selectMode(next.mode);
         const resolved = await resolveModeSelection(
           search.mode,
           { ...next, sort: readSort(next.mode) },
@@ -232,8 +241,11 @@ export function CardBrowser({
       );
       return;
     }
-    dispatch({ type: "select", id });
-    onOpenChange(true);
+    startTransition(() => {
+      inspectorSelection.select(id);
+      dispatch({ type: "select", id });
+      onOpenChange(true);
+    });
   }
   function openCardInfo(id: number) {
     dispatch({ type: "select", id });
@@ -241,7 +253,14 @@ export function CardBrowser({
   }
   const selectedId = open && !searchesOpen && !batch.panel ? entry?.id : undefined;
   const showInInspector = selectedId !== undefined;
-  const browserBlocked = !!(editing || cardInfo || batch.saving || searchesOpen || batch.panel);
+  const browserBlocked = !!(
+    switchingMode ||
+    editing ||
+    cardInfo ||
+    batch.saving ||
+    searchesOpen ||
+    batch.panel
+  );
   const focus = useBrowserFocus({
     mode: search.mode,
     result,
@@ -250,7 +269,7 @@ export function CardBrowser({
     closeInspector: () => onOpenChange(false),
     edit: onEdit,
   });
-  const { controls: nav, handleKey } = useResultNavigation({
+  const { controls: nav } = useResultNavigation({
     result,
     current: selectedId ?? selected,
     mode: search.mode,
@@ -330,11 +349,7 @@ export function CardBrowser({
   };
   return (
     <CardDeckDrag batch={batch} disabled={!!(editing || batch.panel)}>
-      <div
-        className="browser-workspace"
-        data-workspace-events={focus.commands}
-        onKeyDownCapture={handleKey}
-      >
+      <div className="browser-workspace" data-workspace-events={focus.commands}>
         <BrowserPanelCommands batch={batch} disabled={!!(editing || searchesOpen)} />
         <BrowserToggleCommands
           batch={batch}
@@ -353,7 +368,13 @@ export function CardBrowser({
           disabled={!!(editing || batch.saving || batch.panel)}
           apply={(query) => changeSearch({ ...search, page: 0, query, scope: "all" })}
         />
-        <div className="workspace-body">
+        {/* A pending mode conversion still displays the old IDs. Don't let
+            a follow-up command act on a card when the user asked for notes. */}
+        <div
+          className="workspace-body"
+          inert={switchingMode}
+          aria-busy={switchingMode || undefined}
+        >
           <div hidden>
             <Button
               id="browser-toggle-mode"
@@ -454,7 +475,11 @@ export function CardBrowser({
                 <AlertDescription>{error || previewError}</AlertDescription>
               </Alert>
             ) : (
-              <AsyncContent source={firstPage} fallback={<GridLoading mode={search.mode} />}>
+              <AsyncContent
+                key={pendingSearchKey}
+                source={firstPage}
+                fallback={<GridLoading mode={search.mode} />}
+              >
                 {(first) => {
                   const page = result ?? first;
                   return page.total === 0 ? (
@@ -610,6 +635,7 @@ export function CardBrowser({
             (wide || !editing) &&
             ("title" in entry ? (
               <NoteInspector
+                prepared={inspectorSelection.read?.note}
                 previewSearch={previewSearch}
                 note={entry}
                 onInfo={() => openCardInfo(entry.id)}
@@ -623,6 +649,10 @@ export function CardBrowser({
               />
             ) : (
               <CardInspector
+                prepared={
+                  inspectorSelection.read?.card ??
+                  (firstInspector?.id === entry.id ? firstInspector.card : undefined)
+                }
                 previewSearch={previewSearch}
                 onInfo={() => openCardInfo(entry.id)}
                 card={entry}

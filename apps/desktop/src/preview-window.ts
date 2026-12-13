@@ -2,9 +2,11 @@ import type { PreviewCursor } from "@orbit/contracts";
 import type { BrowserWindow } from "electron";
 import { createWindow, firstContent } from "./window.ts";
 
-export function previewWindow(onClose: () => void) {
+export function previewWindow(onClose: () => void, onChange: (open: boolean) => void) {
   let window: BrowserWindow | undefined;
   return {
+    refresh: () => window?.webContents.send("orbit:study-refresh"),
+    isOpen: () => !!window,
     async open(workspaceUrl: string, cardId: number, cursor?: PreviewCursor, follow = false) {
       if (follow && !window) return;
       const target = new URL(workspaceUrl);
@@ -16,6 +18,7 @@ export function previewWindow(onClose: () => void) {
       }
       if (!window) {
         window = createWindow("Card preview", 760, 560, target.origin, "preview");
+        onChange(true);
         const preview = window;
         preview.webContents.on("before-input-event", (event, input) => {
           const command =
@@ -37,6 +40,7 @@ export function previewWindow(onClose: () => void) {
         });
         window.on("closed", () => {
           window = undefined;
+          onChange(false);
           onClose();
         });
       }

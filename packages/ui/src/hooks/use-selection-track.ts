@@ -24,13 +24,16 @@ export function useSelectionTrack<T extends HTMLElement>(value: unknown) {
         x += node.offsetLeft;
         y += node.offsetTop;
       }
+      const width = item.offsetWidth;
+      const height = item.offsetHeight;
       group.style.setProperty("--track-offset", x + "px " + y + "px");
-      group.style.setProperty("--track-width", item.offsetWidth + "px");
-      group.style.setProperty("--track-height", item.offsetHeight + "px");
+      group.style.setProperty("--track-width", width + "px");
+      group.style.setProperty("--track-height", height + "px");
       group.setAttribute("data-tracked", "");
     }
 
-    measure();
+    // The initial observer notification runs after layout and before paint.
+    // Measuring during mount would force the entire new screen to lay out.
     const observer = new ResizeObserver(measure);
     observer.observe(group);
     for (const child of group.children) observer.observe(child);

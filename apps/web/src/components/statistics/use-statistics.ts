@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { StatisticsDays, HourlyPeriod, Commands } from "@orbit/contracts";
+import { preload } from "../../lib/preload";
 import { request } from "../../lib/api";
 import { useAsyncRead, readResult } from "@orbit/react-hooks";
 
@@ -11,7 +12,7 @@ function loadHours(input: Commands["hourlyReviews"]["input"], signal: AbortSigna
 }
 export function useStatistics(days: StatisticsDays, deckId: number | undefined, revision: number) {
   const input = useMemo(() => ({ days, deckId }), [days, deckId]);
-  return useAsyncRead(loadReport, input, revision);
+  return useAsyncRead(loadReport, input, revision, { reuseOnResume: true });
 }
 export function useHourlyReviews(days: HourlyPeriod, search: string, revision: number) {
   const input = useMemo(() => ({ days, search }), [days, search]);
@@ -34,9 +35,11 @@ function prepareReport(
     days,
     deckId,
     revision,
-    source: readResult(report),
-    forecast: readResult(
-      deckId === undefined ? forecast("") : report.then((data) => forecast(data.scopeQuery)),
+    source: preload(readResult(report)),
+    forecast: preload(
+      readResult(
+        deckId === undefined ? forecast("") : report.then((data) => forecast(data.scopeQuery)),
+      ),
     ),
   };
 }
@@ -52,7 +55,26 @@ export function useReportNavigation(active: boolean, revision: number) {
   function open(days: StatisticsDays, deckId?: number) {
     cancel();
     controller.current = new AbortController();
-    const next = prepareReport(days, deckId, revision, controller.current.signal);
+    const { signal } = controller.current;
+    // The last report is already held by the workspace. Reuse its successful
+    // history only for the same collection revision, scope and period. The
+    // native forecast also reads graph preferences, which change independently.
+    const previous =
+      report?.revision === revision &&
+      report.days === days &&
+      report.deckId === deckId &&
+      report.source.status === "fulfilled"
+        ? report.source.value.data
+        : undefined;
+    const next =
+      report && previous
+        ? {
+            ...report,
+            forecast: preload(
+              readResult(request("dueForecast", { search: previous.scopeQuery }, signal)),
+            ),
+          }
+        : prepareReport(days, deckId, revision, signal);
     startTransition(() => setReport(next));
   }
   const refresh = useEffectEvent(open);

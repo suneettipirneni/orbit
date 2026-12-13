@@ -9,12 +9,13 @@ import { MetricStrip } from "./metric-strip";
 import { useStatistics } from "../statistics/use-statistics";
 import { OrganizePanel } from "./organization/organize-panel";
 import { useDeckOrganization } from "./organization/use-deck-organization";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { LibraryHeading } from "./library-heading";
 import type { DeckRow, Library, NativeAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { useDeckTree } from "./use-deck-tree";
 import { DeckTable } from "./deck-table";
+import { ScheduledCards, useScheduledCards } from "./scheduled-cards";
 import { DeckDetails } from "./deck-details";
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
   editFilter: (id: number) => void;
   data: Library & { desktop: boolean; fetchedAt: number };
   deck?: DeckRow;
+  active: boolean;
   browseCard: (id: number) => void;
   browseDeck: (id: number) => void;
   showStatistics: (id: number) => void;
@@ -36,9 +38,43 @@ interface Props {
   native: (action: NativeAction, deckId?: number) => void;
 }
 
+// No scheduler state or card data is read before Study. Prepare only when
+// the foreground library has work available and Chromium has painted it.
+function useIdleReviewer(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || !window.requestIdleCallback) return;
+    let idle: number | undefined;
+    let dwell: number | undefined;
+    function release() {
+      window.clearTimeout(dwell);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      window.dispatchEvent(new Event("orbit:discard-review"));
+    }
+    function prepare() {
+      // A short visit while navigating between screens shouldn't start and
+      // tear down a Chromium process. Hover, focus and click bypass this.
+      window.clearTimeout(dwell);
+      dwell = window.setTimeout(() => {
+        idle = window.requestIdleCallback(() => {
+          if (document.hasFocus()) window.dispatchEvent(new Event("orbit:prepare-review"));
+        });
+      }, 500);
+    }
+    if (document.hasFocus()) prepare();
+    window.addEventListener("focus", prepare);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("focus", prepare);
+      window.removeEventListener("blur", release);
+      release();
+    };
+  }, [enabled]);
+}
+
 export function DeckLibrary({
   data,
   deck,
+  active,
   manageFields,
   browseDeck,
   browseCard,
@@ -60,7 +96,13 @@ export function DeckLibrary({
   const top = data.decks.filter((d) => d.parentId === null);
   const ready = (d: DeckRow) => d.new + d.learning + d.review > 0;
   const nextDeck = data.desktop && (deck && ready(deck) ? deck : top.find(ready));
+  useIdleReviewer(active && !!nextDeck);
   const outlook = useStatistics(7, undefined, data.fetchedAt);
+  const scheduled = useScheduledCards(
+    deck ? deckQuery(data.decks, deck.id) : "",
+    data.fetchedAt,
+    !!deck && active && detailsOpen && organization.editing !== deck.id,
+  );
   const showSession = data.desktop && !detailsOpen;
   const firstSession =
     showSession &&
@@ -162,7 +204,7 @@ export function DeckLibrary({
             </div>
           </div>
         </div>
-        {deck && organization.editing === deck.id ? (
+        {active && deck && organization.editing === deck.id ? (
           <OrganizePanel
             key={deck.id}
             deckId={deck.id}
@@ -179,6 +221,7 @@ export function DeckLibrary({
             }}
           />
         ) : (
+          active &&
           deck && (
             <DeckDetails
               key={deck.id}
@@ -197,9 +240,7 @@ export function DeckLibrary({
               onPin={(next, signal) => onPin(deck.id, next, signal)}
               deck={deck}
               deckPath={tree.paths.get(deck.id)}
-              query={deckQuery(data.decks, deck.id)}
-              revision={data.fetchedAt}
-              browseCard={browseCard}
+              scheduled={<ScheduledCards source={scheduled} open={browseCard} />}
               childrenDecks={data.decks.filter((d) => d.parentId === deck.id)}
               desktop={data.desktop}
               open={detailsOpen}

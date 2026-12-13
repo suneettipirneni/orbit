@@ -112,15 +112,24 @@ function useColumns<K extends ColumnKey>(
 
 const readingKey = "orbit.cardGrid.reading";
 
+function readReading() {
+  try {
+    return localStorage.getItem(readingKey) === "true";
+  } catch {
+    return false;
+  }
+}
+export function openingGrid() {
+  const { visible } = readOptions("orbit.cardGrid.v1", columns, "question", defaults);
+  return {
+    answer: readReading() || visible.includes("answer"),
+    retrievability: visible.includes("retrievability"),
+  };
+}
+
 export function useGridOptions() {
   const grid = useColumns("orbit.cardGrid.v1", columns, "question", defaults, "Pin question");
-  const [reading, setReading] = useState(() => {
-    try {
-      return localStorage.getItem(readingKey) === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [reading, setReading] = useState(readReading);
   return {
     ...grid,
     reading,

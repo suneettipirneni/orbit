@@ -37,9 +37,7 @@ export async function verifyNoteTypeConversion(
   await chooseOption(choice("Card 2 — Keep schedule from"), { label: "Card 1" });
   assert.equal(await choice("Card 1 — Keep schedule from").getAttribute("data-value"), "-1");
   await page.screenshot({ path: join(directory, "change-note-type-wide.png"), scale: "css" });
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(320, 480),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(320, 480));
   const drawer = page.getByRole("dialog", { name: "Change note type", exact: true });
   await drawer.waitFor();
   assert.equal(await choice("Front — Copy from").getAttribute("data-value"), "1");
@@ -53,8 +51,6 @@ export async function verifyNoteTypeConversion(
   await page.getByText("29 matching cards", { exact: true }).waitFor();
   await menuAction(runtime, "undo", "Note Type");
   await page.getByText("28 matching cards", { exact: true }).waitFor();
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(1280, 800),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(1280, 800));
   await button("What does stellar parallax measure?").waitFor();
 }

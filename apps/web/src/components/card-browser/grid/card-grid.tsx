@@ -2,7 +2,7 @@ import { DeckMark } from "../../deck-library/deck-mark";
 import { DeckPath } from "../../deck-library/deck-path";
 import { useRowDrag } from "../use-row-drag";
 import { useCardDeckDrag } from "../card-deck-drag";
-import { useRef } from "react";
+import { memo, useLayoutEffect, useRef, type RefObject } from "react";
 import { useVirtualRows } from "../use-virtual-rows";
 import { VirtualSpacer } from "../virtual-spacer";
 import { Badge } from "@orbit/ui/components/ui/badge";
@@ -59,7 +59,7 @@ export function CardGrid({
   const keys = options.columns.map((c) => c.key);
   const showState = keys.includes("state");
   const table = useRef<HTMLTableElement>(null);
-  const virtual = useVirtualRows(table, rows, selected, extend, options.reading ? 56 : 32);
+  const virtual = useVirtualRows(table, rows, selected, extend, sort, options.reading ? 56 : 32);
   const range = useCellRange(
     rows,
     keys,
@@ -70,6 +70,12 @@ export function CardGrid({
     result.page * result.pageSize + rows.length < result.total ? () => extend("after") : undefined,
   );
   const rowDrag = useRowDrag(rows, checked, disabled, check);
+  // Scrolling changes the virtual window, not the contents of retained rows.
+  // Event handlers must still see the latest selection and drag session.
+  const events = useRef({ range, rowDrag, deckDrag, checkRow, select });
+  useLayoutEffect(() => {
+    events.current = { range, rowDrag, deckDrag, checkRow, select };
+  });
   const count = rows.filter((r) => checked.has(r.id)).length;
   const sizing = tableSizing(options.columns, "question", options.layout);
   return (
@@ -135,151 +141,25 @@ export function CardGrid({
             const card = rows[row];
             const selectedForBatch = checked.has(card.id);
             return (
-              <TableRow
-                ref={virtual.measure}
-                data-index={row}
+              <GridRow
                 key={card.id}
-                data-browser-row={card.id}
-                aria-rowindex={result.page * result.pageSize + row + 2}
-                aria-selected={selectedForBatch}
-                data-state={selectedForBatch ? "selected" : undefined}
-                data-inspected={selected === card.id || undefined}
-              >
-                <TableCell className="grid-check py-0">
-                  <Checkbox
-                    tabIndex={-1}
-                    aria-label={"Select " + card.question}
-                    checked={selectedForBatch}
-                    disabled={disabled}
-                    onPointerDown={(event) => rowDrag.start(event, row)}
-                    onPointerMove={rowDrag.move}
-                    onPointerUp={(event) => rowDrag.end(event)}
-                    onPointerCancel={(event) => rowDrag.end(event, true)}
-                    onLostPointerCapture={(event) => rowDrag.end(event)}
-                    onClick={(event) => {
-                      if (rowDrag.click()) checkRow(row, event.shiftKey);
-                    }}
-                  />
-                </TableCell>
-                {options.columns.map(({ key, numeric }, col) => {
-                  const p = { row, col };
-                  const active = range.end.row === row && range.end.col === col;
-                  const value = valueOf(card, key);
-                  const Cell = key === "question" ? TableHead : TableCell;
-                  return (
-                    <Cell
-                      className="h-table-row px-2 py-0"
-                      key={key}
-                      role="gridcell"
-                      data-column={key}
-                      dir={
-                        key === "noteFld"
-                          ? card.appearance?.sortFieldRtl
-                            ? "rtl"
-                            : "ltr"
-                          : undefined
-                      }
-                      data-numeric={numeric}
-                      data-grid-cell=""
-                      data-range={range.multiple && range.contains(p)}
-                      data-edge={range.multiple && range.contains(p) ? range.edges(p) : undefined}
-                      aria-selected={(range.multiple && range.contains(p)) || undefined}
-                      scope={key === "question" ? "row" : undefined}
-                      tabIndex={key === "question" ? undefined : active ? 0 : -1}
-                      title={
-                        options.reading && key === "question" && card.answer
-                          ? value + "\n" + card.answer
-                          : value
-                      }
-                      onFocus={() => range.focusCell(p)}
-                      onKeyDown={(e) => void range.keyDown(e, p)}
-                      onPointerDown={(e) => {
-                        if (
-                          !e.shiftKey &&
-                          e.target instanceof Element &&
-                          e.target.closest('[draggable="true"]')
-                        )
-                          return;
-                        if (e.button === 0 && e.pointerType === "mouse") {
-                          e.preventDefault();
-                          range.pointerDown(p, e.shiftKey);
-                        }
-                      }}
-                      onPointerEnter={(e) => range.enter(p, e.buttons)}
-                      onClick={() => {
-                        if (range.click()) select(card.id);
-                      }}
-                    >
-                      {key === "question" ? (
-                        <Button
-                          {...deckDrag?.row(card.id, true)}
-                          variant="ghost"
-                          size="xs"
-                          className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
-                          id={"card-" + card.id}
-                          aria-pressed={selected === card.id}
-                          aria-haspopup={wide ? undefined : "dialog"}
-                          tabIndex={active ? 0 : -1}
-                          dir="auto"
-                          aria-description={
-                            [
-                              hasNoteMark(card.tags) && "Marked note",
-                              options.reading && card.answer,
-                            ]
-                              .filter(Boolean)
-                              .join(". ") || undefined
-                          }
-                        >
-                          {hasNoteMark(card.tags) && <NoteMarkIcon marked />}
-                          {card.flag > 0 && (
-                            <CardFlag
-                              index={card.flag}
-                              label={flagName(card.flag, flagLabels) + " flag"}
-                            />
-                          )}
-                          {options.reading ? (
-                            <span className="grid min-w-0 flex-1 gap-0.5 text-start">
-                              <BrowserFieldText value={value} appearance={card.appearance} title />
-                              <span
-                                aria-hidden="true"
-                                dir="auto"
-                                className="row-answer truncate text-caption text-muted-foreground"
-                              >
-                                {card.answer || "—"}
-                              </span>
-                            </span>
-                          ) : (
-                            <BrowserFieldText value={value} appearance={card.appearance} title />
-                          )}
-                        </Button>
-                      ) : key === "noteFld" || key === "answer" ? (
-                        <BrowserFieldText value={value} appearance={card.appearance} />
-                      ) : key === "deck" ? (
-                        <span className="grid-deck flex items-center gap-1.5">
-                          <DeckMark name={value} />
-                          <DeckPath name={value} />
-                        </span>
-                      ) : key === "tags" ? (
-                        <TagCell tags={card.tags} />
-                      ) : key === "state" ? (
-                        card.state === "Suspended" || card.state === "Buried" ? (
-                          <Badge className="grid-state" data-state={card.state} variant="secondary">
-                            {value}
-                          </Badge>
-                        ) : (
-                          <span className="grid-state" data-state={card.state}>
-                            {value}
-                          </span>
-                        )
-                      ) : key === "due" ? (
-                        <DueCell card={card} showState={showState} />
-                      ) : (
-                        gridValue(card, key)
-                      )}
-                    </Cell>
-                  );
-                })}
-              </TableRow>
+                row={row}
+                card={card}
+                measure={virtual.measure}
+                inspected={selected === card.id}
+                selectedForBatch={selectedForBatch}
+                absoluteRow={result.page * result.pageSize + row + 2}
+                columns={options.columns}
+                reading={options.reading}
+                wide={wide}
+                showState={showState}
+                disabled={disabled}
+                flagLabels={flagLabels}
+                events={events}
+                draggable={deckDrag?.row(card.id, true).draggable}
+                activeColumn={range.end.row === row ? range.end.col : -1}
+                selection={range.multiple ? range : undefined}
+              />
             );
           })}
           <VirtualSpacer height={virtual.bottom} columns={keys.length + 1} />
@@ -288,3 +168,180 @@ export function CardGrid({
     </div>
   );
 }
+
+type RowProps = Pick<Props, "wide" | "disabled" | "flagLabels"> & {
+  row: number;
+  card: CardGridResults["rows"][number];
+  measure: ReturnType<typeof useVirtualRows>["measure"];
+  inspected: boolean;
+  selectedForBatch: boolean;
+  absoluteRow: number;
+  columns: Props["options"]["columns"];
+  reading: boolean;
+  showState: boolean;
+  activeColumn: number;
+  draggable?: boolean;
+  selection?: ReturnType<typeof useCellRange>;
+  events: RefObject<
+    Pick<Props, "select" | "checkRow"> & {
+      range: ReturnType<typeof useCellRange>;
+      rowDrag: ReturnType<typeof useRowDrag>;
+      deckDrag: ReturnType<typeof useCardDeckDrag>;
+    }
+  >;
+};
+const GridRow = memo(function GridRow({
+  row,
+  card,
+  measure,
+  inspected,
+  selectedForBatch,
+  absoluteRow,
+  columns,
+  reading,
+  wide,
+  showState,
+  disabled,
+  flagLabels,
+  events,
+  draggable,
+  activeColumn,
+  selection,
+}: RowProps) {
+  return (
+    <TableRow
+      ref={measure}
+      data-index={row}
+
+      data-browser-row={card.id}
+      aria-rowindex={absoluteRow}
+      aria-selected={selectedForBatch}
+      data-state={selectedForBatch ? "selected" : undefined}
+      data-inspected={inspected || undefined}
+    >
+      <TableCell className="grid-check py-0">
+        <Checkbox
+          tabIndex={-1}
+          aria-label={"Select " + card.question}
+          checked={selectedForBatch}
+          disabled={disabled}
+          onPointerDown={(event) => events.current.rowDrag.start(event, row)}
+          onPointerMove={(e) => events.current.rowDrag.move(e)}
+          onPointerUp={(event) => events.current.rowDrag.end(event)}
+          onPointerCancel={(event) => events.current.rowDrag.end(event, true)}
+          onLostPointerCapture={(event) => events.current.rowDrag.end(event)}
+          onClick={(event) => {
+            if (events.current.rowDrag.click()) events.current.checkRow(row, event.shiftKey);
+          }}
+        />
+      </TableCell>
+      {columns.map(({ key, numeric }, col) => {
+        const p = { row, col };
+        const inRange = selection?.contains(p) ?? false;
+        const active = activeColumn === col;
+        const value = valueOf(card, key);
+        const Cell = key === "question" ? TableHead : TableCell;
+        return (
+          <Cell
+            className="h-table-row px-2 py-0"
+            key={key}
+            role="gridcell"
+            data-column={key}
+            dir={key === "noteFld" ? (card.appearance?.sortFieldRtl ? "rtl" : "ltr") : undefined}
+            data-numeric={numeric}
+            data-grid-cell=""
+            data-range={inRange}
+            data-edge={inRange ? selection?.edges(p) : undefined}
+            aria-selected={inRange || undefined}
+            scope={key === "question" ? "row" : undefined}
+            tabIndex={key === "question" ? undefined : active ? 0 : -1}
+            title={
+              reading && key === "question" && card.answer ? value + "\n" + card.answer : value
+            }
+            onFocus={() => events.current.range.focusCell(p)}
+            onKeyDown={(e) => void events.current.range.keyDown(e, p)}
+            onPointerDown={(e) => {
+              if (
+                !e.shiftKey &&
+                e.target instanceof Element &&
+                e.target.closest('[draggable="true"]')
+              )
+                return;
+              if (e.button === 0 && e.pointerType === "mouse") {
+                e.preventDefault();
+                events.current.range.pointerDown(p, e.shiftKey);
+              }
+            }}
+            onPointerEnter={(e) => events.current.range.enter(p, e.buttons)}
+            onClick={() => {
+              if (events.current.range.click()) events.current.select(card.id);
+            }}
+          >
+            {key === "question" ? (
+              <Button
+                draggable={draggable}
+                onDragStart={(e) => events.current.deckDrag?.row(card.id, true).onDragStart(e)}
+                onDragEnd={() => events.current.deckDrag?.row(card.id, true).onDragEnd()}
+                variant="ghost"
+                size="xs"
+                className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
+                id={"card-" + card.id}
+                aria-pressed={inspected}
+                aria-haspopup={wide ? undefined : "dialog"}
+                tabIndex={active ? 0 : -1}
+                dir="auto"
+                aria-description={
+                  [hasNoteMark(card.tags) && "Marked note", reading && card.answer]
+                    .filter(Boolean)
+                    .join(". ") || undefined
+                }
+              >
+                {hasNoteMark(card.tags) && <NoteMarkIcon marked />}
+                {card.flag > 0 && (
+                  <CardFlag index={card.flag} label={flagName(card.flag, flagLabels) + " flag"} />
+                )}
+                {reading ? (
+                  <span className="grid min-w-0 flex-1 gap-0.5 text-start">
+                    <BrowserFieldText value={value} appearance={card.appearance} title />
+                    <span
+                      aria-hidden="true"
+                      dir="auto"
+                      className="row-answer truncate text-caption text-muted-foreground"
+                    >
+                      {card.answer || "—"}
+                    </span>
+                  </span>
+                ) : (
+                  <BrowserFieldText value={value} appearance={card.appearance} title />
+                )}
+              </Button>
+            ) : key === "noteFld" || key === "answer" ? (
+              <BrowserFieldText value={value} appearance={card.appearance} />
+            ) : key === "deck" ? (
+              <span className="grid-deck flex items-center gap-1.5">
+                <DeckMark name={value} />
+                <DeckPath name={value} />
+              </span>
+            ) : key === "tags" ? (
+              <TagCell tags={card.tags} />
+            ) : key === "state" ? (
+              card.state === "Suspended" || card.state === "Buried" ? (
+                <Badge className="grid-state" data-state={card.state} variant="secondary">
+                  {value}
+                </Badge>
+              ) : (
+                <span className="grid-state" data-state={card.state}>
+                  {value}
+                </span>
+              )
+            ) : key === "due" ? (
+              <DueCell card={card} showState={showState} />
+            ) : (
+              gridValue(card, key)
+            )}
+          </Cell>
+        );
+      })}
+    </TableRow>
+  );
+});

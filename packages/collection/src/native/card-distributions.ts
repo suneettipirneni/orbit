@@ -19,6 +19,41 @@ interface FutureDue {
   dailyLoad: number;
 }
 
+// Anki's Graphs RPC builds every graph, including review history and FSRS
+// distributions. For the whole collection we only need the scheduler columns.
+// Preserve native card-id order and f32 accumulation (including buried cards
+// in daily load) so even values close to a whole number round identically.
+function collectionForecast(core: CoreCollection, today: number, cutoff: number): FutureDue {
+  const futureDue: Histogram = {};
+  let haveBacklog = false;
+  let load = 0;
+  // Bound the size of the JSON crossing the Node-API bridge. Commands on
+  // this connection are serialized. The caller checks for external commits.
+  let after: number | undefined;
+  for (;;) {
+    const rows = core.query(
+      `SELECT id, queue, CASE WHEN odid != 0 THEN odue ELSE due END, CAST(ivl AS INTEGER)
+       FROM cards WHERE type != 0 AND queue != -1 ${after === undefined ? "" : "AND id > ?"}
+       ORDER BY id LIMIT 8192`,
+      after === undefined ? [] : [after],
+    );
+    for (const [, queue, due, interval] of rows) {
+      const scheduled = Number(due);
+      const day =
+        scheduled > 1_000_000_000 ? Math.trunc((scheduled - cutoff) / 86400) : scheduled - today;
+      load = Math.fround(load + Math.fround(1 / Math.fround(Math.max(1, Number(interval)))));
+      if (day <= 0 && (queue === -2 || queue === -3)) continue;
+      if (day < 0) haveBacklog = true;
+      futureDue[day] = (futureDue[day] ?? 0) + 1;
+    }
+    if (rows.length < 8192) break;
+    const last = Number(rows.at(-1)![0]);
+    if (!Number.isSafeInteger(last)) throw Error("Card ID is outside the supported range.");
+    after = last;
+  }
+  return { futureDue, haveBacklog, dailyLoad: Math.trunc(load) };
+}
+
 export function cardDistributionCommands(core: CoreCollection) {
   // Keep one forecast per open collection. Arbitrary Anki searches can depend
   // on the time of day, so only reuse the deck scopes emitted by Statistics.
@@ -49,7 +84,9 @@ export function cardDistributionCommands(core: CoreCollection) {
       lastForecast.version === version
     )
       return lastForecast.result;
-    const result = await load();
+    const result = search ? await load() : collectionForecast(core, today, cutoff);
+    // Do not combine rows from two snapshots if another writer committed.
+    if (!search && core.query("PRAGMA data_version")[0][0] !== version) return load();
     // The owner serializes commands. Graphs populates a temporary table, so
     // record its own connection's change counter after the query completes.
     lastForecast = {

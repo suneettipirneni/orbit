@@ -49,10 +49,15 @@ else
 
 async function start() {
   await recoverCollections(base);
-  const profile = await desktopProfile(base, userData);
-  const staging = await openImportStaging(userData);
-  let engine: ReturnType<typeof startWorkspaceEngine>;
-  const preview = previewWindow(() => server.clearPreview());
+  const [profile, staging, installAppearance] = await Promise.all([
+    desktopProfile(base, userData),
+    openImportStaging(userData),
+    loadAppearance(userData),
+  ]);
+  function previewChanged(open: boolean) {
+    if (!window.isDestroyed()) window.webContents.send("orbit:preview-open", open);
+  }
+  const preview = previewWindow(() => server.clearPreview(), previewChanged);
   const server = await listen(
     (command, input) => transfers.call(command, input),
     true,
@@ -66,8 +71,21 @@ async function start() {
   );
   const origin = new URL(server.url).origin;
   const executable = clozeExecutable();
-  const installAppearance = await loadAppearance(userData);
+  // Start opening the collection while Electron creates its first window.
+  // Install the event consumers synchronously before yielding to IPC.
+  const engine = startWorkspaceEngine(
+    {
+      databasePath: profile.path,
+      profile: profile.name,
+      language: profile.language,
+      create: profile.create,
+      automaticSync: true,
+    },
+    onCollectionEvent,
+    startDesktopCollection,
+  );
   const window = createWindow("Orbit", 1280, 800, origin, "workspace", !!executable);
+  window.webContents.on("did-finish-load", () => previewChanged(preview.isOpen()));
   installAppearance(window, origin);
   const profiles = installProfileControls(window, origin, base, profile.name, profile);
   installCardNetworkPolicy(
@@ -121,42 +139,37 @@ async function start() {
     setMenu: setStudySession,
     showInfo: openInfo,
     refreshInfo: info.refresh,
+    openFrame: server.openStudyFrame,
+    refreshWorkspace() {
+      if (window.isDestroyed()) return;
+      preview.refresh();
+      summary.refresh();
+      info.refresh();
+      window.webContents.send("orbit:event", "refresh");
+    },
     summary,
   });
-  engine = startWorkspaceEngine(
-    {
-      databasePath: profile.path,
-      profile: profile.name,
-      language: profile.language,
-      create: profile.create,
-      automaticSync: true,
-    },
-    (event) => {
-      if (window.isDestroyed()) return;
-      if (quit.stopping && event !== "promptChanged") return;
-      if (quit.stopping) window.show();
-      if (event.startsWith("history ")) updateHistory(JSON.parse(event.slice(8)));
-      else if (event === "reload") {
-        study.reset();
-        transfers.invalidate();
-        cancelSuggestion();
-        server.clearPreview();
-        void server.clearImports().catch((error) => console.error(error));
-        info.close();
-        preview.close();
-        summary.close();
-        if (window.isVisible()) window.reload();
-      } else if (event === "refresh" || event === "syncActivity" || event === "promptChanged") {
-        if (event === "refresh") {
-          study.refresh();
-          summary.refresh();
-          info.refresh();
-        }
-        window.webContents.send("orbit:event", event);
-      }
-    },
-    startDesktopCollection,
-  );
+  function onCollectionEvent(event: string) {
+    if (window.isDestroyed()) return;
+    if (quit.stopping && event !== "promptChanged") return;
+    if (quit.stopping) window.show();
+    if (event.startsWith("history ")) updateHistory(JSON.parse(event.slice(8)));
+    else if (event === "reload") {
+      study.reset();
+      transfers.invalidate();
+      cancelSuggestion();
+      server.clearPreview();
+      void server.clearImports().catch((error) => console.error(error));
+      info.close();
+      preview.close();
+      summary.close();
+      if (window.isVisible()) window.reload();
+    } else if (event === "refresh") {
+      study.refresh();
+    } else if (event === "syncActivity" || event === "promptChanged") {
+      window.webContents.send("orbit:event", event);
+    }
+  }
   const quit = installWorkspaceQuit(
     window,
     origin,
@@ -169,8 +182,7 @@ async function start() {
     },
     profile.cancel,
   );
-  // Start Chromium and the collection utility process together. Engine calls
-  // already wait for the owner to open the profile.
+  // Renderer calls already wait for the owner to open the profile.
   const content = firstContent(window);
   const loaded = window.loadURL(server.url);
   void loaded.catch(() => {}); // Handled below, after checking engine startup.

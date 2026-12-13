@@ -11,11 +11,12 @@ import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { request } from "../../lib/api";
 import { FieldValues } from "./note-fields";
-import { useBrowserDetails, loadCardInfo } from "./use-note-fields";
+import { type InspectorRead, useBrowserDetails, loadCardInfo } from "./use-note-fields";
 import { InspectorHistory } from "./inspector-history";
 import { SideMedia } from "../card-info/side-media";
 
 interface Props {
+  prepared?: InspectorRead<Awaited<ReturnType<typeof loadCardInfo>>>;
   mark: ReactNode;
   navigation: ReactNode;
   focusCommands?: string;
@@ -43,6 +44,7 @@ export function CardInspector({
   open,
   desktop,
   revision,
+  prepared,
   previewSearch,
   onEdit,
   onCopy,
@@ -50,7 +52,12 @@ export function CardInspector({
   onOpenChange,
 }: Props) {
   const [editError, setEditError] = useState<{ id: number; message: string }>();
-  const { source, fields: info, error } = useBrowserDetails(loadCardInfo, card.id, revision);
+  const {
+    source,
+    fields: info,
+    boundary,
+    error,
+  } = useBrowserDetails(loadCardInfo, card.id, revision, prepared);
   const question = info?.question || card.question;
   function preview(signal: AbortSignal) {
     setEditError(undefined);
@@ -66,7 +73,7 @@ export function CardInspector({
       title={question}
       reading={
         <Read
-          key={card.id}
+          key={boundary}
           source={source}
           fallback={<SkeletonRows aria-label="Loading note" rows={3} />}
           failure={() => null}

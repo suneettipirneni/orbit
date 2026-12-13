@@ -89,6 +89,14 @@
 :root:has(.workspace, .preview-heading, .study-review)::view-transition {
   pointer-events: none;
 }
+::view-transition-group(.orbit-placeholder),
+::view-transition-new(.orbit-placeholder),
+::view-transition-old(.orbit-placeholder) {
+  animation: none;
+}
+::view-transition-old(.orbit-reveal) {
+  display: none;
+}
 ::view-transition-group(.orbit-reveal) {
   animation-duration: 120ms;
 }

@@ -11,6 +11,7 @@ export function templateFaces(
   ctx: FaceContext,
   input: FaceInput,
   stock: boolean,
+  includeAnswer = false,
 ) {
   const partial =
     "cardId" in input
@@ -27,8 +28,13 @@ export function templateFaces(
           fillEmpty: input.layout?.fillEmpty ?? false,
         });
   const front = extractAudio(core, partial.questionNodes);
+  // RenderExistingCard already returned both sets of nodes. Keep typed
+  // comparisons and potentially expensive TeX compilation on the reveal path.
+  const pair = includeAnswer && !/\[\[type:/.test(front.text);
   const back =
-    input.side === "answer" ? extractAudio(core, partial.answerNodes, front.text) : undefined;
+    input.side === "answer" || pair
+      ? extractAudio(core, partial.answerNodes, front.text)
+      : undefined;
   const hidden = core.invoke<{ val: boolean }>("GetConfigBool", {
     key: "HIDE_AUDIO_PLAY_BUTTONS",
   }).val;
@@ -41,7 +47,10 @@ export function templateFaces(
   }
   return {
     question: prepare(front.text),
-    answer: back && prepare(back.text),
+    answer:
+      back && (!pair || !/\[(?:latex|[$]{1,2})\]/i.test(back.text))
+        ? prepare(back.text)
+        : undefined,
     audio: { question: front.audio, answer: back?.audio ?? [] },
   };
 }

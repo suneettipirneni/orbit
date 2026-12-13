@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
+import { _electron, type Request } from "playwright-core";
 import { root } from "@orbit/collection";
 import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
 
@@ -91,14 +91,20 @@ try {
     } finally {
       if (!inspectorPreview.isClosed()) await inspectorPreview.close();
     }
-    const followed = page.waitForResponse(
-      (response) => response.request().postDataJSON()?.command === "previewCard",
-    );
+    const reads: string[] = [];
+    const record = (request: Request) => {
+      if (request.url().endsWith("/api")) reads.push(request.postDataJSON().command);
+    };
+    page.on("request", record);
     await page
       .locator(`[data-browser-row="${ids.shale}"]`)
       .getByRole("button", { name: "Shale", exact: true })
       .click();
-    assert.ok((await followed).ok());
+    await page.locator(".inline-detail .detail-title").filter({ hasText: "Shale" }).waitFor();
+    await page.locator(".inline-detail .inspector-answer").waitFor();
+    page.off("request", record);
+    assert.equal(reads.filter((command) => command === "noteDetails").length, 1);
+    assert.ok(!reads.includes("previewCard"), "closed preview should not receive follow requests");
     assert.equal(app.windows().length, 1, "changing rows cannot reopen a closed preview");
     // Click order and creation order both differ from the displayed descending order.
     for (const id of [ids.fern, ids.quartz])

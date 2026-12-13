@@ -8,8 +8,10 @@ import { FieldError } from "@orbit/ui/components/ui/field";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { useHourlyReviews } from "../use-statistics";
 import { number, percent } from "../series";
-import { HourChart } from "./hour-chart";
+import { lazy } from "react";
 import { HourTable } from "./hour-table";
+
+const HourChart = lazy(() => import("./hour-chart").then((m) => ({ default: m.HourChart })));
 
 const ranges = hourlyPeriods.map((value) => ({
   value,

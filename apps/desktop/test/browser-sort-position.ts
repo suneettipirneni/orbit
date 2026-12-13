@@ -3,6 +3,8 @@ import type { Page } from "playwright-core";
 
 /** Reversing a paginated result must retain the inspected and checked row. */
 export async function verifySortPosition(page: Page, mode: string) {
+  // The previous mode can still be visible while the selection is converted.
+  await page.getByRole(mode === "Cards" ? "grid" : "table", { name: mode, exact: true }).waitFor();
   const first = page.getByRole("button", { name: "First result", exact: true });
   if (await first.isEnabled()) await first.click();
   await page.locator(".browser-table").evaluate((table) => {

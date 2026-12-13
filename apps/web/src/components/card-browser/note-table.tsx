@@ -1,6 +1,6 @@
 import { useRowDrag } from "./use-row-drag";
 import { useCardDeckDrag } from "./card-deck-drag";
-import { useRef } from "react";
+import { memo, useLayoutEffect, useRef, type RefObject } from "react";
 import { useVirtualRows } from "./use-virtual-rows";
 import { VirtualSpacer } from "./virtual-spacer";
 import { Table, TableHeader, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
@@ -59,7 +59,11 @@ export function NoteTable({
   const rowDrag = useRowDrag(result.rows, checked, disabled, check);
   const deckDrag = useCardDeckDrag();
   const table = useRef<HTMLTableElement>(null);
-  const virtual = useVirtualRows(table, result.rows, selected, extend);
+  const virtual = useVirtualRows(table, result.rows, selected, extend, sort);
+  const events = useRef({ rowDrag, deckDrag, checkRow, select });
+  useLayoutEffect(() => {
+    events.current = { rowDrag, deckDrag, checkRow, select };
+  });
   const count = result.rows.filter((row) => checked.has(row.id)).length;
   return (
     <div
@@ -132,81 +136,19 @@ export function NoteTable({
             const index = item.index;
             const row = result.rows[index];
             return (
-              <TableRow
-                ref={virtual.measure}
-                data-index={index}
+              <NoteRow
                 key={row.id}
-                data-browser-row={row.id}
-                data-state={checked.has(row.id) ? "selected" : undefined}
-                data-inspected={selected === row.id || undefined}
-                onClick={() => select(row.id)}
-              >
-                <TableCell className="batch-check-cell py-0" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
-                    aria-label={"Select " + row.title}
-                    disabled={disabled}
-                    checked={checked.has(row.id)}
-                    onPointerDown={(event) => rowDrag.start(event, index)}
-                    onPointerMove={rowDrag.move}
-                    onPointerUp={(event) => rowDrag.end(event)}
-                    onPointerCancel={(event) => rowDrag.end(event, true)}
-                    onLostPointerCapture={(event) => rowDrag.end(event)}
-                    onClick={(event) => {
-                      if (rowDrag.click()) checkRow(index, event.shiftKey);
-                    }}
-                  />
-                </TableCell>
-                {columns.map(({ key, numeric }) => {
-                  if (key === "noteFld")
-                    return (
-                      <TableHead
-                        className="h-table-row px-2 py-0"
-                        key={key}
-                        data-column={key}
-                        scope="row"
-                      >
-                        <Button
-                          {...deckDrag?.row(row.id)}
-                          title={row.title}
-                          variant="ghost"
-                          size="xs"
-                          className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
-                          id={"note-" + row.id}
-                          aria-pressed={row.id === selected}
-                          aria-haspopup={wide ? undefined : "dialog"}
-                          dir={row.appearance?.sortFieldRtl ? "rtl" : "ltr"}
-                          onKeyDown={(event) => {
-                            if (event.key !== " " || !event.shiftKey) return;
-                            event.preventDefault();
-                            if (!event.repeat) checkRow(index, true);
-                          }}
-                          aria-description={hasNoteMark(row.tags) ? "Marked note" : undefined}
-                        >
-                          {hasNoteMark(row.tags) && <NoteMarkIcon marked />}
-                          <BrowserFieldText value={row.title} appearance={row.appearance} title />
-                        </Button>
-                      </TableHead>
-                    );
-                  const value = noteValue(row, key);
-                  return (
-                    <TableCell
-                      className="px-2 py-0"
-                      key={key}
-                      data-column={key}
-                      data-numeric={numeric}
-                      title={value}
-                    >
-                      {key === "tags" ? (
-                        <TagCell tags={row.tags} />
-                      ) : key === "question" || key === "answer" ? (
-                        <BrowserFieldText value={value} appearance={row.appearance} />
-                      ) : (
-                        value
-                      )}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
+                index={index}
+                row={row}
+                measure={virtual.measure}
+                inspected={selected === row.id}
+                checked={checked.has(row.id)}
+                columns={columns}
+                wide={wide}
+                disabled={disabled}
+                events={events}
+                draggable={deckDrag?.row(row.id).draggable}
+              />
             );
           })}
           <VirtualSpacer height={virtual.bottom} columns={columns.length + 1} />
@@ -215,3 +157,107 @@ export function NoteTable({
     </div>
   );
 }
+
+const NoteRow = memo(function NoteRow({
+  index,
+  row,
+  measure,
+  inspected,
+  checked,
+  columns,
+  wide,
+  disabled,
+  events,
+  draggable,
+}: {
+  index: number;
+  row: NoteGridResults["rows"][number];
+  measure: ReturnType<typeof useVirtualRows>["measure"];
+  inspected: boolean;
+  checked: boolean;
+  columns: ReturnType<typeof useNoteGridOptions>["columns"];
+  wide: boolean;
+  disabled: boolean;
+  draggable?: boolean;
+  events: RefObject<{
+    select: (id: number) => void;
+    checkRow: (index: number, extend: boolean) => void;
+    rowDrag: ReturnType<typeof useRowDrag>;
+    deckDrag: ReturnType<typeof useCardDeckDrag>;
+  }>;
+}) {
+  return (
+    <TableRow
+      ref={measure}
+      data-index={index}
+
+      data-browser-row={row.id}
+      data-state={checked ? "selected" : undefined}
+      data-inspected={inspected || undefined}
+      onClick={() => events.current.select(row.id)}
+    >
+      <TableCell className="batch-check-cell py-0" onClick={(e) => e.stopPropagation()}>
+        <Checkbox
+          aria-label={"Select " + row.title}
+          disabled={disabled}
+          checked={checked}
+          onPointerDown={(event) => events.current.rowDrag.start(event, index)}
+          onPointerMove={(e) => events.current.rowDrag.move(e)}
+          onPointerUp={(event) => events.current.rowDrag.end(event)}
+          onPointerCancel={(event) => events.current.rowDrag.end(event, true)}
+          onLostPointerCapture={(event) => events.current.rowDrag.end(event)}
+          onClick={(event) => {
+            if (events.current.rowDrag.click()) events.current.checkRow(index, event.shiftKey);
+          }}
+        />
+      </TableCell>
+      {columns.map(({ key, numeric }) => {
+        if (key === "noteFld")
+          return (
+            <TableHead className="h-table-row px-2 py-0" key={key} data-column={key} scope="row">
+              <Button
+                draggable={draggable}
+                onDragStart={(e) => events.current.deckDrag?.row(row.id).onDragStart(e)}
+                onDragEnd={() => events.current.deckDrag?.row(row.id).onDragEnd()}
+                title={row.title}
+                variant="ghost"
+                size="xs"
+                className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
+                id={"note-" + row.id}
+                aria-pressed={inspected}
+                aria-haspopup={wide ? undefined : "dialog"}
+                dir={row.appearance?.sortFieldRtl ? "rtl" : "ltr"}
+                onKeyDown={(event) => {
+                  if (event.key !== " " || !event.shiftKey) return;
+                  event.preventDefault();
+                  if (!event.repeat) events.current.checkRow(index, true);
+                }}
+                aria-description={hasNoteMark(row.tags) ? "Marked note" : undefined}
+              >
+                {hasNoteMark(row.tags) && <NoteMarkIcon marked />}
+                <BrowserFieldText value={row.title} appearance={row.appearance} title />
+              </Button>
+            </TableHead>
+          );
+        const value = noteValue(row, key);
+        return (
+          <TableCell
+            className="px-2 py-0"
+            key={key}
+            data-column={key}
+            data-numeric={numeric}
+            title={value}
+          >
+            {key === "tags" ? (
+              <TagCell tags={row.tags} />
+            ) : key === "question" || key === "answer" ? (
+              <BrowserFieldText value={value} appearance={row.appearance} />
+            ) : (
+              value
+            )}
+          </TableCell>
+        );
+      })}
+    </TableRow>
+  );
+});

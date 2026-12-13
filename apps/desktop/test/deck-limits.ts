@@ -37,9 +37,7 @@ export async function verifyDailyLimits(
   assert.equal(await today.getAttribute("placeholder"), "Use 3");
   await today.fill("0");
   await page.screenshot({ path: join(directory, "daily-limits-wide.png"), scale: "css" });
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(320, 420),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(320, 420));
   await page.getByRole("dialog", { name: "Daily limits" }).waitFor();
   assert.equal(await today.inputValue(), "0");
   const body = page.locator(".detail-drawer .drawer-body");
@@ -73,9 +71,7 @@ export async function verifyDailyLimits(
     (expected) => document.querySelector(".deck-counts .new dd span")?.textContent === expected,
     original,
   );
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(1280, 800),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(1280, 800));
   await button("Daily limits").click();
   await preset.waitFor();
   assert.equal(await preset.inputValue(), originalPreset);

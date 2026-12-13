@@ -91,9 +91,7 @@ export async function verifyLongQuestion(page: Page, runtime: ElectronApplicatio
   await editor.getByRole("textbox", { name: "Front", exact: true }).fill(question);
   await editor.getByRole("button", { name: "Save changes" }).click();
   await panel.getByRole("heading", { name: question, exact: true }).waitFor();
-  await runtime.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setContentSize(320, 420),
-  );
+  await (await runtime.browserWindow(page)).evaluate((win) => win.setContentSize(320, 420));
   await page.waitForFunction(() => innerHeight === 420);
   assert.deepEqual(await panel.locator(".note-fields dt").allTextContents(), ["Answer"]);
   await panel

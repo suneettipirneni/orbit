@@ -1,5 +1,5 @@
 import type { CoreCollection } from "@orbit/anki-core";
-import { renderFace } from "@orbit/anki-renderer/node";
+import { renderFaces } from "@orbit/anki-renderer/node";
 import type { Commands, CardInfo } from "@orbit/contracts";
 import { cardState } from "../../card-state.ts";
 import { chars, pageRecords, missingDeck } from "./records.ts";
@@ -60,7 +60,7 @@ export function previewFace(
 ): Commands["previewFace"]["output"] {
   const { card, note, model, template } = pageRecords(core).data(input.cardId);
   return {
-    face: renderFace(core, input),
+    ...renderFaces(core, input, !!input.includeAnswer),
     deck: deckName(core, Number(card.originalDeckId) ? card.originalDeckId : card.deckId),
     template,
     noteType: model.name,

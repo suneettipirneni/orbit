@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -45,7 +46,7 @@ for (const seconds of [0, 2]) {
       const page = await app.firstWindow();
       await page.getByRole("button", { name: "Default", exact: true }).click();
       const [review] = await Promise.all([
-        app.waitForEvent("window"),
+        waitForReviewer(app),
         page.getByRole("button", { name: "Study deck", exact: true }).click(),
       ]);
       review.setDefaultTimeout(8000);

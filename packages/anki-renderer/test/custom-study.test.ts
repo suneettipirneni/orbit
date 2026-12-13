@@ -27,6 +27,16 @@ async function fixture(t: TestContext) {
   return { core, study, script, path };
 }
 
+test("queue reads the preset once from the queued card", async (t) => {
+  const { core, study } = await fixture(t);
+  const invoke = t.mock.method(core, "invoke");
+  assert.ok(study.schedulerQueue({ deckId: 1 }));
+  const calls = invoke.mock.calls.map((call) => call.arguments[0]);
+  assert.ok(!calls.includes("GetCard"));
+  for (const method of ["GetDeckLegacy", "GetDeckConfigLegacy", "GetConfigString"])
+    assert.equal(calls.filter((name) => name === method).length, 1, method);
+});
+
 test("custom intervals and custom data are graded together and survive reopening", async (t) => {
   const { core, study, script, path } = await fixture(t);
   script(`

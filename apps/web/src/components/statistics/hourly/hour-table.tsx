@@ -8,8 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@orbit/ui/components/ui/table";
-import { number, percent } from "../series";
-import { hourLabel } from "./hour-chart";
+import { hourLabel, number, percent } from "../series";
 
 export function HourTable({ hours }: { hours: ReviewHour[] }) {
   return (

@@ -63,20 +63,20 @@ test("repeat Statistics visits reuse only the current unmodified deck forecast",
   const all = () => api.dueForecast({ search: "" });
   const first = await all();
   assert.deepEqual(await all(), first);
-  assert.equal(graphs.mock.callCount(), 1);
+  assert.equal(graphs.mock.callCount(), 0);
 
   const card = core.invoke<{ deckId: string; due: number }>("GetCard", { cid: fsrsId });
   core.invoke("UpdateCards", { cards: [{ ...card, due: card.due + 4 }] });
   const changed = await all();
   assert.notDeepEqual(changed.days, first.days);
-  assert.equal(graphs.mock.callCount(), 2);
+  assert.equal(graphs.mock.callCount(), 0);
   const scope = { search: "did:" + card.deckId };
   const scoped = await api.dueForecast(scope);
   assert.deepEqual(await api.dueForecast(scope), scoped);
+  assert.equal(graphs.mock.callCount(), 1);
+  await api.dueForecast({ search: "is:due" });
+  await api.dueForecast({ search: "is:due" });
   assert.equal(graphs.mock.callCount(), 3);
-  await api.dueForecast({ search: "is:due" });
-  await api.dueForecast({ search: "is:due" });
-  assert.equal(graphs.mock.callCount(), 5);
 
   // A commit from another connection does not increment total_changes().
   using writer = new DatabaseSync(path);
@@ -91,9 +91,43 @@ test("repeat Statistics visits reuse only the current unmodified deck forecast",
       ? { ...timing, nextDayAt: String(Number(timing.nextDayAt) + 86400) }
       : invoke(method, input),
   );
-  const beforeRollover = graphs.mock.callCount();
+  const reads = t.mock.method(core, "query");
   await all();
-  assert.equal(graphs.mock.callCount(), beforeRollover + 1);
+  assert.ok(reads.mock.calls.some(({ arguments: [sql] }) => sql.includes("FROM cards")));
+  reads.mock.resetCalls();
+  await all();
+  assert.ok(!reads.mock.calls.some(({ arguments: [sql] }) => sql.includes("FROM cards")));
+});
+
+test("whole-collection forecast matches Anki across batches, queues, filtered decks and rollover", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-parity-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, "collection.anki2");
+  seedDistributions(path);
+  using core = openCollection(path);
+  const { nextDayAt, daysElapsed } = core.invoke<{ nextDayAt: string; daysElapsed: number }>(
+    "SchedTimingToday",
+  );
+  core.query(
+    `INSERT INTO cards
+    WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i < 20000)
+    SELECT i,nid,did,ord,mod,usn,i%4,(i%8)-3,
+    CASE WHEN i%3=0 THEN ? + (i%43 - 8)*86400 + 60 ELSE ? + i%29 - 3 END,
+    i%41,factor,reps,lapses,left,? + i%13,CASE WHEN i%5=0 THEN 1 ELSE 0 END,flags,data
+    FROM (SELECT * FROM cards LIMIT 1),seq`,
+    [Number(nextDayAt), daysElapsed, daysElapsed],
+  );
+  const api = cardDistributionCommands(core);
+  for (const uniform of [false, true]) {
+    if (uniform) core.query("UPDATE cards SET type=2, queue=2, ivl=30");
+    const { futureDue } = core.invoke<{
+      futureDue: { futureDue: Record<string, number>; haveBacklog: boolean; dailyLoad: number };
+    }>("Graphs", { days: 1, search: "" });
+    const actual = await api.dueForecast({ search: "" });
+    assert.deepEqual(actual.days, futureDue.futureDue);
+    assert.equal(actual.haveBacklog, futureDue.haveBacklog);
+    assert.equal(actual.dailyLoad, futureDue.dailyLoad);
+  }
 });
 
 test("forecast drilldown matches native bucket membership for every queue and filtered due", async (t) => {

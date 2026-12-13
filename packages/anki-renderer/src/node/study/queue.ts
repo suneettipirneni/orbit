@@ -1,5 +1,5 @@
 import type { SchedulingStates } from "./custom-scheduling/transform.ts";
-import { cardTimer, cardAutoAdvance } from "./timer.ts";
+import { reviewOptions } from "./timer.ts";
 import { createHash } from "node:crypto";
 import type { CoreCollection } from "@orbit/anki-core";
 import type { StudyQueueCard } from "../../types.ts";
@@ -7,7 +7,7 @@ import type { StudyQueueCard } from "../../types.ts";
 export const grades = ["again", "hard", "good", "easy"] as const;
 
 interface QueuedCard {
-  card: { id: string; noteId: string; customData: string };
+  card: { id: string; noteId: string; deckId: string; originalDeckId: string; customData: string };
   context: { deckName: string };
   states: SchedulingStates;
 }
@@ -39,7 +39,11 @@ export function readQueue(core: CoreCollection, deckId: number) {
   return core.invoke<Queue>("GetQueuedCards", { fetchLimit: 1 });
 }
 
-export function fingerprint(core: CoreCollection, top: QueuedCard) {
+export function fingerprint(
+  core: CoreCollection,
+  top: QueuedCard,
+  source = customSchedulingSource(core),
+) {
   // Learning elapsedSecs advances while a person reads the card. The native
   // scheduler recalculates it on grading. An edit to the displayed note or a
   // change to the actual card/scheduling state must invalidate its turn.
@@ -48,7 +52,7 @@ export function fingerprint(core: CoreCollection, top: QueuedCard) {
   );
   const note = core.invoke("GetNote", { nid: top.card.noteId });
   return createHash("sha256")
-    .update(JSON.stringify([top.card, current, note, customSchedulingSource(core)]))
+    .update(JSON.stringify([top.card, current, note, source]))
     .digest("hex");
 }
 
@@ -65,7 +69,6 @@ export function describeQueue(core: CoreCollection, queue: Queue, turn: string):
     intervals: core.invoke<{ vals: string[] }>("DescribeNextStates", states).vals,
     showCounts: reviewing.showRemainingDueCounts,
     showIntervals: reviewing.showIntervalsOnButtons,
-    autoAdvance: cardAutoAdvance(core, Number(card.id)),
-    timer: cardTimer(core, Number(card.id)),
+    ...reviewOptions(core, card),
   };
 }

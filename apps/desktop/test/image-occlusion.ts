@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -268,7 +269,7 @@ try {
     await rows.nth(3).waitFor();
     await button("Deck library").click();
     await button("Default").click();
-    const [review] = await Promise.all([app.waitForEvent("window"), button("Study deck").click()]);
+    const [review] = await Promise.all([waitForReviewer(app), button("Study deck").click()]);
     const frame = review.frameLocator('iframe[title="Study card"]');
     const painted = frame.locator("#image-occlusion-canvas");
     await painted.waitFor();

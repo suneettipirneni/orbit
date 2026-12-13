@@ -151,24 +151,6 @@
       flex: 1 1 70px;
     }
   }
-  .study-stage[data-rendered] {
-    view-transition-name: study-card;
-  }
-  ::view-transition-group(study-card),
-  ::view-transition-old(study-card) {
-    animation: none;
-  }
-  /* The new iframe may take longer than a normal fade. Keep the last painted
-     card still until the handoff, with a limit in case a template stalls. */
-  :root:has(.study-review[data-changing])::view-transition-old(study-card) {
-    animation: study-hold 2s step-end;
-  }
-  @keyframes study-hold {
-    from,
-    to {
-      opacity: 1;
-    }
-  }
   @media (prefers-reduced-motion: no-preference) {
     .study-stage[data-rendered] {
       animation: study-deal var(--motion-swap) var(--ease-settle);
@@ -208,10 +190,6 @@
   border-color: var(--grade-fill);
   box-shadow: 0 0 14px color-mix(in srgb, var(--grade-fill) 24%, transparent);
   transition: none;
-}
-/* The outgoing snapshot can outlive a very fast grade request. */
-:root:active-view-transition .study-grade[data-selected] button::before {
-  animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .study-grade .rating-mark {

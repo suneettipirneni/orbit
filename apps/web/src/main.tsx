@@ -1,9 +1,11 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 
 import { readResult } from "@orbit/react-hooks";
+import { preload, waitForPreload } from "./lib/preload";
 import { AsyncContent } from "./lib/async-content";
 import { trackAppearance } from "./lib/appearance";
 import { trackWindowControls } from "./lib/window-controls";
+import { prepareFace } from "./components/card-preview/use-preview-face";
 import { readPreviewCursor } from "./components/card-preview/use-preview-navigation";
 import { getLibrary, request } from "./lib/api";
 import { createRoot } from "react-dom/client";
@@ -44,9 +46,12 @@ function CardWindowLoading({ study }: { study: boolean }) {
 async function openWindow() {
   if (location.pathname === "/study-review") {
     const id = new URLSearchParams(location.search).get("id") ?? "";
-    const initial = readResult(request("studyQueue", { id }));
-    const { StudyReview } = await import("./components/study-review/study-review");
-    return <StudyReview id={id} initial={initial} />;
+    const initial = preload(readResult(request("studyQueue", { id })));
+    const module = import("./components/study-review/study-review");
+    const { data } = await initial;
+    const initialFace = data ? prepareFace(data.cardId) : undefined;
+    const [{ StudyReview }] = await Promise.all([module, initialFace]);
+    return <StudyReview id={id} initial={initial} initialFace={initialFace} />;
   }
   if (location.pathname === "/review-summary") {
     const { ReviewSummaryScreen } = await import("./components/review-summary/review-summary");
@@ -60,11 +65,17 @@ async function openWindow() {
   }
   const preview = location.pathname.match(/^\/card-preview\/([1-9]\d*)$/);
   if (preview) {
-    const preferences = readResult(request("previewPreferences", {}));
-    const { CardPreview } = await import("./components/card-preview/card-preview");
+    const preferences = preload(readResult(request("previewPreferences", {})));
+    const module = import("./components/card-preview/card-preview");
+    const { data } = await preferences;
+    const initialFace = prepareFace(Number(preview[1]), data?.backOnly);
+    // Let the preview controls mount even if the face is slow. The inner
+    // boundary owns that wait, with Show back disabled until the card arrives.
+    const [{ CardPreview }] = await Promise.all([module, waitForPreload(initialFace, 32)]);
     return (
       <CardPreview
         preferences={preferences}
+        initialFace={initialFace}
         cardId={Number(preview[1])}
         cursor={readPreviewCursor(new URLSearchParams(location.search))}
       />
@@ -72,8 +83,11 @@ async function openWindow() {
   }
 
   // Start the collection read while the workspace code is loading.
-  const initial = getLibrary();
+  const initial = preload(getLibrary());
   const { Workspace } = await import("./components/workspace/workspace");
+  // Electron keeps the window hidden until the library is usable. Give the
+  // parallel read a chance to settle before committing a fallback offscreen.
+  if (window.orbitQuit) await waitForPreload(initial, 180);
   return <Workspace initial={initial} />;
 }
 
@@ -81,15 +95,31 @@ trackAppearance(location.pathname !== "/");
 trackWindowControls();
 const root = createRoot(document.getElementById("root")!);
 const study = location.pathname === "/study-review";
-const view = openWindow().catch(() => (
-  <main className="loading" role="alert">
-    Orbit couldn’t load this window. Reopen it to try again.
-  </main>
-));
-if (study || location.pathname.startsWith("/card-preview/")) {
-  root.render(
-    <AsyncContent source={view} fallback={<CardWindowLoading study={study} />}>
-      {(windowView) => windowView}
-    </AsyncContent>,
+// Let a prepared Electron reviewer wait for activation without mounting
+// a fallback, reading the queue or starting the review timer.
+if (study && !new URLSearchParams(location.search).has("id")) {
+  void import("./components/study-review/study-review").catch(() => {});
+  void Promise.all([import("@orbit/anki-renderer"), request("templateFrame", {})])
+    .then(([renderer, url]) => renderer.prepareReviewFrame(url))
+    .catch(() => {}); // Opening a card still performs the authoritative read.
+  window.addEventListener("orbit:study-start", renderWindow, { once: true });
+} else renderWindow();
+
+function renderWindow() {
+  const view = preload(
+    openWindow().catch(() => (
+      <main className="loading" role="alert">
+        Orbit couldn’t load this window. Reopen it to try again.
+      </main>
+    )),
   );
-} else void view.then((windowView) => root.render(windowView));
+  if (study || location.pathname.startsWith("/card-preview/")) {
+    void waitForPreload(view, 180).then(() =>
+      root.render(
+        <AsyncContent source={view} fallback={<CardWindowLoading study={study} />}>
+          {(windowView) => windowView}
+        </AsyncContent>,
+      ),
+    );
+  } else void view.then((windowView) => root.render(windowView));
+}

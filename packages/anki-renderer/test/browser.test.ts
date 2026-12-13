@@ -38,7 +38,7 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
   page.setDefaultTimeout(8000);
   await page.goto(parentOrigin + "/test/fixture.html");
   await page.waitForFunction(() => "show" in window);
-  const frame = page.frameLocator("iframe");
+  const frame = page.frameLocator('iframe[title="Flashcard"]');
   async function show(face: RenderedFace, nativeAudio = true, review = false) {
     await page.evaluate(
       ({ face, url, nativeAudio, review }) =>

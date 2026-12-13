@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Button } from "@orbit/ui/button";
 import { ChevronRight } from "lucide-react";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
+import { useAsyncRead } from "@orbit/react-hooks";
 import { dueLabel } from "../card-browser/grid/columns";
 
 function load(query: string, signal?: AbortSignal) {
@@ -22,16 +22,18 @@ function load(query: string, signal?: AbortSignal) {
   );
 }
 
+// Keep the read in the library Activity, above the transient details panel.
+export function useScheduledCards(query: string, revision: number, enabled: boolean) {
+  return useAsyncRead(load, query, revision, { enabled, reuseOnResume: true }).source;
+}
+
 export function ScheduledCards({
-  query,
-  revision,
+  source,
   open,
 }: {
-  query: string;
-  revision: number;
+  source: ReturnType<typeof useScheduledCards>;
   open: (id: number) => void;
 }) {
-  const { source } = useBrowserDetails(load, query, revision);
   return (
     <section className="scheduled-list">
       <h3>Scheduled cards</h3>

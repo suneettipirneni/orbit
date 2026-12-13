@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import { verifyStudyPreferences } from "./study-preferences.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -57,10 +58,7 @@ try {
     await page.getByRole("button", { name: "Pin deck", exact: true }).waitFor();
     const study = page.getByRole("button", { name: "Study deck", exact: true });
     await study.waitFor();
-    const [review] = await Promise.all([
-      runtime.waitForEvent("window", { timeout: 20_000 }),
-      study.click(),
-    ]);
+    const [review] = await Promise.all([waitForReviewer(runtime), study.click()]);
     await review.waitForURL((url) => url.pathname === "/study-review");
     await review.getByRole("button", { name: "Show answer", exact: true }).click();
     await review

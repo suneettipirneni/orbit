@@ -1,5 +1,38 @@
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { type Virtualizer, defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+
+// Ref callbacks run while React is still changing the DOM. Reading
+// offsetHeight there forces layout repeatedly. ResizeObserver supplies the
+// real measurement before paint, including wrapped text and custom fonts.
+export function measureRow<T extends Element>(
+  element: T,
+  entry: ResizeObserverEntry | undefined,
+  instance: Virtualizer<HTMLElement, T>,
+) {
+  const size = entry?.borderBoxSize[0]?.blockSize;
+  if (size) return Math.round(size);
+  const index = instance.indexFromElement(element);
+  return (
+    instance.itemSizeCache.get(instance.options.getItemKey(index)) ??
+    instance.options.estimateSize(index)
+  );
+}
+
+// TanStack's default observer also reads clientHeight at mount. Seed a
+// viewport instead, then read the actual scrollport after layout. Client
+// dimensions include padding and exclude non-overlay scrollbars.
+export function observeViewport<T extends Element>(
+  instance: Virtualizer<HTMLElement, T>,
+  resize: (rect: { width: number; height: number }) => void,
+) {
+  const element = instance.scrollElement;
+  if (!element) return;
+  const observer = new ResizeObserver(() => {
+    resize({ width: element.clientWidth, height: element.clientHeight });
+  });
+  observer.observe(element);
+  return () => observer.disconnect();
+}
 
 // Both lists share a scrolling parent with controls above and content below.
 // Keep the keyboard target mounted when scrolling or opening a context menu.
@@ -29,7 +62,6 @@ export function useCollectionWindow(
         ),
       );
     }
-    update();
     const observer = new ResizeObserver(update);
     observer.observe(parent);
     // Include headers that can wrap independently of the list on resize.
@@ -53,6 +85,9 @@ export function useCollectionWindow(
     count,
     getScrollElement: () => list.current?.closest<HTMLElement>(viewport) ?? null,
     getItemKey: getKey,
+    measureElement: measureRow,
+    observeElementRect: observeViewport,
+    initialRect: { width: 0, height: estimate * 16 },
     estimateSize: () => estimate,
     overscan: 8,
     scrollMargin: margin,

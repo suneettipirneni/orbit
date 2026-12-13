@@ -1,3 +1,5 @@
+import { ReviewFrame } from "./review-frame";
+export { prepareReviewFrame } from "./review-frame";
 import type { AnkiCardProps } from "./card-props";
 import { useCardFrame } from "./use-card-frame";
 
@@ -6,7 +8,8 @@ export type { AnkiCardHandle, AnkiCardProps } from "./card-props";
 
 /** Render one card per sandbox. The question and answer share template JS state. */
 export function AnkiCard(props: AnkiCardProps) {
-  return <CardFrame key={props.frameUrl + ":" + props.face.cardId} {...props} />;
+  const Frame = props.presentation === "review" ? ReviewFrame : CardFrame;
+  return <Frame key={props.frameUrl + ":" + props.face.cardId} {...props} />;
 }
 
 function CardFrame(props: AnkiCardProps) {

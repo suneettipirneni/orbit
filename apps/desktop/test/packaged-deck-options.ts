@@ -1,3 +1,4 @@
+import { waitForReviewer } from "./wait-for-reviewer.ts";
 import { verifyPresetAdvice } from "./preset-advice.ts";
 import { verifyUnusedPreset } from "./unused-preset.ts";
 import { verifyPresetAudio } from "./preset-audio.ts";
@@ -254,7 +255,7 @@ try {
     await dialog.getByRole("button", { name: "Use preset", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     const [review] = await Promise.all([
-      restarted.waitForEvent("window"),
+      waitForReviewer(restarted),
       page.getByRole("button", { name: "Study deck", exact: true }).click(),
     ]);
     await review.getByRole("button", { name: "Show answer", exact: true }).click();

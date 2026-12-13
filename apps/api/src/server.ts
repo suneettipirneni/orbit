@@ -303,6 +303,7 @@ export async function listen(
           cardId: input.cardId,
           side: input.side,
           typedAnswer: input.typedAnswer,
+          ...(input.includeAnswer === true && { includeAnswer: true }),
         });
       else if (command === "templateFrame") result = await frames.open(origin);
       else if (
@@ -1169,6 +1170,7 @@ export async function listen(
   origin = "http://127.0.0.1:" + address.port;
   return {
     url: origin + "/#" + token,
+    openStudyFrame: () => frames.open(origin),
     whileCollectionReadsSuspended: reads.whileSuspended,
     clearPreview: previews.clear,
     clearImports: imports.invalidate,

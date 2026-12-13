@@ -33,9 +33,15 @@ export interface LayoutFace extends RenderedFace {
 export interface LayoutCommands {
   regularDeckNames: { input: Record<string, never>; output: { id: string; name: string }[] };
   previewFace: {
-    input: { cardId: number; side: "question" | "answer"; typedAnswer: string };
+    input: {
+      cardId: number;
+      side: "question" | "answer";
+      typedAnswer: string;
+      includeAnswer?: boolean;
+    };
     output: {
       face: RenderedFace;
+      answer?: RenderedFace;
       deck: string;
       template: string;
       noteType: string;
