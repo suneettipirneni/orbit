@@ -151,28 +151,30 @@
       flex: 1 1 70px;
     }
   }
+  .study-stage[data-rendered] {
+    view-transition-name: study-card;
+  }
+  ::view-transition-group(study-card),
+  ::view-transition-old(study-card) {
+    animation: none;
+  }
+  /* The new iframe may take longer than a normal fade. Keep the last painted
+     card still until the handoff, with a limit in case a template stalls. */
+  :root:has(.study-review[data-changing])::view-transition-old(study-card) {
+    animation: study-hold 2s step-end;
+  }
+  @keyframes study-hold {
+    from,
+    to {
+      opacity: 1;
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .study-stage[data-rendered] {
-      view-transition-name: study-card;
-      animation: study-deal var(--motion-travel) var(--ease-settle);
-    }
-    ::view-transition-old(study-card) {
-      animation: study-depart 210ms ease-in-out both;
+      animation: study-deal var(--motion-swap) var(--ease-settle);
     }
     .study-grade {
-      animation: study-grade-in var(--motion-travel) var(--ease-spring) 32ms backwards;
-    }
-    .study-grade:nth-child(2) {
-      animation-delay: 48ms;
-    }
-    .study-grade:nth-child(3) {
-      animation-delay: 64ms;
-    }
-    .study-grade:nth-child(4) {
-      animation-delay: 80ms;
-    }
-    .study-grade[data-selected] {
-      animation: none;
+      animation: study-grade-in var(--motion-swap) var(--ease-settle);
     }
     .study-grade[data-selected] button::before {
       animation: study-grade-fill var(--motion-press) var(--ease-settle);
@@ -186,26 +188,21 @@
       clip-path: circle(190% at 24px 50%);
     }
   }
-  @keyframes study-depart {
-    to {
-      opacity: 0;
-      transform: translateX(-54px) scale(0.97);
-    }
-  }
   @keyframes study-deal {
     from {
-      opacity: 0;
-      transform: translateX(42px) scale(0.98);
+      transform: translateX(8px);
     }
   }
   @keyframes study-grade-in {
     from {
-      opacity: 0;
-      transform: translateY(10px) scale(0.97);
+      transform: translateY(4px);
     }
   }
 }
-/* The selected grade stays legible while the pending request disables all four buttons. */
+/* Lock out duplicate input without flashing the controls at half opacity. */
+.study-review[data-responding] button:disabled {
+  opacity: 1;
+}
 .study-grade[data-selected] button[data-slot="button"] {
   @apply relative isolate opacity-100;
   border-color: var(--grade-fill);

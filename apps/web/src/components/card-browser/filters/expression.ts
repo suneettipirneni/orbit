@@ -103,10 +103,13 @@ function expression(item: Rule | Group): string {
   if (field === "state") return prefix + "is:" + value;
   if (field === "mark") return prefix + "tag:re:^marked$";
   if (field === "flag") return prefix + "flag:" + value;
-  const escaped = Array.from(value, (char) =>
+  const escaped = escapeFilterValue(value);
+  return prefix + '"' + field + ":" + (op === "contains" ? "*" + escaped + "*" : escaped) + '"';
+}
+export function escapeFilterValue(value: string) {
+  return Array.from(value, (char) =>
     ['"', String.fromCharCode(92), "*", "_"].includes(char) ? String.fromCharCode(92) + char : char,
   ).join("");
-  return prefix + '"' + field + ":" + (op === "contains" ? "*" + escaped + "*" : escaped) + '"';
 }
 export function buildQuery(base: string, tree: Group) {
   return combineQuery(base, expression(tree));

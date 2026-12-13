@@ -1,0 +1,106 @@
+@layer components {
+  .card-search {
+    @apply relative;
+    --search-deck: var(--orbit-blue-500);
+    --search-tag: var(--orbit-teal-500);
+    --search-type: var(--orbit-violet-500);
+    --search-state: var(--orbit-amber-600);
+    --search-other: var(--orbit-pink-400);
+  }
+  .card-search input::highlight(orbit-search-key) {
+    color: var(--orbit-neutral-500);
+  }
+  .card-search input::highlight(orbit-search-deck) {
+    color: var(--brand-ink);
+    background-color: var(--brand-wash);
+  }
+  .card-search input::highlight(orbit-search-tag) {
+    color: color-mix(in srgb, var(--search-tag) 75%, var(--color-ink));
+    background-color: color-mix(in srgb, var(--search-tag) 15%, transparent);
+  }
+  .card-search input::highlight(orbit-search-state) {
+    color: color-mix(in srgb, var(--search-state) 75%, var(--color-ink));
+    background-color: color-mix(in srgb, var(--search-state) 15%, transparent);
+  }
+  .card-search input::highlight(orbit-search-type) {
+    color: color-mix(in srgb, var(--search-type) 75%, var(--color-ink));
+    background-color: color-mix(in srgb, var(--search-type) 15%, transparent);
+  }
+  .card-search input::highlight(orbit-search-other) {
+    color: color-mix(in srgb, var(--search-other) 75%, var(--color-ink));
+    background-color: color-mix(in srgb, var(--search-other) 15%, transparent);
+  }
+  .card-search [data-search-tone="deck"] {
+    --tone: var(--search-deck);
+  }
+  .card-search [data-search-tone="tag"] {
+    --tone: var(--search-tag);
+  }
+  .card-search [data-search-tone="type"] {
+    --tone: var(--search-type);
+  }
+  .card-search [data-search-tone="state"] {
+    --tone: var(--search-state);
+  }
+  .card-search [data-search-tone="other"] {
+    --tone: var(--search-other);
+  }
+
+  .search-highlights {
+    @apply pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden whitespace-pre text-transparent select-none;
+  }
+  .search-highlights [data-search-tone] {
+    background: color-mix(in srgb, var(--tone) 20%, transparent);
+  }
+  .search-suggestions {
+    @apply absolute top-full left-0 z-50 mt-1 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-popover p-1 text-control text-popover-foreground shadow-popover;
+  }
+  .search-suggestions [role="listbox"] {
+    @apply max-h-[min(16rem,45dvh)] overflow-y-auto overscroll-contain;
+  }
+  .search-suggestions [role="option"] {
+    @apply flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 select-none hover:bg-muted data-[suggested=true]:bg-selected data-[suggested=true]:text-accent-foreground;
+  }
+  .search-suggestions svg {
+    color: var(--tone);
+  }
+}
+
+@layer components {
+  .search-parts {
+    @apply mx-1 flex max-h-[114px] min-h-[30px] overflow-y-auto overscroll-contain min-w-0 flex-1 flex-wrap items-center gap-1 py-[3px] text-control;
+  }
+  .search-tail {
+    @apply relative min-w-0 max-w-full flex-auto overflow-clip;
+  }
+  .search-measure {
+    @apply invisible block h-6 w-max whitespace-pre pr-4;
+  }
+  .search-tail input {
+    inset: 0;
+  }
+  .search-operand {
+    @apply inline-flex min-w-0 max-w-full items-center gap-1;
+  }
+  .search-operand .search-group {
+    @apply font-mono text-base font-medium text-muted-foreground;
+  }
+  .search-chip {
+    @apply inline-flex h-6 min-w-0 items-center rounded-md bg-muted/75;
+  }
+  .search-chip button + button {
+    box-shadow: -1px 0 var(--color-field);
+  }
+  .search-chip button:is(:hover, [aria-expanded="true"]) {
+    background: color-mix(in srgb, var(--tone) 10%, var(--color-muted));
+  }
+  .search-chip button:first-child svg {
+    color: color-mix(in srgb, var(--tone) 85%, var(--color-ink));
+  }
+  @container search (width < 350px) {
+    .search-chip
+      :is([data-field="deck"], [data-field="tag"], [data-field="is"], [data-field="note"]) {
+      @apply hidden;
+    }
+  }
+}

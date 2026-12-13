@@ -17,6 +17,7 @@
 @import "./components/deck-library/limits/styles.css";
 @import "./components/custom-study/styles.css";
 @import "./components/card-browser/styles.css";
+@import "./components/card-browser/search.css";
 @import "./components/card-browser/grid/styles.css";
 @import "./components/card-browser/filters/styles.css";
 @import "./components/saved-searches/styles.css";

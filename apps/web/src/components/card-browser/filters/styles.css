@@ -81,9 +81,3 @@
     }
   }
 }
-
-@layer components {
-  .applied-filters {
-    @apply flex max-h-20 flex-wrap items-center gap-1 overflow-y-auto border-b border-line bg-chrome/40 px-3 py-1;
-  }
-}

@@ -68,8 +68,6 @@ try {
     );
     const picker = page.getByRole("combobox", { name: "Browser view", exact: true });
     await picker.waitFor();
-    const toolbar = await page.locator(".browser-command-bar").boundingBox();
-    assert.ok(toolbar && toolbar.height <= 60, JSON.stringify(toolbar));
     for (const name of ["Filters", "Columns"])
       assert.ok(await page.getByRole("button", { name, exact: true }).isVisible(), name);
     const controls = [
@@ -87,11 +85,20 @@ try {
         }),
       ),
     );
-    for (const control of geometry) {
+    const [field, ...actions] = geometry;
+    for (const control of actions) {
       assert.equal(control.height, 32, JSON.stringify(geometry));
-      assert.ok(Math.abs(control.top - geometry[0]!.top) <= 1, JSON.stringify(geometry));
-      assert.equal(control.radius, geometry[0]!.radius, JSON.stringify(geometry));
+      assert.ok(Math.abs(control.top - actions[0].top) <= 1, JSON.stringify(geometry));
+      assert.equal(control.radius, field.radius, JSON.stringify(geometry));
     }
+    assert.equal(field.height, 32);
+    assert.ok(field.top >= actions[0].top + actions[0].height);
+    const cards = page.getByRole("searchbox", { name: "Search cards" });
+    await cards.fill('deck:"Natural history" OR deck:Geology tag:survey is:new note:Basic ');
+    const expanded = await controls[0].boundingBox();
+    assert.ok(expanded && expanded.height > field.height);
+    assert.equal((await picker.boundingBox())!.y, actions[0].top);
+    await cards.fill("");
     assert.equal(await page.getByRole("textbox", { name: "Filter browser sidebar" }).count(), 0);
     await page
       .locator(".browser-command-bar")
@@ -101,6 +108,8 @@ try {
     await page.getByText("5 matching cards", { exact: true }).waitFor({ state: "attached" });
     await size(1800);
     await picker.waitFor();
+    const toolbar = await page.locator(".browser-command-bar").boundingBox();
+    assert.ok(toolbar && toolbar.height <= 60, JSON.stringify(toolbar));
     assert.match(await picker.innerText(), /New/);
     await size(1360);
     await picker.waitFor();
@@ -123,7 +132,7 @@ try {
     assert.equal(await search.inputValue(), "Moss");
     await page.getByText("1 matching note", { exact: true }).waitFor({ state: "attached" });
     assert.match(await picker.innerText(), /All/);
-    console.log("Single-row desktop toolbar and Cards/Notes search/view retention verified.");
+    console.log("Responsive toolbar and Cards/Notes search/view retention verified.");
   } finally {
     await app.close();
   }
