@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useReducer } from "react";
 import type { PreviewCursor } from "@orbit/contracts";
 import { request } from "../../lib/api";
@@ -22,11 +23,9 @@ interface State {
   index: number;
   side: "question" | "answer";
   typed: string;
-  moving: boolean;
   error: string;
 }
 type Action =
-  | { type: "move" }
   | { type: "front" }
   | { type: "answer"; typed: string }
   | { type: "loaded"; id: number; index: number }
@@ -34,15 +33,12 @@ type Action =
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
-    case "move":
-      return { ...state, moving: true, error: "" };
     case "loaded":
       return {
         id: action.id,
         index: action.index,
         side: "question",
         typed: "",
-        moving: false,
         error: "",
       };
     case "front":
@@ -50,29 +46,30 @@ function reduce(state: State, action: Action): State {
     case "answer":
       return { ...state, side: "answer", typed: action.typed };
     case "error":
-      return { ...state, moving: false, error: action.message };
+      return { ...state, error: action.message };
   }
 }
 
 export function usePreviewNavigation(cardId: number, cursor?: PreviewCursor) {
+  const { pending: moving, run } = useButtonAction();
   const [state, dispatch] = useReducer(reduce, {
     id: cardId,
     index: cursor?.index ?? 0,
     side: "question",
     typed: "",
-    moving: false,
     error: "",
   });
   async function move(direction: number) {
     const index = state.index + direction;
-    if (!cursor || state.moving || index < 0 || index >= cursor.total) return;
-    dispatch({ type: "move" });
-    try {
-      const id = await request("previewAt", { token: cursor.token, index });
-      dispatch({ type: "loaded", id, index });
-    } catch (error) {
-      dispatch({ type: "error", message: (error as Error).message });
-    }
+    if (!cursor || index < 0 || index >= cursor.total) return;
+    return run(async (signal) => {
+      try {
+        const id = await request("previewAt", { token: cursor.token, index }, signal);
+        dispatch({ type: "loaded", id, index });
+      } catch (error) {
+        if (!signal.aborted) dispatch({ type: "error", message: (error as Error).message });
+      }
+    });
   }
-  return { state, dispatch, move };
+  return { state: { ...state, moving }, dispatch, move };
 }

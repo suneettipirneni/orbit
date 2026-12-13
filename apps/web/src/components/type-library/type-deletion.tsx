@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction } from "@orbit/react-hooks";
+import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -13,7 +16,8 @@ import { FieldError } from "@orbit/ui/components/ui/field";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 
-const impact = (modelId: number) => request("previewDeleteType", { modelId });
+const impact = (modelId: number, signal?: AbortSignal) =>
+  request("previewDeleteType", { modelId }, signal);
 const count = (n: number, label: string) => n.toLocaleString() + " " + label + (n === 1 ? "" : "s");
 export function TypeDeletionDialog({
   modelId,
@@ -26,19 +30,19 @@ export function TypeDeletionDialog({
   close: () => void;
   deleted: (name: string, ticket?: string) => void;
 }) {
-  const { fields: preview, error: loadError } = useBrowserDetails(impact, modelId, undefined);
-  const [busy, setBusy] = useState(false);
+  const { source, fields: preview } = useBrowserDetails(impact, modelId, undefined);
+  const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
-  async function submit() {
-    if (!preview || busy) return;
-    setBusy(true);
-    try {
-      const result = await request("deleteType", { ticket: preview.ticket });
-      deleted(preview.name, result.canUndo ? preview.ticket : undefined);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+  function submit() {
+    if (!preview) return;
+    return execute(async (signal) => {
+      try {
+        const result = await request("deleteType", { ticket: preview.ticket }, signal);
+        deleted(preview.name, result.canUndo ? preview.ticket : undefined);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    });
   }
   return (
     <AlertDialog
@@ -53,33 +57,34 @@ export function TypeDeletionDialog({
             Delete {preview?.name ?? name}?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {preview && preview.notes > 0 ? (
-              <>
-                This removes{" "}
-                <strong className="whitespace-nowrap font-medium text-foreground">
-                  {count(preview.notes, "note")}
-                </strong>{" "}
-                and{" "}
-                <strong className="whitespace-nowrap font-medium text-foreground">
-                  {count(preview.cards, "card")}
-                </strong>{" "}
-                from your collection.
-              </>
-            ) : preview ? (
-              "This note type has no notes or cards."
-            ) : (
-              loadError || "Checking notes and cards…"
-            )}
+            <Read
+              source={source}
+              fallback={<SkeletonRows aria-label="Checking notes and cards" rows={2} />}
+            >
+              {(preview) =>
+                preview.notes > 0 ? (
+                  <>
+                    This removes{" "}
+                    <strong className="whitespace-nowrap font-medium text-foreground">
+                      {count(preview.notes, "note")}
+                    </strong>{" "}
+                    and{" "}
+                    <strong className="whitespace-nowrap font-medium text-foreground">
+                      {count(preview.cards, "card")}
+                    </strong>{" "}
+                    from your collection.
+                  </>
+                ) : (
+                  "This note type has no notes or cards."
+                )
+              }
+            </Read>
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <FieldError>{error}</FieldError>}
         <AlertDialogFooter className="min-[340px]:grid min-[340px]:grid-cols-2 sm:flex">
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={!preview || busy}
-            onClick={() => void submit()}
-          >
+          <AlertDialogAction variant="destructive" disabled={!preview || busy} onClick={submit}>
             {busy ? "Deleting…" : "Delete note type"}
           </AlertDialogAction>
         </AlertDialogFooter>

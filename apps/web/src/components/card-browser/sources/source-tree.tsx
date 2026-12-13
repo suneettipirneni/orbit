@@ -1,3 +1,5 @@
+import { useCollectionWindow } from "../../../lib/use-collection-window";
+import { useCallback, useRef } from "react";
 import {
   BookOpen,
   Bookmark,
@@ -57,6 +59,16 @@ export function SourceTree({
   const stop = rows.some((r) => r.node.key === focused && (r.node.term || r.node.children?.length))
     ? focused
     : rows.find((row) => row.node.term || row.node.children?.length)?.node.key;
+  const list = useRef<HTMLUListElement>(null);
+  const rowKey = useCallback((index: number) => rows[index].node.key, [rows]);
+  const windowed = useCollectionWindow(
+    list,
+    '[data-slot="sidebar-content"]',
+    rows.length,
+    28,
+    rowKey,
+    rows.findIndex((row) => row.node.key === stop),
+  );
   function keyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     const { node, expanded, parent } = rows[index];
     let next = index;
@@ -74,10 +86,7 @@ export function SourceTree({
     e.preventDefault();
     const delta = e.key === "End" || e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
     while (rows[next] && !rows[next].node.term && !rows[next].node.children?.length) next += delta;
-    e.currentTarget
-      .closest('[role="tree"]')
-      ?.querySelectorAll<HTMLButtonElement>('[role="treeitem"]')
-      [next]?.focus();
+    windowed.focus(next);
   }
   return (
     <>
@@ -100,19 +109,28 @@ export function SourceTree({
         </p>
       )}
       <SidebarMenu
+        ref={list}
         role="tree"
         aria-label="Browser sources"
         aria-multiselectable={selecting || undefined}
       >
-        {rows.map(({ node, depth, expanded, category }, i) => {
+        {windowed.visible.map(({ index: i, gap }) => {
+          const { node, depth, expanded, category } = rows[i];
           const branch = !!node.children?.length;
           const Arrow = expanded ? ChevronDown : ChevronRight;
           const Icon = icons[category];
           return (
-            <SidebarMenuItem role="none" key={node.key}>
+            <SidebarMenuItem
+              role="none"
+              key={node.key}
+              ref={windowed.measure}
+              data-index={i}
+              style={{ marginTop: gap }}
+            >
               <SourceContextMenu node={node} manage={manage}>
                 <SidebarMenuButton
                   {...drag.props(node)}
+                  data-row-focus=""
                   role="treeitem"
                   size="sm"
                   aria-label={node.label}
@@ -184,6 +202,7 @@ export function SourceTree({
             </SidebarMenuItem>
           );
         })}
+        {windowed.bottom > 0 && <li aria-hidden="true" style={{ height: windowed.bottom }} />}
       </SidebarMenu>
     </>
   );

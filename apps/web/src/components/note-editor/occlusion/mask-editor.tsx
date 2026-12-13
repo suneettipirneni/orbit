@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
 import { MaskTextFields } from "./mask-text-fields";
 import { MaskAssignment } from "./mask-assignment";
 import { useReducer } from "react";
@@ -53,7 +55,7 @@ export function MaskEditor({
   uploading,
   report,
 }: Props) {
-  const { image, error, name } = useMaskImage(html);
+  const { source: read, image, error, name } = useMaskImage(html);
   const { masks, other, ordinals, covered, total } = readMasks(source, image ?? undefined);
   const [s, patch] = useReducer((s: State, p: Partial<State>) => ({ ...s, ...p }), {
     tool: "rect",
@@ -115,117 +117,124 @@ export function MaskEditor({
         report={report}
       />
       {error && <FieldError>{error}</FieldError>}
-      {image && (
-        <>
-          <MaskToolbar
-            tool={s.tool}
-            choose={(tool) => patch({ tool })}
-            selected={selected}
-            disabled={disabled}
-            canUndo={!!s.undo.length}
-            canRedo={!!s.redo.length}
-            history={history}
-            remove={() => selected && change(selected)}
-            add={() => {
-              add({
-                x: 0.35,
-                y: 0.35,
-                w: 0.3,
-                h: 0.2,
-                ...(s.tool === "polygon"
-                  ? {
-                      points: [
-                        { x: 0.5, y: 0 },
-                        { x: 1, y: 1 },
-                        { x: 0, y: 1 },
-                      ],
-                    }
-                  : {}),
-              });
-              patch({ tool: "select" });
-            }}
-          />
-          <MaskCanvas
-            key={s.tool + image.url}
-            image={image}
-            masks={masks}
-            selected={s.selected}
-            disabled={disabled}
-            select={(selected) => patch({ selected })}
-            tool={s.tool}
-            add={add}
-            change={change}
-          />
-          {selected?.shape === "text" && (
-            <MaskTextFields
-              mask={selected}
-              disabled={disabled}
-              change={(box) => change(selected, box)}
-            />
-          )}
-          <p className="text-caption text-muted-foreground">
-            {s.tool === "select"
-              ? selected?.shape === "text"
-                ? "Drag the label or use arrow keys to position it. Edit its text and size below."
-                : selected?.shape === "polygon"
-                  ? "Drag corners to reshape. Click an edge dot to add a corner. Focus a corner and press Delete to remove it; arrow keys adjust it."
-                  : "Drag a mask to move it or drag its corner to resize. Arrow keys move it. Shift + arrow keys resize it."
-              : s.tool === "text"
-                ? "Click the image to place a text label."
-                : s.tool === "polygon"
-                  ? "Click to place corners. Click the first point or press Enter to finish. Escape cancels."
-                  : "Drag across the image to draw a mask."}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {selected && (
-              <MaskAssignment
-                mask={selected}
-                cards={ordinals}
-                next={nextClozeNumber([source])}
-                disabled={disabled}
-                change={(cards) => commit(assignMask(source, selected, cards), selected.start)}
-              />
-            )}
-            {selected && (
-              <MaskRotation
-                mask={selected}
-                disabled={disabled}
-                change={(angle) => change(selected, { ...selected, angle })}
-              />
-            )}
-            <Field orientation="horizontal" className="w-fit">
-              <FieldLabel htmlFor="next-mask-card">Next mask</FieldLabel>
-              <SelectField
-                id="next-mask-card"
-                value={group}
-                items={[
-                  { value: 0, label: "New card" },
-                  ...ordinals.map((n) => ({ value: n, label: "Card " + n })),
-                ]}
-                onValueChange={(v) => patch({ group: Number(v) })}
-                disabled={disabled}
-              />
-            </Field>
-            <Field orientation="horizontal" className="w-fit">
-              <Checkbox
-                id="mask-hide-others"
-                disabled={disabled}
-                indeterminate={covered > 0 && covered < total}
-                checked={hide}
-                onCheckedChange={(checked) => {
-                  patch({ hideOthers: !!checked });
-                  commit(setCovered(source, !!checked));
-                }}
-              />
-              <FieldLabel htmlFor="mask-hide-others">Cover inactive masks</FieldLabel>
-            </Field>
-          </div>
-        </>
-      )}
-      {!image && name && !error && (
-        <p role="status" className="text-control text-muted-foreground">
-          Loading image…
-        </p>
+      {name && (
+        <Read
+          source={read}
+          fallback={<Skeleton role="status" aria-label="Loading image" className="h-48 w-full" />}
+          failure={() => null}
+        >
+          {(image) =>
+            image && (
+              <>
+                <MaskToolbar
+                  tool={s.tool}
+                  choose={(tool) => patch({ tool })}
+                  selected={selected}
+                  disabled={disabled}
+                  canUndo={!!s.undo.length}
+                  canRedo={!!s.redo.length}
+                  history={history}
+                  remove={() => selected && change(selected)}
+                  add={() => {
+                    add({
+                      x: 0.35,
+                      y: 0.35,
+                      w: 0.3,
+                      h: 0.2,
+                      ...(s.tool === "polygon"
+                        ? {
+                            points: [
+                              { x: 0.5, y: 0 },
+                              { x: 1, y: 1 },
+                              { x: 0, y: 1 },
+                            ],
+                          }
+                        : {}),
+                    });
+                    patch({ tool: "select" });
+                  }}
+                />
+                <MaskCanvas
+                  key={s.tool + image.url}
+                  image={image}
+                  masks={masks}
+                  selected={s.selected}
+                  disabled={disabled}
+                  select={(selected) => patch({ selected })}
+                  tool={s.tool}
+                  add={add}
+                  change={change}
+                />
+                {selected?.shape === "text" && (
+                  <MaskTextFields
+                    mask={selected}
+                    disabled={disabled}
+                    change={(box) => change(selected, box)}
+                  />
+                )}
+                <p className="text-caption text-muted-foreground">
+                  {s.tool === "select"
+                    ? selected?.shape === "text"
+                      ? "Drag the label or use arrow keys to position it. Edit its text and size below."
+                      : selected?.shape === "polygon"
+                        ? "Drag corners to reshape. Click an edge dot to add a corner. Focus a corner and press Delete to remove it; arrow keys adjust it."
+                        : "Drag a mask to move it or drag its corner to resize. Arrow keys move it. Shift + arrow keys resize it."
+                    : s.tool === "text"
+                      ? "Click the image to place a text label."
+                      : s.tool === "polygon"
+                        ? "Click to place corners. Click the first point or press Enter to finish. Escape cancels."
+                        : "Drag across the image to draw a mask."}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {selected && (
+                    <MaskAssignment
+                      mask={selected}
+                      cards={ordinals}
+                      next={nextClozeNumber([source])}
+                      disabled={disabled}
+                      change={(cards) =>
+                        commit(assignMask(source, selected, cards), selected.start)
+                      }
+                    />
+                  )}
+                  {selected && (
+                    <MaskRotation
+                      mask={selected}
+                      disabled={disabled}
+                      change={(angle) => change(selected, { ...selected, angle })}
+                    />
+                  )}
+                  <Field orientation="horizontal" className="w-fit">
+                    <FieldLabel htmlFor="next-mask-card">Next mask</FieldLabel>
+                    <SelectField
+                      id="next-mask-card"
+                      value={group}
+                      items={[
+                        { value: 0, label: "New card" },
+                        ...ordinals.map((n) => ({ value: n, label: "Card " + n })),
+                      ]}
+                      onValueChange={(v) => patch({ group: Number(v) })}
+                      disabled={disabled}
+                    />
+                  </Field>
+                  <Field orientation="horizontal" className="w-fit">
+                    <Checkbox
+                      id="mask-hide-others"
+                      disabled={disabled}
+                      indeterminate={covered > 0 && covered < total}
+                      checked={hide}
+                      onCheckedChange={(checked) => {
+                        patch({ hideOthers: !!checked });
+                        commit(setCovered(source, !!checked));
+                      }}
+                    />
+                    <FieldLabel htmlFor="mask-hide-others">Cover inactive masks</FieldLabel>
+                  </Field>
+                </div>
+              </>
+            )
+          }
+        </Read>
       )}
       {other > 0 && (
         <p className="text-control text-muted-foreground">

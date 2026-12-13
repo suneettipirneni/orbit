@@ -50,7 +50,7 @@
   .study-content {
     @apply min-h-0 flex-1;
   }
-  .study-stage:not([data-rendered]) :is(.study-content, .study-response) {
+  .study-stage:not([data-rendered]) :is(.study-content iframe, .study-response) {
     opacity: 0;
   }
   .study-response {
@@ -152,12 +152,6 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    :root:has(.study-review) {
-      view-transition-name: none;
-    }
-    :root:has(.study-review)::view-transition {
-      pointer-events: none;
-    }
     .study-stage[data-rendered] {
       view-transition-name: study-card;
       animation: study-deal var(--motion-travel) var(--ease-settle);

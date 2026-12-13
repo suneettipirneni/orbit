@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame) {
+  window.addEventListener("orbit:content", () => ipcRenderer.send("orbit:content"), { once: true });
   if (process.platform === "darwin") {
     document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.setAttribute("data-native-sidebar", "");

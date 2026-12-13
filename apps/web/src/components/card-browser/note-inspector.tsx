@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { useState } from "react";
@@ -48,7 +50,11 @@ export function NoteInspector({
   onOpenChange,
 }: Props) {
   const [previewError, setPreviewError] = useState<{ id: number; message: string }>();
-  const { fields: details, error } = useBrowserDetails(loadNoteDetails, note.id, revision);
+  const {
+    source: read,
+    fields: details,
+    error,
+  } = useBrowserDetails(loadNoteDetails, note.id, revision);
   return (
     <DetailDrawer
       density="compact"
@@ -84,11 +90,11 @@ export function NoteInspector({
             <Button
               variant="outline"
               disabled={!details?.cards[0]}
-              onClick={() => {
+              action={(signal) => {
                 const cardId = details?.cards[0]?.id;
                 if (cardId) {
                   setPreviewError(undefined);
-                  void request("previewCard", { cardId, search: previewSearch }).catch(
+                  return request("previewCard", { cardId, search: previewSearch }, signal).catch(
                     (error: Error) => setPreviewError({ id: note.id, message: error.message }),
                   );
                 }
@@ -119,62 +125,70 @@ export function NoteInspector({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      ) : details ? (
-        <>
-          <NoteTags tags={details.tags} />
-          <section className="inspector-cards">
-            <header>
-              <div className="mr-auto flex items-center gap-1.5">
-                <h3>Cards</h3>
-                <Badge variant="outline">{details.cards.length}</Badge>
-              </div>
-              {details.cards.length > 0 && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  data-workspace-command="browser-card-info"
-                  onClick={onInfo}
-                >
-                  <FileChartColumn /> Card info
-                </Button>
-              )}
-              {desktop && details.cards.length > 0 && (
-                <Button size="xs" variant="ghost" onClick={() => onShowCards("nid:" + note.id)}>
-                  Show cards
-                </Button>
-              )}
-            </header>
-            <ul className="linked-cards">
-              {details.cards.map((card) => (
-                <li key={card.id}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto w-full gap-2 py-2 text-left"
-                    type="button"
-                    onClick={() => onShowCards("cid:" + card.id)}
-                  >
-                    <DeckMark name={card.deck} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{card.template}</span>
-                      <small className="flex text-caption text-muted-foreground">
-                        <DeckPath name={card.deck} />
-                      </small>
-                    </span>
-                    <Badge variant="secondary" className="grid-state" data-state={card.state}>
-                      {card.state}
-                    </Badge>
-                    <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
       ) : (
-        <p className="py-3 text-muted-foreground" role="status">
-          Loading note…
-        </p>
+        <Read
+          key={note.id}
+          source={read}
+          fallback={<SkeletonRows aria-label="Loading note" rows={3} />}
+          failure={() => null}
+        >
+          {(details) => (
+            <>
+              <NoteTags tags={details.tags} />
+              <section className="inspector-cards">
+                <header>
+                  <div className="mr-auto flex items-center gap-1.5">
+                    <h3>Cards</h3>
+                    <Badge variant="outline">{details.cards.length}</Badge>
+                  </div>
+                  {details.cards.length > 0 && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      data-workspace-command="browser-card-info"
+                      onClick={onInfo}
+                    >
+                      <FileChartColumn /> Card info
+                    </Button>
+                  )}
+                  {desktop && details.cards.length > 0 && (
+                    <Button size="xs" variant="ghost" onClick={() => onShowCards("nid:" + note.id)}>
+                      Show cards
+                    </Button>
+                  )}
+                </header>
+                <ul className="linked-cards">
+                  {details.cards.map((card) => (
+                    <li key={card.id}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-auto w-full gap-2 py-2 text-left"
+                        type="button"
+                        onClick={() => onShowCards("cid:" + card.id)}
+                      >
+                        <DeckMark name={card.deck} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{card.template}</span>
+                          <small className="flex text-caption text-muted-foreground">
+                            <DeckPath name={card.deck} />
+                          </small>
+                        </span>
+                        <Badge variant="secondary" className="grid-state" data-state={card.state}>
+                          {card.state}
+                        </Badge>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-3.5 text-muted-foreground"
+                        />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
+        </Read>
       )}
     </DetailDrawer>
   );

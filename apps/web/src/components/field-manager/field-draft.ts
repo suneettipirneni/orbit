@@ -9,7 +9,7 @@ export function initialDraft(def: FieldDefinition) {
     selected: 0,
     sort: def.sortIndex,
     next: -1,
-    busy: false,
+
     error: "",
     confirm: undefined as "remove" | "close" | number | undefined,
     renaming: false,
@@ -19,9 +19,7 @@ type State = ReturnType<typeof initialDraft>;
 type Action =
   | {
       type: "patch";
-      patch: Partial<
-        Pick<State, "name" | "selected" | "sort" | "busy" | "error" | "confirm" | "renaming">
-      >;
+      patch: Partial<Pick<State, "name" | "selected" | "sort" | "error" | "confirm" | "renaming">>;
     }
   | { type: "update"; patch: Partial<SchemaField> }
   | { type: "add"; defaults: FieldDefinition["defaults"] }

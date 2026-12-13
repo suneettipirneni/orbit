@@ -151,17 +151,20 @@ try {
     await dialog.waitFor({ state: "hidden" });
 
     await button("Settings").click();
-    const breadcrumb = await page.locator('[data-slot="breadcrumb-page"]').evaluate((item) => {
-      const active = getComputedStyle(item);
-      const list = getComputedStyle(item.closest('[data-slot="breadcrumb-list"]')!);
-      return {
-        size: active.fontSize,
-        line: active.lineHeight,
-        weight: active.fontWeight,
-        listSize: list.fontSize,
-        listLine: list.lineHeight,
-      };
-    });
+    const breadcrumb = await page
+      .locator('[data-slot="breadcrumb-page"]:visible')
+      .filter({ hasText: "Settings" })
+      .evaluate((item) => {
+        const active = getComputedStyle(item);
+        const list = getComputedStyle(item.closest('[data-slot="breadcrumb-list"]')!);
+        return {
+          size: active.fontSize,
+          line: active.lineHeight,
+          weight: active.fontWeight,
+          listSize: list.fontSize,
+          listLine: list.lineHeight,
+        };
+      });
     assert.equal(breadcrumb.listSize, "13px");
     assert.equal(breadcrumb.size, "15px");
     assert.equal(breadcrumb.listLine, "20px");

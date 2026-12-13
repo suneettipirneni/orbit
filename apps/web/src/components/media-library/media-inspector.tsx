@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { useState } from "react";
@@ -30,8 +32,12 @@ export function MediaInspector({
   browse: (query: string) => void;
   replace: () => void;
 }) {
-  const { fields: usage, error } = useBrowserDetails(
-    (name: string) => request("mediaUsage", { profile, name }),
+  const {
+    source,
+    fields: usage,
+    error,
+  } = useBrowserDetails(
+    (name: string, signal: AbortSignal) => request("mediaUsage", { profile, name }, signal),
     file.name,
     revision,
   );
@@ -53,7 +59,7 @@ export function MediaInspector({
       closeIcon={<X />}
       actions={
         <>
-          <Button disabled={busy} onClick={replace}>
+          <Button disabled={busy} action={replace}>
             <Replace />
             Replace file…
           </Button>
@@ -97,40 +103,47 @@ export function MediaInspector({
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        ) : usage ? (
-          <>
-            <p>
-              {usage.notes.length.toLocaleString()} {usage.notes.length === 1 ? "note" : "notes"} ·{" "}
-              {usage.cards.toLocaleString()} {usage.cards === 1 ? "card" : "cards"}
-            </p>
-            {usage.decks.map((deck) => (
-              <div className="media-deck" key={deck.name}>
-                <Layers2 />
-                <span>{deck.name}</span>
-                <small>{deck.cards}</small>
-              </div>
-            ))}
-            {usage.tags.length > 0 && (
-              <section className="session">
-                <h3>Note tags</h3>
-                <div className="media-tags">
-                  {usage.tags.map((tag) => (
-                    <Badge key={tag} variant="secondary">
-                      {tag}
-                    </Badge>
-                  ))}
-                </div>
-              </section>
-            )}
-            {usage.noteTypes.length > 0 && (
-              <section className="session">
-                <h3>Referenced by templates</h3>
-                <p>{usage.noteTypes.join(", ")}</p>
-              </section>
-            )}
-          </>
         ) : (
-          <p role="status">Finding references…</p>
+          <Read
+            key={file.name}
+            source={source}
+            fallback={<SkeletonRows aria-label="Finding references" rows={2} />}
+          >
+            {(usage) => (
+              <>
+                <p>
+                  {usage.notes.length.toLocaleString()}{" "}
+                  {usage.notes.length === 1 ? "note" : "notes"} · {usage.cards.toLocaleString()}{" "}
+                  {usage.cards === 1 ? "card" : "cards"}
+                </p>
+                {usage.decks.map((deck) => (
+                  <div className="media-deck" key={deck.name}>
+                    <Layers2 />
+                    <span>{deck.name}</span>
+                    <small>{deck.cards}</small>
+                  </div>
+                ))}
+                {usage.tags.length > 0 && (
+                  <section className="session">
+                    <h3>Note tags</h3>
+                    <div className="media-tags">
+                      {usage.tags.map((tag) => (
+                        <Badge key={tag} variant="secondary">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {usage.noteTypes.length > 0 && (
+                  <section className="session">
+                    <h3>Referenced by templates</h3>
+                    <p>{usage.noteTypes.join(", ")}</p>
+                  </section>
+                )}
+              </>
+            )}
+          </Read>
         )}
       </section>
     </DetailDrawer>

@@ -1,10 +1,12 @@
 "use client"
 
+import { BooleanAction } from "../value-action"
+import type { ValueAction } from "@orbit/react-hooks"
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox"
 import { cn } from "cn"
 import { CheckIcon, MinusIcon } from "lucide-react"
 
-function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
+function CheckboxControl({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
@@ -21,6 +23,32 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
         {props.indeterminate ? <MinusIcon /> : <CheckIcon />}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
+  )
+}
+
+type ControlProps = Parameters<typeof CheckboxControl>[0]
+type Props =
+  | (ControlProps & { changeAction?: never })
+  | (Omit<ControlProps, "onCheckedChange" | "checked" | "defaultChecked"> & {
+      checked: boolean
+      changeAction: ValueAction<boolean>
+    })
+
+function Checkbox(props: Props) {
+  if (!props.changeAction) return <CheckboxControl {...props} />
+  const { changeAction, checked, ...rest } = props
+  return (
+    <BooleanAction value={checked} action={changeAction}>
+      {(displayed, change, pending) => (
+        <CheckboxControl
+          {...rest}
+          checked={displayed}
+          onCheckedChange={change}
+          aria-busy={pending || rest["aria-busy"]}
+          data-pending={pending || undefined}
+        />
+      )}
+    </BooleanAction>
   )
 }
 

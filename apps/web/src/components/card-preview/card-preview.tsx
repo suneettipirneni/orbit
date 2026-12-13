@@ -1,8 +1,11 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
+
 import { DeckPath } from "../deck-library/deck-path";
 import { withPreviewAutoplay } from "./preview-audio";
 import { Checkbox } from "@orbit/ui/components/ui/checkbox";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
-import { usePreviewPreferences } from "./use-preview-preferences";
+import { usePreviewPreferences, type PreviewPreferences } from "./use-preview-preferences";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { usePreviewShortcuts } from "./use-preview-shortcuts";
@@ -15,20 +18,28 @@ import { Button } from "@orbit/ui/button";
 import { Tags, Volume2 } from "lucide-react";
 import { usePreviewFace } from "./use-preview-face";
 
-export function CardPreview({ cardId, cursor }: { cardId: number; cursor?: PreviewCursor }) {
+export function CardPreview({
+  cardId,
+  cursor,
+  preferences: initial,
+}: {
+  cardId: number;
+  cursor?: PreviewCursor;
+  preferences: PreviewPreferences;
+}) {
   const { state, dispatch, move } = usePreviewNavigation(cardId, cursor);
-  const preferences = usePreviewPreferences();
+  const preferences = usePreviewPreferences(initial);
   const side = preferences.backOnly ? "answer" : state.side;
   const card = useRef<AnkiCardHandle>(null);
   function changeBackOnly(checked: boolean) {
     dispatch({ type: "front" });
-    void preferences.change(checked);
+    preferences.change(checked);
   }
   const toggleBackOnly = () => changeBackOnly(!preferences.backOnly);
-  const { result, error } = usePreviewFace(state.id, side, state.typed);
+  const { result, source, error } = usePreviewFace(state.id, side, state.typed);
   const face = result?.card.face;
   function step(direction: number) {
-    if (!preferences.loaded || state.moving || !face || face.side !== side || error) return;
+    if (state.moving || !face || face.side !== side || error) return;
     if (direction > 0 && side === "question") card.current?.reveal();
     else if (direction < 0 && side === "answer" && !preferences.backOnly)
       dispatch({ type: "front" });
@@ -58,21 +69,23 @@ export function CardPreview({ cardId, cursor }: { cardId: number; cursor?: Previ
             </Alert>
           </div>
         ) : (
-          preferences.loaded &&
-          result && (
-            <AnkiCard
-              key={state.id}
-              ref={card}
-              onToggleBackOnly={toggleBackOnly}
-              onNavigate={step}
-              frameUrl={result.frame}
-              face={withPreviewAutoplay(result.card.face, preferences.backOnly)}
-              title="Card content"
-              onReveal={(answer) => {
-                dispatch({ type: "answer", typed: answer });
-              }}
-            />
-          )
+          <Read key={state.id} source={source} fallback={<CardFaceLoading />}>
+            {(result) => (
+              <AnkiCard
+                key={state.id}
+                onFaceReady={() => window.dispatchEvent(new Event("orbit:content"))}
+                ref={card}
+                onToggleBackOnly={toggleBackOnly}
+                onNavigate={step}
+                frameUrl={result.frame}
+                face={withPreviewAutoplay(result.card.face, preferences.backOnly)}
+                title="Card content"
+                onReveal={(answer) => {
+                  dispatch({ type: "answer", typed: answer });
+                }}
+              />
+            )}
+          </Read>
         )}
       </div>
       {!!result?.card.tags.length && (
@@ -103,7 +116,7 @@ export function CardPreview({ cardId, cursor }: { cardId: number; cursor?: Previ
             aria-keyshortcuts="B"
             title="Back side only (B)"
             checked={preferences.backOnly}
-            disabled={!preferences.loaded || preferences.saving}
+            aria-busy={preferences.pending || undefined}
             onCheckedChange={changeBackOnly}
           />
           <FieldLabel htmlFor="preview-back-only">Back side only</FieldLabel>
@@ -138,5 +151,18 @@ export function CardPreview({ cardId, cursor }: { cardId: number; cursor?: Previ
         </Button>
       </footer>
     </main>
+  );
+}
+
+function CardFaceLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading card"
+      className="flex h-full min-h-32 flex-col items-center justify-center gap-3 px-8"
+    >
+      <Skeleton className="h-5 w-2/3 max-w-96" />
+      <Skeleton className="h-5 w-1/3 max-w-48" />
+    </div>
   );
 }

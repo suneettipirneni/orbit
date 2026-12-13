@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -8,7 +10,8 @@ import { useBrowserDetails } from "./use-note-fields";
 import type { CardBatch } from "./use-card-batch";
 import { DeckDestinationList } from "./deck-destination-list";
 
-const loadDestinations = () => request("moveDestinations", {});
+const loadDestinations = (_: unknown, signal?: AbortSignal) =>
+  request("moveDestinations", {}, signal);
 const moveTrigger = () =>
   document.getElementById("open-card-move") ?? document.getElementById("card-search");
 export function MoveDeckPanel({
@@ -20,7 +23,11 @@ export function MoveDeckPanel({
   batch: CardBatch;
   revision: number;
 }) {
-  const { fields: decks, error } = useBrowserDetails(loadDestinations, undefined, revision);
+  const {
+    source: read,
+    fields: decks,
+    error,
+  } = useBrowserDetails(loadDestinations, undefined, revision);
   const [deckId, select] = useState<number>();
   const deck = decks?.find((d) => d.id === deckId);
   const count = batch.cardIds?.size ?? 0;
@@ -52,8 +59,8 @@ export function MoveDeckPanel({
           </Button>
           <Button
             disabled={!deck || !count || batch.saving || !!error}
-            onClick={() => {
-              if (deck) void batch.move(deck);
+            action={() => {
+              if (deck) return batch.move(deck);
             }}
           >
             {batch.saving ? "Moving…" : "Move " + quantity}
@@ -65,17 +72,21 @@ export function MoveDeckPanel({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      ) : decks ? (
-        <DeckDestinationList
-          decks={decks}
-          selected={deckId}
-          select={select}
-          disabled={batch.saving}
-        />
       ) : (
-        <p className="muted" role="status">
-          Loading decks…
-        </p>
+        <Read
+          source={read}
+          fallback={<SkeletonRows aria-label="Loading decks" rows={5} />}
+          failure={() => null}
+        >
+          {(decks) => (
+            <DeckDestinationList
+              decks={decks}
+              selected={deckId}
+              select={select}
+              disabled={batch.saving}
+            />
+          )}
+        </Read>
       )}
       {batch.error && (
         <Alert variant="destructive">

@@ -1,4 +1,5 @@
-import { useReducer, useRef } from "react";
+import type { RunAction } from "@orbit/react-hooks";
+import { useOptimistic, useReducer } from "react";
 import type { PresetSimulation, SimulationResult } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 interface State {
@@ -9,39 +10,40 @@ interface State {
   forecast?: { input: PresetSimulation; result: SimulationResult };
   estimate?: { input: PresetSimulation; retentionPercent: number };
 }
-export function useSimulation(setBusy: (busy: boolean) => void) {
-  const pending = useRef(false);
-  const [state, patch] = useReducer(
+export function useSimulation(runAction: RunAction) {
+  const [confirmed, patch] = useReducer(
     (state: State, patch: Partial<State>) => ({ ...state, ...patch }),
     { stopping: false },
   );
+  const [state, showJob] = useOptimistic(confirmed, (current: State, job: Partial<State>) => ({
+    ...current,
+    ...job,
+  }));
   async function run(input: Omit<PresetSimulation, "job">, estimating = false) {
-    if (pending.current) return;
-    pending.current = true;
-    const payload = { ...input, job: crypto.randomUUID().replaceAll("-", "") };
-    patch({
-      job: payload.job,
-      estimating,
-      stopping: false,
-      error: undefined,
-      ...(estimating ? { estimate: undefined } : { forecast: undefined }),
-    });
-    setBusy(true);
-    try {
-      if (estimating) {
-        const result = await request("estimatePresetRetention", payload);
-        patch({ estimate: { input: payload, ...result } });
-      } else {
-        const result = await request("simulateDeckPreset", payload);
-        patch({ forecast: { input: payload, result } });
+    return runAction(async (signal) => {
+      const payload = { ...input, job: crypto.randomUUID().replaceAll("-", "") };
+      patch({ error: undefined });
+      showJob({
+        job: payload.job,
+        estimating,
+
+        ...(estimating ? { estimate: undefined } : { forecast: undefined }),
+      });
+
+      try {
+        if (estimating) {
+          const result = await request("estimatePresetRetention", payload, signal);
+          patch({ estimate: { input: payload, ...result } });
+        } else {
+          const result = await request("simulateDeckPreset", payload, signal);
+          patch({ forecast: { input: payload, result } });
+        }
+      } catch (error) {
+        patch({ error: (error as Error).message });
+      } finally {
+        patch({ job: undefined, stopping: false });
       }
-    } catch (error) {
-      patch({ error: (error as Error).message });
-    } finally {
-      pending.current = false;
-      patch({ job: undefined, stopping: false });
-      setBusy(false);
-    }
+    });
   }
   async function stop() {
     if (!state.job) return;

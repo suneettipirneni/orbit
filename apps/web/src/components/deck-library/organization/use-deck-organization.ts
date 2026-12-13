@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useReducer } from "react";
 import { request } from "../../../lib/api";
 
@@ -5,39 +6,47 @@ type Receipt = { message: string; ticket?: string; originalPath?: string; deleti
 interface State {
   editing?: number;
   result?: Receipt;
-  busy: boolean;
   error: string;
 }
-const initial: State = { busy: false, error: "" };
+const initial: State = { error: "" };
 
 export function useDeckOrganization(refresh: () => void, reveal: (path: string) => void) {
+  const { pending: busy, run: execute } = useButtonAction();
   const [state, patch] = useReducer(
     (current: State, update: Partial<State>) => ({ ...current, ...update }),
     initial,
   );
   async function undo() {
-    if (!state.result?.ticket || state.busy) return;
-    patch({ busy: true, error: "" });
-    try {
-      await request(state.result.deletion ? "undoDeleteDeck" : "undoOrganizeDeck", {
-        ticket: state.result.ticket,
-      });
-      if (state.result.originalPath) reveal(state.result.originalPath);
-      patch({
-        result: {
-          message: state.result.deletion
-            ? "Restored " + state.result.originalPath + "."
-            : "Deck change undone.",
-        },
-        busy: false,
-      });
-      refresh();
-    } catch (e) {
-      patch({ busy: false, error: (e as Error).message });
-    }
+    const { result } = state;
+    const ticket = result?.ticket;
+    if (!ticket) return;
+    return execute(async (signal) => {
+      patch({ error: "" });
+      try {
+        await request(
+          result.deletion ? "undoDeleteDeck" : "undoOrganizeDeck",
+          {
+            ticket,
+          },
+          signal,
+        );
+        if (result.originalPath) reveal(result.originalPath);
+        patch({
+          result: {
+            message: result.deletion
+              ? "Restored " + result.originalPath + "."
+              : "Deck change undone.",
+          },
+        });
+        refresh();
+      } catch (e) {
+        patch({ error: (e as Error).message });
+      }
+    });
   }
   return {
     ...state,
+    busy,
     undo,
     open: (id: number) => patch({ editing: id, result: undefined, error: "" }),
     close: () => patch({ editing: undefined }),

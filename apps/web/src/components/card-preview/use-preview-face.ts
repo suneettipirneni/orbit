@@ -1,40 +1,29 @@
-import { useEffect, useState } from "react";
-import type { Commands } from "@orbit/contracts";
+import { useCallback } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
+
 export function usePreviewFace(
   cardId: number,
   side: "question" | "answer",
   typedAnswer: string,
   revision = 0,
 ) {
-  const [result, setResult] = useState<{
-    id: number;
-    frame: string;
-    card: Commands["previewFace"]["output"];
-  }>();
-  const [error, setError] = useState<{ id: number; message: string }>();
-  useEffect(() => {
-    let current = true;
-    void Promise.all([
-      request("templateFrame", {}),
-      request("previewFace", { cardId, side, typedAnswer }),
-    ]).then(
-      ([frame, card]) => {
-        if (current) {
-          setResult({ id: cardId, frame, card });
-          setError(undefined);
-        }
-      },
-      (e: Error) => {
-        if (current) setError({ id: cardId, message: e.message });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [cardId, side, typedAnswer, revision]);
-  return {
-    result: result?.id === cardId ? result : undefined,
-    error: error?.id === cardId ? error.message : undefined,
-  };
+  const load = useCallback(
+    async (id: number, signal: AbortSignal) => {
+      const [frame, card] = await Promise.all([
+        request("templateFrame", {}, signal),
+        request("previewFace", { cardId: id, side, typedAnswer }, signal),
+      ]);
+      return { id, frame, card };
+    },
+    [side, typedAnswer],
+  );
+  // Keep the sandbox alive across a flip. A different card gets its own
+  // boundary so its predecessor cannot reveal answers or replay audio.
+  const {
+    data: result,
+    source,
+    error,
+  } = useAsyncRead(load, cardId, revision, { keepPrevious: "sameKey" });
+  return { result, source, error };
 }

@@ -106,7 +106,7 @@ export function FieldForm(props: FieldFormProps) {
             >
               Cancel
             </Button>
-            <Button disabled={!dirty || s.busy} onClick={() => void save()}>
+            <Button disabled={!dirty || s.busy} action={() => save()}>
               {s.busy ? "Saving…" : "Save"}
             </Button>
           </>

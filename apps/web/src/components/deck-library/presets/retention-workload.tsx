@@ -39,7 +39,7 @@ export function RetentionWorkload({
                 : "Compare retention targets using this preset’s cards and current parameters. Targets are rounded to the nearest percent."}
         </FieldDescription>
       </FieldContent>
-      <Button size="sm" variant="secondary" disabled={disabled || !!state.job} onClick={estimate}>
+      <Button size="sm" variant="secondary" disabled={disabled || !!state.job} action={estimate}>
         Estimate workload
       </Button>
     </Field>

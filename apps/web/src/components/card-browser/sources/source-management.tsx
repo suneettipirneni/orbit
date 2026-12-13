@@ -73,7 +73,7 @@ export function useSourceManagement(decks: DeckRow[], refresh: () => void) {
                   size="xs"
                   variant="outline"
                   disabled={organization.busy}
-                  onClick={() => void organization.undo()}
+                  action={() => organization.undo()}
                 >
                   Undo
                 </Button>

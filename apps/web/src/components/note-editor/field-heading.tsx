@@ -52,7 +52,7 @@ export function FieldHeading({
             title={"Keep " + name + " for next note"}
             pressed={sticky}
             disabled={pinDisabled}
-            onPressedChange={() => void pin()}
+            changeAction={pin}
           >
             <Pin />
           </Toggle>

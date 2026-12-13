@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -14,7 +15,7 @@ interface Props {
 
 export function BackupSettingsControl({ profile, settings, refresh, standalone }: Props) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: runAction } = useButtonAction();
   function close() {
     setOpen(false);
     refresh();
@@ -54,7 +55,7 @@ export function BackupSettingsControl({ profile, settings, refresh, standalone }
           initial={settings}
           profile={profile}
           busy={busy}
-          setBusy={setBusy}
+          runAction={runAction}
           close={close}
         />
       </DialogContent>

@@ -39,11 +39,17 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("exportDeck") { (id: String) async throws -> String in
             try await db.exportDeck(id).absoluteString
         }
-        AsyncFunction("search") { (text: String, scope: String, deck: String?) async throws -> [String] in
-            try await db.search(text, scope: scope, deckID: deck)
+        AsyncFunction("decks") { () async throws -> String in
+            try await json(db.decks())
         }
-        AsyncFunction("page") { (ids: [String]) async throws -> String in
-            try await json(db.page(ids))
+        AsyncFunction("browse") { (text: String, scope: String, deck: String?) async throws -> String in
+            try await json(db.browse(text, scope: scope, deckID: deck))
+        }
+        AsyncFunction("more") { (cursor: String) async throws -> String in
+            try await json(db.more(cursor))
+        }
+        AsyncFunction("endSearch") { (cursor: String) async in
+            await db.endSearch(cursor)
         }
         AsyncFunction("detail") { (id: String) async throws -> String in
             try await json(db.detail(id))

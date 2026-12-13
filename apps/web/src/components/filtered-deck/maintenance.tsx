@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useState } from "react";
 import { FolderOutput, RefreshCw } from "lucide-react";
@@ -12,19 +13,18 @@ export function FilterMaintenance({
   total: number;
   refresh: () => void;
 }) {
-  const [pending, setPending] = useState(false),
-    [error, setError] = useState("");
-  async function run(action: "empty" | "rebuild") {
-    setPending(true);
-    setError("");
-    try {
-      await request("manageFilter", { deckId: id, action });
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setPending(false);
-    }
+  const { pending, run: execute } = useButtonAction();
+  const [error, setError] = useState("");
+  function run(action: "empty" | "rebuild") {
+    return execute(async (signal) => {
+      setError("");
+      try {
+        await request("manageFilter", { deckId: id, action }, signal);
+        await refresh();
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    });
   }
   return (
     <section className="deck-session">
@@ -33,11 +33,11 @@ export function FilterMaintenance({
         Emptying returns cards to their home decks. Rebuilding runs the saved filter again.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={pending} onClick={() => void run("rebuild")}>
+        <Button variant="outline" disabled={pending} action={() => run("rebuild")}>
           <RefreshCw />
           Rebuild deck
         </Button>
-        <Button variant="outline" disabled={!total || pending} onClick={() => void run("empty")}>
+        <Button variant="outline" disabled={!total || pending} action={() => run("empty")}>
           <FolderOutput />
           Empty deck
         </Button>

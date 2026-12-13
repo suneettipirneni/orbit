@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -8,14 +10,13 @@ import { useBrowserDetails } from "../use-note-fields";
 import type { CardBatch } from "../use-card-batch";
 import { ScheduleForm } from "./schedule-form";
 import { useScheduleDraft } from "./use-schedule-draft";
-const load = (ids?: Set<number>) =>
-  ids?.size ? request("scheduleScope", { cardIds: [...ids] }) : Promise.resolve(undefined);
+const load = (ids?: Set<number>, signal?: AbortSignal) =>
+  ids?.size ? request("scheduleScope", { cardIds: [...ids] }, signal) : Promise.resolve(undefined);
 const trigger = () =>
   document.getElementById("batch-more-actions") ?? document.getElementById("card-search");
 type Props = { batch: CardBatch; wide: boolean; revision: number };
 export function SchedulePanel({ batch, wide, revision }: Props) {
-  const { fields: scope, error: scopeError } = useBrowserDetails(load, batch.cardIds, revision);
-  const error = batch.cardError || scopeError;
+  const { source } = useBrowserDetails(load, batch.cardIds, revision);
   function close() {
     if (!batch.saving) {
       batch.dispatch({ type: "close" });
@@ -40,13 +41,31 @@ export function SchedulePanel({ batch, wide, revision }: Props) {
       Cancel
     </Button>
   );
-  if (!scope)
-    return (
-      <DetailDrawer {...common} actions={cancel}>
-        <p role={error ? "alert" : "status"}>{error || "Loading schedules…"}</p>
-      </DetailDrawer>
-    );
-  return <LoadedPanel common={common} scope={scope} batch={batch} cancel={cancel} />;
+  const failure = (error: string) => (
+    <DetailDrawer {...common} actions={cancel}>
+      <p role="alert">{error}</p>
+    </DetailDrawer>
+  );
+  if (batch.cardError) return failure(batch.cardError);
+  return (
+    <Read
+      source={source}
+      fallback={
+        <DetailDrawer {...common} actions={cancel}>
+          <SkeletonRows aria-label="Loading schedules" rows={3} />
+        </DetailDrawer>
+      }
+      failure={failure}
+    >
+      {(scope) =>
+        scope ? (
+          <LoadedPanel common={common} scope={scope} batch={batch} cancel={cancel} />
+        ) : (
+          failure("No cards selected.")
+        )
+      }
+    </Read>
+  );
 }
 function LoadedPanel({
   common,

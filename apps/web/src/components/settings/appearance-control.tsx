@@ -6,21 +6,17 @@ import { SettingsRow } from "./settings-row";
 
 export function AppearanceControl() {
   const [mode, setMode] = useState<Appearance>();
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     void readAppearance().then(setMode, () => setError("Could not read appearance."));
   }, []);
-  async function change(next: Appearance) {
-    if (saving || mode === next) return;
-    setSaving(true);
+  async function change(next: Appearance, signal: AbortSignal) {
     setError("");
     try {
-      setMode(await saveAppearance(next));
+      const saved = await saveAppearance(next);
+      if (!signal.aborted) setMode(saved);
     } catch {
-      setError("Could not save appearance. Try again.");
-    } finally {
-      setSaving(false);
+      if (!signal.aborted) setError("Could not save appearance. Try again.");
     }
   }
   return (
@@ -70,7 +66,7 @@ export function AppearanceControl() {
               value: "system",
             },
           ]}
-          onChange={change}
+          changeAction={change}
         />
       )}
     </SettingsRow>

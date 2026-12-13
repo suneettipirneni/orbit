@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
@@ -19,7 +21,7 @@ function DraftFace({
   change: (side: LayoutPreview["side"], typed?: string) => void;
 }) {
   const card = useRef<AnkiCardHandle>(null);
-  const { face, error } = useTemplatePreview(input);
+  const { face, source } = useTemplatePreview(input);
   return (
     <>
       <ViewSwitch
@@ -42,23 +44,25 @@ function DraftFace({
         }}
       />
       <div className="draft-face">
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : face ? (
-          <AnkiCard
-            ref={card}
-            frameUrl={frame}
-            face={face}
-            title="Draft card content"
-            onReveal={(typed) => change("answer", typed)}
-          />
-        ) : (
-          <p role="status" className="px-2.5 py-2 text-control text-muted-foreground">
-            Rendering card…
-          </p>
-        )}
+        <Read
+          source={source}
+          fallback={<Skeleton role="status" aria-label="Rendering card" className="h-32 w-full" />}
+          failure={(error) => (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        >
+          {(face) => (
+            <AnkiCard
+              ref={card}
+              frameUrl={frame}
+              face={face}
+              title="Draft card content"
+              onReveal={(typed) => change("answer", typed)}
+            />
+          )}
+        </Read>
       </div>
     </>
   );
@@ -73,7 +77,7 @@ export function DraftPreview({
   values: string[];
   tags: string;
 }) {
-  const { fields: source, error } = useBrowserDetails(loadLayout, note.modelId, note.templates);
+  const { source: read, error } = useBrowserDetails(loadLayout, note.modelId, note.templates);
   const [s, patch] = useReducer(
     (
       previous: { index: number; side: LayoutPreview["side"]; typed: string },
@@ -94,49 +98,54 @@ export function DraftPreview({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      ) : source ? (
-        <>
-          {source.layout.templates.length === 1 ? (
-            <p
-              className="draft-template-caption truncate text-caption text-muted-foreground"
-              title={source.layout.templates[0].name}
-            >
-              {source.layout.templates[0].name}
-            </p>
-          ) : (
-            <Field orientation="horizontal" className="draft-template">
-              <FieldLabel htmlFor="draft-template">Template</FieldLabel>
-              <SelectField
-                id="draft-template"
-                aria-label="Preview template"
-                value={s.index}
-                onValueChange={(selectionValue) =>
-                  patch({ index: Number(selectionValue), side: "question", typed: "" })
-                }
-                items={source.layout.templates.map((t, i) => ({ label: t.name, value: i }))}
-              />
-            </Field>
-          )}
-          <DraftFace
-            frame={source.frame}
-            input={{
-              modelId: note.modelId,
-              revision: source.layout.revision,
-              css: source.layout.css,
-              templates: source.layout.templates,
-              index: s.index,
-              ordinal: note.cloze ? (note.ordinal ?? 0) : s.index,
-              side: s.side,
-              noteId: note.id,
-              values,
-              tags,
-              typedAnswer: s.typed,
-            }}
-            change={(side, typed = "") => patch({ side, typed })}
-          />
-        </>
       ) : (
-        <p role="status">Loading preview…</p>
+        <Read
+          source={read}
+          fallback={<Skeleton role="status" aria-label="Loading preview" className="h-32 w-full" />}
+        >
+          {(source) => (
+            <>
+              {source.layout.templates.length === 1 ? (
+                <p
+                  className="draft-template-caption truncate text-caption text-muted-foreground"
+                  title={source.layout.templates[0].name}
+                >
+                  {source.layout.templates[0].name}
+                </p>
+              ) : (
+                <Field orientation="horizontal" className="draft-template">
+                  <FieldLabel htmlFor="draft-template">Template</FieldLabel>
+                  <SelectField
+                    id="draft-template"
+                    aria-label="Preview template"
+                    value={s.index}
+                    onValueChange={(selectionValue) =>
+                      patch({ index: Number(selectionValue), side: "question", typed: "" })
+                    }
+                    items={source.layout.templates.map((t, i) => ({ label: t.name, value: i }))}
+                  />
+                </Field>
+              )}
+              <DraftFace
+                frame={source.frame}
+                input={{
+                  modelId: note.modelId,
+                  revision: source.layout.revision,
+                  css: source.layout.css,
+                  templates: source.layout.templates,
+                  index: s.index,
+                  ordinal: note.cloze ? (note.ordinal ?? 0) : s.index,
+                  side: s.side,
+                  noteId: note.id,
+                  values,
+                  tags,
+                  typedAnswer: s.typed,
+                }}
+                change={(side, typed = "") => patch({ side, typed })}
+              />
+            </>
+          )}
+        </Read>
       )}
     </aside>
   );

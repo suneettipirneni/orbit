@@ -1,29 +1,45 @@
-import { useState } from "react";
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { readResult, type ReadResult } from "@orbit/react-hooks";
+import { Read } from "../../lib/async-content";
+import { useOptimistic, useState } from "react";
 import type { Commands } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 
 export function ServerStatus({ disabled }: { disabled: boolean }) {
-  const [state, setState] = useState<{
-    pending?: boolean;
-    result?: Commands["checkSyncStatus"]["output"];
-    error?: string;
-  }>({});
-  async function check() {
-    setState({ pending: true });
-    try {
-      setState({ result: await request("checkSyncStatus", {}) });
-    } catch (error) {
-      setState({ error: (error as Error).message });
-    }
+  const [last, setLast] = useState<Promise<ReadResult<Commands["checkSyncStatus"]["output"]>>>();
+  const [source, show] = useOptimistic(last);
+  async function check(signal: AbortSignal) {
+    const response = readResult(request("checkSyncStatus", {}, signal));
+    show(response);
+    await response;
+    if (!signal.aborted) setLast(response);
+  }
+  function display(result: Commands["checkSyncStatus"]["output"]) {
+    return (
+      <>
+        {result.status}
+        <small>{new Date(result.checked).toLocaleTimeString()}</small>
+      </>
+    );
   }
   return (
     <div className="server-status">
-      <span role={state.error ? "alert" : "status"}>
-        {state.error || (state.pending ? "Checking…" : state.result?.status || "Server status")}
-        {state.result && <small>{new Date(state.result.checked).toLocaleTimeString()}</small>}
+      <span role="status">
+        {source ? (
+          <Read
+            source={source}
+            fallback={
+              <Skeleton role="status" aria-label="Checking server status" className="h-3 w-24" />
+            }
+          >
+            {display}
+          </Read>
+        ) : (
+          "Server status"
+        )}
       </span>
-      <Button variant="outline" disabled={disabled || state.pending} onClick={check}>
+      <Button variant="outline" disabled={disabled} action={check}>
         Check status
       </Button>
     </div>

@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -25,11 +27,11 @@ export function DeleteNotesPanel({
   wide: boolean;
   revision: number;
 }) {
-  const { fields: preview, error } = useBrowserDetails(
-    mode === "cards" ? previewCards : previewNotes,
-    batch.ids,
-    revision,
-  );
+  const {
+    source: read,
+    fields: preview,
+    error,
+  } = useBrowserDetails(mode === "cards" ? previewCards : previewNotes, batch.ids, revision);
   function close() {
     if (batch.saving) return;
     batch.dispatch({ type: "close" });
@@ -53,7 +55,7 @@ export function DeleteNotesPanel({
           </Button>
           <Button
             disabled={!preview || batch.saving}
-            onClick={() => preview && void batch.deleteNotes(preview)}
+            action={() => preview && batch.deleteNotes(preview)}
           >
             {batch.saving
               ? "Deleting…"
@@ -64,44 +66,44 @@ export function DeleteNotesPanel({
         </>
       }
     >
-      {preview ? (
-        <>
-          <div className="delete-scope">
-            <p>
-              Deleting {count(preview.notes, "note")} will remove {count(preview.cards, "card")}{" "}
-              from your collection.
-            </p>
-            {preview.siblings > 0 && (
-              <p className="mt-1 text-muted-foreground">
-                Includes {count(preview.siblings, "sibling card")} outside your selection.
+      <Read
+        source={read}
+        fallback={<SkeletonRows aria-label="Checking selected notes" rows={2} />}
+        failure={() => null}
+      >
+        {(preview) => (
+          <>
+            <div className="delete-scope">
+              <p>
+                Deleting {count(preview.notes, "note")} will remove {count(preview.cards, "card")}{" "}
+                from your collection.
+              </p>
+              {preview.siblings > 0 && (
+                <p className="mt-1 text-muted-foreground">
+                  Includes {count(preview.siblings, "sibling card")} outside your selection.
+                </p>
+              )}
+            </div>
+            <h3>Notes to delete</h3>
+            <ul className="delete-note-list">
+              {preview.sample.map((note) => (
+                <li key={note.id}>
+                  <div>
+                    <strong dir="auto">{note.title}</strong>
+                    <small>{note.type}</small>
+                  </div>
+                  <small>{count(note.cards, "card")}</small>
+                </li>
+              ))}
+            </ul>
+            {preview.notes > preview.sample.length && (
+              <p className="mt-2 text-muted-foreground">
+                Showing {preview.sample.length} of {count(preview.notes, "note")}.
               </p>
             )}
-          </div>
-          <h3>Notes to delete</h3>
-          <ul className="delete-note-list">
-            {preview.sample.map((note) => (
-              <li key={note.id}>
-                <div>
-                  <strong dir="auto">{note.title}</strong>
-                  <small>{note.type}</small>
-                </div>
-                <small>{count(note.cards, "card")}</small>
-              </li>
-            ))}
-          </ul>
-          {preview.notes > preview.sample.length && (
-            <p className="mt-2 text-muted-foreground">
-              Showing {preview.sample.length} of {count(preview.notes, "note")}.
-            </p>
-          )}
-        </>
-      ) : (
-        !error && (
-          <p role="status" className="py-3">
-            Checking selected notes…
-          </p>
-        )
-      )}
+          </>
+        )}
+      </Read>
       {(error || batch.error) && (
         <Alert variant="destructive">
           <AlertDescription>{error || batch.error}</AlertDescription>

@@ -1,3 +1,4 @@
+import { type RunAction } from "@orbit/react-hooks";
 import { useReducer } from "react";
 import { validTagCatalogAction, type Commands, type TagCatalogAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -36,13 +37,13 @@ function receiptMessage(action: TagCatalogAction, count: number) {
 export function TagCatalogForm({
   initial,
   busy,
-  setBusy,
+  runAction,
   refresh,
   initialName,
 }: {
   initial: Catalog;
   busy: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   refresh: () => void;
   initialName?: string;
 }) {
@@ -55,30 +56,37 @@ export function TagCatalogForm({
     status: "",
   });
   async function apply(action: TagCatalogAction | "undo") {
-    if (busy) return false;
-    setBusy(true);
-    patch({ error: "" });
-    try {
-      if (action === "undo") {
-        if (!s.undoTicket) return false;
-        await request("undoTags", { ticket: s.undoTicket });
-        patch({ status: "Tag change undone.", undoTicket: undefined });
-      } else {
-        const receipt = await request("changeTagCatalog", { ticket: s.catalog.ticket, action });
-        patch({ status: receiptMessage(action, receipt.changed), undoTicket: receipt.undoTicket });
-      }
-      refresh();
-      const catalog = await request("tagCatalog", {});
-      const preferred = action !== "undo" && action.kind === "rename" ? action.newName : s.name;
-      const name = preferred && catalog.names.includes(preferred) ? preferred : null;
-      patch({ catalog, name, newName: name ?? "", removing: false });
-      return true;
-    } catch (error) {
-      patch({ error: (error as Error).message });
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    return (
+      (await runAction(async (signal) => {
+        patch({ error: "" });
+        try {
+          if (action === "undo") {
+            if (!s.undoTicket) return false;
+            await request("undoTags", { ticket: s.undoTicket }, signal);
+            patch({ status: "Tag change undone.", undoTicket: undefined });
+          } else {
+            const receipt = await request(
+              "changeTagCatalog",
+              { ticket: s.catalog.ticket, action },
+              signal,
+            );
+            patch({
+              status: receiptMessage(action, receipt.changed),
+              undoTicket: receipt.undoTicket,
+            });
+          }
+          refresh();
+          const catalog = await request("tagCatalog", {}, signal);
+          const preferred = action !== "undo" && action.kind === "rename" ? action.newName : s.name;
+          const name = preferred && catalog.names.includes(preferred) ? preferred : null;
+          patch({ catalog, name, newName: name ?? "", removing: false });
+          return true;
+        } catch (error) {
+          patch({ error: (error as Error).message });
+          return false;
+        }
+      })) ?? false
+    );
   }
   const rename: TagCatalogAction = { kind: "rename", name: s.name ?? "", newName: s.newName };
   return (
@@ -94,7 +102,7 @@ export function TagCatalogForm({
             {s.status}
           </span>
           {s.undoTicket && (
-            <Button size="xs" variant="outline" disabled={busy} onClick={() => void apply("undo")}>
+            <Button size="xs" variant="outline" disabled={busy} action={() => apply("undo")}>
               Undo
             </Button>
           )}
@@ -145,7 +153,7 @@ export function TagCatalogForm({
               <Button
                 variant="destructive"
                 disabled={busy}
-                onClick={() => void apply({ kind: "remove", name: s.name! })}
+                action={() => apply({ kind: "remove", name: s.name! })}
               >
                 Remove tag
               </Button>
@@ -156,7 +164,7 @@ export function TagCatalogForm({
                 className="mr-auto"
                 variant="ghost"
                 disabled={busy || !s.catalog.names.length}
-                onClick={() => void apply({ kind: "clear" })}
+                action={() => apply({ kind: "clear" })}
               >
                 Clear unused tags
               </Button>
@@ -171,7 +179,7 @@ export function TagCatalogForm({
                   </Button>
                   <Button
                     disabled={busy || s.name === s.newName || !validTagCatalogAction(rename)}
-                    onClick={() => void apply(rename)}
+                    action={() => apply(rename)}
                   >
                     Rename
                   </Button>

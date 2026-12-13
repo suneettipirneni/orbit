@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
+import { useMemo, useState } from "react";
 
 interface LocalCloze {
   suggest(id: string, text: string): Promise<{ answer: string } | { error: string }>;
@@ -10,32 +11,26 @@ declare global {
   }
 }
 
-export function useClozeSuggestion(text: string) {
-  const [result, setResult] = useState<{ answer: string } | { error: string }>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const model = window.orbitCloze;
-    if (!model) return;
+async function suggest({ text }: { text: string }, signal: AbortSignal) {
+  const model = window.orbitCloze;
+  if (model) {
     const id = crypto.randomUUID();
-    let current = true;
-    model.suggest(id, text).then(
-      (reply) => {
-        if (current) setResult(reply);
-      },
+    signal.addEventListener(
+      "abort",
       () => {
-        if (current) setResult({ error: "The local model could not be reached." });
+        void model.cancel(id).catch(() => {});
       },
+      { once: true },
     );
-    return () => {
-      current = false;
-      void model.cancel(id).catch(() => {});
-    };
-  }, [text, attempt]);
-  return {
-    result,
-    retry() {
-      setResult(undefined);
-      setAttempt(attempt + 1);
-    },
-  };
+    try {
+      return await model.suggest(id, text);
+    } catch {}
+  }
+  return { error: "The local model could not be reached." };
+}
+export function useClozeSuggestion(text: string) {
+  const [attempt, retry] = useState(0);
+  const key = useMemo(() => ({ text, attempt }), [text, attempt]);
+  const { source, data } = useAsyncRead(suggest, key);
+  return { source, result: data, retry: () => retry((v) => v + 1) };
 }

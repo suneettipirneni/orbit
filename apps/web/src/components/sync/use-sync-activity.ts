@@ -1,28 +1,16 @@
 import { useEffect, useState } from "react";
-import type { SyncActivity } from "@orbit/contracts";
+import { useAsyncRead } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 
+function activity(_: null, signal: AbortSignal) {
+  return request("syncActivity", {}, signal);
+}
 export function useSyncActivity() {
-  const [state, setState] = useState<{ data?: SyncActivity; error?: string }>({});
+  const [revision, refresh] = useState(0);
   useEffect(() => {
-    let sequence = 0;
-    function read() {
-      const current = ++sequence;
-      request("syncActivity", {}).then(
-        (data) => {
-          if (current === sequence) setState({ data });
-        },
-        (error: Error) => {
-          if (current === sequence) setState({ error: error.message });
-        },
-      );
-    }
+    const read = () => refresh((v) => v + 1);
     window.addEventListener("orbit:syncActivity", read);
-    read();
-    return () => {
-      sequence++;
-      window.removeEventListener("orbit:syncActivity", read);
-    };
+    return () => window.removeEventListener("orbit:syncActivity", read);
   }, []);
-  return state;
+  return useAsyncRead(activity, null, revision);
 }

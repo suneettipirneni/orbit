@@ -3,7 +3,7 @@ import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { entryKey, type CatalogEntry } from "./catalog-entry";
 import type { SortOrder } from "./library-toolbar";
-const load = () => request("typeCatalog", {});
+const load = (_: unknown, signal?: AbortSignal) => request("typeCatalog", {}, signal);
 export interface TypeChange {
   message: string;
   ticket?: string;
@@ -21,7 +21,7 @@ interface State {
   change?: TypeChange;
 }
 export function useTypeLibrary(profile: string, revision: number, setOpen: (b: boolean) => void) {
-  const { fields: types, error } = useBrowserDetails(load, profile, revision);
+  const { source, fields: types, error } = useBrowserDetails(load, profile, revision);
   const [s, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
     { templates: false, list: true, order: "name", query: "", index: 0 },
@@ -52,5 +52,5 @@ export function useTypeLibrary(profile: string, revision: number, setOpen: (b: b
     patch({ selected: entryKey(e), index: Math.max(0, e.index) });
     setOpen(true);
   }
-  return { types, error, s, patch, current, idx, select, visible };
+  return { source, types, error, s, patch, current, idx, select, visible };
 }

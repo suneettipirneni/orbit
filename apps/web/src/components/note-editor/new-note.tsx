@@ -82,8 +82,8 @@ export function NewNote({
     baseline,
     toggle: (checked) => dispatch({ kind: "toggle", checked }),
     continued: (draft) => dispatch({ kind: "next", draft }),
-    async pin(name, pinned) {
-      await request("setFieldPin", { modelId: model.id, name, pinned });
+    async pin(name, pinned, signal) {
+      await request("setFieldPin", { modelId: model.id, name, pinned }, signal);
       dispatch({ kind: "pin", modelId: model.id, name, pinned });
     },
   };

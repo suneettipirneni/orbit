@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import type { PreviewSearch } from "@orbit/contracts";
 import { WorkspacePath } from "../workspace/workspace-path";
@@ -8,8 +10,8 @@ import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { CardInfoDetails } from "./card-info-details";
 
-const load = (id: number | undefined) =>
-  id ? request("cardInfo", { cardId: id }) : Promise.resolve(undefined);
+const load = (id: number | undefined, signal?: AbortSignal) =>
+  id ? request("cardInfo", { cardId: id }, signal) : Promise.resolve(undefined);
 interface Props {
   previewSearch: PreviewSearch;
   cardId?: number;
@@ -38,11 +40,11 @@ export function CardInformation({
   onStep,
   onEdit,
 }: Props) {
-  const { fields: card, error: loadError } = useBrowserDetails(load, cardId, revision);
+  const { source, fields: card, error: loadError } = useBrowserDetails(load, cardId, revision);
   const [previewError, setPreviewError] = useState<{ id: number; message: string }>();
-  function preview() {
+  function preview(signal: AbortSignal) {
     if (cardId)
-      void request("previewCard", { cardId, search: previewSearch }).catch((e: Error) =>
+      return request("previewCard", { cardId, search: previewSearch }, signal).catch((e: Error) =>
         setPreviewError({ id: cardId, message: e.message }),
       );
   }
@@ -75,7 +77,7 @@ export function CardInformation({
             <ChevronRight />
           </Button>
           {desktop && (
-            <Button variant="secondary" disabled={!card} onClick={preview}>
+            <Button variant="secondary" disabled={!card} action={preview}>
               <AppWindow />
               Preview
             </Button>
@@ -91,16 +93,21 @@ export function CardInformation({
           <AlertDescription>{error || loadError || previewError?.message}</AlertDescription>
         </Alert>
       )}
-      {card ? (
-        <CardInfoDetails key={card.id} card={card} asOf={revision} />
-      ) : (
-        !error &&
-        !loadError && (
+      {!error &&
+        (total === 0 ? (
           <p className="empty" role="status">
-            {total === 0 ? emptyMessage : "Loading card…"}
+            {emptyMessage}
           </p>
-        )
-      )}
+        ) : (
+          <Read
+            key={cardId}
+            source={source}
+            fallback={<SkeletonRows aria-label="Loading card" rows={3} />}
+            failure={() => null}
+          >
+            {(card) => card && <CardInfoDetails key={card.id} card={card} asOf={revision} />}
+          </Read>
+        ))}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import {
   Dialog,
   DialogTitle,
@@ -22,7 +23,7 @@ export function NewDeck({
   created: (id: number) => void;
 }) {
   const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
+  const { pending, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   return (
     <Dialog
@@ -35,18 +36,18 @@ export function NewDeck({
       <DialogContent aria-labelledby="deck-title">
         <form
           className="grid gap-4"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (pending) return;
-            setPending(true);
-            try {
-              const deck = await request("createDeck", { name });
-              created(deck.id);
-            } catch (reason) {
-              setError(String(reason instanceof Error ? reason.message : reason));
-              setPending(false);
-            }
+
+            return execute(async (signal) => {
+              try {
+                const deck = await request("createDeck", { name }, signal);
+                created(deck.id);
+              } catch (reason) {
+                setError(String(reason instanceof Error ? reason.message : reason));
+              }
+            });
           }}
         >
           <DialogHeader>

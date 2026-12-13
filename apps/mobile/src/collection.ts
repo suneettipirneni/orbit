@@ -1,6 +1,6 @@
 import { requireNativeModule } from "expo";
 import { Alert, AppState } from "react-native";
-import { useCallback, useRef, useState } from "react";
+import { use, useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 export interface Deck {
@@ -55,8 +55,10 @@ export const db = requireNativeModule<{
   saveNote(draft: string): Promise<void>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
-  search(text: string, scope: string, deck: string | null): Promise<string[]>;
-  page(ids: string[]): Promise<string>;
+  decks(): Promise<string>;
+  browse(text: string, scope: string, deck: string | null): Promise<string>;
+  more(cursor: string): Promise<string>;
+  endSearch(cursor: string): Promise<void>;
   detail(id: string): Promise<string>;
   next(deck: string): Promise<string>;
   grade(token: string, grade: Grade): Promise<void>;
@@ -86,18 +88,51 @@ export function report(error: unknown) {
   Alert.alert("Couldn’t finish", message(error));
 }
 
-export async function library(): Promise<Library> {
-  return JSON.parse(await db.library());
+// These are display snapshots only. Every focus still reads from the actor.
+let latestLibrary: Library | undefined;
+let latestDecks: Deck[] | undefined;
+async function readLibrary(): Promise<Library> {
+  const result: Library = JSON.parse(await db.library());
+  latestLibrary = result;
+  latestDecks = result.decks;
+  return result;
+}
+
+// Begin opening the local collection while Expo constructs its navigation stacks.
+const opened = readLibrary().then(() => "", message);
+let firstFocus = true;
+async function library() {
+  if (firstFocus) {
+    firstFocus = false;
+    if (latestLibrary) return latestLibrary;
+  }
+  return readLibrary();
+}
+
+export async function deckTree(): Promise<Deck[]> {
+  const result: Deck[] = JSON.parse(await db.decks());
+  latestDecks = result;
+  return result;
 }
 
 export function useLibrary() {
-  const [data, set] = useState<Library>();
-  const [error, fail] = useState("");
+  const error = use(opened);
+  return useFocusedData(library, latestLibrary, error);
+}
+
+export function useDeckTree() {
+  const error = use(opened);
+  return useFocusedData(deckTree, latestDecks, error);
+}
+
+function useFocusedData<T>(load: () => Promise<T>, snapshot: T | undefined, initialError: string) {
+  const [data, set] = useState<T | undefined>(snapshot);
+  const [error, fail] = useState(snapshot ? "" : initialError);
   const request = useRef(0);
   const refresh = useCallback(async () => {
     const id = ++request.current;
     try {
-      const result = await library();
+      const result = await load();
       if (request.current === id) {
         set(result);
         fail("");
@@ -105,7 +140,7 @@ export function useLibrary() {
     } catch (e) {
       if (request.current === id) fail(message(e));
     }
-  }, []);
+  }, [load]);
   useFocusEffect(
     useCallback(() => {
       void refresh();
@@ -121,4 +156,29 @@ export function useLibrary() {
     }, [refresh]),
   );
   return { data, error, refresh };
+}
+
+// Start scheduling only on explicit study intent. A presentation belongs to one
+// navigation, so a retry or another visit can never reuse its rating token.
+let sequence = 0;
+let opening: { id: string; deck: string; turn: Promise<Turn | null> } | undefined;
+
+export async function nextTurn(deck: string): Promise<Turn | null> {
+  return JSON.parse(await db.next(deck));
+}
+
+export function beginStudy(deck: string) {
+  if (opening?.deck === deck) return;
+  const id = String(++sequence);
+  const turn = nextTurn(deck);
+  void turn.catch(() => {}); // Reported by the review screen.
+  opening = { id, deck, turn };
+  return id;
+}
+
+export function firstTurn(deck: string, id?: string) {
+  if (!opening || opening.id !== id || opening.deck !== deck) return nextTurn(deck);
+  const { turn } = opening;
+  opening = undefined;
+  return turn;
 }

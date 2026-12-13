@@ -40,6 +40,12 @@ struct NoteDraft: Codable, Sendable {
     var tags = ""
 }
 
+struct CardPage: Encodable, Sendable {
+    let rows: [CardRow]
+    let total: Int
+    let cursor: String?
+}
+
 struct CardRow: Identifiable, Encodable, Sendable {
     let id, deck, title: String
     let marked: Bool

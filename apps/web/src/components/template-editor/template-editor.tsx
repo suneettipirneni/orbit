@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
+import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useRef } from "react";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
@@ -25,7 +28,16 @@ export function TemplateEditor({
   saved: (templates: NoteTemplate[]) => void;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const { fields, error } = useBrowserDetails(loadLayout, note.modelId, 0);
+  const { source, fields } = useBrowserDetails(loadLayout, note.modelId, 0);
+  const frame = (message: ReactNode) => (
+    <div className="p-4">
+      <ScreenTitle as="h2" id="layout-title">
+        Card template editor
+      </ScreenTitle>
+      {message}
+      <Button onClick={close}>Close</Button>
+    </div>
+  );
   return (
     <Dialog
       open
@@ -46,31 +58,29 @@ export function TemplateEditor({
         aria-labelledby="layout-title"
         onKeyDown={(e) => e.stopPropagation()}
       >
-        {fields ? (
-          <LayoutForm
-            {...fields}
-            note={note}
-            values={values}
-            tags={tags}
-            start={start}
-            close={close}
-            saved={saved}
-          />
-        ) : (
-          <div className="p-4">
-            <ScreenTitle as="h2" id="layout-title">
-              Card template editor
-            </ScreenTitle>
-            {error ? (
+        <Read
+          source={source}
+          fallback={frame(<SkeletonRows aria-label="Loading templates" rows={3} />)}
+          failure={(error) =>
+            frame(
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : (
-              <p role="status">Loading templates…</p>
-            )}
-            <Button onClick={close}>Close</Button>
-          </div>
-        )}
+              </Alert>,
+            )
+          }
+        >
+          {(fields) => (
+            <LayoutForm
+              {...fields}
+              note={note}
+              values={values}
+              tags={tags}
+              start={start}
+              close={close}
+              saved={saved}
+            />
+          )}
+        </Read>{" "}
       </DialogContent>
     </Dialog>
   );

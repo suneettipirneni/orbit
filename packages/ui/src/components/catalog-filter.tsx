@@ -1,3 +1,4 @@
+import { useValueAction, type ChangeProps } from "@orbit/react-hooks";
 import { SelectField } from "./select-field";
 import { ViewSwitch } from "./view-switch";
 
@@ -12,19 +13,21 @@ export function CatalogFilter<T extends string>({
   value,
   options,
   onChange,
+  changeAction,
 }: {
   label: string;
   value: T;
   options: readonly CatalogFilterOption<T>[];
-  onChange: (value: T) => void;
-}) {
+} & ChangeProps<T>) {
+  const { displayed, change, pending } = useValueAction(value, changeAction);
+  const choose = onChange ?? change;
   return (
     <>
       <ViewSwitch
         label={label}
         className="max-w-full flex-wrap @max-[400px]:hidden"
-        value={value}
-        onChange={onChange}
+        value={displayed}
+        onChange={choose}
         options={options.map((option) => ({
           value: option.value,
           name:
@@ -45,11 +48,12 @@ export function CatalogFilter<T extends string>({
       />
       <SelectField
         className="hidden @max-[400px]:inline-flex"
+        aria-busy={pending || undefined}
         aria-label={label}
-        value={value}
+        value={displayed}
         onValueChange={(next) => {
           const option = options.find((item) => item.value === next);
-          if (option) onChange(option.value);
+          if (option) choose(option.value);
         }}
         items={options.map((option) => ({
           value: option.value,

@@ -31,8 +31,10 @@ export async function verifyBatch(page: Page, engine: { call: Call }, directory:
   await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Card browser", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Search cards" });
-  await search.fill("tag:batch-audit");
-  await search.press("Enter");
+  await search.click();
+  await page.keyboard.type("tag:batch-audit", { delay: 100 });
+  assert.equal(await search.inputValue(), "tag:batch-audit");
+  await page.keyboard.press("Enter");
   await page.getByText("52 matching cards").waitFor();
   await verifyAllMatches(page, engine, directory);
   await verifySavedSearches(page, directory);

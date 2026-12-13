@@ -1,33 +1,21 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useLatestAction } from "@orbit/react-hooks";
+import { useState } from "react";
 import { request } from "../../lib/api";
 import type { DistributionSelection } from "./distribution-selection";
 
 export function useDistributionDrilldown(scope: string, browse: (query: string) => void) {
-  const [pending, setPending] = useState<Exclude<DistributionSelection, string>>();
   const [error, setError] = useState("");
-  const navigate = useEffectEvent(browse);
-  useEffect(() => {
-    if (!pending) return;
-    let current = true;
-    request("distributionCardSearch", { search: scope, ...pending }).then(
-      (query) => {
-        if (current) navigate(query);
-      },
-      (reason: Error) => {
-        if (current) {
-          setError(reason.message);
-          setPending(undefined);
-        }
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [pending, scope]);
-  function open(selection: DistributionSelection) {
+  const { change, pending } = useLatestAction<DistributionSelection>(async (selection, signal) => {
     setError("");
-    if (typeof selection === "string") browse((scope ? "(" + scope + ") " : "") + selection);
-    else setPending(selection);
-  }
-  return { open, error, pending: !!pending };
+    try {
+      const query =
+        typeof selection === "string"
+          ? (scope ? "(" + scope + ") " : "") + selection
+          : await request("distributionCardSearch", { search: scope, ...selection }, signal);
+      if (!signal.aborted) browse(query);
+    } catch (reason) {
+      if (!signal.aborted) setError((reason as Error).message);
+    }
+  });
+  return { error, pending, open: change };
 }

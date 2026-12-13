@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
 import type { Commands } from "@orbit/contracts";
 import {
   Combobox,
@@ -15,7 +17,8 @@ const labels = { deck: "deck", tag: "tag", note: "note type", card: "card type" 
   FilterField,
   string
 >;
-const loadNames = (field: FilterField) => request("browserFilterValues", { field });
+const loadNames = (field: FilterField, signal?: AbortSignal) =>
+  request("browserFilterValues", { field }, signal);
 
 export function CollectionFilterValue({
   field,
@@ -28,15 +31,20 @@ export function CollectionFilterValue({
   value: string;
   change: (value: string) => void;
 }) {
-  const { fields: names, error } = useBrowserDetails(loadNames, field, undefined);
+  const { source, fields: names } = useBrowserDetails(loadNames, field, undefined);
   const options = (
     <>
       <ComboboxEmpty className={inline ? "flex justify-start px-2 empty:sr-only" : undefined}>
-        {error
-          ? "Could not load suggestions"
-          : !names
-            ? "Loading…"
-            : `No matching ${labels[field]}s`}
+        <Read
+          key={field}
+          source={source}
+          fallback={
+            <Skeleton role="status" aria-label="Loading suggestions" className="h-3 w-20" />
+          }
+          failure={() => "Could not load suggestions"}
+        >
+          {() => `No matching ${labels[field]}s`}
+        </Read>
       </ComboboxEmpty>
       <ComboboxList className={inline ? "max-h-36 p-0" : undefined}>
         {(name: string) => (

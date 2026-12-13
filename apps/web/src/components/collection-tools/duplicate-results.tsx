@@ -43,14 +43,14 @@ export function DuplicateResults({
           <div className="flex flex-wrap items-center gap-2">
             {message && <span role="status">{message}</span>}
             {undoTicket ? (
-              <Button variant="outline" onClick={() => void tagDuplicates(true)}>
+              <Button variant="outline" action={() => tagDuplicates(true)}>
                 Undo tag change
               </Button>
             ) : (
               <Button
                 title="Add the duplicate tag to every note in this report"
                 variant="secondary"
-                onClick={() => void tagDuplicates()}
+                action={() => tagDuplicates()}
               >
                 Tag all {rows.reduce((total, row) => total + row.notes.length, 0)} notes
               </Button>

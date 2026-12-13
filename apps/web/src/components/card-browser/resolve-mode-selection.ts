@@ -8,22 +8,28 @@ export async function resolveModeSelection(
   checked: number[],
   current: number | undefined,
   pageSize: number,
+  signal: AbortSignal,
 ) {
   const convert = async (ids: number[]) => {
     if (!ids.length) return [];
     const selection = await request(
       "browserSelection",
       from === "cards" ? { cardIds: ids } : { noteIds: ids },
+      signal,
     );
     return search.mode === "cards" ? selection.cardIds : selection.noteIds;
   };
   const [matches, converted, inspected] = await Promise.all([
-    request("browserMatchIds", {
-      mode: search.mode,
-      query: search.query,
-      scope: search.scope,
-      order: { sort: search.sort },
-    }),
+    request(
+      "browserMatchIds",
+      {
+        mode: search.mode,
+        query: search.query,
+        scope: search.scope,
+        order: { sort: search.sort },
+      },
+      signal,
+    ),
     convert(checked),
     convert(current === undefined ? [] : [current]),
   ]);

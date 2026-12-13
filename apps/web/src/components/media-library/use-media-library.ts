@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { useReducer } from "react";
 import type { MediaCheck, MediaFile } from "@orbit/contracts";
 import { request } from "../../lib/api";
@@ -11,7 +12,6 @@ interface State {
   page: number;
   selected?: string;
   locate?: string;
-  busy: boolean;
   error: string;
   revision: number;
 }
@@ -21,11 +21,11 @@ const initial: State = {
   sort: "name",
   list: false,
   page: 0,
-  busy: false,
   error: "",
   revision: 0,
 };
-const listFiles = (profile: string) => request("listMedia", { profile });
+const listFiles = (profile: string, signal?: AbortSignal) =>
+  request("listMedia", { profile }, signal);
 const pageSize = 12;
 export function useMediaLibrary(
   profile: string,
@@ -33,11 +33,12 @@ export function useMediaLibrary(
   setOpen: (open: boolean) => void,
   checked: (report: MediaCheck) => void,
 ) {
+  const { pending: busy, run: execute } = useButtonAction();
   const [s, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
     initial,
   );
-  const { fields, error } = useBrowserDetails(listFiles, profile, revision + s.revision);
+  const { source, fields, error } = useBrowserDetails(listFiles, profile, revision + s.revision);
   const files = fields ?? [];
   const filtered = files.filter(
     (f) =>
@@ -56,37 +57,39 @@ export function useMediaLibrary(
     patch({ page: 0, locate: undefined, selected: undefined, ...update });
   }
   async function pick(replace?: MediaFile) {
-    if (s.busy) return;
-    patch({ busy: true, error: "" });
-    try {
-      const name = replace
-        ? await request("replaceMedia", { profile, name: replace.name, version: replace.version })
-        : await request("addMedia", { profile });
-      if (name) {
-        patch({ query: "", kind: "All", selected: name, locate: name, revision: s.revision + 1 });
-        setOpen(true);
+    return execute(async (signal) => {
+      patch({ error: "" });
+      try {
+        const name = replace
+          ? await request(
+              "replaceMedia",
+              { profile, name: replace.name, version: replace.version },
+              signal,
+            )
+          : await request("addMedia", { profile }, signal);
+        if (name) {
+          patch({ query: "", kind: "All", selected: name, locate: name, revision: s.revision + 1 });
+          setOpen(true);
+        }
+      } catch (e) {
+        patch({ error: (e as Error).message, revision: s.revision + 1 });
       }
-    } catch (e) {
-      patch({ error: (e as Error).message, revision: s.revision + 1 });
-    } finally {
-      patch({ busy: false });
-    }
+    });
   }
   async function check() {
-    if (s.busy) return;
-    patch({ busy: true, error: "" });
-    try {
-      checked(await request("mediaCheck", {}));
-    } catch (e) {
-      patch({ error: (e as Error).message });
-    } finally {
-      patch({ busy: false });
-    }
+    return execute(async (signal) => {
+      patch({ error: "" });
+      try {
+        checked(await request("mediaCheck", {}, signal));
+      } catch (e) {
+        patch({ error: (e as Error).message });
+      }
+    });
   }
   return {
-    s,
+    s: { ...s, busy },
     patch,
-    loaded: !!fields,
+    source,
     error,
     files,
     filtered,

@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
 import { Card } from "@orbit/ui/components/ui/card";
 import { ChartColumn, Table2 } from "lucide-react";
 import { useReducer } from "react";
@@ -9,32 +11,35 @@ import { Button } from "@orbit/ui/button";
 import { ForecastTable } from "./forecast-table";
 import { useForecastDrilldown } from "./use-forecast-drilldown";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../../card-browser/use-note-fields";
+
+import type { ReportRequest } from "../use-statistics";
 import { BarChart } from "../bar-chart";
 import { forecastSeries, type Forecast } from "./series";
-const load = (search: string) => request("dueForecast", { search });
 export function DueForecast({
   data,
+  source,
   browse,
 }: {
   data: StudyStatistics;
+  source: ReportRequest["forecast"];
   browse: (query: string) => void;
 }) {
-  const { fields, error } = useBrowserDetails(load, data.scopeQuery, data);
   return (
     <Card role="region" className="stat-panel @container" aria-label="Due forecast">
-      {error ? (
-        <FieldError>{error}</FieldError>
-      ) : fields ? (
-        <ForecastChart
-          key={data.scopeQuery}
-          data={fields}
-          search={data.scopeQuery}
-          browse={browse}
-        />
-      ) : (
-        <p role="status">Loading due forecast…</p>
-      )}
+      <Read
+        source={source}
+        fallback={<ForecastLoading />}
+        failure={(error) => <FieldError>{error}</FieldError>}
+      >
+        {(fields) => (
+          <ForecastChart
+            key={data.scopeQuery}
+            data={fields}
+            search={data.scopeQuery}
+            browse={browse}
+          />
+        )}
+      </Read>
     </Card>
   );
 }
@@ -50,22 +55,22 @@ function ForecastChart({
   const drilldown = useForecastDrilldown(search, browse);
   const [state, patch] = useReducer(
     (
-      state: { range: number; backlog?: boolean; saving: boolean; table: boolean; error?: string },
+      state: { range: number; backlog?: boolean; table: boolean; error?: string },
       update: Partial<typeof state>,
     ) => ({ ...state, ...update }),
-    { range: 31, saving: false, table: false },
+    { range: 31, table: false },
   );
   const backlog = state.backlog ?? data.showBacklog;
   const report = forecastSeries(data, state.range, backlog);
-  async function changeBacklog(show: boolean) {
-    patch({ saving: true, error: undefined });
+  async function changeBacklog(show: boolean, signal: AbortSignal) {
+    patch({ error: undefined });
     try {
-      await request("setForecastBacklog", { show });
+      await request("setForecastBacklog", { show }, signal);
+      if (signal.aborted) return;
       patch({ backlog: show });
     } catch (error) {
+      if (signal.aborted) return;
       patch({ error: error instanceof Error ? error.message : String(error) });
-    } finally {
-      patch({ saving: false });
     }
   }
   return (
@@ -99,8 +104,8 @@ function ForecastChart({
           <Switch
             id="forecast-backlog"
             checked={backlog}
-            disabled={state.saving}
-            onCheckedChange={changeBacklog}
+
+            changeAction={changeBacklog}
           />
         </Field>
       )}
@@ -132,5 +137,18 @@ function ForecastChart({
         ))}
       </dl>
     </>
+  );
+}
+
+function ForecastLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading due forecast"
+      className="grid min-h-48 content-start gap-4 py-3"
+    >
+      <Skeleton className="h-5 w-36" />
+      <Skeleton className="h-40 w-full" />
+    </div>
   );
 }

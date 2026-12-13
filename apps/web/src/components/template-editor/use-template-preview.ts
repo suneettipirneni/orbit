@@ -1,25 +1,22 @@
-import { useEffect, useState } from "react";
-import type { LayoutFace, LayoutPreview } from "@orbit/contracts";
+import { useAsyncRead } from "@orbit/react-hooks";
+import type { LayoutPreview } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
+async function preview(input: LayoutPreview, signal: AbortSignal) {
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(resolve, 160);
+    signal.addEventListener(
+      "abort",
+      () => {
+        window.clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+  return request("previewLayout", input, signal);
+}
 export function useTemplatePreview(input: LayoutPreview) {
-  const [result, setResult] = useState<{ face?: LayoutFace; error?: string }>({});
-  useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(() => {
-      request("previewLayout", input).then(
-        (face) => {
-          if (active) setResult({ face });
-        },
-        (e: Error) => {
-          if (active) setResult({ error: e.message });
-        },
-      );
-    }, 160);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [input]);
-  return result;
+  const { source, data: face } = useAsyncRead(preview, input, undefined, { keepPrevious: true });
+  return { face, source };
 }

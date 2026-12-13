@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -22,7 +24,7 @@ export function BatchTagPanel({
   wide: boolean;
   revision: number;
 }) {
-  const { fields: scope, error } = useTagSummary(browserMode, batch.ids, revision);
+  const { source: read, fields: scope, error } = useTagSummary(browserMode, batch.ids, revision);
   const [mode, setMode] = useState<TagMode>(batch.tagMode ?? "add");
   const [draft, setDraft] = useState("");
   const selected = batch.ids.size;
@@ -68,41 +70,46 @@ export function BatchTagPanel({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      ) : scope ? (
-        <form
-          id="batch-tag-form"
-          className="batch-tag-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!batch.saving && draft.trim()) void batch.tag(browserMode, mode, draft.trim());
-          }}
-        >
-          {browserMode === "cards" && scope.cards > selected && (
-            <Alert role="note" className="mb-3">
-              <AlertDescription>
-                {scope.cards - selected === 1
-                  ? "One additional card shares"
-                  : (scope.cards - selected).toLocaleString() + " additional cards share"}{" "}
-                these note tags.
-              </AlertDescription>
-            </Alert>
-          )}
-          <TagSelectionFields
-            scope={scope}
-            mode={mode}
-            setMode={(next) => {
-              setMode(next);
-              setDraft("");
-            }}
-            draft={draft}
-            setDraft={setDraft}
-            disabled={batch.saving}
-          />
-        </form>
       ) : (
-        <p className="muted" role="status">
-          Loading note tags…
-        </p>
+        <Read
+          key={selected}
+          source={read}
+          fallback={<SkeletonRows aria-label="Loading note tags" rows={5} />}
+          failure={() => null}
+        >
+          {(scope) => (
+            <form
+              id="batch-tag-form"
+              className="batch-tag-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (draft.trim()) return batch.tag(browserMode, mode, draft.trim());
+              }}
+            >
+              {browserMode === "cards" && scope.cards > selected && (
+                <Alert role="note" className="mb-3">
+                  <AlertDescription>
+                    {scope.cards - selected === 1
+                      ? "One additional card shares"
+                      : (scope.cards - selected).toLocaleString() + " additional cards share"}{" "}
+                    these note tags.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <TagSelectionFields
+                scope={scope}
+                mode={mode}
+                setMode={(next) => {
+                  setMode(next);
+                  setDraft("");
+                }}
+                draft={draft}
+                setDraft={setDraft}
+                disabled={batch.saving}
+              />
+            </form>
+          )}
+        </Read>
       )}
       {batch.error && (
         <Alert variant="destructive">

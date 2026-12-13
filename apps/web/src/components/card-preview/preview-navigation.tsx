@@ -22,7 +22,7 @@ export function PreviewNavigation({
           aria-label="Previous card"
           title="Previous card"
           disabled={moving || index === 0}
-          onClick={() => move(-1)}
+          action={() => move(-1)}
         >
           <ChevronLeft />
           <span className="max-[480px]:hidden">Previous</span>
@@ -36,7 +36,7 @@ export function PreviewNavigation({
           aria-label="Next card"
           title="Next card"
           disabled={moving || index + 1 === total}
-          onClick={() => move(1)}
+          action={() => move(1)}
         >
           <span className="max-[480px]:hidden">Next</span>
           <ChevronRight />

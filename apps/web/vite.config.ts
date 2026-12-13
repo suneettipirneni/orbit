@@ -4,6 +4,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  resolve: { dedupe: ["react", "react-dom"] },
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] }),
@@ -25,6 +26,16 @@ export default defineConfig({
     rolldownOptions: {
       input: { app: "index.html", "desktop-error": "desktop-error.html" },
       output: {
+        // Share icons across lazy screens without a request per glyph.
+        codeSplitting: {
+          groups: [
+            {
+              name: "icons",
+              test: /[/\\]lucide-react[/\\]/,
+              includeDependenciesRecursively: false,
+            },
+          ],
+        },
         entryFileNames: "[name].js",
         assetFileNames: (asset) =>
           asset.names.some((name) => name.endsWith(".css")) ? "style.css" : "[name][extname]",

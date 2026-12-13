@@ -1,35 +1,33 @@
-import { useReducer, useRef } from "react";
+import { useButtonAction } from "@orbit/react-hooks";
+import { useReducer } from "react";
 import { request } from "../../../lib/api";
 import type { SourceNode } from "./source-nodes";
 interface State {
-  busy: boolean;
   error?: string;
   message?: string;
   undo?: { command: "undoTags" | "undoMoveDeckBranches"; ticket: string };
 }
 
 export function useSourceMove(refresh: () => void) {
-  const lock = useRef(false);
+  const { pending: busy, run: execute } = useButtonAction();
   const [state, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
-    { busy: false },
+    {},
   );
   async function run(action: () => Promise<Partial<State>>) {
-    if (lock.current) return;
-    lock.current = true;
-    patch({ busy: true, error: undefined });
-    try {
-      patch(await action());
-      refresh();
-    } catch (error) {
-      patch({ error: (error as Error).message });
-    } finally {
-      lock.current = false;
-      patch({ busy: false });
-    }
+    return execute(async () => {
+      patch({ error: undefined });
+      try {
+        patch(await action());
+        refresh();
+      } catch (error) {
+        patch({ error: (error as Error).message });
+      }
+    });
   }
   return {
     ...state,
+    busy,
     move(sources: SourceNode[], target: SourceNode) {
       void run(async () => {
         if (sources.every((source) => source.deckId !== undefined)) {

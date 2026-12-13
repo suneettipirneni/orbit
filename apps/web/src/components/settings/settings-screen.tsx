@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { AppearanceControl } from "./appearance-control";
 import { CardNetworkControl } from "./card-network";
 import { CustomSchedulingControl } from "./custom-scheduling";
@@ -26,8 +28,8 @@ import { SyncSettingsDialog } from "../sync/sync-settings-dialog";
 import { useSyncActivity } from "../sync/use-sync-activity";
 import { SettingsRow } from "./settings-row";
 
-const syncOverview = () => request("syncOverview", {});
-const backupOverview = () => request("listBackups", {});
+const syncOverview = (_: unknown, signal?: AbortSignal) => request("syncOverview", {}, signal);
+const backupOverview = (_: unknown, signal?: AbortSignal) => request("listBackups", {}, signal);
 
 export function SettingsScreen({
   profile,
@@ -104,18 +106,29 @@ export function SettingsScreen({
                   )
                 }
               >
-                {info ? (
-                  <SyncSettingsDialog
-                    profile={profile}
-                    info={info}
-                    disabled={
-                      !activity.data || activity.data.collectionActive || activity.data.mediaActive
-                    }
-                    refresh={refresh}
-                  />
-                ) : (
-                  <span role={sync.error ? "alert" : "status"}>{sync.error || "Loading…"}</span>
-                )}
+                <Read
+                  source={sync.source}
+                  fallback={
+                    <Skeleton
+                      role="status"
+                      aria-label="Loading sync settings"
+                      className="h-3 w-20"
+                    />
+                  }
+                >
+                  {(info) => (
+                    <SyncSettingsDialog
+                      profile={profile}
+                      info={info}
+                      disabled={
+                        !activity.data ||
+                        activity.data.collectionActive ||
+                        activity.data.mediaActive
+                      }
+                      refresh={refresh}
+                    />
+                  )}
+                </Read>
               </SettingsRow>
               <SettingsRow
                 icon={Archive}
@@ -126,18 +139,25 @@ export function SettingsScreen({
                   `${policy.daily} daily · ${policy.weekly} weekly · ${policy.monthly} monthly`
                 }
               >
-                {policy ? (
-                  <BackupSettingsControl
-                    profile={profile}
-                    settings={policy}
-                    refresh={refresh}
-                    standalone
-                  />
-                ) : (
-                  <span role={backups.error ? "alert" : "status"}>
-                    {backups.error || "Loading…"}
-                  </span>
-                )}
+                <Read
+                  source={backups.source}
+                  fallback={
+                    <Skeleton
+                      role="status"
+                      aria-label="Loading backup settings"
+                      className="h-3 w-20"
+                    />
+                  }
+                >
+                  {(data) => (
+                    <BackupSettingsControl
+                      profile={profile}
+                      settings={data.retention}
+                      refresh={refresh}
+                      standalone
+                    />
+                  )}
+                </Read>
               </SettingsRow>
               <SettingsRow
                 icon={Clock3}

@@ -55,3 +55,44 @@ test("browser edits resolve exact selections and undo only their own scheduling 
   assert.equal(row.answer, "Planet");
   assert.equal(row.flag, 2);
 });
+
+test("default grid windows match Anki IDs, clamp pages and see changes immediately", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-grid-window-"));
+  const core = openCollection(join(dir, "collection.anki2"), { create: true });
+  t.after(async () => {
+    core.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const routes = browserCommands(core);
+  const input = { query: " ", scope: "all", page: 100, includeRetrievability: false } as const;
+  const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+  function check() {
+    for (const mode of ["cards", "notes"] as const) {
+      const ids = routes.browserMatchIds({ ...input, mode, order: {} });
+      for (const page of [0, 1, 100]) {
+        const result =
+          mode === "cards"
+            ? routes.cardGridSource({ ...input, page })
+            : routes.noteGridSource({ ...input, page });
+        const current = Math.min(page, Math.max(0, Math.ceil(ids.length / 50) - 1));
+        assert.equal(result.page, current);
+        assert.equal(result.total, ids.length);
+        assert.deepEqual(
+          result.rows.map((row) => row.id),
+          ids.slice(current * 50, current * 50 + 50),
+        );
+      }
+    }
+  }
+  check();
+  for (let i = 0; i < 51; i++) {
+    const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
+    note.fields = ["Window " + i, "Answer"];
+    core.invoke("AddNote", { note, deckId: 1 });
+  }
+  check();
+  core.invoke("Undo");
+  check();
+  assert.equal(routes.cardGridSource({ ...input, query: '"Window 12"' }).total, 1);
+  assert.equal(routes.noteGridSource({ ...input, scope: "suspended" }).total, 0);
+});

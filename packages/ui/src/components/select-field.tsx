@@ -1,3 +1,4 @@
+import { useValueAction, type ChangeProps } from "@orbit/react-hooks";
 import { type ReactNode, type ComponentProps } from "react";
 import {
   Select,
@@ -18,29 +19,37 @@ type Props = Omit<ComponentProps<typeof SelectTrigger>, "children" | "value" | "
   leading?: ReactNode;
   items: readonly Choice[];
   value: string | number;
-  onValueChange: (value: string) => void;
-};
+} & ChangeProps<string, "onValueChange">;
 
 export function SelectField({
   items,
   leading,
   value,
   onValueChange,
+  changeAction,
   disabled,
   size = "default",
   ...trigger
 }: Props) {
+  const { displayed, change, pending } = useValueAction(String(value), changeAction);
   const choices = items.map((item) => ({ ...item, value: String(item.value) }));
   return (
     <Select
       items={choices}
-      value={String(value)}
+      value={displayed}
       disabled={disabled}
       onValueChange={(next) => {
-        if (next !== null) onValueChange(next);
+        if (next !== null) (onValueChange ?? change)(next);
       }}
     >
-      <SelectTrigger type="button" size={size} data-value={value} {...trigger}>
+      <SelectTrigger
+        type="button"
+        size={size}
+        data-value={displayed}
+        {...trigger}
+        aria-busy={pending || trigger["aria-busy"]}
+        data-pending={pending || undefined}
+      >
         {leading}
         <SelectValue />
       </SelectTrigger>

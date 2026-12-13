@@ -1,3 +1,4 @@
+import { Report } from "../../lib/async-content";
 import { OperationStatus } from "@orbit/ui/components/operation-status";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { FieldError, FieldSet } from "@orbit/ui/components/ui/field";
@@ -50,7 +51,7 @@ export function CollectionTools({
   return (
     <div className="content collection-tools @container">
       <WorkspacePath title="Collection tools">
-        <Button disabled={s.pending || !field} onClick={() => void run("all", field)}>
+        <Button disabled={s.pending || !field} action={() => run("all", field)}>
           Run checks
         </Button>
       </WorkspacePath>
@@ -83,65 +84,70 @@ export function CollectionTools({
             />
           )}
           {(error || s.error) && <FieldError>{s.error || error}</FieldError>}
-          {s.pending ? (
-            <OperationStatus
-              title={`Checking ${s.tab.toLowerCase()}`}
-              description="Results will appear here when this operation finishes."
-            />
-          ) : s.tab === "Media files" && s.media ? (
-            <MediaResults
-              key={s.media.checked}
-              toolbarHeader={
-                <CheckActions
-                  inline
-                  tab="Media files"
-                  run={check}
-                  checked={s.finished["Media files"]}
-                  count={counts[0]}
-                />
-              }
-              data={s.media}
-              browse={(query) => browse(query, "notes")}
-              trash={confirm}
-              restore={() => void run("Media files", field, "restore")}
-            />
-          ) : s.tab === "Empty cards" && s.empty ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                {s.cleanup && (
-                  <p role="status" className="text-control">
-                    {s.cleanup.message}
-                  </p>
-                )}
-                {undoTicket && (
-                  <Button variant="outline" onClick={() => void cleanup(undoTicket)}>
-                    Undo cleanup
-                  </Button>
-                )}
-              </div>
-              <EmptyResults
-                rows={s.empty.rows}
-                browse={browse}
-                action={<EmptyCleanupDialog report={s.empty} remove={cleanup} />}
+          <Report
+            source={s.source}
+            fallback={
+              <OperationStatus
+                title={`Checking ${s.tab.toLowerCase()}`}
+                description="Results will appear here when this operation finishes."
               />
-            </>
-          ) : s.tab === "Duplicates" &&
-            s.duplicates?.field === field &&
-            s.duplicates.query === query.trim() ? (
-            <DuplicateResults
-              {...s.duplicates}
-              tagDuplicates={tagDuplicates}
-              browse={(query) => browse(query, "notes")}
-            />
-          ) : s.tab === "Database" && s.db ? (
-            <section className="database-report">
-              <h2>{s.db.repairs.length ? "Repairs reported" : "No database issues found"}</h2>
-              {s.db.repairs.map((r, i) => (
-                <p key={i}>{r}</p>
-              ))}
-              <p>{s.db.summary}</p>
-            </section>
-          ) : null}
+            }
+          >
+            {s.tab === "Media files" && s.media ? (
+              <MediaResults
+                key={s.media.checked}
+                toolbarHeader={
+                  <CheckActions
+                    inline
+                    tab="Media files"
+                    run={check}
+                    checked={s.finished["Media files"]}
+                    count={counts[0]}
+                  />
+                }
+                data={s.media}
+                browse={(query) => browse(query, "notes")}
+                trash={confirm}
+                restore={() => run("Media files", field, "restore")}
+              />
+            ) : s.tab === "Empty cards" && s.empty ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {s.cleanup && (
+                    <p role="status" className="text-control">
+                      {s.cleanup.message}
+                    </p>
+                  )}
+                  {undoTicket && (
+                    <Button variant="outline" action={() => cleanup(undoTicket)}>
+                      Undo cleanup
+                    </Button>
+                  )}
+                </div>
+                <EmptyResults
+                  rows={s.empty.rows}
+                  browse={browse}
+                  action={<EmptyCleanupDialog report={s.empty} remove={cleanup} />}
+                />
+              </>
+            ) : s.tab === "Duplicates" &&
+              s.duplicates?.field === field &&
+              s.duplicates.query === query.trim() ? (
+              <DuplicateResults
+                {...s.duplicates}
+                tagDuplicates={tagDuplicates}
+                browse={(query) => browse(query, "notes")}
+              />
+            ) : s.tab === "Database" && s.db ? (
+              <section className="database-report">
+                <h2>{s.db.repairs.length ? "Repairs reported" : "No database issues found"}</h2>
+                {s.db.repairs.map((r, i) => (
+                  <p key={i}>{r}</p>
+                ))}
+                <p>{s.db.summary}</p>
+              </section>
+            ) : null}
+          </Report>
         </CheckResults>
       </FieldSet>
       {confirmation && (

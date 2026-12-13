@@ -1,38 +1,22 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Button } from "@orbit/ui/button";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import { attachment } from "../../lib/api";
 import { isVideo } from "./sound-tags";
 
-function useAttachmentUrl(name: string) {
-  const [result, setResult] = useState<{ url?: string; error?: string }>({});
-  useEffect(() => {
-    let active = true;
-    let url: string | undefined;
-    const controller = new AbortController();
-    attachment(name, undefined, controller.signal)
-      .then((r) => r.blob())
-      .then((blob) => {
-        if (active) {
-          url = URL.createObjectURL(blob);
-          setResult({ url });
-        }
-      })
-      .catch((error: Error) => {
-        if (active) setResult({ error: error.message });
-      });
-    return () => {
-      active = false;
-      controller.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [name]);
-  return result;
+async function loadAttachment(name: string, signal: AbortSignal) {
+  const blob = await (await attachment(name, undefined, signal)).blob();
+  if (signal.aborted) throw signal.reason;
+  const url = URL.createObjectURL(blob);
+  signal.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
+  return url;
 }
-
 export function AttachmentPlayer({ name, close }: { name: string; close: () => void }) {
-  const { url, error } = useAttachmentUrl(name);
+  const { source, error } = useAsyncRead(loadAttachment, name);
   const [unsupported, setUnsupported] = useState(false);
   const Player = isVideo(name) ? "video" : "audio";
   return (
@@ -43,17 +27,21 @@ export function AttachmentPlayer({ name, close }: { name: string; close: () => v
           <X />
         </Button>
       </header>
-      {url && (
-        <Player src={url} controls autoPlay playsInline onError={() => setUnsupported(true)} />
-      )}
-      {error || unsupported ? (
+      <Read
+        source={source}
+        fallback={<Skeleton role="status" aria-label="Loading media" className="h-10 w-full" />}
+        failure={() => null}
+      >
+        {(url) => (
+          <Player src={url} controls autoPlay playsInline onError={() => setUnsupported(true)} />
+        )}
+      </Read>
+      {(error || unsupported) && (
         <Alert variant="destructive">
           <AlertDescription>
             {error || "This player cannot decode the attachment."}
           </AlertDescription>
         </Alert>
-      ) : (
-        !url && <small role="status">Loading media…</small>
       )}
     </section>
   );

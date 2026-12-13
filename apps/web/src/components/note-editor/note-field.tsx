@@ -1,3 +1,4 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { lazy, Suspense, useReducer, type ReactNode } from "react";
 import { Collapsible, CollapsibleContent } from "@orbit/ui/components/ui/collapsible";
 import { InputGroup } from "@orbit/ui/components/ui/input-group";
@@ -105,7 +106,11 @@ export function NoteField({
           </FieldDescription>
         )}
         {source ? (
-          <Suspense fallback={<p role="status">Opening source…</p>}>
+          <Suspense
+            fallback={
+              <Skeleton role="status" aria-label="Opening source" className="h-36 w-full" />
+            }
+          >
             <SourceCode
               id={fieldId}
               kind="field"

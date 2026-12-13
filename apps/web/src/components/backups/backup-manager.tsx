@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { CollectionIntro } from "../workspace/collection-intro";
 import { PaneHeader } from "@orbit/ui/components/pane-header";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
@@ -22,15 +24,15 @@ import { BackupSettingsControl } from "./backup-settings";
 import { BackupPanel } from "./backup-details";
 import { fileSize, dateTime } from "./format";
 
-const list = () => request("listBackups", {});
+const list = (_: unknown, signal?: AbortSignal) => request("listBackups", {}, signal);
 interface State {
   query: string;
   selected?: string;
-  busy: boolean;
+
   message: string;
   error: string;
 }
-const initial: State = { query: "", busy: false, message: "", error: "" };
+const initial: State = { query: "", message: "", error: "" };
 export function BackupManager({
   profile,
   wide,
@@ -46,20 +48,24 @@ export function BackupManager({
   revision: number;
   refresh: () => void;
 }) {
-  const [{ query, selected, busy, message, error }, patch] = useReducer(
+  const [{ query, selected, message, error }, patch] = useReducer(
     (s: State, update: Partial<State>) => ({ ...s, ...update }),
     initial,
   );
-  const { fields: data, error: loadError } = useBrowserDetails(list, profile, revision);
+  const {
+    source: read,
+    fields: data,
+    error: loadError,
+  } = useBrowserDetails(list, profile, revision);
   const rows =
     data?.files.filter((f) =>
       (dateTime(f.modified) + " " + f.name).toLowerCase().includes(query.trim().toLowerCase()),
     ) || [];
   const file = rows.find((f) => f.id === selected) || (wide ? rows[0] : undefined);
-  async function create() {
-    patch({ busy: true, error: "", message: "" });
+  async function create(signal: AbortSignal) {
+    patch({ error: "", message: "" });
     try {
-      const created = await request("createBackup", {});
+      const created = await request("createBackup", {}, signal);
       patch({
         message: created ? "Backup created." : "Collection unchanged since the last backup.",
         selected: undefined,
@@ -68,20 +74,18 @@ export function BackupManager({
       refresh();
     } catch (e) {
       patch({ error: (e as Error).message });
-    } finally {
-      patch({ busy: false });
     }
   }
   const empty = data?.files.length === 0;
   const refreshButton = (
-    <Button variant="ghost" size="icon-sm" aria-label="Refresh backups" onClick={refresh}>
+    <Button variant="ghost" size="icon-sm" aria-label="Refresh backups" action={refresh}>
       <RefreshCw />
     </Button>
   );
   const createBackup = (
-    <Button onClick={() => void create()} disabled={busy}>
+    <Button action={create}>
       <Plus />
-      {busy ? "Creating…" : "Create backup"}
+      Create backup
     </Button>
   );
   return (
@@ -175,81 +179,85 @@ export function BackupManager({
               {refreshButton}
             </PaneHeader>
           )}
-          {data ? (
-            empty ? (
-              <CollectionIntro
-                art="backups"
-                title="No backups yet"
-                description="Back up your notes and review history. Media files are stored separately."
-              >
-                {createBackup}
-                <p className="mt-2 text-caption text-muted-foreground tabular-nums">
-                  Retention · {data.retention.daily} daily · {data.retention.weekly} weekly ·{" "}
-                  {data.retention.monthly} monthly
-                </p>
-              </CollectionIntro>
-            ) : rows.length ? (
-              <div className="table-scroll">
-                <Table className="backup-table table-fixed">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Restore point</TableHead>
-                      <TableHead className="text-right">Size</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow
-                        key={row.id}
-                        className="data-[state=selected]:bg-selected"
-                        data-state={open && file?.id === row.id ? "selected" : undefined}
-                        onClick={() => {
-                          patch({ selected: row.id });
-                          setOpen(true);
-                        }}
-                      >
-                        <TableHead scope="row">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-auto max-w-full justify-start gap-2 px-0 py-1.5 text-left"
-                            id={"backup-" + row.id}
-                            aria-pressed={open && file?.id === row.id}
-                            aria-haspopup={wide ? undefined : "dialog"}
-                          >
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/50">
-                              <Archive className="size-4 text-muted-foreground" />
-                            </span>
-                            <span className="grid min-w-0 gap-1">
-                              <span>{dateTime(row.modified)}</span>
-                              <span className="truncate text-xs font-normal text-muted-foreground">
-                                {row.name}
-                              </span>
-                            </span>
-                          </Button>
-                        </TableHead>
-                        <TableCell>{fileSize(row.size)}</TableCell>
+          <Read
+            source={read}
+            fallback={<SkeletonRows aria-label="Loading backups" rows={5} />}
+            failure={() => null}
+          >
+            {(data) =>
+              empty ? (
+                <CollectionIntro
+                  art="backups"
+                  title="No backups yet"
+                  description="Back up your notes and review history. Media files are stored separately."
+                >
+                  {createBackup}
+                  <p className="mt-2 text-caption text-muted-foreground tabular-nums">
+                    Retention · {data.retention.daily} daily · {data.retention.weekly} weekly ·{" "}
+                    {data.retention.monthly} monthly
+                  </p>
+                </CollectionIntro>
+              ) : rows.length ? (
+                <div className="table-scroll">
+                  <Table className="backup-table table-fixed">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Restore point</TableHead>
+                        <TableHead className="text-right">Size</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <ResultMessage
-                icon={<Archive aria-hidden="true" />}
-                description="Try another name or clear your search."
-                action={
-                  <Button variant="secondary" onClick={() => patch({ query: "" })}>
-                    Clear search
-                  </Button>
-                }
-              >
-                No backups match this search.
-              </ResultMessage>
-            )
-          ) : (
-            !loadError && <p role="status">Loading backups…</p>
-          )}
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((row) => (
+                        <TableRow
+                          key={row.id}
+                          className="data-[state=selected]:bg-selected"
+                          data-state={open && file?.id === row.id ? "selected" : undefined}
+                          onClick={() => {
+                            patch({ selected: row.id });
+                            setOpen(true);
+                          }}
+                        >
+                          <TableHead scope="row">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-auto max-w-full justify-start gap-2 px-0 py-1.5 text-left"
+                              id={"backup-" + row.id}
+                              aria-pressed={open && file?.id === row.id}
+                              aria-haspopup={wide ? undefined : "dialog"}
+                            >
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/50">
+                                <Archive className="size-4 text-muted-foreground" />
+                              </span>
+                              <span className="grid min-w-0 gap-1">
+                                <span>{dateTime(row.modified)}</span>
+                                <span className="truncate text-xs font-normal text-muted-foreground">
+                                  {row.name}
+                                </span>
+                              </span>
+                            </Button>
+                          </TableHead>
+                          <TableCell>{fileSize(row.size)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <ResultMessage
+                  icon={<Archive aria-hidden="true" />}
+                  description="Try another name or clear your search."
+                  action={
+                    <Button variant="secondary" onClick={() => patch({ query: "" })}>
+                      Clear search
+                    </Button>
+                  }
+                >
+                  No backups match this search.
+                </ResultMessage>
+              )
+            }
+          </Read>
         </section>
       </div>
       {data && file && open && (

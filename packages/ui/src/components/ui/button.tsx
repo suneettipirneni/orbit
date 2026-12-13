@@ -1,3 +1,4 @@
+import { useButtonAction, type ButtonAction } from "@orbit/react-hooks"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
@@ -39,18 +40,39 @@ const buttonVariants = cva(
   }
 )
 
+type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & {
+  action?: ButtonAction
+}
+
 function Button({
+  action,
+  onClick,
+  disabled,
   className,
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonProps) {
+  const { pending, activate } = useButtonAction()
+  const click: NonNullable<ButtonProps["onClick"]> = (event) => {
+    const invoke = action
+      ? (signal: AbortSignal) => {
+          if (!event.defaultPrevented) return action(signal)
+        }
+      : undefined
+    if (disabled || !activate(() => onClick?.(event), invoke)) event.preventDefault()
+  }
+
   return (
     <ButtonPrimitive
       data-slot="button"
       data-variant={variant ?? "default"}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      disabled={disabled || pending}
+      aria-busy={pending || props["aria-busy"]}
+      data-pending={pending || undefined}
+      onClick={action || onClick ? click : undefined}
     />
   )
 }

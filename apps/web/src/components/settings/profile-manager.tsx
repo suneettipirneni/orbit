@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Button } from "@orbit/ui/button";
 import {
   Dialog,
@@ -13,11 +15,11 @@ import { useProfileManager } from "./use-profile-manager";
 
 export function ProfileManager() {
   const { state, update, run } = useProfileManager();
-  const { open, overview, mode, busy, selected, name, error } = state;
+  const { open, source, overview, mode, busy, selected, name, error } = state;
   function submit() {
-    if (mode === "create") void run({ action: "create", name });
-    if (mode === "rename") void run({ action: "rename", name: selected, next: name });
-    if (mode === "remove") void run({ action: "remove", name: selected });
+    if (mode === "create") run({ action: "create", name });
+    if (mode === "rename") run({ action: "rename", name: selected, next: name });
+    if (mode === "remove") run({ action: "remove", name: selected });
   }
   return (
     <Dialog
@@ -43,50 +45,59 @@ export function ProfileManager() {
         </DialogHeader>
         {mode === "list" ? (
           <div className="grid max-h-80 gap-2 overflow-y-auto">
-            {!overview && <p role="status">Loading profiles…</p>}
-            {overview?.names.map((profile) => (
-              <div
-                key={profile}
-                className="flex items-center justify-between gap-3 rounded-lg border p-3"
+            {source && (
+              <Read
+                source={source}
+                fallback={<SkeletonRows aria-label="Loading profiles" rows={5} />}
               >
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{profile}</p>
-                  {profile === overview.active && (
-                    <p className="text-sm text-muted-foreground">Current profile</p>
-                  )}
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      update({ mode: "rename", selected: profile, name: profile, error: "" })
-                    }
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy || overview.names.length <= 1}
-                    onClick={() => update({ mode: "remove", selected: profile, error: "" })}
-                  >
-                    Remove
-                  </Button>
-                  {profile !== overview.active && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void run({ action: "switch", name: profile })}
+                {(initial) => {
+                  const list = overview ?? initial;
+                  return list.names.map((profile) => (
+                    <div
+                      key={profile}
+                      className="flex items-center justify-between gap-3 rounded-lg border p-3"
                     >
-                      Open
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{profile}</p>
+                        {profile === list.active && (
+                          <p className="text-sm text-muted-foreground">Current profile</p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            update({ mode: "rename", selected: profile, name: profile, error: "" })
+                          }
+                        >
+                          Rename
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy || list.names.length <= 1}
+                          onClick={() => update({ mode: "remove", selected: profile, error: "" })}
+                        >
+                          Remove
+                        </Button>
+                        {profile !== list.active && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            action={() => run({ action: "switch", name: profile })}
+                          >
+                            Open
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ));
+                }}
+              </Read>
+            )}
             <p className="text-sm text-muted-foreground">
               Changing the current profile safely closes this workspace and reopens Orbit.
             </p>
@@ -137,7 +148,7 @@ export function ProfileManager() {
             <Button
               variant={mode === "remove" ? "destructive" : "default"}
               disabled={busy || (mode !== "remove" && !name.trim())}
-              onClick={submit}
+              action={submit}
             >
               {busy
                 ? "Working…"

@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import type { LayoutNote } from "./layout-note";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { useReducer } from "react";
@@ -15,7 +16,6 @@ interface State {
   order: (number | null)[];
   confirming: boolean;
   discard: boolean;
-  busy: boolean;
   error: string;
 }
 export function useLayoutDraft(
@@ -25,6 +25,7 @@ export function useLayoutDraft(
   close: () => void,
   saved: (templates: NoteTemplate[]) => void,
 ) {
+  const { pending: busy, run: execute } = useButtonAction();
   const [s, patch] = useReducer((s: State, p: Partial<State>) => ({ ...s, ...p }), {
     templates: layout.templates,
     css: layout.css,
@@ -36,7 +37,6 @@ export function useLayoutDraft(
     confirming: false,
     order: layout.templates.map((_, i) => i),
     discard: false,
-    busy: false,
     error: "",
   });
   const template = s.templates[s.index],
@@ -55,7 +55,7 @@ export function useLayoutDraft(
         (t.targetDeckId ?? null) !== (layout.templates[i].targetDeckId ?? null),
     );
   const removed = layout.templates.flatMap((_, i) => (s.order.includes(i) ? [] : [i]));
-  useExitGuard("Card templates", dirty, s.busy);
+  useExitGuard("Card templates", dirty, busy);
   const added = s.order.filter((i) => i === null).length;
   const sources = {
     modelId: note.modelId,
@@ -73,13 +73,13 @@ export function useLayoutDraft(
       });
   }
   function cancel() {
-    if (!s.busy) {
+    if (!busy) {
       if (dirty) patch({ discard: true });
       else close();
     }
   }
   async function save(confirmed = false) {
-    if (s.busy || !dirty) return;
+    if (!dirty) return;
     const duplicate = s.templates.findIndex(
       (t, i) =>
         s.order[i] === null && s.templates.some((other, j) => i !== j && other.front === t.front),
@@ -100,19 +100,25 @@ export function useLayoutDraft(
       patch({ confirming: true });
       return;
     }
-    patch({ busy: true, confirming: false, error: "" });
-    try {
-      await request("saveLayout", {
-        ...sources,
-        ...(removed.length
-          ? { confirmedRemovalCounts: removed.map((i) => layout.cardCounts[i]) }
-          : {}),
-      });
-      window.dispatchEvent(new Event("orbit:refresh"));
-      saved(s.templates);
-    } catch (e) {
-      patch({ busy: false, error: (e as Error).message });
-    }
+    return execute(async (signal) => {
+      patch({ confirming: false, error: "" });
+      try {
+        await request(
+          "saveLayout",
+          {
+            ...sources,
+            ...(removed.length
+              ? { confirmedRemovalCounts: removed.map((i) => layout.cardCounts[i]) }
+              : {}),
+          },
+          signal,
+        );
+        window.dispatchEvent(new Event("orbit:refresh"));
+        saved(s.templates);
+      } catch (e) {
+        patch({ error: (e as Error).message });
+      }
+    });
   }
-  return { s, patch, value, dirty, sources, change, cancel, save, removed, added };
+  return { s: { ...s, busy }, patch, value, dirty, sources, change, cancel, save, removed, added };
 }

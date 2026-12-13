@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -17,7 +19,8 @@ interface Props {
   refresh: () => void;
   select: (id: number) => void;
 }
-const load = (deckId: number) => request("customStudyOptions", { deckId });
+const load = (deckId: number, signal?: AbortSignal) =>
+  request("customStudyOptions", { deckId }, signal);
 function Frame({
   panel,
   children,
@@ -47,14 +50,16 @@ function Frame({
   );
 }
 export function StudyPanel(props: Props) {
-  const { fields, error } = useBrowserDetails(load, props.id, 0);
-  if (fields) return <Loaded panel={{ ...props, name: fields.path }} source={fields} />;
+  const { source: read } = useBrowserDetails(load, props.id, 0);
+  const frame = (message: ReactNode) => <Frame panel={props}>{message}</Frame>;
   return (
-    <Frame panel={props}>
-      <p className="py-3" role={error ? "alert" : "status"}>
-        {error || "Loading study options…"}
-      </p>
-    </Frame>
+    <Read
+      source={read}
+      fallback={frame(<SkeletonRows aria-label="Loading study options" rows={3} />)}
+      failure={(error) => frame(<p role="alert">{error}</p>)}
+    >
+      {(fields) => <Loaded panel={{ ...props, name: fields.path }} source={fields} />}
+    </Read>
   );
 }
 function Loaded({ panel, source }: { panel: Props; source: CustomStudyOptions }) {
@@ -68,7 +73,7 @@ function Loaded({ panel, source }: { panel: Props; source: CustomStudyOptions })
   const footer = result ? (
     <>
       {result.canUndo && !undone && (
-        <Button variant="outline" disabled={busy} onClick={() => void form.undo()}>
+        <Button variant="outline" disabled={busy} action={() => form.undo()}>
           Undo
         </Button>
       )}

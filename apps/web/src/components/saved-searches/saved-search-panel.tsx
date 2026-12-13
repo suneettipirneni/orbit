@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useReducer } from "react";
 import { X } from "lucide-react";
@@ -13,7 +14,7 @@ type View = { type: "list" } | { type: "edit"; original?: SavedSearch };
 interface State {
   view: View;
   removing: boolean;
-  busy: boolean;
+
   error: string;
 }
 type Action =
@@ -21,7 +22,7 @@ type Action =
   | { type: "remove"; value: boolean }
   | { type: "submit" }
   | { type: "error"; message: string };
-const initial: State = { view: { type: "list" }, removing: false, busy: false, error: "" };
+const initial: State = { view: { type: "list" }, removing: false, error: "" };
 function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "view":
@@ -29,9 +30,9 @@ function reduce(state: State, action: Action): State {
     case "remove":
       return { ...state, removing: action.value, error: "" };
     case "submit":
-      return { ...state, busy: true, error: "" };
+      return { ...state, error: "" };
     case "error":
-      return { ...state, busy: false, error: action.message };
+      return { ...state, error: action.message };
   }
 }
 
@@ -44,7 +45,8 @@ interface Props {
   run: (query: string) => void;
 }
 export function SavedSearchPanel({ saved, current, wide, close, changed, run }: Props) {
-  const [{ view, busy, error, removing }, dispatch] = useReducer(reduce, initial);
+  const { pending: busy, run: execute } = useButtonAction();
+  const [{ view, error, removing }, dispatch] = useReducer(reduce, initial);
   const original = view.type === "edit" ? view.original : undefined;
   function exit() {
     if (!busy) {
@@ -53,18 +55,19 @@ export function SavedSearchPanel({ saved, current, wide, close, changed, run }: 
     }
   }
   async function change(input: SavedSearchChange) {
-    if (busy) return;
-    dispatch({ type: "submit" });
-    try {
-      await request("changeSavedSearch", input);
-      await changed();
-      dispatch({ type: "view", view: { type: "list" } });
-    } catch (e) {
-      dispatch({
-        type: "error",
-        message: e instanceof Error ? e.message : "Could not update the saved searches.",
-      });
-    }
+    return execute(async (signal) => {
+      dispatch({ type: "submit" });
+      try {
+        await request("changeSavedSearch", input, signal);
+        await changed();
+        dispatch({ type: "view", view: { type: "list" } });
+      } catch (e) {
+        dispatch({
+          type: "error",
+          message: e instanceof Error ? e.message : "Could not update the saved searches.",
+        });
+      }
+    });
   }
   const cancel = () =>
     removing
@@ -109,7 +112,7 @@ export function SavedSearchPanel({ saved, current, wide, close, changed, run }: 
               <Button
                 className="remove-confirm"
                 disabled={busy}
-                onClick={() => void change({ action: "delete", original })}
+                action={() => change({ action: "delete", original })}
               >
                 Remove search
               </Button>

@@ -1,10 +1,14 @@
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "./use-note-fields";
 
-const loadNotes = (ids: Set<number>) => request("batchTagSummary", { noteIds: [...ids] });
-const loadCards = (ids: Set<number>) => request("batchTagSummary", { cardIds: [...ids] });
-const loadNote = (id: number) => request("batchTagSummary", { noteIds: [id] });
-const loadCard = (id: number) => request("batchTagSummary", { cardIds: [id] });
+const loadNotes = (ids: Set<number>, signal?: AbortSignal) =>
+  request("batchTagSummary", { noteIds: [...ids] }, signal);
+const loadCards = (ids: Set<number>, signal?: AbortSignal) =>
+  request("batchTagSummary", { cardIds: [...ids] }, signal);
+const loadNote = (id: number, signal?: AbortSignal) =>
+  request("batchTagSummary", { noteIds: [id] }, signal);
+const loadCard = (id: number, signal?: AbortSignal) =>
+  request("batchTagSummary", { cardIds: [id] }, signal);
 
 export function useRowTagSummary(mode: "cards" | "notes", id: number, revision: number) {
   return useBrowserDetails(mode === "cards" ? loadCard : loadNote, id, revision);

@@ -8,7 +8,7 @@ interface NavigationOptions {
   current?: number;
   mode: BrowserMode;
   wide: boolean;
-  loading: boolean;
+  edge: "first" | "last" | undefined;
   disabled: boolean;
   showPosition: boolean;
   select: (id: number) => void;
@@ -19,16 +19,16 @@ export function useResultNavigation({
   current,
   mode,
   wide,
-  loading,
+  edge,
   disabled,
   showPosition,
   select,
   openPage,
 }: NavigationOptions) {
-  const focusAfterGo = useResultFocus(mode, current, loading, wide);
+  const focusAfterGo = useResultFocus(mode, current, edge, wide);
   const navigation = result && resultNavigation(result, current);
   function go(destination: Destination, from?: number) {
-    if (!result || !navigation || disabled || loading) return;
+    if (!result || !navigation || disabled || edge) return;
     const target = (from === undefined ? navigation : resultNavigation(result, from)).target(
       destination,
     );
@@ -75,7 +75,7 @@ export function useResultNavigation({
       <ResultNavigation
         navigation={navigation}
         go={go}
-        disabled={disabled || loading}
+        disabled={disabled || !!edge}
         showPosition={showPosition}
       />
     ),

@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@orbit/ui/components/ui/dialog";
 import { useRef, useState } from "react";
 import { Button } from "@orbit/ui/button";
@@ -5,8 +7,9 @@ import { X } from "lucide-react";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { FieldForm } from "./field-form";
-const list = () => request("fieldTypes", {});
-const read = (id: number) => request("fieldDefinition", { modelId: id });
+const list = (_: unknown, signal?: AbortSignal) => request("fieldTypes", {}, signal);
+const read = (id: number, signal?: AbortSignal) =>
+  request("fieldDefinition", { modelId: id }, signal);
 function Fields({
   id,
   models,
@@ -20,13 +23,13 @@ function Fields({
   close: () => void;
   saved: () => void;
 }) {
-  const { fields, error } = useBrowserDetails(read, id, 0);
-  return fields ? (
-    <FieldForm def={fields} models={models} choose={choose} close={close} saved={saved} />
-  ) : (
-    <p className="p-3" role={error ? "alert" : "status"}>
-      {error || "Loading fields…"}
-    </p>
+  const { source } = useBrowserDetails(read, id, 0);
+  return (
+    <Read key={id} source={source} fallback={<SkeletonRows aria-label="Loading fields" rows={5} />}>
+      {(fields) => (
+        <FieldForm def={fields} models={models} choose={choose} close={close} saved={saved} />
+      )}
+    </Read>
   );
 }
 export function FieldManager({
@@ -41,9 +44,9 @@ export function FieldManager({
   saved: () => void;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const { fields, error } = useBrowserDetails(list, profile, 0);
+  const { source } = useBrowserDetails(list, profile, 0);
   const [selection, choose] = useState<number | undefined>(initialModelId);
-  const id = selection ?? fields?.selected ?? fields?.models[0]?.id;
+
   function dismiss(el: HTMLElement) {
     const cancel = el.querySelector<HTMLButtonElement>("[data-field-dismiss]");
     if (cancel) cancel.click();
@@ -80,20 +83,23 @@ export function FieldManager({
             <X />
           </Button>
         </DialogHeader>
-        {fields && id ? (
-          <Fields
-            key={id}
-            id={id}
-            models={fields.models}
-            choose={choose}
-            close={close}
-            saved={saved}
-          />
-        ) : (
-          <p className="p-3" role={error ? "alert" : "status"}>
-            {error || "Loading note types…"}
-          </p>
-        )}
+        <Read source={source} fallback={<SkeletonRows aria-label="Loading note types" rows={5} />}>
+          {(fields) => {
+            const id = selection ?? fields.selected ?? fields.models[0]?.id;
+            return id ? (
+              <Fields
+                key={id}
+                id={id}
+                models={fields.models}
+                choose={choose}
+                close={close}
+                saved={saved}
+              />
+            ) : (
+              <p>No note types available.</p>
+            );
+          }}
+        </Read>
       </DialogContent>
     </Dialog>
   );

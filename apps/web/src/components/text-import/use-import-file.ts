@@ -1,24 +1,24 @@
-import { useRef, useState } from "react";
+import { useButtonAction } from "@orbit/react-hooks";
+import { startTransition, useState } from "react";
 import type { TextPreview } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
 export function useImportFile(open: () => void, error: (message: string) => void) {
   const [preview, setPreview] = useState<TextPreview>();
-  const choosing = useRef(false);
-  async function chooseFile() {
-    if (choosing.current) return;
-    choosing.current = true;
-    try {
-      const data = await request("chooseImport", {});
-      if (data) {
-        setPreview(data);
-        open();
+  const { openDialog } = useButtonAction();
+  function chooseFile() {
+    void openDialog(async (signal) => {
+      try {
+        const data = await request("chooseImport", {}, signal);
+        if (data && !signal.aborted)
+          startTransition(() => {
+            setPreview(data);
+            open();
+          });
+      } catch (e) {
+        if (!signal.aborted) error((e as Error).message);
       }
-    } catch (e) {
-      error((e as Error).message);
-    } finally {
-      choosing.current = false;
-    }
+    });
   }
   return { preview, chooseFile };
 }

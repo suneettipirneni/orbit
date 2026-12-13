@@ -41,7 +41,7 @@ export function EvaluationField({
             Lower log loss and binned error indicate a closer fit to your review history.
           </FieldDescription>
         </FieldContent>
-        <Button variant="secondary" size="sm" disabled={disabled} onClick={evaluate}>
+        <Button variant="secondary" size="sm" disabled={disabled} action={evaluate}>
           Evaluate
         </Button>
       </Field>

@@ -9,8 +9,8 @@ import { sourceNodes, type SourceNode } from "./source-nodes";
 import { SourcePanel } from "./source-panel";
 import { useSidebarFocus } from "./use-sidebar-focus";
 import { useSourceManagement } from "./source-management";
-const catalog = (visible: boolean) =>
-  visible ? request("browserSidebarCatalog", {}) : Promise.resolve(undefined);
+const catalog = (visible: boolean, signal?: AbortSignal) =>
+  visible ? request("browserSidebarCatalog", {}, signal) : Promise.resolve(undefined);
 function usePendingSearch(scope: string, revision: number) {
   const ticketRef = useRef(0);
   useEffect(
@@ -48,7 +48,7 @@ export function BrowserSources({
   const tree = useSourceTree();
   const commands = useSidebarFocus(host, disabled);
   const { isMobile, setOpenMobile } = useSidebar();
-  const { fields, error } = useBrowserDetails(catalog, !!host, revision);
+  const { source, fields, error } = useBrowserDetails(catalog, !!host, revision);
   const [selection, setSelection] = useState<{ key: string; query: string }>();
   const [failure, setFailure] = useState("");
   const ticketRef = usePendingSearch(JSON.stringify([current, mode, disabled]), revision);
@@ -89,7 +89,7 @@ export function BrowserSources({
             move={disabled ? undefined : management.move}
             manage={disabled ? undefined : management.manage}
             tree={tree}
-            loading={!fields && !error}
+            source={source}
             nodes={sourceNodes(decks, saved, labels, fields?.tags ?? [], fields?.types ?? [])}
             choose={choose}
             selected={selection?.query === current ? selection.key : undefined}

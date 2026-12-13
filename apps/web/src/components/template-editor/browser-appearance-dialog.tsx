@@ -1,3 +1,4 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { lazy, Suspense, useReducer } from "react";
 import type { BrowserTemplateSettings, NoteTemplate } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -58,7 +59,7 @@ export function BrowserAppearanceDialog({
           <DialogTitle>Browser appearance</DialogTitle>
           <DialogDescription>{template.name} · Empty settings use the defaults.</DialogDescription>
         </DialogHeader>
-        <Suspense fallback={<p role="status">Opening template fields…</p>}>
+        <Suspense fallback={<SkeletonRows aria-label="Opening template fields" rows={5} />}>
           {(["front", "back"] as const).map((side) => {
             const label = side === "front" ? "Browser question" : "Browser answer";
             return (

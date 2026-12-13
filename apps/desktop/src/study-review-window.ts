@@ -1,5 +1,5 @@
 import type { BrowserWindow } from "electron";
-import { createWindow } from "./window.ts";
+import { createWindow, firstContent } from "./window.ts";
 
 export function studyReviewWindow(workspaceUrl: string, dismiss: (id: string) => void) {
   let current: { window: BrowserWindow; id: string } | undefined;
@@ -35,8 +35,12 @@ export function studyReviewWindow(workspaceUrl: string, dismiss: (id: string) =>
       });
       window.webContents.on("render-process-gone", () => window.destroy());
       try {
+        const content = firstContent(window);
         await window.loadURL(url.href);
-        if (current?.window === window) focus();
+        // Let the serialized start action finish so the queue can deliver the first card.
+        void content().then(() => {
+          if (current?.window === window) focus();
+        });
       } catch (error) {
         if (current?.window === window) window.destroy();
         throw error;

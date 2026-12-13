@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
@@ -7,18 +8,18 @@ import { s } from "../src/ui";
 export default function DeckName() {
   const { id, path } = useLocalSearchParams<{ id?: string; path?: string }>();
   const [name, setName] = useState(path ?? "");
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run } = useButtonAction();
   const disabled = busy || !name.trim() || name.trim().endsWith("::");
-  async function save() {
+  function save() {
     if (disabled) return;
-    setBusy(true);
-    try {
-      await db.saveDeck(name, id ?? null);
-      router.back();
-    } catch (e) {
-      report(e);
-      setBusy(false);
-    }
+    run(async (signal) => {
+      try {
+        await db.saveDeck(name, id ?? null);
+        if (!signal.aborted) router.back();
+      } catch (e) {
+        report(e);
+      }
+    });
   }
   return (
     <>

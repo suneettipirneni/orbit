@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Suspense, use } from "react";
 import { Rows3, Rows2 } from "lucide-react";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import type { ReactNode } from "react";
@@ -7,14 +9,14 @@ export function ResultPaging({
   result,
   navigation,
   view,
-  loading,
+  extension,
   error,
   retry,
 }: {
   result: BrowserResults;
   navigation?: ReactNode;
   view?: { reading: boolean; change: (value: boolean) => void };
-  loading: boolean;
+  extension?: Promise<void>;
   error?: string;
   retry: () => void;
 }) {
@@ -24,12 +26,16 @@ export function ResultPaging({
       aria-label="Result status"
     >
       <span className="text-caption text-muted-foreground" role="status">
-        {loading ? "Loading more…" : `${result.total.toLocaleString()} results`}
+        <Suspense
+          fallback={<Skeleton role="status" aria-label="Loading more" className="h-3 w-16" />}
+        >
+          <ResultCount result={result} extension={extension} />
+        </Suspense>
       </span>
       {error && (
         <span role="alert" className="text-caption text-destructive">
           {error}{" "}
-          <Button size="xs" variant="ghost" onClick={retry}>
+          <Button size="xs" variant="ghost" action={retry}>
             Retry
           </Button>
         </span>
@@ -67,4 +73,9 @@ export function ResultPaging({
       {navigation}
     </div>
   );
+}
+
+function ResultCount({ result, extension }: { result: BrowserResults; extension?: Promise<void> }) {
+  if (extension) use(extension);
+  return result.total.toLocaleString() + " results";
 }

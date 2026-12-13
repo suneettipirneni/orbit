@@ -118,6 +118,7 @@ Vite builds the React workspace with React Compiler and the Tailwind CSS v4 Vite
 | `packages/contracts`     | Shared command and data types                                   |
 | `packages/collection`    | Live collection owner, sync and collection queries              |
 | `packages/anki-renderer` | React card renderer and Node collection I/O                     |
+| `packages/react-hooks`   | React Actions and async reads shared by web and iOS             |
 | `packages/ui`            | Shared controls and action variants                             |
 | `design`                 | Design direction and audit notes; generated captures stay local |
 
@@ -129,7 +130,17 @@ The web renderer keeps the shell, deck library and card browser in separate fold
 
 Use a reducer when a component needs more than three local state values. Keep effects that synchronize with external systems in purpose-named hooks. Let React Compiler handle memoization. The desktop host owns window lifecycles, and its RPC adapter delegates collection operations to `packages/collection`.
 
+### Responsive controls
+
+Web and iOS both use React Compiler. Keep shared hooks in `@orbit/react-hooks` free of DOM and native imports. The web and native button primitives accept `action(signal)`. Return the request promise so the button can guard against duplicate activation until it settles. A synchronous click handler can still cancel the web action with `preventDefault()`.
+
+Controlled inputs accept `changeAction(next, signal)`. Pass the signal through to cancellable work, check it after non-cancellable calls and update the confirmed value only on success. Handle expected errors in the owner so React can roll the optimistic value back. Each control cancels its own superseded choices. Independent writes such as grading need the scheduler's existing turn checks as well.
+
+Keep a stable read promise above the Suspense boundary. Define its skeleton fallback in the same file as the component it represents, and give it an accessible status label. Keep search fields outside the boundary so they remain available while results arrive.
+
 ## Verification
+
+After `pnpm build`, run `node apps/desktop/test/responsiveness.ts` to exercise a temporary collection with 500 decks and 100,000 cards. It checks bounded rendering, keyboard navigation, loading reveals, scroll restoration, cancellation, rollback and duplicate activation. Timings are local measurements and vary with machine load.
 
 ```sh
 pnpm check

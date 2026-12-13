@@ -80,3 +80,29 @@
     @apply text-control text-muted-foreground;
   }
 }
+
+/* React batches reveals. Keep the surrounding controls live during the fade. */
+:root:has(.workspace, .preview-heading, .study-review) {
+  view-transition-name: none;
+}
+:root:has(.workspace, .preview-heading, .study-review)::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.orbit-reveal) {
+  animation-duration: 120ms;
+}
+::view-transition-new(.orbit-reveal) {
+  animation: orbit-reveal 120ms ease-out both;
+}
+@keyframes orbit-reveal {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.orbit-reveal),
+  ::view-transition-new(.orbit-reveal),
+  ::view-transition-old(.orbit-reveal) {
+    animation: none;
+  }
+}

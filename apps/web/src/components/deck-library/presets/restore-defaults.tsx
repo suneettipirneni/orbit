@@ -1,3 +1,4 @@
+import type { RunAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Button } from "@orbit/ui/button";
 import { FieldError } from "@orbit/ui/components/ui/field";
@@ -21,7 +22,7 @@ export function RestorePresetDefaults({
   preset,
   disabled,
   busy,
-  setBusy,
+  runAction,
   saved,
 }: {
   ticket: string;
@@ -29,29 +30,32 @@ export function RestorePresetDefaults({
   preset: StudyPreset;
   disabled: boolean;
   busy: boolean;
-  setBusy: (value: boolean) => void;
+  runAction: RunAction;
   saved: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   async function restore() {
-    setBusy(true);
-    setError("");
-    try {
-      await request("saveDeckPreset", {
-        ticket,
-        ...(preserveAssignment ? { preserveAssignment: true } : {}),
-        presetId: preset.id,
-        changes: {},
-        restoreDefaults: true,
-      });
-      setOpen(false);
-      saved();
-    } catch (reason) {
-      setError((reason as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    return runAction(async (signal) => {
+      setError("");
+      try {
+        await request(
+          "saveDeckPreset",
+          {
+            ticket,
+            ...(preserveAssignment ? { preserveAssignment: true } : {}),
+            presetId: preset.id,
+            changes: {},
+            restoreDefaults: true,
+          },
+          signal,
+        );
+        setOpen(false);
+        saved();
+      } catch (reason) {
+        setError((reason as Error).message);
+      }
+    });
   }
   return (
     <AlertDialog
@@ -79,7 +83,7 @@ export function RestorePresetDefaults({
         {error && <FieldError role="alert">{error}</FieldError>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={busy} onClick={() => void restore()}>
+          <AlertDialogAction disabled={busy} onClick={() => restore()}>
             {busy ? "Restoring…" : "Restore defaults"}
           </AlertDialogAction>
         </AlertDialogFooter>

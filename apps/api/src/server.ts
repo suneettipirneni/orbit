@@ -163,6 +163,9 @@ export async function listen(
     try {
       if (req.method === "GET" && asset) {
         const body = await readFile(join(root, "apps/web/dist", asset[0]));
+        // Only content-hashed build chunks are shared between Orbit windows.
+        if (/^assets\/[\w-]+-[\w-]{8}\.js$/.test(asset[0]))
+          res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
         res.writeHead(200, { "Content-Type": asset[1] }).end(body);
         return;
       }

@@ -1,3 +1,5 @@
+import { Skeleton } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Button } from "@orbit/ui/button";
 import { Input } from "@orbit/ui/components/ui/input";
@@ -15,7 +17,7 @@ export function SuggestionPanel({
   ordinal: number;
   close: () => void;
 }) {
-  const { result, retry } = useClozeSuggestion(passage.text);
+  const { source, result, retry } = useClozeSuggestion(passage.text);
   const [edited, setEdited] = useState<string>();
   const [error, setError] = useState("");
   const answer = edited ?? (result && "answer" in result ? result.answer : "");
@@ -64,27 +66,30 @@ export function SuggestionPanel({
         </span>
       </p>
       <div className="cloze-entry">
-        {result ? (
-          <>
-            <Field>
-              <FieldLabel htmlFor="cloze-words">Words to hide</FieldLabel>
-              <Input
-                id="cloze-words"
-                value={answer}
-                onChange={(e) => {
-                  setEdited(e.target.value);
-                  setError("");
-                }}
-              />
-            </Field>
-            {"error" in result && <p role="status">{result.error}</p>}
-            {index < 0 && !("error" in result) && (
-              <p role="status">Enter words that occur exactly once in the passage.</p>
-            )}
-          </>
-        ) : (
-          <p role="status">Finding an answer…</p>
-        )}
+        <Read
+          source={source}
+          fallback={<Skeleton role="status" aria-label="Finding an answer" className="h-4 w-2/3" />}
+        >
+          {(result) => (
+            <>
+              <Field>
+                <FieldLabel htmlFor="cloze-words">Words to hide</FieldLabel>
+                <Input
+                  id="cloze-words"
+                  value={answer}
+                  onChange={(e) => {
+                    setEdited(e.target.value);
+                    setError("");
+                  }}
+                />
+              </Field>
+              {"error" in result && <p role="status">{result.error}</p>}
+              {index < 0 && !("error" in result) && (
+                <p role="status">Enter words that occur exactly once in the passage.</p>
+              )}
+            </>
+          )}
+        </Read>
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

@@ -1,3 +1,4 @@
+import { type RunAction } from "@orbit/react-hooks";
 import { useState, type FormEvent } from "react";
 import { Button } from "@orbit/ui/button";
 import {
@@ -17,14 +18,14 @@ export function SyncSettingsForm({
   profile,
   signOut,
   busy,
-  setBusy,
+  runAction,
   saved,
 }: {
   initial: SyncOverview;
   profile: string;
   signOut: boolean;
   busy: boolean;
-  setBusy: (v: boolean) => void;
+  runAction: RunAction;
   saved: () => void;
 }) {
   const [endpoint, setEndpoint] = useState(initial.endpoint);
@@ -33,55 +34,59 @@ export function SyncSettingsForm({
   const switching = initial.signedIn && endpoint.trim() !== initial.endpoint;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+
     const form = event.currentTarget;
     const data = new FormData(form);
     const base = { profile, version: initial.settingsVersion };
     setError("");
-    setBusy(true);
-    try {
-      if (signOut) await request("disconnectSyncAccount", base);
-      else {
-        const url = endpoint.trim();
-        const fields = form.elements;
-        const number = (name: string) => (fields.namedItem(name) as HTMLInputElement).valueAsNumber;
-        const settings = {
-          endpoint: url,
-          automatic: data.has("automatic"),
-          mediaEnabled: media,
-          periodicMinutes: media ? number("periodicMinutes") : initial.periodicMinutes,
-          timeoutSeconds: number("timeoutSeconds"),
-        };
-        if (
-          url &&
-          url !== initial.endpoint &&
-          (!/^https?:\/\//i.test(url) || !URL.canParse(url) || /[\s\\]/.test(url))
-        ) {
-          (fields.namedItem("endpoint") as HTMLInputElement).focus();
-          throw new Error("Enter an HTTP or HTTPS server URL.");
-        }
-        const intervalInvalid =
-          !Number.isSafeInteger(settings.periodicMinutes) || settings.periodicMinutes < 0;
-        if (!validSyncSettings(settings)) {
-          (
-            fields.namedItem(
-              intervalInvalid ? "periodicMinutes" : "timeoutSeconds",
-            ) as HTMLInputElement
-          ).focus();
-          throw new Error(
-            intervalInvalid
-              ? "Enter a media interval of 0 or more whole minutes."
-              : "Enter a timeout from 30 to 99,999 whole seconds.",
+    return runAction(async (signal) => {
+      try {
+        if (signOut) await request("disconnectSyncAccount", base, signal);
+        else {
+          const url = endpoint.trim();
+          const fields = form.elements;
+          const number = (name: string) =>
+            (fields.namedItem(name) as HTMLInputElement).valueAsNumber;
+          const settings = {
+            endpoint: url,
+            automatic: data.has("automatic"),
+            mediaEnabled: media,
+            periodicMinutes: media ? number("periodicMinutes") : initial.periodicMinutes,
+            timeoutSeconds: number("timeoutSeconds"),
+          };
+          if (
+            url &&
+            url !== initial.endpoint &&
+            (!/^https?:\/\//i.test(url) || !URL.canParse(url) || /[\s\\]/.test(url))
+          ) {
+            (fields.namedItem("endpoint") as HTMLInputElement).focus();
+            throw new Error("Enter an HTTP or HTTPS server URL.");
+          }
+          const intervalInvalid =
+            !Number.isSafeInteger(settings.periodicMinutes) || settings.periodicMinutes < 0;
+          if (!validSyncSettings(settings)) {
+            (
+              fields.namedItem(
+                intervalInvalid ? "periodicMinutes" : "timeoutSeconds",
+              ) as HTMLInputElement
+            ).focus();
+            throw new Error(
+              intervalInvalid
+                ? "Enter a media interval of 0 or more whole minutes."
+                : "Enter a timeout from 30 to 99,999 whole seconds.",
+            );
+          }
+          await request(
+            "saveSyncSettings",
+            { ...base, settings, fullSync: data.has("fullSync") },
+            signal,
           );
         }
-        await request("saveSyncSettings", { ...base, settings, fullSync: data.has("fullSync") });
+        saved();
+      } catch (cause) {
+        setError((cause as Error).message);
       }
-      saved();
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   return (
     <form

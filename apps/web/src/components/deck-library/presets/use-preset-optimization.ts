@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { RunAction } from "@orbit/react-hooks";
+import { useOptimistic, useState } from "react";
 import type {
   EvaluationResult,
   PresetEvaluation,
@@ -19,40 +20,46 @@ export interface EvaluationState {
   staged?: EvaluationResult;
   message?: string;
 }
-export function usePresetOptimization(setBusy: (value: boolean) => void) {
-  const [state, setState] = useState<State>({ phase: "idle" });
-  const [evaluation, setEvaluation] = useState<EvaluationState>({});
+export function usePresetOptimization(runAction: RunAction) {
+  const [savedFit, setState] = useState<State>({ phase: "idle" });
+  const [savedEvaluation, setEvaluation] = useState<EvaluationState>({});
+  const [state, showFit] = useOptimistic(savedFit);
+  const [evaluation, showEvaluation] = useOptimistic(savedEvaluation);
   const id = state.phase === "ready" ? state.result.optimizationId : undefined;
   async function optimize(input: Omit<PresetOptimization, "job">) {
-    const job = crypto.randomUUID().replaceAll("-", "");
-    setState({ phase: "running", job });
-    setEvaluation(({ saved }) => ({ saved }));
-    setBusy(true);
-    try {
-      const result = await request("optimizeDeckPreset", { ...input, job });
-      setState({ phase: "ready", result });
-    } catch (error) {
-      const message = (error as Error).message;
-      setState(
-        message === "Optimization stopped." ? { phase: "stopped" } : { phase: "error", message },
-      );
-    } finally {
-      setBusy(false);
-    }
+    return runAction(async (signal) => {
+      const job = crypto.randomUUID().replaceAll("-", "");
+      showFit({ phase: "running", job });
+      setEvaluation(({ saved }) => ({ saved }));
+
+      try {
+        const result = await request("optimizeDeckPreset", { ...input, job }, signal);
+        setState({ phase: "ready", result });
+      } catch (error) {
+        const message = (error as Error).message;
+        setState(
+          message === "Optimization stopped." ? { phase: "stopped" } : { phase: "error", message },
+        );
+      }
+    });
   }
   async function evaluate(input: Omit<PresetEvaluation, "job" | "optimizationId">) {
-    const job = crypto.randomUUID().replaceAll("-", "");
-    setEvaluation((current) => ({ ...current, job, message: "Evaluating review history…" }));
-    setBusy(true);
-    try {
-      const result = await request("evaluateDeckPreset", { ...input, job, optimizationId: id });
-      setEvaluation(result);
-    } catch (error) {
-      const message = (error as Error).message;
-      setEvaluation((current) => ({ ...current, job: undefined, message }));
-    } finally {
-      setBusy(false);
-    }
+    return runAction(async (signal) => {
+      const job = crypto.randomUUID().replaceAll("-", "");
+      showEvaluation((current) => ({ ...current, job, message: "Evaluating review history…" }));
+
+      try {
+        const result = await request(
+          "evaluateDeckPreset",
+          { ...input, job, optimizationId: id },
+          signal,
+        );
+        setEvaluation(result);
+      } catch (error) {
+        const message = (error as Error).message;
+        setEvaluation((current) => ({ ...current, job: undefined, message }));
+      }
+    });
   }
   async function stop() {
     const job = evaluation.job ?? (state.phase === "running" ? state.job : undefined);

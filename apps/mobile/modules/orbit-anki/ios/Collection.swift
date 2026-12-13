@@ -40,6 +40,12 @@ actor Collection {
     private var media: URL { folder.appending(path: "collection.media") }
     private var backend: Backend?
     private var issued: Turn?
+    private enum Matches {
+        case all(before: String, remaining: Int)
+        case filtered(ArraySlice<String>)
+    }
+    private var searches: [String: (Matches, Int)] = [:]
+    private let pageSize = 60
 
     init(folder: URL = .applicationSupportDirectory) {
         self.folder = folder
@@ -76,10 +82,14 @@ actor Collection {
         return rows
     }
 
-    func library() throws -> Library {
+    func decks() throws -> [Deck] {
         struct Tree: Decodable { let children: [Deck] }
         let data = try engine().data("DeckTree", ["now": Int(Date.now.timeIntervalSince1970)])
-        let tree = try JSONDecoder().decode(Tree.self, from: data)
+        return try JSONDecoder().decode(Tree.self, from: data).children
+    }
+
+    func library() throws -> Library {
+        let tree = try decks()
         let timing = try call("SchedTimingToday")
         let cutoff: String = try timing.read("nextDayAt")
         let today: Int = try timing.read("daysElapsed")
@@ -89,21 +99,22 @@ actor Collection {
         var days = (-7 ... -1).compactMap { offset in
             calendar.date(byAdding: .day, value: offset, to: end).map { Day(date: $0) }
         }
-        if let first = days.first {
+        // Use local calendar boundaries (including DST) and only transfer
+        // aggregate counts across the native bridge, regardless of review volume.
+        let boundaries = days.map { Int($0.date.timeIntervalSince1970 * 1000) } + [Int(seconds * 1000)]
+        for i in days.indices {
             let records = try rows("""
-                SELECT id, ease, time FROM revlog
-                WHERE id >= ? AND id < ? AND ease BETWEEN 1 AND 4
-                """, [Int(first.date.timeIntervalSince1970 * 1000), Int(seconds * 1000)])
-            var times = Array(repeating: 0, count: days.count)
+                SELECT ease, count(*), sum(time) FROM revlog
+                WHERE id >= ? AND id < ? AND ease BETWEEN 1 AND 4 GROUP BY ease
+                """, [boundaries[i], boundaries[i + 1]])
+            var milliseconds = 0
             for record in records {
-                guard let ms = record[0] as? Int, let grade = record[1] as? Int,
-                      let time = record[2] as? Int,
-                      let i = days.lastIndex(where: { Int($0.date.timeIntervalSince1970 * 1000) <= ms })
-                else { continue }
-                days[i].ratings[grade - 1] += 1
-                times[i] += time
-                days[i].seconds = times[i] / 1000
+                guard let grade = record[0] as? Int, let count = record[1] as? Int,
+                      let time = record[2] as? Int else { continue }
+                days[i].ratings[grade - 1] = count
+                milliseconds += time
             }
+            days[i].seconds = milliseconds / 1000
         }
         // Keep the date buckets aligned with packages/collection/src/native/forecast-search.ts.
         // Anki's DB proxy clears undo for statements that don't start with SELECT.
@@ -121,7 +132,7 @@ actor Collection {
         for row in schedule {
             if let day = row[0] as? Int, let n = row[1] as? Int { forecast[day] = n }
         }
-        return Library(decks: tree.children, days: days, forecast: forecast)
+        return Library(decks: tree, days: days, forecast: forecast)
     }
 
     @discardableResult
@@ -210,7 +221,7 @@ actor Collection {
     }
 
     func exportDeck(_ deckID: String) throws -> URL {
-        guard let deck = try library().all.first(where: { $0.id == deckID }) else {
+        guard let deck = try decks().flatMap(\.branch).first(where: { $0.id == deckID }) else {
             throw OrbitError("Deck not found.")
         }
         let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -226,6 +237,54 @@ actor Collection {
 }
 
 extension Collection {
+    // Keep filtered ID snapshots here, scoped to the focused search. For the
+    // default view the last primary key is enough to fetch each successive page.
+    func browse(_ text: String, scope: String, deckID: String?) throws -> CardPage {
+        let token = UUID().uuidString
+        if text.isEmpty && scope.isEmpty && deckID == nil {
+            let total = try rows("SELECT count(*) FROM cards", []).first?.first as? Int ?? 0
+            return try allCards(before: nil, remaining: total, total: total, token: token)
+        }
+        let ids = try search(text, scope: scope, deckID: deckID)
+        return try filteredCards(ids[...], total: ids.count, token: token)
+    }
+
+    func more(_ token: String) throws -> CardPage {
+        guard let (matches, total) = searches[token] else {
+            throw OrbitError("This search has ended.")
+        }
+        switch matches {
+        case let .all(before, remaining):
+            return try allCards(before: before, remaining: remaining, total: total, token: token)
+        case let .filtered(ids):
+            return try filteredCards(ids, total: total, token: token)
+        }
+    }
+
+    func endSearch(_ token: String) {
+        searches[token] = nil
+    }
+
+    private func allCards(before: String?, remaining: Int, total: Int, token: String) throws -> CardPage {
+        let found = try rows("SELECT id FROM cards " + (before == nil ? "" : "WHERE id < ? ") +
+                             "ORDER BY id DESC LIMIT ?", before.map { [$0, pageSize] } ?? [pageSize])
+        let ids = found.compactMap { ($0[0] as? Int).map(String.init) }
+        let result = try page(ids)
+        if let last = ids.last, remaining > ids.count {
+            searches[token] = (.all(before: last, remaining: remaining - ids.count), total)
+        } else {
+            endSearch(token)
+        }
+        return CardPage(rows: result, total: total, cursor: searches[token] == nil ? nil : token)
+    }
+
+    private func filteredCards(_ ids: ArraySlice<String>, total: Int, token: String) throws -> CardPage {
+        let result = try page(Array(ids.prefix(pageSize)))
+        let rest = ids.dropFirst(pageSize)
+        searches[token] = rest.isEmpty ? nil : (.filtered(rest), total)
+        return CardPage(rows: result, total: total, cursor: rest.isEmpty ? nil : token)
+    }
+
     func search(_ text: String, scope: String, deckID: String?) throws -> [String] {
         var nodes: [Object] = [text, scope].filter { !$0.isEmpty }.map { ["parsableText": $0] }
         if let deckID { nodes.append(["deck": try call("GetDeck", ["did": deckID]).read("name") as String]) }
@@ -239,13 +298,13 @@ extension Collection {
         guard !ids.isEmpty else { return [] }
         let params = Array(repeating: "?", count: ids.count).joined(separator: ",")
         return try rows("""
-            SELECT c.id, d.name, n.flds, n.tags, c.queue FROM cards c
+            SELECT c.id, d.name, CASE WHEN instr(n.flds,char(31)) > 0
+              THEN substr(n.flds,1,instr(n.flds,char(31))-1) ELSE n.flds END, n.tags, c.queue FROM cards c
             JOIN notes n ON n.id=c.nid JOIN decks d ON d.id=c.did
             WHERE c.id IN (\(params)) ORDER BY c.id DESC
             """, ids).compactMap { row in
             guard let id = row[0] as? Int, let deck = row[1] as? String,
-                  let fields = row[2] as? String, let tags = row[3] as? String else { return nil }
-            let first = fields.components(separatedBy: "\u{1f}")[0]
+                  let first = row[2] as? String, let tags = row[3] as? String else { return nil }
             let title: String = try call("StripHtml", ["text": first, "mode": "PRESERVE_MEDIA_FILENAMES"]).read("val")
             return CardRow(id: String(id), deck: deck.replacingOccurrences(of: "\u{1f}", with: " › "),
                            title: title.isEmpty ? "Untitled card" : title,

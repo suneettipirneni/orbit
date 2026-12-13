@@ -88,7 +88,7 @@ export function StudyOutlook({
               { value: "history", label: "Activity" },
               { value: "availability", label: "By deck" },
             ]}
-            onChange={setPeriod}
+            changeAction={(next) => setPeriod(next)}
           />
         </header>
         {data && reviews > 0 ? (
@@ -102,10 +102,8 @@ export function StudyOutlook({
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
-          ) : days ? (
-            <WeekChart key={period} days={days} history={period === "history"} />
           ) : (
-            <p role="status">Loading study activity…</p>
+            days && <WeekChart key={period} days={days} history={period === "history"} />
           ))}
         {period === "availability" && (
           <div className="outlook-load">

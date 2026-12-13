@@ -12,8 +12,9 @@ import { isLiquidGlassAvailable, isGlassEffectAPIAvailable } from "expo-glass-ef
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { Stack } from "expo-router";
 import { type PropsWithChildren } from "react";
+import { useButtonAction, type ButtonAction } from "@orbit/react-hooks";
 import {
-  ActivityIndicator,
+  type ViewStyle,
   DynamicColorIOS,
   ScrollView,
   StyleSheet,
@@ -68,18 +69,19 @@ export const glassAvailable = isGlassEffectAPIAvailable() && isLiquidGlassAvaila
 export function Button({
   label,
   press,
+  action,
   secondary = false,
   disabled = false,
   icon,
   inline = false,
 }: {
   label: string;
-  press: () => void;
   secondary?: boolean;
   disabled?: boolean;
   icon?: SFSymbol;
   inline?: boolean;
-}) {
+} & ({ press: () => void; action?: never } | { action: ButtonAction; press?: never })) {
+  const { pending, activate } = useButtonAction();
   const style = glassAvailable
     ? secondary
       ? "glass"
@@ -94,11 +96,13 @@ export function Button({
       modifiers={[dynamicTypeSize({ max: "accessibility1" })]}
     >
       <NativeButton
-        onPress={press}
+        onPress={() => {
+          if (!disabled) activate(press, action);
+        }}
         modifiers={[
           buttonStyle(style),
           controlSize("large"),
-          disable(disabled),
+          disable(disabled || pending),
           ...(!secondary ? [tint(color.action)] : []),
         ]}
       >
@@ -132,17 +136,19 @@ export function Page({
     </ScrollView>
   );
 }
-export function Pending({ error, retry }: { error?: string; retry?: () => void }) {
+export function Skeleton({ width = "100%", height = 16 }: Pick<ViewStyle, "width" | "height">) {
+  return (
+    <View style={{ width, height, borderRadius: 8, backgroundColor: color.line, opacity: 0.7 }} />
+  );
+}
+
+export function LoadError({ error, retry }: { error: string; retry?: ButtonAction }) {
   return (
     <View style={[s.screen, s.center]}>
-      {error ? (
-        <>
-          <Text style={s.body}>{error}</Text>
-          {retry && <Button secondary label="Try again" press={retry} />}
-        </>
-      ) : (
-        <ActivityIndicator />
-      )}
+      <Text accessibilityRole="alert" style={s.body}>
+        {error || "Unable to open collection."}
+      </Text>
+      {retry && <Button secondary label="Try again" action={retry} />}
     </View>
   );
 }

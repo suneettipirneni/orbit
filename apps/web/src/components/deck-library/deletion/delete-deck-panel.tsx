@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction } from "@orbit/react-hooks";
+import { Read } from "../../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -7,7 +10,8 @@ import type { DeckDeletion } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 import { useBrowserDetails } from "../../card-browser/use-note-fields";
 
-const load = (deckId: number) => request("previewDeleteDeck", { deckId });
+const load = (deckId: number, signal?: AbortSignal) =>
+  request("previewDeleteDeck", { deckId }, signal);
 
 export function DeleteDeckPanel({
   deckId,
@@ -22,22 +26,26 @@ export function DeleteDeckPanel({
   close: () => void;
   deleted: (path: string, ticket?: string) => void;
 }) {
-  const { fields: scope, error: loadError } = useBrowserDetails(load, deckId, undefined);
-  const [saving, setSaving] = useState(false);
+  const {
+    source: read,
+    fields: scope,
+    error: loadError,
+  } = useBrowserDetails(load, deckId, undefined);
+  const { pending: saving, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   const kind = scope?.filtered ? "Filtered deck" : "Regular deck";
   const action = deckId === 1 ? "Clear deck" : "Delete deck";
-  async function submit() {
-    if (!scope || saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const result = await request("deleteDeck", { ticket: scope.ticket });
-      deleted(scope.path, result.canUndo ? scope.ticket : undefined);
-    } catch (e) {
-      setError((e as Error).message);
-      setSaving(false);
-    }
+  function submit() {
+    if (!scope) return;
+    return execute(async (signal) => {
+      setError("");
+      try {
+        const result = await request("deleteDeck", { ticket: scope.ticket }, signal);
+        deleted(scope.path, result.canUndo ? scope.ticket : undefined);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    });
   }
   return (
     <DetailDrawer
@@ -57,17 +65,19 @@ export function DeleteDeckPanel({
           <Button variant="outline" disabled={saving} onClick={close}>
             Cancel
           </Button>
-          <Button variant="destructive" disabled={!scope || saving} onClick={() => void submit()}>
+          <Button variant="destructive" disabled={!scope || saving} action={() => submit()}>
             {saving ? "Removing…" : action}
           </Button>
         </>
       }
     >
-      {scope ? (
-        <DeletionImpact scope={scope} />
-      ) : (
-        !loadError && <p role="status">Checking deck contents…</p>
-      )}
+      <Read
+        source={read}
+        fallback={<SkeletonRows aria-label="Checking deck contents" rows={2} />}
+        failure={() => null}
+      >
+        {(scope) => <DeletionImpact scope={scope} />}
+      </Read>
       {(error || loadError) && (
         <Alert variant="destructive">
           <AlertDescription>{error || loadError}</AlertDescription>

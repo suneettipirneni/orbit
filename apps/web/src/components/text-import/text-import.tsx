@@ -1,3 +1,4 @@
+import { Report } from "../../lib/async-content";
 import { OperationStatus } from "@orbit/ui/components/operation-status";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { FieldSet } from "@orbit/ui/components/ui/field";
@@ -42,12 +43,15 @@ export function TextImport({
             <small className="block text-xs text-muted-foreground">Modified</small>
             {new Date(s.file.modified).toLocaleString()}
           </div>
-          <Button variant="outline" className="ml-auto" disabled={s.pending} onClick={choose}>
+          <Button variant="outline" className="ml-auto" disabled={s.pending} action={choose}>
             <FolderOpen />
             Choose file…
           </Button>
         </div>
-        {s.pending && <OperationStatus title={s.phase ?? "Working"} description={s.file.name} />}
+        <Report
+          source={s.source}
+          fallback={<OperationStatus title={s.phase} description={s.file.name} />}
+        />
         {s.error && (
           <Alert variant="destructive">
             <AlertDescription>{s.error}</AlertDescription>
@@ -89,19 +93,19 @@ export function TextImport({
       </div>
       <footer className="static shrink-0">
         {s.result ? (
-          <Button disabled={s.pending} onClick={() => finish(true)}>
+          <Button disabled={s.pending} action={() => finish(true)}>
             Done
           </Button>
         ) : (
           <>
-            <Button variant="outline" disabled={s.pending} onClick={() => finish(true)}>
+            <Button variant="outline" disabled={s.pending} action={() => finish(true)}>
               Cancel
             </Button>
             <Button
               disabled={
                 s.pending || (!!s.options.typeId && !s.options.fields[0]) || !s.file.rows.length
               }
-              onClick={() => finish(false)}
+              action={() => finish(false)}
             >
               {s.pending ? "Working…" : "Import notes"}
             </Button>

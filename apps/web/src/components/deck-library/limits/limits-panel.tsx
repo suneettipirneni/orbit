@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction } from "@orbit/react-hooks";
+import { Read } from "../../../lib/async-content";
 import { LimitPolicies } from "./limit-policies";
 import { FieldError } from "@orbit/ui/components/ui/field";
 import type { ReactNode } from "react";
@@ -17,7 +20,7 @@ interface Props {
   close: () => void;
   refresh: () => void;
 }
-const load = (deckId: number) => request("deckLimits", { deckId });
+const load = (deckId: number, signal?: AbortSignal) => request("deckLimits", { deckId }, signal);
 function Frame({
   panel,
   actions,
@@ -48,25 +51,25 @@ function Frame({
   );
 }
 export function LimitsPanel(props: Props) {
-  const { fields: source, error } = useBrowserDetails(load, props.deckId, 0);
-  if (source) return <LimitsForm panel={{ ...props, name: source.path }} source={source} />;
+  const { source: read } = useBrowserDetails(load, props.deckId, 0);
+  const frame = (message: ReactNode) => <Frame panel={props}>{message}</Frame>;
   return (
-    <Frame panel={props}>
-      <p className="py-3" role={error ? "alert" : "status"}>
-        {error || "Loading daily limits…"}
-      </p>
-    </Frame>
+    <Read
+      source={read}
+      fallback={frame(<SkeletonRows aria-label="Loading daily limits" rows={3} />)}
+      failure={(error) => frame(<p role="alert">{error}</p>)}
+    >
+      {(source) => <LimitsForm panel={{ ...props, name: source.path }} source={source} />}
+    </Read>
   );
 }
 
 const keys = ["deckNew", "deckReview", "todayNew", "todayReview"] as const;
 function LimitsForm({ panel, source }: { panel: Props; source: DeckLimits }) {
   const initial = (key: keyof LimitOverrides) => source.overrides[key]?.toString() ?? "";
+  const { pending: busy, run: execute } = useButtonAction();
   const [draft, patch] = useReducer(
-    (
-      state: DraftLimits & { policy: Policies; busy: boolean; error: string },
-      update: Partial<typeof state>,
-    ) => ({
+    (state: DraftLimits & { policy: Policies; error: string }, update: Partial<typeof state>) => ({
       ...state,
       ...update,
     }),
@@ -78,7 +81,6 @@ function LimitsForm({ panel, source }: { panel: Props; source: DeckLimits }) {
       deckReview: initial("deckReview"),
       todayNew: initial("todayNew"),
       todayReview: initial("todayReview"),
-      busy: false,
       error: "",
     },
   );
@@ -107,25 +109,31 @@ function LimitsForm({ panel, source }: { panel: Props; source: DeckLimits }) {
   const valid =
     presetValid && keys.every((key) => /^\d*$/.test(draft[key]) && Number(draft[key]) <= 9999);
   async function save() {
-    if (!valid || !changed || draft.busy) return;
-    patch({ busy: true, error: "" });
-    try {
-      await request("saveDeckLimits", {
-        ticket: source.ticket,
-        overrides,
-        ...(shared ? { preset } : {}),
-        ...(policyChanged ? { policy: draft.policy } : {}),
-      });
-      panel.refresh();
-      panel.close();
-    } catch (error) {
-      patch({ busy: false, error: (error as Error).message });
-    }
+    if (!valid || !changed) return;
+    return execute(async (signal) => {
+      patch({ error: "" });
+      try {
+        await request(
+          "saveDeckLimits",
+          {
+            ticket: source.ticket,
+            overrides,
+            ...(shared ? { preset } : {}),
+            ...(policyChanged ? { policy: draft.policy } : {}),
+          },
+          signal,
+        );
+        panel.refresh();
+        panel.close();
+      } catch (error) {
+        patch({ error: (error as Error).message });
+      }
+    });
   }
   return (
     <Frame
       panel={panel}
-      busy={draft.busy}
+      busy={busy}
       actions={
         <>
           {policyChanged && (
@@ -139,11 +147,11 @@ function LimitsForm({ panel, source }: { panel: Props; source: DeckLimits }) {
               {source.presetDecks === 1 ? "deck" : "decks"}.
             </p>
           )}
-          <Button variant="outline" disabled={draft.busy} onClick={panel.close}>
+          <Button variant="outline" disabled={busy} onClick={panel.close}>
             Cancel
           </Button>
-          <Button type="submit" form="deck-limits" disabled={!changed || !valid || draft.busy}>
-            {draft.busy ? "Saving…" : "Save limits"}
+          <Button type="submit" form="deck-limits" disabled={!changed || !valid}>
+            {busy ? "Saving…" : "Save limits"}
           </Button>
         </>
       }
@@ -159,12 +167,12 @@ function LimitsForm({ panel, source }: { panel: Props; source: DeckLimits }) {
           source={source}
           shared={shared && valid}
           draft={draft}
-          disabled={draft.busy}
+          disabled={busy}
           change={(key, value) => patch({ [key]: value })}
         />
         <LimitPolicies
           value={draft.policy}
-          disabled={draft.busy}
+          disabled={busy}
           change={(policy) => patch({ policy })}
         />
         {!valid && <FieldError>Enter a whole number from 0 to 9999.</FieldError>}

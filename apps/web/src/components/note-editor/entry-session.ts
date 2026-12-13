@@ -11,7 +11,7 @@ export interface EntryControls {
   baseline: Snapshot;
   toggle: (checked: boolean) => void;
   continued: (next: NextDraft) => void;
-  pin: (name: string, pinned: boolean) => Promise<void>;
+  pin: (name: string, pinned: boolean, signal: AbortSignal) => Promise<void>;
 }
 
 export interface Session {

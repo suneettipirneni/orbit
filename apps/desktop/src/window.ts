@@ -6,7 +6,7 @@ export function createWindow(
   width: number,
   height: number,
   trustedOrigin: string,
-  surface: "workspace" | "viewer" | "study" = "viewer",
+  surface: "workspace" | "viewer" | "study" | "preview" = "viewer",
   clozeSuggestions = false,
 ) {
   const sidebarMaterial = process.platform === "darwin" && surface === "workspace";
@@ -32,7 +32,7 @@ export function createWindow(
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      ...(surface === "study" && {
+      ...((surface === "study" || surface === "preview") && {
         preload: fileURLToPath(new URL("./study-preload.cjs", import.meta.url)),
       }),
       ...(surface === "workspace" && {
@@ -71,4 +71,26 @@ export function createWindow(
       source.getURL().split("#")[0] === trustedOrigin + "/",
   );
   return window;
+}
+
+// The first browser paint can be an empty root. Prefer the renderer's first
+// usable content, with a bounded fallback for slow collections or error states.
+export function firstContent(window: BrowserWindow) {
+  const ipc = window.webContents.ipc;
+  let resolve!: () => void;
+  const ready = new Promise<void>((done) => {
+    resolve = done;
+  });
+  function rendered(event: Electron.IpcMainEvent) {
+    if (!window.isDestroyed() && event.senderFrame === window.webContents.mainFrame) resolve();
+  }
+  ipc.on("orbit:content", rendered);
+  window.once("closed", resolve);
+  return async () => {
+    const fallback = setTimeout(resolve, 500);
+    await ready;
+    clearTimeout(fallback);
+    ipc.removeListener("orbit:content", rendered);
+    window.removeListener("closed", resolve);
+  };
 }

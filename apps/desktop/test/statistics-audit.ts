@@ -33,7 +33,36 @@ try {
     try {
       const page = await browser.newPage({ viewport: { width: 1240, height: 820 } });
       await page.goto(server.url);
+      // Hold the two independent reads. The previous screen should stay usable
+      // while the module and report load, then only the chart should be pending.
+      let releaseReport!: () => void, releaseForecast!: () => void;
+      const reportGate = new Promise<void>((resolve) => (releaseReport = resolve));
+      const forecastGate = new Promise<void>((resolve) => (releaseForecast = resolve));
+      const reportStarted = page.waitForRequest(
+        (r) =>
+          r.url().endsWith("/api") &&
+          r.postDataJSON().command === "statistics" &&
+          r.postDataJSON().input.days === 30,
+      );
+      const forecastStarted = page.waitForRequest(
+        (r) => r.url().endsWith("/api") && r.postDataJSON().command === "dueForecast",
+      );
+      await page.route("**/api", async (route) => {
+        const { command, input } = route.request().postDataJSON();
+        if (command === "statistics" && input.days === 30) await reportGate;
+        if (command === "dueForecast") await forecastGate;
+        await route.continue();
+      });
       await page.getByRole("button", { name: "Statistics", exact: true }).click();
+      await Promise.all([reportStarted, forecastStarted]);
+      await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
+      assert.equal(await page.getByText("Loading statistics…").count(), 0);
+      releaseReport();
+      await page.getByRole("table", { name: "Daily reviews" }).waitFor();
+      await page.getByRole("status", { name: "Loading due forecast" }).waitFor();
+      releaseForecast();
+      await page.getByLabel("Forecast period").waitFor();
+      await page.unroute("**/api");
       const scope = page.getByLabel("Deck scope");
       await chooseOption(scope, { label: "Astronomy" });
       const count = expected.history.reduce((a, d) => a + d.answers.reduce((x, y) => x + y), 0);

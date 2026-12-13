@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import type { PreviewSearch } from "@orbit/contracts";
 import { InspectorProperties } from "./inspector-properties";
@@ -48,12 +50,12 @@ export function CardInspector({
   onOpenChange,
 }: Props) {
   const [editError, setEditError] = useState<{ id: number; message: string }>();
-  const { fields: info, error } = useBrowserDetails(loadCardInfo, card.id, revision);
+  const { source, fields: info, error } = useBrowserDetails(loadCardInfo, card.id, revision);
   const question = info?.question || card.question;
-  function preview() {
+  function preview(signal: AbortSignal) {
     setEditError(undefined);
-    void request("previewCard", { cardId: card.id, search: previewSearch }).catch((error: Error) =>
-      setEditError({ id: card.id, message: error.message }),
+    return request("previewCard", { cardId: card.id, search: previewSearch }, signal).catch(
+      (error: Error) => setEditError({ id: card.id, message: error.message }),
     );
   }
   return (
@@ -63,14 +65,19 @@ export function CardInspector({
       open={open}
       title={question}
       reading={
-        info ? (
-          <div className="inspector-answer inspector-reading">
-            <FieldValues title={question} fields={info.fields} />
-            <SideMedia media={info.answerMedia} />
-          </div>
-        ) : (
-          !error && <p role="status">Loading note…</p>
-        )
+        <Read
+          key={card.id}
+          source={source}
+          fallback={<SkeletonRows aria-label="Loading note" rows={3} />}
+          failure={() => null}
+        >
+          {(info) => (
+            <div className="inspector-answer inspector-reading">
+              <FieldValues title={question} fields={info.fields} />
+              <SideMedia media={info.answerMedia} />
+            </div>
+          )}
+        </Read>
       }
       description={card.noteType + " · " + card.template}
       onOpenChange={(value) => {
@@ -91,15 +98,15 @@ export function CardInspector({
             Edit note
           </Button>
           {desktop ? (
-            <Button variant="outline" onClick={preview}>
+            <Button variant="outline" action={preview}>
               <AppWindow />
               Preview
             </Button>
           ) : (
             <Button
               variant="outline"
-              onClick={() =>
-                void navigator.clipboard
+              action={() =>
+                navigator.clipboard
                   .writeText(question)
                   .catch((error: Error) => setEditError({ id: card.id, message: error.message }))
               }

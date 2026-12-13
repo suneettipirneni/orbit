@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { Read } from "../../../lib/async-content";
 import { searchOptionsTrigger } from "../search-options";
 import { useState, type ReactNode } from "react";
 import { Tags } from "lucide-react";
@@ -10,12 +13,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@orbit/ui/components/ui/dialog";
-import { FieldError } from "@orbit/ui/components/ui/field";
 import { request } from "../../../lib/api";
 import { useBrowserDetails } from "../use-note-fields";
 import { TagCatalogForm } from "./tag-catalog-form";
 
-const load = () => request("tagCatalog", {});
+const load = (_: unknown, signal?: AbortSignal) => request("tagCatalog", {}, signal);
 export function ManageTags({ disabled, refresh }: { disabled: boolean; refresh: () => void }) {
   const [open, setOpen] = useState(false);
   return (
@@ -54,7 +56,7 @@ export function TagManagerDialog({
   children?: ReactNode;
   returnFocus?: () => HTMLElement | null;
 }) {
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: runAction } = useButtonAction();
   return (
     <Dialog
       open={open}
@@ -74,7 +76,7 @@ export function TagManagerDialog({
         {open && (
           <TagCatalogLoader
             busy={busy}
-            setBusy={setBusy}
+            runAction={runAction}
             refresh={refresh}
             initialName={initialName}
           />
@@ -85,16 +87,14 @@ export function TagManagerDialog({
 }
 function TagCatalogLoader(props: {
   busy: boolean;
-  setBusy: (v: boolean) => void;
+  runAction: RunAction;
   refresh: () => void;
   initialName?: string;
 }) {
-  const { fields, error } = useBrowserDetails(load, null, 0);
-  if (!fields)
-    return error ? (
-      <FieldError role="alert">{error}</FieldError>
-    ) : (
-      <p role="status">Loading tags…</p>
-    );
-  return <TagCatalogForm initial={fields} {...props} />;
+  const { source } = useBrowserDetails(load, null, 0);
+  return (
+    <Read source={source} fallback={<SkeletonRows aria-label="Loading tags" rows={5} />}>
+      {(fields) => <TagCatalogForm initial={fields} {...props} />}
+    </Read>
+  );
 }

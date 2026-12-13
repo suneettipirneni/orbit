@@ -38,7 +38,7 @@ export function MediaResults({
         </Button>
       )}
       {data.haveTrash && (
-        <Button variant="outline" onClick={restore}>
+        <Button variant="outline" action={restore}>
           Restore media trash
         </Button>
       )}

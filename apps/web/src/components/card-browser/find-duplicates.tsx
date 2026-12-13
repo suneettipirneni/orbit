@@ -1,3 +1,5 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { Report } from "../../lib/async-content";
 import { searchOptionsTrigger } from "./search-options";
 import { useContext, useState } from "react";
 import { ScanSearch } from "lucide-react";
@@ -78,21 +80,18 @@ function DuplicateCheck({
         submit={() => void run("Duplicates", criteria.field)}
       />
       {(s.error || criteria.error) && <FieldError>{s.error || criteria.error}</FieldError>}
-      {s.pending && (
-        <p role="status" className="text-control text-muted-foreground">
-          Checking notes…
-        </p>
-      )}
-      {report && report.field === criteria.field && report.query === criteria.query.trim() && (
-        <DuplicateResults
-          {...report}
-          browse={browse}
-          tagDuplicates={async (undo) => {
-            await tagDuplicates(undo);
-            refresh();
-          }}
-        />
-      )}
+      <Report source={s.source} fallback={<SkeletonRows aria-label="Checking notes" rows={2} />}>
+        {report && report.field === criteria.field && report.query === criteria.query.trim() && (
+          <DuplicateResults
+            {...report}
+            browse={browse}
+            tagDuplicates={async (undo) => {
+              await tagDuplicates(undo);
+              refresh();
+            }}
+          />
+        )}
+      </Report>
     </FieldSet>
   );
 }

@@ -1,3 +1,4 @@
+import { useButtonAction } from "@orbit/react-hooks";
 import { FieldError, FieldSet } from "@orbit/ui/components/ui/field";
 import {
   Dialog,
@@ -25,7 +26,6 @@ interface State {
   format: ExportFormat;
   deckId?: number;
   include: ExportOption[];
-  pending: boolean;
   error?: string;
   result?: Extract<ExportResult, { saved: true }>;
 }
@@ -42,37 +42,42 @@ export function ExportDialog({
   selection?: ExportSelection;
   close: () => void;
 }) {
+  const { pending, run: execute } = useButtonAction();
   const [s, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
     {
       format: "apkg",
       deckId: selected,
       include: ["media", "presets", "html", "tags", "deck", "notetype", "guid"],
-      pending: false,
     },
   );
   async function save() {
-    if (s.pending) return;
-    patch({ pending: true, error: undefined });
-    try {
-      const result = await request("exportFile", {
-        profile,
-        format: s.format,
-        selection,
-        deckId: selection || s.format === "colpkg" ? undefined : s.deckId,
-        include: s.include.filter((key) => formatOptions[s.format].includes(key)),
-      });
-      patch({ pending: false, result: result.saved ? result : undefined });
-    } catch (e) {
-      patch({ pending: false, error: (e as Error).message });
-    }
+    return execute(async (signal) => {
+      patch({ error: undefined });
+      try {
+        const result = await request(
+          "exportFile",
+          {
+            profile,
+            format: s.format,
+            selection,
+            deckId: selection || s.format === "colpkg" ? undefined : s.deckId,
+            include: s.include.filter((key) => formatOptions[s.format].includes(key)),
+          },
+          signal,
+        );
+        patch({ result: result.saved ? result : undefined });
+      } catch (e) {
+        patch({ error: (e as Error).message });
+      }
+    });
   }
   return (
     <Dialog
       open
       disablePointerDismissal
       onOpenChange={(open) => {
-        if (!open && !s.pending) close();
+        if (!open && !pending) close();
       }}
     >
       <DialogContent
@@ -109,8 +114,9 @@ export function ExportDialog({
             </span>
           </p>
         ) : (
-          <FieldSet className="export-body @container" disabled={s.pending}>
+          <FieldSet className="export-body @container" disabled={pending}>
             <ExportFields
+              pending={pending}
               {...s}
               decks={decks}
               selection={selection}
@@ -132,12 +138,12 @@ export function ExportDialog({
             <Button onClick={close}>Done</Button>
           ) : (
             <>
-              <Button variant="outline" disabled={s.pending} onClick={close}>
+              <Button variant="outline" disabled={pending} onClick={close}>
                 Cancel
               </Button>
-              <Button disabled={s.pending} onClick={save}>
+              <Button disabled={pending} action={save}>
                 <Download />
-                {s.pending ? "Exporting…" : "Save as…"}
+                {pending ? "Exporting…" : "Save as…"}
               </Button>
             </>
           )}

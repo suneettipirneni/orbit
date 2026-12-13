@@ -2,7 +2,7 @@ import { useState } from "react";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 
-const loadFields = () => request("checkFields", {});
+const loadFields = (_: unknown, signal?: AbortSignal) => request("checkFields", {}, signal);
 export function useDuplicateCriteria(profile: string, initialQuery = "") {
   const { fields, error } = useBrowserDetails(loadFields, profile, 0);
   const [chosen, choose] = useState("");

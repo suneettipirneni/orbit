@@ -1,0 +1,310 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron } from "playwright-core";
+import { root } from "@orbit/collection";
+import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { browserCommands } from "../../../packages/collection/src/native/browser/index.ts";
+
+// Exercise the production renderer and native engine without opening a user profile.
+const directory = await mkdtemp(join(tmpdir(), "orbit-responsiveness-"));
+const database = join(directory, "User 1", "collection.anki2");
+const count = 100000;
+const deckCount = 500;
+try {
+  {
+    using core = openCollection(database, { create: true });
+    const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+    const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
+    note.fields = ["Specimen", "Observation"];
+    core.invoke("AddNote", { note, deckId: 1 });
+    for (let i = 1; i < deckCount; i++) {
+      const deck = core.invoke<{ name: string }>("NewDeck");
+      deck.name = "Group " + String(i).padStart(3, "0");
+      core.invoke("AddDeck", deck);
+    }
+    // Copy the stock schema's single seed record in bulk, keeping IDs unique.
+    core.query(`INSERT INTO notes
+      WITH RECURSIVE series(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM series WHERE i < ${count - 1})
+      SELECT id+i,guid||i,mid,mod,usn,tags,flds||i,sfld,csum,flags,data FROM notes,series`);
+    core.query(`INSERT INTO cards
+      SELECT c.id+n.id-c.nid,n.id,did,ord,c.mod,c.usn,type,queue,due+n.id-c.nid,ivl,factor,reps,lapses,left,odue,odid,c.flags,c.data
+      FROM cards c,notes n WHERE n.id != c.nid`);
+    const browser = browserCommands(core);
+    for (const mode of ["cardGridSource", "noteGridSource"] as const) {
+      const samples = [];
+      for (let page = 0; page < 11; page++) {
+        const start = performance.now();
+        const data = browser[mode]({ scope: "all", query: "", page, includeRetrievability: false });
+        samples.push(performance.now() - start);
+        assert.equal(data.total, count);
+        assert.equal(data.rows.length, 50);
+      }
+      const warm = samples.slice(1).sort((a, b) => a - b);
+      console.log(mode, "first / median subsequent ms", samples[0], (warm[4] + warm[5]) / 2);
+    }
+  }
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron"),
+    args: [join(root, "apps/desktop")],
+    env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
+  });
+  try {
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(10000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    await (await app.browserWindow(page)).evaluate((win) => win.setContentSize(1360, 900));
+    const search = page.getByRole("searchbox", { name: "Find deck" });
+    await search.waitFor();
+    const rows = page.locator(".queue tbody button[id^=deck-]");
+    await rows.first().waitFor();
+    console.log(
+      "Navigation to populated deck list (ms)",
+      await page.evaluate(() =>
+        Math.round(performance.getEntriesByName("orbit:library-ready")[0].startTime),
+      ),
+    );
+    const mounted = await rows.count();
+    console.log("Mounted decks", mounted);
+    assert.ok(mounted < 64);
+    console.log(
+      "Initial JS bytes",
+      await page.evaluate(() =>
+        performance
+          .getEntriesByType("resource")
+          .filter((entry) => entry.name.endsWith(".js"))
+          .reduce((sum, entry) => sum + (entry as PerformanceResourceTiming).decodedBodySize, 0),
+      ),
+    );
+    const requests: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().endsWith("/api")) requests.push(req.postDataJSON().command);
+    });
+
+    // Measure steady-state filter latency independently from startup. The
+    // delayed grid check below also exercises typing through a reveal.
+    await page.locator(".study-outlook").waitFor();
+    await search.click();
+    const timings = [];
+    for (const query of ["Group 49", "", "Group 19", "", "Group 29", ""]) {
+      // Pace independent edits outside the latency measurement.
+      await page.waitForTimeout(120);
+      if (!query) await page.keyboard.press("ControlOrMeta+a");
+      const start = performance.now();
+      if (query) await page.keyboard.insertText(query);
+      else await page.keyboard.press("Backspace");
+      await page.waitForFunction(
+        (value) => {
+          const visible = document.querySelectorAll(".queue tbody button[id^=deck-]");
+          return value
+            ? visible.length === 10 && visible[0].textContent?.includes(value)
+            : visible.length > 10;
+        },
+        query,
+        { timeout: 1000 },
+      );
+      timings.push(Math.round(performance.now() - start));
+      assert.equal(await search.inputValue(), query);
+    }
+    console.log("Filter and clear through commit including input dispatch (ms)", timings);
+    await search.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.locator('.queue button[aria-label="Group 499"]:focus').waitFor();
+    await search.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.locator('.queue button[aria-label="Default"]:focus').waitFor();
+    for (const name of ["Card browser", "Deck library", "Card browser"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      const start = await button.evaluate((el) => {
+        const t = performance.now();
+        (el as HTMLElement).click();
+        return t;
+      });
+      await (
+        name === "Card browser" ? page.locator("[data-browser-row]").first() : rows.first()
+      ).waitFor();
+      console.log(
+        name,
+        "to visible rows (ms)",
+        Math.round((await page.evaluate(() => performance.now())) - start),
+      );
+    }
+    const sources = page.getByRole("tree", { name: "Browser sources" });
+    const items = sources.getByRole("treeitem");
+    await items.first().waitFor();
+    assert.ok((await items.count()) < 65);
+    await sources.locator('[aria-label="Today"]').focus();
+    await page.keyboard.press("End");
+    await sources.locator('[aria-label="Tags"]:focus').waitFor();
+    await page.keyboard.press("Home");
+    await sources.locator('[aria-label="Today"]:focus').waitFor();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const home = button("Deck library");
+    await home.click();
+    await search.fill("Group");
+    const viewport = page.locator(".library-column > .content");
+    await viewport.evaluate((el) => (el.scrollTop = 5000));
+    await page.locator('.queue [data-index="90"]').waitFor({ state: "attached" });
+    let reveal!: () => void;
+    const waitForGrid = new Promise<void>((done) => (reveal = done));
+    await page.route("**/api", async (route) => {
+      if (route.request().postDataJSON().command === "browseCardGrid") await waitForGrid;
+      return route.continue();
+    });
+    await button("Card browser").click();
+    await page
+      .locator(".browser-content")
+      .getByRole("status", { name: "Loading cards", exact: true })
+      .waitFor();
+    await sources.waitFor();
+    // A slow first page can resolve mid-keystroke, even at ordinary typing speed.
+    const gridSearch = page.locator("#card-search");
+    await gridSearch.focus();
+    await page.keyboard.type("Spec", { delay: 120 });
+    reveal();
+    await page.keyboard.type("imen", { delay: 120 });
+    assert.equal(await gridSearch.inputValue(), "Specimen");
+    assert.ok(await gridSearch.evaluate((input) => input === document.activeElement));
+    await page.locator("[data-browser-row]").first().waitFor();
+    await page
+      .locator(".browser-content")
+      .getByRole("status", { name: "Loading cards", exact: true })
+      .waitFor({ state: "hidden" });
+    await page.unroute("**/api");
+    console.log("Verified delayed grid fallback.");
+    await search.waitFor({ state: "hidden" });
+    await home.click();
+    await search.waitFor();
+    assert.equal(await search.inputValue(), "Group");
+    assert.ok(await viewport.evaluate((el) => el.scrollTop > 4000));
+    await button("Clear deck search").click();
+    await viewport.evaluate((el) => (el.scrollTop = 0));
+    await button("Study Default").waitFor();
+    console.log("Deck library retained its filter and scroll position.");
+
+    // Hold the first write indefinitely. The next intent must abort it, not
+    // wait behind it, even while the control still shows its optimistic value.
+    requests.length = 0;
+    const writes: boolean[] = [];
+    let studies = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    await page.route("**/api", async (route) => {
+      const { command, input } = route.request().postDataJSON();
+      if (command === "setSidebar") {
+        writes.push(input.collapsed);
+        if (writes.length === 1) {
+          await gate;
+          return route.abort();
+        }
+        if (writes.length === 3)
+          return route.fulfill({ status: 500, json: { error: "Test preference failure" } });
+      }
+      if (command === "native" && input.action === "study") {
+        studies++;
+        await gate;
+        return route.fulfill({ body: "null", contentType: "application/json" });
+      }
+      return route.continue();
+    });
+    const collapse = button("Collapse sidebar");
+    const expand = button("Expand sidebar");
+    const second = page.waitForResponse(
+      (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "setSidebar",
+    );
+    await collapse.click();
+    await expand.click();
+    await second;
+    await collapse.waitFor();
+    assert.deepEqual(writes, [true, false]);
+    assert.ok(!requests.includes("library"));
+    await collapse.click();
+    await page.getByText("Test preference failure").waitFor();
+    await collapse.waitFor();
+    console.log("Verified optimistic update, supersession and rollback.");
+    const study = button("Study Default");
+    const clicked = page.waitForRequest(
+      (r) => r.url().endsWith("/api") && r.postDataJSON().command === "native",
+    );
+    await study.evaluate((el) => {
+      (el as HTMLElement).click();
+      (el as HTMLElement).click();
+    });
+    await clicked;
+    await page.locator('button[aria-label="Study Default"][aria-busy="true"]:disabled').waitFor();
+    release();
+    await page.locator('button[aria-label="Study Default"]:enabled').waitFor();
+    assert.equal(studies, 1);
+    assert.equal(requests.filter((cmd) => cmd === "native").length, 1);
+    console.log("Verified same-tick double activation sends one study request.");
+    await page.unroute("**/api");
+    await page.addInitScript(() => {
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = (options) => {
+        const transition = start(options);
+        void transition.ready.then(
+          () => {
+            const animated = document
+              .getAnimations()
+              .some((a) => a instanceof CSSAnimation && a.animationName === "orbit-reveal");
+            performance.mark(animated ? "test:revealed" : "test:static");
+          },
+          () => performance.mark("test:skipped"),
+        );
+        return transition;
+      };
+    });
+    for (const reducedMotion of ["no-preference", "reduce"] as const) {
+      await page.emulateMedia({ reducedMotion });
+      // Let the initial layout and virtualizer settle before releasing the report.
+      // React can intentionally skip snapshots when an urgent commit intervenes.
+      let reportReady!: () => void;
+      const reportGate = new Promise<void>((resolve) => (reportReady = resolve));
+      await page.route("**/api", async (route) => {
+        if (route.request().postDataJSON().command === "statistics") await reportGate;
+        await route.continue();
+      });
+      await page.reload();
+      // The report is below 500 decks. React skips transitions outside the viewport.
+      await search.fill("Default");
+      await page
+        .getByRole("status", { name: "Loading study activity", exact: true })
+        .scrollIntoViewIfNeeded();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+            .map((a) => a.finished),
+        );
+      });
+      reportReady();
+      await page.locator(".study-outlook").waitFor();
+      await page.unroute("**/api");
+      await page.waitForFunction(() =>
+        performance.getEntriesByType("mark").some((m) => m.name.startsWith("test:")),
+      );
+      const marks = await page.evaluate(() =>
+        performance.getEntriesByType("mark").map((m) => m.name),
+      );
+      assert.equal(
+        marks.includes("test:revealed"),
+        reducedMotion === "no-preference",
+        marks.join(", "),
+      );
+    }
+    console.log("Verified study outlook reveal and reduced motion.");
+    assert.deepEqual(errors, []);
+  } finally {
+    await app.close();
+  }
+} finally {
+  await rm(directory, { recursive: true, force: true });
+}

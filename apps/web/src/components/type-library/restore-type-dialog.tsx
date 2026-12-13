@@ -1,3 +1,6 @@
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+import { useButtonAction } from "@orbit/react-hooks";
+import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { stockNoteTypes, type StockNoteType, isStockNoteType } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -15,7 +18,8 @@ import { LabeledField } from "@orbit/ui/components/labeled-field";
 import { request } from "../../lib/api";
 import { useBrowserDetails } from "../card-browser/use-note-fields";
 
-const load = (modelId: number) => request("previewRestoreType", { modelId });
+const load = (modelId: number, signal?: AbortSignal) =>
+  request("previewRestoreType", { modelId }, signal);
 
 export function RestoreTypeDialog({
   modelId,
@@ -28,24 +32,28 @@ export function RestoreTypeDialog({
   close: () => void;
   restored: (name: string, ticket?: string) => void;
 }) {
-  const { fields: preview, error: loadError } = useBrowserDetails(load, modelId, undefined);
+  const {
+    source: read,
+    fields: preview,
+    error: loadError,
+  } = useBrowserDetails(load, modelId, undefined);
   const [chosen, setChosen] = useState<StockNoteType>();
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   const kind = preview?.original ?? chosen;
   const stock = preview?.choices.find((c) => c.kind === kind);
   const lostFields = stock && preview?.fields.slice(stock.fields.length);
   const lostTemplates = stock && preview?.templates.slice(stock.templates.length);
-  async function restore() {
-    if (!preview || !kind || busy) return;
-    setBusy(true);
-    try {
-      const { canUndo } = await request("restoreType", { ticket: preview.ticket, kind });
-      restored(preview.name, canUndo ? preview.ticket : undefined);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+  function restore() {
+    if (!preview || !kind) return;
+    return execute(async (signal) => {
+      try {
+        const { canUndo } = await request("restoreType", { ticket: preview.ticket, kind }, signal);
+        restored(preview.name, canUndo ? preview.ticket : undefined);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    });
   }
   return (
     <Dialog
@@ -70,72 +78,76 @@ export function RestoreTypeDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 gap-3 overflow-y-auto wrap-anywhere">
-          {preview ? (
-            <>
-              {preview.original ? (
-                <p>
-                  Restore the fields, templates and styling from{" "}
-                  <strong className="font-medium">{stockNoteTypes[preview.original]}</strong>.
-                </p>
-              ) : (
-                <LabeledField label="Restore from">
-                  {(id) => (
-                    <SelectField
-                      id={id}
-                      value={chosen ?? ""}
-                      disabled={busy}
-                      onValueChange={(v) => {
-                        if (isStockNoteType(v)) setChosen(v);
-                      }}
-                      items={[
-                        { label: "Choose a built-in type", value: "", disabled: true },
-                        ...preview.choices.map((c) => ({
-                          label: stockNoteTypes[c.kind],
-                          value: c.kind,
-                        })),
-                      ]}
-                    />
-                  )}
-                </LabeledField>
-              )}
-              {stock && (
-                <>
-                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-y py-2">
-                    <dt className="text-muted-foreground">Resulting fields</dt>
-                    <dd>{stock.fields.join(" · ")}</dd>
-                    <dt className="text-muted-foreground">Card templates</dt>
-                    <dd>{stock.templates.join(" · ")}</dd>
-                  </dl>
+          <Read
+            source={read}
+            fallback={<SkeletonRows aria-label="Checking notes and cards" rows={2} />}
+            failure={() => null}
+          >
+            {(preview) => (
+              <>
+                {preview.original ? (
                   <p>
-                    Field values carry over by position. Restoring replaces custom templates and
-                    styling.
+                    Restore the fields, templates and styling from{" "}
+                    <strong className="font-medium">{stockNoteTypes[preview.original]}</strong>.
                   </p>
-                  {!!(lostFields?.length || lostTemplates?.length) && (
-                    <section className="grid gap-1" aria-label="Will be removed">
-                      <h3 className="font-medium">Will be removed</h3>
-                      {!!lostFields?.length && (
-                        <p>
-                          Values in {lostFields.join(", ")}{" "}
-                          {lostFields.length === 1 ? "field" : "fields"}
-                        </p>
-                      )}
-                      {!!lostTemplates?.length && (
-                        <p>
-                          Cards generated by {lostTemplates.join(", ")}{" "}
-                          {lostTemplates.length === 1 ? "template" : "templates"}
-                        </p>
-                      )}
-                    </section>
-                  )}
-                  {!preview.original && !lostTemplates?.length && (
-                    <p>The selected type may change which cards each note generates.</p>
-                  )}
-                </>
-              )}
-            </>
-          ) : (
-            !loadError && <p role="status">Checking notes and cards…</p>
-          )}
+                ) : (
+                  <LabeledField label="Restore from">
+                    {(id) => (
+                      <SelectField
+                        id={id}
+                        value={chosen ?? ""}
+                        disabled={busy}
+                        onValueChange={(v) => {
+                          if (isStockNoteType(v)) setChosen(v);
+                        }}
+                        items={[
+                          { label: "Choose a built-in type", value: "", disabled: true },
+                          ...preview.choices.map((c) => ({
+                            label: stockNoteTypes[c.kind],
+                            value: c.kind,
+                          })),
+                        ]}
+                      />
+                    )}
+                  </LabeledField>
+                )}
+                {stock && (
+                  <>
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-y py-2">
+                      <dt className="text-muted-foreground">Resulting fields</dt>
+                      <dd>{stock.fields.join(" · ")}</dd>
+                      <dt className="text-muted-foreground">Card templates</dt>
+                      <dd>{stock.templates.join(" · ")}</dd>
+                    </dl>
+                    <p>
+                      Field values carry over by position. Restoring replaces custom templates and
+                      styling.
+                    </p>
+                    {!!(lostFields?.length || lostTemplates?.length) && (
+                      <section className="grid gap-1" aria-label="Will be removed">
+                        <h3 className="font-medium">Will be removed</h3>
+                        {!!lostFields?.length && (
+                          <p>
+                            Values in {lostFields.join(", ")}{" "}
+                            {lostFields.length === 1 ? "field" : "fields"}
+                          </p>
+                        )}
+                        {!!lostTemplates?.length && (
+                          <p>
+                            Cards generated by {lostTemplates.join(", ")}{" "}
+                            {lostTemplates.length === 1 ? "template" : "templates"}
+                          </p>
+                        )}
+                      </section>
+                    )}
+                    {!preview.original && !lostTemplates?.length && (
+                      <p>The selected type may change which cards each note generates.</p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </Read>
           {(error || loadError) && <FieldError>{error || loadError}</FieldError>}
         </div>
         <DialogFooter className="flex-row justify-end">
@@ -145,7 +157,7 @@ export function RestoreTypeDialog({
           <Button
             variant={lostFields?.length || lostTemplates?.length ? "destructive" : "default"}
             disabled={!stock || busy}
-            onClick={() => void restore()}
+            action={() => restore()}
           >
             {busy ? "Restoring…" : "Restore defaults"}
           </Button>
