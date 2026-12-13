@@ -8,7 +8,7 @@ const types = {
   ".css": "text/css",
   ".js": "text/javascript",
   ".png": "image/png",
-  ".webp": "image/webp",
+  ".mp4": "video/mp4",
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
 };
@@ -19,7 +19,23 @@ createServer(async (request, response) => {
   try {
     const file = path === "/" ? "/index.html" : path;
     const content = await readFile(new URL("./public" + file, import.meta.url));
-    response.writeHead(200, { "Content-Type": types[extname(file)] ?? "text/plain" });
+    response.setHeader("Content-Type", types[extname(file)] ?? "text/plain");
+    // Match production byte serving for video seeking and Safari playback.
+    if (file.endsWith(".mp4")) {
+      response.setHeader("Accept-Ranges", "bytes");
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+      if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(Number(range[2] || content.length - 1), content.length - 1);
+        if (start > end)
+          return response.writeHead(416, { "Content-Range": "bytes */" + content.length }).end();
+        response.writeHead(206, {
+          "Content-Range": `bytes ${start}-${end}/${content.length}`,
+          "Content-Length": end - start + 1,
+        });
+        return response.end(content.subarray(start, end + 1));
+      }
+    }
     response.end(content);
   } catch {
     response.writeHead(404).end();

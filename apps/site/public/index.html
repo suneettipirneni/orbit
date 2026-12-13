@@ -4,6 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Orbit — Anki flashcards for Mac</title>
+    <link rel="canonical" href="https://orbit-flashcards.vercel.app/" />
+    <meta name="theme-color" content="#0c0d10" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Orbit" />
+    <meta property="og:url" content="https://orbit-flashcards.vercel.app/" />
+    <meta property="og:title" content="Orbit — Anki flashcards for Mac" />
+    <meta
+      property="og:description"
+      content="Study, edit, and organize your Anki flashcards offline. Take a guided tour of Orbit for Mac."
+    />
+    <meta property="og:image" content="https://orbit-flashcards.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta
+      property="og:image:alt"
+      content="Three illustrated flashcards above the Orbit logo and the words “Anki, at home on Mac.”"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://orbit-flashcards.vercel.app/og.png" />
+    <meta name="twitter:image:alt" content="Orbit, Anki flashcards for Mac." />
     <meta
       name="description"
       content="Study, edit, and explore your Anki collection locally with Orbit. Download the macOS app for Apple silicon."
@@ -12,6 +33,7 @@
     <link rel="preload" as="font" type="font/woff2" href="/inter.woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
     <script src="/download.js" defer></script>
+    <script src="/tour.js" defer></script>
   </head>
   <body id="top">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -24,36 +46,50 @@
         <path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.6" fill="none" />
       </symbol>
     </svg>
+
     <header>
       <a class="brand" href="#top"><img src="/icon.svg" width="42" height="42" alt="" />Orbit</a>
       <nav aria-label="Main">
-        <a href="#features">Features</a>
-        <a href="https://github.com/suneettipirneni/orbit/releases">Releases</a>
-        <a class="github" href="https://github.com/suneettipirneni/orbit" aria-label="GitHub"
-          ><svg aria-hidden="true"><use href="#github" /></svg><span>GitHub</span
-          ><svg class="arrow" aria-hidden="true"><use href="#arrow" /></svg
+        <a href="#features">Product tour</a>
+        <a href="#start">Get started</a>
+        <a href="https://github.com/suneettipirneni/orbit/releases" class="releases">Releases</a>
+        <a href="https://github.com/suneettipirneni/orbit" aria-label="GitHub" class="github"
+          ><svg aria-hidden="true"><use href="#github" /></svg
         ></a>
       </nav>
     </header>
     <main>
       <section class="hero" aria-labelledby="headline">
-        <h1 id="headline">Anki, in a <em>new light.</em></h1>
+        <div class="constellation" aria-hidden="true">
+          <div class="fan">
+            <svg class="deck" viewBox="0 0 90 110"><use href="/art.svg#iris" /></svg>
+            <svg class="deck" viewBox="0 0 90 110"><use href="/art.svg#teal" /></svg>
+            <svg class="deck" viewBox="0 0 90 110"><use href="/art.svg#amber" /></svg>
+          </div>
+        </div>
+        <h1 id="headline">Anki, at home on Mac.</h1>
         <p class="intro">
-          Orbit is a local-first flashcard app for Mac. Study, edit, and explore your Anki
-          collection in one place.
+          Study, edit, and organize your flashcards offline. Orbit keeps your collection on your
+          Mac.
         </p>
-        <a
-          id="download"
-          href="https://github.com/suneettipirneni/orbit/releases/latest/download/Orbit-macOS-arm64.dmg"
-          aria-describedby="details notice"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path
-              d="M17 0c.1 1.5-.52 3-1.43 4.08-.96 1.16-2.42 2-3.91 1.89-.18-1.42.54-2.96 1.4-3.95C14.03.88 15.64.06 17 0Zm4.67 17.55c-.5 1.52-1.13 2.65-2 3.89-1.04 1.48-2.08 2.53-3.6 2.56-1.4.02-1.85-.88-3.82-.88-1.96 0-2.54.86-3.84.89-1.48.04-2.62-1.24-3.67-2.72C2.68 18.3 1.1 12.85 3.24 9.16a5.77 5.77 0 0 1 4.89-2.98c1.53-.03 2.98 1.02 3.9 1.02.91 0 2.67-1.27 4.5-1.08.77.03 2.94.31 4.34 2.36-.11.07-2.6 1.53-2.57 4.55.04 3.6 3.33 4.5 3.37 4.52Z"
-            />
-          </svg>
-          <span>Download for Mac</span></a
-        >
+        <div class="actions">
+          <a
+            id="download"
+            href="https://github.com/suneettipirneni/orbit/releases/latest/download/Orbit-macOS-arm64.dmg"
+            aria-describedby="details notice"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M17 0c.1 1.5-.52 3-1.43 4.08-.96 1.16-2.42 2-3.91 1.89-.18-1.42.54-2.96 1.4-3.95C14.03.88 15.64.06 17 0Zm4.67 17.55c-.5 1.52-1.13 2.65-2 3.89-1.04 1.48-2.08 2.53-3.6 2.56-1.4.02-1.85-.88-3.82-.88-1.96 0-2.54.86-3.84.89-1.48.04-2.62-1.24-3.67-2.72C2.68 18.3 1.1 12.85 3.24 9.16a5.77 5.77 0 0 1 4.89-2.98c1.53-.03 2.98 1.02 3.9 1.02.91 0 2.67-1.27 4.5-1.08.77.03 2.94.31 4.34 2.36-.11.07-2.6 1.53-2.57 4.55.04 3.6 3.33 4.5 3.37 4.52Z"
+              />
+            </svg>
+            <span>Download for Mac</span></a
+          >
+
+          <a class="tour-link" href="#features"
+            ><svg aria-hidden="true"><use href="/art.svg#CirclePlay" /></svg>Take the tour</a
+          >
+        </div>
         <p id="details">
           <span id="version"></span>Apple silicon only &nbsp;·&nbsp;
           <a href="https://github.com/suneettipirneni/orbit/releases/latest"
@@ -62,61 +98,175 @@
           ></a>
         </p>
         <p id="notice">This DMG isn’t notarized by Apple. macOS may block the app.</p>
+
         <a
           class="preview"
-          href="/orbit.png"
-          aria-label="View the full-size Orbit deck library screenshot"
-          ><img
-            width="1360"
-            height="860"
-            src="/orbit.png"
-            alt="Orbit’s deck library showing four study decks, the Astronomy schedule, and a seven-day review forecast."
-        /></a>
+          href="/library.png"
+          aria-label="Open full-size preview of Orbit’s deck library"
+        >
+          <img
+            src="/library.png"
+            width="2440"
+            height="1700"
+            fetchpriority="high"
+            alt="Orbit in dark mode with Astronomy up next, five decks in the study queue and a seven-day forecast."
+          />
+        </a>
       </section>
-      <section id="features" aria-labelledby="inside">
-        <h2 id="inside">Inside <em>Orbit</em></h2>
-        <dl>
-          <div>
-            <dt>
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M7 3v4m10-4v4M3 10h18" /></svg
-              >Spaced repetition
-            </dt>
-            <dd>Review cards when Anki’s scheduler says they’re due.</dd>
+      <section id="features" aria-labelledby="tour-heading">
+        <h2 id="tour-heading">A study session <span>in Orbit.</span></h2>
+        <div class="tour">
+          <ol class="chapters">
+            <li>
+              <a href="/tour/review.mp4" aria-describedby="about-review"
+                ><svg aria-hidden="true"><use href="/art.svg#Layers" /></svg
+                ><span>Daily review</span><span aria-hidden="true">Review</span></a
+              >
+              <p id="about-review">
+                Reveal the answer, then rate how easily you remembered it. Anki’s scheduler uses
+                your rating to plan the next review.
+              </p>
+            </li>
+            <li>
+              <a href="/tour/sets.mp4" aria-describedby="about-sets"
+                ><svg aria-hidden="true"><use href="/art.svg#Folders" /></svg><span>Study sets</span
+                ><span aria-hidden="true">Sets</span></a
+              >
+              <p id="about-sets">
+                Open the Solar System set to study or share eight cards together. A set can span
+                decks while each card keeps its place and review history.
+              </p>
+            </li>
+            <li>
+              <a href="/tour/preview.mp4" aria-describedby="about-preview"
+                ><svg aria-hidden="true"><use href="/art.svg#ScanEye" /></svg
+                ><span>Card previews</span><span aria-hidden="true">Preview</span></a
+              >
+              <p id="about-preview">
+                Select a card to see it as it appears in a review. Flip it over, then switch to
+                Fields to check the text behind the answer.
+              </p>
+            </li>
+            <li>
+              <a href="/tour/history.mp4" aria-describedby="about-history"
+                ><svg aria-hidden="true"><use href="/art.svg#History" /></svg
+                ><span>Time Machine</span><span aria-hidden="true">History</span></a
+              >
+              <p id="about-history">
+                Narrow the timeline to the last hour. Expand a change to compare the old and new
+                flags and see each step in between.
+              </p>
+            </li>
+            <li>
+              <a href="/tour/stats.mp4" aria-describedby="about-stats"
+                ><svg aria-hidden="true"><use href="/art.svg#ChartNoAxesCombined" /></svg
+                ><span>Statistics</span><span aria-hidden="true">Stats</span></a
+              >
+              <p id="about-stats">
+                Switch from Reviews to Review time to see which days took the most effort. Each
+                color shows how you rated your answers.
+              </p>
+            </li>
+          </ol>
+          <div class="player" hidden>
+            <video
+              muted
+              playsinline
+              preload="none"
+              width="1440"
+              height="960"
+              poster="/tour/review.png"
+            ></video>
+            <div class="controls">
+              <button id="play" aria-label="Play tour">
+                <svg aria-hidden="true"><use href="/art.svg#Play" /></svg>
+              </button>
+              <span id="position"></span>
+              <div class="progress" aria-hidden="true"><div></div></div>
+              <button id="previous" aria-label="Previous chapter">
+                <svg aria-hidden="true"><use href="/art.svg#ChevronLeft" /></svg>
+              </button>
+              <button id="next" aria-label="Next chapter">
+                <svg aria-hidden="true"><use href="/art.svg#ChevronRight" /></svg>
+              </button>
+              <button id="expand" aria-label="Full screen">
+                <svg aria-hidden="true"><use href="/art.svg#Maximize2" /></svg>
+              </button>
+            </div>
           </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M3 21v-5L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L8 21Zm10-15 5 5" /></svg
-              >Card editor
-            </dt>
-            <dd>Add images, record audio, or hide part of an answer.</dd>
-          </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
-              >Deck browser
-            </dt>
-            <dd>Search by deck, tag, or review status and edit cards in bulk.</dd>
-          </div>
-          <div>
-            <dt>
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M3 4v5h5M3.4 9a9 9 0 1 1 .6 8M12 7v5l3 2" /></svg
-              >Local backups
-            </dt>
-            <dd>Keep automatic backups on your Mac and restore past collections.</dd>
-          </div>
-        </dl>
+        </div>
+        <p class="availability">
+          Study sets, card previews, and Time Machine are new in the
+          <a href="https://github.com/suneettipirneni/orbit/tree/main">source build</a>.<br />
+          See what’s in the
+          <a href="https://github.com/suneettipirneni/orbit/releases/latest">latest Mac release</a>.
+        </p>
+      </section>
+      <section id="start" aria-labelledby="start-heading">
+        <div>
+          <img width="144" height="90" alt="" src="/planet.svg" loading="lazy" />
+          <h2 id="start-heading">Get started.</h2>
+        </div>
+        <div class="questions">
+          <details open>
+            <summary>
+              How do I install Orbit?<svg aria-hidden="true">
+                <use href="/art.svg#ChevronDown" />
+              </svg>
+            </summary>
+            <p id="install">
+              On an Apple silicon Mac, <a href="#download">get the latest download</a>, open the
+              disk image, and drag Orbit into Applications. The app isn’t notarized by Apple, so
+              macOS may block it.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Can I bring my Anki decks?<svg aria-hidden="true">
+                <use href="/art.svg#ChevronDown" />
+              </svg>
+            </summary>
+            <p>
+              In Finder, right-click an .apkg file and choose Open With → Orbit. Review the import
+              options before adding the cards. A .colpkg file replaces the active collection, so
+              Orbit asks first and makes a backup.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Where are my cards stored?<svg aria-hidden="true">
+                <use href="/art.svg#ChevronDown" />
+              </svg>
+            </summary>
+            <p>
+              Orbit keeps your collection and its automatic backups on your Mac. You can review and
+              edit offline. Open Backups in the sidebar to restore an earlier collection.
+            </p>
+          </details>
+          <details>
+            <summary>
+              What happens when I share a study set?<svg aria-hidden="true">
+                <use href="/art.svg#ChevronDown" />
+              </svg>
+            </summary>
+            <p>
+              Share all creates a small .ankipatch file. It suggests which matching cards to
+              unsuspend in a classmate’s collection. It leaves your card content and review history
+              on your Mac.
+              <a href="https://github.com/suneettipirneni/orbit#study-sets-and-sharing"
+                >Learn about sharing</a
+              >
+            </p>
+          </details>
+        </div>
       </section>
     </main>
     <footer>
-      <a class="brand" href="#top"><img src="/icon.svg" width="42" height="42" alt="" />Orbit</a>
-      <a class="github" href="https://github.com/suneettipirneni/orbit"
-        ><svg aria-hidden="true"><use href="#github" /></svg>GitHub
-        <svg class="arrow" aria-hidden="true"><use href="#arrow" /></svg
+      <a class="brand" href="#top"><img src="/icon.svg" width="42" height="42" alt="" />Orbit</a
+      ><a href="https://github.com/suneettipirneni/orbit"
+        ><svg aria-hidden="true"><use href="#github" /></svg>GitHub</a
+      ><a href="#top"
+        >Back to top <svg aria-hidden="true"><use href="/art.svg#ArrowUp" /></svg
       ></a>
     </footer>
   </body>

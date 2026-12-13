@@ -10,6 +10,19 @@ GitHub integration builds previews and releases main to production from
 `apps/site`. The Vercel build runs the same checks before copying public assets
 to `dist`. No GitHub or Vercel tokens are needed by the site.
 
+## Updating the product tour
+
+The hero uses static SVG exports of Orbit’s DeckCover faces and OrbitPlanet from
+`packages/ui`. The deck gradients follow `deck-cover.css`. Keep the 1200 × 630
+social card in sync when the artwork or headline changes.
+
+The library image and five silent walkthroughs show a sample profile on the desktop
+build from `0e975aa`. Only record disposable sample data. Each link in the chapter
+list points to a fast-start H.264 MP4 under `public/tour`, with a same-name PNG
+poster. Keep both at a 3:2 aspect ratio. Each description should explain the
+action and result without playback. Verify the feature availability note against
+the latest published DMG when updating the tour.
+
 ## Publishing a Mac release
 
 1. Update the version in `apps/desktop/package.json` and merge the reviewed changes.
