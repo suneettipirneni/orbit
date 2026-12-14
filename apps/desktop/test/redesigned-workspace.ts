@@ -1,4 +1,5 @@
 import { waitForReviewer } from "./wait-for-reviewer.ts";
+import { verifyDeckCustomizer } from "./deck-customizer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -180,12 +181,14 @@ try {
     await finder.press("Enter");
     await page.getByLabel("Deck name", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
+    const chosen = await verifyDeckCustomizer(page);
     const [review] = await Promise.all([
       waitForReviewer(app),
       page.locator(".queue").getByRole("button", { name: "Study Geology", exact: true }).click(),
     ]);
     await review.getByRole("heading", { name: "Geology", exact: true }).waitFor();
     await review.getByRole("button", { name: "Show answer", exact: true }).waitFor();
+    await review.locator(".study-deck " + chosen).waitFor();
     const face = review.frameLocator('iframe[title="Study card"]').locator(".orbit-face");
     await face.waitFor();
     await button("Settings").click();

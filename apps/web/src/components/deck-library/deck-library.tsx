@@ -9,7 +9,8 @@ import { MetricStrip } from "./metric-strip";
 import { useStatistics } from "../statistics/use-statistics";
 import { OrganizePanel } from "./organization/organize-panel";
 import { useDeckOrganization } from "./organization/use-deck-organization";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DeckCustomizer } from "./deck-customizer";
 import { LibraryHeading } from "./library-heading";
 import type { DeckRow, Library, NativeAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -90,6 +91,10 @@ export function DeckLibrary({
   onOpenChange,
   native,
 }: Props) {
+  const [editingCover, setEditingCover] = useState<{ id: number; trigger: HTMLElement }>();
+  function customize(id: number, trigger: HTMLElement) {
+    setEditingCover({ id, trigger });
+  }
   const tree = useDeckTree(data.decks);
   const organization = useDeckOrganization(refresh, tree.reveal);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -152,6 +157,7 @@ export function DeckLibrary({
                   showSession &&
                   (data.desktop ? (
                     <StudyFocus
+                      customize={customize}
                       deck={nextDeck || undefined}
                       browse={browseDeck}
                       deckPath={nextDeck ? tree.paths.get(nextDeck.id) : undefined}
@@ -233,6 +239,7 @@ export function DeckLibrary({
           active &&
           deck && (
             <DeckDetails
+              customize={(trigger) => customize(deck.id, trigger)}
               key={deck.id}
               deleted={(path, ticket) => {
                 organization.deleted(path, deck.id === 1, ticket);
@@ -267,6 +274,15 @@ export function DeckLibrary({
           )
         )}
       </div>
+      {editingCover && tree.paths.has(editingCover.id) && (
+        <DeckCustomizer
+          deckId={editingCover.id}
+          path={tree.paths.get(editingCover.id)!}
+          trigger={editingCover.trigger}
+          close={() => setEditingCover(undefined)}
+          refresh={refresh}
+        />
+      )}
     </div>
   );
 }

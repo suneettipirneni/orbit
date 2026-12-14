@@ -18,6 +18,7 @@
 @import "./components/workspace/collection-intro.css";
 @import "./components/workspace/sidebar.css";
 @import "./components/deck-library/styles.css";
+@import "./components/deck-library/deck-customizer.css";
 @import "./components/deck-library/limits/styles.css";
 @import "./components/custom-study/styles.css";
 @import "./components/card-browser/styles.css";

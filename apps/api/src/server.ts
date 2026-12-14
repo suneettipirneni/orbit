@@ -2,6 +2,7 @@ import { validBrowserToggle } from "@orbit/contracts";
 import {
   hourlyPeriods,
   isStockNoteType,
+  validDeckArt,
   validPresetChange,
   validPresetOptimization,
   validBatchOptimization,
@@ -1086,6 +1087,14 @@ export async function listen(
         typeof input.pinned === "boolean"
       )
         result = await call("pinDeck", { deckId: input.deckId, pinned: input.pinned });
+      else if (command === "deckCovers") result = await call("deckCovers", {});
+      else if (
+        command === "setDeckCover" &&
+        Number.isSafeInteger(input?.deckId) &&
+        input.deckId > 0 &&
+        (input.art === null || validDeckArt(input.art))
+      )
+        result = await call("setDeckCover", { deckId: input.deckId, art: input.art });
       else if (command === "setSidebar" && typeof input?.collapsed === "boolean")
         result = await call("setSidebar", { collapsed: input.collapsed });
       else if (
@@ -1166,8 +1175,12 @@ export async function listen(
       )
         result = await call(command, { ticket: input.ticket });
       else if (command === "regularDeckNames") result = await call(command, {});
-      else if (command === "createDeck" && typeof input?.name === "string")
-        result = await call("createDeck", { name: input.name });
+      else if (
+        command === "createDeck" &&
+        typeof input?.name === "string" &&
+        (input.art === undefined || validDeckArt(input.art))
+      )
+        result = await call("createDeck", { name: input.name, art: input.art });
       else if (
         command === "native" &&
         desktop &&

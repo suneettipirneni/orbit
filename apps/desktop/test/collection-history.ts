@@ -31,12 +31,18 @@ export async function verifyCollectionHistory(page: Page, runtime: ElectronAppli
   await button("New deck").click();
   const input = page.getByLabel("Deck name");
   await input.fill(name);
+  const dialog = page.getByRole("dialog", { name: "New deck" });
+  await dialog.getByRole("radio", { name: "Helix" }).check();
+  await dialog.getByRole("tab", { name: "Symbol" }).click();
+  await dialog.getByRole("radio", { name: "Genetics" }).check();
+  const cover = '[data-scene="helix"][data-symbol="genetics"]';
+  await dialog.locator(".cover-stage " + cover).waitFor();
   await button("Create deck").click();
-  await button(name).waitFor();
+  await button(name).locator(cover).waitFor();
   assert.match(await menuAction(runtime, "undo"), /Undo/i);
   await button(name).waitFor({ state: "detached" });
   assert.match(await menuAction(runtime, "redo"), /Redo/i);
-  await button(name).waitFor();
+  await button(name).locator(cover).waitFor();
 
   await button("New deck").click();
   await input.pressSequentially("Unsaved draft");

@@ -1,7 +1,8 @@
 import { Table2 } from "lucide-react";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { Button } from "@orbit/ui/button";
-import { itemColor } from "../../lib/item-color";
+import { DeckMark } from "./deck-mark";
+import { CoverButton } from "./deck-customizer";
 import type { DeckRow } from "@orbit/contracts";
 import { SessionCard } from "@orbit/ui/components/session-card";
 
@@ -10,16 +11,26 @@ export function StudyFocus({
   deckPath,
   study,
   browse,
+  customize,
 }: {
   deck?: DeckRow;
   deckPath?: string;
   study: () => void;
   browse: (id: number) => void;
+  customize: (id: number, trigger: HTMLElement) => void;
 }) {
   return (
     <SessionCard
       name={deck?.name}
-      tone={deck && itemColor(deckPath ?? deck.name)}
+      cover={
+        deck && (
+          <CoverButton
+            large
+            path={deckPath ?? deck.name}
+            customize={(trigger) => customize(deck.id, trigger)}
+          />
+        )
+      }
       count={deck ? deck.new + deck.learning + deck.review : 0}
       onStudy={study}
       onBrowse={deck && (() => browse(deck.id))}
@@ -44,7 +55,7 @@ export function CollectionFocus({
       <div className="collection-covers" aria-hidden="true">
         {!covers.length && <DeckCover large />}
         {covers.map((deck) => (
-          <DeckCover key={deck.id} tone={itemColor(deck.name)} large />
+          <DeckMark key={deck.id} name={deck.name} large />
         ))}
       </div>
       <div className="session-identity">

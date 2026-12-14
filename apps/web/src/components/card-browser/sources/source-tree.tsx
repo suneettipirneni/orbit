@@ -15,8 +15,7 @@ import {
 } from "lucide-react";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@orbit/ui/components/ui/sidebar";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../../lib/item-color";
+import { DeckMark } from "../../deck-library/deck-mark";
 import { CardFlag } from "../card-flag";
 import type { SourceRow, SourceNode } from "./source-nodes";
 import { SourceContextMenu } from "./source-context-menu";
@@ -199,7 +198,7 @@ export function SourceTree({
                   {depth === 0 ? (
                     <Icon />
                   ) : node.deckId !== undefined && node.term?.kind === "deck" ? (
-                    <DeckCover tone={itemColor(node.term.value)} mini />
+                    <DeckMark name={node.term.value} />
                   ) : node.flag !== undefined ? (
                     <CardFlag index={node.flag} />
                   ) : null}

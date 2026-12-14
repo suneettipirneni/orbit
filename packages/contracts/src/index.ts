@@ -1,3 +1,5 @@
+import type { DeckArt } from "./deck-art.ts";
+export * from "./deck-art.ts";
 import type { BrowserToggle } from "./browser-toggle.ts";
 export type { ProfileOperation, ProfileOverview } from "./profiles.ts";
 export { validBrowserToggle } from "./browser-toggle.ts";
@@ -144,6 +146,7 @@ export interface Library {
   flagLabels: Record<string, string>;
   profile: string;
   pinnedDecks: number[];
+  deckCovers?: [path: string, art: DeckArt][];
   sidebarCollapsed: boolean;
   decks: DeckRow[];
   reviewed: number;
@@ -755,9 +758,11 @@ export interface Commands
   previewAt: { input: { token: string; index: number }; output: number };
   editCard: { input: { cardId: number }; output: null };
   library: { input: Record<string, never>; output: Library };
+  deckCovers: { input: Record<string, never>; output: [path: string, art: DeckArt][] };
+  setDeckCover: { input: { deckId: number; art: DeckArt | null }; output: null };
   pinDeck: { input: { deckId: number; pinned: boolean }; output: null };
   setSidebar: { input: { collapsed: boolean }; output: null };
-  createDeck: { input: { name: string }; output: { id: number } };
+  createDeck: { input: { name: string; art?: DeckArt }; output: { id: number } };
   native: { input: { action: NativeAction; deckId?: number; modelId?: number }; output: null };
 }
 export { browserActionShortcuts } from "./browser-shortcuts.ts";
