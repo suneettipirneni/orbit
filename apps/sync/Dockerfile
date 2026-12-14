@@ -9,4 +9,5 @@ COPY --from=build /build/target/release/orbit-sync /usr/local/bin/orbit-sync
 ENV ORBIT_BIND=0.0.0.0:4181
 USER 65532:65532
 EXPOSE 4181
-ENTRYPOINT ["/usr/local/bin/orbit-sync", "/data"]
+ENTRYPOINT ["/usr/local/bin/orbit-sync"]
+CMD ["/data"]

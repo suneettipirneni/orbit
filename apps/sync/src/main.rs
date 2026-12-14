@@ -13,6 +13,7 @@
 
 mod access;
 mod authority;
+mod backup;
 mod encoding;
 mod fragments;
 mod http;
@@ -26,12 +27,17 @@ use std::{env, io::Write, path::PathBuf};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = PathBuf::from(
-        env::args_os()
-            .nth(1)
-            .ok_or("Usage: orbit-sync DATA_DIRECTORY")?,
-    );
-    let access = access::Access::open(&root)?;
+    // Maintenance commands run on the host with direct file access.
+    // Keep backups entirely outside the network API and its credentials.
+    let args: Vec<_> = env::args_os().skip(1).map(PathBuf::from).collect();
+    let root = match args.as_slice() {
+        [flag, from, to] if flag.as_os_str() == "--backup" => return backup::create(from, to),
+        [flag, from, to] if flag.as_os_str() == "--restore" => return backup::restore(from, to),
+        [flag, from] if flag.as_os_str() == "--verify" => return backup::verify(from),
+        [root] if !root.as_os_str().to_string_lossy().starts_with("--") => root,
+        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | --restore BACKUP NEW_DIRECTORY".into()),
+    };
+    let access = access::Access::open(root)?;
     let log = log::Log::new(Connection::open(root.join("stream.sqlite"))?)?;
     let media = log::Log::media(Connection::open(root.join("media.sqlite"))?)?;
     let router = http::router(log, media, access, root.join("objects"));

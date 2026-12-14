@@ -641,9 +641,13 @@ erase data already downloaded. Keep device secrets in platform secure storage su
 and threat model independently before rollout.
 
 Monitor queue age, retries, cursor lag, conflicts, failed verifications, storage, apply time and
-query fan-out. Use redacted traces without card text, media names or credentials. Test service
-backup restoration and head regression. Pause replication on an inconsistent history. Provide
+query fan-out. Use redacted traces without card text, media names or credentials. Provide
 per-profile and service-wide pause controls that leave local capture and study functioning.
+
+The [self-hosted backup and restore commands](../apps/sync/README.md#back-up-a-running-server)
+capture the two logs and device grants together. [Recovery tests](../apps/sync/test/backup.test.ts)
+cover damaged archives, queued grades and a restored server missing a previously seen change.
+When the device detects different history it pauses replication and retains the local queue.
 
 ## React bindings
 

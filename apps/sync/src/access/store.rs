@@ -206,6 +206,7 @@ fn sessions(db: &Connection) -> rusqlite::Result<Vec<Session>> {
          CASE WHEN g.revoked IS NOT NULL THEN 'revoked'
               WHEN g.role='invite' AND g.seen<=unixepoch()-?1 THEN 'expired'
               WHEN g.role='invite' THEN 'waiting'
+              WHEN g.seen=0 THEN 'paused'
               WHEN g.seen<=unixepoch()-?2 THEN 'expired' ELSE 'active' END,
          substr(i.verifier,1,16)
          FROM grants g LEFT JOIN grants i ON i.claimed=g.verifier

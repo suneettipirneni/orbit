@@ -177,6 +177,8 @@ for each invitation. The three-card sample supports management but has no seed t
   **Retry sync** in the library. A rejected credential pauses automatic network
   requests. The local collection and pending work remain available. Restarting the
   app also checks access again. `resume` cannot reactivate a revoked device.
+- **After a server restore.** A device marked `paused` needs owner confirmation.
+  Check for later revocations before using `resume`. See [restore instructions](#restore-a-verified-backup).
 - **Limits.** Revocation cannot retract downloads, stop data already in transit,
   rotate encryption keys or erase a lost device. Secure the owner file independently.
   Anyone with that file can issue new invitations. If it was on a lost device, treat
@@ -240,15 +242,88 @@ and its write-ahead log. Publish only to loopback on the host.
 docker build -t orbit-sync .
 docker run -d --name orbit-sync --restart unless-stopped \
   --user "$(id -u):$(id -g)" -p 127.0.0.1:4181:4181 \
-  -v /absolute/path/to/pair/relay:/data orbit-sync
+  -v /absolute/path/to/pair/relay:/data \
+  -v /absolute/path/to/private/backups:/backups orbit-sync
 ```
 
-Stop the service before backing up the entire directory, including `stream.sqlite`,
-`media.sqlite`, `access.sqlite`, their journal files, any legacy `token` and `objects/`.
-Restoring stale access records can undo revocations. Recheck grants before exposing
-any restored server to the network. Keep the original seed
-and key separately. The relay alone cannot reconstruct a collection. Both logs
-currently grow without compaction.
+Create the private backup parent first and give the container user write access.
+Use a new name for each backup. Run the backup in the server container so SQLite
+sees the same local files and locks.
+
+```sh
+docker exec orbit-sync orbit-sync --backup /data /backups/before-upgrade
+docker exec orbit-sync orbit-sync --verify /backups/before-upgrade
+```
+
+### Back up a running server
+
+Run the current relay once to initialize its databases. From the host, run
+the following as the service user, choosing a new path outside the data directory.
+
+```sh
+orbit-sync --backup /srv/orbit/relay /srv/backups/before-upgrade
+orbit-sync --verify /srv/backups/before-upgrade
+```
+
+The command captures both logs, their server decisions, the access registry and
+the encrypted objects used for initial pairing. It reports the last position of
+each log and the number of seed objects. Keep that output with the backup.
+The [SQLite readers](src/backup/databases.rs) briefly reserve all three writers,
+then release them before copying pages. New writes continue and belong to the
+next backup. Allow extra disk space for the copy and SQLite's write-ahead logs
+during a large backup. Both logs still grow without compaction.
+
+Keep the whole backup private. Verify it again after moving it off the host.
+The checksum detects missing or damaged archived files. It cannot prove the
+original relay was complete, recover objects already missing from it, or
+authenticate a backup from an untrusted source. Keep the original seed,
+`owner.json`, keys and paired profiles separately. A relay has no copy of an
+unsent grade. The three-card sample normally has zero seed objects.
+
+A legacy shared-token relay cannot pause individual devices. Stop it before
+manually copying its **entire** directory including `token`, both SQLite
+databases, their sidecar files and `objects/`. The new commands require
+per-device access. A manual copy of a live SQLite directory can miss commits.
+
+### Restore a verified backup
+
+1. Stop the original relay before switching over. Preserve it and all device
+   profiles. Pick the latest **matching** backup. A valid checksum alone
+   cannot tell you whether a later grade or device revocation is missing.
+2. Restore into a new directory on the host. With Docker, run the same command
+   in a one-off container with the backup and new parent mounted. The destination
+   must be outside the backup and must not exist. A failed command can leave a
+   partial directory. Keep it separate and use a fresh name on retry.
+
+   ```sh
+   orbit-sync --restore /srv/backups/before-upgrade /srv/orbit/recovered
+   ```
+
+   For the container image, use the same private backup parent as above
+   and mount the directory that will hold the new relay separately.
+
+   ```sh
+   docker run --rm --network none --user "$(id -u):$(id -g)" \
+     -v /absolute/path/to/private/backups:/backups:ro \
+     -v /absolute/path/to/new-parent:/restore orbit-sync \
+     --restore /backups/before-upgrade /restore/recovered
+   ```
+
+3. Start the restored directory privately. Keep public traffic away until the
+   owner can use the management endpoint through a trusted route. The backup
+   itself is never a runnable server. Restore pauses every device, disables
+   existing invitations and preserves recorded revocations. A device revoked
+   **after** this backup can still appear paused. Revoke it again. Confirm
+   each remaining device by its original ID before resuming it. A device
+   enrolled after the backup needs separate recovery. Preserve its local work.
+4. Use the [owner commands](#manage-device-access) from the operator machine,
+   then return the verified server to its original endpoint. Choose **Retry sync**
+   on each confirmed device. Confirm queues drain and review competing answers.
+   If a device remembers later history, [recover the matching log](#recover-from-a-history-mismatch).
+   Never advance a cursor manually to bypass the check.
+
+The [restore tests](test/backup.test.ts) cover a lost upload reply, competing
+offline grades, revoked access, damaged files and an older backup missing a grade.
 
 ### Recover from a history mismatch
 
@@ -266,7 +341,8 @@ partial downloads, saved edits and receipts for files shown early.
    clearing a queue or changing a cursor by hand.
 2. Check that the endpoint routes to one server and the intended collection.
    Locate the latest intact copy containing the shared history. Restore the
-   whole directory together and recheck device grants.
+   whole directory together and recheck device grants. For a backup created
+   by `orbit-sync --backup`, follow the [restore procedure](#restore-a-verified-backup).
 3. Start the matching server and use **Retry sync**. Confirm that pending
    counts drain and review any competing edits. The server checks history
    again before accepting the queued changes.

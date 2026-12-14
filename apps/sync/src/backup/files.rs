@@ -1,0 +1,118 @@
+//! The backup contains a fixed set of database files and a flat folder
+//! of encrypted seed objects. Never recurse through a live data folder.
+//! An operator could have put a private owner file next to the relay.
+//!
+//! All writes go into a brand new private directory. A failed command
+//! leaves it available for inspection. No cleanup step can remove an
+//! existing backup, overwrite a live collection, or follow a link.
+
+use super::Result;
+use crate::{protocol::valid_hex, snapshot};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, File},
+    io::{self, Write},
+    path::Path,
+};
+
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+
+fn mkdir(path: &Path) -> Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.create(path)?;
+    Ok(())
+}
+
+pub(super) fn new_file(path: &Path) -> Result<File> {
+    let mut options = File::options();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    Ok(options.open(path)?)
+}
+
+pub(super) fn sync(path: &Path) -> Result<()> {
+    File::open(path)?.sync_all()?;
+    Ok(())
+}
+
+pub(super) fn sync_directory(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    sync(path)?;
+    Ok(())
+}
+
+pub(super) fn prepare(from: &Path, to: &Path) -> Result<()> {
+    let parent = to.parent().ok_or("Expected a new directory.")?;
+    let parent = if parent.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        parent
+    };
+    if parent.canonicalize()?.starts_with(from.canonicalize()?) {
+        return Err("Place the new directory outside the source.".into());
+    }
+    mkdir(to)?;
+    sync_directory(parent)?;
+    mkdir(&to.join("objects"))
+}
+
+pub(super) fn regular(path: &Path) -> Result<File> {
+    if !path.symlink_metadata()?.is_file() {
+        return Err("Expected a regular backup file.".into());
+    }
+    Ok(File::open(path)?)
+}
+
+// Stream the entire SQLite file through a fixed-size buffer. A large
+// collection should not require a second copy in memory to verify it.
+pub(super) fn database_digest(path: &Path, destination: Option<&Path>) -> Result<[u8; 32]> {
+    let mut file = regular(path)?;
+    if let Some(to) = destination {
+        let mut output = new_file(to)?;
+        io::copy(&mut file, &mut output)?;
+        output.sync_all()?;
+        drop(output);
+        file = regular(to)?;
+    }
+    let mut digest = Sha256::new();
+    io::copy(&mut file, &mut digest)?;
+    Ok(digest.finalize().into())
+}
+
+// A seed object's name is the SHA-256 of its encrypted bytes. Check
+// every name against its contents, even on the initial backup. A list
+// of names alone would miss a damaged byte in an otherwise intact file.
+pub(super) fn objects(source: &Path, destination: Option<&Path>) -> Result<Vec<String>> {
+    if !source.symlink_metadata()?.is_dir() {
+        return Err("Expected a real seed directory.".into());
+    }
+    let mut names = Vec::new();
+    for entry in fs::read_dir(source)? {
+        let id = entry?
+            .file_name()
+            .into_string()
+            .map_err(|_| "Invalid object ID.")?;
+        if id.len() != 64 || !valid_hex(&id) {
+            return Err("Unexpected file in seed directory.".into());
+        }
+        let bytes = snapshot::read(source, &id).map_err(|_| "Unreadable seed object.")?;
+        if hex::encode(Sha256::digest(&bytes)) != id {
+            return Err("Damaged seed object.".into());
+        }
+        if let Some(folder) = destination {
+            let mut file = new_file(&folder.join(&id))?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+        }
+        names.push(id);
+    }
+    if let Some(folder) = destination {
+        sync_directory(folder)?;
+    }
+    names.sort_unstable();
+    Ok(names)
+}

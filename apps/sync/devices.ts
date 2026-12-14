@@ -38,7 +38,12 @@ if (import.meta.main) {
     sessions.map(({ created, lastSeen, ...session }) => ({
       ...session,
       created: new Date(created * 1000).toISOString(),
-      lastSeen: session.client === "invitation" ? null : new Date(lastSeen * 1000).toISOString(),
+      // Restore clears the activity timestamp until the owner confirms
+      // a device. Zero would otherwise appear as a visit in January 1970.
+      lastSeen:
+        !lastSeen || session.client === "invitation"
+          ? null
+          : new Date(lastSeen * 1000).toISOString(),
     })),
   );
 }
