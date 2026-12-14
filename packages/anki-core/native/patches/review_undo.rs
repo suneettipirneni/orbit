@@ -18,13 +18,55 @@ impl Collection {
     // GetUndoStatus.last_step is an allocation counter. After an undo it
     // no longer identifies the review at the top of the stack.
     pub(crate) fn orbit_review_steps(&self) -> Vec<usize> {
+        self.orbit_review_counters().collect()
+    }
+
+    fn orbit_review_counters(&self) -> impl Iterator<Item = usize> + '_ {
         self.state
             .undo
             .undo_steps
             .iter()
             .take_while(|step| matches!(step.kind, Op::AnswerCard))
             .map(|step| step.counter)
-            .collect()
+    }
+
+    // Anki queues store card IDs and modification times, not rendered
+    // fields. Like a local note edit, a content-only prefix can keep the
+    // queue. The host must still check the note behind the issued face.
+    pub(crate) fn orbit_after_sync(&mut self, before: Decks, result: &mut serde_json::Value) {
+        let keys = &result["changed"];
+        let content_only = keys.as_array().is_some_and(|rows| {
+            !rows.is_empty()
+                && rows.iter().all(|row| {
+                    matches!(
+                        row.as_str()
+                            .and_then(|key| key.split_once(':'))
+                            .map(|(table, _)| table),
+                        Some(
+                            "notes"
+                                | "tags"
+                                | "library"
+                                | "orbit_sets"
+                                | "orbit_set_cards"
+                                | "orbit_resolutions"
+                        )
+                    )
+                })
+        });
+        if !content_only {
+            self.clear_caches();
+            self.clear_study_queues();
+            self.state.scheduler_info = None;
+        }
+        // A note edit can expire an earlier answer's inverse even when
+        // the next card stays put. In that case refresh the undo controls.
+        // Selecting a deck also creates an undo step. Only the leading
+        // AnswerCard steps are reachable from the review controls.
+        let reviews = self.orbit_review_counters().count();
+        self.orbit_refresh_undo(before, keys);
+        if content_only && self.orbit_review_counters().count() == reviews {
+            result["queueUnchanged"] = true.into();
+        }
     }
 
     // Called under the same collection lock as the incoming write. Read only

@@ -317,6 +317,9 @@ space on both devices and the relay.
   action. Waiting here adds no time to the next answer. This applies to a change
   in the note, card, note type, template, scheduling preset or collection-wide
   scheduling rules. Unrelated updates preserve the answer and timer.
+  An edit to another note also skips the queue read unless it expires an
+  undo step. The collection owner determines this locally after decryption.
+  The relay never supplies this hint.
 - If two devices answer the same scheduled turn offline, the first valid answer in relay
   order counts. The competing transaction stays in the encrypted conflict journal.
 - An unrelated edit or another card's review can arrive while you study. If the same

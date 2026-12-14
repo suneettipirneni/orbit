@@ -31,7 +31,7 @@ export function desktopStudy({
 }: Options) {
   const turns = studyActions(scheduler, openFrame);
   let session: StudySession | undefined;
-  let advancing = false;
+  let advancing: { refreshWorkspace: boolean } | undefined;
   let revision = 0;
   let localRevision = 0;
   let opening: { id: string; read: Promise<Commands["schedulerQueue"]["output"]> } | undefined;
@@ -122,12 +122,11 @@ export function desktopStudy({
   }
   async function advance(input: Commands["gradeStudyCard" | "buryStudyCard"]["input"]) {
     const s = current(input.id);
-    const previousRevision = revision;
     // Save and prepare in parallel with the feedback. Only presentation (and
     // its answer timer) or the final summary needs to wait for the button.
     const feedback = "rating" in input && input.animateRating ? delay(ratingFeedbackMs) : undefined;
     let prepared: PreparedStudyTurn | undefined;
-    advancing = true;
+    advancing = { refreshWorkspace: false };
     try {
       await turns.commit(s, input);
       current(input.id);
@@ -150,9 +149,10 @@ export function desktopStudy({
         else prepared = next;
       }
     } finally {
-      advancing = false;
+      const refreshAfterGrade = advancing.refreshWorkspace;
+      advancing = undefined;
       if (session === s && !s.finished) viewer.refresh(prepared);
-      if (revision !== previousRevision) refreshWorkspace();
+      if (refreshAfterGrade) refreshWorkspace();
       else refreshInfo();
     }
     return null;
@@ -255,22 +255,27 @@ export function desktopStudy({
     pending = next.catch(() => {});
     return next as Promise<Commands[typeof command]["output"]>;
   };
+  // Coalesce workspace changes until the next face is ready. A background
+  // note edit should neither revalidate the turn nor put a deck tree read
+  // ahead of the grade on the collection owner.
+  function updateWorkspace() {
+    if (advancing) advancing.refreshWorkspace = true;
+    else refreshWorkspace();
+  }
   function refresh(fromSync = false) {
     if (fromSync) session?.synced();
     else localRevision++;
     opening = undefined;
     revision++;
-    // History notifications precede the mutation response. Rebuilding the
-    // deck tree here would put it ahead of the next card on the same owner.
-    if (advancing) return;
-    viewer.refresh();
-    refreshWorkspace();
+    if (!advancing) viewer.refresh();
+    updateWorkspace();
   }
   return {
     call,
     // A large page can yield to a local grade before its final refresh.
     // Mark the turn immediately so a failed grade cannot replace its face.
     invalidate: () => session?.synced(),
+    updateWorkspace,
     reset: () => {
       viewer.discard();
       reset();

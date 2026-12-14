@@ -52,13 +52,10 @@ export function prepareOrbitSync(source: string) {
         let mut guard = self.col.lock().map_err(|_| "Collection unavailable")?;
         let col = guard.as_mut().ok_or("Collection closed")?;
         let before = may_refresh.then(|| col.orbit_review_decks());
-        let (value, refresh) = work(&col.storage.db)?;
+        let (mut value, refresh) = work(&col.storage.db)?;
         if capture.is_some() { col.state.orbit_capture = capture; }
         if refresh {
-            col.clear_caches();
-            col.clear_study_queues();
-            col.orbit_refresh_undo(before.unwrap_or_default(), &value["changed"]);
-            col.state.scheduler_info = None;
+            col.orbit_after_sync(before.unwrap_or_default(), &mut value);
         }
         Ok(value)
     }

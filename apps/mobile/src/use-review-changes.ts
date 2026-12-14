@@ -14,7 +14,7 @@ export function useReviewChanges(
   retain: (steps: number[]) => void,
   fail: (message: string) => void,
 ) {
-  const revision = useSyncStatus((state) => state.revision ?? 0);
+  const revision = useSyncStatus((state) => state.reviewRevision ?? 0);
   const seen = useRef(0);
   const token = current?.id ?? null;
   const card = current?.cardID;

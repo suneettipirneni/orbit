@@ -175,8 +175,13 @@ comparative measurements of Linear.
   and validates it. On local failure restore the answer and focus, explain the error and allow
   retry. A lost upload acknowledgement never rewinds a review.
   Mac and web [prepare both faces](../apps/api/src/study/actions.ts) after the grade.
-  When replication races preparation, reuse them only if the scheduler reissues
-  the same turn and card ID. An edit to that card can leave its ID unchanged.
+  A remote edit to another note updates the library without fetching the
+  study queue again. The [native owner](../packages/anki-core/native/patches/review_undo.rs)
+  checks each committed batch for scheduling changes and expired undo steps.
+  The host checks the current turn's dependencies at the same point, since a
+  student can advance during a long download. If either check requires a new
+  read, reuse prepared faces only when the scheduler reissues the same turn
+  and card ID. An edit to that card can leave its ID unchanged.
   The [React queue](../apps/web/src/components/study-review/use-study-queue.ts) groups
   notifications during presentation into one follow-up read. The 120 ms rating
   feedback window is an Orbit interaction choice. Reduced motion skips it.

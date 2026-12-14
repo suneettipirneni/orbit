@@ -49,16 +49,18 @@ export function openOwner(
   const orbit = openOrbitSync(
     core,
     (event) => {
-      if (event === "refresh") {
+      if (event === "refresh" || event === "orbitWorkspaceRefresh") {
         history.update();
         // A sync can invalidate a revealed turn. Let the review window
         // distinguish it from the student's own edits and ratings.
-        notify("orbitRefresh");
+        notify(event === "refresh" ? "orbitRefresh" : event);
       } else notify(event);
     },
     enqueue,
     (keys) => {
-      if (invalidateReview(keys)) notify("reviewInvalidated");
+      const invalidated = invalidateReview(keys);
+      if (invalidated) notify("reviewInvalidated");
+      return invalidated;
     },
   );
   const { invalidateReview, ...study } = studyScheduler(sets.tracked("Study"), orbit?.reviewMedia);

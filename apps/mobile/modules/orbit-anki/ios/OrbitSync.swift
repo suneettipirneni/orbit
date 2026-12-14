@@ -51,6 +51,7 @@ extension Collection {
         defer {
             if cursor != end || Task.isCancelled { orbitReadAhead.discard() }
         }
+        let startingReview = reviewRevision
         var changed = false
         var remaining = page.changes[...]
         while !remaining.isEmpty {
@@ -71,7 +72,8 @@ extension Collection {
         orbitUploads.applied(through: cursor)
         let count: Int = try status.read("pending")
         return OrbitProgress(cursor: cursor, changed: changed, more: cursor < page.head || count > 0,
-                             pending: count, conflicts: try status.read("conflicts"))
+                             pending: count, conflicts: try status.read("conflicts"),
+                             reviewChanged: reviewRevision != startingReview)
     }
 
     // Rust may stop at a time boundary or just before a fragmented
@@ -115,7 +117,7 @@ extension Collection {
     private func publishOrbit(_ result: Object) throws -> Bool {
         let keys: [String] = try result.read("changed")
         guard !keys.isEmpty else { return false }
-        invalidateRemoteChanges(keys)
+        invalidateRemoteChanges(keys, queueUnchanged: result["queueUnchanged"] as? Bool == true)
         widgetsChanged()
         return true
     }

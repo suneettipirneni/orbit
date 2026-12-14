@@ -167,11 +167,28 @@ test(
       await catchUp();
       assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
       assert(await answer?.evaluate((el) => el.isConnected));
+      // Only the background tab receives sync pages. Its first update
+      // changes the library without invalidating the foreground answer.
+      commands.length = 0;
+      const applied = background.waitForResponse(async (r) => {
+        if (!r.url().endsWith("/api") || r.request().postDataJSON().command !== "orbitSyncStep")
+          return false;
+        const step = await r.json();
+        return step?.changed && step.reviewChanged === false;
+      });
+      const [[nid]] = peer.db.query("SELECT id FROM notes WHERE flds LIKE 'Earth%'");
+      const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
+      note.fields[1] = "The Moon (Luna)";
+      peer.db.invoke("UpdateNotes", { notes: [note] });
+      await peer.step(false, AbortSignal.timeout(5000));
+      await applied;
+
       // A background tab receives a new scheduling policy while this one
       // is showing an answer. The same card now needs a fresh grade ticket.
       setConfig(peer.db, "collapseTime", 420, true);
       await peer.step(false, AbortSignal.timeout(5000));
       await button("Show updated card").waitFor();
+      assert.equal(commands.filter((name) => name === "studyQueue").length, 1);
       assert(await answer?.evaluate((el) => el.isConnected));
       assert.equal(await button("Easy").count(), 0);
       await button("Show updated card").click();
@@ -190,7 +207,7 @@ test(
       await text("Earth’s natural satellite?").waitFor();
       await button("Show answer").focus();
       await page.keyboard.press("Space");
-      await text("The Moon").waitFor();
+      await text("The Moon (Luna)").waitFor();
       await button("Easy").waitFor();
       await page.keyboard.press("4");
       await page.getByRole("heading", { name: "Session complete" }).waitFor();

@@ -1152,7 +1152,8 @@ export async function listen(
       if (
         web &&
         (command === "orbitSyncStep" || command === "orbitResolveConflict") &&
-        result?.changed
+        result?.changed &&
+        result.reviewChanged !== false
       )
         web.changed();
       // The web reviewer already commits through the shared mutation hook.

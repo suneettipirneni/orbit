@@ -16,6 +16,7 @@ interface Config {
 }
 interface ApplyResult {
   changed: string[];
+  queueUnchanged?: boolean;
   conflict?: boolean;
   preparing?: boolean;
   waiting?: boolean;
@@ -112,7 +113,7 @@ export function openOrbitSync(
   core: CoreCollection,
   notify: (event: string) => void,
   enqueue: (work: () => void) => void,
-  invalidateReview: (keys: string[]) => void,
+  invalidateReview: (keys: string[]) => boolean,
 ) {
   const file = join(dirname(core.databasePath), "orbit-sync.json");
   const enrolled = !!core.query("SELECT 1 FROM sqlite_master WHERE name='orbit_stream'").length;
@@ -141,13 +142,17 @@ export function openOrbitSync(
     );
   }
   let changed = false;
+  let reviewChanged = false;
   const config: Config = JSON.parse(readFileSync(file, "utf8"));
   const client = replica(core, config, async (work) => {
     const result = await local(() => {
       const page = work();
       if (page.changed.length) {
         changed = true;
-        invalidateReview(page.changed);
+        // Check every committed prefix against the turn issued at that
+        // instant. A grade can interleave between prefixes of one page.
+        const invalidated = invalidateReview(page.changed);
+        if (invalidated || !page.queueUnchanged) reviewChanged = true;
       }
       return page;
     });
@@ -160,6 +165,7 @@ export function openOrbitSync(
     controller = request;
     waiting = wait && client.status().pending === 0;
     changed = false;
+    reviewChanged = false;
     try {
       const page = await client.step(
         waiting,
@@ -168,15 +174,15 @@ export function openOrbitSync(
       accessDenied = page.accessDenied === true;
       offline = accessDenied;
       if (!accessDenied) lastSync = Date.now();
-      return page;
+      return { ...page, reviewChanged };
     } catch (error) {
       if (request.signal.aborted && !closed)
-        return { ...client.status(), changed, more: true, interrupted: true };
+        return { ...client.status(), changed, reviewChanged, more: true, interrupted: true };
       offline = true;
       throw error;
     } finally {
       waiting = false;
-      if (changed && !closed) notify("refresh");
+      if (changed && !closed) notify(reviewChanged ? "refresh" : "orbitWorkspaceRefresh");
     }
   }
   return {

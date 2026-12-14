@@ -49,6 +49,9 @@ actor Collection {
     var orbitEncoded = false
     var idleRequest: Task<(Data, URLResponse), Error>?
     var issued: Turn?
+    // A single page can yield across several local grades. Remember if
+    // any committed prefix required a new review read, even across yields.
+    private(set) var reviewRevision: UInt64 = 0
     var inverses: [Int: [HistoryEvent]] = [:]
     private enum Matches {
         case all(before: String, remaining: Int)
@@ -69,14 +72,16 @@ actor Collection {
 
     func openIfNeeded() throws { _ = try engine() }
 
-    func invalidateRemoteChanges(_ keys: [String]) {
+    func invalidateRemoteChanges(_ keys: [String], queueUnchanged: Bool = false) {
         searches.removeAll()
         // Preserve Time Machine entries only for surviving local ratings.
         if !inverses.isEmpty {
             let retained = Set((try? reviewSteps()) ?? [])
             inverses = inverses.filter { retained.contains($0.key) }
         }
+        let previous = issued?.id
         invalidateReview(keys)
+        if !queueUnchanged || previous != issued?.id { reviewRevision &+= 1 }
     }
 
     private func engine() throws -> Backend {

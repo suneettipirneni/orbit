@@ -51,6 +51,8 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       if (!page.interrupted) failures = 0;
       const counts = local.received(page, dirty);
       const { cursor } = page;
+      // Missing hints from older owners always take the safe path.
+      const reviewChanged = scope === "collection" && page.reviewChanged !== false;
       if (page.accessDenied) {
         // Preserve the last confirmed time and the local outbox. Normal
         // mutations still refresh counts without sending more credentials.
@@ -77,6 +79,9 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
               ? Math.max(cursor, (status.getSnapshot().revision ?? 0) + 1)
               : cursor
             : (status.getSnapshot().revision ?? 0),
+          ...(scope === "collection" && {
+            reviewRevision: page.changed && reviewChanged ? cursor : (prior.reviewRevision ?? 0),
+          }),
           ...(scope === "media" && page.changed && page.keys
             ? { keys: Object.freeze([...page.keys]) }
             : {}),
@@ -86,7 +91,7 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       );
       if (page.changed) {
         invalidate(page.keys ?? [scope]);
-        adapter.changed?.(page.keys ?? [scope]);
+        adapter.changed?.(page.keys ?? [scope], reviewChanged);
       }
       nextWait = !dirty && !page.interrupted && !page.more && counts.pending === 0;
       if (nextWait) delay = 20;

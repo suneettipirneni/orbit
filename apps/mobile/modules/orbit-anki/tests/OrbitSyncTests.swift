@@ -91,11 +91,25 @@ struct OrbitSyncTests {
         #expect(records.affected(by: ["fields:[\(records.typeID),1]"]))
         #expect(records.affected(by: ["deck_config:[\(records.presetID)]"]))
         #expect(records.affected(by: ["config:[\"collapseTime\"]"]))
+        let baseline = await phone.reviewRevision
+        let cards = try await mac.search("", scope: "", deckID: nil)
+        let other = try #require(cards.first(where: { $0 != open.cardID }))
+        var unrelated = try await mac.detail(other).draft
+        unrelated.fields[1] = "An edit to a different answer"
+        try await mac.save(unrelated)
+        let separate = try await mac.firstChange()
+        #expect(try await phone.applyOrbit(1, id: separate.id, body: separate.body, verdict: "accepted"))
+        #expect(try await !mac.applyOrbit(1, id: separate.id, body: separate.body, verdict: "accepted"))
+        #expect(await phone.reviewRevision == baseline)
+        #expect(await phone.issued?.id == open.id)
+        #expect(try await phone.detail(other).draft.fields[1] == unrelated.fields[1])
+
         var draft = try await mac.detail(open.cardID).draft
         draft.fields[1] = "A corrected answer"
         try await mac.save(draft)
         let packet = try await mac.firstChange()
-        #expect(try await phone.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
+        #expect(try await phone.applyOrbit(2, id: packet.id, body: packet.body, verdict: "accepted"))
+        #expect(await phone.reviewRevision > baseline)
         for _ in 0..<2 {
             let held = try await phone.refreshReview(deck.deckId, preserving: open.id)
             #expect(held.turn == nil && held.queuedCardID == open.cardID)

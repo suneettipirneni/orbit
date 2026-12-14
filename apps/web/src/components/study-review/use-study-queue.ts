@@ -117,7 +117,10 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
   }
 
   const changed = useEffectEvent((event: Event) => {
-    const prepared = (event as CustomEvent<PreparedStudyTurn | undefined>).detail;
+    const prepared = (event as CustomEvent<PreparedStudyTurn | "workspace" | undefined>).detail;
+    // This page touched neither the issued face nor the scheduler. Do
+    // not abort a face read or mark a pending grade for another lookup.
+    if (prepared === "workspace") return;
     if (prepared) void advance(prepared);
     else if (handoff.current) handoff.current.changed = true;
     else void refresh();

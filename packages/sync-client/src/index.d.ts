@@ -29,6 +29,8 @@ export interface Resource<T> extends Store<T> {
 export interface SyncPage {
   /** A canceled host long poll can return local counters without a server reply. */
   interrupted?: boolean;
+  /** Only the local owner can prove that the current review is unaffected. */
+  reviewChanged?: boolean;
   /** The server refused this credential. Pause until explicit retry. */
   accessDenied?: boolean;
   seedRemaining?: number;
@@ -52,7 +54,7 @@ export interface SyncAdapter {
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage | null>;
   /** Local writes respect backoff. A connectivity signal can retry early. */
   subscribe?(wake: () => void, online: () => void): () => void;
-  changed?(keys: readonly string[]): void;
+  changed?(keys: readonly string[], reviewChanged: boolean): void;
 }
 export interface MutationOptions<I, O> {
   /** Repeated calls with this action ID share the same in-flight promise. */
@@ -68,6 +70,8 @@ export type SyncState = Readonly<{
   keys?: readonly string[];
   /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
   revision?: number;
+  /** Last collection change requiring review revalidation. */
+  reviewRevision?: number;
   seedRemaining?: number;
   receiving?: number;
   cursor: number;

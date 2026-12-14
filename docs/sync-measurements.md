@@ -58,8 +58,32 @@ were 158.9, 149.7 and 160.0 ms. Both catch-up runs sampled zero blank frames
 and required no additional face requests. The queue still revalidated 8 times
 during reduced-motion catch-up and 24 times with motion, despite all 10,000
 remote edits targeting a different note. Both local-only runs made zero
-extra queue requests. These small samples point to a remaining opportunity
-to narrow review invalidations.
+extra queue requests.
+
+### Review dependencies
+
+After the local owner began checking the issued turn and reachable grade
+undos on every committed batch, the same 96-grade run made **zero additional
+queue or face requests**. Previously the two catch-up conditions made 32
+additional queue requests combined. The benchmark now fails if either
+request recurs. Each grade still checks the scheduler before committing.
+
+| Viewport and motion | Replica    | Feedback p95 (ms) | Ready p50 (ms) | Ready p95 (ms) |
+| ------------------- | ---------- | ----------------: | -------------: | -------------: |
+| 1100 × 740, normal  | Local only |              14.4 |          148.3 |          158.9 |
+| 1100 × 740, normal  | Offline    |              14.7 |          148.1 |          155.2 |
+| 1100 × 740, normal  | Catch-up   |              16.5 |          150.0 |          158.7 |
+| 390 × 790, reduced  | Local only |              15.4 |           20.7 |           36.2 |
+| 390 × 790, reduced  | Offline    |              13.2 |           22.0 |           31.0 |
+| 390 × 790, reduced  | Catch-up   |              15.1 |           24.6 |           32.3 |
+
+The cursor was partway through the 10,000 edits for 14 of 16 reduced-motion
+grades and 15 of 16 animated grades. All 96 samples showed rating feedback
+and none captured a blank frame. With 16 grades per condition, p95 is the
+slowest sample. The run demonstrates fewer requests on this workload. It
+cannot establish a latency improvement across devices or for edits to the
+active question. [Separate tests](../apps/sync/test/turn-preparation.test.ts)
+check when a relevant edit must trigger another read.
 
 ## Catch-up during study
 

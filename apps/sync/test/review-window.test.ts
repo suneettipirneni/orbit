@@ -56,12 +56,17 @@ test(
       note.fields[1] = answer;
       peer.db.invoke("UpdateNotes", { notes: [note] });
     };
-    const rechecked = review.waitForResponse(
-      (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "studyQueue",
-    );
+    // Wait for the real owner to apply the peer edit. The workspace
+    // still receives its update, but the reader should do no work.
+    const applied = workspace.waitForResponse(async (r) => {
+      if (!r.url().endsWith("/api") || r.request().postDataJSON().command !== "orbitSyncStep")
+        return false;
+      const page = await r.json();
+      return page?.changed && page.reviewChanged === false;
+    });
     edit(1, "Jupiter, the gas giant");
     await push();
-    await rechecked;
+    await applied;
     await button("Good").waitFor();
     edit(0, "Our Sun");
     await push();
@@ -72,7 +77,7 @@ test(
     await review.keyboard.press("Space");
     assert(!reads.includes("gradeStudyCard"));
     assert(!reads.includes("templateFrame") && !reads.includes("previewFace"), reads.join(", "));
-    assert(reads.filter((name) => name === "studyQueue").length >= 2);
+    assert.equal(reads.filter((name) => name === "studyQueue").length, 1);
     // Pause the local face read beyond the preload budget. Another sync
     // should leave that read attached to the same mounted question.
     let release!: () => void;
@@ -89,7 +94,8 @@ test(
       const refresh = review.waitForResponse(
         (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "studyQueue",
       );
-      edit(2, "The Moon orbits Earth");
+      // A rename affects the queue header and still requires a check.
+      peer.db.invoke("RenameDeck", { deckId: 1, newName: "Astronomy" });
       await push();
       await refresh;
     } finally {

@@ -119,6 +119,10 @@ for (const mode of ["local", "offline", "catch-up"] as const)
               ),
           );
           assert.deepEqual(unexpected, []);
+          // The peer edits only a note beyond the 16 measured turns.
+          // Nothing in this backlog should invalidate a grade's next face.
+          assert.equal(requests.filter((c) => c === "studyQueue").length, 0);
+          assert.equal(requests.filter((c) => c === "previewFace").length, 0);
           const visible = samples.map((s) => s.feedbackFrame).filter((n) => n > 0);
           console.log({
             mode,

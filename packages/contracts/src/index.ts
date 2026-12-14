@@ -493,6 +493,7 @@ export interface Commands
     input: { wait: boolean };
     output: {
       interrupted?: boolean;
+      reviewChanged?: boolean;
       accessDenied?: boolean;
       seedRemaining?: number;
       cursor: number;

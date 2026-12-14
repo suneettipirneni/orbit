@@ -5,16 +5,20 @@ import { publishMedia } from "./review-media";
 // Browser tabs share the local database. The one that advances the cursor
 // may not be the one showing a card. Send a wake-up only, never card data.
 let tabs: BroadcastChannel | undefined;
-function refresh() {
-  window.dispatchEvent(new Event("orbit:refresh"));
+function refresh(reviewChanged = true) {
+  window.dispatchEvent(
+    new CustomEvent("orbit:refresh", {
+      detail: reviewChanged ? null : "workspace",
+    }),
+  );
 }
 export function notifyReviewCommit() {
   tabs?.postMessage("commit");
 }
-function changed() {
+function changed(_keys?: readonly string[], reviewChanged = true) {
   if (window.orbitQuit) return;
-  refresh();
-  tabs?.postMessage("refresh");
+  refresh(reviewChanged);
+  tabs?.postMessage(reviewChanged ? "refresh" : "workspace");
 }
 
 // Only the primary workspace starts a session. Auxiliary windows share
@@ -48,7 +52,7 @@ export const adapter: SyncAdapter = {
         // A grade can commit in a tab whose connection is suspended.
         // Wake another uploader without bouncing incoming receipts back.
         if (data === "commit") wake();
-        refresh();
+        refresh(data !== "workspace");
       };
     }
     window.addEventListener("orbit:syncActivity", wake);

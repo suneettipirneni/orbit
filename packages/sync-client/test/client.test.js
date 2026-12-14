@@ -125,33 +125,53 @@ test("reconnect resumes after failure, drains pages and ignores a detached adapt
 });
 
 test(
-  "only a page changing local data advances the review revision",
+  "only a relevant change advances the review revision, including legacy pages",
   { timeout: 3000 },
   async (t) => {
     const client = createSyncClient();
     t.after(() => client.dispose());
     const revisions = [];
+    const published = [];
     const done = Promise.withResolvers();
     client.subscribe(() => {
-      revisions.push(client.getSnapshot().revision);
-      if (revisions.length === 4) done.resolve();
+      const { revision, reviewRevision } = client.getSnapshot();
+      revisions.push([revision, reviewRevision]);
+      if (revisions.length === 6) done.resolve();
     });
     let cursor = 0;
     client.connect({
+      changed(keys, reviewChanged) {
+        published.push([keys, reviewChanged]);
+      },
       async step() {
-        // Outgoing grade echo, peer change, second echo, idle poll.
+        // Unrelated edit, active note, unrelated edit, echo, legacy owner, idle.
         cursor++;
         return {
-          cursor: Math.min(cursor, 3),
-          changed: cursor === 2,
-          more: cursor < 4,
+          cursor: Math.min(cursor, 5),
+          changed: cursor !== 4 && cursor !== 6,
+          ...(cursor < 5 && { reviewChanged: cursor === 2 }),
+          keys: ["note-" + cursor],
+          more: cursor < 6,
           pending: 0,
           conflicts: 0,
         };
       },
     });
     await done.promise;
-    assert.deepEqual(revisions, [0, 2, 2, 2]);
+    assert.deepEqual(revisions, [
+      [1, 0],
+      [2, 2],
+      [3, 2],
+      [3, 2],
+      [5, 5],
+      [5, 5],
+    ]);
+    assert.deepEqual(published, [
+      [["note-1"], false],
+      [["note-2"], true],
+      [["note-3"], false],
+      [["note-5"], true],
+    ]);
   },
 );
 

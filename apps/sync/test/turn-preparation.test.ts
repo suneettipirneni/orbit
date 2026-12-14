@@ -27,9 +27,12 @@ for (const related of [false, true]) {
       // question. No timers, polling or assumptions about transport speed.
       let armed = false;
       let applied = false;
+      let reads = 0;
+      let reviewChanged: boolean | undefined;
       let host: ReturnType<typeof webStudy>;
       host = webStudy(
         async (command, input) => {
+          if (command === "schedulerQueue") reads++;
           const result = await engine.call(command, input);
           if (armed && command === "previewFace") {
             armed = false;
@@ -37,7 +40,8 @@ for (const related of [false, true]) {
             const step = await engine.call("orbitSyncStep", { wait: false });
             if (step?.changed) {
               applied = true;
-              host.changed();
+              reviewChanged = step.reviewChanged;
+              if (step.reviewChanged !== false) host.changed();
             }
           }
           return result;
@@ -65,6 +69,9 @@ for (const related of [false, true]) {
       });
       assert(applied);
       assert(receipt);
+      assert.equal(reviewChanged, related);
+      // Initial question, next question, and only when needed a recheck.
+      assert.equal(reads, related ? 3 : 2);
       const queued = await host.call("studyQueue", { id });
       assert(queued);
       if (related) {
@@ -85,6 +92,32 @@ for (const related of [false, true]) {
       assert.equal((await engine.call("library", {})).reviewed, 1);
       await peer.step(false, AbortSignal.timeout(5000));
       assert.equal(Number(peer.db.query("SELECT count(*) FROM revlog")[0][0]), 1);
+
+      // The first edit either invalidates the open question or expires
+      // the preceding grade's undo. Later batches touch only a third note.
+      // Neither condition may get lost at the end of the same sync page.
+      const [[firstNote]] = peer.db.query("SELECT nid FROM cards WHERE id=?", [
+        first.next.card.cardId,
+      ]);
+      for (let i = 0; i < 20; i++) {
+        const edit = peer.db.invoke<{ fields: string[] }>("GetNote", {
+          nid: i ? third : related ? second : firstNote,
+        });
+        edit.fields[1] = "Edit " + i;
+        peer.db.invoke("UpdateNotes", { notes: [edit] });
+      }
+      await peer.step(false, AbortSignal.timeout(5000));
+      const page = await engine.call("orbitSyncStep", { wait: false });
+      assert.equal(page?.cursor, peer.status().cursor);
+      assert.equal(page?.reviewChanged, true);
+      const after = await host.call("studyQueue", { id });
+      assert(after);
+      assert.equal(after.presentation, queued.presentation);
+      assert.equal(after.change, related ? "updated" : undefined);
+      if (related) {
+        const accepted = await host.call("studyQueue", { id, resume: true });
+        assert(accepted && accepted.presentation !== queued.presentation);
+      }
     },
   );
 }
