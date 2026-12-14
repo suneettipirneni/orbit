@@ -53,6 +53,8 @@ pub const TABLES: &[Table] = &[
     table("fields", "ntid,ord,name,config", 2, &[3]),
     table("templates", "ntid,ord,name,mtime_secs,usn,config", 2, &[5]),
     table("tags", "tag,usn,collapsed,config", 1, &[3]),
+    table("orbit_sets", "id,name,deleted_at", 1, &[]),
+    table("orbit_set_cards", "set_id,guid,ord,included", 3, &[]),
     // A decision travels in the same transaction as its compensating rows.
     table("orbit_resolutions", "id,choice,version", 1, &[]),
     table("graves", "oid,type,usn", 2, &[]),
@@ -97,6 +99,9 @@ impl Change {
         {
             return Err(rusqlite::Error::InvalidQuery);
         }
+        if matches!(self.table.as_str(), "orbit_sets" | "orbit_set_cards") {
+            super::sets::validate(self)?;
+        }
         if self.table == "library" {
             super::library::validate(self)?;
         }
@@ -108,6 +113,9 @@ impl Table {
     pub(super) fn invalidation(&self, key: &str) -> String {
         // Saved-search names belong in the encrypted payload and local
         // comparison UI. Keep them out of tab and process notifications.
+        if matches!(self.name, "orbit_sets" | "orbit_set_cards") {
+            return "studySets".into();
+        }
         if self.name == "library" {
             return self.name.to_string();
         }

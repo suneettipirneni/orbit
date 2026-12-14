@@ -35,8 +35,10 @@ Use `http://127.0.0.1:4181/v1/changes` for testing on one Mac with an iOS simula
 The output directory must be new. Check the printed note, card, review and media counts.
 Setup accepts an unlinked schema-18 database and regular files in its sibling
 `collection.media` folder. It rejects extension tables, views, triggers and symlinks.
-It keeps scheduling inputs, deck covers, saved searches and flag labels. It omits
-side stores, approvals and history outside the collection. All regular media files are included, even unreferenced ones,
+It keeps scheduling inputs, deck covers, saved searches and flag labels. If a matching
+`collection.anki2.<creation time>.study.sqlite` exists, setup reads only set IDs,
+names and card references from it. Approvals, Time Machine and recent unsuspensions
+stay on the source device. All regular media files are included, even unreferenced ones,
 apart from Finder metadata and the media trash.
 
 - Keep `pair/mac` local. Open it with the [Mac or web commands below](#connect-the-apps).
@@ -263,10 +265,21 @@ space on both devices and the relay.
   Mac and web can change covers. The iOS card browser can run saved searches from
   **Filter cards → Saved searches**. A saved search syncs its query, so the matches
   reflect the local collection and study day. Recent search history stays local.
-- Upgrade every replica before editing scheduling rules, covers, saved searches or
-  flag labels. Older clients cannot apply these encrypted rows. Existing paired
-  devices publish subsequent changes only. A fresh pairing starts with the owner's
-  current values.
+- **Upgrade every replica before editing study sets, scheduling rules, covers,
+  saved searches or flag labels.** Older clients cannot apply these encrypted rows.
+  A fresh pairing starts with the owner's current values. Existing paired profiles
+  import their own saved sets once on upgrade. For the other settings, existing
+  devices publish subsequent changes only.
+- Study set edits work offline. Each set has a stable ID. Two sets created with
+  the same name show up separately, with a numbered suffix. A rename on one
+  device and card additions or removals on another combine in server order.
+  Membership uses note GUID and card ordinal. Missing references stay in the set.
+  Saving a set leaves deck placement, suspension and review progress alone.
+- Deleting a paired set hides it on all replicas. A late add or rename leaves
+  it hidden. Open **Study sets → Recently deleted** within 30 days of the
+  deletion timestamp to restore it with those edits. Device clocks affect this
+  window. Expiration hides the restore control. It does not erase local rows,
+  encrypted log entries or backups.
 - Reviews of different cards count independently. A late answer from an earlier study
   day updates history and the card without consuming today's quota. Check the deck's
   available count, today's review count and study time, and the individual card history.
@@ -516,7 +529,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   note or history row, an incompatible deck change, or a more complex operation such as
   leech tagging. Template, preset and scheduling preference changes clear the stack. A clean upload receipt
   leaves it untouched. An undo is a new encrypted write subject to server version checks.
-- Study sets, Time Machine and edits outside native Anki transactions are outside coverage.
+- Time Machine, recent unsuspensions and edits that bypass the native journal stay local.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and
   foreground lifecycle run in the [JavaScript client](../../packages/sync-client/README.md).
   The relay sees sizes, timing, opaque operation IDs and order. Local profile files remain

@@ -165,6 +165,7 @@ export function timeMachine(
   collectionId: string,
   resolve: (refs: CardRef[]) => (Card | null | undefined)[],
   listSets: () => SetSummary[],
+  readSet: (id: string) => CardRef[],
 ) {
   let warning: string | undefined;
   function purge() {
@@ -322,13 +323,12 @@ export function timeMachine(
   // (including removals). Never attribute a different set's edits to this one.
   function scope(setId?: string) {
     if (setId === undefined) return { where: "1", params: [] };
-    if (typeof setId !== "string" || !storage().prepare("SELECT 1 FROM sets WHERE id=?").get(setId))
-      throw Error("This study set is no longer available.");
+    if (typeof setId !== "string") throw Error("This study set is no longer available.");
     return {
       where: `((ord=-2 AND guid=?) OR field=? OR
       (ord>=0 AND field NOT LIKE 'Membership · %' AND (guid,ord) IN
-        (SELECT value->>'note_guid',value->>'card_ord' FROM json_each((SELECT refs FROM sets WHERE id=?)))))`,
-      params: [setId, "Membership · " + setId, setId],
+        (SELECT value->>'note_guid',value->>'card_ord' FROM json_each(?))))`,
+      params: [setId, "Membership · " + setId, JSON.stringify(readSet(setId))],
     };
   }
   const pageSize = 60;

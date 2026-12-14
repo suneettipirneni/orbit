@@ -135,7 +135,13 @@ async function dispatch(command: string, input: Record<string, unknown>) {
     return await callRoute(current.routes, command, input);
   } finally {
     if (current.released) owner = undefined;
-    else if (current.history.update()) {
+    // Set membership lives outside Anki's undo stack. Wake a waiting
+    // relay immediately even if the undo signature didn't change.
+    else if (
+      current.history.update() ||
+      command === "editStudySet" ||
+      command === "decideStudyPatch"
+    ) {
       notify("refresh");
       current.orbit?.wake();
     }

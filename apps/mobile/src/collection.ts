@@ -66,9 +66,11 @@ export const db = requireNativeModule<{
   syncOrbitMedia(wait: boolean): Promise<string>;
   timeMachine(): Promise<string>;
   clearTimeMachine(): Promise<void>;
-  studySets(): Promise<string>;
+  studySets(includeRefs: boolean): Promise<string>;
+  studySet(id: string): Promise<string>;
   studyCards(ids: string[], refs: string): Promise<string>;
-  updateSet(name: string, refs: string, remove: boolean): Promise<void>;
+  updateSet(name: string, refs: string, remove: boolean, expectedID: string | null): Promise<void>;
+  restoreSet(id: string, deletedAt: number): Promise<void>;
   changeStudyCards(changes: string, incoming: boolean): Promise<number>;
   undoStudyChanges(step: number): Promise<void>;
   library(): Promise<string>;

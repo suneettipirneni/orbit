@@ -40,6 +40,16 @@ pub(super) fn split(body: &str) -> Result<(&str, &str)> {
 // A plain property assignment can be replayed on a newer revision.
 // Never give an entire grade, tree move or rich-text edit that privilege.
 fn scalar(changes: &[Change]) -> bool {
+    // A membership operation targets one set and only its explicit card
+    // references. A late delta can replay without resetting other members.
+    if let Some(first) = changes.first() {
+        if changes
+            .iter()
+            .all(|c| c.table == "orbit_set_cards" && c.key[0] == first.key[0])
+        {
+            return true;
+        }
+    }
     let [change] = changes else { return false };
     let (old, new) = (&change.before, &change.after);
     // A saved search is identified by its editable name. Check its
@@ -55,6 +65,7 @@ fn scalar(changes: &[Change]) -> bool {
         return false;
     }
     match change.table.as_str() {
+        "orbit_sets" => true,
         "decks" => {
             let parent = |name: &serde_json::Value| {
                 name.as_str()
@@ -85,8 +96,17 @@ fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
     );
     let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
     let mut result = BTreeSet::new();
+    let mut sets = BTreeSet::new();
     for change in changes {
         change.spec()?;
+        if change.table == "orbit_set_cards" {
+            if sets.insert(change.key[0].as_str().ok_or(InvalidQuery)?) {
+                let data = format!("set-members/0/{}", change.key[0]);
+                let token = hmac::sign(&key, data.as_bytes());
+                result.insert(hex::encode(&token.as_ref()[..16]));
+            }
+            continue;
+        }
         let mut reserve = |domain: &str, ordinal: usize| {
             let data = format!("{domain}/{ordinal}/{}", change.key);
             let token = hmac::sign(&key, data.as_bytes());
@@ -126,6 +146,14 @@ fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
                 }
             }
             "decks" if old[1] != new[1] => reserve("deck-name", 0),
+            "orbit_sets" => {
+                if old[1] != new[1] {
+                    reserve("set-title", 0);
+                }
+                if old[2] != new[2] {
+                    reserve("set-visibility", 0);
+                }
+            }
             "library" => reserve("library", 0),
             "config" => reserve("scheduling", 0),
             "orbit_resolutions" => reserve("resolution", 0),
@@ -174,9 +202,12 @@ pub(super) fn verify(
     let (header, _) = split(body)?;
     if header.is_empty()
         && verdict == Verdict::Legacy
-        && !changes
-            .iter()
-            .any(|c| matches!(c.table.as_str(), "config" | "library"))
+        && !changes.iter().any(|c| {
+            matches!(
+                c.table.as_str(),
+                "config" | "library" | "orbit_sets" | "orbit_set_cards"
+            )
+        })
     {
         return Ok(Claims {
             keys: vec![],

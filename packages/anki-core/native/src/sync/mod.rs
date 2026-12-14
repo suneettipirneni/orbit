@@ -14,6 +14,7 @@ mod preparation;
 mod reconcile;
 mod review;
 mod rows;
+mod sets;
 mod settings;
 mod versions;
 
@@ -33,6 +34,20 @@ use serde_json::{json, Value};
 enum Request {
     Enable {
         key: String,
+        #[serde(default)]
+        seed: Vec<sets::SavedSet>,
+    },
+    StudySets {
+        id: Option<String>,
+        #[serde(default)]
+        refs: bool,
+    },
+    ImportStudySets {
+        source: String,
+        sets: Vec<sets::SavedSet>,
+    },
+    EditStudySet {
+        edit: sets::Edit,
     },
     Pending {
         limit: Option<usize>,
@@ -77,7 +92,7 @@ enum Request {
 
 // Store a key fingerprint on disk. The key itself and capture triggers are
 // connection-local and must be installed again after each open.
-fn enable(db: &Connection, secret: &str) -> Result<Value> {
+fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Value> {
     let key = hex::decode(secret).map_err(|_| InvalidQuery)?;
     if key.len() != 32 || db.query_row("SELECT ver FROM col", [], |r| r.get::<_, i64>(0))? != 18 {
         return Err(InvalidQuery);
@@ -104,6 +119,15 @@ fn enable(db: &Connection, secret: &str) -> Result<Value> {
         CREATE TABLE IF NOT EXISTS orbit_received(id TEXT PRIMARY KEY,cursor INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TEMP TABLE IF NOT EXISTS orbit_local(enabled INTEGER,secret BLOB);
         CREATE TEMP TABLE IF NOT EXISTS orbit_touched(kind TEXT,k TEXT,prior TEXT,PRIMARY KEY(kind,k));")?;
+    sets::install(&tx)?;
+    if !seed.is_empty() {
+        if tx.query_row("SELECT EXISTS(SELECT 1 FROM orbit_stream)", [], |row| {
+            row.get::<_, bool>(0)
+        })? {
+            return Err(InvalidQuery);
+        }
+        sets::seed(&tx, seed)?;
+    }
     tx.execute(
         "INSERT OR IGNORE INTO orbit_stream VALUES(1,?1,0)",
         [&identity],
@@ -156,10 +180,10 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     backend
         .orbit_access(hook, may_refresh, |db| {
             let result = match req {
-                Request::Enable { key } => backend
+                Request::Enable { key, seed } => backend
                     .preparation
                     .cancel(db)
-                    .and_then(|()| enable(db, &key))
+                    .and_then(|()| enable(db, &key, &seed))
                     .map(|s| (s, false)),
                 Request::Pending { limit } => pending(db, limit.unwrap_or(64)).map(|s| (s, false)),
                 Request::MediaJobCount => {
@@ -172,6 +196,13 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 }
                 Request::FinishMediaJobs { ids } => {
                     crate::media::jobs::finish(db, ids).map(|s| (s, false))
+                }
+                Request::StudySets { id, refs } => {
+                    sets::list(db, id.as_deref(), refs).map(|s| (s, false))
+                }
+                Request::EditStudySet { edit } => sets::edit(db, edit).map(|s| (s, false)),
+                Request::ImportStudySets { source, sets } => {
+                    sets::import(db, &source, &sets).map(|s| (s, false))
                 }
                 Request::LibraryItems => library::snapshot(db).map(|s| (s, false)),
                 Request::Status => status(db).map(|s| (s, false)),

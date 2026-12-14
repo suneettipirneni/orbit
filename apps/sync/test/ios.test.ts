@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { browserActions } from "../../../packages/collection/src/native/browser/actions.ts";
+import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { studyPreferenceCommands } from "../../../packages/collection/src/native/study-preferences.ts";
 import { importDeck } from "./import-fixture.ts";
@@ -68,6 +69,14 @@ test(
     added.tags = ["physics"];
     peer.db.invoke("AddNote", { note: added, deckId: id });
     const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
+    const shelf = studySetStore(peer.db, "Mac", "paired");
+    cleanup.push(() => shelf.close());
+    const practice = shelf.routes.editStudySet({
+      collectionId: "paired",
+      action: "create",
+      name: "Practice",
+      ids: [Number(card)],
+    })!;
     // One page of ordinary deltas larger than the original 64-entry
     // window. The iOS actor must commit every prefix before applying the
     // following fragmented import.
@@ -162,6 +171,14 @@ test(
         card,
       ]),
       [[1, "<b>Prism</b>[sound:prism.mp3]\x1fRefraction[sound:message.m4a]"]],
+    );
+    const updated = shelf.routes.studySetCards({ collectionId: "paired", id: practice });
+    assert.equal(updated.missing, 0);
+    assert.equal(updated.ids.length, 2);
+    assert(updated.ids.includes(Number(card)));
+    assert.equal(
+      shelf.routes.studySets().sets.some((s) => s.name === "Phone selections" && s.count === 1),
+      true,
     );
     const synced = library.library();
     assert.equal(synced.reviewed, 2);

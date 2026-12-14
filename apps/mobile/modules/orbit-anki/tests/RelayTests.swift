@@ -67,6 +67,12 @@ struct RelayTests {
         #expect(matches.total == 1)
         let turn = try #require(try await phone.next(optics.deckId))
         #expect(try await phone.flagValue(turn.cardID) == 2)
+        let practice = try #require(try await phone.studySets().first { $0.name == "Practice" })
+        #expect(try await phone.studyCards(refs: practice.refs).map(\.id) == [turn.cardID])
+        let newMember = try await phone.studyCards(ids: [next.cardID]).map(\.ref)
+        try await phone.updateSet(practice.name, refs: newMember, remove: false, expectedID: practice.id)
+        try await phone.updateSet("Phone selections", refs: newMember, remove: false)
+        #expect(await phone.issued?.id == turn.id)
         var draft = try await phone.detail(turn.cardID).draft
         #expect(draft.fields == ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"] && draft.tags == "physics")
         // The active review gets both audio chunks before the earlier image

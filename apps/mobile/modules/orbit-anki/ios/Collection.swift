@@ -41,6 +41,7 @@ actor Collection {
     private var media: URL { folder.appending(path: "collection.media") }
     private var backend: Backend?
     var orbitLink: OrbitLink?
+    var checkedLegacyHistory = false
     var exchanging = false
     var orbitPullThrough = 0
     var orbitWindow = 64
@@ -86,6 +87,7 @@ actor Collection {
         ])
         if let link = try OrbitLink.read(folder) {
             _ = try handle.data("OrbitSync", ["action": "enable", "key": link.key])
+            try importStudyShelf(handle)
             orbitLink = link
         }
         backend = handle

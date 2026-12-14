@@ -69,6 +69,7 @@ export type SetChange = { collectionId: string } & (
   | { action: "add" | "remove"; id: string; ids: number[] }
   | { action: "rename"; id: string; name: string }
   | { action: "delete"; id: string }
+  | { action: "restore"; id: string; deletedAt: number }
   | { action: "clear" }
 );
 export type SetScope = { id: string; from?: number; to?: number };
@@ -89,7 +90,13 @@ export type PatchDecision = { token: string } & (
 export interface StudySetCommands {
   studySets: {
     input: Record<string, never>;
-    output: { profile: string; collectionId: string; sets: SetSummary[]; today: number };
+    output: {
+      profile: string;
+      collectionId: string;
+      sets: SetSummary[];
+      deleted?: (SetSummary & { deletedAt: number })[];
+      today: number;
+    };
   };
   studySetCards: {
     input: SetScope & { collectionId: string };

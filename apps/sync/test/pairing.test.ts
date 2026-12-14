@@ -17,6 +17,7 @@ import { openCollection } from "@orbit/anki-core";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
+import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
 import { devices } from "../devices.ts";
 import { enroll } from "../enroll.ts";
 import { joinReplica } from "../join.ts";
@@ -38,6 +39,15 @@ function original(t: TestContext) {
   note.fields = ["Secret prompt", "Sealed answer"];
   db.invoke("AddNote", { note, deckId: "1" });
   grade(db, "easy");
+  const shelf = studySetStore(db, "original", "old");
+  const [[cid]] = db.query("SELECT id FROM cards");
+  shelf.routes.editStudySet({
+    action: "create",
+    collectionId: "old",
+    ids: [Number(cid)],
+    name: "From source",
+  });
+  shelf.close();
   setConfig(
     db,
     "savedFilters",
@@ -87,6 +97,7 @@ test("enrollment forks a read-only source, authenticates chunks, and catches up 
     assert(
       !bytes.includes(name) &&
         !bytes.includes("Secret prompt") &&
+        !bytes.includes("From source") &&
         !bytes.includes(media.subarray(0, 32)),
     );
   }
@@ -124,6 +135,8 @@ test("enrollment forks a read-only source, authenticates chunks, and catches up 
     false,
   );
   using peer = openCollection(join(target, "collection.anki2"));
+  assert.deepEqual(peer.query("SELECT name FROM orbit_sets"), [["From source"]]);
+  assert.deepEqual(peer.query("SELECT count(*) FROM orbit_set_cards"), [[1]]);
   assert.deepEqual(peer.query("SELECT key FROM config WHERE key='addon_private'"), []);
   assert.equal(readFileSync(join(target, "collection.anki2")).includes("unrelated-add-on"), false);
   const library = libraryCommands(peer, "Linked").library();

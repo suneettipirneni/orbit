@@ -7,6 +7,7 @@ import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { request } from "../../lib/api";
 import { CollectionIntro } from "../workspace/collection-intro";
 import { WorkspacePath } from "../workspace/workspace-path";
+import { DeletedSets } from "./deleted-sets";
 import { loadStudySet, shareCards, type StudySetEntry } from "./use-study-sets";
 
 const load = (_: null, signal: AbortSignal) => request("studySets", {}, signal);
@@ -22,7 +23,8 @@ export default function StudySetLibrary({
   importFile?: () => void;
   browse: (entry: StudySetEntry) => void;
 }) {
-  const { data, error } = useAsyncRead(load, null, revision);
+  const [generation, refresh] = useState(0);
+  const { data, error } = useAsyncRead(load, null, revision + "/" + generation);
   const [query, search] = useState("");
   const [failure, fail] = useState("");
   const [message, notify] = useState("");
@@ -194,6 +196,15 @@ export default function StudySetLibrary({
               )}
             </section>
           )}
+          <DeletedSets
+            data={data}
+            failed={fail}
+            restored={(name) => {
+              fail("");
+              notify("Restored " + name + ".");
+              refresh((value) => value + 1);
+            }}
+          />
         </>
       )}
     </section>

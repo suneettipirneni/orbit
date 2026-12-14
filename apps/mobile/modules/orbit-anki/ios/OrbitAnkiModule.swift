@@ -60,15 +60,21 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("clearTimeMachine") { () async throws in
             try await db.clearHistory()
         }
-        AsyncFunction("studySets") { () async throws -> String in
-            try await json(db.studySets())
+        AsyncFunction("studySets") { (includeRefs: Bool) async throws -> String in
+            try await json(db.studySets(includeRefs: includeRefs))
+        }
+        AsyncFunction("studySet") { (id: String) async throws -> String in
+            try await json(db.studySet(id))
         }
         AsyncFunction("studyCards") { (ids: [String], refs: String) async throws -> String in
             let cards = try JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8))
             return try await json(db.studyCards(ids: ids, refs: cards))
         }
-        AsyncFunction("updateSet") { (name: String, refs: String, remove: Bool) async throws in
-            try await db.updateSet(name, refs: JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8)), remove: remove)
+        AsyncFunction("updateSet") { (name: String, refs: String, remove: Bool, expectedID: String?) async throws in
+            try await db.updateSet(name, refs: JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8)), remove: remove, expectedID: expectedID)
+        }
+        AsyncFunction("restoreSet") { (id: String, deletedAt: Int) async throws in
+            try await db.restoreSet(id, deletedAt: deletedAt)
         }
         AsyncFunction("changeStudyCards") { (changes: String, incoming: Bool) async throws -> Int in
             try await db.changeStudyCards(JSONDecoder().decode([StudyChange].self, from: Data(changes.utf8)), incoming: incoming)

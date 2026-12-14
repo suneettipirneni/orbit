@@ -5,6 +5,7 @@ import type { CoreCollection } from "@orbit/anki-core";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
 import { createRelayAdapter, type ReceivedPacket, type OutboxPage } from "@orbit/sync-client";
+import { migrateStudySets } from "./study-set-storage.ts";
 import { mediaJobs } from "./orbit-media-jobs.ts";
 import { openOrbitMedia } from "./orbit-media.ts";
 interface Config {
@@ -38,6 +39,7 @@ export function replica(
   const rpc = <T>(action: string, input: object = {}) =>
     core.invoke<T>("OrbitSync", { action, ...input });
   rpc("enable", { key });
+  migrateStudySets(core);
   const pending = (limit = 64) => rpc<OutboxPage>("pending", { limit });
   const status = () => rpc<Status>("status");
   function apply(cursor: number, { id, body, verdict }: ReceivedPacket) {

@@ -106,6 +106,13 @@ export function useStudySets(
     update(next);
     if (!active || snapshot) return;
     const { id, from, to } = active;
+    if (!recent && !next.sets.some((item) => item.id === id)) {
+      // Never let a stale set filter expand to the entire collection.
+      refreshResult(active, { ids: [], suspended: 0, missing: 0, batches: [] });
+      open(undefined);
+      fail("This set was deleted. You can restore it from Study sets.");
+      return;
+    }
     const data = await request(
       "studySetCards",
       { id, from, to, collectionId: next.collectionId },

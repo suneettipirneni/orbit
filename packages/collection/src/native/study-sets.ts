@@ -1,3 +1,4 @@
+import { setStorage, studyPath } from "./study-set-storage.ts";
 import { prepareTimeline, timeMachine } from "./time-machine.ts";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -5,7 +6,6 @@ import type { CoreCollection } from "@orbit/anki-core";
 import {
   cardKey,
   parsePatch,
-  reference,
   writePatch,
   type CardRef,
   type PatchCard,
@@ -74,7 +74,7 @@ function preview(core: CoreCollection, cards: PatchCard[]): PatchPreviewRow[] {
     };
   });
 }
-function apply(core: CoreCollection, rows: PatchPreviewRow[], ids: number[]) {
+function planPatch(rows: PatchPreviewRow[], ids: number[]) {
   const wanted = new Set(selectedIds(ids));
   const suspend: number[] = [],
     restore: number[] = [];
@@ -85,6 +85,9 @@ function apply(core: CoreCollection, rows: PatchPreviewRow[], ids: number[]) {
     else throw Error("Select pending changes only.");
   }
   if (wanted.size) throw Error("Review the current patch before applying it.");
+  return { suspend, restore };
+}
+function apply(core: CoreCollection, { suspend, restore }: ReturnType<typeof planPatch>) {
   const step = core.invoke<{ val: number }>("AddCustomUndoEntry", { val: "Apply study set" }).val;
   try {
     if (suspend.length) core.invoke("BuryOrSuspendCards", { cardIds: suspend, mode: "SUSPEND" });
@@ -111,7 +114,7 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   function storage() {
     if (!database) {
       const [[created]] = core.query("SELECT crt FROM col");
-      const db = new DatabaseSync(core.databasePath + "." + Number(created) + ".study.sqlite");
+      const db = new DatabaseSync(studyPath(core.databasePath, Number(created)));
       db.exec(`CREATE TABLE IF NOT EXISTS sets(id TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,refs TEXT NOT NULL);
  `);
       prepareTimeline(db);
@@ -122,33 +125,13 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   function check(id: string) {
     if (collectionId !== id) throw Error("The collection changed. Reopen Study sets.");
   }
-  function title(name: string) {
-    if (typeof name !== "string" || !name.trim() || name.length > 180)
-      throw Error("Enter a set name up to 180 characters.");
-    return name.trim();
-  }
-  function read(id: string): CardRef[] {
-    const row = storage().prepare("SELECT refs FROM sets WHERE id=?").get(id);
-    if (!row) throw Error("This study set no longer exists.");
-    return JSON.parse(String(row.refs));
-  }
-  function create(name: string, refs: CardRef[]) {
-    const id = randomUUID();
-    const result = storage()
-      .prepare("INSERT OR IGNORE INTO sets VALUES(?,?,?)")
-      .run(id, title(name), JSON.stringify(refs.map(reference)));
-    if (!result.changes) throw Error("A study set already uses this name.");
-    return id;
-  }
+  const sets = setStorage(core, storage);
+  const { create, read } = sets;
   function edit(input: Input<"editStudySet">) {
     check(input.collectionId);
     if (input.action === "clear") return mutate(input);
     function existing(id: string) {
-      const row = storage().prepare("SELECT name,refs FROM sets WHERE id=?").get(id);
-      return {
-        name: String(row?.name ?? ""),
-        refs: JSON.parse(String(row?.refs ?? "[]")) as CardRef[],
-      };
+      return sets.find(id) ?? { name: "", refs: [] };
     }
     const previous = input.action === "create" ? { name: "", refs: [] } : existing(input.id);
     const id = mutate(input) ?? ("id" in input ? input.id : null);
@@ -160,55 +143,36 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   }
   function mutate(input: Input<"editStudySet">) {
     check(input.collectionId);
-    const db = storage();
     switch (input.action) {
       case "clear":
-        db.exec("DELETE FROM timeline WHERE manual=1");
+        storage().exec("DELETE FROM timeline WHERE manual=1");
         return null;
       case "create":
         return create(input.name, selection(core, input.ids));
       case "delete":
-        db.prepare("DELETE FROM sets WHERE id=?").run(input.id);
+        sets.remove(input.id);
         return null;
       case "rename":
-        if (
-          !db
-            .prepare("UPDATE OR IGNORE sets SET name=? WHERE id=?")
-            .run(title(input.name), input.id).changes
-        )
-          throw Error("Choose a different set name.");
+        sets.rename(input.id, input.name);
+        return input.id;
+      case "restore":
+        sets.restore(input.id, input.deletedAt);
         return input.id;
       case "add":
-      case "remove": {
-        const cards = new Map(read(input.id).map((r) => [cardKey(r), r]));
-        for (const row of selection(core, input.ids)) {
-          if (input.action === "add") cards.set(cardKey(row), reference(row));
-          else cards.delete(cardKey(row));
-        }
-        db.prepare("UPDATE sets SET refs=? WHERE id=?").run(
-          JSON.stringify([...cards.values()]),
-          input.id,
-        );
+      case "remove":
+        sets.change(input.action, input.id, selection(core, input.ids));
         return input.id;
-      }
       default:
         throw Error("Unknown study set action.");
     }
-  }
-  function listSets() {
-    return storage()
-      .prepare(
-        "SELECT id,name,json_array_length(refs) AS count FROM sets ORDER BY name COLLATE NOCASE",
-      )
-      .all()
-      .map((r) => ({ id: String(r.id), name: String(r.name), count: Number(r.count) }));
   }
   const timeline = timeMachine(
     core,
     storage,
     collectionId,
     (refs) => resolve(core, refs),
-    listSets,
+    () => sets.list().sets,
+    read,
   );
   const { purge } = timeline;
   const pending: { cards: PatchCard[]; view: PatchPreview }[] = [];
@@ -216,10 +180,10 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
     ...timeline.routes,
     studySets() {
       purge();
-      const sets = listSets();
+      const shelf = sets.list();
       const start = new Date(studyTiming(core).cutoff * 1000);
       start.setDate(start.getDate() - 1);
-      return { sets, collectionId, profile, today: start.getTime() };
+      return { ...shelf, collectionId, profile, today: start.getTime() };
     },
     studySetCards(input: Input<"studySetCards">) {
       check(input.collectionId);
@@ -291,12 +255,15 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
           draft.view = { ...draft.view, rows, token: randomUUID() };
           throw Error("Your collection changed. Review the updated preview.");
         }
+        // Validate the entire selection before publishing a set. A rejected
+        // preview must never leave a recoverable deletion on another device.
+        const plan = planPatch(rows, input.ids);
         // Anki undo only affects scheduling. Saving the independent set is optional.
         const created = input.keepAs === undefined ? undefined : create(input.keepAs, draft.cards);
         try {
-          count = timeline.track(input.ids, false, "Study set", () => apply(core, rows, input.ids));
+          count = timeline.track(input.ids, false, "Study set", () => apply(core, plan));
         } catch (error) {
-          if (created) storage().prepare("DELETE FROM sets WHERE id=?").run(created);
+          if (created) sets.remove(created);
           throw error;
         }
         if (created) timeline.membership(created, "", [], input.keepAs!.trim(), draft.cards);
@@ -313,6 +280,7 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
     tracked: timeline.tracked,
     close() {
       database?.close();
+      database = undefined;
     },
   };
 }

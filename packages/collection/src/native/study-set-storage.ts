@@ -1,0 +1,145 @@
+import { randomUUID } from "node:crypto";
+import { lstatSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import type { CoreCollection } from "@orbit/anki-core";
+import { cardKey, reference, type CardRef, type SetSummary } from "@orbit/contracts";
+
+interface Saved {
+  id: string;
+  name: string;
+  refs: CardRef[];
+}
+type Entry = Saved & SetSummary & { deletedAt?: number };
+
+export function studyPath(path: string, created: number) {
+  return path + "." + created + ".study.sqlite";
+}
+
+// Enrollment reads only portable membership, never timeline rows, from
+// the source profile. Never follow a sidecar link into a different profile.
+export function readStudySeed(path: string, created: number): Saved[] {
+  const file = studyPath(path, created);
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return [];
+  if (!stat.isFile()) throw Error("Choose a profile with a regular study set file.");
+  using db = new DatabaseSync(file, { readOnly: true, allowExtension: false });
+  db.exec("PRAGMA trusted_schema=OFF");
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='sets' AND type='table'").get())
+    throw Error("The study set file is missing its set table.");
+  return db
+    .prepare("SELECT id,name,refs FROM sets ORDER BY id")
+    .all()
+    .map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      refs: (JSON.parse(String(r.refs)) as CardRef[]).map(reference),
+    }));
+}
+
+export function migrateStudySets(core: CoreCollection) {
+  if (core.query("SELECT 1 FROM orbit_set_imports WHERE source='desktop'").length) return;
+  const [[created]] = core.query("SELECT crt FROM col");
+  const sets = readStudySeed(core.databasePath, Number(created));
+  core.invoke("OrbitSync", { action: "importStudySets", source: "desktop", sets });
+}
+
+// Paired profiles always read from the same database as the outbox. Local
+// profiles keep their existing sidecar and never acquire replica tables.
+export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
+  const paired = !!core.query("SELECT 1 FROM sqlite_schema WHERE name='orbit_stream'").length;
+  function edit(value: object) {
+    core.invoke("OrbitSync", { action: "editStudySet", edit: value });
+  }
+  function query(id?: string) {
+    return core.invoke<{ sets: Entry[] }>("OrbitSync", {
+      action: "studySets",
+      id,
+      refs: id !== undefined,
+    }).sets;
+  }
+  function list() {
+    if (paired) {
+      const sets = query();
+      return {
+        sets: sets.filter((s) => !s.deletedAt).map(({ id, name, count }) => ({ id, name, count })),
+        deleted: sets.flatMap(({ id, name, count, deletedAt }) =>
+          deletedAt ? [{ id, name, count, deletedAt }] : [],
+        ),
+      };
+    }
+    const sets = local()
+      .prepare(
+        "SELECT id,name,json_array_length(refs) AS count FROM sets ORDER BY name COLLATE NOCASE",
+      )
+      .all()
+      .map((r) => ({ id: String(r.id), name: String(r.name), count: Number(r.count) }));
+    return { sets, deleted: [] };
+  }
+  function find(id: string): Saved | undefined {
+    if (paired) return query(id).find((set) => !set.deletedAt);
+    const row = local().prepare("SELECT name,refs FROM sets WHERE id=?").get(id);
+    return row ? { id, name: String(row.name), refs: JSON.parse(String(row.refs)) } : undefined;
+  }
+  function read(id: string) {
+    const set = find(id);
+    if (!set) throw Error("This study set is no longer available.");
+    return set.refs;
+  }
+  function title(name: string, id?: string) {
+    if (typeof name !== "string" || !name.trim() || name.length > 180)
+      throw Error("Enter a set name up to 180 characters.");
+    const trimmed = name.trim();
+    if (
+      paired &&
+      (trimmed.toLowerCase() === "unsuspended today" ||
+        list().sets.some((s) => s.id !== id && s.name.toLowerCase() === trimmed.toLowerCase()))
+    )
+      throw Error("A study set already uses this name.");
+    return trimmed;
+  }
+  function create(name: string, cards: CardRef[]) {
+    const id = randomUUID();
+    const set = { id, name: title(name), refs: cards.map(reference) };
+    if (paired) edit({ op: "create", set });
+    else if (
+      !local()
+        .prepare("INSERT OR IGNORE INTO sets VALUES(?,?,?)")
+        .run(id, set.name, JSON.stringify(set.refs)).changes
+    )
+      throw Error("A study set already uses this name.");
+    return id;
+  }
+  function change(op: "add" | "remove", id: string, cards: CardRef[]) {
+    const refs = cards.map(reference);
+    if (paired) return edit({ op, id, refs });
+    const members = new Map(read(id).map((r) => [cardKey(r), r]));
+    for (const ref of refs) {
+      if (op === "add") members.set(cardKey(ref), ref);
+      else members.delete(cardKey(ref));
+    }
+    local()
+      .prepare("UPDATE sets SET refs=? WHERE id=?")
+      .run(JSON.stringify([...members.values()]), id);
+  }
+  return {
+    list,
+    find,
+    read,
+    create,
+    change,
+    rename(id: string, name: string) {
+      const next = title(name, id);
+      if (paired) return edit({ op: "rename", id, name: next });
+      if (!local().prepare("UPDATE OR IGNORE sets SET name=? WHERE id=?").run(next, id).changes)
+        throw Error("Choose a different set name.");
+    },
+    remove(id: string) {
+      if (paired) return edit({ op: "delete", id });
+      local().prepare("DELETE FROM sets WHERE id=?").run(id);
+    },
+    restore(id: string, deletedAt: number) {
+      if (!paired || !Number.isSafeInteger(deletedAt)) throw Error("Reopen Recently deleted.");
+      edit({ op: "restore", id, deletedAt });
+    },
+  };
+}

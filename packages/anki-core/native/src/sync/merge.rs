@@ -4,6 +4,9 @@ use serde_json::Value;
 // None means retain the entire operation as a conflict. In particular, never
 // install the revlog or deck counts of a rejected schedule transition.
 pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
+    if matches!(change.table.as_str(), "orbit_sets" | "orbit_set_cards") {
+        return super::sets::merge(change, current);
+    }
     let base = &change.before;
     let next = &change.after;
     // A confirmed preference replaces the effective value even when a

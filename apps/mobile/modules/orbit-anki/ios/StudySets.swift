@@ -19,6 +19,9 @@ struct StudyChange: Codable, Sendable {
 }
 
 struct StudySet: Codable, Sendable {
+    var id: String? = nil
+    var deletedAt: Int? = nil
+    var count: Int? = nil
     var name: String
     var refs: [StudyRef]
 }
@@ -29,7 +32,7 @@ struct StudyShelf: Codable, Sendable {
 }
 
 extension Collection {
-    private var shelfFile: URL { folder.appending(path: "study-sets.json") }
+    var shelfFile: URL { folder.appending(path: "study-sets.json") }
 
     private func readShelf() throws -> StudyShelf {
         guard FileManager.default.fileExists(atPath: shelfFile.path) else { return StudyShelf() }
@@ -51,8 +54,19 @@ extension Collection {
         try JSONEncoder().encode(value).write(to: shelfFile, options: .atomic)
     }
 
-    func studySets() throws -> [StudySet] {
-        var shelf = try readShelf()
+    func studySets(includeRefs: Bool = true) throws -> [StudySet] {
+        try openIfNeeded()
+        var shelf: StudyShelf
+        if orbitLink != nil {
+            // Only the one-time history conversion still needs the legacy JSON.
+            if !checkedLegacyHistory {
+                _ = try readShelf()
+                checkedLegacyHistory = true
+            }
+            shelf = StudyShelf(sets: try pairedSets(includeRefs: includeRefs))
+        } else {
+            shelf = try readShelf()
+        }
         let timing = try call("SchedTimingToday")
         let cutoff: String = try timing.read("nextDayAt")
         let end = Date(timeIntervalSince1970: Double(cutoff) ?? 0)
@@ -65,12 +79,17 @@ extension Collection {
         return shelf.sets
     }
 
-    func updateSet(_ name: String, refs: [StudyRef], remove: Bool) throws {
-        var shelf = try readShelf()
+    func updateSet(_ name: String, refs: [StudyRef], remove: Bool, expectedID: String? = nil) throws {
+        try openIfNeeded()
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, title.count <= 180, title != "Unsuspended today" else {
+        guard !title.isEmpty, title.utf16.count <= 180, title != "Unsuspended today" else {
             throw OrbitError("Choose a different name for this set.")
         }
+        if orbitLink != nil {
+            try updatePairedSet(title, refs: refs, remove: remove, expectedID: expectedID)
+            return
+        }
+        var shelf = try readShelf()
         let old = Set(shelf.sets.first { $0.name == title }?.refs ?? [])
         if let index = shelf.sets.firstIndex(where: { $0.name == title }) {
             if remove && refs.isEmpty {
@@ -88,6 +107,10 @@ extension Collection {
         }
         try writeShelf(shelf)
         let next = Set(shelf.sets.first { $0.name == title }?.refs ?? [])
+        recordMembership(title, old, next)
+    }
+
+    func recordMembership(_ title: String, _ old: Set<StudyRef>, _ next: Set<StudyRef>) {
         try? record(old.symmetricDifference(next).map {
             HistoryEvent(ref: $0, field: "Set · " + title, before: old.contains($0) ? "Included" : "Absent",
                          after: next.contains($0) ? "Included" : "Absent", source: "Study set")

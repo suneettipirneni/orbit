@@ -14,6 +14,10 @@ extension Collection {
         return try JSONDecoder().decode(Envelope.self, from: JSONSerialization.data(withJSONObject: entries[0]))
     }
 
+    fileprivate func closeShelfForRestart() throws {
+        try call("CloseCollection")
+    }
+
     fileprivate func seedReplica() throws {
         try sampleDeck()
         try call("CloseCollection")
@@ -31,6 +35,35 @@ struct OrbitSyncTests {
             try JSONEncoder().encode(config).write(to: folder.appending(path: "orbit-sync.json"))
         }
         return (Collection(folder: a), Collection(folder: b))
+    }
+
+    @Test func pairedStudySetUpgradeAndRecovery() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let folder = root.appending(path: "B")
+        let old = StudySet(name: "Previous", refs: [StudyRef(note_guid: "missing", card_ord: 2)])
+        try JSONEncoder().encode(StudyShelf(sets: [old])).write(to: folder.appending(path: "study-sets.json"))
+        let migrated = try #require(try await phone.studySets().last)
+        let id = try #require(migrated.id)
+        #expect(migrated.refs == old.refs)
+        let summary = try #require(try await phone.studySets(includeRefs: false).last)
+        #expect(summary.count == 1 && summary.refs.isEmpty)
+        #expect(try await phone.studySet(id).refs == old.refs)
+        let packet = try await phone.firstChange()
+        #expect(try await mac.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
+        #expect(try await mac.studySets().last?.id == id)
+        try await phone.updateSet(old.name, refs: [], remove: true, expectedID: id)
+        let deleted = try #require(try await phone.studySets().last?.deletedAt)
+        await #expect(throws: OrbitError.self) { _ = try await phone.studySet(id) }
+        try await phone.restoreSet(id, deletedAt: deleted)
+        await #expect(throws: OrbitError.self) {
+            try await phone.updateSet(old.name, refs: [], remove: true, expectedID: "stale")
+        }
+        try await phone.closeShelfForRestart()
+        let reopened = Collection(folder: folder)
+        let saved = try await reopened.studySets().dropFirst()
+        #expect(saved.count == 1 && saved.first?.id == id && saved.first?.refs == old.refs)
     }
 
     @Test func editDuringReviewWaitsForExplicitReveal() async throws {

@@ -20,6 +20,9 @@ async function archiveDatabase(snapshot: string, legacy = false) {
       db.prepare("SELECT 1 FROM sqlite_schema WHERE name='orbit_stream' AND type='table'").get()
     ) {
       db.exec(`PRAGMA secure_delete=ON;
+        DROP TABLE IF EXISTS orbit_sets;
+        DROP TABLE IF EXISTS orbit_set_cards;
+        DROP TABLE IF EXISTS orbit_set_imports;
         DROP TABLE IF EXISTS orbit_stream;
         DROP TABLE IF EXISTS orbit_outbox;
         DROP TABLE IF EXISTS orbit_media_jobs;

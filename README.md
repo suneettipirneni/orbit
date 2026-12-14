@@ -56,7 +56,9 @@ After a lecture, open **Study sets → Unsuspended today**. Choose **Time range*
 - **Import** or **Open With → Orbit** opens a review grid. Check the proposed changes, then apply them in one undoable action. Suggested suspensions start unchecked. **Save set** keeps all references without changing the schedule. **Keep set when applying** also retains the set if the changes are undone.
 - Both people need matching cards. Orbit matches note GUIDs and card ordinals, skips ambiguous or unavailable matches, and can resolve missing references in a saved set after a later deck import. Patch files contain identifiers and target states. They do not contain study history, card text or media. Orbit also accepts `.antipatch` as an alternate extension for the same format. The file limit is 10 MB and 50,000 cards.
 
-Sets and activity are local to the profile. They are stored beside the collection and are outside Anki sync and collection backups. Export sets separately to share or transfer them.
+With [Orbit sync](apps/sync/README.md), saved sets follow your paired collection across Mac, iOS and the web. You can edit them offline. Open **Study sets → Recently deleted** to restore a paired set for 30 days. Removing a set leaves its cards and review history intact.
+
+Unpaired sets, Time Machine and **Unsuspended today** stay local to each profile. Anki sync and portable collection exports exclude study sets. Export sets separately to share or transfer them.
 
 ## Library and study
 

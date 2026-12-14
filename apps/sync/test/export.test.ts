@@ -14,8 +14,19 @@ test("portable exports exclude replica state without changing the live outbox", 
   const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
   note.fields[0] = "New title";
   peer.db.invoke("UpdateNotes", { notes: [note] });
+  peer.db.invoke("OrbitSync", {
+    action: "editStudySet",
+    edit: {
+      op: "create",
+      set: {
+        id: "f5a9d8f2-cc90-4539-897b-12d30aca8ee0",
+        name: "Private study set",
+        refs: [{ note_guid: "portable", card_ord: 2 }],
+      },
+    },
+  });
   const before = peer.pending();
-  assert.equal(before.packets.length, 1);
+  assert.equal(before.packets.length, 2);
 
   const outputPath = join(mac, "portable.colpkg");
   await writeCollectionPackage({ databasePath: peer.db.databasePath, outputPath });

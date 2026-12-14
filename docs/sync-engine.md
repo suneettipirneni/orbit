@@ -96,6 +96,21 @@ the queries and any removals before a restore. Local dictionary reads still scal
 with the size of that dictionary. One edited query in a 2,000-entry test sends a
 single packet with a body under 1 KiB.
 
+[Study sets](../packages/anki-core/native/src/sync/sets/) keep name, visibility and
+membership in the collection transaction. These have independent opaque version
+keys. Membership assignments use a single version per set and apply only explicit
+card additions and removals. This keeps the server header bounded and lets a stale
+edit rebase without replacing unrelated members. The [two-replica tests](../apps/sync/test/study-sets.test.ts)
+cover interrupted delivery, lost receipts, name collisions, rollback and deleting
+one reference from a set of 2,048. [The React test](../apps/sync/test/study-sets-browser.test.ts)
+keeps search focus through a peer rename and restores a deleted set while offline.
+
+[Linear's recently deleted issues](https://linear.app/docs/delete-archive-issues)
+inspired a 30-day restore window. Orbit retains a deletion timestamp and the
+membership rows so a late offline edit cannot implicitly resurrect a set.
+Restoring changes only visibility. Expiration controls discovery and restore,
+with no physical purge of the encrypted log or local membership rows.
+
 The active review is another Orbit-specific decision. The local scheduler checks
 the currently issued turn as each batch commits. A change to the records behind
 a visible card retires that ticket before a new grade can run. The reviewer keeps
@@ -234,9 +249,9 @@ can serve as the replication log.
    enqueue a second copy. Keep replication bookkeeping out of native undo and UI revisions.
    After an IPC disconnect resolve an uncertain result by ID before attempting another grade.
 3. Inventory every writer, including direct SQL, imports, undo/redo, maintenance, schema
-   changes and media. Exercise a test-only change audit against the emitted effects. For
-   side stores such as [study sets](../packages/collection/src/native/study-sets.ts), move
-   replicated state into the transaction before enabling it. Keep Time Machine local.
+   changes and media. Exercise a test-only change audit against the emitted effects. [Study sets](../packages/collection/src/native/study-set-storage.ts)
+   use the collection transaction for paired profiles and the original sidecar
+   for unpaired profiles. Keep Time Machine local.
 4. If the hook misses writes, prototype connection-local change tracking inside the pinned
    core with explicit operation context. Block enrollment for uncovered paths. Never fall
    back to a best-effort second write. Keep the prototype on disposable profiles until

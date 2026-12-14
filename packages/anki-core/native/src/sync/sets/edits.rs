@@ -1,0 +1,156 @@
+use super::{read::titles, valid_card, valid_id, valid_title, Card};
+use crate::sync::journal;
+use rusqlite::{params, Connection, Error::InvalidQuery, Result};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Deserialize)]
+pub(in crate::sync) struct SavedSet {
+    id: String,
+    name: String,
+    refs: Vec<Card>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase")]
+pub(in crate::sync) enum Edit {
+    Create {
+        set: SavedSet,
+    },
+    Rename {
+        id: String,
+        name: String,
+    },
+    Delete {
+        id: String,
+    },
+    Restore {
+        id: String,
+        #[serde(rename = "deletedAt")]
+        deleted_at: i64,
+    },
+    Add {
+        id: String,
+        refs: Vec<Card>,
+    },
+    Remove {
+        id: String,
+        refs: Vec<Card>,
+    },
+}
+
+fn members(db: &Connection, id: &str, cards: &[Card], add: bool) -> Result<()> {
+    let mut stmt = db.prepare_cached(if add {
+        "INSERT OR IGNORE INTO orbit_set_cards VALUES(?1,?2,?3,1)"
+    } else {
+        "DELETE FROM orbit_set_cards WHERE set_id=?1 AND guid=?2 AND ord=?3"
+    })?;
+    for card in cards {
+        if !valid_card(&card.note_guid, card.card_ord.into()) {
+            return Err(InvalidQuery);
+        }
+        stmt.execute(params![id, card.note_guid, card.card_ord])?;
+    }
+    Ok(())
+}
+
+fn insert(db: &Connection, set: &SavedSet) -> Result<()> {
+    if !valid_id(&set.id) || !valid_title(&set.name) {
+        return Err(InvalidQuery);
+    }
+    db.execute(
+        "INSERT INTO orbit_sets VALUES(?1,?2,0)",
+        params![set.id, set.name],
+    )?;
+    members(db, &set.id, &set.refs, true)
+}
+
+// Only used for a new, unlinked snapshot before capture triggers exist.
+pub(in crate::sync) fn seed(db: &Connection, sets: &[SavedSet]) -> Result<()> {
+    for set in sets {
+        insert(db, set)?;
+    }
+    Ok(())
+}
+
+// On upgrade each device may have private sidecar sets. The migration
+// receipt, assignments and pending ciphertext share the same commit.
+pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) -> Result<Value> {
+    if !matches!(source, "desktop" | "ios") {
+        return Err(InvalidQuery);
+    }
+    let tx = db.unchecked_transaction()?;
+    super::require_capture(&tx)?;
+    let first = tx.execute(
+        "INSERT OR IGNORE INTO orbit_set_imports VALUES(?1)",
+        [source],
+    )? == 1;
+    if first {
+        for set in sets {
+            insert(&tx, set)?;
+            journal::capture(&tx)?;
+        }
+    }
+    tx.commit()?;
+    Ok(json!({"imported":first}))
+}
+
+pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
+    let tx = db.unchecked_transaction()?;
+    super::require_capture(&tx)?;
+    let all = titles(&tx)?;
+    let active = |id: &str| {
+        if all.iter().any(|(k, _, t)| k == id && *t == 0) {
+            Ok(())
+        } else {
+            Err(InvalidQuery)
+        }
+    };
+    let unique = |id: &str, name: &str| {
+        let folded = name.to_lowercase();
+        if !valid_title(name)
+            || folded == "unsuspended today"
+            || all
+                .iter()
+                .any(|(k, n, t)| k != id && *t == 0 && n.to_lowercase() == folded)
+        {
+            return Err(InvalidQuery);
+        }
+        Ok(())
+    };
+    match edit {
+        Edit::Create { set } => {
+            unique(&set.id, &set.name)?;
+            insert(&tx, &set)?;
+        }
+        Edit::Rename { id, name } => {
+            active(&id)?;
+            unique(&id, &name)?;
+            tx.execute(
+                "UPDATE orbit_sets SET name=?1 WHERE id=?2",
+                params![name, id],
+            )?;
+        }
+        Edit::Delete { id } => {
+            active(&id)?;
+            tx.execute("UPDATE orbit_sets SET deleted_at=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE id=?1",[id])?;
+        }
+        Edit::Restore { id, deleted_at } => {
+            if deleted_at <= 0 || !all.iter().any(|(k, _, t)| *k == id && *t == deleted_at) {
+                return Err(InvalidQuery);
+            }
+            tx.execute("UPDATE orbit_sets SET deleted_at=0 WHERE id=?1", [id])?;
+        }
+        Edit::Add { id, refs } => {
+            active(&id)?;
+            members(&tx, &id, &refs, true)?;
+        }
+        Edit::Remove { id, refs } => {
+            active(&id)?;
+            members(&tx, &id, &refs, false)?;
+        }
+    }
+    journal::capture(&tx)?;
+    tx.commit()?;
+    Ok(json!({}))
+}

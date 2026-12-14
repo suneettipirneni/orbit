@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openCollection } from "@orbit/anki-core";
 import { snapshotAnkiDatabase } from "../../../packages/anki-renderer/src/node/package/export-source.ts";
+import { readStudySeed } from "../../../packages/collection/src/native/study-set-storage.ts";
 import { checkName } from "./format.ts";
 
 const tables = new Set([
@@ -63,7 +64,9 @@ export async function stageDatabase(
   for (const [name, map] of Object.entries(items)) {
     db.query("UPDATE config SET val=CAST(? AS BLOB) WHERE key=?", [JSON.stringify(map), name]);
   }
-  db.invoke("OrbitSync", { action: "enable", key });
+  const [[created]] = db.query("SELECT crt FROM col");
+  const seed = readStudySeed(source, Number(created));
+  db.invoke("OrbitSync", { action: "enable", key, seed });
   db.query("VACUUM INTO ?", [destination]);
   const [notes, cards, reviews] = ["notes", "cards", "revlog"].map((table) =>
     Number(db.query("SELECT count(*) FROM " + table)[0][0]),
