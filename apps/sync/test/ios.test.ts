@@ -24,6 +24,7 @@ test(
     const { mac, relay, config, owner, startRelay, connect, cleanup } = fixture(t);
     config.url = (await startRelay()).url;
     writeFileSync(join(mac, "collection.media", "moon.png"), Buffer.alloc(1024 * 1024 + 42, 7));
+    writeFileSync(join(mac, "collection.media", "earlier.bin"), Buffer.alloc(1024 * 1024, 9));
     owner.url = config.url;
     const invitation = await publishSeed(mac, relay, { ...config, token: credential() });
     const hash = verifier(invitation.token);

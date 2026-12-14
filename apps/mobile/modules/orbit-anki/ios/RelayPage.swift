@@ -13,6 +13,17 @@ struct RelayPage: Sendable {
     let changes: [Entry]
     let preview: [Entry]
     let compact: Bool
+    var initial: Data? = nil
+
+    // The relay can substitute one requested seed object only for an
+    // empty media page. This response cannot acknowledge any log entry.
+    init(initial: Data, cursor: Int) {
+        head = cursor
+        changes = []
+        preview = []
+        compact = false
+        self.initial = initial
+    }
 
     private struct Response: Decodable {
         struct Row: Decodable {

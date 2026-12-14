@@ -1,0 +1,191 @@
+//! An initial attachment has a confirmed hash before we have its bytes.
+//! Only materialized files have a nonempty local hash. The scanner can
+//! therefore tell an unrequested file from an offline deletion.
+use super::{capture, crypto, state::Store, valid_name, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use std::{fs, path::Path};
+
+#[derive(Deserialize)]
+struct Seed {
+    name: String,
+    sha256: String,
+    // Old seeds and the publishing device already have every file.
+    chunks: Option<Vec<String>>,
+    size: Option<i64>,
+}
+
+pub fn initialize(db: &Connection, private: &Path) -> Result<()> {
+    let seed = private.join("seed.json");
+    if !seed.try_exists()? {
+        return Ok(());
+    }
+    let files: Vec<Seed> = serde_json::from_slice(&fs::read(seed)?)?;
+    for f in files {
+        if !crypto::valid_digest(&f.sha256) {
+            return Err("Invalid seed digest.".into());
+        }
+        if !valid_name(&f.name) {
+            continue;
+        }
+        let mut local = f.sha256.as_str();
+        if let Some(chunks) = f.chunks {
+            let size = f.size.ok_or("Missing initial attachment size.")?;
+            if size <= 0 || chunks.is_empty() || chunks.iter().any(|id| !crypto::valid_digest(id)) {
+                return Err("Invalid initial attachment.".into());
+            }
+            local = "";
+            db.execute(
+                "INSERT INTO initial(name,hash,size,chunks,next) VALUES(?1,?2,?3,?4,?5)",
+                params![
+                    f.name,
+                    f.sha256,
+                    size,
+                    serde_json::to_string(&chunks)?,
+                    chunks[0]
+                ],
+            )?;
+        }
+        db.execute(
+            "INSERT INTO files VALUES(?1,?2,NULL,?3)",
+            params![f.name, local, f.sha256],
+        )?;
+    }
+    Ok(())
+}
+
+// Active cards take priority even if a large unrelated file is incomplete.
+// A failed object goes to the back until every other file has had a turn.
+pub fn next(store: &Store, names: &[String]) -> Result<Option<String>> {
+    let db = &store.db;
+    let first = db
+        .query_row(
+            "SELECT next,failures FROM initial ORDER BY failures,rowid LIMIT 1",
+            [],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .optional()?;
+    let Some((id, failures)) = first else {
+        return Ok(None);
+    };
+    for name in names {
+        if let Some(urgent) = db
+            .query_row(
+                "SELECT next FROM initial WHERE name=?1 AND failures<=?2",
+                params![name, failures],
+                |r| r.get(0),
+            )
+            .optional()?
+        {
+            return Ok(Some(urgent));
+        }
+    }
+    Ok(Some(id))
+}
+
+// A local addition or an ordered replacement always supersedes the seed.
+// The staging path is derived locally and cannot address a working file.
+pub fn discard(store: &Store, name: &str) -> Result<()> {
+    if store
+        .db
+        .execute("DELETE FROM initial WHERE name=?1", [name])?
+        > 0
+    {
+        let _ = fs::remove_file(part(store, name));
+    }
+    Ok(())
+}
+
+fn part(store: &Store, name: &str) -> std::path::PathBuf {
+    store
+        .private
+        .join(format!("seed-{}.part", crypto::digest(name.as_bytes())))
+}
+
+// Recovery must restart an interrupted file from zero if its partial bytes
+// disappeared. Keep every other file's checkpoint and the ordered cursor.
+pub fn failed(store: &Store, id: &str) -> Result<()> {
+    let tx = store.db.unchecked_transaction()?;
+    if let Some(name) = tx
+        .query_row("SELECT name FROM initial WHERE next=?1", [id], |r| {
+            r.get::<_, String>(0)
+        })
+        .optional()?
+    {
+        let offset = tx.query_row("SELECT offset FROM initial WHERE name=?1", [&name], |r| {
+            r.get::<_, u64>(0)
+        })?;
+        if offset > 0 && fs::metadata(part(store, &name)).map_or(true, |m| m.len() < offset) {
+            tx.execute("UPDATE initial SET offset=0,position=0,next=json_extract(chunks,'$[0]') WHERE name=?1",[&name])?;
+        }
+        tx.execute(
+            "UPDATE initial SET failures=failures+1 WHERE name=?1",
+            [name],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
+    let tx = store.db.unchecked_transaction()?;
+    let row = tx
+        .query_row(
+            "SELECT name,hash,size,offset,position,chunks FROM initial WHERE next=?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, u64>(2)?,
+                    r.get::<_, u64>(3)?,
+                    r.get::<_, usize>(4)?,
+                    r.get::<_, String>(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((name, hash, size, offset, position, list)) = row else {
+        return Ok(());
+    };
+    let ids: Vec<String> = serde_json::from_str(&list)?;
+    if !valid_name(&name)
+        || !crypto::valid_digest(&hash)
+        || ids.get(position).map(String::as_str) != Some(id)
+    {
+        return Err("Invalid initial media checkpoint.".into());
+    }
+    // A new local file may arrive during the network wait. Don't even
+    // create an install intent if the user has already supplied the path.
+    if store.media.join(&name).symlink_metadata().is_ok() || store.has_pending(&name)? {
+        discard(store, &name)?;
+        tx.commit()?;
+        return Ok(());
+    }
+    let bytes = super::seed_chunk::open(store, id, secret)?;
+    let end = offset
+        .checked_add(bytes.len() as u64)
+        .ok_or("Invalid attachment size.")?;
+    let next = ids.get(position + 1);
+    if end > size || (end == size) != next.is_none() {
+        return Err("Unexpected initial attachment size.".into());
+    }
+    let path = part(store, &name);
+    super::seed_chunk::append(&path, offset, &bytes)?;
+    if let Some(next) = next {
+        tx.execute(
+            "UPDATE initial SET offset=?2,position=position+1,next=?3,failures=0 WHERE name=?1",
+            params![name, end, next],
+        )?;
+    } else {
+        if capture::hash(&mut fs::File::open(&path)?)? != hash {
+            fs::remove_file(path)?;
+            return Err("Initial attachment checksum mismatch.".into());
+        }
+        fs::rename(path, store.private.join(&hash))?;
+        tx.execute("INSERT INTO install VALUES(?1,?2)", params![name, hash])?;
+        tx.execute("DELETE FROM initial WHERE name=?1", [name])?;
+    }
+    tx.commit()?;
+    Ok(())
+}

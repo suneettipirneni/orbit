@@ -6,7 +6,7 @@ import { createMutations } from "./mutations.js";
 import { store } from "./store.js";
 export { selectSnapshot } from "./store.js";
 export { createRelayAdapter } from "./relay.js";
-export { mediaKeys, mediaView } from "./media.js";
+export { describeInitialMedia, mediaKeys, mediaView } from "./media.js";
 
 // A client belongs to exactly one collection generation. All methods are
 // bound closures, so a vanilla JS caller can pass them directly to a view.

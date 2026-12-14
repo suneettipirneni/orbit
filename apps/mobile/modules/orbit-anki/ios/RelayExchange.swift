@@ -19,13 +19,14 @@ struct OrbitProgress: Encodable, Sendable {
     let pending: Int
     let conflicts: Int
     var receiving: Int? = nil
+    var seedRemaining: Int? = nil
     var keys: [String]? = nil
     var accessDenied: Bool? = nil
 
     static func denied(_ state: Object) throws -> OrbitProgress {
         try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
                           pending: state.read("pending"), conflicts: state.read("conflicts"),
-                          receiving: state["receiving"] as? Int, accessDenied: true)
+                          receiving: state["receiving"] as? Int, seedRemaining: state["seedRemaining"] as? Int, accessDenied: true)
     }
 }
 
@@ -34,6 +35,7 @@ struct OrbitProgress: Encodable, Sendable {
 // its own idle poll. No account keys or profile metadata go into the body.
 struct RelayExchange: Sendable {
     private let submitted: [String: String]
+    private let seed: String?
     let media: Bool
     let task: Task<(Data, URLResponse), Error>
     let polling: Bool
@@ -44,6 +46,7 @@ struct RelayExchange: Sendable {
         cursor = try pending.read("cursor")
         let packets: [Object] = try pending.read("packets")
         polling = wait && packets.isEmpty
+        seed = media && packets.isEmpty && !polling ? pending["seed"] as? String : nil
         let url = media ? link.url.deletingLastPathComponent().appending(path: "media") : link.url
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.httpMethod = "POST"
@@ -54,6 +57,9 @@ struct RelayExchange: Sendable {
         ]
         var bodies = [String: String]()
         if media {
+            if let seed, OrbitLink.validID(seed) {
+                request.setValue(seed, forHTTPHeaderField: "Orbit-Seed")
+            }
             // The Rust media journal supplies only opaque hex labels.
             for (key, field) in [("index", "Orbit-Media-Index"), ("want", "Orbit-Media-Want")] {
                 if let hint = pending[key] as? String, !hint.isEmpty {
@@ -83,6 +89,9 @@ struct RelayExchange: Sendable {
         if (response as? HTTPURLResponse)?.statusCode == 401 { throw RelayError.accessDenied }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw OrbitError("Sync unavailable.")
+        }
+        if let seed, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Orbit-Seed") == seed {
+            return RelayPage(initial: bytes, cursor: cursor)
         }
         return try RelayPage(bytes, cursor: cursor, media: media, submitted: submitted)
     }

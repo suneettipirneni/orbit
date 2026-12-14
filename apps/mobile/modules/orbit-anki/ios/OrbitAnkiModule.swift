@@ -33,6 +33,9 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("pairOrbit") { (uri: String) async throws in
             try await OrbitProfile.join(uri)
         }
+        AsyncFunction("orbitMediaStatus") { () async throws -> String in
+            try await db.transfers.localStatus()
+        }
         AsyncFunction("orbitLocalStatus") { () async throws -> String in
             try await db.orbitLocalStatus()
         }

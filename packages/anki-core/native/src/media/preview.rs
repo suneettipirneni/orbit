@@ -78,6 +78,7 @@ pub fn stage(store: &Store, review: Vec<String>, entries: Vec<Entry>, head: i64)
     {
         return Ok(());
     }
+    super::seed::discard(store, &h.name)?;
     let staging = store.private.join("preview.tmp");
     let mut output = File::create(&staging)?;
     output.write_all(&content)?;

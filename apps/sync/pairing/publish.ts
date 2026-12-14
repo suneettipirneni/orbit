@@ -62,6 +62,12 @@ export async function publishSeed(
     if (!entry.isFile()) throw Error("Expected a flat media directory.");
     media.push(await store(directory, entry.name));
   }
+  // Bound first open by the study database. Keep small seeds entirely
+  // offline-ready and leave unsupported dot files and empty files eager.
+  // Older readers ignore the hint and still restore the complete seed.
+  if (media.length > 8 || media.reduce((n, f) => n + f.size, 0) > 2 * chunkSize) {
+    for (const file of media) if (file.size && !file.name.startsWith(".")) file.background = true;
+  }
   // The invite is the commit point. Never hand out a manifest until all
   // referenced objects are durable files in the private relay directory.
   const snapshot: Manifest = { version: 1, key: config.key, database, media };

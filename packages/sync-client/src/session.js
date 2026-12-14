@@ -8,6 +8,11 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
     dirty = false,
     waiting = false,
     failures = 0;
+  function mediaProgress(page) {
+    return scope === "media"
+      ? { receiving: page.receiving ?? 0, seedRemaining: page.seedRemaining ?? 0 }
+      : {};
+  }
   function schedule(delay, wait = false) {
     if (closed || denied || !active) return;
     clearTimeout(timer);
@@ -50,7 +55,7 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
             cursor,
             pending,
             conflicts,
-            ...(scope === "media" ? { receiving: page.receiving ?? 0 } : {}),
+            ...mediaProgress(page),
             offline: true,
             accessDenied: true,
           }),
@@ -65,8 +70,13 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
           conflicts,
           // Acknowledgements and idle polls move transport state without
           // replacing a card that the user is currently reading.
-          revision: page.changed ? cursor : (status.getSnapshot().revision ?? 0),
-          ...(scope === "media" ? { receiving: page.receiving ?? 0 } : {}),
+          // A completed seed file can refresh a face at cursor zero.
+          revision: page.changed
+            ? scope === "media"
+              ? Math.max(cursor, (status.getSnapshot().revision ?? 0) + 1)
+              : cursor
+            : (status.getSnapshot().revision ?? 0),
+          ...mediaProgress(page),
           ...(scope === "media" && page.changed && page.keys
             ? { keys: Object.freeze([...page.keys]) }
             : {}),
@@ -118,10 +128,14 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       if (
         cursor === initial.cursor &&
         pending === initial.pending &&
-        conflicts === initial.conflicts
+        conflicts === initial.conflicts &&
+        (local.seedRemaining ?? 0) === (initial.seedRemaining ?? 0) &&
+        (local.receiving ?? 0) === (initial.receiving ?? 0)
       )
         return;
-      status.publish(Object.freeze({ ...initial, cursor, pending, conflicts }));
+      status.publish(
+        Object.freeze({ ...initial, cursor, pending, conflicts, ...mediaProgress(local) }),
+      );
     } catch {
       // The transport loop owns error and retry reporting.
     }

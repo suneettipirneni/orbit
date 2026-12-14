@@ -3,7 +3,7 @@
 use crate::{
     access::{self, Access, Credential, Role},
     log::Log,
-    protocol::{Exchange, Page, Window},
+    protocol::{Exchange, Window},
 };
 use axum::{
     extract::{DefaultBodyLimit, Request, State},
@@ -37,10 +37,8 @@ pub fn router(log: Log, media: Log, access: Arc<Access>, objects: PathBuf) -> Ro
         // A media backlog never sits ahead of a grade in the reader's log.
         .route("/v1/changes", post(changes).with_state(log))
         .route("/v1/media", post(changes).with_state(media))
-        .route(
-            "/v1/objects/{digest}",
-            get(crate::snapshot::download).layer(axum::Extension(objects)),
-        )
+        .route("/v1/objects/{digest}", get(crate::snapshot::download))
+        .layer(axum::Extension(objects))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .route_layer(auth(Role::Device))
         .route(
@@ -87,9 +85,10 @@ async fn authenticate(
 async fn changes(
     State(log): State<Log>,
     axum::Extension(user): axum::Extension<Credential>,
+    axum::Extension(objects): axum::Extension<PathBuf>,
     headers: HeaderMap,
     Json(input): Json<Exchange>,
-) -> Result<Json<Page>, StatusCode> {
+) -> Result<Response, StatusCode> {
     let window =
         if input.protocol == Some(2) && headers.get("orbit-delta").is_some_and(|v| v == "1") {
             Window::Delta
@@ -120,8 +119,29 @@ async fn changes(
     } else {
         Default::default()
     };
-    tokio::task::spawn_blocking(move || user.authorized(|| log.exchange(input, window, hints)))
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-        .map(Json)
+    // A caught-up media reader can use the otherwise empty response
+    // for its next sealed seed chunk. Never replace a delta, preview or
+    // upload receipt. Older clients receive the same JSON as before.
+    let seed = if input.protocol.is_none() && input.packets.is_empty() && !input.wait {
+        headers.get("orbit-seed").cloned()
+    } else {
+        None
+    };
+    tokio::task::spawn_blocking(move || {
+        user.authorized(|| {
+            let page = log.exchange(input, window, hints)?;
+            if page.changes.is_empty() && page.preview.is_empty() {
+                if let Some(id) = seed {
+                    if let Ok(bytes) =
+                        crate::snapshot::read(&objects, id.to_str().unwrap_or_default())
+                    {
+                        return Ok(([("orbit-seed", id)], bytes).into_response());
+                    }
+                }
+            }
+            Ok(Json(page).into_response())
+        })
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
 }

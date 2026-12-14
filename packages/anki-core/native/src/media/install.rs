@@ -25,6 +25,7 @@ pub fn recover(store: &Store) -> Result<Vec<String>> {
             return Err("Invalid media filename.".into());
         }
         let live = store.media.join(&name);
+        let before = capture::stamp(&store.media.metadata()?);
         let (actual, _) = capture::inspect(&live)?;
         if actual != hash {
             if actual != local {
@@ -78,6 +79,15 @@ pub fn recover(store: &Store) -> Result<Vec<String>> {
             "UPDATE files SET local=?2,stamp=NULL WHERE name=?1",
             params![name, hash],
         )?;
+        if actual.is_empty() && !hash.is_empty() {
+            // Avoid rescanning the whole collection after each initial file.
+            // Keep the timestamp of the last full pass so missed events and
+            // edits racing the publish are reconciled on the next pass.
+            tx.execute(
+                "UPDATE scans SET stamp=?2 WHERE stamp=?1 AND checked=unixepoch()",
+                params![before, capture::stamp(&store.media.metadata()?)],
+            )?;
+        }
         tx.execute("DELETE FROM install WHERE name=?1", [name])?;
         tx.commit()?;
     }

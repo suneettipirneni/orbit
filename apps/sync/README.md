@@ -69,6 +69,36 @@ cached ciphertext and fetch missing or corrupt objects. They verify the files an
 the native database in staging before installing it. The first connection then replays
 all later changes. Pairing leaves existing profiles in place and does not merge them.
 
+### First open and offline media
+
+New enrollments with more than eight media files or over 2 MiB of media start
+with the study database. These thresholds are Orbit defaults. The receiving
+device verifies the database and persists the list of remaining encrypted
+objects before switching profiles. Empty files and dotfiles still install during
+pairing. Older invitations without the background hint keep the original behavior.
+
+Study can start as soon as the database opens. The library shows the remaining
+file count. Keep the app open and connected until it clears before relying on
+the attachments offline. On Mac and web, append `--all-media` to the join
+command to require every original file before opening the copy. Both modes
+still need to catch up on changes made since enrollment.
+
+- Initial objects use the device credential and a separate seed key. Keep
+  `orbit-sync.json` private on Mac. iOS keeps the key in Keychain. Neither
+  the JS view nor the relay gets the key.
+- The receiver first checks for newer files and deletions. Once the media log
+  is caught up, a file on the active review can interrupt another file at
+  the next chunk boundary. Every authenticated chunk is checkpointed on disk.
+  The complete file appears only after size and digest verification. Budget for
+  both private recovery objects and working files on disk. A device can need
+  about twice the original media size before subsequent edits or conflicts.
+- The scanner tracks which files have actually arrived. A missing initial file
+  cannot become a deletion. New local files and ordered replacements supersede
+  outstanding seed downloads. A failed chunk moves behind other work and retries
+  with backoff. If a seed object is missing, restore it from a relay backup.
+- An offline device can still grade a card with missing media. Wait to answer if
+  an image or recording is essential. Orbit does not yet detect that dependency.
+
 ## Manage device access
 
 Run these commands on a trusted computer with the original `owner.json`. You can move
@@ -307,7 +337,8 @@ folder with its database and `collection.media/` during backup and restore.
   a missing file. It keeps the verified copy visible while processing older versions.
   An edit to that copy becomes an ordinary local change. Ordered replay still downloads
   and verifies those bytes again, so the optimization trades some bandwidth for latency.
-  Larger files, template-only references and the initial pairing seed follow normal transfer.
+  Larger incremental files and template-only references follow normal transfer.
+  The [initial download queue](#first-open-and-offline-media) has its own checkpoints.
 - A visible iOS card reloads its media view when a referenced file arrives. The desktop
   review frame retries images in place, preserving typed answers. Audio that was unavailable
   when the card opened may need a tap to replay.
@@ -388,6 +419,13 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
   with AES-256-GCM. Both key derivation and authenticated data use the domain
   `Orbit/media/v1`. The host can observe packet sizes and timing.
+- With an empty, non-waiting media pull, `Orbit-Seed` can request the next
+  encrypted object by digest. The server sends that binary object only if
+  the response would otherwise have no changes or preview. It echoes the
+  digest in the header. This reply cannot advance the cursor. Older relays
+  send JSON and clients use the original authenticated object GET instead.
+  This exposes which ciphertext a device requests and when. Keep the
+  header and object paths out of access logs.
 - Optional `Orbit-Media-Index` and `Orbit-Media-Want` request headers enable early
   reads. An index record contains a 32-character hex label, a 24-character random
   transfer ID and a completion digit per submitted packet. Labels are the first
@@ -464,6 +502,21 @@ owner figures measure individual calls during which the collection cannot
 serve a local command. Each summary reports p95 and maximum before the final
 call, then the final call separately. These timings exclude network waits
 and React rendering.
+
+### Pairing benchmark
+
+```sh
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" node apps/sync/benchmark-pairing.ts
+```
+
+This compares two fresh profiles joining the same 10,003-card database and
+128 synthetic 256 KiB attachments. Each request adds 50 ms of simulated
+round-trip latency and 20 Mbps response bandwidth. Timings start at invitation
+claim and include local database verification, open, scheduler lookup and
+the first durable grade. The benchmark then prioritizes the last filename,
+verifies all 32 MiB against the sender, and checks for accidental uploads.
+The first audio measurement is file availability after a manual priority
+request. It excludes playback, UI rendering and mobile hardware.
 
 ### Reconnect benchmark
 

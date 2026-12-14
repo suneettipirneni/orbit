@@ -23,12 +23,13 @@ struct RelayTests {
         let id = try String(contentsOf: target.appending(path: "orbit-account"), encoding: .utf8)
         defer { LinkKeychain.remove(id) }
         #expect(!FileManager.default.fileExists(atPath: target.appending(path: "orbit-sync.json").path))
-        let media = try Data(contentsOf: target.appending(path: "collection.media/moon.png"))
-        #expect(media == Data(repeating: 7, count: 1024 * 1024 + 42))
+        let moon = target.appending(path: "collection.media/moon.png")
+        #expect(!FileManager.default.fileExists(atPath: moon.path))
         await #expect(throws: OrbitError.self) { try await OrbitPairing.shared.install(bytes, at: target) }
         let phone = Collection(folder: target)
         let arrival = target.appending(path: "collection.media/arrival.png")
         let partial = try #require(try await phone.transfers.step(wait: false))
+        #expect(partial.seedRemaining == 2)
         #expect(partial.cursor == 1 && partial.receiving == 1 && !partial.changed)
         #expect(!FileManager.default.fileExists(atPath: arrival.path))
         let open = try #require(try await phone.next("1"))
@@ -92,6 +93,22 @@ struct RelayTests {
         try Data("From iOS".utf8).write(to: target.appending(path: "collection.media/phone.txt"))
         let sent = try #require(try await resumed.step(wait: false))
         #expect(sent.cursor == 7 && sent.pending == 0)
+
+        // Restore the requested seed image before an unrelated file, even
+        // after recreating the actor with one chunk already on disk.
+        resumed.prioritize(["<img src='moon.png'>"])
+        let prefix = try #require(try await resumed.step(wait: true))
+        #expect(prefix.cursor == 7 && !prefix.changed && prefix.seedRemaining == 2)
+        #expect(!FileManager.default.fileExists(atPath: moon.path))
+        let restarted = OrbitMedia(folder: target)
+        restarted.prioritize(["<img src='moon.png'>"])
+        let picture = try #require(try await restarted.step(wait: false))
+        #expect(picture.cursor == 7 && picture.keys == ["media", "media:moon.png"])
+        #expect(picture.seedRemaining == 1 && picture.more)
+        #expect(try Data(contentsOf: moon) == Data(repeating: 7, count: 1024 * 1024 + 42))
+        let last = try #require(try await restarted.step(wait: false))
+        #expect(last.cursor == 7 && last.seedRemaining == nil && !last.more)
+        #expect(last.pending == 0 && last.conflicts == 0)
 
         var revoke = URLRequest(url: url.appending(path: "revoke"))
         revoke.httpMethod = "POST"

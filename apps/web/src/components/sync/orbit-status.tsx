@@ -10,7 +10,13 @@ import {
 import { RefreshCw } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useMutation, useSyncStatus, useMediaStatus, useSyncClient } from "@orbit/react-hooks";
+import {
+  describeInitialMedia,
+  useMutation,
+  useSyncStatus,
+  useMediaStatus,
+  useSyncClient,
+} from "@orbit/react-hooks";
 import type { SyncOverview } from "@orbit/contracts";
 
 function MediaStatus() {
@@ -18,15 +24,16 @@ function MediaStatus() {
   return (
     <>
       <p>
-        {media.accessDenied
-          ? "Attachment sync paused"
-          : media.offline
-            ? "Attachment sync unavailable"
-            : media.pending || media.receiving
-              ? "Syncing attachments…"
-              : media.lastSync
-                ? "Attachments up to date"
-                : "Checking attachments…"}
+        {describeInitialMedia(media) ||
+          (media.accessDenied
+            ? "Attachment sync paused"
+            : media.offline
+              ? "Attachment sync unavailable"
+              : media.pending || media.receiving
+                ? "Syncing attachments…"
+                : media.lastSync
+                  ? "Attachments up to date"
+                  : "Checking attachments…")}
       </p>
       {media.conflicts > 0 && <p role="alert">{media.conflicts} attachment conflicts preserved</p>}
     </>

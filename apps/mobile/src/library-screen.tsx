@@ -1,5 +1,6 @@
 import { useStudyLayout } from "./layout";
-import { useButtonAction, useSyncClient, useSyncStatus, useMediaStatus } from "@orbit/react-hooks";
+import { SyncNotice } from "./sync-notice";
+import { useButtonAction } from "@orbit/react-hooks";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
 import { router, Stack } from "expo-router";
@@ -15,53 +16,6 @@ import { managePairing } from "./pairing";
 import { Queue, PlanetPair, Session, Today } from "./decks";
 import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
-
-function SyncNotice() {
-  const client = useSyncClient();
-  const denied = useSyncStatus((state) => state.accessDenied);
-  const mediaDenied = useMediaStatus((state) => state.accessDenied);
-  const media = useMediaStatus((state) =>
-    state.conflicts
-      ? `${state.conflicts} attachment conflicts preserved`
-      : state.offline
-        ? "Attachment sync unavailable"
-        : state.pending || state.receiving
-          ? "Syncing attachments…"
-          : "",
-  );
-  const count = useSyncStatus((state) => state.conflicts);
-  const notice =
-    useSyncStatus((state) => {
-      if (!state.offline) return "";
-      if (!state.pending) return "Offline · Saved on this device";
-      return state.pending === 1
-        ? "Offline · One change saved on this device"
-        : "Offline · " + state.pending + " changes saved on this device";
-    }) || media;
-  return (
-    <>
-      {(denied || mediaDenied) && (
-        <>
-          <Text accessibilityLiveRegion="polite" style={s.sub}>
-            Sync access expired or revoked · Saved on this device
-          </Text>
-          <Button secondary label="Retry sync" press={() => client.syncNow()} />
-        </>
-      )}
-      {count > 0 ? (
-        <Button
-          secondary
-          label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
-          press={() => router.push("/conflicts")}
-        />
-      ) : !denied && !mediaDenied && notice ? (
-        <Text accessibilityLiveRegion="polite" style={s.sub}>
-          {notice}
-        </Text>
-      ) : null}
-    </>
-  );
-}
 
 export function LibraryScreen({ library = false }: { library?: boolean }) {
   return (

@@ -52,3 +52,11 @@ export function mediaView(media, html) {
     },
   };
 }
+
+// A local progress snapshot can arrive before the first network response.
+// Use a primitive selector so partial chunks don't re-render library rows.
+export function describeInitialMedia({ seedRemaining, offline, accessDenied }) {
+  if (!seedRemaining || accessDenied) return "";
+  const label = seedRemaining === 1 ? "One attachment" : seedRemaining + " attachments";
+  return (offline ? "Download paused · " : "") + label + " left to download";
+}

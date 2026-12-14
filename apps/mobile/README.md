@@ -44,9 +44,10 @@ Each installation owns its own collection. Export a deck from desktop Orbit as a
 
 On `next`, choose **+ → Orbit Sync** to [pair a separate test copy](../sync/README.md#join-from-another-device)
 with a private `join.orbit` invitation. Reopen Orbit to switch collections. Your regular
-collection stays local. After setup, the paired collection transfers new and updated media
-in the foreground. A separate transfer actor lets you continue studying while attachments
-arrive. The next foreground session resumes interrupted transfers.
+collection stays local. For [large media libraries](../sync/README.md#first-open-and-offline-media),
+the database opens first. The library shows how many attachments are left. A separate
+transfer actor prioritizes the current card while you study. Keep Orbit in the foreground
+to finish before going offline. Interrupted transfers resume when the app is active again.
 
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 

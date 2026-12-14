@@ -56,6 +56,7 @@ async function dispatch(command: string, input: Record<string, unknown>) {
   if (!current) throw Error("The collection is being replaced.");
   if (command === "orbitSyncStep") return current.orbit?.step(input.wait === true) ?? null;
   if (command === "orbitMediaStep") return current.orbit?.media.step(input.wait === true) ?? null;
+  if (command === "orbitMediaStatus") return current.orbit?.media.status() ?? null;
   if (command === "orbitLocalStatus") return current.orbit?.status() ?? null;
   if (current.orbit) {
     if (command === "orbitConflictPage")
@@ -186,7 +187,11 @@ async function reply(message: { id: number; command: string; input: Record<strin
   }
 }
 port.onMessage((message) => {
-  if (message.command === "orbitSyncStep" || message.command === "orbitMediaStep") {
+  if (
+    message.command === "orbitSyncStep" ||
+    message.command === "orbitMediaStep" ||
+    message.command === "orbitMediaStatus"
+  ) {
     // Begin at a command boundary, then release the queue before network I/O.
     queueBackground(() => void reply(message));
     return;

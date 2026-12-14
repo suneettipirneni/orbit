@@ -1,3 +1,4 @@
+import { fetchSeedObject } from "./seed.js";
 import { applyDeltas, decodePage, deltaWindow, standardWindow } from "./delta.js";
 
 class AccessDenied extends Error {}
@@ -49,6 +50,10 @@ export function createRelayAdapter({
       if (page.want && /^(?:[0-9a-f]{32}){1,8}$/.test(page.want))
         headers["Orbit-Media-Want"] = page.want;
     }
+    // Offer a seed read only on an empty media pull. A newer log
+    // position always takes priority over the initial file.
+    const seed = !collection && !packets.length && store.seedChunk && page.seed;
+    if (seed && /^[a-f0-9]{64}$/.test(seed)) headers["Orbit-Seed"] = seed;
     const response = await send(endpoint.href, {
       method: "POST",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
@@ -65,11 +70,13 @@ export function createRelayAdapter({
         protocol: channel === "collection" ? 2 : undefined,
         cursor: page.cursor,
         packets,
-        wait: wait && !packets.length && !pullThrough,
+        wait: wait && !packets.length && !pullThrough && !seed,
       }),
     });
     if (response.status === 401) throw new AccessDenied("Sync relay returned 401");
     if (!response.ok) throw Error("Sync relay returned " + response.status);
+    if (seed && response.headers.get("Orbit-Seed") === seed)
+      return { page, head: page.cursor, changes: [], inline: response };
     const responsePage = await response.json();
     const { head, changes, compact } = decodePage(responsePage, page.cursor, packets, collection);
     if (compact) packetLimit = deltaWindow;
@@ -98,13 +105,43 @@ export function createRelayAdapter({
         // A changed turn or a failed early read falls back to regular replay.
       }
     }
+    // Pull ordered replacements and tombstones first. An initial file can
+    // fill a gap only when we have caught up with the media stream.
+    if (
+      !collection &&
+      page.seed &&
+      store.seedChunk &&
+      !changes.length &&
+      !keys.size &&
+      !signal.aborted
+    ) {
+      try {
+        const bytes = await fetchSeedObject(
+          send,
+          endpoint,
+          token,
+          page.seed,
+          signal,
+          result.inline,
+        );
+        if (!bytes)
+          return { ...(await store.status()), changed: false, more: false, accessDenied: true };
+        const installed = await store.seedChunk(page.seed, bytes);
+        for (const key of installed.changed) keys.add(key);
+      } catch (error) {
+        if (!signal.aborted) await store.seedFailed?.(page.seed);
+        throw error;
+      }
+    }
     const status = await store.status();
     if (status.cursor >= pullThrough) pullThrough = 0;
     return {
       ...status,
       changed: keys.size > 0,
       keys: keys.size ? [channel, ...keys] : [],
-      more: status.cursor < head || (!collection && page.scanning === true),
+      more:
+        status.cursor < head ||
+        (!collection && (page.scanning === true || !!(status.seedRemaining && store.seedChunk))),
     };
   }
   return { step, exchange, local: async () => store.status() };

@@ -32,24 +32,25 @@ pub fn plan(store: &Store, secret: &str, review: Vec<String>) -> Result<Value> {
     let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
     let mut want = String::new();
     let mut priority = None;
-    for name in references(&review) {
+    let names = references(&review);
+    for name in &names {
         // Stage a new review asset before walking an import. Never follow a
         // symlink, including one introduced after the scheduler issued a turn.
-        match store.media.join(&name).symlink_metadata() {
+        match store.media.join(name).symlink_metadata() {
             Ok(meta) if meta.is_file() && priority.is_none() => {
-                capture::record(store, &name)?;
-                if store.has_pending(&name)? {
-                    priority = Some(name);
+                capture::record(store, name)?;
+                if store.has_pending(name)? {
+                    priority = Some(name.as_str());
                 }
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !store.has_pending(&name)? => {
-                want.push_str(&label(&key, &name));
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !store.has_pending(name)? => {
+                want.push_str(&label(&key, name));
             }
             _ => {}
         }
     }
     let scanning = priority.is_some() || capture::scan(store, true)?;
-    let mut page = store.pending(priority.as_deref())?;
+    let mut page = store.pending(priority)?;
     let mut index = String::new();
     // Derive hints from the original sealed bytes, even for a journal
     // created before this extension was installed or after a lost reply.
@@ -65,6 +66,9 @@ pub fn plan(store: &Store, secret: &str, review: Vec<String>) -> Result<Value> {
     }
     page["index"] = index.into();
     page["want"] = want.into();
+    if let Some(id) = super::seed::next(store, &names)? {
+        page["seed"] = id.into()
+    }
     page["scanning"] = scanning.into();
     Ok(page)
 }

@@ -135,3 +135,89 @@ test("media hints stay out of the body and an older server can ignore them", asy
   assert.deepEqual(page.keys, ["media", "media:private.png"]);
   assert.equal(page.cursor, 1);
 });
+
+test(
+  "initial files at cursor zero refresh only the faces that use them",
+  { timeout: 3000 },
+  async (t) => {
+    const { mediaView } = await import("../src/index.js");
+    const client = createSyncClient();
+    t.after(() => client.dispose());
+    const view = mediaView(client.media, '<img src="moon.png">[sound:sun.mp3]');
+    const revisions = [];
+    const done = Promise.withResolvers();
+    const stop = view.subscribe(() => revisions.push(view.getSnapshot()));
+    t.after(stop);
+    const names = ["moon.png", "other.png", "sun.mp3"];
+    client.connect({
+      step: (_, signal) => hold(signal),
+      media: {
+        async step(_, signal) {
+          const name = names.shift();
+          if (!name) {
+            done.resolve();
+            return hold(signal);
+          }
+          return {
+            ...page,
+            cursor: 0,
+            more: true,
+            changed: true,
+            seedRemaining: names.length,
+            keys: ["media", "media:" + name],
+          };
+        },
+      },
+    });
+    await done.promise;
+    assert.equal(client.media.getSnapshot().cursor, 0);
+    assert.deepEqual(revisions, [1, 3]);
+  },
+);
+
+test("the server can fill an empty poll with the requested object and older servers can use a separate download", async () => {
+  const { createRelayAdapter } = await import("../src/index.js");
+  const id = "2".repeat(64),
+    token = "3".repeat(64);
+  for (const inline of [true, false]) {
+    let requests = 0,
+      installed = false;
+    const client = createRelayAdapter({
+      channel: "media",
+      url: "https://example.test/v1/changes",
+      token,
+      store: {
+        pending: () => ({ cursor: 3, packets: [], seed: id }),
+        status: () => ({ cursor: 3, conflicts: 0, pending: 0 }),
+        seedChunk: (received, bytes) => {
+          assert.equal(received, id);
+          assert.equal(bytes.length, 42);
+          installed = true;
+          return { changed: ["media:private.png"] };
+        },
+      },
+      fetch: async (url, options) => {
+        requests++;
+        assert.equal(options.redirect, "error");
+        assert.equal(options.headers.Authorization, "Bearer " + token);
+        if (requests === 1) {
+          assert.equal(url, "https://example.test/v1/media");
+          assert.equal(options.headers["Orbit-Seed"], id);
+          assert.deepEqual(JSON.parse(options.body), { cursor: 3, packets: [], wait: false });
+          if (!inline) return Response.json({ head: 3, changes: [] });
+        } else {
+          assert.equal(url, "https://example.test/v1/objects/" + id);
+        }
+        return new Response(new Uint8Array(42), {
+          headers: { "Content-Length": "42", ...(inline ? { "Orbit-Seed": id } : {}) },
+        });
+      },
+    });
+    const result = await client.step(true, AbortSignal.timeout(1000));
+    assert.equal(requests, inline ? 1 : 2);
+    assert(installed);
+    assert.equal(result.cursor, 3);
+    assert.deepEqual(result.keys, ["media", "media:private.png"]);
+    assert.equal(result.more, false);
+  }
+});

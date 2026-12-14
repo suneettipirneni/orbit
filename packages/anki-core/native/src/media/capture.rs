@@ -14,7 +14,7 @@ use std::{
     path::Path,
 };
 
-fn stamp(m: &Metadata) -> String {
+pub(super) fn stamp(m: &Metadata) -> String {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -84,6 +84,7 @@ pub fn record(store: &Store, name: &str) -> Result<()> {
     let (current, mut file) = inspect(&path)?;
     let tx = store.db.unchecked_transaction()?;
     if current != local {
+        super::seed::discard(store, name)?;
         let size = match file.as_ref() {
             Some(f) => f.metadata()?.len(),
             None => 0,
@@ -149,11 +150,14 @@ pub fn scan(store: &Store, incremental: bool) -> Result<bool> {
     // Skip redundant directory walks between chunks of a large backlog.
     // A rename/add/delete changes the directory stamp immediately. The
     // idle pass also detects files edited in place and missed wakeups.
+    // During initial downloads the installer advances this stamp only
+    // for files it published itself. A user addition still wakes the scan.
     let directory_stamp = stamp(&store.media.metadata()?);
     if store.db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM scans WHERE stamp=?1 AND checked>unixepoch()-5)
-         AND (EXISTS(SELECT 1 FROM outbox) OR EXISTS(SELECT 1 FROM partial))",
-        [&directory_stamp],
+        "SELECT (EXISTS(SELECT 1 FROM scans WHERE stamp=?1 AND checked>unixepoch()-5)
+         AND (EXISTS(SELECT 1 FROM outbox) OR EXISTS(SELECT 1 FROM partial)))
+         OR (?2 AND EXISTS(SELECT 1 FROM scans WHERE stamp=?1 AND checked=unixepoch() AND EXISTS(SELECT 1 FROM initial)))",
+        params![directory_stamp,incremental],
         |r| r.get::<_, bool>(0),
     )? {
         return Ok(false);

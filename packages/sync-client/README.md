@@ -153,8 +153,8 @@ through `syncNow`, `setActive`, `disconnect` and `dispose`.
 const media = createRelayAdapter({ url, token, store: mediaJournal, channel: "media" });
 const disconnect = client.connect({ ...collectionAdapter, media });
 const stop = client.media.subscribe(() => {
-  const { pending, receiving, offline } = client.media.getSnapshot();
-  showTransferStatus(pending, receiving, offline);
+  const { pending, receiving, seedRemaining, offline } = client.media.getSnapshot();
+  showTransferStatus(pending, receiving, seedRemaining ?? 0, offline);
 });
 ```
 
@@ -164,6 +164,16 @@ incomplete files separately. After publication, it invalidates `media` and
 `media:<filename>` queries. A partial download leaves local query snapshots intact.
 In React, `useMediaStatus(state => state.revision ?? 0)` observes installations while
 ignoring transfer progress.
+
+Use `useMediaStatus(describeInitialMedia)` for a short progress label or
+`useMediaStatus(s => s.seedRemaining ?? 0)` to show how many initial files
+are still missing. The native host supplies this from disk through `media.local()`
+before a successful connection. A media store can return a `seed` ciphertext
+digest with its pending page and implement `seedChunk(id, bytes)` to authenticate
+and checkpoint the object. Only return changed keys when a complete verified
+file becomes visible. `seedFailed(id)` lets the store reschedule a bad object.
+Initial downloads can advance the media revision while the log cursor stays at
+zero. Use the revision for rendering and the cursor for ordered replay.
 
 For a single rendered card, `useMediaRevision(html)` subscribes only to the image
 and audio references on that face. The imperative equivalent is

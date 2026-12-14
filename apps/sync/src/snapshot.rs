@@ -12,19 +12,19 @@ pub async fn download(
     Extension(objects): Extension<PathBuf>,
     Path(id): Path<String>,
 ) -> Result<Vec<u8>, StatusCode> {
-    if id.len() != 64 || !valid_hex(&id) {
+    tokio::task::spawn_blocking(move || user.authorized(|| read(&objects, &id)))
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+}
+
+pub fn read(objects: &std::path::Path, id: &str) -> Result<Vec<u8>, StatusCode> {
+    if id.len() != 64 || !valid_hex(id) {
         return Err(StatusCode::NOT_FOUND);
     }
-    tokio::task::spawn_blocking(move || {
-        user.authorized(|| {
-            let path = objects.join(id);
-            let info = fs::symlink_metadata(&path).map_err(|_| StatusCode::NOT_FOUND)?;
-            if !info.is_file() || !(28..=MAX_OBJECT).contains(&info.len()) {
-                return Err(StatusCode::NOT_FOUND);
-            }
-            fs::read(path).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
-        })
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    let path = objects.join(id);
+    let info = fs::symlink_metadata(&path).map_err(|_| StatusCode::NOT_FOUND)?;
+    if !info.is_file() || !(28..=MAX_OBJECT).contains(&info.len()) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    fs::read(path).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
 }

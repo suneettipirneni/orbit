@@ -98,6 +98,7 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
         return Err("Unexpected media acknowledgement.".into());
     }
     if append(store, &h, &data)? {
+        super::seed::discard(store, &h.name)?;
         tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;
         tx.execute(
             "INSERT OR IGNORE INTO files VALUES(?1,'',NULL,'')",

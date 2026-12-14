@@ -18,6 +18,7 @@ export const client = createSyncClient({
 export const adapter: SyncAdapter = {
   local: () => request("orbitLocalStatus", {}),
   media: {
+    local: () => request("orbitMediaStatus", {}),
     changed: publishMedia,
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
     subscribe(wake) {

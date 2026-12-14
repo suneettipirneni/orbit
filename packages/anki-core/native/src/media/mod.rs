@@ -7,6 +7,8 @@ mod install;
 mod preview;
 mod priority;
 mod receive;
+mod seed;
+mod seed_chunk;
 mod state;
 
 use crypto::Packet;
@@ -41,6 +43,13 @@ enum Operation {
         cursor: i64,
         packet: Packet,
     },
+    SeedChunk {
+        id: String,
+        secret: String,
+    },
+    SeedFailed {
+        id: String,
+    },
     Status,
 }
 
@@ -68,6 +77,16 @@ fn run(req: Request) -> Result<Value> {
             receive::apply(&store, cursor, packet)?;
             let changed = install::recover(&store)?;
             Ok(json!({"changed":changed}))
+        }
+        Operation::SeedChunk { id, secret } => {
+            let outcome = seed::complete(&store, &id, &secret);
+            let _ = fs::remove_file(store.private.join("seed.chunk"));
+            outcome?;
+            Ok(json!({"changed":install::recover(&store)?}))
+        }
+        Operation::SeedFailed { id } => {
+            seed::failed(&store, &id)?;
+            Ok(json!({}))
         }
         Operation::Status => store.status(),
     }

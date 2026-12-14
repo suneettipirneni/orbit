@@ -15,7 +15,8 @@ struct OrbitInvite: Decodable, Sendable {
         }
     }
 
-    struct File: Decodable, Sendable {
+    struct File: Codable, Sendable {
+        let background: Bool?
         let name: String
         let size: Int
         let sha256: String
@@ -74,6 +75,13 @@ struct SnapshotDownload {
         let target = folder.appending(path: name)
         // Exclusive creation catches case and Unicode collisions on this device.
         try Data().write(to: target, options: .withoutOverwriting)
+        if file.background == true {
+            guard !name.hasPrefix("."), file.size > 0, OrbitLink.validID(file.sha256),
+                  !file.chunks.isEmpty, file.chunks.allSatisfy(OrbitLink.validID) else {
+                throw OrbitError("Invalid initial attachment.")
+            }
+            return
+        }
         let handle = try FileHandle(forWritingTo: target)
         defer { try? handle.close() }
         var hash = SHA256()
@@ -94,21 +102,34 @@ struct SnapshotDownload {
     func restore(in folder: URL) async throws -> OrbitLink {
         let bytes = try await object(invite.manifest, kind: "manifest")
         let manifest = try JSONDecoder().decode(OrbitInvite.Manifest.self, from: bytes)
-        guard manifest.version == 1, manifest.database.name == "collection.anki2" else {
+        guard manifest.version == 1, manifest.database.background != true, manifest.database.name == "collection.anki2" else {
             throw OrbitError("Unsupported Orbit snapshot.")
         }
-        let link = OrbitLink(key: manifest.key, token: invite.token, url: invite.url)
+        let deferred = manifest.media.filter { $0.background == true }
+        let secret = deferred.isEmpty ? nil : invite.secret.map { String(format: "%02x", $0) }.joined()
+        let link = OrbitLink(key: manifest.key, token: invite.token, url: invite.url, seedKey: secret)
         try link.validate()
         try await install(manifest.database, in: folder)
         let media = folder.appending(path: "collection.media")
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: false)
         for file in manifest.media { try await install(file, in: media) }
-        // The live media journal begins at the seed hashes, including when
-        // the device edits or deletes an attachment before first connection.
-        let inventory = manifest.media.map { ["name": $0.name, "sha256": $0.sha256] }
+        // All names have passed exclusive creation on the target filesystem.
+        // Remove the reservations before exposing the new collection.
+        for file in deferred { try FileManager.default.removeItem(at: media.appending(path: file.name)) }
+        let inventory = manifest.media.map { file -> Object in
+            var entry: Object = ["name": file.name, "sha256": file.sha256]
+            if file.background == true {
+                entry["chunks"] = file.chunks
+                entry["size"] = file.size
+            }
+            return entry
+        }
         let journal = folder.appending(path: "orbit-media")
         try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
-        try JSONEncoder().encode(inventory).write(to: journal.appending(path: "seed.json"), options: .atomic)
+        try JSONSerialization.data(withJSONObject: inventory).write(to: journal.appending(path: "seed.json"), options: .atomic)
+        if !deferred.isEmpty {
+            try await OrbitMedia(folder: folder).verifySeed(link, count: deferred.count)
+        }
         return link
     }
 }

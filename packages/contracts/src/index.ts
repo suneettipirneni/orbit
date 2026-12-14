@@ -478,11 +478,22 @@ export interface Commands
     input: Record<string, never>;
     output: { cursor: number; pending: number; conflicts: number } | null;
   };
+  orbitMediaStatus: {
+    input: Record<string, never>;
+    output: {
+      cursor: number;
+      pending: number;
+      conflicts: number;
+      receiving: number;
+      seedRemaining?: number;
+    } | null;
+  };
   orbitMediaStep: Commands["orbitSyncStep"];
   orbitSyncStep: {
     input: { wait: boolean };
     output: {
       accessDenied?: boolean;
+      seedRemaining?: number;
       cursor: number;
       pending: number;
       conflicts: number;

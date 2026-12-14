@@ -1,5 +1,5 @@
 import { createDecipheriv, createHash } from "node:crypto";
-import { lstat, mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { recordMediaSeed } from "./media.ts";
 import {
@@ -34,6 +34,7 @@ export async function downloadSeed(
   folder: string,
   cache: string,
   signal?: AbortSignal,
+  allMedia = false,
 ) {
   const url = validate(invite);
   const key = Buffer.from(invite.secret, "base64");
@@ -105,12 +106,44 @@ export async function downloadSeed(
   await install(manifest.database, folder);
   const media = join(folder, "collection.media");
   await mkdir(media, { mode: 0o700 });
-  for (const file of manifest.media) await install(file, media);
-  await recordMediaSeed(folder, manifest.media);
+  if (allMedia) for (const file of manifest.media) file.background = false;
+  const deferred = manifest.media.filter((f) => f.background);
+  for (const file of manifest.media) {
+    signal?.throwIfAborted();
+    if (!file.background) {
+      await install(file, media);
+      continue;
+    }
+    checkName(file.name);
+    if (
+      file.name.startsWith(".") ||
+      !Number.isSafeInteger(file.size) ||
+      file.size <= 0 ||
+      !objectId.test(file.sha256) ||
+      !Array.isArray(file.chunks) ||
+      !file.chunks.length ||
+      file.chunks.some((id) => !objectId.test(id))
+    )
+      throw Error("Invalid initial attachment.");
+    // Reserve every name on the destination filesystem, including case
+    // and Unicode aliases. No placeholder survives the staging directory.
+    await writeFile(join(media, file.name), "", { flag: "wx", mode: 0o600 });
+  }
+  for (const file of deferred) await unlink(join(media, file.name));
+  await recordMediaSeed(folder, manifest.media, true);
   const downloaded = [
     invite.manifest,
     ...manifest.database.chunks,
-    ...manifest.media.flatMap((file) => file.chunks),
+    ...manifest.media.flatMap((file) => (file.background ? [] : file.chunks)),
   ];
-  return { config: { url: url.href, token: invite.token, key: manifest.key }, downloaded };
+  return {
+    config: {
+      url: url.href,
+      token: invite.token,
+      key: manifest.key,
+      ...(deferred.length ? { seedKey: key.toString("hex") } : {}),
+    },
+    downloaded,
+    remaining: deferred.length,
+  };
 }

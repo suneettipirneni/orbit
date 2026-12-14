@@ -15,6 +15,7 @@ export interface Invite {
   secret: string;
 }
 export interface SeedFile {
+  background?: boolean;
   name: string;
   size: number;
   sha256: string;

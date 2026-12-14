@@ -38,13 +38,29 @@ actor OrbitMedia {
         return response
     }
 
+    // Hydrate the attachment count from disk even when the first request
+    // stalls or the device reopens in airplane mode.
+    func localStatus() throws -> String {
+        guard let link = try OrbitLink.read(folder) else { return "null" }
+        let bytes = try JSONSerialization.data(withJSONObject: command(link, "status"))
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    func verifySeed(_ link: OrbitLink, count: Int) throws {
+        let state = try command(link, "status")
+        guard state["seedRemaining"] as? Int == count else {
+            throw OrbitError("Couldn’t prepare the attachment queue.")
+        }
+    }
+
     func step(wait: Bool) async throws -> OrbitProgress? {
         guard let link = try OrbitLink.read(folder) else { return nil }
         guard !running else { throw OrbitError("Media exchange in progress.") }
         running = true
         defer { running = false }
         let pending = try command(link, "plan", ["review": review.withLock { $0 }])
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait, media: true)
+        let seed = pending["seed"] as? String
+        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil, media: true)
         if exchange.polling { idle = exchange.task }
         defer { idle = nil }
         var cursor = exchange.cursor
@@ -72,11 +88,28 @@ actor OrbitMedia {
                     changed.formUnion(keys)
                 }
             }
+            // Apply replacements and deletions before filling a missing
+            // file from the original snapshot. Fetch one bounded chunk.
+            if let id = seed, page.changes.isEmpty, changed.isEmpty {
+                do {
+                    try await InitialAttachment.fetch(id, inline: page.initial, link: link, folder: folder)
+                    let keys: [String] = try command(link, "seedChunk", [
+                        "id": id, "secret": link.seedKey ?? ""
+                    ]).read("changed")
+                    changed.formUnion(keys)
+                } catch RelayError.accessDenied {
+                    return try .denied(command(link, "status"))
+                } catch {
+                    if !Task.isCancelled { _ = try? command(link, "seedFailed", ["id": id]) }
+                    throw error
+                }
+            }
             more = cursor < page.head || pending["scanning"] as? Bool == true
         }
         let state = try command(link, "status")
-        return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: more, pending: try state.read("pending"),
-                             conflicts: try state.read("conflicts"), receiving: try state.read("receiving"),
+        let remaining = state["seedRemaining"] as? Int
+        return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: more || (remaining ?? 0) > 0, pending: try state.read("pending"),
+                             conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,
                              keys: changed.isEmpty ? [] : ["media"] + changed.sorted())
     }
 }

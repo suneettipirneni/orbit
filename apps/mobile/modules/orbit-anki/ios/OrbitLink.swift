@@ -5,6 +5,7 @@ struct OrbitLink: Codable, Sendable {
     let key: String
     let token: String
     let url: URL
+    var seedKey: String? = nil
 
     static func validID(_ value: String) -> Bool {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
@@ -19,7 +20,7 @@ struct OrbitLink: Codable, Sendable {
 
     func validate() throws {
         try Self.validate(url, token: token)
-        guard Self.validID(key), key != token else { throw OrbitError("Invalid Orbit Sync key.") }
+        guard seedKey.map(Self.validID) ?? true, Self.validID(key), key != token else { throw OrbitError("Invalid Orbit Sync key.") }
     }
 
     static func read(_ folder: URL) throws -> OrbitLink? {

@@ -1,3 +1,5 @@
+import { rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";
 import { openMediaJournal } from "@orbit/anki-core";
 import { createRelayAdapter, type OutboxPage, type Packet } from "@orbit/sync-client";
@@ -7,13 +9,14 @@ interface MediaState {
   pending: number;
   conflicts: number;
   receiving: number;
+  seedRemaining?: number;
 }
 
 // Directory events only shorten the idle poll. Native reconciliation on open
 // and after a timeout covers missed events, sleep, imports and external edits.
 export function openOrbitMedia(
   directory: string,
-  config: { url: string; token: string; key: string },
+  config: { url: string; token: string; key: string; seedKey?: string },
 ) {
   const rpc = openMediaJournal(directory, config.key);
   const status = () => rpc<MediaState>("status");
@@ -32,10 +35,20 @@ export function openOrbitMedia(
     store: {
       pending: async () => {
         const page = await rpc<OutboxPage>("plan", { review });
-        if (page.packets.length) idle = false;
+        if (page.packets.length || page.seed) idle = false;
         return page;
       },
       status,
+      // Keep binary payloads off the JSON bridge. Only the media actor
+      // writes this private scratch file and the journal verifies its bytes.
+      async seedChunk(id, bytes) {
+        if (!config.seedKey) throw Error("Restore this device's initial media key.");
+        const file = join(dirname(directory), "orbit-media", "seed.chunk");
+        await writeFile(file + ".tmp", bytes, { mode: 0o600 });
+        await rename(file + ".tmp", file);
+        return rpc<{ changed: string[] }>("seedChunk", { id, secret: config.seedKey });
+      },
+      seedFailed: (id) => rpc<void>("seedFailed", { id }),
       preview: (head, entries) => rpc<{ changed: string[] }>("preview", { head, entries, review }),
       apply: (cursor, packet) => {
         idle = false;

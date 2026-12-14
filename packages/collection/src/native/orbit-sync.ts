@@ -8,6 +8,7 @@ import { createRelayAdapter, type ReceivedPacket, type OutboxPage } from "@orbit
 import { openOrbitMedia } from "./orbit-media.ts";
 interface Config {
   key: string;
+  seedKey?: string;
   token: string;
   url: string;
 }

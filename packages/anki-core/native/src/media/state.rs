@@ -3,22 +3,15 @@ use super::{
     directory, Result,
 };
 use ring::aead;
-use rusqlite::{params, Connection};
-use serde::Deserialize;
+use rusqlite::Connection;
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
 pub struct Store {
     pub db: Connection,
     pub media: PathBuf,
     pub private: PathBuf,
     pub key: aead::LessSafeKey,
-}
-
-#[derive(Deserialize)]
-struct Seed {
-    name: String,
-    sha256: String,
 }
 
 impl Store {
@@ -37,6 +30,10 @@ impl Store {
         CREATE TABLE IF NOT EXISTS scans(singleton INTEGER PRIMARY KEY,stamp TEXT,checked INTEGER);
         CREATE TABLE IF NOT EXISTS stream(singleton INTEGER PRIMARY KEY CHECK(singleton=1), identity TEXT, cursor INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS files(name TEXT PRIMARY KEY, local TEXT NOT NULL, stamp TEXT, confirmed TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS initial(name TEXT PRIMARY KEY,hash TEXT NOT NULL,size INTEGER NOT NULL,
+            chunks TEXT NOT NULL,next TEXT UNIQUE NOT NULL,position INTEGER NOT NULL DEFAULT 0,
+            offset INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS initial_order ON initial(failures);
         CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,body TEXT,name TEXT);
         CREATE INDEX IF NOT EXISTS pending_by_file ON outbox(name);
         CREATE TABLE IF NOT EXISTS received(id TEXT PRIMARY KEY,cursor INTEGER UNIQUE);
@@ -47,23 +44,7 @@ impl Store {
         let identity = crypto::digest(secret.as_bytes());
         let tx = db.unchecked_transaction()?;
         if tx.execute("INSERT OR IGNORE INTO stream VALUES(1,?1,0)", [&identity])? == 1 {
-            // Seed hashes avoid retransmitting every attachment after joining.
-            // The first scan still checks actual bytes for offline edits.
-            let seed = private.join("seed.json");
-            if seed.try_exists()? {
-                let files: Vec<Seed> = serde_json::from_slice(&fs::read(seed)?)?;
-                for f in files {
-                    if !crypto::valid_digest(&f.sha256) {
-                        return Err("Invalid seed digest.".into());
-                    }
-                    if super::valid_name(&f.name) {
-                        tx.execute(
-                            "INSERT INTO files VALUES(?1,?2,NULL,?2)",
-                            params![f.name, f.sha256],
-                        )?;
-                    }
-                }
-            }
+            super::seed::initialize(&tx, &private)?;
         }
         if tx.query_row("SELECT identity FROM stream", [], |r| r.get::<_, String>(0))? != identity {
             return Err("Media belongs to a different collection.".into());
@@ -122,9 +103,14 @@ impl Store {
 
     pub fn status(&self) -> Result<Value> {
         let count = |sql| self.db.query_row(sql, [], |r| r.get::<_, i64>(0));
-        Ok(json!({"cursor":self.cursor()?,
+        let mut state = json!({"cursor":self.cursor()?,
             "pending":count("SELECT count(*) FROM outbox")?,
             "conflicts":count("SELECT count(*) FROM conflicts")?,
-            "receiving":count("SELECT count(*) FROM partial")?}))
+            "receiving":count("SELECT count(*) FROM partial")?});
+        let remaining = count("SELECT count(*) FROM initial")?;
+        if remaining > 0 {
+            state["seedRemaining"] = remaining.into()
+        }
+        Ok(state)
     }
 }

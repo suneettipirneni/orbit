@@ -29,6 +29,7 @@ export interface Resource<T> extends Store<T> {
 export interface SyncPage {
   /** The server refused this credential. Pause until explicit retry. */
   accessDenied?: boolean;
+  seedRemaining?: number;
   receiving?: number;
   cursor: number;
   pending: number;
@@ -39,7 +40,10 @@ export interface SyncPage {
 }
 export interface SyncAdapter {
   /** Hydrate local backlog and conflict counts even when the relay is unreachable. */
-  local?(): Promise<Pick<SyncPage, "cursor" | "pending" | "conflicts"> | null>;
+  local?(): Promise<Pick<
+    SyncPage,
+    "cursor" | "pending" | "conflicts" | "receiving" | "seedRemaining"
+  > | null>;
   /** Optional independent transfer channel. Its progress never invalidates collection views. */
   media?: Omit<SyncAdapter, "media">;
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
@@ -61,6 +65,7 @@ export type SyncState = Readonly<{
   keys?: readonly string[];
   /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
   revision?: number;
+  seedRemaining?: number;
   receiving?: number;
   cursor: number;
   pending: number;
@@ -68,6 +73,9 @@ export type SyncState = Readonly<{
   offline: boolean;
   lastSync: number;
 }>;
+export function describeInitialMedia(
+  state: Pick<SyncState, "seedRemaining" | "offline" | "accessDenied">,
+): string;
 export function mediaKeys(html: string): Set<string>;
 export function mediaView(media: Store<SyncState>, html: string): Store<number>;
 export interface SyncClient extends Store<SyncState> {
@@ -109,6 +117,8 @@ export interface OutboxPage {
   index?: string;
   want?: string;
   scanning?: boolean;
+  /** Next encrypted initial attachment chunk, selected by the private journal. */
+  seed?: string;
 }
 type AsyncValue<T> = T | Promise<T>;
 export interface RelayStore {
@@ -121,11 +131,14 @@ export interface RelayStore {
     head: number,
     entries: (Packet & { cursor: number })[],
   ): AsyncValue<{ changed: string[] }>;
+  /** Verify and checkpoint initial bytes outside the ordered incremental log. */
+  seedChunk?(id: string, bytes: Uint8Array): AsyncValue<{ changed: string[] }>;
+  seedFailed?(id: string): AsyncValue<void>;
   /** Commit a contiguous prefix of up to 16 small entries. Zero delegates the first to apply. */
   applyGroup?(
     entries: (ReceivedPacket & { cursor: number })[],
   ): AsyncValue<{ applied: number; changed: string[] }>;
-  status(): AsyncValue<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
+  status(): AsyncValue<Pick<SyncPage, "pending" | "cursor" | "conflicts" | "seedRemaining">>;
 }
 export function createRelayAdapter(options: {
   channel?: "collection" | "media";
@@ -134,7 +147,9 @@ export function createRelayAdapter(options: {
   store: RelayStore;
   fetch?: typeof fetch;
 }): {
-  local(): Promise<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
+  local(): Promise<
+    Pick<SyncPage, "pending" | "cursor" | "conflicts" | "seedRemaining" | "receiving">
+  >;
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage>;
   exchange(
     signal: AbortSignal,

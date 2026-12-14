@@ -399,7 +399,8 @@ export async function listen(
         result = await imports.commit(input.token, input.options);
       else if (desktop && command === "exportFile" && validExport(input))
         result = await saveExport(input);
-      else if (command === "orbitLocalStatus") result = await call(command, {});
+      else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
+        result = await call(command, {});
       else if (
         command === "orbitConflictPage" &&
         (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0))
