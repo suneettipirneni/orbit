@@ -34,12 +34,13 @@ export function replica(
   core: CoreCollection,
   config: Config,
   schedule?: <T extends ApplyResult>(work: () => T) => Promise<T>,
+  { observeLocal = false } = {},
 ) {
   const { key, token, url } = config;
   if (!/^[0-9a-f]{64}$/.test(key) || key === token) throw Error("Invalid Orbit Sync key.");
   const rpc = <T>(action: string, input: object = {}) =>
     core.invoke<T>("OrbitSync", { action, ...input });
-  rpc("enable", { key });
+  rpc("enable", { key, observeLocal });
   migrateStudySets(core);
   const pending = (limit = 64) => rpc<OutboxPage>("pending", { limit });
   const pendingAfter = (after: string, limit: number) =>
@@ -144,21 +145,26 @@ export function openOrbitSync(
   let changed = false;
   let reviewChanged = false;
   const config: Config = JSON.parse(readFileSync(file, "utf8"));
-  const client = replica(core, config, async (work) => {
-    const result = await local(() => {
-      const page = work();
-      if (page.changed.length) {
-        changed = true;
-        // Check every committed prefix against the turn issued at that
-        // instant. A grade can interleave between prefixes of one page.
-        const invalidated = invalidateReview(page.changed);
-        if (invalidated || !page.queueUnchanged) reviewChanged = true;
-      }
-      return page;
-    });
-    await yieldToOwner();
-    return result;
-  });
+  const client = replica(
+    core,
+    config,
+    async (work) => {
+      const result = await local(() => {
+        const page = work();
+        if (page.changed.length) {
+          changed = true;
+          // Check every committed prefix against the turn issued at that
+          // instant. A grade can interleave between prefixes of one page.
+          const invalidated = invalidateReview(page.changed);
+          if (invalidated || !page.queueUnchanged) reviewChanged = true;
+        }
+        return page;
+      });
+      await yieldToOwner();
+      return result;
+    },
+    { observeLocal: true },
+  );
   const media = openOrbitMedia(core.mediaDirectory, config, mediaJobs(core, local));
   async function run(wait: boolean) {
     const request = new AbortController();
@@ -194,6 +200,16 @@ export function openOrbitSync(
         (id) => core.query("SELECT flds FROM notes WHERE id=?", [id])[0]?.[0],
       );
       media.prioritize(texts.filter((text): text is string => typeof text === "string"));
+    },
+    // This runs before releasing the owner's command queue. A second tab
+    // cannot grade an old template or preset while notification is in flight.
+    localCommit() {
+      const keys = core.invoke<string[]>("OrbitSync", { action: "takeLocalChanges" });
+      if (!keys.length) return;
+      if (invalidateReview(keys)) return "review";
+      return keys.every((key) => key === "library" || key === "tags" || key.startsWith("notes:"))
+        ? "workspace"
+        : "review";
     },
     inspect: client.inspect,
     resolve(input: ConflictDecision) {

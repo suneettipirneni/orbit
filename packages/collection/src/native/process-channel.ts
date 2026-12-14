@@ -2,9 +2,12 @@ import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { ProfileSource } from "./engine.ts";
 
+export type CommitScope = "review" | "workspace";
+
 export interface CollectionReply {
   id?: number;
   event?: string;
+  committed?: CommitScope;
   error?: string;
   result?: unknown;
 }

@@ -40,6 +40,16 @@ export function prepareOrbitSync(source: string) {
                 }
                 // then commit`,
   );
+  // CardStats lazily caches a timestamp outside Anki's transaction. On
+  // a replica the next unrelated save would claim that card's schedule.
+  // Keep computing the same value, but leave the row for an actual grade.
+  patch(
+    "stats/card.rs",
+    "            self.storage.update_card(&new_card)?;",
+    `            if self.state.orbit_capture.is_none() {
+                self.storage.update_card(&new_card)?;
+            }`,
+  );
   patch(
     "backend/mod.rs",
     "    pub fn i18n(&self)",

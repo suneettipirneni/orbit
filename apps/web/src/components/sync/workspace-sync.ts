@@ -12,8 +12,9 @@ function refresh(reviewChanged = true) {
     }),
   );
 }
-export function notifyReviewCommit() {
-  tabs?.postMessage("commit");
+function notifyLocalCommit(event: Event) {
+  const workspace = (event as CustomEvent).detail === "workspace";
+  tabs?.postMessage(workspace ? "workspaceCommit" : "commit");
 }
 function changed(_keys?: readonly string[], reviewChanged = true) {
   if (window.orbitQuit) return;
@@ -48,16 +49,18 @@ export const adapter: SyncAdapter = {
   subscribe(wake, online) {
     if (!window.orbitQuit) {
       tabs = new BroadcastChannel("orbit:collection");
+      window.addEventListener("orbit:localCommit", notifyLocalCommit);
       tabs.onmessage = ({ data }) => {
-        // A grade can commit in a tab whose connection is suspended.
+        // An edit can commit in a tab whose connection is suspended.
         // Wake another uploader without bouncing incoming receipts back.
-        if (data === "commit") wake();
-        refresh(data !== "workspace");
+        if (data === "commit" || data === "workspaceCommit") wake();
+        refresh(data !== "workspace" && data !== "workspaceCommit");
       };
     }
     window.addEventListener("orbit:syncActivity", wake);
     window.addEventListener("online", online);
     return () => {
+      window.removeEventListener("orbit:localCommit", notifyLocalCommit);
       tabs?.close();
       tabs = undefined;
       window.removeEventListener("orbit:syncActivity", wake);

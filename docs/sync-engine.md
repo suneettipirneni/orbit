@@ -148,9 +148,24 @@ provider mounted during review and hides the library with Activity. The grade
 response normally includes both faces of the next card. A failed preload
 retries the read alone. Anki has one selected deck per collection, so the
 latest explicit start owns the session across tabs. A same-origin broadcast
-asks other tabs to reread local state after a grade, undo or incoming change.
-No card content or credentials cross that channel. This local ownership is
-separate from the Rust server's authority over competing offline reviews.
+asks [other tabs](../apps/sync/test/tab-commits.test.ts) to reread local state
+after deck and note edits, grades, undo or incoming changes. No card content
+or credentials cross that channel. This local ownership is separate from the
+Rust server's authority over competing offline reviews.
+
+The native owner collects [local changes](../packages/anki-core/native/src/sync/local_changes.rs)
+in a temporary table in the same savepoint as the encrypted outbox. The owner
+drains it after each command, including commands without an undo step. Up to
+64 keys identify affected records. Large edits request a full refresh. Only
+the refresh scope leaves the worker. A note that affects the current turn
+retires the scheduler ticket before another command can grade it. The web API
+binds the hint to the request that made the edit. The receiving tab rereads
+the queue only if the change can affect review.
+
+[Card statistics](../apps/sync/test/local-changes.test.ts) compute missing
+last-review times from the log on linked replicas. Anki normally caches that
+value in the schedule during the read. A later edit could otherwise capture
+that cache write and compete with a genuine grade on a different device.
 
 Orbit also applies Linear's [restart and retry behavior](https://linear.app/docs/get-the-app)
 to attachments. The local file layout and recovery rules are Orbit-specific.

@@ -233,7 +233,10 @@ The local Node workspace must stay running. It owns the SQLite collection, so
 you can grade, undo, resume and browse rated cards while the Rust host is down.
 Reloading preserves saved grades and pending changes. Start a new session to
 continue from the current queue. Opening a review in another tab retires the
-previous tab's review and undo controls. The separate card info and note editor
+previous tab's review and undo controls. With the relay offline, [other open tabs](test/tab-commits.test.ts)
+still see saved decks, note changes and grades through the local workspace. If
+another tab edits the answer you are reading, Orbit keeps the old face visible
+and asks you to reveal the updated card before grading. The separate card info and note editor
 windows during review are available in Electron.
 
 Alternatively open the Mac copy in Electron.
@@ -710,7 +713,8 @@ The native benchmark measures grade and undo calls using a temporary 500-deck, 1
 local, offline capture and capture while staging 4,096 attachments. The overlap count
 shows how many grade calls began before the staging callback. A separate offline
 run adds a 100 KB description before capture and reports the largest queued
-grade or undo body in bytes. These measurements exclude UI and network latency.
+grade or undo body in bytes. Each sync sample reads the owner's local change
+notifications after every grade and undo. These timings exclude UI and network latency.
 
 Build the release server before running the import benchmark. It imports 8,000
 notes and measures the native sender and receiver over the same server-issued

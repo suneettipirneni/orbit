@@ -43,7 +43,12 @@ async function sample(mode: "local" | "offline" | "media" | "description") {
     deck.normal.description = "Offline astronomy notes. ".repeat(4000);
     db.invoke("UpdateDeck", deck);
   }
-  if (sync) db.invoke("OrbitSync", { action: "enable", key });
+  if (sync) db.invoke("OrbitSync", { action: "enable", key, observeLocal: true });
+  // Include the command boundary used by the desktop and browser owner.
+  // Both the grade and its inverse must leave a fresh notification.
+  function takeLocalChanges() {
+    return db.invoke<string[]>("OrbitSync", { action: "takeLocalChanges" });
+  }
   // Stage a backlog on the independent native worker. Count the actions
   // that actually overlap it, so a fast scan cannot masquerade as load.
   const scan = mode === "media" ? openMediaJournal(db.mediaDirectory, key) : null;
@@ -77,9 +82,15 @@ async function sample(mode: "local" | "offline" | "media" | "description") {
       answeredAtMillis: String(Date.now()),
       millisecondsTaken: 1000,
     });
+    const saved = sync && takeLocalChanges();
     const grade = performance.now();
     db.invoke("Undo");
+    const reversed = sync && takeLocalChanges();
     const undo = performance.now();
+    if (saved && reversed) {
+      assert(saved.includes("cards:[" + card.id + "]"));
+      assert(reversed.includes("cards:[" + card.id + "]"));
+    }
     timings.push(grade - start);
     undos.push(undo - grade);
     await yieldToOwner();

@@ -20,6 +20,9 @@ export async function request<K extends keyof Commands>(
     body: JSON.stringify({ command, input }),
   });
   const result = await response.json();
+  const commit = response.headers.get("Orbit-Local-Commit");
+  if (commit === "review" || commit === "workspace")
+    window.dispatchEvent(new CustomEvent("orbit:localCommit", { detail: commit }));
   if (!response.ok) throw new Error(result.error || "Could not reach the collection.");
   if (response.headers.get("Orbit-Sync-Activity") === "1")
     window.dispatchEvent(new Event("orbit:syncActivity"));

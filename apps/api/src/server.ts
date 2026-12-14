@@ -45,11 +45,11 @@ import { validExport } from "./export.ts";
 import { validFilteredDraft } from "./filtered-deck.ts";
 import { noteImage } from "./note-image.ts";
 import { serveNoteMedia } from "./note-media.ts";
-import { createServer } from "node:http";
+import { workspaceServer, reviewChanged } from "./commit-notices.ts";
 import { randomBytes } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { root } from "@orbit/collection";
+import { root, type WorkspaceCall } from "@orbit/collection";
 import {
   validBackupSettings,
   validSyncSettings,
@@ -57,7 +57,6 @@ import {
   cardScopes,
   nativeActions,
   schedulingActions,
-  type Call,
   type EditTarget,
   type ExportRequest,
   type ExportResult,
@@ -93,7 +92,7 @@ function tagSelection(input?: { cardIds?: unknown; noteIds?: unknown }) {
 }
 
 export async function listen(
-  call: Call & { syncActivity?(): number },
+  call: WorkspaceCall,
   desktop: boolean,
   openPreview?: (id: number, cursor?: PreviewCursor, follow?: boolean) => Promise<void>,
   importStaging?: string,
@@ -148,7 +147,7 @@ export async function listen(
   let origin = "";
   const web = desktop ? undefined : webStudy(call, () => frames.open(origin));
   const study = web?.call ?? call;
-  const server = createServer(async (req, res) => {
+  const server = workspaceServer(call, desktop, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
@@ -1156,6 +1155,9 @@ export async function listen(
         result.reviewChanged !== false
       )
         web.changed();
+      // A review Action prepares its own next turn. Another tab's edit
+      // can invalidate that preparation before the relay is reachable.
+      if (!review && reviewChanged(res)) web?.changed();
       // The web reviewer already commits through the shared mutation hook.
       if (!review && activity !== undefined && activity !== call.syncActivity?.())
         res.setHeader("Orbit-Sync-Activity", "1");

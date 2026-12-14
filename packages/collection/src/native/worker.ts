@@ -1,3 +1,4 @@
+import type { CollectionReply, CommitScope } from "./process-channel.ts";
 import { port } from "./process-port.ts";
 import type { ProfileSource } from "./engine.ts";
 import {
@@ -36,7 +37,11 @@ function callRoute(routes: object, command: string, input: Record<string, unknow
   if (!Object.hasOwn(routes, command)) throw Error("Unsupported workspace action: " + command);
   return (routes as Record<string, (input: object) => unknown>)[command](input);
 }
-async function dispatch(command: string, input: Record<string, unknown>) {
+async function dispatch(
+  command: string,
+  input: Record<string, unknown>,
+  committed: (scope: CommitScope) => void,
+) {
   if (closing) throw Error("The collection is closing.");
   if (command === "quitWorkspace") {
     preparingQuit = true;
@@ -135,15 +140,18 @@ async function dispatch(command: string, input: Record<string, unknown>) {
     return await callRoute(current.routes, command, input);
   } finally {
     if (current.released) owner = undefined;
-    // Set membership lives outside Anki's undo stack. Wake a waiting
-    // relay immediately even if the undo signature didn't change.
-    else if (
-      current.history.update() ||
-      command === "editStudySet" ||
-      command === "decideStudyPatch"
-    ) {
-      notify("refresh");
-      current.orbit?.wake();
+    else {
+      // Read both sources. Anki's undo signature misses some committed
+      // writes, and local profiles have no Orbit journal at all.
+      const scope = current.orbit?.localCommit();
+      const history = current.history.update();
+      const set = command === "editStudySet" || command === "decideStudyPatch";
+      if (scope || history || set) {
+        const target = scope ?? (set && !history ? "workspace" : "review");
+        committed(target);
+        notify(target === "workspace" ? "orbitWorkspaceRefresh" : "refresh");
+        current.orbit?.wake();
+      }
     }
     if (!current.orbit && command === "library" && startupSyncPending && owner === current) {
       startupSyncPending = false;
@@ -180,14 +188,17 @@ if (source.automaticSync) {
   ).unref();
 }
 async function reply(message: { id: number; command: string; input: Record<string, unknown> }) {
+  // Tie a local edit to its own RPC. A sync page or concurrent read must
+  // never announce another command's change as its own.
+  const receipt: CollectionReply = { id: message.id };
   try {
-    port.postMessage({
-      id: message.id,
-      result: (await dispatch(message.command, message.input)) ?? null,
+    const result = await dispatch(message.command, message.input, (scope) => {
+      receipt.committed = scope;
     });
+    port.postMessage({ ...receipt, result: result ?? null });
   } catch (error) {
     port.postMessage({
-      id: message.id,
+      ...receipt,
       error: error instanceof Error ? error.message : String(error),
     });
   }

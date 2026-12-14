@@ -30,6 +30,8 @@ export function reviewDependencies(core: CoreCollection, card: ReviewTarget) {
     if (
       keys.some(
         (key) =>
+          key === "collection" ||
+          key === "config" ||
           key.startsWith("config:") ||
           direct.has(key) ||
           key.startsWith(fields) ||

@@ -1,0 +1,198 @@
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import type { Page } from "playwright-core";
+import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
+import { listen } from "../../api/src/server.ts";
+import { fixture } from "./fixture.ts";
+
+const options = { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 };
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true }).first();
+
+async function tabs(t: TestContext) {
+  const { chromium } = await import("playwright-core");
+  const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
+  const server = await startRelay();
+  config.url = server.url;
+  await server.close();
+  writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
+  const engine = startWorkspaceEngine({
+    databasePath: join(mac, "collection.anki2"),
+    profile: "Browser",
+  });
+  const api = await listen(engine.call, false);
+  cleanup.push(async () => {
+    engine.close();
+    await engine.closed;
+    await api.close();
+  });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  cleanup.push(() => browser.close());
+  const context = await browser.newContext({
+    reducedMotion: "reduce",
+    viewport: { width: 1500, height: 950 },
+  });
+  context.setDefaultTimeout(7000);
+  const errors: string[] = [];
+  async function open() {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(api.url);
+    await button(page, "Start studying Default").waitFor();
+    return page;
+  }
+  const reader = await open();
+  const writer = await open();
+  const peer = connect(phone);
+  return {
+    reader,
+    writer,
+    engine,
+    errors,
+    peer,
+    async reconnect() {
+      await startRelay(Number(new URL(config.url).port));
+      await reader.evaluate(() => window.dispatchEvent(new Event("online")));
+      const deadline = Date.now() + 6000;
+      while ((await engine.call("orbitLocalStatus", {}))?.pending) {
+        assert(Date.now() < deadline, "web outbox did not drain");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await peer.step(false, AbortSignal.timeout(5000));
+    },
+  };
+}
+
+test(
+  "a local deck commit reaches the other tab before reconnect without a focus event",
+  options,
+  async (t) => {
+    const { reader, writer, engine, errors, peer, reconnect } = await tabs(t);
+    const search = reader.getByRole("searchbox", { name: "Find deck" });
+    await search.fill("Orbit");
+    await writer.bringToFront();
+    await button(writer, "New deck").click();
+    await writer.getByPlaceholder("Deck name").fill("Orbital mechanics");
+    await button(writer, "Create deck").click();
+    const selector = '.queue button[aria-label="Orbital mechanics"]';
+    await writer.locator(selector).first().waitFor();
+    assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
+    await reader.locator(selector).first().waitFor();
+    assert.equal(await search.inputValue(), "Orbit");
+    await reconnect();
+    assert.deepEqual(peer.db.query("SELECT name FROM decks WHERE name='Orbital mechanics'"), [
+      ["Orbital mechanics"],
+    ]);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "an offline edit in a second tab retires the revealed turn before grading",
+  options,
+  async (t) => {
+    const { reader, writer, engine, errors, peer, reconnect } = await tabs(t);
+    await button(reader, "Start studying Default").click();
+    await button(reader, "Show answer").click();
+    const frame = reader.frameLocator('iframe[title="Study card"]');
+    const face = frame.getByText("The Sun", { exact: true });
+    await face.waitFor();
+    await button(reader, "Easy").waitFor();
+    await writer.bringToFront();
+    await button(writer, "Card browser").click();
+    // The background card should reach both libraries without disturbing
+    // an answer on another card or asking the scheduler for a fresh turn.
+    const reads: string[] = [];
+    reader.on("request", (req) => {
+      if (req.url().endsWith("/api")) reads.push(req.postDataJSON().command);
+    });
+    await button(writer, "Largest planet?").click();
+    await button(writer, "Edit note").click();
+    await writer
+      .locator('[contenteditable="true"]')
+      .filter({ hasText: "Jupiter" })
+      .first()
+      .fill("Jupiter, a gas giant");
+    const refreshed = reader.waitForResponse(
+      (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "library",
+    );
+    await button(writer, "Save changes").click();
+    await refreshed;
+    await button(writer, "Save changes").waitFor({ state: "hidden" });
+    assert(!reads.includes("studyQueue"), JSON.stringify(reads));
+    assert(await face.isVisible());
+    assert(await button(reader, "Easy").isEnabled());
+    await button(writer, "Closest star to Earth?").click();
+    await button(writer, "Edit note").click();
+    await writer
+      .locator('[contenteditable="true"]')
+      .filter({ hasText: "The Sun" })
+      .first()
+      .fill("Our Sun");
+    await button(writer, "Save changes").click();
+    await button(writer, "Save changes").waitFor({ state: "hidden" });
+    assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 2);
+    await button(reader, "Show updated card").waitFor();
+    assert(await face.isVisible());
+    assert.equal(await button(reader, "Easy").count(), 0);
+    await reader.keyboard.press("4");
+    assert.equal((await engine.call("library", {})).reviewed, 0);
+    await button(reader, "Show updated card").click();
+    await button(reader, "Show answer").click();
+    await frame.getByText("Our Sun", { exact: true }).waitFor();
+    const gradeRefresh = writer.waitForResponse(
+      (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "library",
+    );
+    await button(reader, "Easy").click();
+    await frame.getByText("Largest planet?", { exact: true }).waitFor();
+    assert.equal((await (await gradeRefresh).json()).reviewed, 1);
+    await reconnect();
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+    assert.equal(peer.db.query("SELECT id FROM notes WHERE flds LIKE '%Our Sun%'").length, 1);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test("only the request making a local change can notify other tabs", async (t) => {
+  const { mac, config, cleanup } = fixture(t);
+  writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
+  const engine = startWorkspaceEngine({
+    databasePath: join(mac, "collection.anki2"),
+    profile: "Browser",
+  });
+  const api = await listen(engine.call, false);
+  cleanup.push(async () => {
+    engine.close();
+    await engine.closed;
+    await api.close();
+  });
+  const url = new URL(api.url);
+  async function send(command: string, input: object, status = 200) {
+    const response = await fetch(new URL("/api", url), {
+      method: "POST",
+      headers: { Authorization: "Bearer " + url.hash.slice(1), "Content-Type": "application/json" },
+      body: JSON.stringify({ command, input }),
+    });
+    await response.text();
+    assert.equal(response.status, status);
+    return response.headers.get("Orbit-Local-Commit");
+  }
+  // The two saves can both wake the relay during an unrelated read.
+  // Each HTTP response must still carry just its own command's scope.
+  const deck = { name: "Astrophysics" };
+  assert.deepEqual(
+    await Promise.all([
+      send("createDeck", deck),
+      send("library", {}),
+      send("setDeckCover", {
+        deckId: 1,
+        art: { tone: "midnight", scene: "waves", symbol: "physics", lettering: "serif" },
+      }),
+      send("orbitLocalStatus", {}),
+    ]),
+    ["review", null, "workspace", null],
+  );
+  assert.equal(await send("createDeck", deck, 400), null);
+});

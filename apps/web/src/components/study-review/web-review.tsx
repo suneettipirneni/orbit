@@ -6,7 +6,6 @@ import { request } from "../../lib/api";
 import { preload } from "../../lib/preload";
 import { prepareFace } from "../card-preview/use-preview-face";
 import { ReviewSummaryScreen } from "../review-summary/review-summary";
-import { notifyReviewCommit } from "../sync/workspace-sync";
 import { StudyReview } from "./study-review";
 import type { InitialFace, InitialQueue } from "./use-study-queue";
 
@@ -71,7 +70,6 @@ export function WebReview({ initial, exit }: { initial: Opening; exit: (query?: 
               input.action === "undo"
                 ? await undo.run(input)
                 : await request("reviewSummaryAction", input);
-            if (input.action === "undo") notifyReviewCommit();
             if (!result) return exit();
             if ("query" in result) return exit(result.query);
             open(await openReview(result));
@@ -85,11 +83,7 @@ export function WebReview({ initial, exit }: { initial: Opening; exit: (query?: 
       key={opening.id}
       {...opening}
       web={{
-        async submit(operation) {
-          const receipt = await mutation.run(operation);
-          notifyReviewCommit();
-          return receipt;
-        },
+        submit: mutation.run,
         exit,
         finish: () => finish(true),
       }}

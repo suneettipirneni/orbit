@@ -10,6 +10,7 @@ mod group;
 mod journal;
 mod large_reviews;
 mod library;
+mod local_changes;
 mod merge;
 mod packet;
 mod preparation;
@@ -42,6 +43,8 @@ use serde_json::{json, Value};
 enum Request {
     Enable {
         key: String,
+        #[serde(default, rename = "observeLocal")]
+        observe_local: bool,
         #[serde(default)]
         seed: Vec<sets::SavedSet>,
     },
@@ -70,6 +73,7 @@ enum Request {
     ReviewLog {
         entries: Vec<review_receipts::Rating>,
     },
+    TakeLocalChanges,
     LibraryItems,
     Status,
     MediaJobCount,
@@ -138,6 +142,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
         CREATE TABLE IF NOT EXISTS orbit_received(id TEXT PRIMARY KEY,cursor INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TEMP TABLE IF NOT EXISTS orbit_local(enabled INTEGER,secret BLOB);
         CREATE TEMP TABLE IF NOT EXISTS orbit_touched(kind TEXT,k TEXT,prior TEXT,PRIMARY KEY(kind,k));")?;
+    local_changes::install(&tx)?;
     review_time::install(&tx)?;
     sets::install(&tx)?;
     if !seed.is_empty() {
@@ -193,10 +198,13 @@ fn status(db: &Connection) -> Result<Value> {
 
 pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     let req: Request = serde_json::from_str(input).map_err(|e| e.to_string())?;
-    let hook = if matches!(req, Request::Enable { .. }) {
-        Some(capture as fn(&Connection) -> Result<()>)
-    } else {
-        None
+    let hook: Option<fn(&Connection) -> Result<()>> = match req {
+        Request::Enable {
+            observe_local: true,
+            ..
+        } => Some(journal::capture_observed),
+        Request::Enable { .. } => Some(capture),
+        _ => None,
     };
     let may_refresh = matches!(
         req,
@@ -209,7 +217,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     backend
         .orbit_access(hook, may_refresh, |db| {
             let result = match req {
-                Request::Enable { key, seed } => backend
+                Request::Enable { key, seed, .. } => backend
                     .preparation
                     .cancel(db)
                     .and_then(|()| enable(db, &key, &seed))
@@ -243,6 +251,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::ImportStudySets { source, sets } => {
                     sets::import(db, &source, &sets).map(|s| (s, false))
                 }
+                Request::TakeLocalChanges => local_changes::take(db).map(|s| (s, false)),
                 Request::LibraryItems => library::snapshot(db).map(|s| (s, false)),
                 Request::Status => status(db).map(|s| (s, false)),
                 Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),

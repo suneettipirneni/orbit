@@ -12,6 +12,14 @@ use serde_json::{json, Value};
 // Triggers save the first preimage of each touched row. Read final values
 // only once at commit to coalesce repeated edits and discard no-ops.
 pub(super) fn capture(db: &Connection) -> Result<()> {
+    collect(db, false)
+}
+
+pub(super) fn capture_observed(db: &Connection) -> Result<()> {
+    collect(db, true)
+}
+
+fn collect(db: &Connection, observe: bool) -> Result<()> {
     let mut changed: Vec<Change> = vec![];
     let mut attachments = std::collections::BTreeSet::new();
     let mut stmt = db.prepare_cached("SELECT kind,k,prior FROM orbit_touched ORDER BY rowid")?;
@@ -63,6 +71,9 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
     db.execute("DELETE FROM orbit_touched", [])?;
     if changed.is_empty() {
         return Ok(());
+    }
+    if observe {
+        super::local_changes::record(db, &changed)?;
     }
     let mut shadow = db.prepare_cached(
         "INSERT INTO orbit_shadow VALUES(?1,?2,?3,1)
