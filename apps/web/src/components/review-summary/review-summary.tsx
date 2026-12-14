@@ -1,3 +1,4 @@
+import { retainedAnswerNotice } from "@orbit/contracts/study-review";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { OrbitPlanet } from "@orbit/ui/components/orbit-planet";
@@ -52,7 +53,13 @@ export function ReviewSummaryScreen({ web }: { web?: WebSummary }) {
                     <SessionRatingRing ratings={summary.ratings} endedEarly={summary.endedEarly} />
                   )}
                   <h1>{summary.endedEarly ? "Session ended" : "Session complete"}</h1>
-                  {!total && <p className="text-muted-foreground">No cards graded</p>}
+                  {summary.retainedAnswers ? (
+                    <p role="status" className="text-muted-foreground">
+                      {retainedAnswerNotice(summary.retainedAnswers)}
+                    </p>
+                  ) : (
+                    !total && <p className="text-muted-foreground">No cards graded</p>
+                  )}
                 </div>
                 <dl className="session-totals">
                   <div>

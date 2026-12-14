@@ -85,6 +85,18 @@ cannot establish a latency improvement across devices or for edits to the
 active question. [Separate tests](../apps/sync/test/turn-preparation.test.ts)
 check when a relevant edit must trigger another read.
 
+### Session receipts
+
+A repeat of the 96-grade run with [operation-aware receipts](../packages/anki-core/native/src/sync/review_receipts.rs)
+recorded zero extra queue or face requests and zero sampled blank frames.
+Each condition included 16 grades. All 96 showed feedback. The next usable
+question took 33.4 ms p95 locally, 31.2 ms offline and 32.7 ms during catch-up
+with reduced motion. With normal motion those figures were 157.2, 157.8
+and 158.6 ms. During catch-up the first selected-button frame took 15.1 ms
+p95 with reduced motion and 16.6 ms with normal motion. These timings cover
+grading. [Summary tests](../apps/sync/test/summary-browser.test.ts) check
+counts and undo after replay separately.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers

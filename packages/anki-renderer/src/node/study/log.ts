@@ -18,18 +18,25 @@ export function studyLog(core: CoreCollection) {
       .stamp;
   }
 
-  function hasRating(id: number, cardId: number, rating: number) {
-    return (
-      core.query("SELECT 1 FROM revlog WHERE id = ? AND cid = ? AND ease = ?", [id, cardId, rating])
-        .length === 1
-    );
+  // Keep physical timestamps out of the session. Resolve them again at
+  // every read and immediately before Undo, which may race an incoming page.
+  function locate(entries: StudyLogEntry[]) {
+    type State = "live" | "covered" | "missing" | "conflict";
+    return core.invoke<{ states: State[] }>("OrbitSync", {
+      action: "reviewLog",
+      entries,
+    }).states;
   }
 
   function record(id: number, cardId: number, rating: number) {
     latest = undefined;
-    if (!hasRating(id, cardId, rating)) return null;
+    const proof = core.invoke<{ operationId?: string } | null>("OrbitSync", {
+      action: "reviewReceipt",
+      entry: { id, cardId, rating },
+    });
+    if (!proof) return null;
     const { undo, lastStep } = core.invoke<UndoStatus>("GetUndoStatus");
-    const entry = { id, cardId, rating, step: lastStep };
+    const entry = { id, cardId, rating, step: lastStep, ...proof };
     latest = { entry: { ...entry }, operation: undo };
     return entry;
   }
@@ -38,6 +45,7 @@ export function studyLog(core: CoreCollection) {
     if (!latest || !entry) return false;
     const expected = latest.entry;
     if (
+      entry.operationId !== expected.operationId ||
       entry.id !== expected.id ||
       entry.cardId !== expected.cardId ||
       entry.rating !== expected.rating ||
@@ -45,39 +53,43 @@ export function studyLog(core: CoreCollection) {
     )
       return false;
     const { undo, lastStep } = core.invoke<UndoStatus>("GetUndoStatus");
-    return (
-      lastStep === entry.step &&
-      undo === latest.operation &&
-      hasRating(entry.id, entry.cardId, entry.rating)
-    );
+    return lastStep === entry.step && undo === latest.operation;
   }
 
   function read(entries: StudyLogEntry[]) {
     const live: StudyLogEntry[] = [];
-    const seen = new Set<number>();
+    const seen = new Set<string | number>();
+    let lastIsLive = false;
+    let retainedAnswers = 0;
     for (let offset = 0; offset < entries.length; offset += 500) {
       const batch = entries.slice(offset, offset + 500);
-      const marks = batch.map(() => "?").join(",");
-      const rows = core.query(
-        "SELECT r.id,r.cid,r.ease FROM revlog r JOIN cards c ON c.id=r.cid WHERE r.id IN (" +
-          marks +
-          ")",
-        batch.map((entry) => entry.id),
-      );
-      const byId = new Map(rows.map(([id, cardId, rating]) => [id, { cardId, rating }]));
-      for (const entry of batch) {
-        const row = byId.get(entry.id);
-        if (row?.cardId === entry.cardId && row.rating === entry.rating && !seen.has(entry.id)) {
-          seen.add(entry.id);
+      const states = locate(batch);
+      for (const [index, entry] of batch.entries()) {
+        // A confirmed and a pending grade can briefly share one physical
+        // timestamp. Only the live row is eligible for native Undo.
+        const key = entry.operationId ?? entry.id;
+        const state = states[index];
+        if (seen.has(key)) continue;
+        if (state === "conflict") {
+          seen.add(key);
+          retainedAnswers++;
+        } else if (state === "live" || state === "covered") {
+          seen.add(key);
+          lastIsLive = state === "live";
           live.push(entry);
         }
       }
     }
-    return { entries: live, canUndo: canUndo(live.at(-1)) };
+    return {
+      entries: live,
+      canUndo: lastIsLive && canUndo(live.at(-1)),
+      ...(retainedAnswers && { retainedAnswers }),
+    };
   }
 
   function undo(entry: StudyLogEntry) {
-    if (!canUndo(entry)) throw Error("Another collection change now comes after this rating.");
+    if (!canUndo(entry) || locate([entry])[0] !== "live")
+      throw Error("Another collection change now comes after this rating.");
     core.invoke("Undo");
     latest = undefined;
     return null;

@@ -154,6 +154,10 @@ pub(super) fn reconcile(
                 }
                 spec.write(tx, &k, &value)?;
                 changed.push(spec.invalidation(&k));
+            } else if own && conflict && decoded.projected && spec.name == "cards" {
+                // The accepted peer grade can be byte-identical to ours.
+                // Retire our undo and refresh the session even in that case.
+                changed.push(spec.invalidation(&k));
             }
         }
     }

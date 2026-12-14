@@ -166,7 +166,7 @@ struct OrbitSyncTests {
         let (mac, phone) = try await replicas(at: root)
         let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
         let first = try #require(try await phone.next(deck.deckId))
-        let steps = try await phone.grade(first.id, .easy)
+        let steps = try await phone.grade(first.id, .easy, session: "local")
         let receipt = try #require(steps.first)
         let packet = try await phone.firstChange()
         for device in [mac, phone] {
@@ -179,11 +179,14 @@ struct OrbitSyncTests {
         for device in [mac, phone] {
             _ = try await device.applyOrbit(2, id: remote.id, body: remote.body, verdict: "accepted")
         }
-        let refreshed = try await phone.refreshReview(deck.deckId, preserving: nil)
+        let refreshed = try await phone.refreshReview(deck.deckId, preserving: nil, session: "local")
         #expect(refreshed.steps == steps)
+        #expect(refreshed.progress?.answers == 1)
+        #expect(try await phone.reviewProgress("unrelated") == nil)
         #expect(await phone.inverses[receipt] != nil)
         await #expect(throws: OrbitError.self) { try await phone.undoReview(receipt + 1) }
         try await phone.undoReview(receipt)
+        #expect(try await phone.reviewProgress("local")?.answers == 0)
         await #expect(throws: OrbitError.self) { try await phone.undoReview(receipt) }
         let undo = try await phone.firstChange()
         _ = try await mac.applyOrbit(3, id: undo.id, body: undo.body, verdict: "accepted")
@@ -212,7 +215,8 @@ struct OrbitSyncTests {
         let remote = try #require(try await phone.next(deck.deckId))
         #expect(local.cardID == remote.cardID)
         try await mac.grade(local.id, .easy)
-        let steps = try await phone.grade(remote.id, linked ? .again : .good)
+        let steps = try await phone.grade(remote.id, linked ? .again : .good, session: "offline")
+        #expect(try await phone.reviewProgress("offline")?.answers == 1)
         if linked { try await phone.followUp(remote.cardID) }
         let first = try await mac.firstChange()
         let second = try await phone.firstChange()
@@ -226,6 +230,9 @@ struct OrbitSyncTests {
                 _ = try await device.applyOrbit(3, id: third.id, body: third.body, verdict: "conflict")
             }
         }
+        let result = try await phone.refreshReview(deck.deckId, preserving: nil, session: "offline")
+        #expect(result.progress?.answers == 0)
+        #expect(result.progress?.retainedAnswers == 1)
         let stale = try #require(steps.first)
         #expect(try await phone.reviewSteps().isEmpty)
         await #expect(throws: OrbitError.self) { try await phone.undoReview(stale) }
@@ -236,6 +243,7 @@ struct OrbitSyncTests {
         if linked { #expect(entry.retainedReviews?.map(\.rating) == [1, 3]) }
         #expect(entry.kind == "review" && entry.canRestore)
         _ = try await phone.orbitResolveConflict(entry.id, entry.version, "restore")
+        #expect(try await phone.reviewProgress("offline")?.retainedAnswers == 0)
         let decision = try await phone.firstChange()
         for device in [mac, phone] {
             _ = try await device.applyOrbit(linked ? 4 : 3, id: decision.id, body: decision.body, verdict: "accepted")

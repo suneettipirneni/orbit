@@ -74,7 +74,10 @@ export interface StudyQueueCard {
   timer: { enabled: boolean; stopOnAnswer: boolean; limitSeconds: number };
 }
 export interface StudyLogEntry {
+  /** Original local timestamp. Replay can move the physical row. */
   id: number;
+  /** Stable identity of a paired grade, even before the server replies. */
+  operationId?: string;
   cardId: number;
   rating: number;
   step: number;

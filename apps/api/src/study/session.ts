@@ -88,13 +88,14 @@ export class StudySession {
     this.id = ticket();
   }
 
-  summary(entries: StudyLogEntry[], canUndo: boolean): ReviewSummary {
+  summary(entries: StudyLogEntry[], canUndo: boolean, retainedAnswers = 0): ReviewSummary {
     const ratings: ReviewSummary["ratings"] = [0, 0, 0, 0];
     for (const entry of entries) ratings[entry.rating - 1]++;
     return {
       id: this.id,
       deck: this.deck.name,
       ratings,
+      ...(retainedAnswers && { retainedAnswers }),
       endedEarly: this.endedEarly,
       elapsedSeconds: Math.floor(this.elapsed / 1000),
       uniqueCards: new Set(entries.map((e) => e.cardId)).size,

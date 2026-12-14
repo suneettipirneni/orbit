@@ -49,6 +49,11 @@ the database opens first. The library shows how many attachments are left. A sep
 transfer actor prioritizes the current card while you study. Keep Orbit in the foreground
 to finish before going offline. Interrupted transfers resume when the app is active again.
 
+Grades count immediately offline. If another device has already answered the
+same turn, the session total updates after sync. The completion screen shows
+how many answers are saved for comparison in Orbit Sync. The iOS app needs
+a native rebuild when updating to this review bridge.
+
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 
 ## Study sets

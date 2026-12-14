@@ -4,6 +4,7 @@ struct ReviewRefresh: Encodable, Sendable {
     let turn: Turn?
     let steps: [Int]
     let queuedCardID: String?
+    let progress: ReviewProgress?
 }
 
 extension Collection {
@@ -13,9 +14,11 @@ extension Collection {
 
     // Return the queue and its undo steps in one actor turn. This includes
     // the last answer of a session, when there is no next card to display.
-    func refreshReview(_ deckID: String, preserving token: UUID?) throws -> ReviewRefresh {
+    func refreshReview(_ deckID: String, preserving token: UUID?,
+                       session: String? = nil) throws -> ReviewRefresh {
         let (turn, queued) = try readTurn(deckID, preserving: token)
-        return ReviewRefresh(turn: turn, steps: try reviewSteps(), queuedCardID: queued)
+        return ReviewRefresh(turn: turn, steps: try reviewSteps(), queuedCardID: queued,
+                             progress: try? reviewProgress(session))
     }
 
     private func queue(prefetch: Bool = false) throws -> (Object, [Int])? {
@@ -76,7 +79,7 @@ extension Collection {
     }
 
     @discardableResult
-    func grade(_ token: UUID, _ grade: Grade) throws -> [Int] {
+    func grade(_ token: UUID, _ grade: Grade, session: String? = nil) throws -> [Int] {
         guard let turn = issued, turn.id == token, let (top, _) = try queue(),
               let card = top["card"] as? Object, card["id"] as? String == turn.cardID else {
             throw OrbitError("This card has changed. Reopen the deck.")
@@ -98,6 +101,9 @@ extension Collection {
         ])
         // A receipt lookup failure must never invite retrying a committed grade.
         let steps = (try? reviewSteps()) ?? []
+        if let session {
+            rememberRating(session: session, step: steps.first, stamp: stamp, card: turn.cardID, grade: grade)
+        }
         if let step = steps.first, let ref = try? studyCards(ids: [turn.cardID]).first?.ref {
             try? record([HistoryEvent(ref: ref, field: "Reviews", before: String(previous),
                                       after: String(previous + 1), source: grade.rawValue.capitalized)], step: step)
@@ -118,7 +124,10 @@ extension Collection {
 
     func undo() throws {
         let result = try call("Undo")
-        if let step = result["counter"] as? Int { recordUndo(step) }
+        if let step = result["counter"] as? Int {
+            recordUndo(step)
+            if reviewSession?.receipts.last?.step == step { reviewSession?.receipts.removeLast() }
+        }
         issued = nil
         widgetsChanged()
     }

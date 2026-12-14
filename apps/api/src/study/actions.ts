@@ -77,7 +77,7 @@ export function studyActions(scheduler: Call, openFrame: () => Promise<string>) 
 
   async function summary(s: StudySession) {
     const log = await scheduler("schedulerLog", { entries: s.entries });
-    return s.summary(log.entries, log.canUndo);
+    return s.summary(log.entries, log.canUndo, log.retainedAnswers);
   }
 
   async function browse(s: StudySession, rating?: number) {
@@ -94,8 +94,10 @@ export function studyActions(scheduler: Call, openFrame: () => Promise<string>) 
     if (!entry || !log.canUndo)
       throw Error("Another collection change now comes after this rating.");
     await scheduler("schedulerUndo", { entry });
-    s.entries = log.entries.filter((e) => e.id !== entry.id);
-    s.previous = s.entries.at(-1)?.cardId;
+    // Keep retained alternatives in this session. A physical timestamp
+    // can change on replay, while the local undo step stays the same.
+    s.entries = s.entries.filter((e) => e.step !== entry.step);
+    s.previous = log.entries.at(-2)?.cardId;
   }
 
   return { queue, commit, transform, prepare, summary, browse, undo };

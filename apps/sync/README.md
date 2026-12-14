@@ -322,6 +322,10 @@ space on both devices and the relay.
   The relay never supplies this hint.
 - If two devices answer the same scheduled turn offline, the first valid answer in relay
   order counts. The competing transaction stays in the encrypted conflict journal.
+  The [session summary](test/summary-browser.test.ts) lists answers saved for
+  comparison separately. Open **Orbit Sync → Compare changes** to review them.
+  Even if both devices chose the same rating at the same millisecond, the
+  second session cannot undo the first device's grade.
 - An unrelated edit or another card's review can arrive while you study. If the same
   turn is still valid, the app keeps it open. Undoing your grade preserves the other
   device's review, study time and deck rename. A change to the graded card itself

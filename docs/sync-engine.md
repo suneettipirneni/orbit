@@ -35,6 +35,8 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [live changes to an open review in Electron](../apps/sync/test/review-window.test.ts),
 [stale turns and timers on iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift),
 [review undo across incoming edits and offline races](../apps/sync/test/review-undo.test.ts),
+[session receipts across partial replay and restart](../apps/sync/test/review-receipts.test.ts),
+[live summary and undo in Chrome](../apps/sync/test/summary-browser.test.ts),
 [linked offline review recovery](../apps/sync/test/review-branch.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
 [optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
@@ -470,6 +472,21 @@ index binds the displaced row to the operation ID so Undo and conflict recovery
 can verify it before changing it. Portable exports omit the index and retain the
 distinct history rows. The encrypted payload prefix `R` selects this rule for new
 single-review inserts and undos. Unmarked history retains its original replay rules.
+
+**Session totals.** A paired grade carries its original millisecond and sealed
+operation ID in the local receipt. [Rust](../packages/anki-core/native/src/sync/review_receipts.rs)
+checks that identity against the local outbox, applied operations and conflict
+journal. An accepted grade may temporarily share its assigned millisecond with
+a pending local answer. The confirmed row in the shadow table counts toward
+the session during that gap. Undo requires a live row and the matching local
+undo step. Reopening a collection cannot authorize an old undo.
+
+The [Mac and web reviewer](../packages/anki-renderer/src/node/study/log.ts) and
+[iOS actor](../apps/mobile/modules/orbit-anki/ios/ReviewSession.swift) use this
+same lookup. Offline grades count immediately. If the server rejects a grade,
+the session lists it separately while the comparison is open. Even a rejection
+with byte-identical card data invalidates the losing device's undo. No protocol
+or server schema change is needed.
 
 Represent counters as contributions keyed by review ID and study day. Version sibling burial,
 leech tags and other side effects independently. Preserve timestamps and scheduling inputs for

@@ -393,6 +393,7 @@ export interface CollectionHistoryState {
   redo: string | null;
 }
 export interface ReviewSummary {
+  retainedAnswers?: number;
   endedEarly: boolean;
   id: string;
   deck: string;

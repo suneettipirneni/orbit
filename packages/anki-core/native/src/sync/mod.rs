@@ -14,6 +14,7 @@ mod packet;
 mod preparation;
 mod reconcile;
 mod review;
+mod review_receipts;
 mod review_time;
 mod rows;
 mod sets;
@@ -58,6 +59,12 @@ enum Request {
     },
     AnswerTime {
         now: i64,
+    },
+    ReviewReceipt {
+        entry: review_receipts::Rating,
+    },
+    ReviewLog {
+        entries: Vec<review_receipts::Rating>,
     },
     LibraryItems,
     Status,
@@ -206,6 +213,12 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 }
                 Request::AnswerTime { now } => review_time::local_stamp(db, now)
                     .map(|stamp| (json!({ "stamp": stamp }), false)),
+                Request::ReviewReceipt { entry } => {
+                    review_receipts::receipt(db, entry).map(|s| (s, false))
+                }
+                Request::ReviewLog { entries } => {
+                    review_receipts::resolve(db, entries).map(|s| (s, false))
+                }
                 Request::MediaJobCount => {
                     db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |row| {
                         Ok((json!({"pending":row.get::<_, i64>(0)?}), false))

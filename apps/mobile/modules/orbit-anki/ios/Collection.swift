@@ -49,6 +49,7 @@ actor Collection {
     var orbitEncoded = false
     var idleRequest: Task<(Data, URLResponse), Error>?
     var issued: Turn?
+    var reviewSession: ReviewSession?
     // A single page can yield across several local grades. Remember if
     // any committed prefix required a new review read, even across yields.
     private(set) var reviewRevision: UInt64 = 0

@@ -7,6 +7,15 @@ export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
 export const ratingPressMs = 70;
 export const ratingFeedbackMs = 120;
 
+// A retained grade is available for comparison, but does not contribute
+// to the accepted schedule or this session's answer count.
+export function retainedAnswerNotice(count: number) {
+  return (
+    (count === 1 ? "1 answer" : count.toLocaleString() + " answers") +
+    " saved for comparison in Orbit Sync."
+  );
+}
+
 // Only the reviewer receives the next presentation, after the previous
 // turn has been committed and Anki has selected its successor.
 export interface PreparedStudyTurn {
@@ -88,7 +97,7 @@ export interface StudyReviewCommands {
   };
   schedulerLog: {
     input: { entries: StudyLogEntry[] };
-    output: { entries: StudyLogEntry[]; canUndo: boolean };
+    output: { entries: StudyLogEntry[]; canUndo: boolean; retainedAnswers?: number };
   };
   schedulerUndo: { input: { entry: StudyLogEntry }; output: null };
 }

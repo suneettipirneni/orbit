@@ -1,4 +1,4 @@
-import { ratingFeedbackMs } from "@orbit/contracts/study-review";
+import { ratingFeedbackMs, retainedAnswerNotice } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, useMutation, type ReadResult } from "@orbit/react-hooks";
 import {
@@ -22,7 +22,7 @@ import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
-import { useReviewChanges } from "../src/use-review-changes";
+import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
 import { ReadingCard } from "../src/face";
 import { GlassView } from "expo-glass-effect";
@@ -69,19 +69,24 @@ function StartReview({ deck, session, name }: { deck: string; session?: string; 
 function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initial: InitialTurn }) {
   const ready = use(initial);
   const [turn, set] = useState(ready.data ?? null);
-  const answer = useMutation(({ id, grade }: { id: string; grade: Grade }) => db.grade(id, grade), {
-    id: turn?.id,
-    lane: "review",
-  });
+  const activity = useId();
+  const session = ready.data?.id ?? activity;
+  const answer = useMutation(
+    ({ id, grade }: { id: string; grade: Grade }) => db.grade(id, grade, session),
+    {
+      id: turn?.id,
+      lane: "review",
+    },
+  );
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
+  const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
   const undoRating = useMutation((step: number) => db.undoReview(step), { lane: "review" });
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
   const [selected, select] = useOptimistic<Grade | undefined>(undefined);
   const reduceMotion = useReducedMotion();
-  const activity = useId();
   const focused = useIsFocused();
   const remaining = turn?.remaining ?? 0;
   useEffect(() => {
@@ -102,10 +107,23 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     set(next);
     fail("");
   }, []);
-  const retain = useCallback((steps: number[]) => {
+  const retain = useCallback((steps: number[], progress?: ReviewProgress) => {
+    if (progress) {
+      count(progress.answers);
+      setRetained(progress.retainedAnswers);
+    }
     setReceipts((local) => reviewSteps(local, steps, "refresh"));
   }, []);
-  const change = useReviewChanges(deck, turn, focused && !busy, present, set, retain, fail);
+  const change = useReviewChanges(
+    deck,
+    session,
+    turn,
+    focused && !busy,
+    present,
+    set,
+    retain,
+    fail,
+  );
   const latest = receipts[0];
   const load = () => nextTurn(deck).then(present);
   useEffect(() => {
@@ -289,6 +307,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           <Text style={s.sub}>
             {answers === 1 ? "1 answer" : answers + " answers"} this session
           </Text>
+          {retained > 0 && <Text style={s.sub}>{retainedAnswerNotice(retained)}</Text>}
           <Button label="Done" press={() => router.back()} />
         </View>
       )}
