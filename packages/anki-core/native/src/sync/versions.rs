@@ -69,10 +69,9 @@ fn scalar(changes: &[Change]) -> bool {
 
 // A change to deck statistics must never reserve the deck name or a
 // different card's schedule. Use one resource per editable note field.
-fn resources(db: &Connection, changes: &[Change]) -> Result<BTreeSet<String>> {
-    let secret: Vec<u8> = db.query_row("SELECT secret FROM orbit_local", [], |r| r.get(0))?;
+fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
     let derived = hmac::sign(
-        &hmac::Key::new(hmac::HMAC_SHA256, &secret),
+        &hmac::Key::new(hmac::HMAC_SHA256, secret),
         b"Orbit/versions/v1",
     );
     let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
@@ -126,7 +125,7 @@ fn resources(db: &Connection, changes: &[Change]) -> Result<BTreeSet<String>> {
 }
 
 pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<String> {
-    let keys = resources(db, changes)?;
+    let keys = resources(&super::packet::secret(db)?, changes)?;
     let marker = if scalar(changes) { ASSIGN } else { MAGIC };
     let mut header = format!("{marker}{:08x}", keys.len());
     let mut previous = db.prepare_cached(
@@ -148,54 +147,71 @@ pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<S
 // Verify the encrypted payload really touches the advertised resources.
 // An accepted operation becomes the next parent even when a local schema
 // guard needs to retain its content for manual recovery.
-pub(super) fn confirm(
-    db: &Connection,
-    id: &str,
+pub(super) struct Claims {
+    pub keys: Vec<String>,
+    pub initial: bool,
+    pub verdict: Verdict,
+}
+
+pub(super) fn verify(
+    secret: &[u8],
     body: &str,
     changes: &[Change],
     verdict: Option<Verdict>,
-) -> Result<bool> {
+) -> Result<Claims> {
+    let verdict = verdict.ok_or(InvalidQuery)?;
     let (header, _) = split(body)?;
-    if header.is_empty() {
-        return if verdict == Some(Verdict::Legacy) {
-            Ok(false)
-        } else {
-            Err(InvalidQuery)
-        };
+    if header.is_empty() && verdict == Verdict::Legacy {
+        return Ok(Claims {
+            keys: vec![],
+            initial: false,
+            verdict,
+        });
     }
     let assignment = scalar(changes);
-    if header.starts_with(ASSIGN) != assignment {
+    if header.is_empty()
+        || header.starts_with(ASSIGN) != assignment
+        || matches!(verdict, Verdict::Staged | Verdict::Legacy)
+        || (verdict == Verdict::Rebased && !assignment)
+    {
         return Err(InvalidQuery);
     }
-    // The server can refuse even a proposal whose parents still match.
-    // Clients only check that an approval is safe to materialize.
-    let accepted = match verdict {
-        Some(Verdict::Accepted) => true,
-        Some(Verdict::Rebased) if assignment => true,
-        Some(Verdict::Conflict) => false,
-        _ => return Err(InvalidQuery),
-    };
-    let keys = resources(db, changes)?;
+    let keys: Vec<_> = resources(secret, changes)?.into_iter().collect();
     if keys.len() * WIDTH + START != header.len() {
         return Err(InvalidQuery);
     }
-    let mut get = db.prepare_cached("SELECT op FROM orbit_versions WHERE resource=?1")?;
-    let mut put = db.prepare_cached("INSERT OR REPLACE INTO orbit_versions VALUES(?1,?2)")?;
+    let mut initial = verdict == Verdict::Accepted;
     for (i, key) in keys.iter().enumerate() {
         let start = START + i * WIDTH;
         if &header[start..start + 32] != key {
             return Err(InvalidQuery);
         }
-        if verdict == Some(Verdict::Accepted) {
+        initial &= &header[start + 32..start + WIDTH] == SEED;
+    }
+    Ok(Claims {
+        keys,
+        initial,
+        verdict,
+    })
+}
+
+// Parent comparisons must happen against the live prefix, even when
+// verification ran on a background thread.
+pub(super) fn confirm(db: &Connection, id: &str, body: &str, claims: &Claims) -> Result<()> {
+    if matches!(claims.verdict, Verdict::Legacy | Verdict::Conflict) {
+        return Ok(());
+    }
+    let mut get = db.prepare_cached("SELECT op FROM orbit_versions WHERE resource=?1")?;
+    let mut put = db.prepare_cached("INSERT OR REPLACE INTO orbit_versions VALUES(?1,?2)")?;
+    for (i, key) in claims.keys.iter().enumerate() {
+        let start = START + i * WIDTH;
+        if claims.verdict == Verdict::Accepted {
             let last: Option<String> = get.query_row([key], |r| r.get(0)).optional()?;
-            if last.as_deref().unwrap_or(SEED) != &header[start + 32..start + WIDTH] {
+            if last.as_deref().unwrap_or(SEED) != &body[start + 32..start + WIDTH] {
                 return Err(InvalidQuery);
             }
         }
-        if accepted {
-            put.execute(params![key, id])?;
-        }
+        put.execute(params![key, id])?;
     }
-    db.execute("DELETE FROM orbit_proposals WHERE op=?1", [id])?;
-    Ok(!accepted)
+    Ok(())
 }

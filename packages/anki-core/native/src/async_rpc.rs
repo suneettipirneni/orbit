@@ -1,4 +1,4 @@
-use anki::backend::Backend;
+use crate::Backend;
 use napi::{Env, Error, JsError, Result, Task};
 
 use crate::invoke_json;
@@ -10,7 +10,7 @@ pub struct BackgroundRpc {
 }
 
 impl BackgroundRpc {
-    pub fn new(backend: Backend, method: String, json: String) -> Self {
+    pub(super) fn new(backend: Backend, method: String, json: String) -> Self {
         Self {
             backend,
             method,

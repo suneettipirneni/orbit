@@ -1,20 +1,24 @@
 //! One sync stream per collection. The backend owns the SQLite connection
 //! and serializes these commands with scheduler operations.
 mod apply;
+mod bulk;
 mod conflicts;
 mod decks;
 mod fragments;
 mod journal;
 mod merge;
 mod packet;
+mod preparation;
+mod reconcile;
 mod review;
 mod rows;
 mod versions;
 
-use anki::backend::Backend;
+use crate::Backend;
 use apply::apply;
 use journal::{capture, pending};
 use packet::Packet;
+pub(crate) use preparation::Preparation;
 use ring::digest;
 use rows::TABLES;
 use rusqlite::{Connection, Error::InvalidQuery, Result};
@@ -37,6 +41,15 @@ enum Request {
         id: String,
         version: String,
         choice: conflicts::Choice,
+    },
+    BeginApply {
+        cursor: i64,
+        packet: Packet,
+        verdict: Option<versions::Verdict>,
+    },
+    ContinueApply {
+        cursor: i64,
+        id: String,
     },
     Apply {
         cursor: i64,
@@ -113,7 +126,11 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     };
     backend.orbit_access(hook, |db| {
         let result = match req {
-            Request::Enable { key } => enable(db, &key).map(|s| (s, false)),
+            Request::Enable { key } => backend
+                .preparation
+                .cancel(db)
+                .and_then(|()| enable(db, &key))
+                .map(|s| (s, false)),
             Request::Pending => pending(db).map(|s| (s, false)),
             Request::Status => status(db).map(|s| (s, false)),
             Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
@@ -123,11 +140,23 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 version,
                 choice,
             } => conflicts::resolve(db, &id, &version, choice),
+            Request::BeginApply {
+                cursor,
+                packet,
+                verdict,
+            } => backend
+                .preparation
+                .cancel(db)
+                .and_then(|()| apply(db, cursor, packet, verdict, Some(&backend.preparation))),
+            Request::ContinueApply { cursor, id } => backend.preparation.resume(db, cursor, &id),
             Request::Apply {
                 cursor,
                 packet,
                 verdict,
-            } => apply(db, cursor, packet, verdict),
+            } => backend
+                .preparation
+                .cancel(db)
+                .and_then(|()| apply(db, cursor, packet, verdict, None)),
         };
         result
             .map(|(s, refresh)| (s.to_string(), refresh))

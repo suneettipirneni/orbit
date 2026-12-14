@@ -49,10 +49,10 @@ export function fixture(t: TestContext) {
     rmSync(root, { recursive: true, force: true });
   });
   const { mac, phone, config, relay } = setup(join(root, "sandbox"));
-  const connect = (dir: string) => {
+  const connect = (dir: string, schedule?: Parameters<typeof replica>[2]) => {
     const db = openCollection(join(dir, "collection.anki2"));
     cleanup.push(() => db.close());
-    return { db, ...replica(db, config) };
+    return { db, ...replica(db, config, schedule) };
   };
   return {
     relay,

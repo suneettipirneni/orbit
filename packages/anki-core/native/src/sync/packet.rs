@@ -14,10 +14,13 @@ pub(super) struct Packet {
     pub(super) body: String,
 }
 
-fn key(db: &Connection) -> Result<aead::LessSafeKey> {
-    let bytes: Vec<u8> = db.query_row("SELECT secret FROM orbit_local", [], |r| r.get(0))?;
+pub(super) fn secret(db: &Connection) -> Result<Vec<u8>> {
+    db.query_row("SELECT secret FROM orbit_local", [], |r| r.get(0))
+}
+
+fn key(bytes: &[u8]) -> Result<aead::LessSafeKey> {
     Ok(aead::LessSafeKey::new(
-        aead::UnboundKey::new(&aead::AES_256_GCM, &bytes).map_err(|_| InvalidQuery)?,
+        aead::UnboundKey::new(&aead::AES_256_GCM, bytes).map_err(|_| InvalidQuery)?,
     ))
 }
 
@@ -34,7 +37,7 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
         .fill(&mut id)
         .map_err(|_| InvalidQuery)?;
     let mut body = versions::propose(db, &hex::encode(id), changed)?;
-    key(db)?
+    key(&secret(db)?)?
         .seal_in_place_append_tag(
             aead::Nonce::assume_unique_for_key(id),
             aad(&body),
@@ -49,6 +52,10 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
 }
 
 pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
+    open(&secret(db)?, packet)
+}
+
+pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Vec<Change>> {
     let id = hex::decode(&packet.id).map_err(|_| InvalidQuery)?;
     if packet.id != hex::encode(&id) {
         return Err(InvalidQuery);
@@ -56,7 +63,7 @@ pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
     let (header, ciphertext) = versions::split(&packet.body)?;
     let mut bytes = hex::decode(ciphertext).map_err(|_| InvalidQuery)?;
     let nonce = aead::Nonce::try_assume_unique_for_key(&id).map_err(|_| InvalidQuery)?;
-    let data = key(db)?
+    let data = key(secret)?
         .open_in_place(nonce, aad(header), &mut bytes)
         .map_err(|_| InvalidQuery)?;
     serde_json::from_slice(data).map_err(|_| InvalidQuery)

@@ -112,7 +112,6 @@ pub(super) fn receive(db: &Connection, packet: Packet) -> Result<Option<Packet>>
     if assembled.len() != total {
         return Err(InvalidQuery);
     }
-    db.execute("DELETE FROM orbit_fragments WHERE id=?1", [id])?;
     Ok(Some(Packet {
         id: id.to_owned(),
         body: assembled,

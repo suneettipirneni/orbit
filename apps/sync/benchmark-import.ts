@@ -4,8 +4,10 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setImmediate as yieldToOwner } from "node:timers/promises";
 import test from "node:test";
 import { importFile } from "../../packages/collection/src/native/transfers/import-results.ts";
+import type { replica } from "../../packages/collection/src/native/orbit-sync.ts";
 import { fixture } from "./test/fixture.ts";
 
 function summary(samples: number[]) {
@@ -15,11 +17,23 @@ function summary(samples: number[]) {
   return { p95: samples[Math.ceil(samples.length * 0.95) - 1], max: samples.at(-1), final };
 }
 
+function timeSlices(samples: number[]): NonNullable<Parameters<typeof replica>[2]> {
+  return async (work) => {
+    const start = performance.now();
+    const result = work();
+    samples.push(performance.now() - start);
+    await yieldToOwner();
+    return result;
+  };
+}
+
 test("native owner time for a segmented 8,000-note import", async (t) => {
   const { mac, phone, config, connect, startRelay } = fixture(t);
   config.url = (await startRelay()).url;
-  const sender = connect(mac),
-    receiver = connect(phone);
+  const senderSlices: number[] = [],
+    receiverSlices: number[] = [];
+  const sender = connect(mac, timeSlices(senderSlices)),
+    receiver = connect(phone, timeSlices(receiverSlices));
   const input = join(mac, "notes.json");
   const notes = Array.from({ length: 8000 }, (_, i) => ({
     fields: ["Planet " + i, "Astronomy ".repeat(24)],
@@ -40,9 +54,9 @@ test("native owner time for a segmented 8,000-note import", async (t) => {
     assert.equal(changes.length, 1);
     const [entry] = changes;
     const before = performance.now();
-    sender.apply(entry.cursor, entry);
+    await sender.applyCooperatively(entry.cursor, entry);
     const acknowledged = performance.now();
-    const result = receiver.apply(entry.cursor, entry);
+    const result = await receiver.applyCooperatively(entry.cursor, entry);
     const end = performance.now();
     sending.push(acknowledged - before);
     receiving.push(end - acknowledged);
@@ -60,7 +74,9 @@ test("native owner time for a segmented 8,000-note import", async (t) => {
     importMs,
     encodedBytes: size,
     parts: receiving.length,
-    senderApply: summary(sending),
-    receiverApply: summary(receiving),
+    senderElapsed: summary(sending),
+    receiverElapsed: summary(receiving),
+    senderOwner: summary(senderSlices),
+    receiverOwner: summary(receiverSlices),
   });
 });

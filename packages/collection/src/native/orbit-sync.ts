@@ -11,6 +11,12 @@ interface Config {
   token: string;
   url: string;
 }
+interface ApplyResult {
+  changed: string[];
+  conflict?: boolean;
+  preparing?: boolean;
+  waiting?: boolean;
+}
 interface Status {
   cursor: number;
   pending: number;
@@ -20,7 +26,7 @@ interface Status {
 export function replica(
   core: CoreCollection,
   config: Config,
-  schedule?: (work: () => { changed: string[] }) => Promise<{ changed: string[] }>,
+  schedule?: (work: () => ApplyResult) => Promise<ApplyResult>,
 ) {
   const { key, token, url } = config;
   if (!/^[0-9a-f]{64}$/.test(key) || key === token) throw Error("Invalid Orbit Sync key.");
@@ -36,14 +42,25 @@ export function replica(
       verdict,
     });
   }
+  // Return the owner queue to local commands between preparation slices.
+  // While the decoder works independently, sleep instead of busy polling.
+  async function applyCooperatively(cursor: number, { id, body, verdict }: ReceivedPacket) {
+    let work = () => rpc<ApplyResult>("beginApply", { cursor, packet: { id, body }, verdict });
+    for (;;) {
+      const result = schedule ? await schedule(work) : work();
+      if (!result.preparing) return result;
+      if (result.waiting) await new Promise((resolve) => setTimeout(resolve, 2));
+      else if (!schedule) await yieldToOwner();
+      work = () => rpc<ApplyResult>("continueApply", { cursor, id });
+    }
+  }
   const adapter = createRelayAdapter({
     url,
     token,
     store: {
       pending,
       status,
-      apply: (cursor, packet) =>
-        schedule ? schedule(() => apply(cursor, packet)) : apply(cursor, packet),
+      apply: applyCooperatively,
     },
   });
   function inspect(before: number | null) {
@@ -52,7 +69,7 @@ export function replica(
   function resolve({ id, version, choice }: ConflictDecision) {
     return rpc<ConflictReceipt>("resolveConflict", { id, version, choice });
   }
-  return { apply, ...adapter, pending, status, inspect, resolve };
+  return { apply, applyCooperatively, ...adapter, pending, status, inspect, resolve };
 }
 
 // Network waits are never part of the collection's serial command queue.

@@ -29,7 +29,7 @@ extension Collection {
         for row in page.changes {
             try Task.checkCancellation()
             guard let verdict = row.verdict else { throw OrbitError("Missing Orbit server decision.") }
-            let touched = try applyOrbit(row.cursor, id: row.id, body: row.body, verdict: verdict)
+            let touched = try await applyOrbit(row.cursor, id: row.id, body: row.body, verdict: verdict)
             changed = changed || touched
             cursor = row.cursor
             await Task.yield()
@@ -50,10 +50,21 @@ extension Collection {
         return try call("OrbitSync", ["action": "pending"])
     }
 
-    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String) throws -> Bool {
-        let result = try call("OrbitSync", [
-            "action": "apply", "cursor": cursor, "packet": ["id": id, "body": body], "verdict": verdict
+    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String) async throws -> Bool {
+        var result = try call("OrbitSync", [
+            "action": "beginApply", "cursor": cursor, "packet": ["id": id, "body": body], "verdict": verdict
         ])
+        // A remote import must give the actor back to review commands.
+        // Only the final call publishes keys or advances the durable cursor.
+        while result["preparing"] as? Bool == true {
+            if result["waiting"] as? Bool == true {
+                try await Task.sleep(nanoseconds: 2_000_000)
+            } else {
+                await Task.yield()
+            }
+            try Task.checkCancellation()
+            result = try call("OrbitSync", ["action": "continueApply", "cursor": cursor, "id": id])
+        }
         let keys: [String] = try result.read("changed")
         guard !keys.isEmpty else { return false }
         invalidateRemoteChanges(keys)

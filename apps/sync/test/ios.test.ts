@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
+import { importDeck } from "./import-fixture.ts";
 import { fixture, grade } from "./fixture.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
@@ -46,9 +47,12 @@ test(
     added.tags = ["physics"];
     peer.db.invoke("AddNote", { note: added, deckId: id });
     const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
+    // Exercise the same cooperative bulk path in the Swift actor while
+    // keeping the existing review and deck edits on separate cards.
+    importDeck(peer.db, mac, 1024, 2);
     let sent = await peer.step(false, AbortSignal.timeout(5000));
     assert(sent.pending > 0);
-    for (let i = 0; i < 8 && sent.pending; i++) {
+    for (let i = 0; i < 20 && sent.pending; i++) {
       sent = await peer.step(false, AbortSignal.timeout(5000));
     }
     assert.equal(sent.pending, 0);

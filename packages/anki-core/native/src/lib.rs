@@ -10,7 +10,7 @@ use ios::{Error, Result};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use anki::backend::{init_backend, Backend};
+use anki::backend::{init_backend, Backend as AnkiBackend};
 use anki_proto::backend::{BackendError, BackendInit};
 use prost::Message;
 use prost_reflect::{DescriptorPool, DynamicMessage, MethodDescriptor, SerializeOptions};
@@ -23,6 +23,30 @@ use {
     },
     napi_derive::napi,
 };
+
+// The handle owns at most one unfinished transfer. Cloned RPC handles
+// share the same job, and dropping the backend drops any uncommitted work.
+#[derive(Clone)]
+struct Backend {
+    engine: AnkiBackend,
+    preparation: sync::Preparation,
+}
+
+impl Backend {
+    fn new(engine: AnkiBackend) -> Self {
+        Self {
+            engine,
+            preparation: Default::default(),
+        }
+    }
+}
+
+impl std::ops::Deref for Backend {
+    type Target = AnkiBackend;
+    fn deref(&self) -> &Self::Target {
+        &self.engine
+    }
+}
 
 struct Rpc {
     service: u32,
@@ -114,7 +138,9 @@ impl CollectionBackend {
             ..Default::default()
         };
         let backend = init_backend(&input.encode_to_vec()).map_err(error)?;
-        Ok(Self { backend })
+        Ok(Self {
+            backend: Backend::new(backend),
+        })
     }
 
     #[napi]

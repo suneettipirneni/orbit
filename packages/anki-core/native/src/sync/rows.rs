@@ -6,7 +6,7 @@ use serde_json::Value;
 // table names or column names are interpolated into database commands.
 pub struct Table {
     pub name: &'static str,
-    columns: &'static str,
+    pub(super) columns: &'static str,
     keys: usize,
     blobs: &'static [usize],
 }
@@ -172,16 +172,7 @@ impl Table {
             .unwrap_or(Value::Null))
     }
 
-    pub fn write(&self, db: &Connection, key: &str, value: &Value) -> Result<()> {
-        if value.is_null() {
-            db.prepare_cached(&format!(
-                "DELETE FROM {} WHERE {}",
-                self.name,
-                self.predicate("")
-            ))?
-            .execute([key])?;
-            return Ok(());
-        }
+    pub(super) fn cells(&self, value: &Value) -> Result<Vec<rusqlite::types::Value>> {
         use rusqlite::types::Value as Cell;
         let mut cells = Vec::new();
         for (i, v) in value
@@ -201,6 +192,20 @@ impl Table {
                 _ => return Err(rusqlite::Error::InvalidQuery),
             });
         }
+        Ok(cells)
+    }
+
+    pub fn write(&self, db: &Connection, key: &str, value: &Value) -> Result<()> {
+        if value.is_null() {
+            db.prepare_cached(&format!(
+                "DELETE FROM {} WHERE {}",
+                self.name,
+                self.predicate("")
+            ))?
+            .execute([key])?;
+            return Ok(());
+        }
+        let cells = self.cells(value)?;
         let names = self.columns.split(',').collect::<Vec<_>>();
         let updates = names[self.keys..]
             .iter()

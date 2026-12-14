@@ -43,7 +43,15 @@ test("sealed media survives lost replies, interrupted writes and reopening on bo
 
   const url = new URL("/v1/media", config.url);
   const request = { method: "POST", body: JSON.stringify({ ...initial, wait: false }) };
-  assert.equal((await fetch(url, request)).status, 401);
+  // The relay authenticates before reading a body. Sending a large file
+  // here can race the 401 with a socket close while fetch is still writing.
+  const denied = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cursor: 0, packets: [], wait: false }),
+  });
+  assert.equal(denied.status, 401);
+  await denied.arrayBuffer();
   const reply = await fetch(url, {
     ...request,
     headers: { Authorization: "Bearer " + config.token, "Content-Type": "application/json" },

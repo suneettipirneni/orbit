@@ -17,6 +17,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
 [optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
 [resumable imports larger than one request](../apps/sync/test/fragments.test.ts),
+[local edits and grades during import preparation](../apps/sync/test/preparation.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
 [offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
 [interrupted catch-up](../apps/sync/test/offline.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
@@ -221,8 +222,12 @@ imports and changed templates. Never equate two local row IDs across installatio
 4. **Stay responsive.** Decode and validate outside the writer. Target ≤ 4 ms owner slices,
    yield between atomic groups, prioritize local turns, and shrink batches under contention.
    Bound in-flight bytes and slow pulls when apply falls behind. The current core
-   [stages ciphertext incrementally](../apps/sync/README.md#large-deck-imports) and applies
-   the final transaction on the collection worker. The longer-term goal is to stage oversized imports or
+   [stages ciphertext incrementally](../apps/sync/README.md#large-deck-imports). Orbit uses
+   [a per-collection decoder](../packages/anki-core/native/src/sync/preparation.rs) for oversized
+   operations and [temporary SQLite tables](../packages/anki-core/native/src/sync/bulk.rs)
+   for accepted inserts. The owner yields between staging calls with a 2 ms work target.
+   React sees one change event after the final transaction. That transaction can still exceed
+   the slice target. The longer-term goal is to stage oversized imports or
    schema migrations in a shadow copy, replay intervening local edits, validate the head and
    swap at a safe boundary. If rebase fails, leave the live copy intact.
 5. **Recover.** Retry transient failures with capped exponential backoff, jitter and server

@@ -30,10 +30,11 @@ struct RelayTests {
         var page = try #require(try await phone.syncOrbit(wait: false))
         #expect(!page.changed && page.more && page.conflicts == 0)
         #expect(try await phone.firstField()?.hasPrefix("Closest star") == true)
-        for _ in 0..<8 where page.more {
+        for _ in 0..<20 where page.more {
             page = try #require(try await phone.syncOrbit(wait: false))
         }
         #expect(!page.more && page.changed && page.conflicts == 0)
+        #expect(try await phone.importedPlanets() == 1024)
         let front = try await phone.firstField()
         #expect(front == "From the Mac\u{1f}" + String(repeating: "Answer.", count: 40000))
         let next = try #require(try await phone.next("1", preserving: open.id))
@@ -77,6 +78,10 @@ struct RelayTests {
 }
 
 extension Collection {
+    fileprivate func importedPlanets() throws -> Int? {
+        try rows("SELECT count(*) FROM cards c JOIN notes n ON n.id=c.nid WHERE n.flds LIKE 'Planet %'", []).first?.first as? Int
+    }
+
     fileprivate func firstField() throws -> String? {
         try rows("SELECT flds FROM notes ORDER BY id LIMIT 1", []).first?.first as? String
     }

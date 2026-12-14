@@ -1,35 +1,7 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
-import { importFile } from "../../../packages/collection/src/native/transfers/import-results.ts";
+import { importDeck, imported, staged } from "./import-fixture.ts";
 import { fixture, grade } from "./fixture.ts";
-
-function importDeck(db: CoreCollection, dir: string, count: number, repeats = 830) {
-  const path = join(dir, "notes.json");
-  const notes = Array.from({ length: count }, (_, i) => ({
-    fields: ["Planet " + i, "Detailed answer " + i + " " + "0123456789abcdef".repeat(repeats)],
-  }));
-  writeFileSync(
-    path,
-    JSON.stringify({
-      default_deck: "Astronomy::Planets",
-      default_notetype: "Basic",
-      notes,
-    }),
-  );
-  importFile(db, path);
-  assert.equal(imported(db), count);
-}
-
-function imported(db: CoreCollection) {
-  return db.query("SELECT count(*) FROM notes WHERE flds LIKE 'Planet %'")[0][0];
-}
-
-function staged(db: CoreCollection) {
-  return db.query("SELECT count(*) FROM orbit_fragments")[0][0];
-}
 
 test("an import beyond the HTTP limit survives a lost receipt, two restarts and a later grade", async (t) => {
   const { mac, phone, config, startRelay, connect } = fixture(t);
@@ -107,7 +79,7 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
   }
 });
 
-test("damaged or reordered parts and failed final apply leave the cursor recoverable", (t) => {
+test("damaged or reordered parts and failed final apply leave the cursor recoverable", async (t) => {
   const { mac, phone, connect } = fixture(t);
   const a = connect(mac);
   const b = connect(phone);
@@ -139,12 +111,18 @@ test("damaged or reordered parts and failed final apply leave the cursor recover
     "CREATE TEMP TRIGGER disk_full BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT,'disk full'); END",
   );
   const last = packets.at(-1)!;
-  assert.throws(() => b.apply(packets.length, { ...last, verdict: "accepted" }));
+  await assert.rejects(
+    b.applyCooperatively(packets.length, { ...last, verdict: "accepted" }),
+    /disk full/,
+  );
+  assert.deepEqual(b.db.query("SELECT count(*) FROM orbit_versions"), [[0]]);
   assert.equal(imported(b.db), 0);
   assert.equal(b.status().cursor, packets.length - 1);
   assert.equal(staged(b.db), packets.length - 1);
   b.db.query("DROP TRIGGER disk_full");
-  assert(b.apply(packets.length, { ...last, verdict: "accepted" }).changed.length);
+  assert(
+    (await b.applyCooperatively(packets.length, { ...last, verdict: "accepted" })).changed.length,
+  );
   assert.equal(imported(b.db), 24);
   assert.equal(staged(b.db), 0);
 });

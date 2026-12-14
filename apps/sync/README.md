@@ -200,10 +200,20 @@ upload. Other devices can send their own edits during the transfer. The receivin
 library shows the import only after all pieces arrive and the complete transaction
 passes verification. A restart resumes from the last piece committed on that device.
 
-Leave space for the queued transaction and its staged ciphertext. The final
-database update still needs memory for the full transaction and can briefly
-occupy the collection worker. Importing in smaller groups can help on devices
-with little free memory.
+On Mac, web and iOS the native engine verifies and decodes the assembled
+operation on a background thread. For an accepted import consisting of new
+notes, cards and decks with no prior versions, the collection owner stages
+rows and version IDs in temporary tables. It yields between small batches
+so you can grade or edit. The last transaction rechecks the collection,
+resolves deck names and commits the new rows, versions and cursor together.
+If a local edit overlaps the staged rows, the normal merge rules apply.
+An interrupted preparation starts again from the saved encrypted pieces.
+
+Leave space for those pieces, the queued transaction and temporary tables.
+The full transaction still has to fit in memory. The final database commit
+can briefly delay a local command, especially for mixed imports that modify
+existing notes. Importing in smaller groups can help on devices with limited
+memory.
 
 ### Compare saved changes
 
@@ -357,6 +367,8 @@ network latency.
 
 Build the release server before running the import benchmark. It imports 8,000
 notes and measures the native sender and receiver over the same server-issued
-packets. It reports intermediate apply time separately from the last packet,
-which materializes the complete import. These timings exclude network waits
+packets. The elapsed figures include background decoding and yields. The
+owner figures measure individual calls during which the collection cannot
+serve a local command. Each summary reports p95 and maximum before the final
+call, then the final call separately. These timings exclude network waits
 and React rendering.

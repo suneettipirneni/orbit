@@ -1,0 +1,107 @@
+use super::{conflicts, decks, merge, packet::Packet, rows::Change, versions};
+use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
+
+// Each dirty key has a confirmed base and a count of outstanding local writes.
+// Fold the server prefix against this base. Retain the user's working copy
+// until its last echo. A clean echo does not invalidate Anki's undo stack.
+pub(super) fn reconcile(
+    tx: &Connection,
+    cursor: i64,
+    packet: &Packet,
+    changes: &[Change],
+    verdict: versions::Verdict,
+    own: bool,
+    fast: bool,
+) -> Result<(Vec<String>, bool)> {
+    let rejected = verdict == versions::Verdict::Conflict;
+    let decision = changes
+        .iter()
+        .any(|change| change.table == "orbit_resolutions");
+    let mut plan = vec![];
+    let mut conflict = rejected;
+    for change in changes {
+        if fast && change.table != "decks" {
+            continue;
+        }
+        let spec = change.spec()?;
+        let k = change.key.to_string();
+        let live = spec.read(tx, &k)?;
+        let shadow: Option<(String, i64)> = tx
+            .query_row(
+                "SELECT confirmed,pending FROM orbit_shadow WHERE kind=?1 AND k=?2",
+                params![spec.name, k],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let (base, count) = match shadow {
+            Some((value, count)) => (
+                serde_json::from_str(&value).map_err(|_| InvalidQuery)?,
+                count,
+            ),
+            None if own => return Err(InvalidQuery),
+            None => (live.clone(), 0),
+        };
+        // Decisions compare every pre-image. A later answer, edit or other
+        // decision invalidates the entire attempt, never just one row.
+        let merged = if rejected {
+            None
+        } else if decision {
+            (base == change.before).then(|| change.after.clone())
+        } else {
+            merge::merge(change, &base, verdict == versions::Verdict::Rebased)
+        };
+        conflict |= merged.is_none();
+        plan.push((spec, k, live, base, merged, count));
+    }
+    // A conflict in one row preserves the entire operation as an alternative.
+    // Applying just the revlog or just the schedule would corrupt review history.
+    if conflict && !decision {
+        tx.execute(
+            "INSERT INTO orbit_conflicts VALUES(?1,?2,?3)",
+            params![cursor, packet.id, packet.body],
+        )?;
+    }
+    // A rejected decision leaves the original alternative open unless
+    // another device resolved it first. Avoid recursive conflict records.
+    if !conflict {
+        if decision {
+            tx.execute(
+                "INSERT INTO orbit_decisions VALUES(?1,?2)",
+                params![packet.id, packet.body],
+            )?;
+        } else {
+            conflicts::remember(tx, changes, packet)?;
+        }
+    }
+    let mut changed = vec![];
+    tx.execute("UPDATE orbit_local SET enabled=0", [])?;
+    for (spec, k, live, base, merged, count) in plan {
+        let mut value = if conflict {
+            base.clone()
+        } else {
+            merged.ok_or(InvalidQuery)?
+        };
+        let publish = count <= i64::from(own);
+        if spec.name == "decks" && (value[1] != base[1] || value[1] != live[1]) {
+            decks::resolve(tx, &base, &mut value, publish, &mut changed)?;
+        }
+        if !publish {
+            tx.execute(
+                "UPDATE orbit_shadow SET confirmed=?3,pending=?4 WHERE kind=?1 AND k=?2",
+                params![spec.name, k, value.to_string(), count - i64::from(own)],
+            )?;
+        } else {
+            if own {
+                tx.execute(
+                    "DELETE FROM orbit_shadow WHERE kind=?1 AND k=?2",
+                    params![spec.name, k],
+                )?;
+            }
+            if value != live {
+                spec.write(tx, &k, &value)?;
+                changed.push(format!("{}:{}", spec.name, k));
+            }
+        }
+    }
+    Ok((changed, conflict))
+}
