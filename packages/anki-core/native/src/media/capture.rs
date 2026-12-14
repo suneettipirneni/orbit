@@ -1,0 +1,183 @@
+//! A touched file becomes a sealed, retryable sequence in one SQLite
+//! transaction. A file changed during capture is retried from scratch.
+use super::{
+    crypto::{self, Header, CHUNK},
+    state::Store,
+    valid_name, Result,
+};
+use ring::digest;
+use rusqlite::{params, OptionalExtension};
+use std::{
+    collections::HashMap,
+    fs::{self, File, Metadata},
+    io::{Read, Seek},
+    path::Path,
+};
+
+fn stamp(m: &Metadata) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        format!(
+            "{}:{}:{}:{}:{}",
+            m.dev(),
+            m.ino(),
+            m.ctime(),
+            m.ctime_nsec(),
+            m.len()
+        )
+    }
+    #[cfg(not(unix))]
+    {
+        format!("{:?}:{}", m.modified(), m.len())
+    }
+}
+
+pub fn hash(file: &mut File) -> Result<String> {
+    let mut h = digest::Context::new(&digest::SHA256);
+    let mut buf = vec![0; CHUNK];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(hex::encode(h.finish()))
+}
+
+pub fn inspect(path: &Path) -> Result<(String, Option<File>)> {
+    let meta = match path.symlink_metadata() {
+        Ok(m) if m.is_file() => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((String::new(), None)),
+        _ => return Err("Expected a regular media file.".into()),
+    };
+    let mut file = File::open(path)?;
+    if stamp(&file.metadata()?) != stamp(&meta) {
+        return Err("Media changed while opening.".into());
+    }
+    let digest = hash(&mut file)?;
+    file.rewind()?;
+    if stamp(&file.metadata()?) != stamp(&meta) {
+        return Err("Media changed while hashing.".into());
+    }
+    Ok((digest, Some(file)))
+}
+
+pub fn record(store: &Store, name: &str) -> Result<()> {
+    let path = store.media.join(name);
+    let observed = match path.symlink_metadata() {
+        Ok(m) if m.is_file() => Some(stamp(&m)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        _ => return Err("Expected a regular media file.".into()),
+    };
+    let (local, old_stamp): (String, Option<String>) = store
+        .db
+        .query_row("SELECT local,stamp FROM files WHERE name=?1", [name], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?
+        .unwrap_or_default();
+    if old_stamp == observed && (observed.is_some() || local.is_empty()) {
+        return Ok(());
+    }
+    let (current, mut file) = inspect(&path)?;
+    let tx = store.db.unchecked_transaction()?;
+    if current != local {
+        let size = match file.as_ref() {
+            Some(f) => f.metadata()?.len(),
+            None => 0,
+        };
+        let mut header = Header {
+            transfer: hex::encode(crypto::random()?),
+            name: name.into(),
+            base: local,
+            hash: current.clone(),
+            size,
+            offset: 0,
+        };
+        let mut buf = vec![0; CHUNK];
+        // A zero-byte attachment has the digest of empty content. Only a
+        // missing file produces an empty digest (a deletion tombstone).
+        loop {
+            let n = (size - header.offset).min(CHUNK as u64) as usize;
+            if let Some(f) = file.as_mut() {
+                f.read_exact(&mut buf[..n])?;
+            }
+            let packet = crypto::seal(&store.key, &header, &buf[..n])?;
+            tx.execute(
+                "INSERT INTO outbox(id,body,name) VALUES(?1,?2,?3)",
+                params![packet.id, packet.body, name],
+            )?;
+            header.offset += n as u64;
+            if header.offset == size {
+                break;
+            }
+        }
+    }
+    if let Some(f) = file {
+        if Some(stamp(&f.metadata()?)) != observed
+            || Some(stamp(&path.symlink_metadata()?)) != observed
+        {
+            return Err("Media changed while staging.".into());
+        }
+    }
+    tx.execute(
+        "INSERT INTO files VALUES(?1,?2,?3,'')
+         ON CONFLICT(name) DO UPDATE SET local=excluded.local,stamp=excluded.stamp",
+        params![name, current, observed],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn scan(store: &Store) -> Result<()> {
+    // Skip redundant directory walks between chunks of a large backlog.
+    // A rename/add/delete changes the directory stamp immediately. The
+    // idle pass also detects files edited in place and missed wakeups.
+    let directory_stamp = stamp(&store.media.metadata()?);
+    if store.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM scans WHERE stamp=?1 AND checked>unixepoch()-5)
+         AND (EXISTS(SELECT 1 FROM outbox) OR EXISTS(SELECT 1 FROM partial))",
+        [&directory_stamp],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return Ok(());
+    }
+    // Read known stamps once. A warm pass costs one directory walk and
+    // one index scan, with no per-file SQLite queries or content reads.
+    let mut previous = store
+        .db
+        .prepare("SELECT name,stamp FROM files WHERE local!=''")?
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })?
+        .collect::<rusqlite::Result<HashMap<_, _>>>()?;
+    for entry in fs::read_dir(&store.media)? {
+        let entry = entry?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        let last = previous.remove(&name).flatten();
+        if !valid_name(&name) || !entry.file_type()?.is_file() {
+            continue;
+        }
+        if let Some(last) = last {
+            if last == stamp(&entry.metadata()?) {
+                continue;
+            }
+        }
+        record(store, &name)?;
+    }
+    // Never infer deletions from a partial or failed listing.
+    for name in previous.into_keys() {
+        if !store.media.join(&name).try_exists()? {
+            record(store, &name)?;
+        }
+    }
+    store.db.execute(
+        "INSERT OR REPLACE INTO scans VALUES(1,?1,unixepoch())",
+        [directory_stamp],
+    )?;
+    Ok(())
+}

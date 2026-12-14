@@ -5,6 +5,13 @@ import { request } from "../../lib/api";
 // the collection owner and receive its invalidations through Electron.
 export const client = createSyncClient();
 export const adapter: SyncAdapter = {
+  media: {
+    step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
+    subscribe(wake) {
+      window.addEventListener("online", wake);
+      return () => window.removeEventListener("online", wake);
+    },
+  },
   step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
   subscribe(wake) {
     window.addEventListener("orbit:syncActivity", wake);

@@ -1,0 +1,84 @@
+import { watch, type FSWatcher } from "node:fs";
+import { openMediaJournal } from "@orbit/anki-core";
+import { createRelayAdapter, type OutboxPage, type Packet } from "@orbit/sync-client";
+
+interface MediaState {
+  cursor: number;
+  pending: number;
+  conflicts: number;
+  receiving: number;
+}
+
+// Directory events only shorten the idle poll. Native reconciliation on open
+// and after a timeout covers missed events, sleep, imports and external edits.
+export function openOrbitMedia(
+  directory: string,
+  config: { url: string; token: string; key: string },
+) {
+  const rpc = openMediaJournal(directory, config.key);
+  const status = () => rpc<MediaState>("status");
+  const pending = () => rpc<OutboxPage>("pending");
+  const apply = (cursor: number, packet: Packet) =>
+    rpc<{ changed: string[] }>("apply", { cursor, packet });
+  let active: ReturnType<typeof run> | undefined;
+  let request: AbortController | undefined;
+  let idle = false,
+    closed = false;
+  const relay = createRelayAdapter({
+    channel: "media",
+    url: config.url,
+    token: config.token,
+    store: {
+      pending: async () => {
+        const page = await pending();
+        if (page.packets.length) idle = false;
+        return page;
+      },
+      status,
+      apply: (cursor, packet) => {
+        idle = false;
+        return apply(cursor, packet);
+      },
+    },
+  });
+  function wake() {
+    if (idle) request?.abort();
+  }
+  let watcher: FSWatcher | undefined;
+  try {
+    watcher = watch(directory, { persistent: false }, wake);
+    watcher.on("error", () => watcher?.close());
+  } catch {
+    // Sandboxed filesystems may not support watches. Keep polling.
+  }
+  async function run(wait: boolean) {
+    request = new AbortController();
+    idle = wait;
+    try {
+      return await relay.step(wait, request.signal);
+    } catch (error) {
+      if (!request.signal.aborted || closed) throw error;
+      return { ...(await status()), changed: false, more: true };
+    } finally {
+      idle = false;
+      request = undefined;
+    }
+  }
+  return {
+    status,
+    pending,
+    apply,
+    wake,
+    step(wait: boolean) {
+      if (closed) throw Error("Media replica closed.");
+      return (active ??= run(wait).finally(() => {
+        active = undefined;
+      }));
+    },
+    close() {
+      closed = true;
+      watcher?.close();
+      request?.abort();
+    },
+  };
+}

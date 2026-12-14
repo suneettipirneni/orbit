@@ -1,6 +1,12 @@
 // An adapter for any host that can supply an encrypted outbox and atomic
 // apply. The browser app proxies this through its private collection owner.
-export function createRelayAdapter({ url, token, store, fetch: send = globalThis.fetch }) {
+export function createRelayAdapter({
+  url,
+  token,
+  store,
+  channel = "collection",
+  fetch: send = globalThis.fetch,
+}) {
   const endpoint = new URL(url);
   if (
     !/^[0-9a-f]{64}$/.test(token) ||
@@ -13,6 +19,7 @@ export function createRelayAdapter({ url, token, store, fetch: send = globalThis
     endpoint.hash
   )
     throw Error("Invalid Orbit Sync endpoint or token.");
+  if (channel === "media") endpoint.pathname = "/v1/media";
 
   async function exchange(signal, wait = false) {
     const page = await store.pending();
@@ -71,7 +78,7 @@ export function createRelayAdapter({ url, token, store, fetch: send = globalThis
     return {
       ...status,
       changed: keys.size > 0,
-      keys: keys.size ? ["collection", ...keys] : [],
+      keys: keys.size ? [channel, ...keys] : [],
       more: status.cursor < head,
     };
   }

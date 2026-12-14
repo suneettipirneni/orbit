@@ -20,6 +20,10 @@ struct RelayTests {
         #expect(media == Data(repeating: 7, count: 1024 * 1024 + 42))
         await #expect(throws: OrbitError.self) { try await OrbitPairing.shared.install(bytes, at: target) }
         let phone = Collection(folder: target)
+        let arrival = target.appending(path: "collection.media/arrival.png")
+        let partial = try #require(try await phone.transfers.step(wait: false))
+        #expect(partial.cursor == 1 && partial.receiving == 1 && !partial.changed)
+        #expect(!FileManager.default.fileExists(atPath: arrival.path))
         let page = try #require(try await phone.syncOrbit(wait: false))
         #expect(page.changed && page.cursor == 1)
         let front = try await phone.firstField()
@@ -28,6 +32,16 @@ struct RelayTests {
         try await phone.grade(turn.id, .easy)
         let receipt = try #require(try await phone.syncOrbit(wait: false))
         #expect(receipt.cursor == 2 && receipt.pending == 0 && receipt.conflicts == 0)
+        // Recreate the transfer actor after the first chunk. Grading and
+        // syncing the answer already finished while the file was incomplete.
+        let resumed = OrbitMedia(folder: target)
+        _ = try await resumed.step(wait: false)
+        let complete = try #require(try await resumed.step(wait: false))
+        #expect(complete.cursor == 3 && complete.receiving == 0 && complete.changed)
+        #expect(try Data(contentsOf: arrival) == Data(repeating: 19, count: 280000))
+        try Data("From iOS".utf8).write(to: target.appending(path: "collection.media/phone.txt"))
+        let sent = try #require(try await resumed.step(wait: false))
+        #expect(sent.cursor == 4 && sent.pending == 0)
     }
 }
 

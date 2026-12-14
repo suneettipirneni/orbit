@@ -1,6 +1,7 @@
 import { createDecipheriv, createHash } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { recordMediaSeed } from "./media.ts";
 import {
   checkName,
   digest,
@@ -105,6 +106,7 @@ export async function downloadSeed(
   const media = join(folder, "collection.media");
   await mkdir(media, { mode: 0o700 });
   for (const file of manifest.media) await install(file, media);
+  await recordMediaSeed(folder, manifest.media);
   const downloaded = [
     invite.manifest,
     ...manifest.database.chunks,

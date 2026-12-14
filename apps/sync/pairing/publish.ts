@@ -2,6 +2,7 @@ import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdir, open, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { recordMediaSeed } from "./media.ts";
 import {
   checkName,
   chunkSize,
@@ -65,5 +66,6 @@ export async function publishSeed(
   // referenced objects are durable files in the private relay directory.
   const snapshot: Manifest = { version: 1, key: config.key, database, media };
   const manifest = await put(Buffer.from(JSON.stringify(snapshot)), "manifest");
+  await recordMediaSeed(folder, media);
   return { version: 1, url, token: config.token, manifest, secret: secret.toString("base64") };
 }

@@ -55,9 +55,11 @@ async function dispatch(command: string, input: Record<string, unknown>) {
   const current = owner;
   if (!current) throw Error("The collection is being replaced.");
   if (command === "orbitSyncStep") return current.orbit?.step(input.wait === true) ?? null;
+  if (command === "orbitMediaStep") return current.orbit?.media.step(input.wait === true) ?? null;
   if (current.orbit) {
     if (command === "native" && input.action === "sync") {
       current.orbit.wake();
+      current.orbit.media.wake();
       return null;
     }
     if (command === "syncOverview")
@@ -175,7 +177,7 @@ async function reply(message: { id: number; command: string; input: Record<strin
   }
 }
 port.onMessage((message) => {
-  if (message.command === "orbitSyncStep") {
+  if (message.command === "orbitSyncStep" || message.command === "orbitMediaStep") {
     // Begin at a command boundary, then release the queue before network I/O.
     queueBackground(() => void reply(message));
     return;

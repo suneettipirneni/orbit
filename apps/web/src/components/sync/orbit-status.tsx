@@ -9,13 +9,36 @@ import {
 import { RefreshCw } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useMutation, useSyncStatus } from "@orbit/react-hooks";
+import { useMutation, useSyncStatus, useMediaStatus, useSyncClient } from "@orbit/react-hooks";
 import type { SyncOverview } from "@orbit/contracts";
+
+function MediaStatus() {
+  const media = useMediaStatus((state) => state);
+  return (
+    <>
+      <p>
+        {media.offline
+          ? "Attachment sync unavailable"
+          : media.pending || media.receiving
+            ? "Syncing attachments…"
+            : media.lastSync
+              ? "Attachments up to date"
+              : "Checking attachments…"}
+      </p>
+      {media.conflicts > 0 && <p role="alert">{media.conflicts} attachment conflicts preserved</p>}
+    </>
+  );
+}
 
 export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOverview["orbit"]> }) {
   // Use the persisted outbox counts until the session reports its first page.
   const state = useSyncStatus((status) => (status.offline || status.lastSync ? status : initial));
-  const retry = useMutation<void, null>(() => request("native", { action: "sync" }));
+  const client = useSyncClient();
+  const retry = useMutation<void, null>(() => {
+    // Retry both channels even if a disconnected host is backing off.
+    client.syncNow();
+    return request("native", { action: "sync" });
+  });
   return (
     <Card className="mt-7 max-w-5xl">
       <CardHeader>
@@ -44,8 +67,9 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
           <p role="alert">Conflicting changes preserved for review ({state.conflicts})</p>
         )}
         {retry.error !== undefined && <p role="alert">Couldn’t start sync. Try again.</p>}
+        <MediaStatus />
         <p className="text-muted-foreground">
-          Experimental replica · Attachments and study sets stay on this device.
+          Experimental replica · Study sets stay on this device.
         </p>
       </CardContent>
     </Card>

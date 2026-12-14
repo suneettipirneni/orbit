@@ -21,19 +21,19 @@ const MAX_BODY: usize = 8 * 1024 * 1024;
 
 #[derive(Clone)]
 struct Relay {
-    log: Log,
     authorization: Arc<String>,
     permits: Arc<Semaphore>,
 }
 
-pub fn router(log: Log, token: &str, objects: PathBuf) -> Router {
+pub fn router(log: Log, media: Log, token: &str, objects: PathBuf) -> Router {
     let relay = Relay {
-        log,
         authorization: Arc::new(format!("Bearer {token}")),
         permits: Arc::new(Semaphore::new(32)),
     };
     Router::new()
-        .route("/v1/changes", post(changes))
+        // A media backlog never sits ahead of a grade in the reader's log.
+        .route("/v1/changes", post(changes).with_state(log))
+        .route("/v1/media", post(changes).with_state(media))
         .route(
             "/v1/objects/{digest}",
             get(crate::snapshot::download).layer(axum::Extension(objects)),
@@ -41,7 +41,6 @@ pub fn router(log: Log, token: &str, objects: PathBuf) -> Router {
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .route_layer(middleware::from_fn_with_state(relay.clone(), authenticate))
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
-        .with_state(relay)
 }
 async fn authenticate(State(relay): State<Relay>, req: Request, next: Next) -> Response {
     let supplied = req
@@ -64,7 +63,7 @@ async fn authenticate(State(relay): State<Relay>, req: Request, next: Next) -> R
 }
 
 async fn changes(
-    State(relay): State<Relay>,
+    State(log): State<Log>,
     Json(input): Json<Exchange>,
 ) -> Result<Json<Page>, StatusCode> {
     if !input.valid() {
@@ -72,12 +71,12 @@ async fn changes(
     }
     // Subscribe before checking the head. No SQLite lock is held while idle.
     if input.wait && input.packets.is_empty() {
-        let mut rx = relay.log.subscribe();
+        let mut rx = log.subscribe();
         if *rx.borrow_and_update() == input.cursor {
             let _ = tokio::time::timeout(Duration::from_secs(10), rx.changed()).await;
         }
     }
-    tokio::task::spawn_blocking(move || relay.log.exchange(input))
+    tokio::task::spawn_blocking(move || log.exchange(input))
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map(Json)

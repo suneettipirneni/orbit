@@ -1,5 +1,5 @@
 import { useStudyLayout } from "./layout";
-import { useButtonAction, useSyncStatus } from "@orbit/react-hooks";
+import { useButtonAction, useSyncStatus, useMediaStatus } from "@orbit/react-hooks";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
 import { router, Stack } from "expo-router";
@@ -17,13 +17,23 @@ import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
 
 function SyncNotice() {
-  const notice = useSyncStatus((state) =>
+  const media = useMediaStatus((state) =>
     state.conflicts
-      ? `${state.conflicts} sync conflicts preserved`
+      ? `${state.conflicts} attachment conflicts preserved`
       : state.offline
-        ? "Offline · Saved on this device"
-        : "",
+        ? "Attachment sync unavailable"
+        : state.pending || state.receiving
+          ? "Syncing attachments…"
+          : "",
   );
+  const notice =
+    useSyncStatus((state) =>
+      state.conflicts
+        ? `${state.conflicts} sync conflicts preserved`
+        : state.offline
+          ? "Offline · Saved on this device"
+          : "",
+    ) || media;
   return notice ? (
     <Text accessibilityLiveRegion="polite" style={s.sub}>
       {notice}

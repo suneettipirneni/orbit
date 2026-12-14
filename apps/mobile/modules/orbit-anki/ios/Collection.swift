@@ -15,7 +15,7 @@ extension Dictionary where Key == String, Value == Any {
 }
 
 // The handle never leaves Collection's actor. Only Sendable models reach SwiftUI.
-private final class Backend {
+final class Backend {
     let pointer: OpaquePointer
 
     init() throws {
@@ -37,6 +37,7 @@ private final class Backend {
 
 actor Collection {
     let folder: URL
+    let transfers: OrbitMedia
     private var media: URL { folder.appending(path: "collection.media") }
     private var backend: Backend?
     var orbitLink: OrbitLink?
@@ -58,6 +59,7 @@ actor Collection {
     init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil) {
         self.widgetFile = widgetFile
         self.folder = folder
+        transfers = OrbitMedia(folder: folder)
     }
 
     func openIfNeeded() throws { _ = try engine() }
@@ -250,6 +252,7 @@ actor Collection {
         ]).read("log")
         widgetsChanged()
         let added: [Any] = try log.read("new")
+        if orbitLink != nil { Task { await transfers.wake() } }
         let skipped = ["duplicate", "conflicting", "firstFieldMatch"].reduce(0) {
             $0 + ((log[$1] as? [Any])?.count ?? 0)
         }

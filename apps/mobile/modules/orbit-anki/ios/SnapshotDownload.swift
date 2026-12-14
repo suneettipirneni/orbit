@@ -103,6 +103,12 @@ struct SnapshotDownload {
         let media = folder.appending(path: "collection.media")
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: false)
         for file in manifest.media { try await install(file, in: media) }
+        // The live media journal begins at the seed hashes, including when
+        // the device edits or deletes an attachment before first connection.
+        let inventory = manifest.media.map { ["name": $0.name, "sha256": $0.sha256] }
+        let journal = folder.appending(path: "orbit-media")
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
+        try JSONEncoder().encode(inventory).write(to: journal.appending(path: "seed.json"), options: .atomic)
         return link
     }
 }

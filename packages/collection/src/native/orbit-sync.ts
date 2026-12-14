@@ -4,6 +4,7 @@ import type { CoreCollection } from "@orbit/anki-core";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
 import { createRelayAdapter, type Packet, type OutboxPage } from "@orbit/sync-client";
+import { openOrbitMedia } from "./orbit-media.ts";
 interface Config {
   key: string;
   token: string;
@@ -76,12 +77,14 @@ export function openOrbitSync(
     );
   }
   let changed = false;
-  const client = replica(core, JSON.parse(readFileSync(file, "utf8")), async (work) => {
+  const config: Config = JSON.parse(readFileSync(file, "utf8"));
+  const client = replica(core, config, async (work) => {
     const result = await local(work);
     changed ||= result.changed.length > 0;
     await yieldToOwner();
     return result;
   });
+  const media = openOrbitMedia(core.mediaDirectory, config);
   async function run(wait: boolean) {
     const request = new AbortController();
     controller = request;
@@ -105,6 +108,7 @@ export function openOrbitSync(
     }
   }
   return {
+    media,
     status: () => ({ ...client.status(), offline, lastSync }),
     step(wait: boolean) {
       if (active) return active;
@@ -119,6 +123,7 @@ export function openOrbitSync(
     },
     close() {
       closed = true;
+      media.close();
       controller?.abort();
     },
   };

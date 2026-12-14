@@ -5,8 +5,11 @@
 The current experiment includes a [vanilla JS client and React bindings](../packages/sync-client/README.md)
 and a [self-hosted Rust relay](../apps/sync/README.md). An owner can now fork a schema-18
 collection and its media into an encrypted seed at cursor zero. The receiving device verifies
-the private invitation, installs a separate copy, then follows the log. Invitations are
-reusable and ongoing media replication and revocation are still open.
+the private invitation, installs a separate copy, then follows independent collection and
+[media logs](../apps/sync/README.md#attachment-sync). The native scanner journals encrypted
+attachment chunks separately from note transactions. Prioritizing due media and committing
+file intent alongside note changes remain open. Invitations are reusable and per-device
+revocation is still pending.
 The relay guide lists coverage and known limitations. The goals below describe the full milestone.
 
 A student grades a card on the train, edits the next one, and quits in a tunnel. On reopening,

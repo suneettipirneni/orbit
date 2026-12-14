@@ -1,14 +1,16 @@
 import { randomBytes } from "node:crypto";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate as yieldToOwner } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { openCollection } from "../../packages/anki-core/src/index.ts";
+import { openCollection, openMediaJournal } from "../../packages/anki-core/src/index.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "orbit-native-sync-bench-"));
 const seed = join(dir, "seed.anki2");
 const key = randomBytes(32).toString("hex");
 const iterations = 1000;
+const attachments = 4096;
 
 function seedCollection() {
   using db = openCollection(seed, { create: true });
@@ -29,11 +31,28 @@ function seedCollection() {
     FROM cards c,notes n WHERE n.id!=c.nid`);
 }
 
-function sample(sync: boolean) {
-  const file = join(dir, sync ? "on.anki2" : "off.anki2");
+async function sample(mode: "local" | "offline" | "media") {
+  const sync = mode !== "local";
+  const file = join(dir, mode + ".anki2");
   copyFileSync(seed, file);
   using db = openCollection(file, { allowSnapshotReaders: true });
   if (sync) db.invoke("OrbitSync", { action: "enable", key });
+  // Stage a backlog on the independent native worker. Count the actions
+  // that actually overlap it, so a fast scan cannot masquerade as load.
+  const scan = mode === "media" ? openMediaJournal(db.mediaDirectory, key) : null;
+  if (scan) {
+    const bytes = randomBytes(8192);
+    for (let i = 0; i < attachments; i++) {
+      writeFileSync(join(db.mediaDirectory, i + ".bin"), bytes);
+    }
+  }
+  const startScan = performance.now();
+  let scanned = false;
+  let overlapping = 0;
+  const staging = scan?.("pending").then(() => {
+    scanned = true;
+    return performance.now() - startScan;
+  });
   const timings: number[] = [];
   const undos: number[] = [];
   for (let i = 0; i < iterations; i++) {
@@ -41,6 +60,7 @@ function sample(sync: boolean) {
       cards: { card: { id: string }; states: { current: object; good: object } }[];
     }>("GetQueuedCards", { fetchLimit: 1 });
     const { card, states } = cards[0];
+    if (scan && !scanned) overlapping++;
     const start = performance.now();
     db.invoke("AnswerCard", {
       cardId: card.id,
@@ -55,6 +75,7 @@ function sample(sync: boolean) {
     const undo = performance.now();
     timings.push(grade - start);
     undos.push(undo - grade);
+    await yieldToOwner();
   }
   assert.equal(db.query("SELECT count(*) FROM revlog")[0][0], 0);
   if (sync) assert.equal(db.query("SELECT count(*) FROM orbit_outbox")[0][0], iterations * 2);
@@ -62,7 +83,11 @@ function sample(sync: boolean) {
     values.sort((a, b) => a - b);
     return { p50: values[499], p95: values[949], p99: values[989] };
   }
-  return { grade: stats(timings), undo: stats(undos) };
+  const result = { grade: stats(timings), undo: stats(undos) };
+  if (!scan) return result;
+  const stageMs = await staging;
+  assert.equal((await scan<{ pending: number }>("status")).pending, attachments);
+  return { ...result, files: attachments, stageMs, overlapping };
 }
 try {
   seedCollection();
@@ -71,8 +96,9 @@ try {
     cards: 100000,
     decks: 500,
     unit: "ms",
-    local: sample(false),
-    offlineCapture: sample(true),
+    local: await sample("local"),
+    offlineCapture: await sample("offline"),
+    duringMediaCapture: await sample("media"),
   });
 } finally {
   rmSync(dir, { recursive: true, force: true });

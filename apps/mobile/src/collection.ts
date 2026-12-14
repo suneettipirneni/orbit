@@ -50,6 +50,7 @@ export const db = requireNativeModule<{
   selectOrbitProfile(paired: boolean): void;
   pairOrbit(uri: string): Promise<void>;
   syncOrbit(wait: boolean): Promise<string>;
+  syncOrbitMedia(wait: boolean): Promise<string>;
   timeMachine(): Promise<string>;
   clearTimeMachine(): Promise<void>;
   studySets(): Promise<string>;

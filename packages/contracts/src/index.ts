@@ -471,6 +471,7 @@ export interface Commands
   };
   syncOverview: { input: Record<string, never>; output: SyncOverview };
   syncActivity: { input: Record<string, never>; output: SyncActivity };
+  orbitMediaStep: Commands["orbitSyncStep"];
   orbitSyncStep: {
     input: { wait: boolean };
     output: {
@@ -478,6 +479,7 @@ export interface Commands
       pending: number;
       conflicts: number;
       changed: boolean;
+      receiving?: number;
       more: boolean;
     } | null;
   };

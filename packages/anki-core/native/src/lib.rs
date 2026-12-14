@@ -2,6 +2,7 @@
 mod async_rpc;
 #[cfg(target_os = "ios")]
 mod ios;
+mod media;
 mod sync;
 #[cfg(target_os = "ios")]
 use ios::{Error, Result};
@@ -72,6 +73,9 @@ fn rpc(method: &str) -> Result<&'static Rpc, String> {
 }
 
 fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    if method == "OrbitMedia" {
+        return media::invoke(json).map_err(error);
+    }
     if method == "OrbitSync" {
         return sync::invoke(backend, json).map_err(error);
     }

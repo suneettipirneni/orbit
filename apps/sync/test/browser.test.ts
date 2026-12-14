@@ -11,7 +11,7 @@ test(
     const { startWorkspaceEngine } =
       await import("../../../packages/collection/src/native/engine.ts");
     const { listen } = await import("../../api/src/server.ts");
-    const { writeFileSync } = await import("node:fs");
+    const { writeFileSync, readFileSync, existsSync } = await import("node:fs");
     const { mac, phone, config, startRelay, cleanup } = fixture(t);
     const server = await startRelay();
     config.url = server.url;
@@ -49,6 +49,16 @@ test(
     await a.engine.call("createDeck", { name: "Astrophysics" });
     await b.page.locator('.queue button[aria-label="Astrophysics"]').first().waitFor();
     console.log("Local relay to visible peer deck, ms", Math.round(performance.now() - start));
+    // Both workspaces own real React sessions. A watched file should arrive
+    // without a manual sync or a refresh that loses the user's search focus.
+    const target = join(phone, "collection.media", "live.txt");
+    writeFileSync(join(mac, "collection.media", "live.txt"), "attachment");
+    const deadline = Date.now() + 6000;
+    while (!existsSync(target)) {
+      assert(Date.now() < deadline, "attachment did not arrive");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    assert.equal(readFileSync(target, "utf8"), "attachment");
     assert(await input.evaluate((node) => node === document.activeElement));
     assert.deepEqual(errors, []);
   },

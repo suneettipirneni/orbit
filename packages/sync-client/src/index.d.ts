@@ -25,6 +25,7 @@ export interface Resource<T> extends Store<T> {
   optimistic(project: (value: T) => T): (commit?: (value: T) => T) => void;
 }
 export interface SyncPage {
+  receiving?: number;
   cursor: number;
   pending: number;
   conflicts: number;
@@ -33,6 +34,8 @@ export interface SyncPage {
   keys?: readonly string[];
 }
 export interface SyncAdapter {
+  /** Optional independent transfer channel. Its progress never invalidates collection views. */
+  media?: Omit<SyncAdapter, "media">;
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage | null>;
   subscribe?(wake: () => void): () => void;
@@ -47,6 +50,9 @@ export interface MutationOptions<I, O> {
   optimistic?: (input: I) => (receipt?: O) => void;
 }
 export type SyncState = Readonly<{
+  /** Cursor of the last installed attachment. Progress alone keeps this stable. */
+  revision?: number;
+  receiving?: number;
   cursor: number;
   pending: number;
   conflicts: number;
@@ -54,6 +60,7 @@ export type SyncState = Readonly<{
   lastSync: number;
 }>;
 export interface SyncClient extends Store<SyncState> {
+  readonly media: Store<SyncState>;
   read<T>(query: LiveQuery<T>): Promise<T>;
   preload<T>(query: LiveQuery<T>): Resource<T>;
   prefetch<T>(query: LiveQuery<T>): void;
@@ -89,6 +96,7 @@ export interface RelayStore {
   status(): AsyncValue<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
 }
 export function createRelayAdapter(options: {
+  channel?: "collection" | "media";
   url: string;
   token: string;
   store: RelayStore;

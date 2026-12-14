@@ -36,6 +36,9 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("syncOrbit") { (wait: Bool) async throws -> String in
             try await json(db.syncOrbit(wait: wait))
         }
+        AsyncFunction("syncOrbitMedia") { (wait: Bool) async throws -> String in
+            try await json(db.transfers.step(wait: wait))
+        }
         OnAppEntersBackground { Task { await db.flushWidgets() } }
         OnAppEntersForeground { Task { await db.flushWidgets() } }
 

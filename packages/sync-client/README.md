@@ -89,6 +89,28 @@ Orbit web keeps secrets in its private collection process. Web and iOS use an ad
 implementing `step(wait, signal)` to delegate one page to the host. Return `null` for
 a local-only profile. See the [self-hosting guide](../../apps/sync/README.md) for limits.
 
+### Independent media transfers
+
+An optional `adapter.media` implements the same one-page interface. It has a separate
+request, cursor, retry timer and observable state. The client manages both connections
+through `syncNow`, `setActive`, `disconnect` and `dispose`.
+
+```js
+const media = createRelayAdapter({ url, token, store: mediaJournal, channel: "media" });
+const disconnect = client.connect({ ...collectionAdapter, media });
+const stop = client.media.subscribe(() => {
+  const { pending, receiving, offline } = client.media.getSnapshot();
+  showTransferStatus(pending, receiving, offline);
+});
+```
+
+Call `stop()` to detach the listener and `disconnect()` to stop both sessions. The
+[media adapter](../collection/src/native/orbit-media.ts) counts pending chunks and
+incomplete files separately. After publication, it invalidates `media` and
+`media:<filename>` queries. A partial download leaves local query snapshots intact.
+In React, `useMediaStatus(state => state.revision ?? 0)` observes installations while
+ignoring transfer progress.
+
 ## React 19
 
 Create the client, adapter and local query handle once per collection, outside render.

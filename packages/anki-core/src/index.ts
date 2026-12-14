@@ -11,6 +11,26 @@ interface NativeBackend {
 
 type SqlValue = string | number | null | number[];
 
+function createBackend(language: string) {
+  const { CollectionBackend } = createRequire(import.meta.url)("../dist/orbit-anki.node") as {
+    CollectionBackend: new (languages: string[]) => NativeBackend;
+  };
+  return new CollectionBackend([language]);
+}
+
+// The standalone backend never opens Anki. Its async media work runs on
+// the worker pool and cannot hold the scheduler's lock or delay close().
+export function openMediaJournal(directory: string, key: string) {
+  const backend = createBackend("en-US");
+  return async <T>(action: string, input: object = {}): Promise<T> => {
+    const json = await backend.invokeAsync(
+      "OrbitMedia",
+      JSON.stringify({ ...input, action, directory, key }),
+    );
+    return JSON.parse(json) as T;
+  };
+}
+
 export function openCollection(
   path: string,
   options: { create?: boolean; language?: string; allowSnapshotReaders?: boolean } = {},
@@ -21,12 +41,7 @@ export function openCollection(
   const extension = extname(databasePath);
   const stem = extension ? databasePath.slice(0, -extension.length) : databasePath;
   const mediaDirectory = stem + ".media";
-  const { CollectionBackend } = createRequire(import.meta.url)("../dist/orbit-anki.node") as {
-    CollectionBackend: new (languages: string[]) => NativeBackend;
-  };
-  const native = new CollectionBackend([
-    options.language ?? Intl.DateTimeFormat().resolvedOptions().locale,
-  ]);
+  const native = createBackend(options.language ?? Intl.DateTimeFormat().resolvedOptions().locale);
   let closed = false;
   let pending = 0;
   function assertOpen() {

@@ -6,7 +6,8 @@ Devices keep the working collection, its encryption key, and their pending opera
 Clients send changes immediately and use a 10-second long poll while idle.
 
 Use **test copies**. Keep the original and a separate backup. The initial encrypted
-snapshot can include cards, review history and media. Later media changes stay local.
+snapshot can include cards, review history and media. After pairing, attachments have
+their own transfer queue so a large file cannot hold up an answer.
 There is no account recovery or per-device revocation yet.
 
 ## Start from an existing collection
@@ -118,10 +119,11 @@ docker run -d --name orbit-sync --restart unless-stopped \
   -v /absolute/path/to/pair/relay:/data orbit-sync
 ```
 
-Stop the service before copying the complete directory for backup. Keep the original seed
+Stop the service before backing up the entire directory, including `stream.sqlite`,
+`media.sqlite`, their journal files, `token` and `objects/`. Keep the original seed
 and key separately. The relay alone cannot reconstruct a collection. Restoring an older
 stream will cause devices ahead of its cursor to stop syncing. Preserve all device copies
-and recover the latest stream before resuming. The log currently grows without compaction.
+and recover the latest stream before resuming. Both logs currently grow without compaction.
 
 ## Connect the apps
 
@@ -152,6 +154,30 @@ server and observe the other device catch up. On Mac, Sync shows the cursor, pen
 conflicts. Anki account sync is disabled for linked replicas. Use a separate local profile
 for AnkiWeb or collection replacement.
 
+## Attachment sync
+
+Upgrade the relay and both clients together. Use a single Orbit process per replica.
+A new invitation seeds the initial file hashes. A profile from before this feature
+will enqueue its existing media on first use. Keep the profile’s private `orbit-media/`
+folder with its database and `collection.media/` during backup and restore.
+
+- The native scanner picks up additions, replacements and deletions in the top level
+  of `collection.media/`, including unreferenced files. It skips dotfiles, links and
+  directories. Keep unrelated files outside this folder. Folder watches on Mac and
+  import notifications on iOS interrupt an idle poll. Periodic scans cover missed events.
+- The local collection and the media queue commit independently. An attachment must
+  still be present when scanned. A remote note can arrive before its images. Wait for
+  transfer to finish and reopen the card if necessary.
+- Readers see a complete file only after checksum verification. An interrupted transfer
+  resumes at the last committed chunk. A zero-length file and a deletion are distinct.
+  The latest completed transfer in relay order wins for simultaneous edits to one name.
+  This does not rewrite references in notes.
+- Local recovery data lives in `orbit-media/state.sqlite`. The `conflicts` table records
+  `cursor`, `name`, `previous` and `incoming`. Each nonempty digest identifies a complete
+  file under `orbit-media/<digest>`. An empty digest represents deletion. To recover
+  a version, copy its bytes into `collection.media/` under a fresh name and update
+  the note. The archive and relay currently retain history including deleted content.
+
 ## Protocol and limits
 
 - `GET /v1/objects/{digest}` requires the same bearer token as the log. Objects are
@@ -164,6 +190,10 @@ for AnkiWeb or collection replacement.
   `changes` with a cursor for each ID and body. Repeated IDs with the same bytes are safe.
   A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
   cursors and wakes waiting readers after commit. Polling is optional.
+- `POST /v1/media` has the same authentication and page format, with a separate
+  SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
+  with AES-256-GCM. Both key derivation and authenticated data use the domain
+  `Orbit/media/v1`. The host can observe packet sizes and timing.
 - Maximum 64 operations per request, 8 MiB request body, 32 simultaneous authenticated
   requests. Pages target 256 KiB. Large indivisible imports can exceed the cap and stall
   upload. Keep experiments small. The prototype trusts the relay's ordering and all paired
@@ -173,7 +203,7 @@ for AnkiWeb or collection replacement.
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
   operations are retained as encrypted alternatives. Use the native `OrbitSync` action
   `conflicts` to inspect the latest 50. There is no interactive resolution flow yet.
-  A remote apply clears the native undo stack. Later changes to scheduling preferences, media,
+  A remote apply clears the native undo stack. Later changes to scheduling preferences,
   study sets, Time Machine and edits outside native Anki transactions are outside coverage.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and
   foreground lifecycle run in the [JavaScript client](../../packages/sync-client/README.md).
@@ -195,5 +225,9 @@ an available simulator UDID for a Mac edit and iOS grade round trip. Install Coc
 via Homebrew or make the `xcodeproj` gem available to Ruby. The test generates an isolated
 simulator app under `.build` so the [mobile engine suite](../mobile/README.md) can exercise
 Keychain. A one-use loopback URL delivers a temporary invitation. The simulator downloads
-the encrypted database and media from the relay. The benchmark measures native
-grade and undo only, using a temporary 500-deck, 100,000-card collection.
+the encrypted database and media from the relay, grades during a partial transfer,
+resumes the file and sends another attachment back. The benchmark measures native
+grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
+local, offline capture and capture while staging 4,096 attachments. The overlap count
+shows how many grade calls began before the staging callback. This excludes UI and
+network latency.

@@ -1,6 +1,6 @@
 // Only the host adapter knows how to open the collection or authenticate.
 // One outstanding request per client. Local commands never await this loop.
-export function startSession(status, invalidate, adapter) {
+export function startSession(status, invalidate, adapter, scope = "collection") {
   let timer, request;
   let active = true,
     closed = false,
@@ -38,10 +38,22 @@ export function startSession(status, invalidate, adapter) {
       failures = 0;
       const { cursor, pending, conflicts } = page;
       status.publish(
-        Object.freeze({ cursor, pending, conflicts, offline: false, lastSync: Date.now() }),
+        Object.freeze({
+          cursor,
+          pending,
+          conflicts,
+          ...(scope === "media"
+            ? {
+                receiving: page.receiving ?? 0,
+                revision: page.changed ? cursor : (status.getSnapshot().revision ?? 0),
+              }
+            : {}),
+          offline: false,
+          lastSync: Date.now(),
+        }),
       );
       if (page.changed) {
-        invalidate(page.keys ?? ["collection"]);
+        invalidate(page.keys ?? [scope]);
         adapter.changed?.();
       }
       nextWait = !dirty && !page.more && pending === 0;

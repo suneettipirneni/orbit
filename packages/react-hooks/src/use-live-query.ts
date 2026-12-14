@@ -24,3 +24,7 @@ export function useQueryError<T>(handle: Resource<T>) {
 export function useSyncStatus<S>(select: (status: SyncState) => S) {
   return useSelection(useSyncClient(), select);
 }
+
+export function useMediaStatus<S>(select: (status: SyncState) => S) {
+  return useSelection(useSyncClient().media, select);
+}

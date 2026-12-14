@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { fixture } from "./fixture.ts";
 import { publishSeed } from "../pairing/publish.ts";
+import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 
 // The test harness delivers only the private invite. The simulator must
 // fetch the encrypted database and media through the real Rust relay.
@@ -21,6 +22,14 @@ test(
     config.url = (await startRelay()).url;
     writeFileSync(join(mac, "collection.media", "moon.png"), Buffer.alloc(1024 * 1024 + 42, 7));
     const invitation = await publishSeed(mac, relay, config);
+    const directory = join(mac, "collection.media");
+    const media = openOrbitMedia(directory, config);
+    cleanup.push(() => media.close());
+    // The seed already includes moon.png. Only the post-pairing file
+    // should enter the incremental log.
+    writeFileSync(join(directory, "arrival.png"), Buffer.alloc(280000, 19));
+    for (let i = 0; i < 3; i++) await media.step(false);
+    assert.deepEqual(await media.status(), { cursor: 3, pending: 0, receiving: 0, conflicts: 0 });
     const peer = connect(mac);
     const nid = peer.db.query("SELECT min(id) FROM notes")[0][0];
     const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
@@ -76,5 +85,8 @@ test(
     assert.equal(page.cursor, 2);
     assert.equal(page.conflicts, 0);
     assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+    await media.step(false);
+    assert.equal(readFileSync(join(directory, "phone.txt"), "utf8"), "From iOS");
+    assert.equal((await media.status()).cursor, 4);
   },
 );

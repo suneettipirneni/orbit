@@ -39,6 +39,9 @@ test(
     await first.ready;
     const stuck = first.call("orbitSyncStep", { wait: false }).catch(() => null);
     await waiting;
+    const mediaWaiting = once(stalled, "request");
+    const transfer = first.call("orbitMediaStep", { wait: false }).catch(() => null);
+    await mediaWaiting;
     const turn = await first.call("schedulerQueue", { deckId: 1 });
     assert(turn);
     const input = {
@@ -53,7 +56,7 @@ test(
     assert.equal((await first.call("syncActivity", {})).orbit?.pending, 1);
     await first.call("quitWorkspace", {});
     await first.closed;
-    await stuck;
+    await Promise.all([stuck, transfer]);
     stalled.closeAllConnections();
     await new Promise<void>((resolve) => stalled.close(() => resolve()));
     await startRelay(address.port);

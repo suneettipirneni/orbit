@@ -1,0 +1,125 @@
+//! Each acknowledged cursor covers durable bytes. The last chunk records a
+//! separate install intent, so an interrupted publish resumes on the next RPC.
+use super::{
+    capture,
+    crypto::{self, Header, Packet},
+    state::Store,
+    Result,
+};
+use rusqlite::params;
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{Seek, SeekFrom, Write},
+};
+
+fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
+    let db = &store.db;
+    if h.offset == 0 {
+        db.execute(
+            "INSERT INTO partial VALUES (?1,?2,?3,?4,?5,0)",
+            params![h.transfer, h.name, h.base, h.hash, h.size],
+        )?;
+    }
+    let next = h.offset + data.len() as u64;
+    if db.execute(
+        "UPDATE partial SET offset=?7 WHERE transfer=?1 AND name=?2
+         AND base=?3 AND hash=?4 AND size=?5 AND offset=?6",
+        params![h.transfer, h.name, h.base, h.hash, h.size, h.offset, next],
+    )? != 1
+    {
+        return Err("Out-of-order media chunk.".into());
+    }
+    if h.hash.is_empty() {
+        return Ok(true);
+    }
+    let part = store.private.join(format!("{}.part", h.transfer));
+    let object = store.private.join(&h.hash);
+    // The file can be one chunk ahead of SQLite after a crash. Replay at
+    // exactly the committed offset. Never create a sparse file across a gap.
+    if !part.try_exists()?
+        && next == h.size
+        && object.try_exists()?
+        && capture::hash(&mut File::open(&object)?)? == h.hash
+    {
+        return Ok(true);
+    }
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&part)?;
+    if output.metadata()?.len() < h.offset {
+        return Err("Missing partial media file.".into());
+    }
+    output.set_len(h.offset)?;
+    output.seek(SeekFrom::Start(h.offset))?;
+    output.write_all(data)?;
+    output.sync_all()?;
+    if next < h.size {
+        return Ok(false);
+    }
+    drop(output);
+    if capture::hash(&mut File::open(&part)?)? != h.hash {
+        return Err("Media checksum mismatch.".into());
+    }
+    fs::rename(part, object)?;
+    Ok(true)
+}
+
+pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
+    let tx = store.db.unchecked_transaction()?;
+    let last = store.cursor()?;
+    if cursor <= last
+        && tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM received WHERE id=?1 AND cursor=?2)",
+            params![packet.id, cursor],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Ok(());
+    }
+    if cursor != last + 1 {
+        return Err("Missing media change.".into());
+    }
+    let (h, data) = crypto::open(&store.key, &packet)?;
+    tx.execute(
+        "INSERT INTO received VALUES(?1,?2)",
+        params![packet.id, cursor],
+    )?;
+    tx.execute(
+        "DELETE FROM outbox WHERE id=?1 AND body=?2 AND seq=(SELECT min(seq) FROM outbox)",
+        params![packet.id, packet.body],
+    )?;
+    if tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM outbox WHERE id=?1)",
+        [packet.id],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return Err("Unexpected media acknowledgement.".into());
+    }
+    if append(store, &h, &data)? {
+        tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;
+        tx.execute(
+            "INSERT OR IGNORE INTO files VALUES(?1,'',NULL,'')",
+            [&h.name],
+        )?;
+        // Completion order determines the visible version. Preserve competing
+        // bytes by digest even when the local overlay is still being sent.
+        tx.execute(
+            "INSERT INTO conflicts SELECT ?1,name,confirmed,?3 FROM files
+             WHERE name=?2 AND confirmed!=?4 AND confirmed!=?3",
+            params![cursor, h.name, h.hash, h.base],
+        )?;
+        tx.execute(
+            "UPDATE files SET confirmed=?2 WHERE name=?1",
+            params![h.name, h.hash],
+        )?;
+        tx.execute(
+            "INSERT OR REPLACE INTO install VALUES(?1,?2)",
+            params![h.name, h.hash],
+        )?;
+    }
+    tx.execute("UPDATE stream SET cursor=?1", [cursor])?;
+    tx.commit()?;
+    Ok(())
+}

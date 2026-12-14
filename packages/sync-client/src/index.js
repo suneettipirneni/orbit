@@ -12,6 +12,10 @@ export function createSyncClient({ capacity = 128 } = {}) {
   const status = store(
     Object.freeze({ cursor: 0, pending: 0, conflicts: 0, offline: false, lastSync: 0 }),
   );
+  // Media has independent backpressure, retries, and subscribers. A stalled
+  // transfer must never delay an edit or notify every collection consumer.
+  const media = store(status.getSnapshot());
+  let transfers;
   let session,
     disposed = false;
   function check() {
@@ -32,9 +36,12 @@ export function createSyncClient({ capacity = 128 } = {}) {
   }
   function disconnect() {
     session?.close();
+    transfers?.close();
+    transfers = undefined;
     session = undefined;
   }
   return {
+    media: { subscribe: media.subscribe, getSnapshot: media.getSnapshot },
     preload,
     mutate(...args) {
       check();
@@ -60,6 +67,7 @@ export function createSyncClient({ capacity = 128 } = {}) {
       disconnect();
       const current = startSession(status, cache.invalidate, adapter);
       session = current;
+      if (adapter.media) transfers = startSession(media, cache.invalidate, adapter.media, "media");
       return () => {
         if (session === current) disconnect();
       };
@@ -67,15 +75,18 @@ export function createSyncClient({ capacity = 128 } = {}) {
     disconnect,
     syncNow() {
       session?.wake();
+      transfers?.wake();
     },
     setActive(active) {
       session?.setActive(active);
+      transfers?.setActive(active);
     },
     dispose() {
       disposed = true;
       disconnect();
       cache.clear();
       status.clear();
+      media.clear();
     },
   };
 }

@@ -7,6 +7,11 @@ import { db } from "./collection";
 // client controls when to send the next page, including foreground resume.
 export const syncClient = createSyncClient();
 export const mobileAdapter: SyncAdapter = {
+  media: {
+    async step(wait: boolean) {
+      return JSON.parse(await db.syncOrbitMedia(wait));
+    },
+  },
   async step(wait: boolean) {
     return JSON.parse(await db.syncOrbit(wait));
   },
