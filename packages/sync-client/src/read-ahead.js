@@ -1,5 +1,5 @@
-// Hold at most one validated, read-only page. The predicted cursor is
-// only a log offset. It never touches the store or acknowledges a write.
+// Only one response may be ahead of local replay. The server has already
+// confirmed this offset, but the store must commit it before consumption.
 export function createReadAhead(read) {
   let buffered;
 
@@ -8,15 +8,15 @@ export function createReadAhead(read) {
     buffered = undefined;
   }
 
-  function start(cursor, signal) {
+  function start(cursor, signal, packets = [], encoded = false) {
     discard();
     const controller = new AbortController();
     const lifetime = AbortSignal.any([controller.signal, signal, AbortSignal.timeout(15000)]);
-    const page = read({ cursor, packets: [] }, lifetime, false, false);
+    const page = read({ cursor, packets }, lifetime, false, encoded);
     // A network error may arrive before the current commit finishes.
     // Only a consumer at this exact cursor should observe that error.
     page.catch(() => {});
-    buffered = { cursor, controller, lifetime, page };
+    buffered = { cursor, packets, controller, lifetime, page };
   }
 
   function take(page, signal) {
@@ -24,7 +24,7 @@ export function createReadAhead(read) {
     if (!next) return;
     if (
       next.cursor !== page.cursor ||
-      page.packets.length ||
+      !matchesPrefix(next.packets, page.packets) ||
       next.lifetime.aborted ||
       signal.aborted
     ) {
@@ -39,4 +39,14 @@ export function createReadAhead(read) {
   }
 
   return { start, take, discard };
+}
+
+// A new grade displaces a buffered pull. For an upload, it may extend
+// the queue but cannot change which packets the receipt acknowledges.
+function matchesPrefix(batch, pending) {
+  if (!batch.length) return !pending.length;
+  return (
+    batch.length <= pending.length &&
+    batch.every(({ id, body }, index) => id === pending[index].id && body === pending[index].body)
+  );
 }

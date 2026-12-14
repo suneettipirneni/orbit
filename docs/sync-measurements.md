@@ -75,6 +75,30 @@ In the third run 23 of 919 author calls and 17 of 1,049 peer calls exceeded
 1.48 ms at p95. Measured from the scheduled timer deadline through lookup
 and save, grade p95 was 7.80 and 9.54 ms. These native timings exclude rendering.
 
+### Ordered upload overlap
+
+A separate pair of [reconnect runs](../apps/sync/README.md#reconnect-benchmark)
+used the same 10,000-card review backlog, a simulated 50 ms round trip and
+20 Mbps per request. Both kept read-ahead enabled. The serial run set
+`ORBIT_SYNC_SERIAL_UPLOAD=1`. The default let the author send one more
+batch during local replay once the server had ordered the previous batch.
+
+| Author measurement                         |  Serial | Overlap |
+| ------------------------------------------ | ------: | ------: |
+| Replay through the original 10,000 grades  | 11.47 s |  8.49 s |
+| Drain including new grades and undos       | 11.63 s |  8.57 s |
+| New grade timer deadline through save, p95 | 3.72 ms | 6.63 ms |
+| Native grade save alone, p95               | 1.20 ms | 1.00 ms |
+| Local save to server storage response, p95 | 10.77 s |  7.90 s |
+
+Both runs took 40 steps through the original checkpoint. The faster run
+left time for 82 new grades, compared with 111 in the serial run. Each
+grade joined the back of the durable queue. At the original checkpoint
+24 new grades had received server responses in each run. The receipt
+percentile includes those still waiting at that point. Local interaction
+timing excludes React and painting. The longer timer delay with overlap
+warrants checking on mobile hardware.
+
 ## Cost of a grade
 
 The [local benchmark](../apps/sync/benchmark.ts) ran 1,000 grade and undo cycles

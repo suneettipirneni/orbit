@@ -152,6 +152,8 @@ export function createRelayAdapter(options: {
   fetch?: typeof fetch;
   /** Overlap one read-only delta page with local replay. Defaults to true. */
   readAhead?: boolean;
+  /** Allow one durable batch to upload during replay. Requires immutable pendingAfter rows. */
+  uploadAhead?: boolean;
 }): {
   local(): Promise<
     Pick<SyncPage, "pending" | "cursor" | "conflicts" | "seedRemaining" | "receiving">

@@ -78,6 +78,7 @@ export function replica(
   const adapter = createRelayAdapter({
     url,
     token,
+    uploadAhead: true,
     store: {
       pending,
       pendingAfter,

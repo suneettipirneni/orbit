@@ -356,9 +356,15 @@ imports and changed templates. Never equate two local row IDs across installatio
    lengths for new echoes and reads through the transaction's exact head.
    The [JS adapter](../packages/sync-client/src/read-ahead.js) and
    [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
-   can fetch one additional page while applying the current one. Orbit chose
-   this bound to limit buffering. The request offset may be ahead of the
-   durable cursor. Never use a read offset as a delivery acknowledgement
+   can buffer one additional page while applying the current one. Orbit chose
+   this bound to limit buffering. After an entire batch of at least 64 local
+   packets comes back in order through the server head, the next request can
+   carry the following durable batch. Each upload waits for server ordering
+   of its predecessor. An intervening grade stays behind both batches.
+   The next step verifies the durable cursor and exact packet prefix before
+   consuming the response. A partial commit or restart drops the buffer and
+   [retries from disk](../apps/sync/test/upload-ahead.test.ts).
+   The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
    The [Rust server](../apps/sync/src/encoding.rs), [JS adapter](../packages/sync-client/src/packet-encoding.js)
    and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)

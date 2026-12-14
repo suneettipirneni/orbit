@@ -1,6 +1,6 @@
 import Foundation
 
-// One read-only page per collection. The request can finish while the
+// One buffered page per collection. The request can finish while the
 // owner yields between SQLite commits. Only syncOrbit can consume it,
 // after checking the durable cursor and the local upload queue again.
 struct RelayReadAhead {
@@ -8,18 +8,27 @@ struct RelayReadAhead {
     private var deadline = ContinuousClock.now
     var cursor: Int? { exchange?.cursor }
 
-    mutating func start(link: OrbitLink, after cursor: Int) {
+    var batchCount: Int { exchange?.batch.count ?? 0 }
+
+    mutating func start(link: OrbitLink, after cursor: Int, packets: [Object] = [], encoded: Bool = false) {
         discard()
         deadline = .now.advanced(by: .seconds(15))
-        exchange = try? RelayExchange(link: link, pending: ["cursor": cursor, "packets": [Object]()],
-                                      wait: false)
+        exchange = try? RelayExchange(link: link, pending: ["cursor": cursor, "packets": packets],
+                                      wait: false, encoded: encoded)
     }
 
     mutating func take(for pending: Object) throws -> RelayExchange? {
         guard let exchange else { return nil }
         let cursor: Int = try pending.read("cursor")
         let packets: [Object] = try pending.read("packets")
-        guard packets.isEmpty, exchange.cursor == cursor, ContinuousClock.now < deadline else {
+        // Appends during replay are allowed. Only the original prefix
+        // belongs to this response, so later writes stay in the queue.
+        let batch = exchange.batch
+        guard cursor == exchange.cursor, ContinuousClock.now < deadline,
+              batch.isEmpty == packets.isEmpty, batch.count <= packets.count,
+              zip(batch, packets).allSatisfy({ row, packet in
+                  row.id == packet["id"] as? String && row.body == packet["body"] as? String
+              }) else {
             discard()
             return nil
         }

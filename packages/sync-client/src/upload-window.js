@@ -1,3 +1,5 @@
+import { deltaWindow, standardWindow } from "./delta.js";
+
 // The server can store a batch long before its decisions reach the local
 // cursor. Keep one in-memory anchor. Losing it only causes a safe retry.
 export function createUploadWindow(store) {
@@ -30,7 +32,37 @@ export function createUploadWindow(store) {
     head = through;
   }
 
+  // Only pipeline a contiguous page of our own decisions. The server has
+  // ordered this batch, so the next durable batch may now be submitted.
+  // Replaying the current page remains the only way to retire these rows.
+  async function pipeline(page, changes, ahead, signal, encoded) {
+    const { packets, cursor } = page;
+    if (
+      !store.pendingAfter ||
+      packets.length < standardWindow ||
+      packets.length !== changes.length ||
+      !packets.every(({ id, body }, i) => id === changes[i].id && body === changes[i].body)
+    )
+      return;
+    try {
+      // Decoding, staging the next upload and applying SQLite changes
+      // can each fit in a frame but exceed it together. Give queued
+      // grades a turn on both sides of staging a full batch.
+      await yieldToOwner();
+      if (signal.aborted) return;
+      const next = await store.pendingAfter(lastID, deltaWindow);
+      if (next.cursor === cursor && next.packets.length > 1 && !signal.aborted) {
+        ahead.start(head, signal, next.packets, encoded);
+        await yieldToOwner();
+      }
+    } catch {
+      // An optional local seek must never prevent replay. Retry from the
+      // durable queue on the next step, including single-packet fragments.
+    }
+  }
+
   return {
+    pipeline,
     pending,
     stored,
     applied,
@@ -38,6 +70,10 @@ export function createUploadWindow(store) {
       return head;
     },
   };
+}
+
+function yieldToOwner() {
+  return new Promise((resolve) => (globalThis.setImmediate ?? setTimeout)(resolve, 0));
 }
 
 // The active read already covers the next local prefix. Submit newer

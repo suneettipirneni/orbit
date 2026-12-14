@@ -9,6 +9,7 @@ import { timeSlices } from "./test/owner-timing.ts";
 import { fixture } from "./test/fixture.ts";
 
 const followWrites = process.env.ORBIT_SYNC_WAIT_FOR_ECHO !== "1";
+const uploadAhead = process.env.ORBIT_SYNC_SERIAL_UPLOAD !== "1";
 const readAhead = process.env.ORBIT_SYNC_SERIAL !== "1";
 const baseline = process.env.ORBIT_SYNC_BASELINE === "1";
 const hexOnly = baseline || process.env.ORBIT_SYNC_HEX === "1";
@@ -62,6 +63,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     const relay = createRelayAdapter({
       ...configFor(peer === author ? mac : phone),
       readAhead,
+      uploadAhead,
       store: {
         ...peer,
         apply: peer.applyCooperatively,
@@ -163,6 +165,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     baseline,
     hexOnly,
     readAhead,
+    uploadAhead,
     followWrites,
     checkpointPages,
     backlog,

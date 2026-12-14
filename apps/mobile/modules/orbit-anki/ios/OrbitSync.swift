@@ -42,6 +42,11 @@ extension Collection {
             if pulling || (try? call("OrbitSync", ["action": "status"])["pending"] as? Int) == 0 {
                 orbitReadAhead.start(link: link, after: end)
             }
+        } else if page.compact, end == page.head, !Task.isCancelled, exchange.canPipeline(page),
+                  let next = try? call("OrbitSync", orbitUploads.request(limit: orbitWindow)),
+                  next["cursor"] as? Int == cursor,
+                  let packets = next["packets"] as? [Object], packets.count > 1 {
+            orbitReadAhead.start(link: link, after: end, packets: packets, encoded: orbitEncoded)
         }
         defer {
             if cursor != end || Task.isCancelled { orbitReadAhead.discard() }

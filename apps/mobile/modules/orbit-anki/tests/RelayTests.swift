@@ -74,6 +74,20 @@ struct RelayTests {
         #expect(!page.more && page.changed && page.conflicts == 0)
         #expect(await phone.orbitReadAhead.cursor == nil)
         #expect(await phone.orbitUploads.head == 0)
+        // The next batch starts while decisions replay. A rename appended
+        // after dispatch must not be acknowledged by that buffered batch.
+        for index in 0..<265 {
+            _ = try await phone.saveDeck("Offline \(index)", id: inbox)
+        }
+        page = try #require(try await phone.syncOrbit(wait: false))
+        #expect(page.pending > 1 && page.conflicts == 0)
+        #expect(await phone.orbitReadAhead.cursor == page.cursor)
+        #expect(await phone.orbitReadAhead.batchCount == page.pending)
+        _ = try await phone.saveDeck("During catch-up", id: inbox)
+        page = try #require(try await phone.syncOrbit(wait: false))
+        #expect(page.pending == 1 && page.more)
+        page = try #require(try await phone.syncOrbit(wait: false))
+        #expect(!page.more && page.pending == 0 && page.conflicts == 0)
         #expect(try await phone.learnAheadSeconds() == 570)
         #expect(try await phone.importedPlanets() == 1024)
         let front = try await phone.firstField()

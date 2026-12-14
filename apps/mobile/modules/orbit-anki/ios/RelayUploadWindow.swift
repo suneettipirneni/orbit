@@ -29,13 +29,22 @@ struct RelayUploadWindow {
 // Never apply that response. The read owns the only contiguous prefix.
 struct CollectionExchange: Sendable {
     let read: RelayExchange
-    let lastID: String?
+    var lastID: String? { (upload ?? read).batch.last?.id }
+
+    // A mixed catch-up page stays on the normal read path. Only a
+    // contiguous batch of our own ordered decisions enables pipelining.
+    func canPipeline(_ page: RelayPage) -> Bool {
+        let batch = read.batch
+        guard upload == nil, batch.count >= 64, batch.count == page.changes.count else { return false }
+        return zip(batch, page.changes).allSatisfy { packet, entry in
+            packet.id == entry.id && packet.body == entry.body
+        }
+    }
     private let upload: RelayExchange?
 
     init(link: OrbitLink, pending: Object, wait: Bool, encoded: Bool,
          through: Int, ahead: inout RelayReadAhead) throws {
         let packets: [Object] = try pending.read("packets")
-        lastID = try packets.last?.read("id")
         let cursor: Int = try pending.read("cursor")
         let following = through > 0 && !packets.isEmpty
         let offset: Object = ["cursor": cursor, "packets": [Object]()]

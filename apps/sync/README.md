@@ -672,9 +672,14 @@ ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_SERIAL=1 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ```
 
-Compare the reader's elapsed time, wire bytes and grading delays. The upload
-phase generally has no extra pages to prefetch. The benchmark verifies full
-convergence after both phases, including the grades made during catch-up.
+Compare the reader's elapsed time, wire bytes and grading delays. To isolate
+uploads instead, run with `ORBIT_SYNC_SERIAL_UPLOAD=1` and compare the
+author against the default. With upload overlap enabled, a device can
+submit one more durable batch while it applies the previous batch's ordered
+decisions. The server still orders each batch before the next is sent.
+The benchmark verifies full convergence after both phases, including the
+grades made during catch-up. Bytes at the original checkpoint can include
+an in-flight upload of newer grades.
 
 Set `ORBIT_SYNC_WAIT_FOR_ECHO=1` to compare a reader that waits for its
 earlier uploads to replay before sending new grades. `liveGradesStored` and

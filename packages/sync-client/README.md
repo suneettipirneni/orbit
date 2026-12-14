@@ -92,12 +92,19 @@ failed entry first on the next step, where a persistent failure surfaces.
 
 When the relay negotiates compact deltas and there is more history to read,
 `step()` can [request one more page](src/read-ahead.js) while the host applies
-the current one. That request has no uploads, cannot long-poll and only uses
-the predicted offset to read the log. It cannot change the durable cursor,
-settle a mutation or invalidate a view. The next step checks the actual
-cursor and outbox again. An upload takes priority, and a failed or partial
-commit discards the lookahead. Pass `readAhead: false` to
-`createRelayAdapter` for sequential transfers.
+the current one. By default it only reads when behind the server. A new
+upload takes priority over a buffered pull. Set `readAhead: false` to
+disable these pulls.
+
+For a durable, append-only outbox with `pendingAfter`, set `uploadAhead: true`
+to overlap the next upload with local replay. This defaults to off for
+custom stores. Orbit enables it for linked collections. Once the server
+orders a page of at least 64 of this device's own changes through its head,
+the adapter may submit the next batch before `step()` returns. The next
+step rechecks the cursor and the exact submitted prefix. Later appends
+stay queued. A failed or partial commit discards the response. Aborting
+a request cannot undo server storage, so retries must reuse the original
+IDs and bytes. Only replay can retire a mutation or invalidate a view.
 
 The cursor counts packets. Pending counts logical operations. A large operation
 may span many pages. Its intermediate packets return an empty `changed` list, so

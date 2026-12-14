@@ -34,7 +34,7 @@ struct OrbitProgress: Encodable, Sendable {
 // ownership of cancellation in each actor so a local edit interrupts only
 // its own idle poll. No account keys or profile metadata go into the body.
 struct RelayExchange: Sendable {
-    private let submitted: [String: String]
+    let batch: [RelayUpload.Packet]
     private let seed: String?
     let media: Bool
     let task: Task<(Data, URLResponse), Error>
@@ -56,7 +56,7 @@ struct RelayExchange: Sendable {
         let rows = try packets.map {
             RelayUpload.Packet(id: try $0.read("id"), body: try $0.read("body"))
         }
-        var bodies = [String: String]()
+        batch = rows
         if media {
             if let seed, OrbitLink.validID(seed) {
                 request.setValue(seed, forHTTPHeaderField: "Orbit-Seed")
@@ -69,9 +69,7 @@ struct RelayExchange: Sendable {
             }
         } else {
             request.setValue("1", forHTTPHeaderField: "Orbit-Delta")
-            for packet in rows { bodies[packet.id] = packet.body }
         }
-        submitted = bodies
         let upload = RelayUpload(cursor: cursor, packets: rows, wait: polling, media: media, encoded: encoded)
         task = Task { [request] in
             var request = request
@@ -91,6 +89,10 @@ struct RelayExchange: Sendable {
         }
         if let seed, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Orbit-Seed") == seed {
             return RelayPage(initial: bytes, cursor: cursor)
+        }
+        var submitted = [String: String]()
+        if !media {
+            for packet in batch { submitted[packet.id] = packet.body }
         }
         return try RelayPage(bytes, cursor: cursor, media: media, submitted: submitted)
     }

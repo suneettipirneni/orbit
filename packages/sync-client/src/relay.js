@@ -15,6 +15,7 @@ export function createRelayAdapter({
   channel = "collection",
   fetch: send = globalThis.fetch,
   readAhead = true,
+  uploadAhead = false,
 }) {
   const endpoint = new URL(url);
   if (
@@ -60,7 +61,7 @@ export function createRelayAdapter({
     return combineUpload(read, requestPage(next, signal, false, encodedUpload), page);
   }
 
-  // A speculative read cannot change the negotiated encoding, upload
+  // A buffered request cannot change the negotiated encoding, upload
   // window or checkpoint. Publish those only when exchange consumes it.
   async function requestPage(page, signal, wait, encodedUpload) {
     // Whitelist the wire fields. Host stores can attach local metadata
@@ -126,10 +127,14 @@ export function createRelayAdapter({
     const { head, changes, page, preview } = result;
     if (collection) uploads.stored(page.packets, head);
     const end = page.cursor + changes.length;
-    if (readAhead && collection && packetLimit === deltaWindow && end < head && !signal.aborted) {
-      // A grade saved during this request may already need the next
-      // exchange. Subsequent writes can accompany a buffered pull.
-      if (end < uploads.head || !(await store.status()).pending) ahead.start(end, signal);
+    if (collection && packetLimit === deltaWindow && !signal.aborted) {
+      if (uploadAhead && end === head) {
+        await uploads.pipeline(page, changes, ahead, signal, acceptedBase64);
+      } else if (readAhead && end < head) {
+        // A grade saved during this request may already need the next
+        // exchange. Subsequent writes can accompany a buffered pull.
+        if (end < uploads.head || !(await store.status()).pending) ahead.start(end, signal);
+      }
     }
     let keys;
     try {
@@ -177,7 +182,7 @@ export function createRelayAdapter({
       }
     }
     const status = await store.status();
-    if (status.cursor !== end) ahead.discard();
+    if (status.cursor !== end || signal.aborted) ahead.discard();
     uploads.applied(status.cursor);
     return {
       ...status,
