@@ -16,6 +16,11 @@ prioritizes note attachments for the current card and up to two upcoming cards.
 [First open](../apps/sync/README.md#first-open-and-offline-media) now uses the same
 priority list when downloading a large initial library. The receiver installs the
 study database first, then resumes authenticated attachment chunks from disk.
+The [reviewer](../packages/react-hooks/src/use-review-media.ts) checks the visible
+card's local files. A missing file pauses timed grades and offers a queue change
+without a grade. [Browser](../apps/sync/test/review-media-browser.test.ts) and
+[iOS](../apps/mobile/modules/orbit-anki/tests/ReviewMediaTests.swift) tests verify
+that a peer receives the burial without gaining a review.
 [Attachment tests](../apps/sync/test/attachment-jobs.test.ts) cover rollback, partial
 batches, retry after a lost receipt, damage and replacements before the first scan.
 External changes and files added after a save still depend on directory scans. [Device sessions](../apps/sync/README.md#manage-device-access)

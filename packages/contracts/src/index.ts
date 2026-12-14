@@ -485,6 +485,7 @@ export interface Commands
     input: Record<string, never>;
     output: OrbitSyncStatus | null;
   };
+  reviewMediaReady: { input: { names: string[] }; output: boolean };
   orbitMediaStatus: {
     input: Record<string, never>;
     output: {

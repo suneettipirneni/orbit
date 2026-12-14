@@ -94,6 +94,8 @@ export const db = requireNativeModule<{
   reviewActivity(id: string, reviewed: number, remaining: number): void;
   next(deck: string): Promise<string>;
   refreshReview(deck: string, token: string | null, session: string): Promise<string>;
+  reviewMediaReady(names: string[]): Promise<boolean>;
+  buryReview(token: string): Promise<void>;
   grade(token: string, grade: Grade, session: string): Promise<number[]>;
   undoReview(step: number): Promise<void>;
 }>("OrbitAnki");

@@ -27,6 +27,7 @@ import { useReviewMedia } from "../sync/review-media";
 
 interface TurnState {
   playing: boolean;
+  playbackError?: string;
   reminder: string;
   typed?: string;
   renderedFace?: RenderedFace;
@@ -72,11 +73,12 @@ function StudyTurn({
   const side = answer ? "answer" : "question";
   const {
     result: preview,
+    questionFace,
     source,
     error,
     face,
   } = usePreviewFace(card.cardId, side, state.typed ?? "", revision, initialFace);
-  useReviewMedia(frame, face?.html);
+  const media = useReviewMedia(frame, questionFace, face);
   // The frame reports its new height before it reports the answer ready. Keep
   // the old controls at their question position until both can change together.
   const height = state.revealHeight ?? state.height;
@@ -152,11 +154,21 @@ function StudyTurn({
     setAutoAdvance(false);
     void perform((signal) => request("showStudyInfo", { id, position }, signal));
   };
+  // A clip can arrive after autoplay failed. A successful replay should
+  // clear only the playback message, never an unrelated failed save.
+  const reviewError =
+    state.error || error || scheduling.error || (!media.warning && state.playbackError);
   const replay = () => frame.current?.replay();
+  // Burying moves the card out of today's queue without a rating or
+  // review log entry. The scheduler validates the same ticket as a grade.
+  const bury = () => {
+    if (ready)
+      void perform((signal) => request("buryStudyCard", { id, turn: card.turn }, signal), "bury");
+  };
   const advance = card.autoAdvance;
   useAutoAdvance({
     enabled: autoAdvance,
-    ready,
+    ready: ready && media.ready,
     answer,
     seconds: (answer ? advance?.answerSeconds : advance?.questionSeconds) ?? 0,
     waitForAudio: advance?.waitForAudio ?? true,
@@ -170,8 +182,7 @@ function StudyTurn({
       else if (advance?.answerAction === 1) rate(1);
       else if (advance?.answerAction === 2) rate(3);
       else if (advance?.answerAction === 3) rate(2);
-      else
-        void perform((signal) => request("buryStudyCard", { id, turn: card.turn }, signal), "bury");
+      else bury();
     },
   });
   const toggleAutoAdvance = () => {
@@ -208,6 +219,17 @@ function StudyTurn({
         }
         info={web ? undefined : info}
       />
+      {!change && media.warning && (
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-line px-3 py-2 text-control">
+          <span role="status">
+            {media.warning}
+            {autoAdvance ? " Auto advance paused." : ""}
+          </span>
+          <Button size="sm" variant="outline" disabled={!ready} onClick={bury}>
+            Bury until tomorrow
+          </Button>
+        </div>
+      )}
       {state.reminder && (
         <p role="status" className="mx-auto mt-3 text-control text-muted-foreground">
           {state.reminder}
@@ -244,10 +266,12 @@ function StudyTurn({
                   window.dispatchEvent(new Event("orbit:content"));
                 }}
                 onStudyHeight={(height) => update({ height })}
-                onPlaybackState={(playing) => update({ playing })}
+                onPlaybackState={(playing) =>
+                  update(playing ? { playing, playbackError: undefined } : { playing })
+                }
                 onPlaybackError={(message) => {
                   setAutoAdvance(false);
-                  update({ error: message });
+                  update({ playbackError: message });
                 }}
                 onReveal={showAnswer}
                 onRate={rate}
@@ -255,10 +279,10 @@ function StudyTurn({
             )}
           </Read>
         </div>
-        {!change && (state.error || error || scheduling.error) && (
+        {!change && reviewError && (
           <div className="px-3">
             <Alert variant="destructive">
-              <AlertDescription>{state.error || error || scheduling.error}</AlertDescription>
+              <AlertDescription>{reviewError}</AlertDescription>
             </Alert>
           </div>
         )}

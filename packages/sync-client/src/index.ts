@@ -56,7 +56,8 @@ export { describeRating, describeConflict, describeRetainedAnswers } from "./con
 export { selectSnapshot } from "./store.ts";
 export { describeSyncUpdate } from "./pending-notice.ts";
 export { createRelayAdapter } from "./relay.ts";
-export { describeInitialMedia, describeMediaRecovery, mediaKeys, mediaView } from "./media.ts";
+export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media.ts";
+export { mediaKeys, reviewMediaNames } from "./review-media.ts";
 
 /** Create a framework-independent client. Pass its bound methods directly to views. */
 export function createSyncClient({

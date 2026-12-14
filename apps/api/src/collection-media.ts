@@ -32,3 +32,27 @@ export async function openAttachment(call: Call, name: string, profile?: string)
     throw new Error("Attachment unavailable in the current collection.");
   }
 }
+
+// The renderer needs a yes/no answer, not file contents or a directory
+// listing. lstat checks the entry itself so a link never counts as a
+// downloaded attachment. Actual playback still opens its own descriptor.
+export async function reviewMediaReady(call: Call, names: unknown[]) {
+  if (names.length > 64) throw Error("Too many media references.");
+  const files = names.map((name) => {
+    if (typeof name !== "string") throw Error("Invalid media reference.");
+    checkMediaName(name);
+    return name;
+  });
+  const { directory } = await call("noteMediaContext", {});
+  const present = await Promise.all(
+    files.map(async (name) => {
+      try {
+        const entry = await lstat(join(directory, name));
+        return entry.isFile() && entry.size > 0;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return present.every(Boolean);
+}

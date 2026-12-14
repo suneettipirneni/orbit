@@ -10,25 +10,7 @@
 // React batched both notifications. A new face gets its own view.
 
 import type { Store, SyncState } from "./types.ts";
-
-// Match a card's local references once, outside the sync loop. Ignore plain
-// text that happens to mention the same filename as an incoming attachment.
-export function mediaKeys(html: string) {
-  const keys = new Set<string>();
-  const refs =
-    /\[sound:([^\]]+)\]|<(?:img|audio|video|source|object)\b[^>]*?\s(?:src|data)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi;
-  for (const [, sound, double, single, bare] of html.matchAll(refs)) {
-    const name = (sound ?? double ?? single ?? bare).replaceAll("&amp;", "&");
-    if (!name || /[/:\\]/.test(name)) continue;
-    keys.add("media:" + name);
-    try {
-      keys.add("media:" + decodeURIComponent(name));
-    } catch {
-      // A literal percent sign is legal in a filename.
-    }
-  }
-  return keys;
-}
+import { mediaKeys } from "./review-media.ts";
 
 // Keep a per-face snapshot, including when unrelated pages commit before
 // React renders. Subscribers observe only completed files for this face.

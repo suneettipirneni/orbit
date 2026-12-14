@@ -5,9 +5,10 @@
 // the card frame. This avoids reloading the question for every file in
 // a large import and hides unrelated filenames from card scripts.
 
-import type { AnkiCardHandle } from "@orbit/anki-renderer";
-import { mediaKeys } from "@orbit/react-hooks";
-import { useEffect, type RefObject } from "react";
+import type { AnkiCardHandle, RenderedFace } from "@orbit/anki-renderer";
+import { mediaKeys, reviewMediaNames, useReviewMediaAvailability } from "@orbit/react-hooks";
+import { useEffect, useMemo, useState, type RefObject } from "react";
+import { request } from "../../lib/api";
 
 // The study window shares the workspace origin and has no sync session
 // of its own. Keep card content, paths and credentials off this channel.
@@ -19,18 +20,44 @@ export function publishMedia(keys: readonly string[]) {
   channel.close();
 }
 
-export function useReviewMedia(frame: RefObject<AnkiCardHandle | null>, html?: string) {
-  useEffect(() => {
-    if (!html) return;
+function check(files: string[], signal: AbortSignal) {
+  return request("reviewMediaReady", { names: files }, signal);
+}
+
+export function useReviewMedia(
+  frame: RefObject<AnkiCardHandle | null>,
+  question?: RenderedFace,
+  face?: RenderedFace,
+) {
+  const [revision, installed] = useState(0);
+  const { visible, names } = useMemo(() => {
+    // A template may omit the question on the back. A missing picture
+    // on the front must still pause a timed grade after manual reveal.
+    // The prepared back may contain spoilers, so inspect it only on reveal.
+    const faces = face?.side === "answer" ? [question, face] : [face];
+    const html = faces.map((side) => side?.html ?? "").join("\n");
+    const audio = faces.flatMap(
+      (side) =>
+        side?.audio[side.side].flatMap((tag) => (tag.kind === "file" ? [tag.filename] : [])) ?? [],
+    );
+    const names = reviewMediaNames(html, audio);
     const visible = mediaKeys(html);
+    for (const name of names) visible.add("media:" + name);
+    return { names, visible };
+  }, [question, face]);
+  useEffect(() => {
     if (!visible.size) return;
     const channel = new BroadcastChannel(channelName);
     channel.onmessage = ({ data }) => {
       if (!Array.isArray(data)) return;
       // Never disclose unrelated filenames to a sandboxed card template.
       const matches = data.filter((key) => visible.has(key));
-      if (matches.length) frame.current?.refreshMedia(matches.map((key) => key.slice(6)));
+      if (matches.length) {
+        frame.current?.refreshMedia(matches.map((key) => key.slice(6)));
+        installed((previous) => previous + 1);
+      }
     };
     return () => channel.close();
-  }, [frame, html]);
+  }, [frame, visible]);
+  return useReviewMediaAvailability(names, revision, check);
 }

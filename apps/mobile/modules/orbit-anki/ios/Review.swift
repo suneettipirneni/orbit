@@ -83,12 +83,29 @@ extension Collection {
         return (turn, id)
     }
 
-    @discardableResult
-    func grade(_ token: UUID, _ grade: Grade, session: String? = nil) throws -> [Int] {
+    // A ticket identifies this presentation of a card. If another
+    // device has changed the queue, a late tap must not act on the
+    // next question. Both actions validate and write in one actor turn.
+    private func currentTurn(_ token: UUID) throws -> (Turn, Object, Object) {
         guard let turn = issued, turn.id == token, let (top, _) = try queue(),
               let card = top["card"] as? Object, card["id"] as? String == turn.cardID else {
             throw OrbitError("This card has changed. Reopen the deck.")
         }
+        return (turn, top, card)
+    }
+
+    func buryReview(_ token: UUID) throws {
+        let (turn, _, _) = try currentTurn(token)
+        // Use the ordinary scheduler operation. This queue change follows
+        // the card across devices, with no AnswerCard or rating receipt.
+        try call("BuryOrSuspendCards", ["cardIds": [turn.cardID], "mode": "BURY_USER"])
+        issued = nil
+        widgetsChanged()
+    }
+
+    @discardableResult
+    func grade(_ token: UUID, _ grade: Grade, session: String? = nil) throws -> [Int] {
+        let (turn, top, card) = try currentTurn(token)
         let states: Object = try top.read("states")
         var current: Object = try states.read("current")
         current["customData"] = card["customData"]

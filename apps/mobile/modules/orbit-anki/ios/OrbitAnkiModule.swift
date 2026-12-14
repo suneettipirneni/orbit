@@ -146,6 +146,13 @@ public final class OrbitAnkiModule: Module {
             try await json(db.refreshReview(deck, preserving: token.flatMap { UUID(uuidString: $0) },
                                             session: session))
         }
+        AsyncFunction("reviewMediaReady") { (names: [String]) async -> Bool in
+            db.reviewMediaReady(names)
+        }
+        AsyncFunction("buryReview") { (token: String) async throws in
+            guard let uuid = UUID(uuidString: token) else { throw OrbitError("Invalid review.") }
+            try await db.buryReview(uuid)
+        }
         AsyncFunction("grade") { (token: String, rating: String, session: String) async throws -> [Int] in
             guard let uuid = UUID(uuidString: token), let grade = Grade(rawValue: rating) else {
                 throw OrbitError("Invalid rating.")

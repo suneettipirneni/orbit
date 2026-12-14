@@ -102,6 +102,26 @@ Phone has saved    yes        no        preview     no
 
 The [media journal](../packages/anki-core/native/src/media/preview.rs) records two facts together. It has permission to publish the verified image, and it depends on the history that supplied it. On restart the phone still needs the second video piece. It also needs to know the server hasn't lost the image. The server checks both positions before answering. If the history differs, attachment sync pauses while grade sync continues. A [browser test](../apps/sync/test/media-checkpoint.test.ts) follows a grade to the other device during that pause.
 
+### What if the picture is the question?
+
+Imagine the front says “Which planet is this?” and the picture hasn't arrived. Timing out and recording **Again** would count a memory failure even though you never saw the planet.
+
+```text
+Show the card immediately
+  |
+  +-- no local files referenced ----> ordinary review
+  |
+  +-- check this device's files ----> all present ----> timer may run
+                     |
+                     +-- missing ----> pause auto advance
+                            |
+                            +-- file arrives ----> check again
+                            +-- bury ------------> next card, zero grades
+                            +-- answer manually -> ordinary grade
+```
+
+The [shared hook](../packages/react-hooks/src/use-review-media.ts) asks only about files the student has reached. A sound on the back should stay hidden until reveal. At that point a missing picture on the front still matters, even if the back only displays text. The student decides whether the picture is necessary. **Bury until tomorrow** removes this card from today's queue on the paired devices. The [browser test](../apps/sync/test/review-media-browser.test.ts) verifies that the other device receives the queue change without a new review.
+
 ## 7. What else can go wrong?
 
 | Situation                                               | Where to follow the decision                                                                                                           | Test                                                                   |

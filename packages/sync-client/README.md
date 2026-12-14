@@ -302,6 +302,16 @@ this filtering. No media subscription starts an upload or waits for the network.
 The host can use the scheduler's next notes to prioritize transfers independently
 of React. See [review prefetch and privacy](../../apps/sync/README.md#attachment-sync).
 
+Use `reviewMediaNames(html, audioFiles)` to get the local filenames to check.
+Pass literal filenames from any extracted audio playlist. Include the question
+after reveal, even if the back template hides it. The [shared hook](../react-hooks/src/use-review-media.ts)
+accepts a stable array of those names, a media revision and a stable async
+function that checks local disk. Its `ready` flag gates automatic actions.
+Use `warning` to offer deferral alongside the manual controls. The check
+never fetches attachments. The [web host](../../apps/web/src/components/sync/review-media.ts)
+listens to installation events from the primary window. The [iOS host](../../apps/mobile/src/review-media-notice.tsx)
+subscribes to the same client's media store.
+
 ## React 19
 
 Create the client, adapter and local query handle once per collection, outside render.

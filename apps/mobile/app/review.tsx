@@ -24,6 +24,7 @@ import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
+import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReadingCard } from "../src/face";
 import { GlassView } from "expo-glass-effect";
 import { StudyActions, StudyProgress } from "../src/study-controls";
@@ -82,6 +83,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const [answers, count] = useState(0);
   const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
+  const bury = useMutation((id: string) => db.buryReview(id), { lane: "review" });
   const undoRating = useMutation((step: number) => db.undoReview(step), { lane: "review" });
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
@@ -132,6 +134,21 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     void AccessibilityInfo.isReduceTransparencyEnabled().then(setSolid);
     return () => sub.remove();
   }, []);
+  function deferCard() {
+    if (!turn || change) return;
+    run(async (signal) => {
+      try {
+        await bury.run(turn.id);
+        if (signal.aborted) return;
+        // Anki's newest undo item is now a burial. Hiding Undo rating
+        // prevents it from targeting an older answer across that boundary.
+        setReceipts([]);
+        await load();
+      } catch (e) {
+        fail(message(e));
+      }
+    });
+  }
   function rate(grade?: Grade) {
     if (change) return;
     run(async (signal) => {
@@ -259,6 +276,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 </View>
               </View>
             </View>
+            {!change && (
+              <ReviewMediaNotice
+                key={turn.id}
+                face={turn.face}
+                revealed={revealed}
+                busy={busy}
+                deferCard={deferCard}
+              />
+            )}
             {!short && <StudyProgress answers={answers} remaining={turn.remaining} />}
             <Animated.View
               style={

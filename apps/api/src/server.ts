@@ -44,6 +44,7 @@ import { validImportOptions, validImportToken } from "./text-import.ts";
 import { validExport } from "./export.ts";
 import { validFilteredDraft } from "./filtered-deck.ts";
 import { noteImage } from "./note-image.ts";
+import { reviewMediaReady } from "./collection-media.ts";
 import { serveNoteMedia } from "./note-media.ts";
 import { workspaceServer, reviewChanged } from "./commit-notices.ts";
 import { randomBytes } from "node:crypto";
@@ -411,6 +412,8 @@ export async function listen(
         result = await imports.commit(input.token, input.options);
       else if (desktop && command === "exportFile" && validExport(input))
         result = await saveExport(input);
+      else if (command === "reviewMediaReady" && Array.isArray(input?.names))
+        result = await reviewMediaReady(call, input.names);
       else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
         result = await call(command, {});
       else if (

@@ -221,3 +221,20 @@ test("the server can fill an empty poll with the requested object and older serv
     assert.equal(result.more, false);
   }
 });
+
+test("availability asks once per local file and keeps extracted audio filenames literal", async () => {
+  const { reviewMediaNames } = await import("../src/index.ts");
+  const html = [
+    '<img src="sky%20%26%20moon.png#night"><img src="sky &amp; moon.png">',
+    '[sound:100%20real.wav]<audio src="song.mp3?rev=1"></audio>',
+    '<img src="https://example.com/picture"><img src="data:image/png;base64,AAA">',
+    '<img src="..%2Fprivate"><img src="%00"><img src="..">',
+  ].join("");
+  assert.deepEqual(reviewMediaNames(html, ["clip.ogg", "song.mp3", "../private"]), [
+    "sky & moon.png",
+    "100%20real.wav",
+    "song.mp3",
+    "clip.ogg",
+  ]);
+  assert.deepEqual(reviewMediaNames("The word moon.png alone is plain text."), []);
+});
