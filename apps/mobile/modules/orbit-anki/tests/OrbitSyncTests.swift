@@ -244,6 +244,7 @@ struct OrbitSyncTests {
         #expect(entry.kind == "review" && entry.canRestore)
         _ = try await phone.orbitResolveConflict(entry.id, entry.version, "restore")
         #expect(try await phone.reviewProgress("offline")?.retainedAnswers == 0)
+        #expect(try await phone.reviewProgress("offline")?.answers == 1)
         let decision = try await phone.firstChange()
         for device in [mac, phone] {
             _ = try await device.applyOrbit(linked ? 4 : 3, id: decision.id, body: decision.body, verdict: "accepted")
@@ -255,5 +256,8 @@ struct OrbitSyncTests {
             let ratings = try await device.library().days.last?.ratings
             #expect(ratings == (linked ? [1, 0, 1, 0] : [0, 0, 1, 0]))
         }
+        // The extra linked grade was recorded outside this session.
+        #expect(try await phone.reviewProgress("offline")?.answers == 1)
+        await #expect(throws: OrbitError.self) { try await phone.undoReview(stale) }
     }
 }

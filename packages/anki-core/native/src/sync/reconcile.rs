@@ -99,6 +99,7 @@ pub(super) fn reconcile(
     // another device resolved it first. Avoid recursive conflict records.
     if !conflict {
         if decision {
+            conflicts::index_restore(tx, packet, changes)?;
             tx.execute(
                 "INSERT INTO orbit_decisions VALUES(?1,?2)",
                 params![packet.id, packet.body],

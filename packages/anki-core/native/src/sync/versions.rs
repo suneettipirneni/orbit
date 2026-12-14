@@ -70,6 +70,19 @@ pub(super) fn single_claim(body: &str) -> Result<Option<(&str, &str)>> {
         .then(|| header[START..].split_at(32)))
 }
 
+// Find the operation replaced by a multi-resource review decision.
+// Its schedule claim remains valid evidence after later grades arrive.
+pub(super) fn predecessor<'a>(body: &'a str, resource: &str) -> Result<Option<&'a str>> {
+    let (header, _) = split(body)?;
+    if !header.starts_with(MAGIC) {
+        return Ok(None);
+    }
+    Ok((START..header.len()).step_by(WIDTH).find_map(|i| {
+        let (key, parent) = header[i..i + WIDTH].split_at(32);
+        (key == resource).then_some(parent)
+    }))
+}
+
 // A plain property assignment can be replayed on a newer revision.
 // Never give an entire grade, tree move or rich-text edit that privilege.
 fn scalar(changes: &[Change]) -> bool {

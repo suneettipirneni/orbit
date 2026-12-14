@@ -44,7 +44,7 @@ extension Collection {
                 .read("states")
             for state in states {
                 switch state {
-                case "live", "covered": answers += 1
+                case "live", "covered", "restored": answers += 1
                 case "conflict": retained += 1
                 case "missing": break
                 default: throw OrbitError("Unexpected review receipt.")

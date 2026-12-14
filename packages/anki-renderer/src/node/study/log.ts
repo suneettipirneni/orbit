@@ -21,7 +21,7 @@ export function studyLog(core: CoreCollection) {
   // Keep physical timestamps out of the session. Resolve them again at
   // every read and immediately before Undo, which may race an incoming page.
   function locate(entries: StudyLogEntry[]) {
-    type State = "live" | "covered" | "missing" | "conflict";
+    type State = "live" | "covered" | "restored" | "missing" | "conflict";
     return core.invoke<{ states: State[] }>("OrbitSync", {
       action: "reviewLog",
       entries,
@@ -73,7 +73,7 @@ export function studyLog(core: CoreCollection) {
         if (state === "conflict") {
           seen.add(key);
           retainedAnswers++;
-        } else if (state === "live" || state === "covered") {
+        } else if (state === "live" || state === "covered" || state === "restored") {
           seen.add(key);
           lastIsLive = state === "live";
           live.push(entry);

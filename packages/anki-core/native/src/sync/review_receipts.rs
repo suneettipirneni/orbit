@@ -56,15 +56,28 @@ pub(super) fn resolve(db: &Connection, entries: Vec<Rating>) -> Result<Value> {
         return Err(InvalidQuery);
     }
     let mut lookup = if entries.iter().any(|entry| entry.operation_id.is_some())
-        && db.table_exists(None, "orbit_review_slots")?
+        && db.table_exists(None, "orbit_review_restores")?
     {
         Some(db.prepare_cached(
-            "SELECT coalesce(s.stamp, ?2), c.id IS NOT NULL, d.id IS NOT NULL
+            // Follow the visible decision version. A provisional restore may
+            // be rolled back or replaced when its ordered echo arrives.
+            "SELECT coalesce(r.stamp,s.stamp,?2),
+                    CASE WHEN r.op IS NOT NULL THEN 'restored'
+                         WHEN d.id IS NOT NULL THEN 'missing'
+                         WHEN c.id IS NOT NULL THEN 'conflict'
+                         ELSE 'live' END
              FROM (SELECT ?1 AS op) receipt
              LEFT JOIN orbit_review_slots s ON s.op=receipt.op
              LEFT JOIN orbit_conflicts c ON c.id=receipt.op
              LEFT JOIN orbit_resolutions d ON d.id=c.id
-             WHERE (s.op IS NULL OR (s.original=?2 AND s.cid=?3 AND s.held_by IS NULL))
+             LEFT JOIN orbit_review_restores r ON d.choice='restore' AND r.op=d.id
+                AND r.version=d.version AND r.original=?2 AND r.cid=?3
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM orbit_review_restores x
+                 JOIN orbit_resolutions y ON y.id=x.op AND y.version=x.version
+                 WHERE x.winner=?1 AND y.choice='restore'
+             )
+               AND (s.op IS NULL OR (s.original=?2 AND s.cid=?3 AND s.held_by IS NULL))
                AND (EXISTS (SELECT 1 FROM orbit_received WHERE id=?1)
                     OR EXISTS (SELECT 1 FROM orbit_outbox WHERE id=?1))",
         )?)
@@ -77,33 +90,20 @@ pub(super) fn resolve(db: &Connection, entries: Vec<Rating>) -> Result<Value> {
     )?;
     let mut states = Vec::with_capacity(entries.len());
     for entry in entries {
-        let stamp = match (&entry.operation_id, &mut lookup) {
-            (Some(op), Some(query)) => {
-                let result = query
-                    .query_row(params![op, entry.id, entry.card_id], |r| {
-                        Ok((
-                            r.get::<_, i64>(0)?,
-                            r.get::<_, bool>(1)?,
-                            r.get::<_, bool>(2)?,
-                        ))
-                    })
-                    .optional()?;
-                match result {
-                    Some((_, true, resolved)) => {
-                        states.push(if resolved { "missing" } else { "conflict" });
-                        continue;
-                    }
-                    Some((stamp, false, _)) => Some(stamp),
-                    None => None,
-                }
-            }
+        let location = match (&entry.operation_id, &mut lookup) {
+            (Some(op), Some(query)) => query
+                .query_row(params![op, entry.id, entry.card_id], |r| {
+                    Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+                })
+                .optional()?,
             (Some(_), None) => None,
-            (None, _) => Some(entry.id),
+            (None, _) => Some((entry.id, "live".into())),
         };
-        states.push(match stamp {
-            Some(id) if live.exists(params![id, entry.card_id, entry.rating])? => "live",
-            Some(id) if id != entry.id && covered(db, &entry, id)? => "covered",
-            _ => "missing",
+        states.push(match location {
+            Some((_, state)) if matches!(state.as_str(), "conflict" | "missing") => state,
+            Some((id, state)) if live.exists(params![id, entry.card_id, entry.rating])? => state,
+            Some((id, _)) if id != entry.id && covered(db, &entry, id)? => "covered".into(),
+            _ => "missing".into(),
         });
     }
     Ok(json!({ "states": states }))

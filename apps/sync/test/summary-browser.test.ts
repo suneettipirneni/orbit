@@ -9,10 +9,11 @@ import { answer, fixture } from "./fixture.ts";
 
 // Grade through React while the upload is stalled. Force the peer to
 // commit first at that exact millisecond, then observe the open summary.
-for (const competing of [false, true]) {
+for (const choice of ["unrelated", "keep", "restore"] as const) {
+  const competing = choice !== "unrelated";
   test(
     "browser summary after an offline collision on " +
-      (competing ? "the same card" : "different cards"),
+      (competing ? "the same card, then " + choice : "different cards"),
     { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 },
     async (t) => {
       const { chromium } = await import("playwright-core");
@@ -62,7 +63,13 @@ for (const competing of [false, true]) {
         Number(local.cid),
       ]);
       const cid = competing ? Number(local.cid) : other;
-      answer(peer.db, cid, "EASY", Number(local.id), Number(local.time));
+      answer(
+        peer.db,
+        cid,
+        choice === "restore" ? "GOOD" : "EASY",
+        Number(local.id),
+        Number(local.time),
+      );
       await peer.step(false, AbortSignal.timeout(5000));
       const updated = page.waitForResponse(
         (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "reviewSummary",
@@ -84,14 +91,28 @@ for (const competing of [false, true]) {
           await page.screenshot({
             path: join(process.env.ORBIT_REVIEW_PROOF, "retained-grade.png"),
           });
-        // Resolving elsewhere changes only conflict metadata. The summary
-        // should still drop the comparison notice without reloading.
+        // A remote decision changes the live summary without a reload.
+        // Only the original rating can be credited to this session.
         await peer.step(false, AbortSignal.timeout(5000));
         const [item] = peer.inspect(null).entries;
-        peer.resolve({ ...item, choice: "keep" });
+        peer.resolve({ ...item, choice });
         await peer.step(false, AbortSignal.timeout(5000));
-        await page.getByText("No cards graded").waitFor();
-        assert.equal(await button("Undo last rating").count(), 0);
+        if (choice === "restore") {
+          await page
+            .locator(".session-totals div")
+            .filter({ hasText: "Answers" })
+            .getByText("1", { exact: true })
+            .waitFor();
+          assert.equal(
+            await page.getByText("1 answer saved for comparison in Orbit Sync.").count(),
+            0,
+          );
+          assert(await button("Undo last rating").isDisabled());
+          assert.equal(db.prepare("SELECT ease FROM revlog").get()?.ease, 4);
+        } else {
+          await page.getByText("No cards graded").waitFor();
+          assert.equal(await button("Undo last rating").count(), 0);
+        }
       } else {
         await button("Undo last rating").click();
         await page

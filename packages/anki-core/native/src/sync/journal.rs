@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 // Triggers save the first preimage of each touched row. Read final values
 // only once at commit to coalesce repeated edits and discard no-ops.
 pub(super) fn capture(db: &Connection) -> Result<()> {
-    let mut changed = vec![];
+    let mut changed: Vec<Change> = vec![];
     let mut attachments = std::collections::BTreeSet::new();
     let mut stmt = db.prepare_cached("SELECT kind,k,prior FROM orbit_touched ORDER BY rowid")?;
     let mut rows = stmt.query([])?;
@@ -27,7 +27,13 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
             .find(|t| t.name == table)
             .ok_or(InvalidQuery)?
             .read(db, &k)?;
-        if before == after {
+        // A linked restore can replace a grade with an identical history
+        // row. Preserve its position in the sequence for receipt ownership.
+        let restored = table == "revlog"
+            && changed
+                .first()
+                .is_some_and(|c| c.table == "orbit_resolutions");
+        if before == after && !restored {
             continue;
         }
         if table == "notes" && before[6] != after[6] {
@@ -83,6 +89,12 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
 
 fn enqueue(db: &Connection, changes: &[Change]) -> Result<()> {
     let packet = seal(db, changes)?;
+    if changes
+        .first()
+        .is_some_and(|c| c.table == "orbit_resolutions")
+    {
+        super::conflicts::index_restore(db, &packet, changes)?;
+    }
     db.execute(
         "INSERT INTO orbit_outbox(id,body) VALUES(?1,?2)",
         params![packet.id, packet.body],

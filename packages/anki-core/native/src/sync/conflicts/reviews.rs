@@ -1,8 +1,8 @@
 //! Attribute an accepted rating to its exact scheduling predecessor.
 //! Keep one sealed receipt per card. Older replicas without that proof
 //! can still compare ratings but cannot swap their schedules by guesswork.
-use super::{branches::Step, decrypt, restore, Change, Packet, Preview};
-use crate::sync::review::changed_schedule;
+use super::{branches::Step, decrypt, live, restore, Change, Packet, Preview};
+use crate::sync::{review::changed_schedule, versions::single_claim};
 use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde_json::{json, Value};
 
@@ -50,6 +50,23 @@ pub(in crate::sync) fn remember(
 
 fn detail(row: &Value) -> Value {
     json!({"rating":row[3],"timestamp":row[0],"milliseconds":row[7],"interval":row[4]})
+}
+
+// Review timestamps are device clocks. A previous grade may have a
+// higher timestamp than the operation that actually owns this schedule.
+// Also check the local working copy to respect a pending answer or undo.
+fn current(db: &Connection, packet: &Packet, winner: &[Change], log: &Change) -> Result<bool> {
+    let Some((schedule, _)) = single_claim(&packet.body)? else {
+        return Ok(false);
+    };
+    let Some(card) = review_card(winner) else {
+        return Ok(false);
+    };
+    Ok(db
+        .prepare_cached("SELECT 1 FROM orbit_versions WHERE resource=?1 AND op=?2")?
+        .exists(params![schedule, packet.id])?
+        && live(db, log)? == log.after
+        && !changed_schedule(&card.after, &live(db, card)?))
 }
 
 pub(super) fn preview(db: &Connection, steps: &[Step]) -> Result<Option<Preview>> {
@@ -129,7 +146,8 @@ pub(super) fn preview(db: &Connection, steps: &[Step]) -> Result<Option<Preview>
             }
         }
         if let Some(accepted) = answer(&winner) {
-            if latest == Some(detail(&accepted.after)) && simple(changes) && simple(&winner) {
+            if current(db, &packet, &winner, accepted)? {
+                result.view["current"] = detail(&accepted.after);
                 result.edits =
                     restore::swap(db, steps, &packet, &winner, accepted)?.unwrap_or_default();
             }

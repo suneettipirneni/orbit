@@ -3,6 +3,7 @@
 mod additions;
 mod branches;
 mod notes;
+mod receipts;
 mod restore;
 mod reviews;
 mod searches;
@@ -13,6 +14,7 @@ use super::{
     status,
 };
 pub(super) use branches::{install, link};
+pub(super) use receipts::{index_restore, install_receipts};
 pub(super) use reviews::remember;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use serde::Deserialize;

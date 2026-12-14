@@ -36,6 +36,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [stale turns and timers on iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift),
 [review undo across incoming edits and offline races](../apps/sync/test/review-undo.test.ts),
 [session receipts across partial replay and restart](../apps/sync/test/review-receipts.test.ts),
+[session credit after a local or remote restore](../apps/sync/test/restored-receipts.test.ts),
 [live summary and undo in Chrome](../apps/sync/test/summary-browser.test.ts),
 [linked offline review recovery](../apps/sync/test/review-branch.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
@@ -487,6 +488,16 @@ same lookup. Offline grades count immediately. If the server rejects a grade,
 the session lists it separately while the comparison is open. Even a rejection
 with byte-identical card data invalidates the losing device's undo. No protocol
 or server schema change is needed.
+
+A restore moves credit from the winning session to the session that recorded each
+restored answer. The [local index](../packages/anki-core/native/src/sync/conflicts/receipts.rs)
+checks the original sealed grades against the replacement rows in causal order.
+The schedule predecessor identifies the displaced operation even when two devices
+recorded an identical answer. A local choice takes effect offline. If the server
+accepts a competing choice first, replay switches the visible decision and the
+session follows it. Restored answers cannot use the original Undo. Older packets
+that omitted an unchanged row can lack enough evidence to assign session credit.
+Their card history and study totals still follow the recorded decision.
 
 Represent counters as contributions keyed by review ID and study day. Version sibling burial,
 leech tags and other side effects independently. Preserve timestamps and scheduling inputs for

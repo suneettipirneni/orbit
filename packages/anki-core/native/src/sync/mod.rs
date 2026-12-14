@@ -157,6 +157,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     tx.execute("DELETE FROM orbit_local", [])?;
     tx.execute("INSERT INTO orbit_local VALUES(1,?1)", [key])?;
     conflicts::install(&tx)?;
+    conflicts::install_receipts(&tx)?;
     for table in TABLES {
         table.install(&tx)?
     }

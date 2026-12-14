@@ -35,6 +35,7 @@ async function archiveDatabase(snapshot: string, legacy = false) {
         DROP TABLE IF EXISTS orbit_review_heads;
         DROP TABLE IF EXISTS orbit_review_slots;
         DROP TABLE IF EXISTS orbit_review_links;
+        DROP TABLE IF EXISTS orbit_review_restores;
         DROP TABLE IF EXISTS orbit_decisions;
         DROP TABLE IF EXISTS orbit_received;`);
     }

@@ -11,7 +11,7 @@ use crate::sync::{
     review::{correct_schedule, deck_progress},
     versions::single_claim,
 };
-use rusqlite::{params, Connection, Error::InvalidQuery, Result};
+use rusqlite::{Connection, Error::InvalidQuery, Result};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -28,17 +28,9 @@ pub(super) fn swap(
     let Some((schedule, parent)) = single_claim(&receipt.body)? else {
         return Ok(None);
     };
-    // Even a byte-identical schedule after a later undo is a different
-    // turn. Both proposals must start at the same confirmed predecessor.
+    // The caller verified this receipt still owns the live schedule.
+    // Both proposals must start at the same confirmed predecessor.
     let live_card = live(db, prior)?;
-    if !db
-        .prepare_cached("SELECT 1 FROM orbit_versions WHERE resource=?1 AND op=?2")?
-        .exists(params![schedule, receipt.id])?
-        || live(db, accepted)? != accepted.after
-    {
-        return Ok(None);
-    }
-
     let mut expected = &prior.before;
     let mut predecessor = parent;
     let mut edits = vec![];
