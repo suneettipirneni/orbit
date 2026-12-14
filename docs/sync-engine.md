@@ -1,0 +1,419 @@
+# Orbit Sync
+
+**Milestone proposal for `next` · Mac, iPhone and iPad · baseline `cd3efc1`**
+
+A student grades a card on the train, edits the next one, and quits in a tunnel. On reopening,
+the grade, edit and next due card are already correct. Once the phone uploads, the Mac catches
+up on its next connection. If the Mac was grading the same card, the student can see what happened to
+both answers. Neither device has to wait for the other to keep studying.
+
+**The contract is local completion.** A successful action means the device has durably saved
+the change and the intent to replicate it. A server receipt means Orbit has stored it. A peer
+checkpoint means that device has applied it. Keep those three facts separate in code and UI.
+
+Orbit Sync will become the primary service. Existing desktop Anki sync stays an independent
+option during migration. Retire hosted AnkiWeb in stages. Keep the local Anki scheduler, file
+interchange and offline profiles. Start with one person's devices per collection. Shared editing,
+presence and organization permissions are outside this milestone.
+
+## What to borrow from Linear
+
+| Evidence                                                                                                                                                                                                                                                               | Decision for Orbit                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linear [serves interactions from a local database and catches up from a checkpoint](https://linear.app/now/rebuilding-delta-sync-read-path).                                                                                                                           | Keep the complete study database on disk. Replicate ordered domain changes. An idle reconnect costs one checkpoint check.                                                             |
+| [Tuomas Artman's architecture talk](https://linear.app/now/scaling-the-linear-sync-engine) and [Yuya Fujimoto's illustrated notes](https://www.fujimon.com/blog/linear-sync-engine) describe a reactive in-memory model, persisted transaction queue and live updates. | Give React synchronous access to the active working set. Keep the durable queue in the native owner. A component should never orchestrate upload, retry or reconciliation.            |
+| Linear [optimized repeat launches](https://linear.app/changelog/2021-03-31-startup-performance-improvements) by changing what loads eagerly and preloading likely needs.                                                                                               | Start library and active review reads immediately. Prefetch visible rows, the next face and its media. Leave cold history, charts and offscreen details on disk.                      |
+| Linear [retries after restart and surfaces prolonged backlog](https://linear.app/docs/get-the-app). It also documents risks from overlapping offline edits.                                                                                                            | Make offline study a supported mode. Preserve competing values, especially grades. Keep routine transfers invisible.                                                                  |
+| Linear [compared new and old delta results in shadow traffic](https://linear.app/now/rebuilding-delta-sync-read-path).                                                                                                                                                 | Compare replay against native collections before enabling writes on real profiles. Begin with a per-collection ordered index. Add a separate serving index only if traces warrant it. |
+
+These are design lessons. All numbers below are proposed Orbit release gates. We have no
+comparative measurements of Linear.
+
+## What the user feels
+
+- **Open, browse, search, edit, review, undo, quit.** Use local data even during a connection
+  timeout, authentication expiry, backlog drain or service outage. No launch handshake, global
+  sync lock, disabled workspace, per-save spinner or network wait on exit.
+- **Answer a card.** A press immediately claims that turn and paints feedback. Prepare the
+  next face in parallel. Only reveal the next actionable turn after the local scheduler commits
+  and validates it. On local failure restore the answer and focus, explain the error and allow
+  retry. A lost upload acknowledgement never rewinds a review.
+- **Receive a change.** Patch visible rows in place. Retain scroll, selection, keyboard focus
+  and unsaved text. Keep a revealed card visually stable. If its content or schedule changed,
+  invalidate its turn, reject stale grades and offer the updated card.
+- **Know when attention matters.** Show last successful sync, pending changes, media readiness
+  and device progress on demand. After 10 seconds with unsent work show a quiet “Saved on this
+  device” status. Surface conflicts, storage exhaustion and sign-in recovery with a specific
+  action. Announce meaningful state changes once to assistive technology.
+- **First pairing and uncached attachments** can require network access. Give a new device
+  resumable setup with real progress. Keep the original usable. Prioritize due media, reserve
+  layout space, and allow deferring a card with missing required audio or imagery without
+  grading it. Show when a deck is fully available offline.
+
+### Budgets to test
+
+Measure release builds on a reference Apple silicon Mac and physical iPhone and iPad. Record
+device, OS, refresh rate and power mode. Establish today's local-only baseline first.
+
+| Measurement                                                              | Initial target on each device                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Key or tap to visible feedback, including while catching up              | p95 within one display frame, p99 ≤ 50 ms                                             |
+| Single grade or ordinary note save to durable local receipt              | p95 ≤ 30 ms, p99 ≤ 75 ms                                                              |
+| Grade to next usable, prewarmed text card, excluding intentional motion  | p95 ≤ 80 ms. Also report actual end-to-end time with motion                           |
+| Warm navigation to populated library or first browser page               | p95 ≤ 100 ms. Measure search, usable Statistics and cold launch separately            |
+| Added p95 latency vs the same run with replication disabled              | ≤ 5 ms per interaction. No sync-attributed UI task over 50 ms                         |
+| Commit to visible peer update, two active clients, 50 ms RTT, no backlog | p95 ≤ 500 ms for small changes, p99 ≤ 2 s                                             |
+| Reconnect with 10,000 small changes at 50 ms RTT and 20 Mbps             | first applicable page within 1 s, drained within 15 s while grading remains in budget |
+
+Extend [the desktop fixture](../apps/desktop/test/responsiveness.ts) with 500 decks,
+100,000 cards, a million reviews, large rich notes and mixed media. Use identical seeded
+profiles on both platforms. Run ≥ 1,000 interactions per hot path per condition across multiple
+launches. Compare disabled, healthy, 2 s RTT with packet loss, never-resolving requests,
+airplane mode and a reconnect storm. Track input → paint → local commit → next usable view
+separately from enqueue → receipt → peer apply. Count missed frames, query executions,
+component commits, peak RSS, backlog bytes, battery and disk growth. A placeholder never
+counts as usable data. Validate peer timing with synchronized test clocks or bound the error.
+
+## Where the work belongs
+
+```text
+React DOM / React Native    ← immutable query snapshots and local receipts
+           ↓ typed commands                     ↑ changed keys and versions
+Mac collection owner / iOS Collection actor     │
+           ↓                                    │
+Shared Rust adapter → local SQLite transaction ──┘
+                      collection + versions + outbox + applied cursor
+                              ↕ short pages through owner
+                 background transport and media workers
+                              ↕ push / pull / wake
+                 Orbit service → ordered log + snapshots + blobs
+```
+
+- [Desktop owner](../packages/collection/src/native/owner.ts) and [iOS actor](../apps/mobile/modules/orbit-anki/ios/Collection.swift)
+  remain the only writers. The [desktop worker](../packages/collection/src/native/worker.ts)
+  rejects commands while Anki sync is busy. Preserve that guard for the legacy provider.
+  Orbit transport runs independently and never occupies the command queue across a network wait.
+- Add a shared Rust replication module beside [the native bridge](../packages/anki-core/native/src/lib.rs)
+  with deterministic codecs, change capture, merge and apply. Use one implementation through
+  Node-API and the [iOS bridge](../packages/anki-core/native/src/ios.rs). Put typed operations,
+  query descriptors, events and golden wire fixtures in `packages/contracts`.
+- Add a platform-neutral `packages/sync-client` for query identity, preloading, subscriptions
+  and command receipts. Bind through [@orbit/react-hooks](../packages/react-hooks/src/index.ts).
+  Each renderer has a small cache. One transport per open profile serves all desktop windows.
+- Propose a separate `apps/sync` service with Postgres and object storage. Keep the desktop
+  loopback API private. One authenticated device talks to the service without a running Mac.
+  Start with HTTPS batches and a foreground WebSocket carrying high-water marks. Support
+  interval polling with jitter and immediate checks on resume or reconnection.
+
+### The first engineering risk is atomic capture
+
+Today's [desktop grade](../packages/anki-renderer/src/node/study/index.ts) and iOS grade both
+invoke `AnswerCard`. In the [pinned core](../packages/anki-core/native/build.ts) at 26.09.4,
+`rslib/src/scheduler/answering/mod.rs` writes much more than a rating. A turn can change the
+revlog, deck statistics, siblings, leech tags and custom scheduling state. An event emitted
+after the RPC returns leaves a crash window. Time Machine is partial, expires and lives
+outside the collection. Neither its events nor the owner's per-open ID and `total_changes()`
+can serve as the replication log.
+
+1. Prototype a narrow, version-checked integration at `Collection::transact_inner` before
+   `commit_rust_trx`. Capture touched keys and typed before/after effects on the same SQLite
+   connection. The pin uses [savepoints](https://www.sqlite.org/lang_transaction.html).
+   Verify the outermost commit, nested rollback, cache invalidation and native undo behavior.
+   Use namespaced tables in Orbit-enabled profiles. Strip private metadata from portable
+   exports. Test backup, DB check, schema upgrade and reopening with stock Anki.
+2. Assign a durable command ID before submission. Within the same transaction validate the
+   expected version, run the native operation, record its receipt, advance the local revision
+   and append the immutable outbox entry. Repeating the ID returns the recorded result.
+   Publish changed keys after commit. A failed journal write fails the whole operation.
+   Tag transactions as local, remote or maintenance. Applying remote effects must never
+   enqueue a second copy. Keep replication bookkeeping out of native undo and UI revisions.
+   After an IPC disconnect resolve an uncertain result by ID before attempting another grade.
+3. Inventory every writer, including direct SQL, imports, undo/redo, maintenance, schema
+   changes and media. Exercise a test-only change audit against the emitted effects. For
+   side stores such as [study sets](../packages/collection/src/native/study-sets.ts), move
+   replicated state into the transaction before enabling it. Keep Time Machine local.
+4. If the hook misses writes, prototype connection-local change tracking inside the pinned
+   core with explicit operation context. Block enrollment for uncovered paths. Never fall
+   back to a best-effort second write. Keep the prototype on disposable profiles until
+   power-loss tests and round-trip comparisons pass.
+
+## Replication protocol
+
+Use a complete local replica of structured data. Keep only the working set in JS memory.
+The relay sequences changes. The same versioned reducer on both devices decides their meaning.
+Use domain operations with typed effects so replay never needs to execute another device's
+template, JavaScript, wall clock or random scheduler choice.
+
+### Identity and ordering
+
+| Identifier                           | Meaning                                                                                                                                                                             |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collectionId, epoch`                | Persistent Orbit collection and generation. Destructive replacement starts a separately confirmed generation.                                                                       |
+| `deviceId, localSeq, opId`           | Registered installation, monotonic per-generation sequence and unique operation ID. A restored clone receives a fresh installation identity.                                        |
+| `entityId, baseVersion`              | Stable Orbit ID mapped to a local Anki ID, plus the observed predecessor per affected field or schedule. Use operation IDs as versions so offline writes can depend on one another. |
+| `cursor`                             | Last contiguous server sequence committed on this device. Distinct from the local query revision and the largest upload receipt.                                                    |
+| `schema, reducerVersion, keyVersion` | Versioned payload, merge rules and encryption key. Unknown required versions pause replication at the last good cursor.                                                             |
+
+Seed the ID map once, include it in snapshots and allocate fresh IDs for concurrent creation.
+Represent native 64-bit IDs losslessly across JS boundaries. Preserve Anki GUIDs for export.
+GUID plus ordinal can suggest matches during migration. Require review for ambiguity, duplicate
+imports and changed templates. Never equate two local row IDs across installations.
+
+### Steady state
+
+1. **Push.** Read committed entries in device order. Start the first small batch promptly,
+   coalesce bursts for up to 20 ms and cap pages initially at 128 operations or 256 KiB.
+   Seal payloads off the owner thread and persist the exact wire bytes before sending.
+   `POST /collections/{id}/changes` checks authorization, epoch, protocol, sizes and origin
+   sequence. In one transaction lock the collection head, append new entries with contiguous
+   sequence numbers and persist receipts. A retry returns the same mapping. Reject ID reuse
+   with different bytes or gaps. Emit a wake only after commit.
+2. **Pull.** `GET /collections/{id}/changes?after=C&through=H` returns ordered pages through
+   a fixed head, with a continuation. Subscribe before sampling the head, recheck after draining
+   and periodically reconcile even with a live socket. Dropped, repeated or reordered wakes are
+   harmless. A receipt for 104 while at 100 still requires fetching 101–104, including the echo.
+3. **Reconcile.** Keep the last confirmed values for keys touched by pending local writes.
+   For each incoming group reconstruct those keys at the confirmed prefix, fold server actions
+   in order, absorb matching local echoes, then reapply remaining intents in dependency order.
+   Persist confirmed versions, resulting native state, conflicts, outbox retirement and cursor
+   together. Publish one coherent changed-key set. A matching echo with unchanged projection
+   costs zero content renders. Upload success alone cannot discard the pending overlay.
+   After commit, report the applied cursor separately so peers can distinguish delivery from
+   upload. A device with unresolved conflicts reports those alongside its cursor.
+4. **Stay responsive.** Decode and validate outside the writer. Target ≤ 4 ms owner slices,
+   yield between atomic groups, prioritize local turns, and shrink batches under contention.
+   Bound in-flight bytes and slow pulls when apply falls behind. Stage oversized imports or
+   schema migrations in a shadow copy, replay intervening local edits, validate the head and
+   swap at a safe boundary. If rebase fails, leave the live copy intact.
+5. **Recover.** Retry transient failures with capped exponential backoff, jitter and server
+   retry hints. Pause on revoked access, invalid ciphertext, unsupported schema or quota.
+   Preserve local work and offer repair or export. On iOS persist progress before suspension,
+   resume on foreground and treat [background execution](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app)
+   as an optimization. Flush local transactions on quit. Upload can resume next launch.
+
+### Conflicts that matter to students
+
+| Concurrent changes                         | Proposed deterministic rule                                                                                                                                                                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Different note fields or independent flags | Merge at field granularity. Preserve stable field IDs through rename and reorder.                                                                                                                                                                                      |
+| Same rich-text field                       | Coalesce equal values. Keep the first sequenced value visible and retain both versions and their common base in a synced conflict. Resolution is a new conditional edit. Never splice HTML automatically.                                                              |
+| Tags or set membership                     | Use observed-remove semantics. Removing a known addition leaves an unseen concurrent addition intact.                                                                                                                                                                  |
+| Deck moves, renames or schema changes      | Apply against the expected parent/schema. Reject cycles, collisions and incompatible conversions into a recoverable conflict. Keep dependent edits together.                                                                                                           |
+| Delete versus edit                         | Tombstone wins visibility. Retain the competing edit for explicit recovery. A late edit cannot recreate the entity.                                                                                                                                                    |
+| Two answers to one scheduled turn          | Accept the first sequenced valid successor of the schedule version. Keep both attempts and their provenance. Only the accepted branch contributes to the active schedule, revlog, FSRS inputs and counts. Show the alternate in review history with a recovery action. |
+| Undo or redo                               | Append a compensating operation referencing the original and its affected versions. Apply only to still-valid effects. Invalidate stale undo tickets after remote overlap. Never rewind the whole database.                                                            |
+
+**Worked example.** Both devices start from card version `v7`. Offline, the phone grades
+Again (`P1`) and later Good (`P2` based on `P1`). The Mac grades Easy (`M1` based on `v7`)
+and uploads first. The ordered log becomes `M1, P1, P2`. Both devices settle on the exact
+`M1` schedule. Preserve the complete phone branch as a linked alternative. Reverse its
+provisional statistics and sibling effects without touching unrelated reviews. Let the student
+inspect both branches, keep the current one or select a still-applicable alternative through a
+new conditional operation. If later reviews depend on the winner, offer comparison and export
+instead of silently rewriting them. This first-valid-branch policy needs product testing.
+
+Represent counters as contributions keyed by review ID and study day. Version sibling burial,
+leech tags and other side effects independently. Preserve timestamps and scheduling inputs for
+audit. Order by causality and server sequence, never by device time. Test day rollover, clock
+skew, filtered decks, custom schedulers and undo. Recompute local queues and projections after
+apply. On iOS extend the current token and card-ID check with a content and scheduling fingerprint.
+
+### Pairing, snapshots and media
+
+- Pair a device with an authenticated account and approval from a trusted device or recovery
+  key. Bootstrap from a verified, encrypted snapshot of the confirmed prefix through `S`,
+  then pull `> S`. Include stable mappings, versions, tombstones, conflicts, media manifest
+  and per-origin accepted sequence watermarks. Exclude credentials, pending overlays, local
+  history and widget state. Publish the manifest only after all chunks verify.
+- If both devices already hold data, retain both profiles. Preview matches and unique data,
+  let the user choose the seed, and import reviewed changes from the second copy separately.
+  Never silently replace either. An interrupted setup resumes in staging.
+- Compact only behind a verified snapshot and a declared retention floor. Keep origin
+  watermarks and deduplication evidence across compaction. A stale client stages the snapshot,
+  identifies already-accepted local entries, rebases remaining work, validates and swaps.
+  Fence retired epochs and preserve stranded work for recovery. Test with a device offline
+  beyond retention. Backups remain independent of sync.
+- Store media as immutable encrypted chunks with collection-scoped content IDs. Stage and
+  verify local bytes before committing references. Persist upload jobs with those references.
+  Resume chunks independently, prioritize upcoming review media and verify before atomic file
+  installation. Preserve both files on name collision and update references consistently.
+  Garbage-collect only after checking live references, snapshots, pending jobs and recovery
+  retention. Separate “changes sent” from “all media available”.
+- Sync decks, note types, templates, notes, cards, schedules, review history, study settings,
+  saved searches, study sets, covers and media in successive slices. Keep device preferences,
+  secrets, local search history, Time Machine, open turns, widget snapshots and executable
+  script approvals local. Refresh widgets from committed projections only.
+
+### Privacy and operations
+
+Propose end-to-end encryption from the first wire format. Use reviewed libraries for authenticated
+encryption, device signatures and key wrapping. Bind identity, generation, sequence and schema
+to each envelope. Verify membership on every read, write, subscription and blob request.
+The relay sees routing metadata, timing and sizes. Encrypted payloads rule out server-side
+semantic merging. Define trusted-device enrollment, lost-key recovery, device revocation,
+future key rotation, rollback detection and deletion before external trials. Revocation cannot
+erase data already downloaded. Keep device secrets in platform secure storage such as
+[Keychain](https://developer.apple.com/documentation/security/keychain-services). Review the
+[key lifecycle](https://cheatsheetseries.owasp.org/cheatsheets/Key_Management_Cheat_Sheet.html)
+and threat model independently before rollout.
+
+Monitor queue age, retries, cursor lag, conflicts, failed verifications, storage, apply time and
+query fan-out. Use redacted traces without card text, media names or credentials. Test service
+backup restoration and head regression. Pause replication on an inconsistent history. Provide
+per-profile and service-wide pause controls that leave local capture and study functioning.
+
+## React bindings
+
+Make the common path one query and one command. Components express which local data they need.
+The engine handles observation, persistence and replication. The proposed API below targets
+React 19 on web and native. The capitalized UI elements stand for platform components.
+
+```tsx
+// Start local I/O from navigation, focus, hover or press-in. Calling twice shares work.
+function openDeck(id: DeckId) {
+  const deck = client.preload(queries.deck(id));
+  client.prefetch(queries.firstTurn(id));
+  startTransition(() => setRoute({ id, deck }));
+}
+
+function DeckRoute({ route }: { route: DeckRouteState }) {
+  return (
+    <Suspense key={route.deck.key} fallback={<DeckPlaceholder />}>
+      <DeckScreen resource={route.deck} />
+    </Suspense>
+  );
+}
+
+function DeckScreen({ resource }: { resource: Resource<Deck> }) {
+  const deck = useLiveQuery(resource);
+  const rename = useMutation(commands.renameDeck);
+
+  return (
+    <DeckEditor
+      initialName={deck.name}
+      version={deck.version}
+      pending={rename.pending}
+      error={rename.error}
+      saveAction={async (name, draftVersion) => {
+        await rename.run({ id: deck.id, expected: draftVersion, name });
+      }}
+    />
+  );
+}
+
+function SyncIndicator() {
+  const attention = useSyncStatus((status) => status.attention);
+  return attention ? <SyncNotice reason={attention} /> : null;
+}
+```
+
+### Reads that stay visible
+
+- Mount a stable `<SyncProvider client={client}>` per profile and generation. Route loaders,
+  shortcuts and non-React code share the same client. Canonical keys include profile, epoch,
+  query name, normalized arguments and page. Start independent reads together. Cancel
+  superseded speculative work, retain shared readers and evict unobserved pages by byte budget.
+- `preload` returns a stable handle with a cached `ready: Promise<void>` that resolves once
+  an immutable local snapshot is installed. `useLiveQuery(resource, select?)` reads a warm
+  snapshot synchronously. On a cold mount it calls [`use(resource.ready)`](https://react.dev/reference/react/use)
+  before subscribing to the current selection. No network promise
+  enters Suspense. Handle initial local read failures with a scoped Error Boundary and a retry
+  that creates a fresh handle. For mount-only reads use the existing
+  [`useAsyncRead`](../packages/react-hooks/src/use-async-read.ts) above the consuming boundary.
+- Keep ready resources ready. [`useSyncExternalStore`](https://react.dev/reference/react/useSyncExternalStore)
+  supplies cached, immutable snapshots with structural sharing and selector equality. Never
+  suspend on a changing external-store value. External-store updates can force blocking work.
+  Publish cheap snapshots only. Select counts or individual rows, and keep progress out of
+  the provider value. A media tick must render zero deck rows.
+- Index active queries by entity, relationship and predicate dependencies. Patch simple
+  changes directly. Re-evaluate affected searches, membership, sort boundaries and statistics
+  off the UI thread, including rows newly entering a page. Install related results atomically
+  at one revision. Retain the previous coherent view while refreshing and fence stale results
+  by generation and revision. Detect missed window events and reconcile on resume. Never retain
+  another profile's data. Keep input urgent and defer expensive result changes.
+- Use [Transitions](https://react.dev/reference/react/useTransition) for navigation and
+  React-owned view swaps. Wrap post-await React state updates in a fresh transition when
+  needed. Key a boundary only for a true identity change. Same-deck refreshes keep their
+  content, focus and scroll. Preload from deep links and native navigation too.
+
+### Actions with local semantics
+
+`useMutation(command)` exposes a typed `run(input)`, local `pending` and recoverable `error`.
+`run` resolves to `{ opId, localRevision, result }` after local commit and cache publication.
+A separate `client.whenUploaded(opId, { signal })` is available for diagnostics and explicit
+handoff. A “ready on iPhone” claim additionally requires that phone's applied checkpoint and
+relevant media receipts. Neither wait belongs in a normal Action.
+
+- Build on [`useButtonAction`](../packages/react-hooks/src/use-button-action.ts) for synchronous
+  activation claims. Serialize dependent writes by entity, allow independent actions, and
+  deduplicate review submissions by turn across shortcuts and windows. Native validation
+  remains authoritative. Unmount detaches the observer. It cannot cancel a committed mutation.
+- For predictable changes such as renaming a deck, install one reversible optimistic patch
+  keyed by command ID across subscribers. Replace it with the committed snapshot atomically.
+  Roll back just that patch on a local rejection, preserving newer edits. Use
+  [`useOptimistic`](https://react.dev/reference/react/useOptimistic) inside Actions for
+  transient UI feedback only when the shared cache does not already project the change.
+  Keep form drafts independent and pin the version from the start of editing. Use
+  `useActionState` for field errors and sequential form
+  submissions. Reserve [latest-wins cancellation](../packages/react-hooks/src/use-value-action.ts)
+  for replaceable input such as search.
+- Verify with Strict Mode, suspended rerenders, aborted navigation, hidden screens, rapid
+  keyboard and touch input, two windows, stale responses and failed saves. Assert a single
+  underlying read per key, no leaked observers, no fallback after first reveal on refresh,
+  zero unrelated row renders and no stale draft or duplicate grade after reconciliation.
+
+## Delivery on `next`
+
+Each slice ends in a runnable demonstration and a gate. Use short branches targeting `next`.
+Keep the existing release line independent until the opt-in rollout is ready.
+
+| Slice                        | Deliverable                                                                                                           | Exit test                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 · Baseline and feasibility | Instrument local paths. Map writers. Prototype capture, replay and undo for one grade on both native bridges.         | Crash immediately before and after commit. Reopen to zero or one complete grade with matching outbox. Compare native state and latency to the unmodified build. |
+| 1 · Local client and React   | Typed resources, changed-key events, provider, live deck query, rename and review Actions on both platforms.          | Run with a transport that never settles. Browse, save, grade, undo, quit and reopen within local budgets.                                                       |
+| 2 · Two replicas             | Deterministic reducer, in-process relay, fixture snapshots, durable push/pull, duplicates and reconnect.              | Two disposable collections converge after concurrent field edits, grades, undo and process death. Compare canonical state after every drained prefix.           |
+| 3 · Real devices             | Authenticated encrypted relay, pairing, initial snapshot, foreground wakes, key recovery and media.                   | Pair Mac and physical iPhone, interrupt setup, study offline, reconnect, then verify on iPad. Restore from backup and revoke a device.                          |
+| 4 · Coverage and scale       | Complete writer matrix, conflicts UI, study sets, schema changes, bulk import, compaction, export and migration.      | No silent omissions. Pass large-profile budgets and an expired-cursor recovery with unsent work. Verify legacy exports and backups contain no sync secrets.     |
+| 5 · Opt-in rollout           | Internal profiles, invited beta, then default for new linked profiles. Publish recovery instructions and diagnostics. | After a proposed 30-day beta, no unexplained divergence or lost commits, performance gates met, rollback drill passed and security review complete.             |
+
+**First end-to-end demo.** Seed the same small deck on two disposable devices. Disconnect
+the phone, grade and rename, kill the app after local commit, then reopen offline. Edit a
+different field on the Mac. Reconnect, drop the upload response, deliver duplicate wakeups
+and verify the same next eligible card, one review, matching content and intact undo rules.
+Repeat with competing grades and an expired cursor. Record traces alongside the demo.
+
+### Continuous verification
+
+- Build a deterministic reference reducer and seeded multi-device simulator. Inject disconnects,
+  duplicates, out-of-order pages, stale epochs, concurrent offline chains, partial downloads,
+  corrupt chunks, clock skew, disk-full errors and crashes at each durable boundary.
+  Compare normalized domain hashes including schedules, review IDs, tombstones, counters,
+  conflicts and media references. Exclude device-local IDs and caches. Save failing seeds.
+- Run native golden fixtures through Rust, Node and Swift. Compare no-conflict replay to a
+  directly operated Anki collection, including FSRS, custom scheduling, rollover, undo and
+  filtered decks. Include a third device joining from a compacted snapshot.
+- Add CI for changed sync paths on `next`. Run contract, simulator, React and native tests on
+  every change. Run packaged Electron and [iOS engine tests](../apps/mobile/README.md) plus
+  longer chaos and performance suites regularly. Keep [legacy sync tests](../packages/collection/test/native-sync.test.ts)
+  green while the provider exists. Require physical device traces before rollout.
+
+### Transition off Anki Cloud
+
+1. Give each profile exactly one mode, `local`, `anki` or `orbit`. Keep existing choices.
+   Enforce exclusivity in native startup, manual commands, media timers, restore and quit.
+2. Offer an explicit migration. Allow a final Anki sync, resolve pending full-sync decisions,
+   inventory unsent changes and media, then create a restorable backup including Orbit side
+   stores. Stop Anki jobs and stage a new Orbit identity from the chosen local state. Journal
+   each step so a crash resumes safely. Verify counts, normalized checksums, sample reviews and
+   media before cutover. Leave the old remote untouched.
+3. On failure keep the original profile. After cutover preserve subsequent work by exporting
+   or forking a current local copy before rollback. Resuming Anki requires a deliberate choice
+   of copy and reconciliation. Never automatically upload an old backup over newer work.
+4. Once migration and recovery succeed at beta scale, default new links to Orbit, announce
+   the hosted AnkiWeb sunset and stop new hosted sign-ins. Retire hosted jobs and credentials
+   after the migration window. Decide self-hosted Anki support separately. Keep local-only
+   use, file import/export and the native scheduling engine available throughout.
+
+**Decisions to validate before beta** include the competing-review recovery UX, encryption
+and account recovery model, media storage quotas, snapshot retention and self-hosted support.
+None needs to delay the atomic grade experiment.

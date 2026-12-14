@@ -136,6 +136,8 @@ Open a field’s **Source** control or **Fields & templates → Edit templates**
 
 ## Workspace
 
+The [Orbit Sync milestone plan](docs/sync-engine.md) describes the proposed Mac and iOS sync engine, React bindings, performance targets and migration from AnkiWeb on the `next` branch.
+
 Vite builds the React workspace with React Compiler and the Tailwind CSS v4 Vite plugin. Orbit's colors, type sizes, spacing and radii live in the [Tailwind theme](apps/web/src/styles.css). The stylesheet scans both the web app and the shared UI package. At 1200 CSS pixels and above, deck and browser details dock from the top to the bottom of the workspace. Search, filters, and list actions stay in the results column. The header and action footer stay visible while details scroll independently. Smaller windows open those same details in a drawer.
 
 | Location                 | Responsibility                                                  |
