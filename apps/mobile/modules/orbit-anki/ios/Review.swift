@@ -51,6 +51,11 @@ extension Collection {
         let previous = issued
         issued = nil
         if try call("GetCurrentDeck")["id"] as? String != deckID {
+            // Anki can fall back to Default after a remote deletion.
+            // Finish this review without starting an unrelated queue.
+            guard try !rows("SELECT 1 FROM decks WHERE id=?", [deckID]).isEmpty else {
+                return (nil, nil)
+            }
             try call("SetCurrentDeck", ["did": deckID])
         }
         guard let (top, count) = try queue(prefetch: orbitLink != nil) else { return (nil, nil) }

@@ -123,6 +123,46 @@ struct OrbitSyncTests {
         #expect(try await phone.detail(open.cardID).reviews == 1)
     }
 
+    @Test func noteDeletionDuringOfflineReviewRetiresOnlyTheProvisionalGrade() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let first = try #require(try await phone.next(deck.deckId))
+        let note = try #require(try await mac.detail(first.cardID).draft.id)
+        try await mac.deleteNote(note)
+        try await phone.grade(first.id, .again, session: "offline")
+        let offline = try await phone.firstChange()
+        let deletion = try await mac.firstChange()
+        _ = try await phone.applyOrbit(1, id: deletion.id, body: deletion.body, verdict: "accepted")
+        #expect(try await phone.firstChange().id == offline.id)
+        #expect(try await phone.reviewProgress("offline")?.answers == 0)
+        #expect(try await phone.reviewSteps().isEmpty)
+        #expect(try await phone.library().days.last?.count == 0)
+        let next = try #require(try await phone.next(deck.deckId))
+        #expect(next.cardID != first.cardID)
+        _ = try await phone.applyOrbit(2, id: offline.id, body: offline.body, verdict: "conflict")
+        #expect(try await phone.reviewProgress("offline")?.retainedAnswers == 1)
+        #expect(try await phone.refreshReview(deck.deckId, preserving: next.id).turn?.id == next.id)
+    }
+
+    @Test func removingOpenDeckFinishesReviewWithoutFallingBackToDefault() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let open = try #require(try await phone.next(deck.deckId))
+        try await phone.save(NoteDraft(deckID: "1", fields: ["Another question", "Another answer"]))
+        try await mac.deleteDeck(deck.deckId)
+        let deletion = try await mac.firstChange()
+        _ = try await phone.applyOrbit(1, id: deletion.id, body: deletion.body, verdict: "accepted")
+        let held = try await phone.refreshReview(deck.deckId, preserving: open.id)
+        #expect(held.turn == nil && held.queuedCardID == nil)
+        #expect(try await phone.next(deck.deckId) == nil)
+        await #expect(throws: OrbitError.self) { try await phone.grade(open.id, .easy) }
+        #expect(try await phone.next("1") != nil)
+    }
+
     @Test func gradeAndUndoAcrossReplicas() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

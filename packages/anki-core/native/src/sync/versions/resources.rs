@@ -22,6 +22,26 @@ pub(in crate::sync) fn tracks_guids(changes: &[Change]) -> bool {
         .any(|change| changed_guids(change).next().is_some())
 }
 
+fn version_key(secret: &[u8]) -> hmac::Key {
+    let derived = hmac::sign(
+        &hmac::Key::new(hmac::HMAC_SHA256, secret),
+        b"Orbit/versions/v1",
+    );
+    hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref())
+}
+
+fn resource(key: &hmac::Key, domain: &str, ordinal: usize, row: impl std::fmt::Display) -> String {
+    let data = format!("{domain}/{ordinal}/{row}");
+    let token = hmac::sign(key, data.as_bytes());
+    hex::encode(&token.as_ref()[..16])
+}
+
+// Look up exactly this card's queued schedule writes without opening
+// unrelated packets, including when the device has been offline for weeks.
+pub(in crate::sync) fn schedule_resource(secret: &[u8], row: &str) -> String {
+    resource(&version_key(secret), "schedule", 0, row)
+}
+
 // A change to deck statistics must never reserve the deck name or a
 // different card's schedule. Use one resource per editable note field.
 pub(super) fn keys(
@@ -30,11 +50,7 @@ pub(super) fn keys(
     delta: bool,
     identities: bool,
 ) -> Result<BTreeSet<String>> {
-    let derived = hmac::sign(
-        &hmac::Key::new(hmac::HMAC_SHA256, secret),
-        b"Orbit/versions/v1",
-    );
-    let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
+    let key = version_key(secret);
     let mut result = BTreeSet::new();
     let mut sets = BTreeSet::new();
     for change in changes {
@@ -55,9 +71,7 @@ pub(super) fn keys(
             }
         }
         let mut reserve = |domain: &str, ordinal: usize| {
-            let data = format!("{domain}/{ordinal}/{}", change.key);
-            let token = hmac::sign(&key, data.as_bytes());
-            result.insert(hex::encode(&token.as_ref()[..16]));
+            result.insert(resource(&key, domain, ordinal, &change.key));
         };
         let (old, new) = (&change.before, &change.after);
         match change.table.as_str() {

@@ -109,6 +109,7 @@ pub(super) fn reconcile(
         }
     }
     let mut changed = vec![];
+    let mut removed_cards = vec![];
     tx.prepare_cached("UPDATE orbit_local SET enabled=0")?
         .execute([])?;
     for (spec, k, live, base, merged, count) in plan {
@@ -141,6 +142,21 @@ pub(super) fn reconcile(
                 value.to_string(),
                 count - i64::from(own)
             ])?;
+            // An accepted peer deletion or our rejected creation invalidates
+            // later edits to that identity. Keep the sealed proposals and
+            // shadow counts for replay, but never show an orphaned card.
+            // Our own successful delete may already have a local undo.
+            if matches!(spec.name, "cards" | "notes")
+                && !live.is_null()
+                && value.is_null()
+                && ((!own && !conflict && !base.is_null()) || (own && conflict && base.is_null()))
+            {
+                spec.write(tx, &k, &value)?;
+                changed.push(spec.invalidation(&k));
+                if spec.name == "cards" {
+                    removed_cards.push(k);
+                }
+            }
         } else {
             if own {
                 tx.prepare_cached("DELETE FROM orbit_shadow WHERE kind=?1 AND k=?2")?
@@ -161,6 +177,9 @@ pub(super) fn reconcile(
                 changed.push(spec.invalidation(&k));
             }
         }
+    }
+    for card in removed_cards {
+        super::tombstones::retire_grades(tx, &card, &mut changed)?;
     }
     if !decoded.claims.decks.is_empty() {
         super::deck_overlay::finish(tx, &decoded.claims.decks, own, !conflict, &mut changed)?;

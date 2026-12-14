@@ -4,7 +4,7 @@ pub(super) mod containers;
 
 mod resources;
 use super::{packet::Payload, rows::Change, tags};
-pub(super) use resources::tracks_guids;
+pub(super) use resources::{schedule_resource, tracks_guids};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
 

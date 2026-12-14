@@ -20,6 +20,7 @@ mod rows;
 mod sets;
 mod settings;
 mod tags;
+mod tombstones;
 mod versions;
 
 use crate::Backend;

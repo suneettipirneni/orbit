@@ -35,6 +35,8 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [live changes to an open review in Electron](../apps/sync/test/review-window.test.ts),
 [stale turns and timers on iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift),
 [review undo across incoming edits and offline races](../apps/sync/test/review-undo.test.ts),
+[review deletion at interrupted replay boundaries](../apps/sync/test/review-deletion.test.ts),
+[deletion of a deck open in Chrome](../apps/sync/test/deletion-browser.test.ts),
 [session receipts across partial replay and restart](../apps/sync/test/review-receipts.test.ts),
 [session credit after a local or remote restore](../apps/sync/test/restored-receipts.test.ts),
 [live summary and undo in Chrome](../apps/sync/test/summary-browser.test.ts),
@@ -461,6 +463,17 @@ card studied in between the attempts keeps its contribution. The existing server
 protocol checks every decision ID and the schedule in one conditional write.
 The index stays local and is removed from portable exports. Complex side effects
 and later dependent answers still restrict automatic replacement.
+
+**Deletion during replay.** A peer can delete a note before the relay receives
+an offline review. A rejected addition can also have queued grades of its own.
+The [local projection](../packages/anki-core/native/src/sync/tombstones.rs)
+withdraws the affected card and its pending single-review contributions in
+one transaction. It looks up the card's schedule proposals, checks the live
+history row and reverses the grade's study-day contribution. It leaves the
+encrypted outbox and acknowledgement counts intact. Older unmarked operations
+and oversized transactions reconcile through their own ordered echoes.
+A successful local deletion can already have an undo in the queue, so its own
+acknowledgement preserves that later local state.
 
 **History identity.** Anki stores a review under its timestamp in milliseconds.
 Two cards can have legitimate answers at the same instant. In keeping with
