@@ -1,6 +1,8 @@
 //! A version is the ID of the most recent accepted operation touching
 //! an opaque resource. Compare the entire write set before advancing any
 //! head. The decision and its encrypted alternative share one log entry.
+mod containers;
+
 use crate::log::storage_error;
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -27,31 +29,39 @@ pub fn install(db: &Connection) -> rusqlite::Result<()> {
 // Reject unversioned writes. Pre-upgrade log entries remain readable.
 pub fn header_size(body: &str, total: usize) -> Result<usize, StatusCode> {
     let delta = body.starts_with(DELTA) || body.starts_with(ADD);
-    if (!body.starts_with(MAGIC) && !body.starts_with(ASSIGN) && !delta) || body.len() < START {
+    if (!body.starts_with(MAGIC)
+        && !body.starts_with(ASSIGN)
+        && !delta
+        && !body.starts_with(containers::MARKER))
+        || body.len() < START
+    {
         return Err(StatusCode::BAD_REQUEST);
     }
     let count = usize::from_str_radix(&body[MAGIC.len()..START], 16)
         .map_err(|_| StatusCode::BAD_REQUEST)?;
-    if total < START + 32
-        || count > (total - START - 32) / WIDTH
+    let start = containers::end(body)?;
+    if total < start + 32
+        || count > (total - start - 32) / WIDTH
         || (body.starts_with(ASSIGN) && count != 1)
         || (delta && count == 0)
     {
         return Err(StatusCode::BAD_REQUEST);
     }
-    Ok(START + count * WIDTH)
+    Ok(start + count * WIDTH)
 }
 
 pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, StatusCode> {
     if id == SEED {
         return Err(StatusCode::BAD_REQUEST);
     }
+    let start = containers::end(header)?;
+    let guards = containers::check(db, id, &header[..start])?;
     let mut read = db
         .prepare_cached("SELECT op FROM versions WHERE resource=?1")
         .map_err(storage_error)?;
     let mut previous = "";
     let mut stale = false;
-    for offset in (START..header.len()).step_by(WIDTH) {
+    for offset in (start..header.len()).step_by(WIDTH) {
         let resource = &header[offset..offset + 32];
         let parent = &header[offset + 32..offset + WIDTH];
         if resource <= previous || parent == id {
@@ -71,13 +81,19 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
     // on this rejected ID, even if they arrived in the same batch.
     // Scalar assignments and additions are replayed in server order. A conditional
     // transaction instead retains its stale alternative for comparison.
+    let Some(advances) = guards else {
+        return Ok("conflict");
+    };
     if stale && !header.starts_with(ASSIGN) && !header.starts_with(ADD) {
         return Ok("conflict");
     }
     let mut put = db
         .prepare_cached("INSERT OR REPLACE INTO versions VALUES(?1,?2)")
         .map_err(storage_error)?;
-    for offset in (START..header.len()).step_by(WIDTH) {
+    for advance in advances {
+        advance.commit(&mut put)?;
+    }
+    for offset in (start..header.len()).step_by(WIDTH) {
         put.execute(params![&header[offset..offset + 32], id])
             .map_err(storage_error)?;
     }

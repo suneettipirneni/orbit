@@ -21,7 +21,11 @@ This applies to the new note tag format too. Current builds replay old tag
 history. Older clients cannot read per-tag writes, and older servers reject them.
 New grades and their undos carry an encrypted replay marker. An older client
 will stop at these packets. Upgrade all clients together. Existing recorded
-conflicts retain their original decisions.
+conflicts retain their original decisions. Deck creation, removal and moves into
+a deck now use version 3 write headers on protocol 2. Update the server and
+all linked clients before making these changes. Old readers cannot apply
+the new header. A mixed fleet can still submit earlier writes without the
+deck checks.
 
 ## Start from an existing collection
 
@@ -358,6 +362,12 @@ shown in the comparison when Orbit can verify the replacement is safe.
 
 - For a single note, compare the original, current and retained fields. Formatting
   appears as literal markup. A restore replaces the displayed fields together.
+- If another device deleted a deck before a new offline note arrived, the
+  comparison shows the saved fields. **Restore retained** adds the note and
+  its new cards to the displayed default deck. The removed deck stays deleted.
+  Orbit checks the available note type, field count, card templates, IDs and
+  review history again when you choose. An incompatible change stays archived.
+  Multi-note imports and later offline grades are separate from this recovery.
 - For a competing saved search, compare the original, current and retained queries.
   Renaming checks the source and destination together. Review both names before
   restoring. A value marked **Removed** deletes that entry.
@@ -463,6 +473,8 @@ a grade on an imported card and competing offline learning steps.
 | Only adding tags, including across several notes      | Apply additions in server order. Rebase the whole batch if any predecessor is stale.                             |
 | Removing tags or editing tags together with content   | Check all declared versions. Reject the whole edit if any predecessor is stale.                                  |
 | Competing edits to the same rich-text field           | Retain the stale transaction as a conflict. A later local edit based on the rejected version also conflicts.     |
+| A new or moved card races deck deletion               | Honor the first compatible operation. Keep the stale one for comparison. A recreated deck has a new generation.  |
+| Multiple additions to a deck                          | Allow concurrent additions. A later removal must account for all accepted additions.                             |
 | Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.      |
 | A save that only changes scheduling preferences       | Order each changed preference independently. The last assignment in server order wins for that key.              |
 | A policy change saved with a preset or card update    | Check all declared versions together and keep a stale operation as one conflict.                                 |
@@ -478,7 +490,9 @@ versions intact. The [native core](../../packages/anki-core/native/src/sync/vers
 derives each resource ID from a keyed digest. The server sees operation IDs, equality
 of resource IDs, predecessor links, write type, sizes and timing. It can recognize
 transactions involving tag edits, distinguish pure additions and correlate repeated
-changes. It does not receive the collection key, tag names, note text, ratings
+changes. The server also sees a stable opaque ID per destination deck and
+whether a write creates, references or removes it. A batch can reference
+more than one deck. It does not receive the collection key, deck names, tag names, note text, ratings
 or the actual schedule.
 
 Each device verifies the authenticated write set before applying the decision.
@@ -527,6 +541,17 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   a server downgrade preserves IDs, ciphertext, versions and fragment boundaries.
   The relay checks the 8 MiB limit on the request and on expanded packet bodies
   before making any decisions. It stores the same hex log for all clients.
+- Version 3 adds [deck checks](src/authority/containers.rs) before the ordinary
+  claims. The prefix contains two big-endian 32-bit counts for ordinary claims
+  and deck checks respectively. Each check contains one byte for reference
+  (0), creation (1) or removal (2), a keyed 128-bit ID and a 96-bit expected
+  version. Entries sort by ID. Reference checks compare the last creation ID.
+  Creation and removal compare the accumulated version. Starting at the zero
+  seed, advance it with the first 12 bytes of SHA-256 over the concatenated
+  lowercase hex strings of the previous version and the accepted operation ID.
+  A removal closes the generation. An unfinished fragment cannot advance it.
+  The [native client](../../packages/anki-core/native/src/sync/versions/containers.rs)
+  verifies the declared references against the decrypted rows before replay.
 - The operation header carries a sorted set of opaque 128-bit IDs and their expected
   96-bit parent IDs. All-zero parent means the seeded version. AES-GCM authenticates
   this header alongside the schema and encrypted changes. The core seals an

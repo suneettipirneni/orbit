@@ -3,6 +3,7 @@
 mod apply;
 mod bulk;
 mod conflicts;
+mod deck_overlay;
 mod decks;
 mod fragments;
 mod group;

@@ -65,9 +65,15 @@ pub(super) fn reconcile(
             placement.as_ref().map(|_| base.clone())
         } else if decision && change.table == "decks" {
             super::review::correct_deck(&change.before, &change.after, &base)
-        } else if decision && change.table == "cards" {
+        } else if decision && change.table == "cards" && change.before.is_array() {
             super::review::correct_schedule(&change.before, &change.after, &base)
+        } else if decision && change.table == "tags" && change.before.is_null() && base.is_array() {
+            // Another device registered this tag while a recovered note
+            // was offline. Its catalog preferences take precedence.
+            Some(base.clone())
         } else if decision {
+            // A recovered note inserts new cards instead of changing an
+            // existing schedule. Both the note and its cards must be absent.
             (base == change.before).then(|| change.after.clone())
         } else {
             merge::merge(
@@ -140,10 +146,19 @@ pub(super) fn reconcile(
                     .execute(params![spec.name, k])?;
             }
             if value != live {
+                if spec.name == "decks"
+                    && value.is_null()
+                    && super::deck_overlay::hold(tx, &k, &live)?
+                {
+                    continue;
+                }
                 spec.write(tx, &k, &value)?;
                 changed.push(spec.invalidation(&k));
             }
         }
+    }
+    if !decoded.claims.decks.is_empty() {
+        super::deck_overlay::finish(tx, &decoded.claims.decks, own, !conflict, &mut changed)?;
     }
     Ok((changed, conflict))
 }

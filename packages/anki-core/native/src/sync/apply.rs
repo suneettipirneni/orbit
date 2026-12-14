@@ -145,6 +145,7 @@ pub(super) fn write(
             tx.execute("DELETE FROM orbit_proposals", [])?;
         }
     }
+    versions::confirm(tx, &packet.id, &packet.body, claims, staged)?;
     if staged {
         // Staged claims all name the seed. A UNIQUE violation rejects a
         // stale parent and rolls back the receipt and any outbox changes.
@@ -155,8 +156,6 @@ pub(super) fn write(
         if inserted != claims.keys.len() {
             return Err(InvalidQuery);
         }
-    } else {
-        versions::confirm(tx, &packet.id, &packet.body, claims)?;
     }
     let fast = staged && bulk::can_publish(tx, own)?;
     let (mut changed, conflict) = reconcile(tx, cursor, &decoded, own, fast)?;

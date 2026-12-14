@@ -32,7 +32,9 @@ pub(super) fn preview(db: &Connection, change: &Change) -> Result<Preview> {
             .all(|&i: &usize| before[i] == after[i] && current[i] == before[i]);
     let labels = db
         .prepare_cached("SELECT name FROM fields WHERE ntid=?1 ORDER BY ord")?
-        .query_map([current[2].as_i64()], |r| r.get::<_, String>(0))?
+        .query_map([current[2].as_i64().or_else(|| after[2].as_i64())], |r| {
+            r.get::<_, String>(0)
+        })?
         .collect::<Result<Vec<_>>>()?;
     let mut comparisons = vec![];
     for index in 0..old.len().max(now.len()).max(retained.len()) {

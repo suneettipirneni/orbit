@@ -397,6 +397,24 @@ imports and changed templates. Never equate two local row IDs across installatio
 | Two answers to one scheduled turn          | Accept the first sequenced valid successor of the schedule version. Keep both attempts and their provenance. Only the accepted branch contributes to the active schedule, revlog, FSRS inputs and counts. Show the alternate in review history with a recovery action. |
 | Undo or redo                               | Append a compensating operation referencing the original and its affected versions. Apply only to still-valid effects. Invalidate stale undo tickets after remote overlap. Never rewind the whole database.                                                            |
 
+**Deck lifetime.** A deletion describes the exact cards that the user reviewed
+for removal. A new card on another device was never part of that choice. The
+[server](../apps/sync/src/authority/containers.rs) checks an opaque generation
+on entry and a rolling version on removal. A concurrent admission changes the
+version even when the deleting device subsequently uploads its own admission.
+Renames leave the generation intact. An undo that recreates a removed deck
+starts a fresh generation. A filtered card depends on its original and temporary
+decks. These checks apply once per destination per operation.
+[Three-device tests](../apps/sync/test/deck-lifetime.test.ts) exercise both
+arrival orders, fragmented content and restart between decisions.
+
+The [local deck overlay](../packages/anki-core/native/src/sync/deck_overlay.rs)
+keeps the deck visible for provisional cards while waiting for an ordered
+rejection. If a note addition loses the race, [comparison and recovery](../apps/sync/test/deck-recovery.test.ts)
+can restore one retained note and its new cards to the default deck in a single
+conditional operation. The destination name is part of the comparison. An
+offline decision remains provisional until the server orders it.
+
 **Worked example.** Both devices start from card version `v7`. Offline, the phone grades
 Again (`P1`) and later Good (`P2` based on `P1`). The Mac grades Easy (`M1` based on `v7`)
 and uploads first. The ordered log becomes `M1, P1, P2`. Both devices settle on the exact

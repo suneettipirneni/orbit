@@ -11,6 +11,8 @@ export interface ConflictEntry {
   kind: "note" | "review" | "search" | "other";
   subject?: string;
   caption?: string | null;
+  /** Existing destination for a new note whose original deck was removed. */
+  restoreDeck?: string;
   tables: string[];
   fields: { name: string; base: string | null; current: string | null; retained: string | null }[];
   current?: ConflictRating | null;

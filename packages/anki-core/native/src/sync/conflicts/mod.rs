@@ -1,5 +1,6 @@
 //! Inspect encrypted alternatives locally. Decisions use the same atomic
 //! journal and ordered echo as an ordinary edit, including after restart.
+mod additions;
 mod branches;
 mod notes;
 mod restore;
@@ -57,6 +58,8 @@ fn preview(db: &Connection, packet: Packet, cursor: i64) -> Result<(Preview, Vec
     let changes = &last.changes;
     let mut result = if let Some(review) = reviews::preview(db, &steps)? {
         review
+    } else if let Some(addition) = additions::preview(db, changes)? {
+        addition
     } else if !changes.is_empty()
         && changes
             .iter()

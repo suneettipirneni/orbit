@@ -1,5 +1,7 @@
 //! Clients describe *which* values they changed and which operation they
 //! observed. Only the server advances the accepted version of each resource.
+pub(super) mod containers;
+
 use super::{review, rows::Change, tags};
 use ring::hmac;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
@@ -29,7 +31,7 @@ pub enum Verdict {
 }
 
 pub(super) fn tag_delta(body: &str) -> bool {
-    body.starts_with(ADD) || body.starts_with(DELTA)
+    body.starts_with(ADD) || body.starts_with(DELTA) || body.starts_with(containers::MARKER)
 }
 
 fn marker(changes: &[Change], allow_delta: bool) -> &'static str {
@@ -52,7 +54,7 @@ pub(super) fn split(body: &str) -> Result<(&str, &str)> {
     }
     let count = usize::from_str_radix(body.get(MAGIC.len()..START).ok_or(InvalidQuery)?, 16)
         .map_err(|_| InvalidQuery)?;
-    let end = START + count * WIDTH;
+    let end = containers::end(body)? + count * WIDTH;
     if end + 32 > body.len() || !body.is_ascii() {
         return Err(InvalidQuery);
     }
@@ -207,9 +209,16 @@ fn resources(secret: &[u8], changes: &[Change], delta: bool) -> Result<BTreeSet<
 }
 
 pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<String> {
-    let marker = marker(changes, true);
-    let keys = resources(&super::packet::secret(db)?, changes, tag_delta(marker))?;
+    let secret = super::packet::secret(db)?;
+    let guards = containers::collect(&secret, changes)?;
+    let marker = if guards.is_empty() {
+        marker(changes, true)
+    } else {
+        containers::MARKER
+    };
+    let keys = resources(&secret, changes, tag_delta(marker))?;
     let mut header = format!("{marker}{:08x}", keys.len());
+    containers::propose(db, id, guards, &mut header)?;
     let mut previous = db.prepare_cached(
         "SELECT coalesce(
         (SELECT op FROM orbit_proposals WHERE resource=?1 ORDER BY seq DESC LIMIT 1),
@@ -231,6 +240,7 @@ pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<S
 // guard needs to retain its content for manual recovery.
 pub(super) struct Claims {
     pub keys: Vec<String>,
+    pub decks: Vec<i64>,
     pub initial: bool,
     pub verdict: Verdict,
 }
@@ -254,13 +264,20 @@ pub(super) fn verify(
     {
         return Ok(Claims {
             keys: vec![],
+            decks: vec![],
             initial: false,
             verdict,
         });
     }
     // Replaying a v1 log must reproduce its original whole-column claims.
     let delta = tag_delta(header);
-    let expected = marker(changes, delta);
+    let mut decks = vec![];
+    let expected = if header.starts_with(containers::MARKER) {
+        decks = containers::verify(secret, changes, header)?;
+        containers::MARKER
+    } else {
+        marker(changes, delta)
+    };
     let assignment = matches!(expected, ASSIGN | ADD);
     if !header.starts_with(expected)
         || matches!(verdict, Verdict::Staged | Verdict::Legacy)
@@ -269,12 +286,13 @@ pub(super) fn verify(
         return Err(InvalidQuery);
     }
     let keys: Vec<_> = resources(secret, changes, delta)?.into_iter().collect();
-    if keys.len() * WIDTH + START != header.len() {
+    let offset = containers::end(header)?;
+    if keys.len() * WIDTH + offset != header.len() {
         return Err(InvalidQuery);
     }
     let mut initial = verdict == Verdict::Accepted;
     for (i, key) in keys.iter().enumerate() {
-        let start = START + i * WIDTH;
+        let start = offset + i * WIDTH;
         if &header[start..start + 32] != key {
             return Err(InvalidQuery);
         }
@@ -282,6 +300,7 @@ pub(super) fn verify(
     }
     Ok(Claims {
         keys,
+        decks,
         initial,
         verdict,
     })
@@ -289,14 +308,28 @@ pub(super) fn verify(
 
 // Parent comparisons must happen against the live prefix, even when
 // verification ran on a background thread.
-pub(super) fn confirm(db: &Connection, id: &str, body: &str, claims: &Claims) -> Result<()> {
+pub(super) fn confirm(
+    db: &Connection,
+    id: &str,
+    body: &str,
+    claims: &Claims,
+    staged: bool,
+) -> Result<()> {
     if matches!(claims.verdict, Verdict::Legacy | Verdict::Conflict) {
+        return Ok(());
+    }
+    let offset = containers::end(body)?;
+    if offset != START {
+        containers::confirm(db, id, body)?;
+    }
+    // The staged path advances the ordinary keys in a single INSERT.
+    if staged {
         return Ok(());
     }
     let mut get = db.prepare_cached("SELECT op FROM orbit_versions WHERE resource=?1")?;
     let mut put = db.prepare_cached("INSERT OR REPLACE INTO orbit_versions VALUES(?1,?2)")?;
     for (i, key) in claims.keys.iter().enumerate() {
-        let start = START + i * WIDTH;
+        let start = offset + i * WIDTH;
         if claims.verdict == Verdict::Accepted {
             let last: Option<String> = get.query_row([key], |r| r.get(0)).optional()?;
             if last.as_deref().unwrap_or(SEED) != &body[start + 32..start + WIDTH] {

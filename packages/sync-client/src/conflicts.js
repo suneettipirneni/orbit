@@ -42,6 +42,16 @@ export function describeRating(review) {
 // Render plain strings on every host. A note may contain arbitrary HTML
 // and should never run as markup inside a conflict comparison.
 export function describeConflict(entry) {
+  if (entry.kind === "note" && entry.restoreDeck) {
+    return {
+      title: "Note from a deleted deck",
+      fields: entry.fields,
+      explanation:
+        "Restoring adds this note and its cards to “" +
+        entry.restoreDeck +
+        "”. The deleted deck stays removed.",
+    };
+  }
   if (entry.kind === "search") {
     return {
       title: entry.fields.length > 1 ? "Saved search rename" : "Saved search",
