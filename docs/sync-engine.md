@@ -411,9 +411,22 @@ arrival orders, fragmented content and restart between decisions.
 The [local deck overlay](../packages/anki-core/native/src/sync/deck_overlay.rs)
 keeps the deck visible for provisional cards while waiting for an ordered
 rejection. If a note addition loses the race, [comparison and recovery](../apps/sync/test/deck-recovery.test.ts)
-can restore one retained note and its new cards to the default deck in a single
-conditional operation. The destination name is part of the comparison. An
+can restore a retained note or [an entire import of new notes](../apps/sync/test/import-recovery.test.ts)
+to the default deck in one conditional operation. The destination name is
+part of the comparison. The preview samples at most three notes from a batch.
+Local validation checks every note, card and template again on restore.
+Peers stage large inserts before committing them with the decision. An
 offline decision remains provisional until the server orders it.
+
+Two devices can assign different row IDs to the same imported note. For
+new writes, creating, releasing or changing a nonempty GUID claims a
+[collection-specific opaque key](../packages/anki-core/native/src/sync/versions/resources.rs)
+for each affected GUID. A competing creation can therefore invalidate a
+whole pending restore. Ordinary field edits remain independent. The server
+can correlate uses of a key within the collection. It cannot inspect the
+GUID or validate the content. An [encrypted marker](../apps/sync/test/note-identity.test.ts)
+preserves the original write sets when replaying earlier history. Upgrade
+all writers together. Existing duplicates still need migration review.
 
 **Worked example.** Both devices start from card version `v7`. Offline, the phone grades
 Again (`P1`) and later Good (`P2` based on `P1`). The Mac grades Easy (`M1` based on `v7`)

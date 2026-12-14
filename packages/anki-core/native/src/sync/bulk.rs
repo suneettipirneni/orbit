@@ -16,12 +16,23 @@ const ROW_BATCH: usize = 1024;
 
 pub(super) fn eligible(decoded: &Decoded) -> bool {
     decoded.claims.initial
+        && decoded.changes.iter().any(staged)
         && decoded.changes.iter().all(|change| {
             change.before.is_null()
                 && change.after.is_array()
-                && change.key[0].is_i64()
-                && matches!(change.table.as_str(), "cards" | "notes" | "decks")
+                && match change.table.as_str() {
+                    "cards" | "notes" | "decks" => change.key[0].is_i64(),
+                    "orbit_resolutions" | "tags" => change.key[0].is_string(),
+                    _ => false,
+                }
         })
+}
+
+// Only the actual inserts use set-based publication. Keep the decision,
+// deck names and tag registrations on the ordinary reconciliation path
+// so the whole operation still has one commit and one conflict outcome.
+pub(super) fn staged(change: &Change) -> bool {
+    matches!(change.table.as_str(), "cards" | "notes")
 }
 
 pub(super) fn clear(db: &Connection) -> Result<()> {
@@ -80,7 +91,7 @@ impl Stage {
         let end = decoded.changes.len().min(self.rows + ROW_BATCH);
         while self.keys == decoded.claims.keys.len() && self.rows < end {
             let change = &decoded.changes[self.rows];
-            if change.table != "decks" {
+            if staged(change) {
                 let spec = change.spec()?;
                 let cells = spec.cells(&change.after)?;
                 let marks = vec!["?"; cells.len()].join(",");
@@ -179,7 +190,7 @@ pub(super) fn publish(
         changed.extend(
             changes
                 .iter()
-                .filter(|c| c.table != "decks")
+                .filter(|c| staged(c))
                 .map(|c| format!("{}:{}", c.table, c.key)),
         );
     }

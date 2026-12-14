@@ -59,11 +59,17 @@ function Comparisons() {
         <p role="status">{data.total ? "No older changes." : "All changes reviewed."}</p>
       )}
       {data?.entries.map((entry) => {
-        const { title, fields, explanation } = describeConflict(entry);
+        const { title, fields, explanation, sample } = describeConflict(entry);
         return (
           <section key={entry.id} className="grid min-w-0 gap-3 border-t pt-4">
             <h3 className="font-semibold [overflow-wrap:anywhere]">{title}</h3>
-            {!fields.length && <p>Changed items · {entry.tables.join(", ")}</p>}
+            {sample ? (
+              <p className="whitespace-pre-wrap rounded-md border p-3 [overflow-wrap:anywhere]">
+                {sample}
+              </p>
+            ) : (
+              !fields.length && <p>Changed items · {entry.tables.join(", ")}</p>
+            )}
             {fields.map((field, index) => (
               <div className="grid min-w-0 gap-2" key={index}>
                 <h4 className="text-xs font-medium">{field.name}</h4>

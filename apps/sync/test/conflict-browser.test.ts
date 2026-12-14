@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { browserActions } from "../../../packages/collection/src/native/browser/actions.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
+import { imported, importDeck } from "./import-fixture.ts";
 import { fixture, grade } from "./fixture.ts";
 
 test(
-  "the React comparison works offline and sends the chosen grade on reconnect",
+  "React restores an import, note, search and grade offline and sends the decisions on reconnect",
   { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 },
   async (t) => {
     const { chromium } = await import("playwright-core");
@@ -26,6 +27,7 @@ test(
     const note = b.db.invoke<{ fields: string[] }>("NewNote", { ntid });
     note.fields = ["<b>Offline addition</b>", "Back of retained note"];
     b.db.invoke("AddNote", { note, deckId: deck.id });
+    importDeck(b.db, phone, 32, 3, "Travel");
     const save = { action: "save", name: "Physics topics", scope: "all" } as const;
     browserActions(a.db).changeSavedSearch({ ...save, query: "Jupiter" });
     browserActions(b.db).changeSavedSearch({ ...save, query: "Moon" });
@@ -58,6 +60,12 @@ test(
     await dialog.getByText(/^Easy ·/).waitFor();
     await dialog.getByText(/^Good ·/).waitFor();
     assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const batch = dialog.locator("section").filter({ hasText: "Import · 32 notes · 32 cards" });
+    await batch.getByText(/Sample from this import.*Planet /s).waitFor();
+    await batch.getByText(/entire import to “Default”/).waitFor();
+    assert(!(await batch.innerText()).includes("Detailed answer"));
+    await batch.getByRole("button", { name: "Restore retained" }).click();
+    await batch.waitFor({ state: "detached" });
     const addition = dialog.locator("section").filter({ hasText: "Note from a deleted deck" });
     await addition.getByText("<b>Offline addition</b>", { exact: true }).waitFor();
     await addition.getByText(/to “Default”/).waitFor();
@@ -71,7 +79,7 @@ test(
     await dialog.getByRole("button", { name: "Restore retained" }).click();
     await dialog.getByText("All changes reviewed.").waitFor();
     const status = await engine.call("orbitLocalStatus", {});
-    assert.equal(status?.pending, 3);
+    assert.equal(status?.pending, 4);
     assert.equal(status?.conflicts, 0);
     await startRelay(Number(new URL(server.url).port));
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -83,6 +91,7 @@ test(
     await b.step(false, AbortSignal.timeout(5000));
     assert.deepEqual(b.db.query("SELECT ease FROM revlog"), [[3]]);
     assert.equal(b.status().conflicts, 0);
+    assert.equal(imported(b.db), 32);
     assert.deepEqual(
       b.db.query(
         "SELECT did FROM cards JOIN notes ON notes.id=cards.nid WHERE flds LIKE '<b>Offline addition%'",

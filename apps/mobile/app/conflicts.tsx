@@ -35,14 +35,20 @@ export default function Conflicts() {
           </Text>
         )}
         {data?.entries.map((entry) => {
-          const { title, fields, explanation } = describeConflict(entry);
+          const { title, fields, explanation, sample } = describeConflict(entry);
           return (
             <View key={entry.id} style={[s.panel, s.pad, { gap: 14 }]}>
               <Text accessibilityRole="header" style={s.label}>
                 {title}
               </Text>
-              {!fields.length && (
-                <Text style={s.sub}>Changed items · {entry.tables.join(", ")}</Text>
+              {sample ? (
+                <Text selectable style={s.body}>
+                  {sample}
+                </Text>
+              ) : (
+                !fields.length && (
+                  <Text style={s.sub}>Changed items · {entry.tables.join(", ")}</Text>
+                )
               )}
               {fields.map((field, index) => (
                 <View key={index} style={{ gap: 6 }}>

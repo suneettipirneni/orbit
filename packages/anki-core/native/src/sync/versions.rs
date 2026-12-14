@@ -2,11 +2,11 @@
 //! observed. Only the server advances the accepted version of each resource.
 pub(super) mod containers;
 
-use super::{review, rows::Change, tags};
-use ring::hmac;
+mod resources;
+use super::{packet::Payload, rows::Change, tags};
+pub(super) use resources::tracks_guids;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
-use std::collections::BTreeSet;
 
 // Hex header: marker, u32 count, then (128-bit opaque resource, 96-bit
 // predecessor operation) pairs in lexical order. Zero denotes the seed.
@@ -120,94 +120,6 @@ fn scalar(changes: &[Change]) -> bool {
     }
 }
 
-// A change to deck statistics must never reserve the deck name or a
-// different card's schedule. Use one resource per editable note field.
-fn resources(secret: &[u8], changes: &[Change], delta: bool) -> Result<BTreeSet<String>> {
-    let derived = hmac::sign(
-        &hmac::Key::new(hmac::HMAC_SHA256, secret),
-        b"Orbit/versions/v1",
-    );
-    let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
-    let mut result = BTreeSet::new();
-    let mut sets = BTreeSet::new();
-    for change in changes {
-        change.spec()?;
-        if change.table == "orbit_set_cards" {
-            if sets.insert(change.key[0].as_str().ok_or(InvalidQuery)?) {
-                let data = format!("set-members/0/{}", change.key[0]);
-                let token = hmac::sign(&key, data.as_bytes());
-                result.insert(hex::encode(&token.as_ref()[..16]));
-            }
-            continue;
-        }
-        let mut reserve = |domain: &str, ordinal: usize| {
-            let data = format!("{domain}/{ordinal}/{}", change.key);
-            let token = hmac::sign(&key, data.as_bytes());
-            result.insert(hex::encode(&token.as_ref()[..16]));
-        };
-        let (old, new) = (&change.before, &change.after);
-        match change.table.as_str() {
-            "cards" => {
-                if review::changed_schedule(old, new) {
-                    reserve("schedule", 0);
-                }
-                if old[2] != new[2] {
-                    reserve("membership", 0);
-                }
-                if old[16] != new[16] {
-                    reserve("flag", 0);
-                }
-            }
-            "notes" => {
-                let before = old[6]
-                    .as_str()
-                    .unwrap_or("")
-                    .split('\u{1f}')
-                    .collect::<Vec<_>>();
-                let after = new[6]
-                    .as_str()
-                    .unwrap_or("")
-                    .split('\u{1f}')
-                    .collect::<Vec<_>>();
-                for i in 0..before.len().max(after.len()) {
-                    if before.get(i) != after.get(i) {
-                        reserve("field", i);
-                    }
-                }
-                if delta && tags::edited(change) {
-                    let edits = tags::changes(
-                        old[5].as_str().ok_or(InvalidQuery)?,
-                        new[5].as_str().ok_or(InvalidQuery)?,
-                    );
-                    if edits.is_empty() {
-                        // A formatting-only rewrite still needs a predecessor.
-                        reserve("tags", 0);
-                    }
-                    for name in edits.into_keys() {
-                        reserve(&format!("note-tag/{}", hex::encode(name)), 0);
-                    }
-                } else if old[5] != new[5] {
-                    reserve("tags", 0);
-                }
-            }
-            "decks" if old[1] != new[1] => reserve("deck-name", 0),
-            "orbit_sets" => {
-                if old[1] != new[1] {
-                    reserve("set-title", 0);
-                }
-                if old[2] != new[2] {
-                    reserve("set-visibility", 0);
-                }
-            }
-            "library" => reserve("library", 0),
-            "config" => reserve("scheduling", 0),
-            "orbit_resolutions" => reserve("resolution", 0),
-            _ => {}
-        }
-    }
-    Ok(result)
-}
-
 pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<String> {
     let secret = super::packet::secret(db)?;
     let guards = containers::collect(&secret, changes)?;
@@ -216,7 +128,7 @@ pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<S
     } else {
         containers::MARKER
     };
-    let keys = resources(&secret, changes, tag_delta(marker))?;
+    let keys = resources::keys(&secret, changes, tag_delta(marker), true)?;
     let mut header = format!("{marker}{:08x}", keys.len());
     containers::propose(db, id, guards, &mut header)?;
     let mut previous = db.prepare_cached(
@@ -248,9 +160,10 @@ pub(super) struct Claims {
 pub(super) fn verify(
     secret: &[u8],
     body: &str,
-    changes: &[Change],
+    payload: &Payload,
     verdict: Option<Verdict>,
 ) -> Result<Claims> {
+    let changes = &payload.changes;
     let verdict = verdict.ok_or(InvalidQuery)?;
     let (header, _) = split(body)?;
     if header.is_empty()
@@ -285,7 +198,9 @@ pub(super) fn verify(
     {
         return Err(InvalidQuery);
     }
-    let keys: Vec<_> = resources(secret, changes, delta)?.into_iter().collect();
+    let keys: Vec<_> = resources::keys(secret, changes, delta, payload.tracks_guids)?
+        .into_iter()
+        .collect();
     let offset = containers::end(header)?;
     if keys.len() * WIDTH + offset != header.len() {
         return Err(InvalidQuery);

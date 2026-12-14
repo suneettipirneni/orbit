@@ -22,7 +22,7 @@ pub(super) fn reconcile(
     let mut plan = vec![];
     let mut conflict = rejected;
     for change in changes {
-        if fast && change.table != "decks" {
+        if fast && super::bulk::staged(change) {
             continue;
         }
         let spec = change.spec()?;

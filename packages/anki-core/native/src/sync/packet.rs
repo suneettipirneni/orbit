@@ -34,6 +34,11 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
     // Keep the projection version inside the authenticated ciphertext.
     // Old builds must stop before applying a new review with old rules.
     let mut bytes = Vec::new();
+    // Historical note writes have no identity claim. Mark new ones so
+    // replay always verifies the exact write set the server received.
+    if versions::tracks_guids(changed) {
+        bytes.push(b'G');
+    }
     if review_time::eligible(changed) {
         bytes.push(b'R');
     }
@@ -58,10 +63,16 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
 }
 
 pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
-    Ok(open(&secret(db)?, packet)?.0)
+    Ok(open(&secret(db)?, packet)?.changes)
 }
 
-pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<(Vec<Change>, bool)> {
+pub(super) struct Payload {
+    pub changes: Vec<Change>,
+    pub projected: bool,
+    pub tracks_guids: bool,
+}
+
+pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Payload> {
     let id = hex::decode(&packet.id).map_err(|_| InvalidQuery)?;
     if packet.id != hex::encode(&id) {
         return Err(InvalidQuery);
@@ -72,11 +83,20 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<(Vec<Change>, bool)
     let data = key(secret)?
         .open_in_place(nonce, aad(header), &mut bytes)
         .map_err(|_| InvalidQuery)?;
+    let tracks_guids = data.starts_with(b"G");
+    let data = data.strip_prefix(b"G").unwrap_or(data);
     let projected = data.starts_with(b"R");
     let payload = data.strip_prefix(b"R").unwrap_or(data);
     let changes: Vec<Change> = serde_json::from_slice(payload).map_err(|_| InvalidQuery)?;
     if projected && !review_time::eligible(&changes) {
         return Err(InvalidQuery);
     }
-    Ok((changes, projected))
+    if tracks_guids && (header.is_empty() || !versions::tracks_guids(&changes)) {
+        return Err(InvalidQuery);
+    }
+    Ok(Payload {
+        changes,
+        projected,
+        tracks_guids,
+    })
 }

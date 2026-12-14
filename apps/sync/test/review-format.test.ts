@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { openFixture, sealFixture } from "./packet-fixture.ts";
 import test from "node:test";
 import { answer } from "./fixture.ts";
 import { devices } from "./three-devices.ts";
@@ -7,25 +7,11 @@ import { devices } from "./three-devices.ts";
 // Recreate the previous encrypted format using the same real scheduler
 // rows. A fresh nonce keeps each test submission a separate operation.
 function replayPacket(key: string, packet: { id: string; body: string }, marker: string) {
-  const secret = Buffer.from(key, "hex");
   const header = packet.body.slice(0, 40 + 56);
   assert.equal(header.slice(32, 40), "00000001");
-  const aad = Buffer.from("Orbit/changes/v1/anki18" + header);
-  const sealed = Buffer.from(packet.body.slice(header.length), "hex");
-  const decoder = createDecipheriv("aes-256-gcm", secret, Buffer.from(packet.id, "hex"));
-  decoder.setAAD(aad);
-  decoder.setAuthTag(sealed.subarray(-16));
-  const text = Buffer.concat([decoder.update(sealed.subarray(0, -16)), decoder.final()]).toString();
+  const text = openFixture(key, packet, header);
   assert(text.startsWith("R["));
-  const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", secret, nonce);
-  cipher.setAAD(aad);
-  const body =
-    header +
-    cipher.update(marker + text.slice(1), "utf8", "hex") +
-    cipher.final("hex") +
-    cipher.getAuthTag().toString("hex");
-  return { id: nonce.toString("hex"), body, verdict: "accepted" as const };
+  return sealFixture(key, header, marker + text.slice(1));
 }
 
 test("unmarked historical grades replay unchanged and unknown formats stop before commit", async (t) => {

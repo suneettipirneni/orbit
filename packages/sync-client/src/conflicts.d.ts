@@ -8,7 +8,9 @@ export interface ConflictEntry {
   id: string;
   version: string;
   cursor: number;
-  kind: "note" | "review" | "search" | "other";
+  kind: "note" | "review" | "search" | "import" | "other";
+  /** Counts cover the entire operation. Only short front-field excerpts reach the UI. */
+  batch?: { notes: number; cards: number; sample: string[] };
   subject?: string;
   caption?: string | null;
   /** Existing destination for a new note whose original deck was removed. */
@@ -49,4 +51,5 @@ export function describeConflict(entry: ConflictEntry): {
   title: string;
   fields: ConflictEntry["fields"];
   explanation: string;
+  sample?: string;
 };

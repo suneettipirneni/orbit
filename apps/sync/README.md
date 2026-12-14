@@ -25,7 +25,9 @@ conflicts retain their original decisions. Deck creation, removal and moves into
 a deck now use version 3 write headers on protocol 2. Update the server and
 all linked clients before making these changes. Old readers cannot apply
 the new header. A mixed fleet can still submit earlier writes without the
-deck checks.
+deck checks. New note creations, deletions and GUID changes also carry an
+encrypted identity marker. Older clients stop at this marker. Drain old
+outboxes first because earlier writes lack the extra identity check.
 
 ## Start from an existing collection
 
@@ -367,7 +369,13 @@ shown in the comparison when Orbit can verify the replacement is safe.
   its new cards to the displayed default deck. The removed deck stays deleted.
   Orbit checks the available note type, field count, card templates, IDs and
   review history again when you choose. An incompatible change stays archived.
-  Multi-note imports and later offline grades are separate from this recovery.
+- For an import of new notes into deleted decks, the comparison shows totals
+  and up to three first-field excerpts. **Restore retained** restores all the
+  notes and their new cards together into the displayed default deck. Orbit
+  checks every row, including those outside the preview. Any occupied ID,
+  duplicate GUID or incompatible template blocks the whole restore. Mixed
+  edits, schema changes and later offline reviews stay separate. An interrupted
+  upload resumes after restart. Other devices see the import once it commits.
 - For a competing saved search, compare the original, current and retained queries.
   Renaming checks the source and destination together. Review both names before
   restoring. A value marked **Removed** deletes that entry.
@@ -468,6 +476,7 @@ a grade on an imported card and competing offline learning steps.
 | Situation                                             | Server rule                                                                                                      |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Two answers to the same scheduled turn                | Accept the first proposal matching the schedule version. Return the other as a conflict for comparison.          |
+| Concurrent additions of the same note GUID            | Check the same opaque key even across different row IDs. Retain the stale operation.                             |
 | Edits to different fields of one note                 | Advance each field independently.                                                                                |
 | Different tags on one note                            | Advance each changed membership independently.                                                                   |
 | Only adding tags, including across several notes      | Apply additions in server order. Rebase the whole batch if any predecessor is stale.                             |
@@ -541,6 +550,14 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   a server downgrade preserves IDs, ciphertext, versions and fragment boundaries.
   The relay checks the 8 MiB limit on the request and on expanded packet bodies
   before making any decisions. It stores the same hex log for all clients.
+- An encrypted `G` before the optional review marker identifies writes that
+  claim each nonempty note GUID introduced or released. The client derives
+  an ordinary resource key from the GUID using the collection key. The
+  server sees repeated use of the same key within a collection. It compares
+  versions without receiving the GUID or note text. Peers recompute the keys
+  before applying changes. Historical unmarked packets replay with their
+  original claims. This check arbitrates concurrent writes and does not
+  deduplicate existing notes or enforce a unique index on the seed.
 - Version 3 adds [deck checks](src/authority/containers.rs) before the ordinary
   claims. The prefix contains two big-endian 32-bit counts for ordinary claims
   and deck checks respectively. Each check contains one byte for reference

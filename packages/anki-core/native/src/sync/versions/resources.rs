@@ -1,0 +1,123 @@
+//! Deterministic opaque resource keys shared by proposal and verification.
+use super::Change;
+use crate::sync::{review, tags};
+use ring::hmac;
+use rusqlite::{Error::InvalidQuery, Result};
+use std::collections::BTreeSet;
+
+// The same imported note can receive different row IDs on two devices.
+// Claim both sides of an identity change, leaving regular field edits
+// independent so two peers can still update different fields offline.
+fn changed_guids(change: &Change) -> impl Iterator<Item = &str> {
+    let mut values = [None, None];
+    if change.table == "notes" && change.before[1] != change.after[1] {
+        values = [change.before[1].as_str(), change.after[1].as_str()];
+    }
+    values.into_iter().flatten().filter(|guid| !guid.is_empty())
+}
+
+pub(in crate::sync) fn tracks_guids(changes: &[Change]) -> bool {
+    changes
+        .iter()
+        .any(|change| changed_guids(change).next().is_some())
+}
+
+// A change to deck statistics must never reserve the deck name or a
+// different card's schedule. Use one resource per editable note field.
+pub(super) fn keys(
+    secret: &[u8],
+    changes: &[Change],
+    delta: bool,
+    identities: bool,
+) -> Result<BTreeSet<String>> {
+    let derived = hmac::sign(
+        &hmac::Key::new(hmac::HMAC_SHA256, secret),
+        b"Orbit/versions/v1",
+    );
+    let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
+    let mut result = BTreeSet::new();
+    let mut sets = BTreeSet::new();
+    for change in changes {
+        change.spec()?;
+        if change.table == "orbit_set_cards" {
+            if sets.insert(change.key[0].as_str().ok_or(InvalidQuery)?) {
+                let data = format!("set-members/0/{}", change.key[0]);
+                let token = hmac::sign(&key, data.as_bytes());
+                result.insert(hex::encode(&token.as_ref()[..16]));
+            }
+            continue;
+        }
+        if identities {
+            for guid in changed_guids(change) {
+                let data = format!("note-guid/{}", hex::encode(guid));
+                let token = hmac::sign(&key, data.as_bytes());
+                result.insert(hex::encode(&token.as_ref()[..16]));
+            }
+        }
+        let mut reserve = |domain: &str, ordinal: usize| {
+            let data = format!("{domain}/{ordinal}/{}", change.key);
+            let token = hmac::sign(&key, data.as_bytes());
+            result.insert(hex::encode(&token.as_ref()[..16]));
+        };
+        let (old, new) = (&change.before, &change.after);
+        match change.table.as_str() {
+            "cards" => {
+                if review::changed_schedule(old, new) {
+                    reserve("schedule", 0);
+                }
+                if old[2] != new[2] {
+                    reserve("membership", 0);
+                }
+                if old[16] != new[16] {
+                    reserve("flag", 0);
+                }
+            }
+            "notes" => {
+                let before = old[6]
+                    .as_str()
+                    .unwrap_or("")
+                    .split('\u{1f}')
+                    .collect::<Vec<_>>();
+                let after = new[6]
+                    .as_str()
+                    .unwrap_or("")
+                    .split('\u{1f}')
+                    .collect::<Vec<_>>();
+                for i in 0..before.len().max(after.len()) {
+                    if before.get(i) != after.get(i) {
+                        reserve("field", i);
+                    }
+                }
+                if delta && tags::edited(change) {
+                    let edits = tags::changes(
+                        old[5].as_str().ok_or(InvalidQuery)?,
+                        new[5].as_str().ok_or(InvalidQuery)?,
+                    );
+                    if edits.is_empty() {
+                        // A formatting-only rewrite still needs a predecessor.
+                        reserve("tags", 0);
+                    }
+                    for name in edits.into_keys() {
+                        reserve(&format!("note-tag/{}", hex::encode(name)), 0);
+                    }
+                } else if old[5] != new[5] {
+                    reserve("tags", 0);
+                }
+            }
+            "decks" if old[1] != new[1] => reserve("deck-name", 0),
+            "orbit_sets" => {
+                if old[1] != new[1] {
+                    reserve("set-title", 0);
+                }
+                if old[2] != new[2] {
+                    reserve("set-visibility", 0);
+                }
+            }
+            "library" => reserve("library", 0),
+            "config" => reserve("scheduling", 0),
+            "orbit_resolutions" => reserve("resolution", 0),
+            _ => {}
+        }
+    }
+    Ok(result)
+}

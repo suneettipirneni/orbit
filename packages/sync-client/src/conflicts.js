@@ -42,6 +42,21 @@ export function describeRating(review) {
 // Render plain strings on every host. A note may contain arbitrary HTML
 // and should never run as markup inside a conflict comparison.
 export function describeConflict(entry) {
+  if (entry.kind === "import" && entry.batch) {
+    const { notes, cards, sample } = entry.batch;
+    const fronts = sample.map((value) => value.trim()).filter(Boolean);
+    return {
+      title: "Import · " + notes.toLocaleString() + " notes · " + cards.toLocaleString() + " cards",
+      fields: [],
+      sample: fronts.length ? "Sample from this import\n" + fronts.join("\n") : undefined,
+      explanation:
+        entry.canRestore && entry.restoreDeck
+          ? "Restoring adds the entire import to “" +
+            entry.restoreDeck +
+            "”. Deleted decks stay removed."
+          : "Orbit couldn’t verify every note and card. The entire import stays in the archive.",
+    };
+  }
   if (entry.kind === "note" && entry.restoreDeck) {
     return {
       title: "Note from a deleted deck",

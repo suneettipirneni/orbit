@@ -4,7 +4,13 @@ import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
 import { importFile } from "../../../packages/collection/src/native/transfers/import-results.ts";
 import assert from "node:assert/strict";
 
-export function importDeck(db: CoreCollection, dir: string, count: number, repeats = 830) {
+export function importDeck(
+  db: CoreCollection,
+  dir: string,
+  count: number,
+  repeats = 830,
+  deck = "Astronomy::Planets",
+) {
   const path = join(dir, "notes.json");
   const notes = Array.from({ length: count }, (_, i) => ({
     fields: ["Planet " + i, "Detailed answer " + i + " " + "0123456789abcdef".repeat(repeats)],
@@ -12,7 +18,7 @@ export function importDeck(db: CoreCollection, dir: string, count: number, repea
   writeFileSync(
     path,
     JSON.stringify({
-      default_deck: "Astronomy::Planets",
+      default_deck: deck,
       default_notetype: "Basic",
       notes,
     }),

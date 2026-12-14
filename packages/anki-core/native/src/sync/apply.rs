@@ -66,13 +66,13 @@ pub(super) struct Decoded {
 
 impl Decoded {
     pub fn new(secret: &[u8], packet: Packet, verdict: Option<versions::Verdict>) -> Result<Self> {
-        let (changes, projected) = packet::open(secret, &packet)?;
-        let claims = versions::verify(secret, &packet.body, &changes, verdict)?;
+        let payload = packet::open(secret, &packet)?;
+        let claims = versions::verify(secret, &packet.body, &payload, verdict)?;
         Ok(Self {
             packet,
-            changes,
+            changes: payload.changes,
             claims,
-            projected,
+            projected: payload.projected,
         })
     }
 }
