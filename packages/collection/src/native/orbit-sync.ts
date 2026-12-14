@@ -127,6 +127,7 @@ export function openOrbitSync(
     offline = false,
     accessDenied = false,
     lastSync = 0;
+  let updateRequired: "app" | "server" | undefined;
   let active: ReturnType<typeof run> | undefined;
   let controller: AbortController | undefined;
   let waiting = false;
@@ -178,8 +179,9 @@ export function openOrbitSync(
         AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
       );
       accessDenied = page.accessDenied === true;
-      offline = accessDenied;
-      if (!accessDenied) lastSync = Date.now();
+      updateRequired = page.updateRequired;
+      offline = accessDenied || !!updateRequired;
+      if (!offline) lastSync = Date.now();
       return { ...page, reviewChanged };
     } catch (error) {
       if (request.signal.aborted && !closed)
@@ -227,6 +229,7 @@ export function openOrbitSync(
       offline,
       lastSync,
       ...(accessDenied ? { accessDenied } : {}),
+      ...(updateRequired ? { updateRequired } : {}),
     }),
     step(wait: boolean) {
       if (active) return active;

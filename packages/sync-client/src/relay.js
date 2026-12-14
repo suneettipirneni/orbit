@@ -4,7 +4,15 @@ import { pack, supportsBase64, unpackPreview } from "./packet-encoding.js";
 import { fetchSeedObject } from "./seed.js";
 import { applyDeltas, decodePage, deltaWindow, standardWindow } from "./delta.js";
 
+const protocol = 3;
 class AccessDenied extends Error {}
+class UpdateRequired extends Error {
+  constructor(response) {
+    super("Incompatible Orbit Sync protocol.");
+    // Protocol 2 servers return 426 without a version header.
+    this.target = Number(response.headers.get("Orbit-Protocol")) > protocol ? "app" : "server";
+  }
+}
 
 // An adapter for any host that can supply an encrypted outbox and atomic
 // apply. The browser app proxies this through its private collection owner.
@@ -93,13 +101,14 @@ export function createRelayAdapter({
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        protocol: channel === "collection" ? 2 : undefined,
+        protocol: collection ? protocol : undefined,
         cursor: page.cursor,
         encoding: encodedUpload ? "base64" : undefined,
         packets: encodedUpload ? packets.map(pack) : packets,
         wait: wait && !packets.length && !uploads.head && !seed,
       }),
     });
+    if (collection && response.status === 426) throw new UpdateRequired(response);
     if (response.status === 401) throw new AccessDenied("Sync relay returned 401");
     if (!response.ok) throw Error("Sync relay returned " + response.status);
     if (seed && response.headers.get("Orbit-Seed") === seed)
@@ -121,6 +130,15 @@ export function createRelayAdapter({
     try {
       result = await exchange(signal, wait);
     } catch (error) {
+      if (error instanceof UpdateRequired) {
+        ahead.discard();
+        return {
+          ...(await store.status()),
+          changed: false,
+          more: false,
+          updateRequired: error.target,
+        };
+      }
       if (!(error instanceof AccessDenied)) throw error;
       return { ...(await store.status()), changed: false, more: false, accessDenied: true };
     }

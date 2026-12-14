@@ -65,7 +65,13 @@ import type { TimeMachineCommands } from "./time-machine.ts";
 import type { StudySetCommands } from "./study-sets.ts";
 export * from "./study-sets.ts";
 export * from "./export.ts";
-import type { FullSyncDirection, SyncOverview, SyncActivity, SyncSettings } from "./sync";
+import type {
+  FullSyncDirection,
+  SyncOverview,
+  OrbitSyncStatus,
+  SyncActivity,
+  SyncSettings,
+} from "./sync";
 export { validSyncSettings } from "./sync.ts";
 export type {
   CollectionTransfer,
@@ -477,7 +483,7 @@ export interface Commands
   orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
   orbitLocalStatus: {
     input: Record<string, never>;
-    output: { cursor: number; pending: number; conflicts: number } | null;
+    output: OrbitSyncStatus | null;
   };
   orbitMediaStatus: {
     input: Record<string, never>;
@@ -496,6 +502,7 @@ export interface Commands
       interrupted?: boolean;
       reviewChanged?: boolean;
       accessDenied?: boolean;
+      updateRequired?: "app" | "server";
       seedRemaining?: number;
       cursor: number;
       pending: number;

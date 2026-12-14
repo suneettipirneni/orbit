@@ -16,12 +16,24 @@ struct RelayEncodingTests {
             let rows = try #require(raw["packets"] as? [[String: String]])
             #expect(rows == [["id": id, "body": compact ? base64 : hex]])
             #expect(raw["encoding"] as? String == (compact ? "base64" : nil))
-            #expect(raw["protocol"] as? Int == 2)
+            #expect(raw["protocol"] as? Int == 3)
         }
         #expect(try RelayEncoding.unpack(base64) == hex)
         #expect(throws: OrbitError.self) { try RelayEncoding.unpack(base64, limit: 30) }
         #expect(throws: OrbitError.self) { try RelayEncoding.unpack("AA==\n") }
         #expect(throws: OrbitError.self) { try RelayEncoding.pack("abcd00z1") }
+    }
+
+    @Test func protocolMismatchPreservesLocalStatus() throws {
+        #expect(RelayUpdate.target(serverVersion: nil) == .server)
+        #expect(RelayUpdate.target(serverVersion: "2") == .server)
+        #expect(RelayUpdate.target(serverVersion: "4") == .app)
+        let progress = OrbitProgress(cursor: 5, changed: false, more: false, pending: 2,
+                                     conflicts: 1, updateRequired: .server)
+        let raw = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(progress)) as? Object)
+        #expect(raw["updateRequired"] as? String == "server")
+        #expect(raw["accessDenied"] == nil)
+        #expect(raw["pending"] as? Int == 2 && raw["cursor"] as? Int == 5)
     }
 
     @Test func responseKeepsEchoBytesAndDropsBrokenPreviewOnly() throws {

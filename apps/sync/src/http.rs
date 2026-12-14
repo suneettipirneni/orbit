@@ -76,6 +76,12 @@ async fn authenticate(
     };
     req.extensions_mut().insert(user);
     let mut response = next.run(req).await;
+    if response.status() == StatusCode::UPGRADE_REQUIRED {
+        response.headers_mut().insert(
+            "orbit-protocol",
+            header::HeaderValue::from(u16::from(crate::log::CURRENT)),
+        );
+    }
     response.headers_mut().insert(
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-store"),
@@ -90,24 +96,25 @@ async fn changes(
     headers: HeaderMap,
     Json(mut input): Json<Exchange>,
 ) -> Result<Response, StatusCode> {
-    let window =
-        if input.protocol == Some(2) && headers.get("orbit-delta").is_some_and(|v| v == "1") {
-            Window::Delta
-        } else {
-            Window::Standard
-        };
+    let window = if input.protocol.is_some() && headers.get("orbit-delta").is_some_and(|v| v == "1")
+    {
+        Window::Delta
+    } else {
+        Window::Standard
+    };
     if input.packets.len() > window.limit() || input.cursor < 0 {
         return Err(StatusCode::BAD_REQUEST);
     }
     // Never let an older client append writes that omit version claims.
-    if !log.compatible(&input) {
+    let mut rx = log.subscribe();
+    let head = *rx.borrow_and_update();
+    if !head.accepts(input.protocol) {
         return Err(StatusCode::UPGRADE_REQUIRED);
     }
     // Subscribe before checking the head. No SQLite lock is held while idle.
     if input.wait && input.packets.is_empty() {
-        let mut rx = log.subscribe();
         let mut access = user.subscribe();
-        if *rx.borrow_and_update() == input.cursor {
+        if head.cursor == input.cursor {
             tokio::select! {
                 _ = rx.changed() => {},
                 _ = access.changed() => {},

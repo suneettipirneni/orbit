@@ -111,7 +111,7 @@ may span many pages. Its intermediate packets return an empty `changed` list, so
 the visible review turn and cached queries stay intact. Only its final packet
 can publish content or retire the local operation.
 
-The collection adapter uses [protocol 2](../../apps/sync/README.md#who-decides-what).
+The collection adapter uses [protocol 3](../../apps/sync/README.md#upgrade-a-linked-collection).
 The server supplies `verdict` on received packets. Outbound submissions contain
 only an ID and authenticated body. A successful push lets the client remember
 the last stored packet ID and the server checkpoint. A restart can safely
@@ -135,6 +135,14 @@ supporting servers when the JS runtime provides native typed-array codecs or
 Node's Buffer. A failed exchange retries with the original format. Hosts with
 neither API can use the same adapter without adding a polyfill. See the
 [wire format](../../apps/sync/README.md#protocol-and-limits) for details.
+
+A collection 426 sets `updateRequired` to `"app"` or `"server"`. Subscribe with
+`useSyncStatus(describeSyncUpdate)` or call `describeSyncUpdate(client.getSnapshot())`.
+The notice includes the pending count. Reads and edits continue locally and
+`lastSync` stays unchanged. An outdated app pauses until explicit retry or
+restart. For an older server the session retries once per minute, on reconnect
+or on `client.syncNow()`. The sender never downgrades the collection protocol
+or reseals saved work to bypass the version check.
 
 A relay 401 sets `accessDenied` and `offline` on the affected channel. Background
 requests pause. Local writes still update the pending count and the last successful

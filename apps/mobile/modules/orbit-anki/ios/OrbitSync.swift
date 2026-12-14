@@ -22,6 +22,13 @@ extension Collection {
         defer { idleRequest = nil }
         let response: RelayPage?
         do { response = try await exchange.page() }
+        catch RelayError.updateRequired(let target) {
+            orbitReadAhead.discard()
+            let state = try call("OrbitSync", ["action": "status"])
+            return try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
+                                     pending: state.read("pending"), conflicts: state.read("conflicts"),
+                                     updateRequired: target)
+        }
         catch RelayError.accessDenied {
             return try .denied(call("OrbitSync", ["action": "status"]))
         }

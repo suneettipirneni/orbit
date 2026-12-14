@@ -1,5 +1,5 @@
 // The persistent queue and native bridge always use lowercase hex. Convert
-// only the HTTP copy. Hosts without a native codec keep using protocol 2.
+// only the HTTP copy. Hosts without a native codec keep using hex.
 const typed =
   typeof Uint8Array.fromHex === "function" &&
   typeof Uint8Array.fromBase64 === "function" &&

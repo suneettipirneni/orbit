@@ -1,5 +1,6 @@
 import {
   describeInitialMedia,
+  describeSyncUpdate,
   useMediaStatus,
   usePendingNotice,
   useSyncClient,
@@ -12,6 +13,7 @@ import { Button, s } from "./ui";
 // Keep transfer progress outside the list and the review subscription.
 export function SyncNotice() {
   const client = useSyncClient();
+  const update = useSyncStatus(describeSyncUpdate);
   const denied = useSyncStatus((state) => state.accessDenied);
   const mediaDenied = useMediaStatus((state) => state.accessDenied);
   const progress = useMediaStatus(describeInitialMedia);
@@ -25,15 +27,15 @@ export function SyncNotice() {
   const notice = usePendingNotice();
   return (
     <>
-      {(denied || mediaDenied) && (
+      {(update || denied || mediaDenied) && (
         <>
           <Text accessibilityLiveRegion="polite" style={s.sub}>
-            Sync access expired or revoked · Saved on this device
+            {update || "Sync access expired or revoked · Saved on this device"}
           </Text>
           <Button secondary label="Retry sync" press={() => client.syncNow()} />
         </>
       )}
-      {!!progress && !denied && <Text style={s.sub}>{progress}</Text>}
+      {!!progress && !update && !denied && <Text style={s.sub}>{progress}</Text>}
       {!!notice && !denied && !mediaDenied && (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {notice}
@@ -45,7 +47,7 @@ export function SyncNotice() {
           label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
           press={() => router.push("/conflicts")}
         />
-      ) : !denied && !mediaDenied && !notice && media ? (
+      ) : !update && !denied && !mediaDenied && !notice && media ? (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {media}
         </Text>

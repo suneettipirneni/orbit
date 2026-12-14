@@ -11,13 +11,31 @@ snapshot can include cards, review history and media. After pairing, attachments
 their own transfer queue so a large file cannot hold up an answer.
 New enrollments support [per-device access](#manage-device-access). Keep the owner file safe. There is no account recovery.
 
-**Upgrading an experimental replica** requires every linked device to finish
-uploading and downloading with the old builds first. Check for zero pending
-operations on every device and back up their profiles and the server. Then update
-the server and all devices together. Protocol 2 can read the old log. It rejects
-new submissions without version information. Keep any unsent older profile
-intact and use its matching builds to finish syncing before upgrading.
-This applies to the new note tag format too. Current builds replay old tag
+## Upgrade a linked collection
+
+Back up the profiles and the relay together. When possible, let every old device
+finish uploading and downloading first. Upgrade the Rust server, then update each
+app in place. Keep the original profile and its local queue, especially on devices
+returning from a long absence. Re-pairing a new copy cannot recover unsent edits.
+
+The new server initially accepts collection protocols 2 and 3. The first
+[protocol 3 upload that adds to the log](test/protocol-upgrade.test.ts) requires
+protocol 3 for all subsequent collection reads and writes. This includes staged
+fragments and retained conflicts. A poll, duplicate receipt or failed transaction
+doesn't make the switch. The minimum survives restart in `stream.sqlite`. Keep
+the upgraded server in place. Older servers cannot enforce this minimum.
+Attachment transfers keep their own protocol.
+
+If Orbit says to update the server, local study still works. Update the server,
+then choose **Retry sync** or wait for the next automatic check. If Orbit says to
+update the app, install the compatible build and reopen the same profile.
+Earlier builds may show only an offline indicator. A returning device can
+[retry a queued protocol 2 grade](test/review-format.test.ts) after upgrading,
+even when a newer answer already won on the server.
+
+For much older builds with unversioned writes, finish syncing with the matching
+builds before upgrading. Current servers reject new unversioned submissions.
+Current builds replay old tag
 history. Older clients cannot read per-tag writes, and older servers reject them.
 New grades and their undos carry an encrypted replay marker. Grades, undos
 and restores can also [omit unchanged deck descriptions](test/compact-review.test.ts).
@@ -26,7 +44,7 @@ Older clients stop at the first packet with an unfamiliar marker. Upgrade all
 clients together before grading. Current builds can replay the earlier JSON
 formats and keep their existing outbox bytes on retry. Existing recorded
 conflicts retain their original decisions. Deck creation, removal and moves into
-a deck now use version 3 write headers on protocol 2. Update the server and
+a deck use version 3 write headers, independent of the transport protocol. Update the server and
 all linked clients before making these changes. Old readers cannot apply
 the new header. A mixed fleet can still submit earlier writes without the
 deck checks. New note creations, deletions and GUID changes also carry an
@@ -565,11 +583,13 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
-- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 2, cursor, packets, wait}`. Each packet has
+- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 3, cursor, packets, wait}`. Each packet has
   a 96-bit hex ID and a body in lowercase hex by default. The response contains `head` and ordered
   `changes` with a cursor and server-issued `verdict` for each ID and body.
   The possible verdicts are `accepted`, `rebased`, `conflict`, `staged` and `legacy`.
-  A protocol mismatch returns HTTP 426. Repeated IDs with the same bytes are safe.
+  A protocol mismatch returns HTTP 426 with `Orbit-Protocol` set to the newest
+  supported version. Protocol 2 servers omit this header. See the [upgrade
+  procedure](#upgrade-a-linked-collection). Repeated IDs with the same bytes are safe.
   A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
   cursors and wakes waiting readers after commit. Polling is optional.
 - A collection client can request the next page while committing the current

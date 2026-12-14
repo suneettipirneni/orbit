@@ -6,6 +6,7 @@ import { createMutations } from "./mutations.js";
 import { createPendingNotice } from "./pending-notice.js";
 import { store } from "./store.js";
 export { selectSnapshot } from "./store.js";
+export { describeSyncUpdate } from "./pending-notice.js";
 export { createRelayAdapter } from "./relay.js";
 export { describeInitialMedia, mediaKeys, mediaView } from "./media.js";
 

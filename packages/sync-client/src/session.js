@@ -5,14 +5,14 @@ import { localProgress } from "./local-progress.js";
 export function startSession(status, invalidate, adapter, scope = "collection") {
   let timer, request;
   let active = true,
-    denied = false,
+    paused = false,
     closed = false,
     dirty = false,
     waiting = false,
     failures = 0;
   const local = localProgress(status, adapter, scope);
   function schedule(delay, wait = false) {
-    if (closed || denied || !active) return;
+    if (closed || paused || !active) return;
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
   }
@@ -53,16 +53,23 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       const { cursor } = page;
       // Missing hints from older owners always take the safe path.
       const reviewChanged = scope === "collection" && page.reviewChanged !== false;
-      if (page.accessDenied) {
+      if (page.accessDenied || page.updateRequired) {
         // Preserve the last confirmed time and the local outbox. Normal
         // mutations still refresh counts without sending more credentials.
-        denied = true;
+        // An operator can upgrade a relay while the app is open. Probe
+        // once a minute or on reconnect, never on every local keystroke.
+        paused = page.updateRequired !== "server";
+        if (!paused) {
+          failures = 1;
+          delay = 60000;
+        }
         status.publish(
           Object.freeze({
             ...status.getSnapshot(),
             ...counts,
             offline: true,
-            accessDenied: true,
+            accessDenied: page.accessDenied,
+            updateRequired: page.updateRequired,
           }),
         );
         void local.refresh();
@@ -121,7 +128,7 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
   return {
     wake,
     retry() {
-      denied = false;
+      paused = false;
       resume();
     },
     setActive(value) {

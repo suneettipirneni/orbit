@@ -329,6 +329,15 @@ can serve as the replication log.
 
 ## Replication protocol
 
+[Protocol 3](../apps/sync/README.md#upgrade-a-linked-collection) lets the
+relay enforce a minimum reader version without inspecting encrypted data.
+The first new entry submitted under protocol 3 and the version change commit
+together. The server rechecks compatibility inside the write transaction,
+including requests that were already waiting when another device upgraded.
+Orbit chose a collection-wide boundary because the server cannot know which
+sealed operation first needs a newer reader. A [browser test](../apps/sync/test/update-browser.test.ts)
+covers a grade and reload while the server is outdated, then recovery on retry.
+
 Use a complete local replica of structured data. Keep only the working set in JS memory.
 The server sequences changes and owns the accepted version of each opaque resource.
 The [implemented protocol](../apps/sync/README.md#who-decides-what) records the

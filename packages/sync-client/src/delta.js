@@ -1,6 +1,6 @@
 import { supportsBase64, unpack } from "./packet-encoding.js";
 
-// A standard protocol 2 server ignores the request header. Keep its
+// A server without delta support ignores the request header. Keep its
 // 64-entry bound until an actual response confirms the larger window.
 export const standardWindow = 64;
 export const deltaWindow = 256;

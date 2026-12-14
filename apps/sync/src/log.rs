@@ -1,6 +1,8 @@
 //! Durable log and long-poll notifications for one collection.
 //! Serialize SQLite access on a blocking thread. Keep the lock through the
 //! head notification so observers never see a newer head followed by an older one.
+mod compatibility;
+pub use compatibility::{Head, CURRENT};
 mod page;
 use crate::{
     authority, fragments,
@@ -15,7 +17,7 @@ use tokio::sync::watch;
 #[derive(Clone)]
 pub struct Log {
     db: Arc<Mutex<Connection>>,
-    head: watch::Sender<i64>,
+    head: watch::Sender<Head>,
     collection: bool,
 }
 
@@ -52,12 +54,18 @@ impl Log {
             ) STRICT;",
         )?;
         if collection {
+            compatibility::install(&db)?;
             fragments::install(&db)?;
             authority::install(&db)?;
         } else {
             crate::media::install(&db)?;
         }
-        let (head, _) = watch::channel(head(&db)?);
+        let (head, _) = watch::channel(Head {
+            cursor: head(&db)?,
+            minimum: collection
+                .then(|| compatibility::minimum(&db))
+                .transpose()?,
+        });
         Ok(Self {
             db: Arc::new(Mutex::new(db)),
             head,
@@ -65,12 +73,8 @@ impl Log {
         })
     }
 
-    pub fn subscribe(&self) -> watch::Receiver<i64> {
+    pub fn subscribe(&self) -> watch::Receiver<Head> {
         self.head.subscribe()
-    }
-
-    pub fn compatible(&self, request: &Exchange) -> bool {
-        request.protocol == self.collection.then_some(2)
     }
 
     // A retry after a lost response must be byte-for-byte identical. Any
@@ -89,6 +93,19 @@ impl Log {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
         let old = head(&tx).map_err(storage_error)?;
+        // A writer may have raised the minimum since HTTP admission.
+        // Check inside the same transaction that assigns server order.
+        let current = Head {
+            cursor: old,
+            minimum: self
+                .collection
+                .then(|| compatibility::minimum(&tx))
+                .transpose()
+                .map_err(storage_error)?,
+        };
+        if !current.accepts(request.protocol) {
+            return Err(StatusCode::UPGRADE_REQUIRED);
+        }
         if request.cursor > old {
             return Err(StatusCode::CONFLICT);
         }
@@ -147,9 +164,17 @@ impl Log {
             }
         }
         let through = head(&tx).map_err(storage_error)?;
+        if through > old && request.protocol > current.minimum {
+            if let Some(version) = request.protocol {
+                compatibility::advance(&tx, version).map_err(storage_error)?;
+            }
+        }
         tx.commit().map_err(storage_error)?;
         if through > old {
-            self.head.send_replace(through);
+            self.head.send_replace(Head {
+                cursor: through,
+                minimum: request.protocol,
+            });
         }
         let changes = page::read(
             &db,

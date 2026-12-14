@@ -12,6 +12,7 @@ import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 import {
   describeInitialMedia,
+  describeSyncUpdate,
   useMutation,
   useSyncStatus,
   useMediaStatus,
@@ -56,15 +57,16 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
       <CardHeader>
         <CardTitle>Orbit Sync</CardTitle>
         <CardDescription role="status">
-          {state.accessDenied
-            ? "Sync access expired or revoked · Saved on this device"
-            : state.offline
-              ? "Offline · Saved on this Mac"
-              : state.pending
-                ? "Sending changes…"
-                : state.lastSync
-                  ? "Connected"
-                  : "Connecting…"}
+          {describeSyncUpdate(state) ||
+            (state.accessDenied
+              ? "Sync access expired or revoked · Saved on this device"
+              : state.offline
+                ? "Offline · Saved on this Mac"
+                : state.pending
+                  ? "Sending changes…"
+                  : state.lastSync
+                    ? "Connected"
+                    : "Connecting…")}
         </CardDescription>
         <CardAction>
           <Button disabled={retry.pending} action={() => retry.run().catch(() => null)}>

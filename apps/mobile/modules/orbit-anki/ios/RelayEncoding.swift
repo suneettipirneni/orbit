@@ -40,6 +40,7 @@ enum RelayEncoding {
 }
 
 struct RelayUpload: Sendable {
+    static let collectionProtocol = 3
     struct Packet: Encodable, Sendable {
         let id: String
         let body: String
@@ -67,6 +68,6 @@ struct RelayUpload: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
         return try encoder.encode(Payload(cursor: cursor, packets: rows, wait: wait,
-                                          protocol: media ? nil : 2, encoding: pack ? "base64" : nil))
+                                          protocol: media ? nil : Self.collectionProtocol, encoding: pack ? "base64" : nil))
     }
 }

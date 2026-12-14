@@ -13,14 +13,15 @@ export function createPendingNotice(status) {
   }
   function show() {
     stop();
-    const { pending, offline, accessDenied } = status.getSnapshot();
-    if (!pending || accessDenied) return notice.publish("");
+    const { pending, offline, accessDenied, updateRequired } = status.getSnapshot();
+    if (!pending || accessDenied || updateRequired) return notice.publish("");
     const count = pending === 1 ? "One change" : pending.toLocaleString() + " changes";
     notice.publish((offline ? "Offline" : "Syncing") + " · " + count + " saved on this device");
   }
   const detach = status.subscribe(() => {
-    const { pending, accessDenied } = status.getSnapshot();
-    if (!pending || accessDenied || pending >= burst || notice.getSnapshot()) show();
+    const { pending, accessDenied, updateRequired } = status.getSnapshot();
+    if (!pending || accessDenied || updateRequired || pending >= burst || notice.getSnapshot())
+      show();
     else timer ??= setTimeout(show, delay);
   });
   return {
@@ -31,4 +32,19 @@ export function createPendingNotice(status) {
       notice.clear();
     },
   };
+}
+
+// Both native shells and the web workspace use the same status selector.
+// An update never consumes queued edits or changes the current review.
+export function describeSyncUpdate({ updateRequired, pending }) {
+  if (!updateRequired) return "";
+  const target = updateRequired === "app" ? "Orbit" : "the Orbit Sync server";
+  const action = "Update " + target + " to resume syncing.";
+  if (!pending) return action;
+  return (
+    action +
+    " " +
+    (pending === 1 ? "One change" : pending.toLocaleString() + " changes") +
+    " saved on this device."
+  );
 }

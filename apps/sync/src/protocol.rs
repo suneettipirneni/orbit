@@ -2,8 +2,8 @@
 use crate::encoding::Encoding;
 use serde::{Deserialize, Serialize};
 
-// Opt in over HTTP so an old server still accepts the exact protocol 2
-// request. Never send a larger batch until the server confirms support.
+// Delta windows are independent of the collection protocol. Never send
+// a larger batch until the server confirms support.
 #[derive(Clone, Copy)]
 pub enum Window {
     Standard,

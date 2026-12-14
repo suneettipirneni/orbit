@@ -10,7 +10,19 @@ final class RelaySession: NSObject, URLSessionTaskDelegate {
     }
 }
 
-enum RelayError: Error { case accessDenied }
+enum RelayError: Error {
+    case accessDenied
+    case updateRequired(RelayUpdate)
+}
+
+enum RelayUpdate: String, Encodable, Sendable {
+    case app, server
+
+    // Protocol 2 relays don't include a version in the 426 response.
+    static func target(serverVersion: String?) -> Self {
+        (Int(serverVersion ?? "") ?? 0) > RelayUpload.collectionProtocol ? .app : .server
+    }
+}
 
 struct OrbitProgress: Encodable, Sendable {
     let cursor: Int
@@ -22,6 +34,7 @@ struct OrbitProgress: Encodable, Sendable {
     var seedRemaining: Int? = nil
     var keys: [String]? = nil
     var accessDenied: Bool? = nil
+    var updateRequired: RelayUpdate? = nil
     var interrupted: Bool? = nil
     var reviewChanged: Bool? = nil
 
@@ -86,6 +99,9 @@ struct RelayExchange: Sendable {
         if task.isCancelled { return nil }
         let (bytes, response) = try result.get()
         if (response as? HTTPURLResponse)?.statusCode == 401 { throw RelayError.accessDenied }
+        if !media, let http = response as? HTTPURLResponse, http.statusCode == 426 {
+            throw RelayError.updateRequired(.target(serverVersion: http.value(forHTTPHeaderField: "Orbit-Protocol")))
+        }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw OrbitError("Sync unavailable.")
         }

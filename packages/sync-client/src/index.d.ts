@@ -33,6 +33,8 @@ export interface SyncPage {
   reviewChanged?: boolean;
   /** The server refused this credential. Pause until explicit retry. */
   accessDenied?: boolean;
+  /** Relay protocol mismatch. No new local cursor has been acknowledged. */
+  updateRequired?: "app" | "server";
   seedRemaining?: number;
   receiving?: number;
   cursor: number;
@@ -66,6 +68,7 @@ export interface MutationOptions<I, O> {
 }
 export type SyncState = Readonly<{
   accessDenied?: boolean;
+  updateRequired?: "app" | "server";
   /** Local invalidations for the most recent media page. */
   keys?: readonly string[];
   /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
@@ -80,6 +83,7 @@ export type SyncState = Readonly<{
   offline: boolean;
   lastSync: number;
 }>;
+export function describeSyncUpdate(state: Pick<SyncState, "updateRequired" | "pending">): string;
 export function describeInitialMedia(
   state: Pick<SyncState, "seedRemaining" | "offline" | "accessDenied">,
 ): string;

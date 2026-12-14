@@ -1,5 +1,6 @@
 import {
   describeInitialMedia,
+  describeSyncUpdate,
   useMediaStatus,
   usePendingNotice,
   useSyncClient,
@@ -11,11 +12,12 @@ import { Button } from "@orbit/ui/button";
 // studying available and let the owner restore access out of band.
 export function AccessNotice() {
   const client = useSyncClient();
+  const update = useSyncStatus(describeSyncUpdate);
   const denied = useSyncStatus((s) => s.accessDenied);
   const mediaDenied = useMediaStatus((s) => s.accessDenied);
   const notice = usePendingNotice();
   const progress = useMediaStatus(describeInitialMedia);
-  if (!denied && !mediaDenied)
+  if (!update && !denied && !mediaDenied)
     return (
       <>
         {notice && (
@@ -28,7 +30,9 @@ export function AccessNotice() {
     );
   return (
     <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
-      <span role="status">Sync access expired or revoked. Changes are saved on this device.</span>
+      <span role="status">
+        {update || "Sync access expired or revoked. Changes are saved on this device."}
+      </span>
       <Button size="sm" variant="outline" action={client.syncNow}>
         Retry sync
       </Button>
