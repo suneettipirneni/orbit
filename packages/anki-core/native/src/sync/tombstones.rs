@@ -4,7 +4,7 @@
 use super::{
     fragments,
     packet::{self, Packet},
-    review,
+    review_contribution::Contribution,
     rows::Change,
     versions,
 };
@@ -14,35 +14,38 @@ use serde_json::Value;
 pub(super) fn retire_grades(db: &Connection, card: &str, changed: &mut Vec<String>) -> Result<()> {
     let secret = packet::secret(db)?;
     let schedule = versions::schedule_resource(&secret, card);
-    // The proposal index includes imports. Don't decode a whole bulk
-    // operation here. Its own ordered echo reconciles those rows together.
+    // SQLite can read the size without loading overflow pages. Only
+    // small operations need decryption here. Large imports have no
+    // contribution and are never materialized during a deletion.
     let mut query = db.prepare_cached(
-        "SELECT o.id,o.body FROM orbit_proposals p JOIN orbit_outbox o ON o.id=p.op
-         WHERE p.resource=?1 AND octet_length(o.body)<=?2 ORDER BY p.seq DESC",
+        "SELECT o.id, CASE WHEN octet_length(o.body)<=?2 THEN o.body END, g.contribution
+         FROM orbit_proposals p JOIN orbit_outbox o ON o.id=p.op
+         LEFT JOIN orbit_large_reviews g ON g.op=p.op
+         WHERE p.resource=?1 ORDER BY p.seq DESC",
     )?;
     let mut rows = query.query(params![schedule, fragments::SIZE])?;
     while let Some(row) = rows.next()? {
-        let packet = Packet {
-            id: row.get(0)?,
-            body: row.get(1)?,
-        };
-        let payload = packet::open(&secret, &packet)?;
-        if !payload.projected {
-            continue;
-        }
-        let Some(log) = payload
-            .changes
-            .iter()
-            .find(|c| c.table == "revlog" && c.before.is_null())
-        else {
+        let grade = if let Some(body) = row.get::<_, Option<String>>(1)? {
+            let packet = Packet {
+                id: row.get(0)?,
+                body,
+            };
+            let payload = packet::open(&secret, &packet)?;
+            if !payload.projected {
+                continue;
+            }
+            let Some(grade) = Contribution::from_projected(&payload.changes)? else {
+                continue;
+            };
+            grade
+        } else if let Some(data) = row.get::<_, Option<Vec<u8>>>(2)? {
+            serde_json::from_slice(&data).map_err(|_| InvalidQuery)?
+        } else {
             continue;
         };
         // Sibling burial can reserve multiple schedules in one answer.
-        if format!("[{}]", log.after[1]) != card || !withdraw(db, log, changed)? {
-            continue;
-        }
-        for deck in payload.changes.iter().filter(|c| c.table == "decks") {
-            subtract(db, deck, changed)?;
+        if format!("[{}]", grade.log.after[1]) == card && withdraw(db, &grade.log, changed)? {
+            grade.subtract(db, changed)?;
         }
     }
     Ok(())
@@ -72,23 +75,4 @@ fn withdraw(db: &Connection, log: &Change, changed: &mut Vec<String>) -> Result<
     spec.write(db, &key, &value)?;
     changed.push(spec.invalidation(&key));
     Ok(true)
-}
-
-// Only undo this grade's contribution. Preserve other pending study,
-// deck changes and study-day rollover. The confirmed base stays intact.
-fn subtract(db: &Connection, deck: &Change, changed: &mut Vec<String>) -> Result<()> {
-    let spec = deck.spec()?;
-    let key = deck.key.to_string();
-    let mut live = spec.read(db, &key)?;
-    if live.is_null() {
-        return Ok(());
-    }
-    let common =
-        review::deck_progress(&deck.after[4], &deck.before[4], &live[4]).ok_or(InvalidQuery)?;
-    if common != live[4] {
-        live[4] = common;
-        spec.write(db, &key, &live)?;
-        changed.push(spec.invalidation(&key));
-    }
-    Ok(())
 }

@@ -5,7 +5,7 @@ use anki_proto::decks::deck::Common;
 use prost::Message;
 use serde_json::Value;
 
-fn decode(value: &Value) -> Option<Common> {
+pub(super) fn decode(value: &Value) -> Option<Common> {
     Common::decode(hex::decode(value.as_str()?).ok()?.as_slice()).ok()
 }
 

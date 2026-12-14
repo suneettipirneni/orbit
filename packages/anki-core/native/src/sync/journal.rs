@@ -89,6 +89,9 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
 
 fn enqueue(db: &Connection, changes: &[Change]) -> Result<()> {
     let packet = seal(db, changes)?;
+    if packet.body.len() > fragments::SIZE && super::review_time::eligible(changes) {
+        super::large_reviews::save(db, &packet.id, changes)?;
+    }
     if changes
         .first()
         .is_some_and(|c| c.table == "orbit_resolutions")

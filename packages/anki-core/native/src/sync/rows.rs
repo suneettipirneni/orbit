@@ -60,7 +60,7 @@ pub const TABLES: &[Table] = &[
     table("graves", "oid,type,usn", 2, &[]),
 ];
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Change {
     pub table: String,
     pub key: Value,

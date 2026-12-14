@@ -324,9 +324,10 @@ space on both devices and the relay.
   keeps the face you were reading on screen and disables its rating controls.
   Start another deck explicitly when you're ready.
 - When a deletion wins before your offline grade, Orbit removes the affected
-  card from the local queue as soon as it applies the deletion. Ordinary
-  pending grades for that card stop contributing to history and deck totals
-  at that point. If you lose the connection again, Orbit keeps the encrypted
+  card from the local queue as soon as it applies the deletion. Pending
+  grades for that card stop contributing to history and deck totals at
+  that point, even [partway through a large upload](test/large-review.test.ts).
+  If you lose the connection again, Orbit keeps the encrypted
   work queued. Once the server's rejection arrives, the grade appears under
   **Compare changes**. It cannot bring back a deleted card.
 - If two devices answer the same scheduled turn offline, the first valid answer in relay

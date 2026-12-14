@@ -8,12 +8,14 @@ mod decks;
 mod fragments;
 mod group;
 mod journal;
+mod large_reviews;
 mod library;
 mod merge;
 mod packet;
 mod preparation;
 mod reconcile;
 mod review;
+mod review_contribution;
 mod review_receipts;
 mod review_time;
 mod rows;
@@ -157,6 +159,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     }
     tx.execute("DELETE FROM orbit_local", [])?;
     tx.execute("INSERT INTO orbit_local VALUES(1,?1)", [key])?;
+    large_reviews::install(&tx)?;
     conflicts::install(&tx)?;
     conflicts::install_receipts(&tx)?;
     for table in TABLES {

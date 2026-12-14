@@ -43,6 +43,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [linked offline review recovery](../apps/sync/test/review-branch.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
 [optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
+[fragmented grades, upgrades and interrupted deletions](../apps/sync/test/large-review.test.ts),
 [resumable imports larger than one request](../apps/sync/test/fragments.test.ts),
 [local edits and grades during import preparation](../apps/sync/test/preparation.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
@@ -470,10 +471,19 @@ The [local projection](../packages/anki-core/native/src/sync/tombstones.rs)
 withdraws the affected card and its pending single-review contributions in
 one transaction. It looks up the card's schedule proposals, checks the live
 history row and reverses the grade's study-day contribution. It leaves the
-encrypted outbox and acknowledgement counts intact. Older unmarked operations
-and oversized transactions reconcile through their own ordered echoes.
-A successful local deletion can already have an undo in the queue, so its own
-acknowledgement preserves that later local state.
+encrypted outbox and acknowledgement counts intact. A successful local
+deletion can already have an undo in the queue, so its own acknowledgement
+preserves that later local state.
+
+A long description in a deck row can split a single answer across many
+upload pages. For those grades the [native journal](../packages/anki-core/native/src/sync/large_reviews.rs)
+saves the history row and each affected deck's before and after daily counters
+in the local database alongside the encrypted operation. This lets the owner
+withdraw the contribution without opening a large packet. An upgrade rebuilds
+these records once for pending grades. Partial uploads and lost responses
+preserve them. The ordered acknowledgement removes them in the same transaction
+as the outbox entry. Portable exports omit them. Older unmarked operations
+still reconcile through their own ordered echoes.
 
 **History identity.** Anki stores a review under its timestamp in milliseconds.
 Two cards can have legitimate answers at the same instant. In keeping with

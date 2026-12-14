@@ -133,6 +133,9 @@ pub(super) fn write(
         return Err(InvalidQuery);
     }
     if own {
+        if decoded.projected && packet.body.len() > fragments::SIZE {
+            tx.execute("DELETE FROM orbit_large_reviews WHERE op=?1", [&packet.id])?;
+        }
         // Clearing both proposal indexes one entry at a time can cost more
         // than the import itself. Only truncate after the last pending echo.
         if tx
