@@ -1,7 +1,16 @@
 import { ratingFeedbackMs } from "@orbit/contracts/study-review";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
-import { Suspense, use, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
+import {
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useOptimistic,
+  useState,
+} from "react";
 import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   FadeInDown,
@@ -64,6 +73,13 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const { pending: busy, run } = useButtonAction();
   const [selected, select] = useOptimistic<Grade | undefined>(undefined);
   const reduceMotion = useReducedMotion();
+  const activity = useId();
+  const focused = useIsFocused();
+  const remaining = turn?.remaining ?? 0;
+  useEffect(() => {
+    if (!busy || error) db.reviewActivity(activity, answers, focused && !error ? remaining : 0);
+  }, [activity, answers, busy, error, focused, remaining]);
+  useEffect(() => () => db.reviewActivity(activity, 0, 0), [activity]);
   const [solid, setSolid] = useState(!glassAvailable);
 
   const { bottom, left, right } = useSafeAreaInsets();

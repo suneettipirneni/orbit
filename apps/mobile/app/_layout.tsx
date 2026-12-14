@@ -4,6 +4,9 @@ import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "react-native";
 import { color } from "../src/ui";
 
+// Keep the tabs underneath an editor opened from the Quick Actions widget.
+export const unstable_settings = { anchor: "(tabs)" };
+
 export default function Root() {
   const theme = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
   return (

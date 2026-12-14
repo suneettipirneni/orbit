@@ -140,6 +140,7 @@ extension Collection {
             throw error
         }
         issued = nil
+        widgetsChanged()
         try? record(changes.map {
             HistoryEvent(ref: $0.card.ref, field: "State", before: $0.suspend ? "Active" : "Suspended",
                          after: $0.suspend ? "Suspended" : "Active", source: incoming ? "Study set" : "Browser")
