@@ -78,16 +78,16 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
     // Let independent preferences rebase separately. If a preset or card
     // changed too, retain the original all-or-nothing scheduling operation.
     if changed.iter().all(|c| c.table == "config") {
-        for setting in &changed {
-            enqueue(db, std::slice::from_ref(setting))?;
+        for setting in &mut changed {
+            enqueue(db, std::slice::from_mut(setting))?;
         }
     } else {
-        enqueue(db, &changed)?;
+        enqueue(db, &mut changed)?;
     }
     crate::media::snapshot::save(db, attachments)
 }
 
-fn enqueue(db: &Connection, changes: &[Change]) -> Result<()> {
+fn enqueue(db: &Connection, changes: &mut [Change]) -> Result<()> {
     let packet = seal(db, changes)?;
     if packet.body.len() > fragments::SIZE && super::review_time::eligible(changes) {
         super::large_reviews::save(db, &packet.id, changes)?;

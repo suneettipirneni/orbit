@@ -31,11 +31,18 @@ function seedCollection() {
     FROM cards c,notes n WHERE n.id!=c.nid`);
 }
 
-async function sample(mode: "local" | "offline" | "media") {
+async function sample(mode: "local" | "offline" | "media" | "description") {
   const sync = mode !== "local";
   const file = join(dir, mode + ".anki2");
   copyFileSync(seed, file);
   using db = openCollection(file, { allowSnapshotReaders: true });
+  // Seed before enabling capture so the measurement counts just reviews.
+  // The trigger and shadow still see the full row on every offline grade.
+  if (mode === "description") {
+    const deck = db.invoke<{ normal: { description: string } }>("GetDeck", { did: 1 });
+    deck.normal.description = "Offline astronomy notes. ".repeat(4000);
+    db.invoke("UpdateDeck", deck);
+  }
   if (sync) db.invoke("OrbitSync", { action: "enable", key });
   // Stage a backlog on the independent native worker. Count the actions
   // that actually overlap it, so a fast scan cannot masquerade as load.
@@ -84,6 +91,10 @@ async function sample(mode: "local" | "offline" | "media") {
     return { p50: values[499], p95: values[949], p99: values[989] };
   }
   const result = { grade: stats(timings), undo: stats(undos) };
+  if (mode === "description") {
+    const [[maxBodyBytes]] = db.query("SELECT max(octet_length(body)) FROM orbit_outbox");
+    return { ...result, maxBodyBytes };
+  }
   if (!scan) return result;
   const stageMs = await staging;
   assert.equal((await scan<{ pending: number }>("status")).pending, attachments);
@@ -99,6 +110,7 @@ try {
     local: await sample("local"),
     offlineCapture: await sample("offline"),
     duringMediaCapture: await sample("media"),
+    offlineWith100KBDescription: await sample("description"),
   });
 } finally {
   rmSync(dir, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 //! The server sees an opaque write set and the sealed changes. The AAD
 //! binds the write set, protocol and schema to the encrypted payload.
-use super::{review_time, rows::Change, versions};
+use super::{review_decks, review_time, rows::Change, versions};
 use ring::{
     aead,
     rand::{SecureRandom, SystemRandom},
@@ -30,7 +30,7 @@ fn aad(header: &str) -> aead::Aad<Vec<u8>> {
 
 // A fresh random 96-bit nonce identifies each immutable operation. Retries
 // always resend the already sealed bytes, even after process death.
-pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
+pub(super) fn seal(db: &Connection, changed: &mut [Change]) -> Result<Packet> {
     // Keep the projection version inside the authenticated ciphertext.
     // Old builds must stop before applying a new review with old rules.
     let mut bytes = Vec::new();
@@ -39,8 +39,12 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
     if versions::tracks_guids(changed) {
         bytes.push(b'G');
     }
-    if review_time::eligible(changed) {
+    let projected = review_time::eligible(changed);
+    if projected {
         bytes.push(b'R');
+    }
+    if review_decks::compact(changed, projected) {
+        bytes.push(b'D');
     }
     serde_json::to_writer(&mut bytes, changed).map_err(|_| InvalidQuery)?;
     let mut id = [0; 12];
@@ -86,8 +90,11 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Payload> {
     let tracks_guids = data.starts_with(b"G");
     let data = data.strip_prefix(b"G").unwrap_or(data);
     let projected = data.starts_with(b"R");
-    let payload = data.strip_prefix(b"R").unwrap_or(data);
+    let data = data.strip_prefix(b"R").unwrap_or(data);
+    let compact = data.starts_with(b"D");
+    let payload = data.strip_prefix(b"D").unwrap_or(data);
     let changes: Vec<Change> = serde_json::from_slice(payload).map_err(|_| InvalidQuery)?;
+    review_decks::validate(&changes, projected, compact)?;
     if projected && !review_time::eligible(&changes) {
         return Err(InvalidQuery);
     }

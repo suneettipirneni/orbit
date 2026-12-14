@@ -43,6 +43,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [linked offline review recovery](../apps/sync/test/review-branch.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
 [optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
+[compact review packets and replay against older grades](../apps/sync/test/compact-review.test.ts),
 [fragmented grades, upgrades and interrupted deletions](../apps/sync/test/large-review.test.ts),
 [resumable imports larger than one request](../apps/sync/test/fragments.test.ts),
 [local edits and grades during import preparation](../apps/sync/test/preparation.test.ts),
@@ -475,8 +476,18 @@ encrypted outbox and acknowledgement counts intact. A successful local
 deletion can already have an undo in the queue, so its own acknowledgement
 preserves that later local state.
 
-A long description in a deck row can split a single answer across many
-upload pages. For those grades the [native journal](../packages/anki-core/native/src/sync/large_reviews.rs)
+**Deck metadata during review.** Grades, undos and review restores use an
+[encrypted reference](../packages/anki-core/native/src/sync/review_decks.rs)
+when a deck's unchanged `kind` blob exceeds 64 bytes. The authenticated
+`D` marker follows any `G` and `R` markers. Both images carry the same SHA-256
+digest of the uppercase hex projection. The relay sees the same version claims.
+Devices keep full rows locally. A grade can merge its daily progress with a
+concurrent description edit. A restore requires the original metadata to still
+match. An actual description edit sends its full values. Older full-row grades
+remain readable, and clients that predate `D` stop at the first compact write.
+
+Large add-on data in the same protobuf as daily counters can still split a
+single answer across upload pages. For those grades the [native journal](../packages/anki-core/native/src/sync/large_reviews.rs)
 saves the history row and each affected deck's before and after daily counters
 in the local database alongside the encrypted operation. This lets the owner
 withdraw the contribution without opening a large packet. An upgrade rebuilds

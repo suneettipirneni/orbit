@@ -16,6 +16,7 @@ mod preparation;
 mod reconcile;
 mod review;
 mod review_contribution;
+mod review_decks;
 mod review_receipts;
 mod review_time;
 mod rows;

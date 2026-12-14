@@ -9,6 +9,7 @@ use super::{
 };
 use crate::sync::{
     review::{correct_schedule, deck_progress},
+    review_decks::kind_matches,
     versions::single_claim,
 };
 use rusqlite::{Connection, Error::InvalidQuery, Result};
@@ -108,7 +109,7 @@ pub(super) fn swap(
 }
 
 fn replace_progress(live: &Value, winner: &Change, steps: &[Step]) -> Option<Value> {
-    if !live.is_array() || live[5] != winner.after[5] {
+    if !live.is_array() || !kind_matches(&winner.after[5], &live[5]) {
         return None;
     }
     // Subtract just the winning answer, then add each step's own delta.
@@ -121,7 +122,7 @@ fn replace_progress(live: &Value, winner: &Change, steps: &[Step]) -> Option<Val
             .changes
             .iter()
             .find(|c| c.table == "decks" && c.key == winner.key)?;
-        if deck.before[5] != live[5] || deck.after[5] != live[5] {
+        if deck.before[5] != deck.after[5] || !kind_matches(&deck.before[5], &live[5]) {
             return None;
         }
         common = deck_progress(&deck.before[4], &deck.after[4], &common)?;

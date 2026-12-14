@@ -19,8 +19,10 @@ new submissions without version information. Keep any unsent older profile
 intact and use its matching builds to finish syncing before upgrading.
 This applies to the new note tag format too. Current builds replay old tag
 history. Older clients cannot read per-tag writes, and older servers reject them.
-New grades and their undos carry an encrypted replay marker. An older client
-will stop at these packets. Upgrade all clients together. Existing recorded
+New grades and their undos carry an encrypted replay marker. Grades, undos
+and restores can also [omit unchanged deck descriptions](test/compact-review.test.ts).
+Older clients stop at the first packet with an unfamiliar marker. Upgrade all
+clients together. Current builds can replay both formats. Existing recorded
 conflicts retain their original decisions. Deck creation, removal and moves into
 a deck now use version 3 write headers on protocol 2. Update the server and
 all linked clients before making these changes. Old readers cannot apply
@@ -706,8 +708,9 @@ for the viewport, motion settings and timing boundaries.
 
 The native benchmark measures grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
 local, offline capture and capture while staging 4,096 attachments. The overlap count
-shows how many grade calls began before the staging callback. This excludes UI and
-network latency.
+shows how many grade calls began before the staging callback. A separate offline
+run adds a 100 KB description before capture and reports the largest queued
+grade or undo body in bytes. These measurements exclude UI and network latency.
 
 Build the release server before running the import benchmark. It imports 8,000
 notes and measures the native sender and receiver over the same server-issued

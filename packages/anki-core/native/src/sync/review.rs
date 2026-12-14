@@ -43,7 +43,7 @@ pub fn correct_deck(before: &Value, after: &Value, live: &Value) -> Option<Value
     if !before.is_array()
         || !after.is_array()
         || !live.is_array()
-        || live[5] != before[5]
+        || !super::review_decks::kind_matches(&before[5], &live[5])
         || [0, 1, 2, 3, 5]
             .iter()
             .any(|&i: &usize| before[i] != after[i])

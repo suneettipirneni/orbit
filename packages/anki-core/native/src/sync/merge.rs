@@ -1,4 +1,4 @@
-use super::{review, rows::Change};
+use super::{review, review_decks, rows::Change};
 use serde_json::Value;
 
 // None means retain the entire operation as a conflict. In particular, never
@@ -60,7 +60,17 @@ pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -
         }
         "decks" => {
             if next[4] != base[4] {
-                result[4] = review::deck_progress(&base[4], &next[4], &current[4])?;
+                // A compact row misses the full-row equality shortcut above.
+                // Keep exact counter bytes on undo, and apply only the delta
+                // when a peer has edited this deck in the meantime.
+                result[4] = if base[5].is_object()
+                    && (0..5).all(|i| base[i] == current[i])
+                    && review_decks::kind_matches(&base[5], &current[5])
+                {
+                    next[4].clone()
+                } else {
+                    review::deck_progress(&base[4], &next[4], &current[4])?
+                };
             }
             &[2, 3, 4]
         }

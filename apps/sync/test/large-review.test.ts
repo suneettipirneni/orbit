@@ -4,11 +4,15 @@ import { checkReplicas, deckFixture, signal, step } from "./deck-fixture.ts";
 import { answer } from "./fixture.ts";
 import { devices } from "./three-devices.ts";
 
-// A normal grade updates a deck's daily counts. A long description in
-// the enclosing Anki deck row can make even that one answer span pages.
+// Anki embeds add-on data in the same protobuf as daily counters.
+// Exercise fragmented grades even when unchanged descriptions are omitted.
 function enlarge(a: Peer, did: number) {
-  const deck = a.db.invoke<{ normal: { description: string } }>("GetDeck", { did });
-  deck.normal.description = "Offline astronomy notes. ".repeat(4000);
+  const deck = a.db.invoke<{ common: { other: string } }>("GetDeck", { did });
+  deck.common.other = Buffer.from(
+    JSON.stringify({
+      studyAddon: "Offline astronomy notes. ".repeat(4000),
+    }),
+  ).toString("base64");
   a.db.invoke("UpdateDeck", deck);
 }
 
