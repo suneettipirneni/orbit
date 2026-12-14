@@ -7,11 +7,15 @@ import {
   DialogFooter,
 } from "@orbit/ui/components/ui/dialog";
 import { FieldError, Field, FieldLabel, FieldDescription } from "@orbit/ui/components/ui/field";
-import { Input } from "@orbit/ui/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbit/ui/components/ui/input-group";
+import { DeckCover } from "@orbit/ui/components/deck-cover";
+import type { DeckArt } from "@orbit/contracts";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
+import { CoverPicker } from "./deck-customizer";
+import { useDeckArt, notifyCoverChange } from "./deck-mark";
 
 export function NewDeck({
   close,
@@ -24,6 +28,16 @@ export function NewDeck({
 }) {
   const [name, setName] = useState("");
   const { pending, run: execute } = useButtonAction();
+  const [draft, setDraft] = useState<DeckArt>();
+  const path = name.trim();
+  // The automatic palette hashes the root name. Let typing settle before recoloring the preview.
+  const [previewPath, setPreviewPath] = useState(path);
+  useEffect(() => {
+    const timer = setTimeout(() => setPreviewPath(path), 250);
+    return () => clearTimeout(timer);
+  }, [path]);
+  const { inherited } = useDeckArt(path.includes("::") ? path : previewPath);
+  const art = draft ?? inherited;
   const [error, setError] = useState("");
   return (
     <Dialog
@@ -33,55 +47,77 @@ export function NewDeck({
         if (!open && !pending) close();
       }}
     >
-      <DialogContent aria-labelledby="deck-title">
+      <DialogContent
+        aria-labelledby="deck-title"
+        className="cover-editor max-h-[calc(100dvh-1rem)] gap-0 overflow-y-auto rounded-2xl p-0 sm:max-w-[432px]"
+      >
         <form
-          className="grid gap-4"
+          className="new-deck grid min-w-0 grid-cols-1"
           onSubmit={(e) => {
             e.preventDefault();
             e.stopPropagation();
 
             return execute(async (signal) => {
               try {
-                const deck = await request("createDeck", { name }, signal);
+                const deck = await request("createDeck", { name, art: draft }, signal);
                 created(deck.id);
+                if (draft) notifyCoverChange();
               } catch (reason) {
                 setError(String(reason instanceof Error ? reason.message : reason));
               }
             });
           }}
         >
-          <DialogHeader>
+          <DialogHeader className="px-4 pt-4 pb-3 [@media(max-height:550px)]:py-2">
             <DialogTitle id="deck-title">New deck</DialogTitle>
           </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor="new-deck-name">Deck name</FieldLabel>
-            <Input
-              id="new-deck-name"
-              aria-describedby="new-deck-hint"
-              autoFocus
-              required
-              maxLength={256}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+          <Field className="gap-1.5 px-4">
+            <FieldLabel className="[@media(max-height:550px)]:sr-only" htmlFor="new-deck-name">
+              Deck name
+            </FieldLabel>
+            <InputGroup>
+              <InputGroupAddon>
+                <DeckCover {...art} mini />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="new-deck-name"
+                placeholder="Deck name"
+                aria-describedby="new-deck-hint"
+                autoFocus
+                required
+                disabled={pending}
+                maxLength={256}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError("");
+                }}
+              />
+            </InputGroup>
             <FieldDescription id="new-deck-hint">Use :: to create a subdeck.</FieldDescription>
-            {filtered && (
-              <div className="flex">
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto p-0"
-                  type="button"
-                  disabled={pending}
-                  onClick={filtered}
-                >
-                  Create a filtered deck…
-                </Button>
-              </div>
-            )}
+            {error && <FieldError role="alert">{error}</FieldError>}
           </Field>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
+          <CoverPicker
+            path={path}
+            art={art}
+            canReset={!!draft}
+            onChange={setDraft}
+            busy={pending}
+          />
+          <DialogFooter className="sticky bottom-0 z-20 m-0 flex-row items-center justify-end bg-popover p-3 [@media(max-height:550px)]:py-2">
+            {filtered && (
+              <Button
+                variant="link"
+                size="sm"
+                className="mr-auto px-0 text-caption"
+                aria-label="Create a filtered deck…"
+                type="button"
+                disabled={pending}
+                onClick={filtered}
+              >
+                Filtered deck…
+              </Button>
+            )}
             <Button variant="outline" type="button" disabled={pending} onClick={close}>
               Cancel
             </Button>

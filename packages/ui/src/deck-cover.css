@@ -1,7 +1,24 @@
 @layer components {
+  .deck-cover,
+  .cover-swatch {
+    --cover: color-mix(in oklab, var(--pigment) 64%, #394452);
+    --horizon: color-mix(in oklab, var(--light) 55%, #e5d5ba);
+    --pigment: #176dff;
+    --light: #70edff;
+  }
+  :is(.deck-cover, .cover-swatch)[data-cover="gold"] {
+    --pigment: #e59515;
+    --light: #fff39b;
+  }
+  :is(.deck-cover, .cover-swatch)[data-cover="lime"] {
+    --pigment: #57a127;
+    --light: #e3fa86;
+  }
+  :is(.deck-cover, .cover-swatch)[data-cover="midnight"] {
+    --pigment: #2e326e;
+    --light: #b09bff;
+  }
   .deck-cover {
-    --cover: #176dff;
-    --horizon: #70edff;
     --deep: color-mix(in srgb, var(--cover) 22%, #030b21);
     --shadow-ridge: color-mix(in srgb, var(--cover) 50%, var(--deep));
     position: relative;
@@ -11,35 +28,35 @@
     aspect-ratio: 9/11;
     flex: none;
     margin-inline: 3px;
-    border-radius: 15% / 12%;
+    border-radius: 9% / 7.4%;
   }
-  .deck-cover[data-cover="iris"] {
-    --cover: #8147fe;
-    --horizon: #ffafcf;
+  :is(.deck-cover, .cover-swatch)[data-cover="iris"] {
+    --pigment: #8147fe;
+    --light: #ffafcf;
   }
-  .deck-cover[data-cover="lagoon"] {
-    --cover: #6784ab;
-    --horizon: #b6e2ec;
+  :is(.deck-cover, .cover-swatch)[data-cover="lagoon"] {
+    --pigment: #6784ab;
+    --light: #b6e2ec;
   }
-  .deck-cover[data-cover="rose"] {
-    --cover: #fc486d;
-    --horizon: #ffd397;
+  :is(.deck-cover, .cover-swatch)[data-cover="rose"] {
+    --pigment: #fc486d;
+    --light: #ffd397;
   }
-  .deck-cover[data-cover="indigo"] {
-    --cover: #00a798;
-    --horizon: #a8ffbf;
+  :is(.deck-cover, .cover-swatch)[data-cover="indigo"] {
+    --pigment: #00a798;
+    --light: #a8ffbf;
   }
-  .deck-cover[data-cover="amber"] {
-    --cover: #ff6728;
-    --horizon: #ffe397;
+  :is(.deck-cover, .cover-swatch)[data-cover="amber"] {
+    --pigment: #ff6728;
+    --light: #ffe397;
   }
-  .deck-cover[data-cover="berry"] {
-    --cover: #c036b8;
-    --horizon: #ffac91;
+  :is(.deck-cover, .cover-swatch)[data-cover="berry"] {
+    --pigment: #c036b8;
+    --light: #ffac91;
   }
   .deck-cover::before,
   .deck-cover::after,
-  .deck-cover svg {
+  .deck-cover .cover-front {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -53,25 +70,147 @@
   .deck-cover::after {
     content: "";
     background: var(--shadow-ridge);
-    transform: rotate(-10deg) translate(-9%, -2%);
+    transform: rotate(-8deg) translate(-8%, -1%);
   }
   .deck-cover::after {
-    background: color-mix(in srgb, var(--horizon) 45%, var(--cover));
-    transform: rotate(-4deg) translate(-3%, -2%);
+    background: color-mix(in srgb, var(--horizon) 27%, var(--cover));
+    transform: rotate(-3deg) translate(-4%, -1%);
   }
-  .deck-cover svg {
+  .deck-cover .cover-front {
     z-index: 1;
     overflow: hidden;
-    transform: rotate(5deg);
-    background: linear-gradient(
-      175deg,
-      var(--shadow-ridge),
-      var(--cover) 26%,
-      var(--horizon) 60%,
-      var(--cover)
-    );
+    transform: rotate(3deg);
+    background:
+      radial-gradient(ellipse 80% 42% at 45% 54%, #fff9df75, transparent),
+      linear-gradient(
+        173deg,
+        var(--shadow-ridge),
+        var(--cover) 22%,
+        var(--horizon) 49%,
+        var(--cover)
+      );
     outline: 1px solid #ffffff30;
     outline-offset: -1px;
+  }
+  .cover-front {
+    container-type: inline-size;
+    color: #fff3d7;
+  }
+  .deck-cover[data-printed] .cover-front {
+    background: linear-gradient(
+      165deg,
+      var(--deep),
+      var(--shadow-ridge) 39%,
+      var(--cover) 61%,
+      var(--horizon) 74%
+    );
+  }
+  .deck-cover[data-paper] .cover-front {
+    background:
+      radial-gradient(
+        ellipse at 20% 0%,
+        color-mix(in srgb, var(--horizon) 18%, transparent),
+        transparent 67%
+      ),
+      linear-gradient(135deg, var(--cover) -15%, var(--shadow-ridge) 63%, var(--deep) 108%);
+  }
+  .deck-cover[data-paper] .cover-front::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.24;
+    background-size: max(5px, 10cqi) max(5px, 10cqi);
+  }
+  .deck-cover[data-paper][data-printed] .cover-front::before {
+    mask-image: radial-gradient(ellipse, transparent 20%, #0003 45%, black 90%);
+  }
+  .deck-cover[data-printed]:not([data-large]) .cover-front::before {
+    display: none;
+  }
+  .deck-cover[data-scene="grid"] .cover-front::before {
+    background-image:
+      linear-gradient(to right, currentColor 1px, transparent 1px),
+      linear-gradient(to bottom, currentColor 1px, transparent 1px);
+  }
+  .deck-cover[data-scene="dots"] .cover-front::before {
+    background-image: radial-gradient(
+      circle,
+      currentColor max(0.65px, 0.8cqi),
+      transparent max(0.9px, 1.15cqi)
+    );
+    opacity: 0.65;
+  }
+  .deck-cover[data-scene="ruled"] .cover-front::before {
+    background-image: linear-gradient(currentColor 1px, transparent 1px);
+  }
+  .cover-front > svg {
+    display: block;
+  }
+  .cover-imprint {
+    position: absolute;
+    inset: 0 10% 33%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6cqi;
+    text-shadow: 0 1px 3px #0003;
+  }
+  .deck-cover[data-paper] .cover-imprint {
+    inset: 6% 10%;
+  }
+  .deck-cover[data-large][data-motif] .cover-imprint {
+    inset: 7% 10% 28%;
+  }
+  .cover-imprint > svg {
+    --symbol-size: 66cqi;
+    stroke: currentColor;
+    stroke-width: 2.6;
+  }
+  .deck-cover[data-large] .cover-imprint > svg {
+    --symbol-size: 38cqi;
+    stroke-width: 1.7;
+  }
+  .deck-cover:not([data-large])[data-printed] .cover-imprint {
+    inset: 0;
+  }
+  .deck-cover:not([data-large])[data-printed] .cover-front {
+    background: linear-gradient(155deg, var(--cover), var(--shadow-ridge));
+  }
+  .cover-imprint:has(.cover-title) > svg {
+    max-width: 25cqi;
+    max-height: 25cqi;
+  }
+  .cover-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 13cqi;
+    line-height: 1.1;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+  [data-lettering="serif"] .cover-title,
+  .cover-lettering[data-lettering="serif"] {
+    font-family: Georgia, serif;
+    font-weight: 500;
+  }
+  [data-lettering="mono"] .cover-title,
+  .cover-lettering[data-lettering="mono"] {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    letter-spacing: 0.025em;
+  }
+  [data-lettering="mono"] .cover-title {
+    font-size: 11cqi;
+  }
+  .cover-title[data-long] {
+    font-size: 10.5cqi;
   }
   .deck-cover[data-mini] {
     width: 15px;
@@ -84,13 +223,26 @@
     width: clamp(70px, 9.5cqi, 104px);
     margin-inline: 10px;
     margin-block: 7px;
-    filter: drop-shadow(0 8px 9px #0002);
-    box-shadow: 0 4px 48px 6px color-mix(in srgb, var(--cover) 24%, transparent);
+    filter: drop-shadow(0 8px 9px #0003);
   }
-  .deck-cover[data-large] svg {
+  .deck-cover[data-large] .cover-front {
     box-shadow:
       inset 0 1px 1px #ffffff70,
-      0 2px 8px #0003;
+      0 1px 2px #0003,
+      -3px 4px 8px #0003;
+  }
+  .deck-cover[data-large] .cover-front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 1px #fff9dc33,
+      inset 0 1px 1px #fff9dc59,
+      inset -2px -2px 4px #080f1d30;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.73' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23grain)' opacity='.46' d='M0 0h112v112H0z'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
   }
   :root[data-theme="light"] .deck-cover::before,
   :root[data-theme="light"] .deck-cover::after,
@@ -104,29 +256,22 @@
     box-shadow: 0 4px 32px color-mix(in srgb, var(--cover) 12%, transparent);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .deck-cover[data-large] .cover-orb,
-    .deck-cover[data-large] .cover-sky {
+    .deck-cover[data-large] .cover-orb {
       transition: translate 420ms var(--ease-spring);
     }
     .session-card:is(:hover, :focus-within) .cover-orb {
       translate: -3px -5px;
     }
-    .session-card:is(:hover, :focus-within) .cover-sky {
-      translate: 3px -1px;
-    }
-    .session-card:is(:hover, :focus-within) .cover-sky path:last-child {
-      animation: orbit-streak 580ms var(--ease-settle);
-    }
-    :is(button, [data-slot="command-item"]) .deck-cover svg,
+    :is(button, [data-slot="command-item"]) .deck-cover .cover-front,
     .deck-cover[data-large]::before,
-    .deck-cover[data-large] svg {
+    .deck-cover[data-large] .cover-front {
       transition: transform var(--motion-travel) var(--ease-spring);
     }
     .session-card:is(:hover, :focus-within) .deck-cover::before {
       transform: rotate(-15deg) translate(-13%, -3%);
     }
-    .session-card:is(:hover, :focus-within) .deck-cover svg {
-      transform: rotate(9deg) translate(4%, -2%);
+    .session-card:is(:hover, :focus-within) .deck-cover .cover-front {
+      transform: rotate(5deg) translate(4%, -2%);
     }
   }
 }
@@ -134,8 +279,8 @@
 @media (prefers-reduced-motion: no-preference) {
   :is(button:is(:hover, :focus-visible), [data-slot="command-item"][data-selected="true"])
     .deck-cover
-    svg {
-    transform: translateY(-2px) rotate(11deg);
+    .cover-front {
+    transform: translateY(-2px) rotate(6deg);
   }
   .session-card .deck-cover {
     transform-origin: center 80%;
@@ -149,19 +294,5 @@
   from {
     opacity: 0.55;
     transform: translateY(7px) rotate(-8deg) scale(0.94);
-  }
-}
-
-@keyframes orbit-streak {
-  from {
-    opacity: 0;
-    translate: 12px -10px;
-  }
-  48% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 0;
-    translate: -10px 8px;
   }
 }

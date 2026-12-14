@@ -1,6 +1,7 @@
 import { Button } from "@orbit/ui/button";
 import {
   ChartNoAxesColumnIncreasing,
+  Palette,
   PanelsTopLeft,
   ChevronRight,
   Settings2,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 
 interface Props {
+  customize: (trigger: HTMLElement) => void;
   options?: () => void;
   browse?: () => void;
   dailyLimits?: () => void;
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function DeckCommands({
+  customize,
   options,
   browse,
   customStudy,
@@ -38,6 +41,13 @@ export function DeckCommands({
           <ChevronRight />
         </Button>
       )}
+      <Button
+        variant="ghost"
+        aria-haspopup="dialog"
+        onClick={(event) => customize(event.currentTarget)}
+      >
+        <Palette /> Customize deck <ChevronRight />
+      </Button>
       {options && (
         <Button
           variant="ghost"

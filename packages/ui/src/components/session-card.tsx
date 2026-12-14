@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import type { DeckArt } from "@orbit/contracts";
 import { OrbitPlanet } from "./orbit-planet";
 import { ArrowDownToLine, Check, Play, Plus, Table2 } from "lucide-react";
 import { DeckCover } from "./deck-cover";
@@ -5,7 +7,8 @@ import { Button } from "./ui/button";
 
 interface SessionCardProps {
   name?: string;
-  tone?: string;
+  tone?: DeckArt["tone"];
+  cover?: ReactNode;
   count: number;
   onStudy: () => void;
   onBrowse?: () => void;
@@ -45,10 +48,10 @@ export function FirstSession({
   );
 }
 
-export function SessionCard({ name, tone, count, onStudy, onBrowse }: SessionCardProps) {
+export function SessionCard({ name, tone, cover, count, onStudy, onBrowse }: SessionCardProps) {
   return (
     <section className="session-card" aria-label="Next study session">
-      {name ? <DeckCover key={name} large tone={tone} /> : <OrbitPlanet celebrate />}
+      {name ? (cover ?? <DeckCover key={name} large tone={tone} />) : <OrbitPlanet celebrate />}
       <div key={"identity-" + name} className="session-identity">
         <p>
           {name ? `Up next · ${count.toLocaleString()} ${count === 1 ? "card" : "cards"}` : "Today"}

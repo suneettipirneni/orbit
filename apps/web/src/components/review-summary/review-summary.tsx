@@ -3,8 +3,7 @@ import { Read } from "../../lib/async-content";
 import { OrbitPlanet } from "@orbit/ui/components/orbit-planet";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Play, Undo2 } from "lucide-react";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../lib/item-color";
+import { ReviewDeckMark } from "../deck-library/deck-mark";
 import { Button } from "@orbit/ui/button";
 import { useReviewSummary } from "./use-review-summary";
 import { SessionRatingRing } from "./session-rating-ring";
@@ -35,7 +34,7 @@ export function ReviewSummaryScreen() {
           <main className="study-complete">
             <header>
               <span>
-                <DeckCover mini tone={itemColor(summary.deck)} />
+                <ReviewDeckMark name={summary.deck} />
                 {summary.deck.replaceAll("::", " / ")}
               </span>
             </header>

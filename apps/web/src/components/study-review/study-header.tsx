@@ -8,8 +8,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
 } from "@orbit/ui/components/ui/dropdown-menu";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../lib/item-color";
+import { ReviewDeckMark } from "../deck-library/deck-mark";
 import { Ellipsis, Pencil, Pause } from "lucide-react";
 import type { StudyCard } from "./use-study-queue";
 
@@ -36,7 +35,7 @@ export function StudyHeader({
   return (
     <header className="study-review-header">
       <div className="study-deck">
-        <DeckCover mini tone={itemColor(card.deck)} />
+        <ReviewDeckMark name={card.deck} />
         <h1 title={card.deck}>{card.deck.replaceAll("::", " / ")}</h1>
       </div>
       {card.showCounts && (

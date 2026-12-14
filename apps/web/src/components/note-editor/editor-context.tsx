@@ -7,8 +7,6 @@ import {
 import { Button } from "@orbit/ui/button";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
 import { SelectField } from "@orbit/ui/components/select-field";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../lib/item-color";
 import { DeckMark } from "../deck-library/deck-mark";
 import { TemplateEditor } from "../template-editor/template-editor";
 import { useState } from "react";
@@ -69,7 +67,7 @@ export function EditorContext({
               />
             ) : (
               <span className="context-value">
-                <DeckCover mini tone={itemColor(note.deck)} />
+                <DeckMark name={note.deck} />
                 <DeckPath name={note.deck} compact />
               </span>
             )}

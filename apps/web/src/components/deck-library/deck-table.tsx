@@ -18,8 +18,7 @@ import {
 import { Button } from "@orbit/ui/button";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { Table, TableHead, TableCell, TableRow, TableBody } from "@orbit/ui/components/ui/table";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../lib/item-color";
+import { DeckMark } from "./deck-mark";
 import type { useDeckTree } from "./use-deck-tree";
 import { ArrowUpRight, ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
 
@@ -275,7 +274,7 @@ export function DeckTable({
                           type="button"
                           aria-pressed={selected === deck.id}
                         >
-                          <DeckCover tone={itemColor(tree.paths.get(deck.id) ?? deck.name)} />
+                          <DeckMark mini={false} name={tree.paths.get(deck.id) ?? deck.name} />
                           <span className="flex min-w-0 flex-col items-start">
                             <span className="max-w-full truncate text-[14px] font-semibold">
                               {flat && deck.parentId ? path(deck.id) : deck.name}

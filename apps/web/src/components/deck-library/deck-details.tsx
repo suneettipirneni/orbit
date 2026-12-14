@@ -2,8 +2,8 @@ import { DeckOptions, prepareOptions } from "./presets/deck-options";
 import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { DeleteDeckPanel } from "./deletion/delete-deck-panel";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
-import { itemColor } from "../../lib/item-color";
+import { DeckMark } from "./deck-mark";
+import { CoverButton } from "./deck-customizer";
 import { DeckCommands } from "./deck-commands";
 import { useState } from "react";
 import { LimitsPanel } from "./limits/limits-panel";
@@ -25,6 +25,7 @@ import { DetailDrawer } from "@orbit/ui/detail-drawer";
 
 interface Props {
   scheduled: React.ReactNode;
+  customize: (trigger: HTMLElement) => void;
   organize: () => void;
   deleted: (path: string, ticket?: string) => void;
   refresh: () => void;
@@ -48,6 +49,7 @@ interface Props {
 export function DeckDetails({
   deck,
   deckPath,
+  customize,
   pinned,
   onPin,
   onBrowse,
@@ -66,6 +68,7 @@ export function DeckDetails({
   onAction,
   returnFocus,
 }: Props) {
+  const path = deckPath ?? deck.name;
   const [panel, setPanel] = useState<
     "study" | "limits" | "delete" | ReturnType<typeof prepareOptions>
   >();
@@ -145,6 +148,7 @@ export function DeckDetails({
       )}
       {open && scheduled}
       <DeckCommands
+        customize={customize}
         options={deck.filtered ? undefined : () => setPanel(prepareOptions(deck.id))}
         browse={desktop && (deck.filtered || !deck.total) ? onBrowse : undefined}
         remove={() => {
@@ -181,7 +185,7 @@ export function DeckDetails({
               key={child.id}
               onClick={() => onSelect(child.id)}
             >
-              <DeckCover mini tone={itemColor(deckPath ?? deck.name)} />
+              <DeckMark name={path + "::" + child.name} />
               {child.name}
               <span className="subdeck-count" aria-label={child.total + " cards"}>
                 {child.total}
@@ -204,7 +208,7 @@ export function DeckDetails({
       />
       <DetailDrawer
         inline={inline}
-        identity={<DeckCover tone={itemColor(deckPath ?? deck.name)} className="w-8" />}
+        identity={<CoverButton path={path} customize={customize} />}
         title={deck.name}
         description={description}
         open={open && (inline || !panel)}

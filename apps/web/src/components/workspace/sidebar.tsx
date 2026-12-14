@@ -23,9 +23,8 @@ import { WorkspaceSidebarToggle } from "./workspace-path";
 import { nativeSidebar } from "../../lib/window-controls";
 import { SidebarIdentity } from "./sidebar-identity";
 import { SidebarLink } from "./sidebar-link";
-import { DeckCover } from "@orbit/ui/components/deck-cover";
+import { DeckMark } from "../deck-library/deck-mark";
 import { deckPaths } from "../../lib/deck-paths";
-import { itemColor } from "../../lib/item-color";
 import { ChevronDown, Play } from "lucide-react";
 import { SidebarActions, collectionActions, accountActions } from "./sidebar-actions";
 import type { Screen } from "./navigation";
@@ -149,7 +148,7 @@ export function Sidebar({
                         aria-label={"Open pinned deck " + deck.name}
                         onClick={() => choose(deck.id)}
                       >
-                        <DeckCover mini tone={itemColor(paths?.get(deck.id) ?? deck.name)} />
+                        <DeckMark name={paths?.get(deck.id) ?? deck.name} />
                         <span>{deck.name}</span>
                       </SidebarMenuButton>
                       {desktop && deck.new + deck.learning + deck.review > 0 && (

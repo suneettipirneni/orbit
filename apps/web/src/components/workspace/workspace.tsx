@@ -32,6 +32,7 @@ import { Button } from "@orbit/ui/button";
 import { request, type getLibrary } from "../../lib/api";
 import { deckQuery } from "../deck-library/deck-query";
 import { useImportFile } from "../text-import/use-import-file";
+import { DeckCovers } from "../deck-library/deck-mark";
 import { DeckLibrary } from "../deck-library/deck-library";
 import { NewDeck } from "../deck-library/new-deck";
 import { Sidebar } from "./sidebar";
@@ -143,7 +144,11 @@ function OpenWorkspace({ initial }: { initial: ReturnType<typeof getLibrary> }) 
         <Button action={library.refresh}>Retry</Button>
       </main>
     );
-  return <ProfileWorkspace key={library.data.profile} {...library} data={library.data} />;
+  return (
+    <DeckCovers entries={library.data.deckCovers}>
+      <ProfileWorkspace key={library.data.profile} {...library} data={library.data} />
+    </DeckCovers>
+  );
 }
 
 type Library = ReturnType<typeof useLibrary>;
