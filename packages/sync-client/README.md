@@ -74,7 +74,7 @@ client.dispose();
 - The default cache target is 128 queries. Observed, loading and optimistic entries are
   retained. Reacquire idle handles by key after navigation. Dispose on profile change.
 
-## Recovering a lost grade reply
+## Recovering a lost local reply
 
 Use the same ticket on both sides of the local bridge. Generate it once per
 presentation, even if the same card will appear again in the current session.
@@ -95,6 +95,29 @@ on a match, including an empty list when a restarted owner has no undo steps.
 A missing receipt or failed lookup preserves the original error. No relay access
 or automatic resubmission is involved. The host must store the ticket atomically
 with the native grade. See [the transaction](../anki-core/native/src/sync/grade_commands.rs).
+
+For edits, use `submitCommand`. The grade helper is an alias for the same
+function. Keep the ticket with the exact draft until the local outcome is
+known. Generate a new ticket if the user changes that draft.
+
+```ts
+import { submitCommand } from "@orbit/sync-client";
+
+const saved = await submitCommand(
+  ticket,
+  async (commandId) => {
+    await owner.saveNote({ ...draft, commandId });
+    return true;
+  },
+  async (commandId) => ((await owner.saveNoteResult({ ...draft, commandId })) ? true : null),
+);
+```
+
+Here the ordinary save returns `null` on success, so the adapter maps a
+confirmed save to `true`. This reserves `null` for an unknown outcome.
+Only a matching local receipt can resolve the original failure. The
+[walkthrough](../../docs/sync-walkthrough.md#what-if-someone-edited-the-note-before-i-retried)
+shows why reading the current note would be ambiguous.
 
 ## Background replication
 

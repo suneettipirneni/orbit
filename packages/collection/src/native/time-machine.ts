@@ -282,9 +282,15 @@ export function timeMachine(
   function tracked(origin: "Browser" | "Study" | "Editor"): CoreCollection {
     return {
       ...core,
-      invoke<T>(method: string, args: object = {}): T {
-        const input = args as Record<string, unknown>;
-        const work = () => core.invoke<T>(method, input);
+      invoke<T>(rpc: string, args: object = {}): T {
+        // Preserve the stock targets and snapshots while forwarding
+        // the entire receipt envelope to the native transaction.
+        const work = () => core.invoke<T>(rpc, args);
+        let method = rpc;
+        const envelope = args as { edit: { kind: string }; input: object };
+        if (method === "OrbitEdit")
+          method = envelope.edit.kind === "deck" ? "RenameDeck" : "UpdateNotes";
+        const input = (rpc === "OrbitEdit" ? envelope.input : args) as Record<string, unknown>;
         if (method === "Undo" || method === "Redo") {
           const result = work();
           const { counter } = result as { counter: number };

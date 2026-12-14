@@ -327,7 +327,7 @@ can serve as the replication log.
    Publish changed keys after commit. A failed journal write fails the whole operation.
    Tag transactions as local, remote or maintenance. Applying remote effects must never
    enqueue a second copy. Keep replication bookkeeping out of native undo and UI revisions.
-   After an IPC disconnect resolve an uncertain result by ID before attempting another grade.
+   After an IPC disconnect look up the result by ID before retrying a grade, note edit or deck rename.
 3. Inventory every writer, including direct SQL, imports, undo/redo, maintenance, schema
    changes and media. Exercise a test-only change audit against the emitted effects. [Study sets](../packages/collection/src/native/study-set-storage.ts)
    use the collection transaction for paired profiles and the original sidecar
@@ -584,6 +584,16 @@ scheduler savepoint. A matching retry can recover the original result after
 restart or outbox retirement. The ticket stays off the wire to the relay and
 out of portable exports. The [walkthrough](sync-walkthrough.md#what-if-i-tap-good-and-never-get-a-reply)
 distinguishes this local result from server acceptance.
+
+**Editing commands.** Paired editors bind each note update or deck rename
+to a local ticket and a fingerprint of the original request. The [native command](../packages/anki-core/native/patches/commands.rs)
+holds the collection lock from lookup through the operation. The edit,
+sealed changes and [receipt](../packages/anki-core/native/src/sync/edit_commands.rs)
+commit together. Replaying a known ticket never reapplies the original
+draft over newer content. The [browser test](../apps/sync/test/tab-commits.test.ts)
+drops real save replies and checks that recovery still refreshes the
+other tab. No receipt is sent to the relay. Creation, deletion and
+bulk edits have separate write paths and are outside this guarantee.
 
 **Session totals.** A paired grade carries its original millisecond and sealed
 operation ID in the local receipt. [Rust](../packages/anki-core/native/src/sync/review_receipts.rs)

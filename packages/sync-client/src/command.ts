@@ -1,7 +1,8 @@
 // The app talks to a local collection owner before the owner ever talks
 // to the relay. A lost reply on this first hop is ambiguous. It can mean
-// the command never arrived, or that the grade committed just before the
-// connection broke. Resubmitting a grade could schedule the same card twice.
+// the command never arrived, or that it committed just before the
+// connection broke. A blind retry could schedule a card twice or
+// overwrite a newer name another device just gave the same deck.
 //
 //   tap with ticket T -> submit(T) -> saved -> reply lost
 //          |                                      |
@@ -9,11 +10,11 @@
 //                         |        |
 //                   committed     unknown -> keep the original error
 //
-// The host must look up the same collection, ticket and rating. Its
+// The host must look up the same collection, ticket and inputs. Its
 // receipt type may be a study log entry or a list of native undo steps.
 // Even an empty list is a successful answer after a process restart.
 // No request to the relay belongs here, including on the failure path.
-export async function submitGrade<T>(
+export async function submitCommand<T>(
   ticket: string,
   submit: (ticket: string) => Promise<T>,
   recover: (ticket: string) => Promise<T | null>,

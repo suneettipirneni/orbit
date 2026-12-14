@@ -53,7 +53,7 @@ export type * from "./types.ts";
 export type * from "./relay-types.ts";
 export type * from "./conflict-types.ts";
 export { describeRating, describeConflict, describeRetainedAnswers } from "./conflicts.ts";
-export { submitGrade } from "./grade.ts";
+export { submitCommand, submitCommand as submitGrade } from "./command.ts";
 export { selectSnapshot } from "./store.ts";
 export { describeSyncUpdate, syncRecovery } from "./recovery.ts";
 export { InvalidSyncPacket } from "./delta.ts";

@@ -168,7 +168,14 @@ actor Collection {
     }
 
     @discardableResult
-    func saveDeck(_ name: String, id: String? = nil, expectedPath: String? = nil) throws -> String {
+    func saveDeck(_ name: String, id: String? = nil, expectedPath: String? = nil,
+                  commandID: String? = nil) throws -> String {
+        var ticket: EditTicket?
+        if let id, let expectedPath, let commandID {
+            let edit = try EditTicket.deck(commandID, name: name, deck: id, expected: expectedPath)
+            if try savedEdit(edit) { return id }
+            ticket = edit
+        }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.count <= 256, name.components(separatedBy: "::").allSatisfy({
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -188,7 +195,7 @@ actor Collection {
             ($0["name"] as? String)?.caseInsensitiveCompare(name) == .orderedSame && $0["id"] as? String != id
         }) { throw OrbitError("A deck with this name already exists.") }
         if let id {
-            try call("RenameDeck", ["deckId": id, "newName": name])
+            try commitEdit(ticket, method: "RenameDeck", input: ["deckId": id, "newName": name])
             return id
         }
         var deck = try call("NewDeck")

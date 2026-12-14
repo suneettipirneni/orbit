@@ -11,6 +11,22 @@ const options = { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 };
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).first();
 
+// Deliver the request to the real worker. Only after it responds with
+// success do we break the connection back to the editor. A request
+// aborted before the worker saw it would exercise a different failure.
+async function loseReply(page: Page, command: "saveNote" | "organizeDeck") {
+  const calls: string[] = [];
+  await page.route("**/api", async (route) => {
+    const name = route.request().postDataJSON().command;
+    if (name === command || name === command + "Result") calls.push(name);
+    if (name !== command) return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.abort("connectionreset");
+  });
+  return calls;
+}
+
 async function tabs(t: TestContext) {
   const { chromium } = await import("playwright-core");
   const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
@@ -138,10 +154,14 @@ test(
       .filter({ hasText: "The Sun" })
       .first()
       .fill("Our Sun");
+    const saves = await loseReply(writer, "saveNote");
     await button(writer, "Save changes").click();
     await button(writer, "Save changes").waitFor({ state: "hidden" });
-    assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 2);
+    // The button also disappears while its label reads "Saving…".
+    // Wait for the other tab to observe recovery before counting calls.
     await button(reader, "Show updated card").waitFor();
+    assert.deepEqual(saves, ["saveNote", "saveNoteResult"]);
+    assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 2);
     assert(await face.isVisible());
     assert.equal(await button(reader, "Easy").count(), 0);
     await reader.keyboard.press("4");
@@ -202,4 +222,18 @@ test("only the request making a local change can notify other tabs", async (t) =
     ["review", null, "workspace", null],
   );
   assert.equal(await send("createDeck", deck, 400), null);
+});
+
+test("a recovered deck rename wakes another tab while the relay is offline", options, async (t) => {
+  const { reader, writer, engine, errors } = await tabs(t);
+  const calls = await loseReply(writer, "organizeDeck");
+  await writer.locator("#deck-1").click();
+  await button(writer, "Organize deck").click();
+  await writer.getByRole("textbox", { name: "Deck name" }).fill("Planets");
+  await button(writer, "Save changes").click();
+  await button(writer, "Save changes").waitFor({ state: "hidden" });
+  await button(reader, "Start studying Planets").waitFor();
+  assert.deepEqual(calls, ["organizeDeck", "organizeDeckResult"]);
+  assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
+  assert.deepEqual(errors, []);
 });

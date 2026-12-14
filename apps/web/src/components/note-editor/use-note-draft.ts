@@ -1,6 +1,6 @@
 import { useButtonAction } from "@orbit/react-hooks";
-import { useOptimistic, useReducer } from "react";
-import type { EditableNote } from "@orbit/contracts";
+import { useOptimistic, useReducer, useRef } from "react";
+import { submitCommand, type EditableNote, type NoteChanges } from "@orbit/contracts";
 import { request } from "../../lib/api";
 import type { EntryControls } from "./entry-session";
 import type { Destination } from "./editor-context";
@@ -22,6 +22,7 @@ export function useNoteDraft({
   saved: () => void;
 }) {
   const [draft, dispatch] = useReducer(reduceDraft, note, initialDraft);
+  const previous = useRef<NoteChanges | undefined>(undefined);
   const dirty =
     draft.tags.trim() !== (entry?.baseline.tags ?? note.tags.join(" ")) ||
     note.fields.some((f, i) => (entry?.baseline.values[i] ?? f.html) !== draft.values[i]);
@@ -65,17 +66,36 @@ export function useNoteDraft({
             return;
           }
           await request("createNote", payload, signal);
-        } else
-          await request(
-            "saveNote",
-            {
-              noteId: note.id,
-              revision: note.revision,
-              fields: draft.values,
-              tags: draft.tags.trim(),
+        } else {
+          const input = {
+            noteId: note.id,
+            revision: note.revision,
+            fields: draft.values,
+            tags: draft.tags.trim(),
+          };
+          // A manual retry after both the save and lookup lost their
+          // replies must keep the same ticket. Editing the draft creates
+          // a distinct command and still requires the revision check.
+          const last = previous.current;
+          const same =
+            last &&
+            last.noteId === input.noteId &&
+            last.revision === input.revision &&
+            last.fields.length === input.fields.length &&
+            last.fields.every((field, index) => field === input.fields[index]) &&
+            last.tags === input.tags;
+          const ticket = (same && last.commandId) || crypto.randomUUID().replaceAll("-", "");
+          previous.current = { ...input, commandId: ticket };
+          await submitCommand(
+            ticket,
+            async (commandId) => {
+              await request("saveNote", { ...input, commandId }, signal);
+              return true;
             },
-            signal,
+            async (commandId) =>
+              (await request("saveNoteResult", { ...input, commandId }, signal)) ? true : null,
           );
+        }
         saved();
       } catch (error) {
         dispatch({

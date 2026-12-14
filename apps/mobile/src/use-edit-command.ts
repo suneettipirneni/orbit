@@ -1,0 +1,21 @@
+import { submitCommand } from "@orbit/contracts";
+import { useRef } from "react";
+import { db } from "./collection";
+
+// Remember one unresolved draft for the lifetime of this editor. If the
+// owner is unavailable even for lookup, a manual Save of the same draft
+// reuses the ticket. A changed draft always starts a new command.
+export function useEditCommand() {
+  const last = useRef<{ input: string; ticket: string } | null>(null);
+  return (
+    input: string,
+    submit: (ticket: string) => Promise<string>,
+    saved: (ticket: string) => Promise<boolean>,
+  ) => {
+    const ticket = last.current?.input === input ? last.current.ticket : db.editTicket();
+    last.current = { input, ticket };
+    // The Swift editor returns the JSON string "null" on success or
+    // a comparison to display. A failed lookup returns JavaScript null.
+    return submitCommand(ticket, submit, async (id) => ((await saved(id)) ? "null" : null));
+  };
+}

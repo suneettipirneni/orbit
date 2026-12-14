@@ -72,7 +72,7 @@ back in ten minutes, the new question gets a different ticket. The
 connects that original ticket to the encrypted operation. A failed
 receipt write rolls back the whole grade.
 
-The [shared client](../packages/sync-client/src/grade.ts) asks about the
+The [shared client](../packages/sync-client/src/command.ts) asks about the
 same ticket after a failure. A matching receipt lets the UI continue.
 If the owner is unavailable or has no match, the caller sees the original
 error. The client never guesses from the next card or resubmits an answer.
@@ -83,6 +83,45 @@ closes the owner before passing the grade result to the session.
 A saved grade can still lose to a competing answer on another device.
 Use the session's current history to decide which answers count. Looking
 up T only tells us that this particular tap reached local storage.
+
+### What if someone edited the note before I retried?
+
+Suppose the Mac saves a note and loses the reply. The phone can still see
+the change through sync, correct it, and send it back before the Mac
+editor reconnects. The current text cannot tell the editor what happened.
+
+```text
+Mac editor            Mac collection             Phone
+save "Planet", T ---> write "Planet" + T
+                    X reply lost
+                      send encrypted edit ------> read "Planet"
+                      apply "Mercury" <---------- save "Mercury"
+                      restart owner
+was T saved? -------> look up T
+yes <---------------- return receipt             still "Mercury"
+```
+
+The [editor](../packages/collection/src/native/edit-receipt.ts) hashes the
+original inputs, including the version that was on screen when editing
+started. A hash is a short fingerprint. The [local database](../packages/anki-core/native/src/sync/edit_commands.rs)
+stores it alongside the ticket so the owner can distinguish three cases.
+
+| Lookup                                 | What the owner does                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| Ticket and fingerprint match           | Returns the earlier success. The current text stays intact.                         |
+| Ticket exists with another fingerprint | Rejects the reused ticket. The new draft has never been acknowledged.               |
+| No ticket found                        | Reports no proof of success. A new submission must pass the normal revision checks. |
+
+A deck move also records the path Anki actually saved. That lets the
+organizer finish the original action even after a second rename. A
+restart clears the undo stack, so that receipt cannot offer Undo.
+
+The editor keeps the ticket while the draft is open. If the collection
+owner restarts, the editor can ask again. Closing the editor discards
+its in-memory retry information. These receipts do not restore unsaved
+drafts. The [two-device test](../apps/sync/test/edit-command.test.ts)
+and [iOS test](../apps/mobile/modules/orbit-anki/tests/EditCommandTests.swift)
+exercise both kinds of edit after a newer change arrives.
 
 ## 2. Why can the user keep reviewing?
 

@@ -1,6 +1,7 @@
 import type { ConflictPage, ConflictDecision, ConflictReceipt, SyncPage } from "@orbit/sync-client";
 import type { DeckArt } from "./deck-art.ts";
 export * from "./deck-art.ts";
+export { submitCommand } from "@orbit/sync-client";
 import type { BrowserToggle } from "./browser-toggle.ts";
 export type { ProfileOperation, ProfileOverview } from "./profiles.ts";
 export { validBrowserToggle } from "./browser-toggle.ts";
@@ -371,6 +372,7 @@ export interface EditableNote {
   tags: string[];
 }
 export interface NoteChanges {
+  commandId?: string;
   noteId: number;
   revision: string;
   fields: string[];
@@ -726,6 +728,7 @@ export interface Commands
   noteImage: { input: { name: string; data?: string }; output: { name?: string; url?: string } };
   editableNote: { input: EditTarget; output: EditableNote };
   saveNote: { input: NoteChanges; output: null };
+  saveNoteResult: { input: NoteChanges & { commandId: string }; output: boolean };
   browseCards: {
     input: {
       pageSize?: number;

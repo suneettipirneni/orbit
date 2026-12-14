@@ -1,5 +1,6 @@
 import { DraftComparison } from "../src/draft-comparison";
 import { NoteChanged, submitNote, withSavedValue, type Difference } from "../src/editor-save";
+import { useEditCommand } from "../src/use-edit-command";
 import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
@@ -65,6 +66,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
   const { fontScale } = useWindowDimensions();
   const [focused, focus] = useState(-1);
   const write = useCollectionWrite();
+  const edit = useEditCommand();
   const [dirty, mark] = useState(false);
   const [differences, compare] = useState<Difference[]>([]);
   function comparison(label: string, index?: number) {
@@ -96,7 +98,18 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
     if (disabled) return;
     run(async (signal) => {
       try {
-        await write(() => submitNote(db.submitNote(JSON.stringify(draft))));
+        const input = JSON.stringify(draft);
+        await write(() =>
+          submitNote(
+            draft.id
+              ? edit(
+                  input,
+                  (ticket) => db.submitNote(input, ticket),
+                  (ticket) => db.noteSaved(ticket, input),
+                )
+              : db.submitNote(input, null),
+          ),
+        );
         if (!signal.aborted) router.back();
       } catch (e) {
         if (signal.aborted) return;

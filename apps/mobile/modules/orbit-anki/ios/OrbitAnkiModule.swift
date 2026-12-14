@@ -108,10 +108,14 @@ public final class OrbitAnkiModule: Module {
         // The editor may have opened before a remote rename arrived.
         // Pass the name the user actually saw. Returning a comparison
         // keeps their draft on screen so they can choose what to save.
-        AsyncFunction("submitDeck") { (name: String, id: String?, expected: String?) async throws -> String in
+        Function("editTicket") { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
+        AsyncFunction("deckSaved") { (ticket: String, name: String, id: String, expected: String) async throws -> Bool in
+            try await db.savedEdit(EditTicket.deck(ticket, name: name, deck: id, expected: expected))
+        }
+        AsyncFunction("submitDeck") { (name: String, id: String?, expected: String?, ticket: String?) async throws -> String in
             if id != nil && expected == nil { throw OrbitError("Reopen the deck to load its current name.") }
             do {
-                try await db.saveDeck(name, id: id, expectedPath: expected)
+                try await db.saveDeck(name, id: id, expectedPath: expected, commandID: ticket)
                 return "null"
             } catch let change as DeckNameChanged {
                 return try json(change)
@@ -123,9 +127,13 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("sampleDeck") { () async throws in
             try await db.sampleDeck()
         }
-        AsyncFunction("submitNote") { (draft: String) async throws -> String in
+        AsyncFunction("noteSaved") { (ticket: String, draft: String) async throws -> Bool in
+            let note = try JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8))
+            return try await db.savedEdit(EditTicket.note(ticket, note))
+        }
+        AsyncFunction("submitNote") { (draft: String, ticket: String?) async throws -> String in
             do {
-                try await db.save(JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8)))
+                try await db.save(JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8)), commandID: ticket)
                 return "null"
             } catch let comparison as NoteComparison {
                 return try json(comparison)

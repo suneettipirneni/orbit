@@ -2,13 +2,13 @@
 
 <!-- sync:summary -->
 
-**57.9% verified · 42.1% remaining**
+**59.2% verified · 40.8% remaining**
 
-44 of 76 checks verified. Of the 32 remaining, 13 are partial and 19 are open.
+45 of 76 checks verified. Of the 31 remaining, 12 are partial and 19 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
-| 0. Baseline and feasibility  | 5/8      | 3       | 0    | 62.5%    |
+| 0. Baseline and feasibility  | 6/8      | 2       | 0    | 75.0%    |
 | 1. Local client and React    | 9/12     | 2       | 1    | 75.0%    |
 | 2. Two replicas              | 11/13    | 1       | 1    | 84.6%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
@@ -39,7 +39,7 @@ It never awards credit based on a test count.
 - [x] Exercise grade replay and undo through [Node](../apps/sync/test/review-undo.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
 - [ ] **Partial** Kill both native hosts immediately before and after the database commit and verify zero or one complete grade. [Current crash coverage](../apps/sync/test/crash-recovery.test.ts) starts after commit on Node.
 - [ ] **Partial** Compare native results and latency to an unmodified build on both bridges. [Mac timings](sync-measurements.md) compare runtime modes.
-- [ ] **Partial** Resolve uncertain local commands after a lost process reply by durable command ID across restart. [Worker](../apps/sync/test/grade-command.test.ts), [browser](../apps/sync/test/web-review.test.ts) and [iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift) cover grades. Extend this to other writes including note edits and deck renames.
+- [x] Resolve uncertain local commands after a lost process reply by durable command ID across restart. [Grade](../apps/sync/test/grade-command.test.ts), [note edit and deck rename](../apps/sync/test/edit-command.test.ts) tests cover the owner. [Chrome](../apps/sync/test/tab-commits.test.ts) drops save replies and [iOS](../apps/mobile/modules/orbit-anki/tests/EditCommandTests.swift) reopens after newer edits.
 
 ## 1. Local client and React
 

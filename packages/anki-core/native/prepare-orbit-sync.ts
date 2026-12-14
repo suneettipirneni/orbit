@@ -38,6 +38,24 @@ export function prepareOrbitSync(source: string) {
     if (!existsSync(path) || readFileSync(path, "utf8") !== body) writeFileSync(path, body);
     patch(domain + "/mod.rs", anchor, anchor + "\n" + visibility + "mod orbit;");
   }
+  install("backend", "commands", "mod adding;", "pub ");
+  // Reuse the pinned rename implementation, including child updates and
+  // Anki's name normalization. Only the transaction wrapper differs.
+  const rename = `            let existing_deck = col.storage.get_deck(did)?.or_not_found(did)?;
+            let mut deck = existing_deck.clone();
+            deck.name = NativeDeckName::from_human_name(new_human_name);
+            col.update_deck_inner(&mut deck, existing_deck, col.usn()?)`;
+  patch(
+    "decks/name.rs",
+    `        self.transact(Op::RenameDeck, |col| {
+${rename}
+        })`,
+    `        self.transact(Op::RenameDeck, |col| col.orbit_rename_deck_inner(did, new_human_name))
+    }
+
+    pub(crate) fn orbit_rename_deck_inner(&mut self, did: DeckId, new_human_name: &str) -> Result<()> {
+${rename.replaceAll("col.", "self.")}`,
+  );
   install("undo", "review_undo", "mod changes;");
   install("decks", "daily_progress", "mod stats;", "pub ");
   patch(
@@ -46,7 +64,7 @@ export function prepareOrbitSync(source: string) {
     `pub struct CollectionState {
     pub(crate) orbit_capture: Option<fn(&rusqlite::Connection) -> rusqlite::Result<()>>,`,
   );
-  // The ordinary path supplies a no-op. For an identified grade, the
+  // The ordinary path supplies a no-op. For an identified write, the
   // extra callback can see both the newly sealed packet and the exact undo
   // counter. Passing it down the stack keeps failed calls from leaving a
   // pending ticket on the connection for an unrelated edit to consume.
@@ -105,30 +123,6 @@ export function prepareOrbitSync(source: string) {
             col.orbit_after_sync(before.unwrap_or_default(), &mut value);
         }
         Ok(value)
-    }
-
-    // Hold the same collection lock across lookup, native scheduling
-    // and receipt creation. A matching retry never enters the scheduler.
-    pub fn orbit_grade(
-        &self,
-        answer: anki_proto::scheduler::CardAnswer,
-        lookup: impl FnOnce(&rusqlite::Connection) -> rusqlite::Result<Option<serde_json::Value>>,
-        save: impl FnOnce(&rusqlite::Connection, usize) -> rusqlite::Result<serde_json::Value>,
-    ) -> std::result::Result<serde_json::Value, String> {
-        self.with_col(|col| {
-            if let Some(result) = lookup(&col.storage.db)? {
-                return Ok(result);
-            }
-            let mut result = serde_json::Value::Null;
-            col.orbit_transact(Some(Op::AnswerCard),
-                |col| col.answer_card_inner(&mut answer.into()),
-                |db, step| {
-                    result = save(db, step)?;
-                    Ok(())
-                },
-            )?;
-            Ok(result)
-        }).map_err(|e| e.to_string())
     }
 
     pub fn orbit_review_steps(&self) -> std::result::Result<Vec<usize>, String> {

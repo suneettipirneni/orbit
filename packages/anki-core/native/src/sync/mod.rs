@@ -29,6 +29,7 @@ mod bulk;
 mod conflicts;
 mod deck_overlay;
 mod decks;
+pub(crate) mod edit_commands;
 mod fragments;
 pub(crate) mod grade_commands;
 mod group;
@@ -93,6 +94,9 @@ enum Request {
     },
     AnswerTime {
         now: i64,
+    },
+    EditReceipt {
+        edit: edit_commands::Ticket,
     },
     GradeCommand {
         #[serde(rename = "commandId")]
@@ -180,6 +184,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     local_changes::install(&tx)?;
     review_time::install(&tx)?;
     grade_commands::install(&tx)?;
+    edit_commands::install(&tx)?;
     sets::install(&tx)?;
     if !seed.is_empty() {
         if tx.query_row("SELECT EXISTS(SELECT 1 FROM orbit_stream)", [], |row| {
@@ -233,6 +238,24 @@ fn status(db: &Connection) -> Result<Value> {
     )
 }
 
+// The ordinary bridge decodes protobuf JSON by method name. Keep its
+// conversion rules for identified writes too, including 64-bit IDs and
+// scheduler states that cannot be represented by a JavaScript number.
+fn command_input<T: prost::Message + Default>(
+    method: &str,
+    fields: Value,
+) -> std::result::Result<T, String> {
+    use prost::Message;
+    let descriptor = crate::RPCS
+        .get(method)
+        .ok_or("Unknown command.")?
+        .descriptor
+        .input();
+    let message = prost_reflect::DynamicMessage::deserialize(descriptor, fields)
+        .map_err(|e| e.to_string())?;
+    T::decode(message.encode_to_vec().as_slice()).map_err(|e| e.to_string())
+}
+
 pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     let req: Request = serde_json::from_str(input).map_err(|e| e.to_string())?;
     let hook: Option<fn(&Connection) -> Result<()>> = match req {
@@ -263,6 +286,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
                 }
                 Request::AnswerTime { now } => grade_commands::prepare(db, now).map(|s| (s, false)),
+                Request::EditReceipt { edit } => edit.status(db).map(|s| (s, false)),
                 Request::GradeCommand { command_id } => grade_commands::lookup(db, &command_id)
                     .map(|entry| (json!({ "entry": entry }), false)),
                 Request::ReviewReceipt { entry } => {

@@ -2,6 +2,7 @@ import type { CoreCollection } from "@orbit/anki-core";
 import type { Commands } from "@orbit/contracts";
 import { noteRevision, noteTags, scalarOrder } from "../../editor-source.ts";
 import { tagCaseFold } from "../../tag-case-fold.ts";
+import { editReceipt } from "../edit-receipt.ts";
 import { modelFor, updateModel, type Note } from "./model.ts";
 
 type Draft = Commands["createNote"]["input"];
@@ -20,6 +21,13 @@ function foldedTags(tags: string[]) {
 
 export function noteCommands(core: CoreCollection) {
   const previous = new Map<string, string>();
+  const receipt = (input: Commands["saveNote"]["input"]) =>
+    editReceipt(core, input.commandId, "note", [
+      input.noteId,
+      input.revision,
+      input.fields,
+      input.tags,
+    ]);
   function saveDraft(draft: Draft) {
     if (!draft.guid || draft.guid.length > 16) throw Error("Invalid draft identifier.");
     const model = modelFor(core, draft.modelId);
@@ -103,7 +111,14 @@ export function noteCommands(core: CoreCollection) {
         tags: note.tags,
       };
     },
+    saveNoteResult(input: Commands["saveNoteResult"]["input"]) {
+      return receipt(input)?.saved ?? false;
+    },
     saveNote(args: Commands["saveNote"]["input"]) {
+      // Resolve a previous commit before comparing the revision. Even
+      // our own successful edit changed that revision on the first try.
+      const command = receipt(args);
+      if (command?.saved) return null;
       const note = core.invoke<Note>("GetNote", { nid: args.noteId });
       const names = core.invoke<{ vals: string[] }>("GetFieldNames", {
         ntid: note.notetypeId,
@@ -126,7 +141,8 @@ export function noteCommands(core: CoreCollection) {
       validateText(args.fields);
       note.fields = args.fields;
       note.tags = noteTags(args.tags);
-      core.invoke("UpdateNotes", { notes: [note] });
+      if (command) command.commit({ notes: [note] });
+      else core.invoke("UpdateNotes", { notes: [note] });
       return null;
     },
     setFieldPin({ modelId, name, pinned }: Commands["setFieldPin"]["input"]) {

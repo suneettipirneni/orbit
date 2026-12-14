@@ -87,7 +87,9 @@ extension Collection {
     // Do not add an await between reading the live row and UpdateNotes.
     // This actor also applies incoming sync pages. Yielding in between
     // would let another edit slip past the comparison we just made.
-    func save(_ input: NoteDraft) throws {
+    func save(_ input: NoteDraft, commandID: String? = nil) throws {
+        let ticket = try commandID.map { try EditTicket.note($0, input) }
+        if let ticket, try savedEdit(ticket) { return }
         var note: Object
         let draft: NoteDraft
         if let id = input.id {
@@ -121,7 +123,7 @@ extension Collection {
         if draft.id == nil {
             try call("AddNote", ["note": note, "deckId": draft.deckID])
         } else {
-            try call("UpdateNotes", ["notes": [note]])
+            try commitEdit(ticket, method: "UpdateNotes", input: ["notes": [note]])
         }
         if orbitLink != nil { Task { await transfers.wake() } }
         widgetsChanged()

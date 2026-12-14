@@ -26,7 +26,7 @@ extension Collection {
         ])
     }
 
-    fileprivate func closeShelfForRestart() throws {
+    func closeShelfForRestart() throws {
         try call("CloseCollection")
     }
 

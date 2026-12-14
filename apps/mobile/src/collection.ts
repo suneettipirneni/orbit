@@ -77,11 +77,19 @@ export const db = requireNativeModule<{
   changeStudyCards(changes: string, incoming: boolean): Promise<number>;
   undoStudyChanges(step: number): Promise<void>;
   library(): Promise<string>;
-  submitDeck(name: string, id: string | null, expected: string | null): Promise<string>;
+  editTicket(): string;
+  deckSaved(ticket: string, name: string, id: string, expected: string): Promise<boolean>;
+  submitDeck(
+    name: string,
+    id: string | null,
+    expected: string | null,
+    ticket: string | null,
+  ): Promise<string>;
   deleteDeck(id: string): Promise<void>;
   sampleDeck(): Promise<void>;
   deleteNote(id: string): Promise<void>;
-  submitNote(draft: string): Promise<string>;
+  noteSaved(ticket: string, draft: string): Promise<boolean>;
+  submitNote(draft: string, ticket: string | null): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
   decks(): Promise<string>;

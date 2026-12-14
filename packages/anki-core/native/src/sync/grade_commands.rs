@@ -17,9 +17,8 @@
 //! that answer still counts. Never use an old step to grant a new undo.
 
 use crate::Backend;
+use anki::backend::orbit::Command;
 use anki_proto::scheduler::CardAnswer;
-use prost::Message;
-use prost_reflect::DynamicMessage;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::{json, Value};
 use std::cell::Cell;
@@ -70,14 +69,7 @@ pub(crate) fn answer(backend: &Backend, input: &str) -> std::result::Result<Stri
         .as_object_mut()
         .ok_or("Missing answer.")?
         .remove("commandId");
-    let descriptor = crate::RPCS
-        .get("AnswerCard")
-        .ok_or("Missing AnswerCard.")?
-        .descriptor
-        .input();
-    let message = DynamicMessage::deserialize(descriptor, fields).map_err(|e| e.to_string())?;
-    let answer =
-        CardAnswer::decode(message.encode_to_vec().as_slice()).map_err(|e| e.to_string())?;
+    let answer: CardAnswer = super::command_input("AnswerCard", fields)?;
     let cid = answer.card_id;
     let rating = answer
         .rating
@@ -90,8 +82,8 @@ pub(crate) fn answer(backend: &Backend, input: &str) -> std::result::Result<Stri
     // the queue ended before the operation. A stale outbox tail must
     // never masquerade as the receipt if capture failed to add a grade.
     let previous = Cell::new(0_i64);
-    let receipt = backend.orbit_grade(
-        answer,
+    let receipt = backend.orbit_command(
+        Command::Grade(answer),
         |db| {
             if !db.table_exists(Some("temp"), "orbit_local")? {
                 return Err(InvalidQuery);

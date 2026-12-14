@@ -98,6 +98,9 @@ fn rpc(method: &str) -> Result<&'static Rpc, String> {
 }
 
 fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    if method == "OrbitEdit" {
+        return sync::edit_commands::apply(backend, json).map_err(error);
+    }
     if method == "OrbitAnswerCard" {
         return sync::grade_commands::answer(backend, json).map_err(error);
     }

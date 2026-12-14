@@ -122,10 +122,14 @@ fn enqueue(db: &Connection, changes: &mut [Change]) -> Result<()> {
     {
         super::conflicts::index_restore(db, &packet, changes)?;
     }
-    db.execute(
+    let inserted = db.execute(
         "INSERT INTO orbit_outbox(id,body) VALUES(?1,?2)",
         params![packet.id, packet.body],
     )?;
+    // Do not commit a local change that a later sync cannot discover.
+    if inserted != 1 {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
     Ok(())
 }
 

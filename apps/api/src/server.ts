@@ -1009,7 +1009,9 @@ export async function listen(
           { includeDeckLabel: true },
         );
       else if (
-        command === "saveNote" &&
+        (command === "saveNote" || command === "saveNoteResult") &&
+        ((command === "saveNote" && input?.commandId === undefined) ||
+          validOperationTicket(input?.commandId)) &&
         Number.isSafeInteger(input?.noteId) &&
         typeof input.revision === "string" &&
         /^[a-f0-9]{64}$/.test(input.revision) &&
@@ -1017,7 +1019,8 @@ export async function listen(
         input.fields.every((field: unknown) => typeof field === "string") &&
         typeof input.tags === "string"
       )
-        result = await call("saveNote", {
+        result = await call(command, {
+          commandId: input.commandId,
           noteId: input.noteId,
           revision: input.revision,
           fields: input.fields,
@@ -1108,7 +1111,7 @@ export async function listen(
       )
         result = await call(command, { deckIds: input.deckIds, parentId: input.parentId });
       else if (
-        command === "organizeDeck" &&
+        (command === "organizeDeck" || command === "organizeDeckResult") &&
         validOperationTicket(input?.ticket) &&
         typeof input.name === "string" &&
         typeof input.parentPath === "string" &&

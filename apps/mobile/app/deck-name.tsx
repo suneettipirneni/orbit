@@ -1,5 +1,6 @@
 import { DraftComparison } from "../src/draft-comparison";
 import { DeckChanged, submitDeck } from "../src/editor-save";
+import { useEditCommand } from "../src/use-edit-command";
 import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -15,12 +16,23 @@ export default function DeckName() {
   const [saved, compare] = useState<string>();
   const { pending: busy, run } = useButtonAction();
   const write = useCollectionWrite();
+  const edit = useEditCommand();
   const disabled = busy || saved !== undefined || !name.trim() || name.trim().endsWith("::");
   function save() {
     if (disabled) return;
     run(async (signal) => {
       try {
-        await write(() => submitDeck(db.submitDeck(name, id ?? null, expected ?? null)));
+        await write(() =>
+          submitDeck(
+            id && expected != null
+              ? edit(
+                  JSON.stringify([id, expected, name]),
+                  (ticket) => db.submitDeck(name, id, expected, ticket),
+                  (ticket) => db.deckSaved(ticket, name, id, expected),
+                )
+              : db.submitDeck(name, id ?? null, expected ?? null, null),
+          ),
+        );
         if (!signal.aborted) router.back();
       } catch (e) {
         if (signal.aborted) return;

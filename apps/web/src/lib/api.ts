@@ -20,11 +20,19 @@ export async function request<K extends keyof Commands>(
     body: JSON.stringify({ command, input }),
   });
   const result = await response.json();
-  const commit = response.headers.get("Orbit-Local-Commit");
+  // A dropped save response also dropped its change notification. A
+  // positive receipt lets us wake the uploader and refresh other tabs.
+  // The exact changed keys were consumed on the original request. Treat
+  // the current review as potentially stale so it can recheck its turn.
+  const recovered =
+    response.ok &&
+    ((command === "saveNoteResult" && result === true) ||
+      (command === "organizeDeckResult" && result != null));
+  const commit = recovered ? "review" : response.headers.get("Orbit-Local-Commit");
   if (commit === "review" || commit === "workspace")
     window.dispatchEvent(new CustomEvent("orbit:localCommit", { detail: commit }));
   if (!response.ok) throw new Error(result.error || "Could not reach the collection.");
-  if (response.headers.get("Orbit-Sync-Activity") === "1")
+  if (recovered || response.headers.get("Orbit-Sync-Activity") === "1")
     window.dispatchEvent(new Event("orbit:syncActivity"));
   return result;
 }
