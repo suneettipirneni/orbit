@@ -1,0 +1,125 @@
+# Orbit Sync progress
+
+<!-- sync:summary -->
+
+**56.6% verified · 43.4% remaining**
+
+43 of 76 checks verified. Of the 33 remaining, 13 are partial and 20 are open.
+
+| Delivery slice               | Verified | Partial | Open | Complete |
+| ---------------------------- | -------- | ------- | ---- | -------- |
+| 0. Baseline and feasibility  | 5/8      | 2       | 1    | 62.5%    |
+| 1. Local client and React    | 9/12     | 2       | 1    | 75.0%    |
+| 2. Two replicas              | 11/13    | 1       | 1    | 84.6%    |
+| 3. Real devices and recovery | 10/15    | 1       | 4    | 66.7%    |
+| 4. Coverage and scale        | 6/19     | 6       | 7    | 31.6%    |
+| 5. Opt-in rollout            | 2/9      | 1       | 6    | 22.2%    |
+
+<!-- /sync:summary -->
+
+Each checkbox is one acceptance check from the [six delivery slices](sync-engine.md#delivery-on-next).
+The percentage counts verified checks across the whole milestone, including rollout.
+Partial checks count toward remaining work. Time, effort and shipping risk vary by check.
+A simulator pass leaves physical-device checks open.
+
+Run `pnpm sync:progress` for the latest totals or `pnpm sync:progress --open` for the remaining work.
+Use `pnpm --silent sync:progress --json` for machine-readable totals by slice.
+To update, edit the checkboxes below, link a passing test or measurement, and run
+`pnpm sync:progress --write`. Use **Partial** when some evidence exists but the exit condition
+is still unmet. Reopen checks that regress. Git history records each change in scope or status.
+The [sync workflow](../.github/workflows/sync.yml) checks the arithmetic and evidence paths.
+It never awards credit based on a test count.
+
+## 0. Baseline and feasibility
+
+- [x] Measure [local, offline and catch-up grades on a Mac](sync-measurements.md).
+- [x] Roll back the whole grade if [saving its encrypted queue entry fails](../apps/sync/test/replication.test.ts).
+- [x] Publish changed keys [only for committed local writes](../apps/sync/test/local-changes.test.ts).
+- [x] Reopen after [abrupt termination before upload or after a lost reply](../apps/sync/test/crash-recovery.test.ts) with the same grade ID and one review.
+- [x] Exercise grade replay and undo through [Node](../apps/sync/test/review-undo.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
+- [ ] **Partial** Kill both native hosts immediately before and after the database commit and verify zero or one complete grade. [Current crash coverage](../apps/sync/test/crash-recovery.test.ts) starts after commit on Node.
+- [ ] **Partial** Compare native results and latency to an unmodified build on both bridges. [Mac timings](sync-measurements.md) compare runtime modes.
+- [ ] Resolve uncertain local commands after a lost process reply by durable command ID across restart.
+
+## 1. Local client and React
+
+- [x] Use the [TypeScript client as plain JavaScript](../apps/sync/test/client-esm.test.ts) without React or Node.
+- [x] Share a [stable snapshot and one cold read](../packages/sync-client/test/client.test.js) across subscribers.
+- [x] Keep later optimistic changes when [an earlier action rolls back](../packages/sync-client/test/client.test.js).
+- [x] Recover a [failed first library read and retain visible results on refresh failure](../apps/sync/test/library-read.test.ts).
+- [x] Follow peer changes in [mounted React views](../apps/sync/test/browser.test.ts) through the [shared provider](../packages/react-hooks/src/sync-provider.ts).
+- [x] Keep [review and quit responsive during a stuck upload](../apps/sync/test/worker.test.ts).
+- [x] Grade and undo [offline in the web reviewer](../apps/sync/test/web-review.test.ts), then reconcile after reload.
+- [x] Protect a revealed question when a peer changes the queue in [Electron](../apps/sync/test/review-window.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
+- [x] Protect drafts from [incoming field and deck edits on iOS](../apps/mobile/modules/orbit-anki/tests/EditorSyncTests.swift).
+- [ ] **Partial** Verify shared review and rename hooks end to end in the packaged mobile UI. [Swift tests](../apps/mobile/modules/orbit-anki/tests/RelayTests.swift) cover the native bridge.
+- [ ] **Partial** Run the complete browse, save, grade, undo and restart flow with a never-settling network on every host. [Worker tests](../apps/sync/test/worker.test.ts) cover a subset.
+- [ ] Demonstrate bounded cache memory under rapid navigation and repeated profile changes with active React transitions.
+
+## 2. Two replicas
+
+- [x] Deduplicate [retries after a lost response and relay restart](../apps/sync/test/replication.test.ts).
+- [x] Let the [server order competing grades and reject stale edits](../apps/sync/test/authority.test.ts) using opaque versions.
+- [x] Merge [offline edits to different note fields in either order](../apps/sync/test/note-fields.test.ts).
+- [x] Retain [conflicting edits and reject stale resolutions](../apps/sync/test/conflicts.test.ts).
+- [x] Sync [nested decks, cards, notes, grades, daily progress and deletion](../apps/sync/test/study.test.ts).
+- [x] Reconcile [clock collisions and late reviews](../apps/sync/test/review-time.test.ts) without double counting.
+- [x] Preserve unrelated [review undo and redo](../apps/sync/test/review-undo.test.ts) and invalidate stale actions.
+- [x] Resume [paged catch-up across repeated outages](../apps/sync/test/offline.test.ts) and [overlapping uploads](../apps/sync/test/upload-ahead.test.ts).
+- [x] Refuse uploads to a restored or rewritten [collection log](../apps/sync/test/checkpoint.test.ts) or [attachment log](../apps/sync/test/media-checkpoint.test.ts).
+- [x] Pause incompatible clients and servers [without losing the queued grade](../apps/sync/test/update-browser.test.ts).
+- [x] Compare offline grades, note edits and renames with an [independent three-device model](../apps/sync/test/offline-scenario.test.ts).
+- [ ] **Partial** Compare normalized state at every drained prefix, including tombstones, conflicts and media references. [Current model](../apps/sync/test/offline-scenario.ts) covers selected operations.
+- [ ] Compare native golden fixtures across Swift, Node and unmodified Anki for FSRS, custom scheduling, filtered decks and rollover.
+
+## 3. Real devices and recovery
+
+- [x] Run an [authenticated self-hosted Rust relay](../apps/sync/test/replication.test.ts) with independent device grants.
+- [x] Install a [verified encrypted starting copy](../apps/sync/test/pairing.test.ts) while preserving the original.
+- [x] Exchange [decks, content, history, progress and media between Mac and iOS simulator](../apps/sync/test/ios.test.ts).
+- [x] Revoke and expire [device sessions](../apps/sync/test/sessions.test.ts) and recover saved offline work.
+- [x] [Back up and restore a running relay](../apps/sync/test/backup.test.ts) and verify device access after restore.
+- [x] Protect [incomplete profiles](../apps/sync/test/profile-recovery.test.ts) and [missing iOS databases](../apps/mobile/modules/orbit-anki/tests/ProfileRecoveryTests.swift).
+- [x] Persist [attachment jobs with note edits](../apps/sync/test/attachment-jobs.test.ts) and [prioritize review files](../apps/sync/test/media-priority.test.ts).
+- [x] Study during [initial media downloads](../apps/sync/test/initial-media.test.ts) and [prevent timed grades on missing questions](../apps/sync/test/review-media-browser.test.ts).
+- [x] Pause at unreadable encrypted [collection](../apps/sync/test/replay-recovery.test.ts) and [media](../apps/sync/test/media-recovery.test.ts) changes, then retry after repair.
+- [x] Keep grades queued on a [full relay and isolate attachment storage limits](../apps/sync/test/capacity.test.ts).
+- [ ] **Partial** Rebuild a missing or truncated partial attachment during incremental transfer. [Current recovery](../apps/sync/test/media.test.ts) handles extra bytes after a crash.
+- [ ] Pair a physical iPhone, interrupt setup, grade offline, reconnect to Mac and verify the result on iPad.
+- [ ] Recover a lost device key through a trusted device or recovery key, and rotate keys after revocation.
+- [ ] Verify signed device membership and reject forged or retired generations on all endpoints.
+- [ ] Preview matches and unique changes before importing a second existing library into the chosen starting collection.
+
+## 4. Coverage and scale
+
+- [x] Sync [study sets and membership](../apps/sync/test/study-sets.test.ts) and [restore a deleted set offline](../apps/sync/test/study-sets-browser.test.ts).
+- [x] Sync [saved searches, covers and flag names](../apps/sync/test/library.test.ts) and [scheduling settings](../apps/sync/test/settings.test.ts).
+- [x] Merge [independent tag changes](../apps/sync/test/note-tags.test.ts) and protect [deck moves against stale deletions](../apps/sync/test/deck-lifetime.test.ts).
+- [x] Compare and restore [competing answers](../apps/sync/test/review-branch.test.ts) and [retained changes in React](../apps/sync/test/conflict-browser.test.ts).
+- [x] Resume [fragmented imports](../apps/sync/test/fragments.test.ts) and [recover a competing import atomically](../apps/sync/test/import-recovery.test.ts).
+- [x] Keep [portable exports free of replica state](../apps/sync/test/export.test.ts).
+- [ ] Audit every writer against captured changes, including direct SQL, maintenance, schema upgrades and bulk operations.
+- [ ] Preserve field identity through note type changes, reordering and incompatible schema conversions.
+- [ ] Verify legacy backup privacy and reopening with stock Anki.
+- [ ] Compact behind a verified snapshot and recover an expired cursor with pending edits and previously accepted uploads.
+- [ ] Preserve references during media collisions and garbage-collect only after checking all live and recoverable copies.
+- [ ] **Partial** Complete the [release workload matrix](sync-engine.md#budgets-to-test) on reference Mac, iPhone and iPad with at least 1,000 interactions per condition. [Current runs](sync-measurements.md) use one Mac.
+- [ ] **Partial** Meet the input feedback budget of one frame at p95 and 50 ms at p99, including during catch-up. [Mac results](sync-measurements.md#keyboard-grading-in-chrome).
+- [ ] **Partial** Save a grade or ordinary note durably within 30 ms at p95 and 75 ms at p99. [Grade measurements](sync-measurements.md#cost-of-a-grade).
+- [ ] **Partial** Show a usable prewarmed text card within 80 ms at p95 and report motion separately. [Chrome results](sync-measurements.md#keyboard-grading-in-chrome).
+- [ ] Populate the warm library and browser within 100 ms at p95 and measure cold launch, search and Statistics separately.
+- [ ] **Partial** Limit sync overhead to 5 ms at p95 with no sync UI task over 50 ms. [Mac comparison](sync-measurements.md).
+- [ ] Show peer edits within 500 ms at p95 and 2 s at p99 over a 50 ms round trip.
+- [ ] **Partial** Receive the first page within 1 s and drain 10,000 changes within 15 s while grading stays in budget at 50 ms RTT and 20 Mbps. [Reconnect measurements](sync-measurements.md#catch-up-during-study).
+
+## 5. Opt-in rollout
+
+- [x] Document [self-hosting, backup, restore and repair](../apps/sync/README.md).
+- [x] Exercise [legacy Anki sync](../packages/collection/test/native-sync.test.ts) separately from Orbit replication.
+- [ ] **Partial** Enforce one sync mode across startup, manual commands, timers, restore and quit. [Owner routing](../packages/collection/src/native/worker.ts) guards paired profiles.
+- [ ] Offer a resumable opt-in Anki migration with a final sync choice, inventory, backup and verified cutover.
+- [ ] Drill rollback after new Orbit edits, preserving both the current copy and the old remote.
+- [ ] Provide redacted diagnostics, queue age and lag, and pause controls that preserve local capture.
+- [ ] Complete independent security and recovery review, including key handling, deletion and retention.
+- [ ] Validate packaged apps and internal profiles, then run the proposed 30-day invited beta without unexplained divergence or lost commits.
+- [ ] Default new links to Orbit after all release gates pass, then complete the hosted AnkiWeb sunset while preserving local-only use and file interchange.

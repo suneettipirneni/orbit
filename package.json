@@ -6,6 +6,7 @@
     "build": "turbo run build",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
     "test": "turbo run test",
+    "sync:progress": "node apps/sync/progress.ts",
     "desktop": "pnpm build && pnpm --filter @orbit/desktop start",
     "dev": "pnpm build && node apps/api/src/start.ts",
     "test:desktop": "pnpm build && pnpm --filter @orbit/desktop test:electron",

@@ -4,6 +4,7 @@ on:
     branches: [next]
     paths: &sync_files
       - .github/workflows/sync.yml
+      - docs/sync*.md
       - apps/**
       - "!apps/site/**"
       - packages/**
@@ -36,6 +37,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Check milestone progress and show it in the run summary
+        run: node apps/sync/progress.ts --check >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare the Mac and simulator toolchains
         run: |
           test "$(uname -m)" = arm64
