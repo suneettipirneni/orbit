@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { importFile } from "../../../packages/collection/src/native/transfers/import-results.ts";
+import { fixture, grade } from "./fixture.ts";
+
+function importDeck(db: CoreCollection, dir: string, count: number) {
+  const path = join(dir, "notes.json");
+  const notes = Array.from({ length: count }, (_, i) => ({
+    fields: ["Planet " + i, "Detailed answer " + i + " " + "0123456789abcdef".repeat(830)],
+  }));
+  writeFileSync(
+    path,
+    JSON.stringify({
+      default_deck: "Astronomy::Planets",
+      default_notetype: "Basic",
+      notes,
+    }),
+  );
+  importFile(db, path);
+  assert.equal(imported(db), count);
+}
+
+function imported(db: CoreCollection) {
+  return db.query("SELECT count(*) FROM notes WHERE flds LIKE 'Planet %'")[0][0];
+}
+
+function staged(db: CoreCollection) {
+  return db.query("SELECT count(*) FROM orbit_fragments")[0][0];
+}
+
+test("an import beyond the HTTP limit survives a lost receipt, two restarts and a later grade", async (t) => {
+  const { mac, phone, config, startRelay, connect } = fixture(t);
+  const server = await startRelay();
+  config.url = server.url;
+  let a = connect(mac);
+  let b = connect(phone);
+  const count = 320;
+  importDeck(a.db, mac, count);
+  assert.equal(a.status().pending, 1);
+  assert(Number(a.db.query("SELECT octet_length(body) FROM orbit_outbox")[0][0]) > 8 * 1024 * 1024);
+  const step = (peer: typeof a) => peer.step(false, AbortSignal.timeout(5000));
+
+  // Lose the receipt after the server commits. The receiver can restart
+  // without publishing a partial deck or advancing past unverified data.
+  const lost = await a.exchange(AbortSignal.timeout(5000));
+  assert.equal(lost.head, 1);
+  assert.equal((await step(b)).changed, false);
+  assert.equal(staged(b.db), 1);
+  assert.equal(imported(b.db), 0);
+  await server.close();
+  a.db.close();
+  b.db.close();
+  await startRelay(Number(new URL(server.url).port));
+  a = connect(mac);
+  b = connect(phone);
+  assert.deepEqual(a.pending(), lost.page);
+  assert.equal((await step(a)).cursor, 1);
+  assert.equal(staged(b.db), 1);
+  grade(a.db, "easy");
+  assert.equal(a.status().pending, 2);
+  assert.deepEqual(a.db.query("SELECT ease FROM revlog"), [[4]]);
+
+  // An unrelated change from the receiver can interleave with fragments.
+  const [[nid]] = b.db.query("SELECT min(id) FROM notes");
+  const edit = b.db.invoke<{ fields: string[] }>("GetNote", { nid });
+  edit.fields[1] = "Edited during upload";
+  b.db.invoke("UpdateNotes", { notes: [edit] });
+  await step(b);
+  for (let page = 0; page < 80 && a.status().pending; page++) {
+    if (page === 6) {
+      const next = a.pending();
+      a.db.close();
+      b.db.close();
+      a = connect(mac);
+      b = connect(phone);
+      assert.deepEqual(a.pending(), next);
+    }
+    const pending = a.pending();
+    assert(JSON.stringify(pending).length < 256 * 1024);
+    await step(a);
+    const result = await step(b);
+    assert.equal(result.conflicts, 0);
+    assert([0, count].includes(Number(imported(b.db))));
+    if (!imported(b.db)) assert.equal(result.changed, false);
+  }
+  for (const peer of [a, b]) {
+    assert.equal(peer.status().pending, 0);
+    assert.equal(peer.status().conflicts, 0);
+    assert.equal(staged(peer.db), 0);
+    assert.equal(imported(peer.db), count);
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+    assert.equal(
+      peer.db.query("SELECT count(*) FROM notes WHERE flds LIKE '%Edited during upload'")[0][0],
+      1,
+    );
+  }
+  assert.deepEqual(a.status(), b.status());
+  for (const table of ["cards", "decks", "notes", "revlog"]) {
+    const sql = "SELECT * FROM " + table + " ORDER BY id";
+    assert.deepEqual(a.db.query(sql), b.db.query(sql));
+  }
+});
+
+test("damaged or reordered parts and failed final apply leave the cursor recoverable", (t) => {
+  const { mac, phone, connect } = fixture(t);
+  const a = connect(mac);
+  const b = connect(phone);
+  importDeck(a.db, mac, 24);
+  const packets: ReturnType<typeof a.pending>["packets"] = [];
+  while (a.status().pending) {
+    const [part] = a.pending().packets;
+    packets.push(part);
+    assert(packets.length < 10);
+    a.apply(packets.length, part);
+  }
+  assert(packets.length >= 3);
+  const first = packets[0];
+  assert.throws(() => b.apply(1, packets[1]));
+  assert.throws(() => b.apply(1, { ...first, id: packets[1].id }));
+  const damaged =
+    first.body.slice(0, 120) + (first.body[120] === "0" ? "1" : "0") + first.body.slice(121);
+  assert.throws(() => b.apply(1, { ...first, body: damaged }));
+  assert.equal(staged(b.db), 0);
+  assert.equal(b.status().cursor, 0);
+  for (const [i, part] of packets.slice(0, -1).entries()) {
+    assert.deepEqual(b.apply(i + 1, part).changed, []);
+    assert.deepEqual(b.apply(i + 1, part).changed, []);
+  }
+  b.db.query(
+    "CREATE TEMP TRIGGER disk_full BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT,'disk full'); END",
+  );
+  const last = packets.at(-1)!;
+  assert.throws(() => b.apply(packets.length, last));
+  assert.equal(imported(b.db), 0);
+  assert.equal(b.status().cursor, packets.length - 1);
+  assert.equal(staged(b.db), packets.length - 1);
+  b.db.query("DROP TRIGGER disk_full");
+  assert(b.apply(packets.length, last).changed.length);
+  assert.equal(imported(b.db), 24);
+  assert.equal(staged(b.db), 0);
+});
+
+test("a previously uploaded whole packet supersedes its redundant first fragment after upgrade", (t) => {
+  const { mac, phone, connect } = fixture(t);
+  const a = connect(mac);
+  const b = connect(phone);
+  importDeck(a.db, mac, 24);
+  const [[id, body]] = a.db.query("SELECT id,body FROM orbit_outbox ORDER BY seq LIMIT 1");
+  const [part] = a.pending().packets;
+  // The old client lost the response before installing the new build.
+  // Its retry submitted part zero before it could see the whole echo.
+  for (const peer of [a, b]) {
+    peer.apply(1, { id: String(id), body: String(body) });
+    assert.deepEqual(peer.apply(2, part).changed, []);
+    assert.equal(staged(peer.db), 0);
+    assert.equal(imported(peer.db), 24);
+    assert.deepEqual(peer.status(), { cursor: 2, pending: 0, conflicts: 0 });
+  }
+});

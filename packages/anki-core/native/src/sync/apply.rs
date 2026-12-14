@@ -1,7 +1,7 @@
 //! Inbound operations and the cursor commit together. A crash can leave
 //! either side of a packet boundary durable, never half a review.
 use super::{
-    conflicts, decks, merge,
+    conflicts, decks, fragments, merge,
     packet::{decrypt, Packet},
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
@@ -27,11 +27,25 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
     if cursor != previous + 1 {
         return Err(InvalidQuery);
     }
-    let changes = decrypt(&tx, &packet)?;
+    let wire_id = packet.id.clone();
     tx.execute(
         "INSERT INTO orbit_received VALUES(?1,?2)",
-        params![packet.id, cursor],
+        params![wire_id, cursor],
     )?;
+    let Some(packet) = fragments::receive(&tx, packet)? else {
+        tx.execute("UPDATE orbit_stream SET cursor=?1", [cursor])?;
+        tx.commit()?;
+        return Ok((json!({"changed":[]}), false));
+    };
+    // The transport receipt deduplicates a retried page. The original ID
+    // identifies the decision, conflict or grade across all replicas.
+    if packet.id != wire_id {
+        tx.execute(
+            "INSERT INTO orbit_received VALUES(?1,?2)",
+            params![packet.id, cursor],
+        )?;
+    }
+    let changes = decrypt(&tx, &packet)?;
     // Only the oldest pending packet can be acknowledged. A reordered
     // echo would decrement the wrong shadow count and expose stale rows.
     let own = tx.execute(

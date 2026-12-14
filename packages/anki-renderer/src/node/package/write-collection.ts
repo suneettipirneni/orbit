@@ -22,6 +22,7 @@ async function archiveDatabase(snapshot: string, legacy = false) {
       db.exec(`PRAGMA secure_delete=ON;
         DROP TABLE IF EXISTS orbit_stream;
         DROP TABLE IF EXISTS orbit_outbox;
+        DROP TABLE IF EXISTS orbit_fragments;
         DROP TABLE IF EXISTS orbit_shadow;
         DROP TABLE IF EXISTS orbit_conflicts;
         DROP TABLE IF EXISTS orbit_resolutions;

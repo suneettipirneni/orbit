@@ -35,6 +35,7 @@ test(
     const nid = peer.db.query("SELECT min(id) FROM notes")[0][0];
     const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
     note.fields[0] = "From the Mac";
+    note.fields[1] = "Answer.".repeat(40000);
     peer.db.invoke("UpdateNotes", { notes: [note] });
     grade(peer.db, "easy");
     const library = libraryCommands(peer.db, "Mac");
@@ -45,7 +46,11 @@ test(
     added.tags = ["physics"];
     peer.db.invoke("AddNote", { note: added, deckId: id });
     const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
-    const sent = await peer.step(false, AbortSignal.timeout(5000));
+    let sent = await peer.step(false, AbortSignal.timeout(5000));
+    assert(sent.pending > 0);
+    for (let i = 0; i < 8 && sent.pending; i++) {
+      sent = await peer.step(false, AbortSignal.timeout(5000));
+    }
     assert.equal(sent.pending, 0);
     assert.equal(library.library().reviewed, 1);
 
@@ -93,7 +98,11 @@ test(
         .join("\n"),
     );
     assert.ok(served, "Simulator did not fetch the disposable collection");
-    const page = await peer.step(false, AbortSignal.timeout(5000));
+    let page = await peer.step(false, AbortSignal.timeout(5000));
+    for (let i = 0; i < 8 && page.more; i++) {
+      page = await peer.step(false, AbortSignal.timeout(5000));
+    }
+    assert.equal(page.more, false);
     assert(page.cursor > sent.cursor);
     assert.equal(page.conflicts, 0);
     assert.deepEqual(peer.db.query("SELECT ease FROM revlog ORDER BY id"), [[4], [4]]);
@@ -110,9 +119,8 @@ test(
     assert.equal(deck?.new, 1);
     assert.equal(deck?.total, 2);
     assert.equal(synced.decks.find((d) => d.id === 1)?.new, 2);
-    assert.deepEqual(peer.db.query("SELECT flds FROM notes WHERE flds LIKE 'Mirror%'"), [
-      ["Mirror\x1fReflection"],
-    ]);
+    const [mirror] = peer.db.query("SELECT flds FROM notes WHERE flds LIKE 'Mirror%'");
+    assert(mirror[0] === "Mirror\x1f" + "Reflection".repeat(25000));
     await media.step(false);
     assert.equal(readFileSync(join(directory, "phone.txt"), "utf8"), "From iOS");
     assert.equal((await media.status()).cursor, 4);

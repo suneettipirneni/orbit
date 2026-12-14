@@ -81,6 +81,11 @@ local packets when their echoes apply. `store.status()` returns `{ cursor, pendi
 The [native implementation](../anki-core/native/src/sync/mod.rs) and
 [collection adapter](../collection/src/native/orbit-sync.ts) implement this contract.
 
+The cursor counts packets. Pending counts logical operations. A large operation
+may span many pages. Its intermediate packets return an empty `changed` list, so
+the visible review turn and cached queries stay intact. Only its final packet
+can publish content or retire the local operation.
+
 Call `client.syncNow()` after changes outside `mutate`. Subscribe to the client itself
 for sync status. `setActive(false)` pauses requests. `disconnect()` detaches the adapter
 and leaves local queries usable. `dispose()` ends the client lifetime.

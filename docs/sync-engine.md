@@ -14,6 +14,7 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[resumable imports larger than one request](../apps/sync/test/fragments.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
 [offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
 [interrupted catch-up](../apps/sync/test/offline.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
@@ -200,7 +201,9 @@ imports and changed templates. Never equate two local row IDs across installatio
    upload. A device with unresolved conflicts reports those alongside its cursor.
 4. **Stay responsive.** Decode and validate outside the writer. Target ≤ 4 ms owner slices,
    yield between atomic groups, prioritize local turns, and shrink batches under contention.
-   Bound in-flight bytes and slow pulls when apply falls behind. Stage oversized imports or
+   Bound in-flight bytes and slow pulls when apply falls behind. The current core
+   [stages ciphertext incrementally](../apps/sync/README.md#large-deck-imports) and applies
+   the final transaction on the collection worker. The longer-term goal is to stage oversized imports or
    schema migrations in a shadow copy, replay intervening local edits, validate the head and
    swap at a safe boundary. If rebase fails, leave the live copy intact.
 5. **Recover.** Retry transient failures with capped exponential backoff, jitter and server

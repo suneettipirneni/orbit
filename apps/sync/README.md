@@ -181,6 +181,22 @@ space on both devices and the relay.
   still uses Anki's numeric identifiers, so independently generated IDs that collide
   can cause conflicts.
 
+### Large deck imports
+
+Upgrade every linked device before sending a large import. Older clients cannot
+read fragmented operations. The existing relay accepts the new packets unchanged.
+
+An import stays one pending change while its encrypted contents travel in pieces.
+You can keep studying locally. Changes saved after the import wait behind it for
+upload. Other devices can send their own edits during the transfer. The receiving
+library shows the import only after all pieces arrive and the complete transaction
+passes verification. A restart resumes from the last piece committed on that device.
+
+Leave space for the queued transaction and its staged ciphertext. The final
+database update still needs memory for the full transaction and can briefly
+occupy the collection worker. Importing in smaller groups can help on devices
+with little free memory.
+
 ### Compare saved changes
 
 Upgrade all replicas together before recording a choice. Older builds cannot replay
@@ -240,17 +256,23 @@ folder with its database and `collection.media/` during backup and restore.
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
 - `POST /v1/changes` accepts a bearer token and JSON `{cursor, packets, wait}`. Each packet has
-  a random 96-bit hex ID and a hex sealed body. The response contains `head` and ordered
+  a 96-bit hex ID and a hex body. The response contains `head` and ordered
   `changes` with a cursor for each ID and body. Repeated IDs with the same bytes are safe.
   A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
   cursors and wakes waiting readers after commit. Polling is optional.
+- The native core seals an operation once with a random ID. When its hex body exceeds
+  240 KiB, it sends [authenticated fragments](../../packages/anki-core/native/src/sync/fragments.rs).
+  A fragment carries the operation ID, index, total length and ciphertext range.
+  An HMAC-SHA256 tag under a key derived with `Orbit/parts/v1` authenticates the
+  header and range. Its first 96 bits form a stable packet ID for retries. The
+  relay can associate pieces of an operation. Each piece advances the cursor.
+  The final piece determines the operation's order relative to concurrent edits.
 - `POST /v1/media` has the same authentication and page format, with a separate
   SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
   with AES-256-GCM. Both key derivation and authenticated data use the domain
   `Orbit/media/v1`. The host can observe packet sizes and timing.
-- Maximum 64 operations per request, 8 MiB request body, 32 simultaneous authenticated
-  requests. Pages target 256 KiB. Large indivisible imports can exceed the cap and stall
-  upload. Keep experiments small. The prototype trusts the relay's ordering and all paired
+- Maximum 64 packets per request, 8 MiB request body, 32 simultaneous authenticated
+  requests. Pages target 256 KiB. The prototype trusts the relay's ordering and all paired
   devices. A shared bearer token has no per-device revocation. Key rotation, signed device
   membership, quotas, compaction and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,

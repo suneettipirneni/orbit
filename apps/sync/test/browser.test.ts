@@ -87,6 +87,35 @@ test(
     await a.engine.call("schedulerUndo", { entry });
     await reviewed.getByText("0", { exact: true }).waitFor();
     await available.getByText("3", { exact: true }).waitFor();
+    // Import through the collection worker while the receiver is editing
+    // its search. Fragments must leave the existing React tree in place.
+    const { profile, collectionId } = await a.engine.call("transferContext", {});
+    const path = join(mac, "mapped.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        default_deck: "Comets",
+        default_notetype: "Basic",
+        notes: Array.from({ length: 32 }, (_, i) => ({
+          fields: ["Comet " + i, "Orbital period ".repeat(1024)],
+        })),
+      }),
+    );
+    const before = await b.engine.call("orbitLocalStatus", {});
+    assert(before);
+    await a.engine.call("applyMappedNotes", {
+      profile,
+      collectionId,
+      path,
+      logPath: join(mac, "import.log"),
+      deckId: null,
+      typeId: null,
+      fields: ["Front", "Back"],
+    });
+    await b.page.locator('.queue button[aria-label="Comets"]').first().waitFor();
+    const after = await b.engine.call("orbitLocalStatus", {});
+    assert(after && after.cursor > before.cursor + 1);
+    assert.equal(after.conflicts, 0);
     // Both workspaces own real React sessions. A watched file should arrive
     // without a manual sync or a refresh that loses the user's search focus.
     const target = join(phone, "collection.media", "live.txt");

@@ -1,6 +1,7 @@
 //! Outbound changes are part of Anki's savepoint. Returning an error here
 //! rolls the user's edit back too, so no successful grade can miss the outbox.
 use super::{
+    fragments,
     packet::{seal, Packet},
     rows::{Change, TABLES},
     status,
@@ -54,22 +55,31 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-// Always include the oldest operation, even if it exceeds the page target.
-// An operation is indivisible because a grade spans several dependent rows.
+// Bound reads as well as requests. A large import stays one outbox entry
+// until the last authenticated fragment is echoed and applied.
 pub(super) fn pending(db: &Connection) -> Result<Value> {
-    let mut stmt = db.prepare_cached("SELECT id,body FROM orbit_outbox ORDER BY seq LIMIT 64")?;
+    let mut stmt = db.prepare_cached(
+        "SELECT seq,id,octet_length(body),CASE WHEN octet_length(body)<=?1 THEN body END
+         FROM orbit_outbox ORDER BY seq LIMIT 64",
+    )?;
     let mut batch = vec![];
     let mut bytes = 0;
-    let mut rows = stmt.query([])?;
+    let mut rows = stmt.query([fragments::SIZE])?;
     while let Some(row) = rows.next()? {
-        let body: String = row.get(1)?;
-        if !batch.is_empty() && bytes + body.len() > 256 * 1024 {
+        let size: usize = row.get(2)?;
+        if size > fragments::SIZE {
+            if batch.is_empty() {
+                batch.push(fragments::next(db, row.get(0)?, row.get(1)?)?);
+            }
             break;
         }
-        bytes += body.len();
+        if bytes + size > 256 * 1024 {
+            break;
+        }
+        bytes += size;
         batch.push(Packet {
-            id: row.get(0)?,
-            body,
+            id: row.get(1)?,
+            body: row.get(3)?,
         });
     }
     Ok(json!({"packets":batch,"cursor":status(db)?["cursor"]}))

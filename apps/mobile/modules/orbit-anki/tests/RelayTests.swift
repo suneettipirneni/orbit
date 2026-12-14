@@ -25,10 +25,17 @@ struct RelayTests {
         #expect(partial.cursor == 1 && partial.receiving == 1 && !partial.changed)
         #expect(!FileManager.default.fileExists(atPath: arrival.path))
         let open = try #require(try await phone.next("1"))
-        let page = try #require(try await phone.syncOrbit(wait: false))
-        #expect(page.changed && page.conflicts == 0)
+        // The first packet is only a fragment of the edited note. It must
+        // neither publish partial content nor invalidate a visible turn.
+        var page = try #require(try await phone.syncOrbit(wait: false))
+        #expect(!page.changed && page.more && page.conflicts == 0)
+        #expect(try await phone.firstField()?.hasPrefix("Closest star") == true)
+        for _ in 0..<8 where page.more {
+            page = try #require(try await phone.syncOrbit(wait: false))
+        }
+        #expect(!page.more && page.changed && page.conflicts == 0)
         let front = try await phone.firstField()
-        #expect(front?.hasPrefix("From the Mac") == true)
+        #expect(front == "From the Mac\u{1f}" + String(repeating: "Answer.", count: 40000))
         let next = try #require(try await phone.next("1", preserving: open.id))
         #expect(next.cardID != open.cardID && next.remaining == 2)
         await #expect(throws: OrbitError.self) { try await phone.grade(open.id, .again) }
@@ -46,8 +53,14 @@ struct RelayTests {
         draft.fields[1] = "Refraction"
         try await phone.save(draft)
         _ = try await phone.saveDeck("Science::Light", id: optics.deckId)
-        try await phone.save(NoteDraft(deckID: optics.deckId, fields: ["Mirror", "Reflection"]))
-        let receipt = try #require(try await phone.syncOrbit(wait: false))
+        try await phone.save(NoteDraft(deckID: optics.deckId, fields: [
+            "Mirror", String(repeating: "Reflection", count: 25000)
+        ]))
+        var receipt = try #require(try await phone.syncOrbit(wait: false))
+        #expect(receipt.pending > 0)
+        for _ in 0..<8 where receipt.more {
+            receipt = try #require(try await phone.syncOrbit(wait: false))
+        }
         #expect(receipt.cursor > page.cursor && receipt.pending == 0 && receipt.conflicts == 0)
         #expect(try await phone.library().days.last?.count == 2)
         // Recreate the transfer actor after the first chunk. Grading and

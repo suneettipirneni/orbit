@@ -3,6 +3,7 @@
 mod apply;
 mod conflicts;
 mod decks;
+mod fragments;
 mod journal;
 mod merge;
 mod packet;
@@ -54,6 +55,7 @@ fn enable(db: &Connection, secret: &str) -> Result<Value> {
     tx.execute_batch("
         CREATE TABLE IF NOT EXISTS orbit_stream(singleton INTEGER PRIMARY KEY CHECK(singleton=1), identity TEXT NOT NULL, cursor INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_fragments(id TEXT,part INTEGER,total INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(id,part)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS orbit_shadow(kind TEXT,k TEXT,confirmed TEXT NOT NULL, pending INTEGER NOT NULL, PRIMARY KEY(kind,k)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS orbit_conflicts(cursor INTEGER PRIMARY KEY,id TEXT NOT NULL,body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_resolutions(id TEXT PRIMARY KEY, choice TEXT NOT NULL, version TEXT NOT NULL);
