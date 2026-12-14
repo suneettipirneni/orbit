@@ -29,9 +29,11 @@ test(
     cleanup.push(() => media.close());
     // The seed already includes moon.png. Only the post-pairing file
     // should enter the incremental log.
-    writeFileSync(join(directory, "arrival.png"), Buffer.alloc(280000, 19));
-    for (let i = 0; i < 3; i++) await media.step(false);
-    assert.deepEqual(await media.status(), { cursor: 3, pending: 0, receiving: 0, conflicts: 0 });
+    writeFileSync(join(directory, "arrival.png"), Buffer.alloc(480000, 19));
+    for (let i = 0; i < 4; i++) await media.step(false);
+    writeFileSync(join(directory, "prism.mp3"), Buffer.alloc(140000, 37));
+    for (let i = 0; i < 2; i++) await media.step(false);
+    assert.deepEqual(await media.status(), { cursor: 6, pending: 0, receiving: 0, conflicts: 0 });
     const peer = connect(mac);
     const nid = peer.db.query("SELECT min(id) FROM notes")[0][0];
     const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
@@ -43,7 +45,7 @@ test(
     const { id } = library.createDeck({ name: "Science::Optics" });
     const { ntid } = peer.db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
     const added = peer.db.invoke<{ fields: string[]; tags: string[] }>("NewNote", { ntid });
-    added.fields = ["<b>Prism</b>", "Dispersion"];
+    added.fields = ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"];
     added.tags = ["physics"];
     peer.db.invoke("AddNote", { note: added, deckId: id });
     const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
@@ -118,7 +120,7 @@ test(
       peer.db.query("SELECT c.reps,n.flds FROM cards c JOIN notes n ON n.id=c.nid WHERE c.id=?", [
         card,
       ]),
-      [[1, "<b>Prism</b>\x1fRefraction"]],
+      [[1, "<b>Prism</b>[sound:prism.mp3]\x1fRefraction"]],
     );
     const synced = library.library();
     assert.equal(synced.reviewed, 2);
@@ -131,6 +133,6 @@ test(
     assert(mirror[0] === "Mirror\x1f" + "Reflection".repeat(25000));
     await media.step(false);
     assert.equal(readFileSync(join(directory, "phone.txt"), "utf8"), "From iOS");
-    assert.equal((await media.status()).cursor, 4);
+    assert.equal((await media.status()).cursor, 7);
   },
 );

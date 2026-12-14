@@ -43,7 +43,7 @@ export interface SyncAdapter {
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage | null>;
   subscribe?(wake: () => void): () => void;
-  changed?(): void;
+  changed?(keys: readonly string[]): void;
 }
 export interface MutationOptions<I, O> {
   /** Repeated calls with this action ID share the same in-flight promise. */
@@ -54,6 +54,8 @@ export interface MutationOptions<I, O> {
   optimistic?: (input: I) => (receipt?: O) => void;
 }
 export type SyncState = Readonly<{
+  /** Local invalidations for the most recent media page. */
+  keys?: readonly string[];
   /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
   revision?: number;
   receiving?: number;
@@ -63,6 +65,8 @@ export type SyncState = Readonly<{
   offline: boolean;
   lastSync: number;
 }>;
+export function mediaKeys(html: string): Set<string>;
+export function mediaView(media: Store<SyncState>, html: string): Store<number>;
 export interface SyncClient extends Store<SyncState> {
   readonly conflicts: ConflictInbox;
   readonly media: Store<SyncState>;
@@ -98,6 +102,10 @@ export interface ReceivedPacket extends Packet {
 export interface OutboxPage {
   cursor: number;
   packets: Packet[];
+  /** Optional fixed-width opaque media labels. Never include raw filenames. */
+  index?: string;
+  want?: string;
+  scanning?: boolean;
 }
 type AsyncValue<T> = T | Promise<T>;
 export interface RelayStore {
@@ -105,6 +113,11 @@ export interface RelayStore {
   pending(limit?: number): AsyncValue<OutboxPage>;
   /** Authenticate and apply the packet, advancing the cursor atomically. */
   apply(cursor: number, packet: ReceivedPacket): AsyncValue<{ changed: string[] }>;
+  /** Authenticate a complete review asset without advancing the log. */
+  preview?(
+    head: number,
+    entries: (Packet & { cursor: number })[],
+  ): AsyncValue<{ changed: string[] }>;
   /** Commit a contiguous prefix of up to 16 small entries. Zero delegates the first to apply. */
   applyGroup?(
     entries: (ReceivedPacket & { cursor: number })[],

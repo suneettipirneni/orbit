@@ -7,8 +7,10 @@ and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now f
 collection and its media into an encrypted seed at cursor zero. The receiving device verifies
 the private invitation, installs a separate copy, then follows independent collection and
 [media logs](../apps/sync/README.md#attachment-sync). The native scanner journals encrypted
-attachment chunks separately from note transactions. Prioritizing due media and committing
-file intent alongside note changes remain open. Invitations are reusable and per-device
+attachment chunks separately from note transactions. [Review prefetch](../apps/sync/test/media-priority.test.ts)
+prioritizes note attachments for the current card and up to two upcoming cards after
+pairing. Prioritizing the initial seed and atomically recording file intent alongside
+note changes remain open. Invitations are reusable and per-device
 revocation is still pending.
 The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes the current
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)

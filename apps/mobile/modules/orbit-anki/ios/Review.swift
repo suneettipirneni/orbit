@@ -17,9 +17,16 @@ extension Collection {
         return ReviewRefresh(turn: turn, steps: try reviewSteps())
     }
 
-    private func queue() throws -> (Object, [Int])? {
-        let result = try call("GetQueuedCards", ["fetchLimit": 1])
+    private func queue(prefetch: Bool = false) throws -> (Object, [Int])? {
+        let result = try call("GetQueuedCards", ["fetchLimit": prefetch ? 3 : 1])
         let cards: [Object] = try result.read("cards")
+        if prefetch {
+            let texts: [String] = cards.compactMap { item in
+                guard let card = item["card"] as? Object, let nid = card["noteId"] as? String else { return nil }
+                return try? rows("SELECT flds FROM notes WHERE id=?", [nid]).first?.first as? String
+            }
+            transfers.prioritize(texts)
+        }
         guard let top = cards.first else { return nil }
         let count: [Int] = try ["newCount", "learningCount", "reviewCount"].map {
             try result.read($0)
@@ -35,7 +42,7 @@ extension Collection {
         if try call("GetCurrentDeck")["id"] as? String != deckID {
             try call("SetCurrentDeck", ["did": deckID])
         }
-        guard let (top, count) = try queue() else { return nil }
+        guard let (top, count) = try queue(prefetch: orbitLink != nil) else { return nil }
         let card: Object = try top.read("card")
         let id: String = try card.read("id")
         let context: Object = try top.read("context")

@@ -77,3 +77,55 @@ test(
     }
   },
 );
+
+test("the Mac and web scheduler asks for the next card's media while the current turn stays valid", async (t) => {
+  const { writeFileSync, readFileSync } = await import("node:fs");
+  const { startWorkspaceEngine } =
+    await import("../../../packages/collection/src/native/engine.ts");
+  const { openOrbitMedia } = await import("../../../packages/collection/src/native/orbit-media.ts");
+  const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
+  config.url = (await startRelay()).url;
+  writeFileSync(join(phone, "orbit-sync.json"), JSON.stringify(config));
+  const sender = connect(mac);
+  const [[nid]] = sender.db.query("SELECT nid FROM cards ORDER BY due LIMIT 1 OFFSET 1");
+  const note = sender.db.invoke<{ fields: string[] }>("GetNote", { nid });
+  note.fields[0] = '<img src="next-card.svg">';
+  sender.db.invoke("UpdateNotes", { notes: [note] });
+  await sender.step(false, AbortSignal.timeout(5000));
+  const media = openOrbitMedia(join(mac, "collection.media"), config);
+  cleanup.push(() => media.close());
+  writeFileSync(join(mac, "collection.media", "background.bin"), Buffer.alloc(500000, 54));
+  for (let i = 0; i < 5; i++) await media.step(false);
+  writeFileSync(join(mac, "collection.media", "next-card.svg"), "preview bytes");
+  await media.step(false);
+
+  const engine = startWorkspaceEngine({
+    databasePath: join(phone, "collection.anki2"),
+    profile: "Replica",
+  });
+  cleanup.push(async () => {
+    engine.close();
+    await engine.closed;
+  });
+  await engine.ready;
+  await engine.call("orbitSyncStep", { wait: false });
+  const first = await engine.call("schedulerQueue", { deckId: 1 });
+  assert(first);
+  const page = await engine.call("orbitMediaStep", { wait: false });
+  assert(page?.changed && page.cursor === 1 && page.receiving === 1);
+  assert.equal(
+    readFileSync(join(phone, "collection.media", "next-card.svg"), "utf8"),
+    "preview bytes",
+  );
+  const refreshed = await engine.call("schedulerQueue", { deckId: 1 });
+  assert.equal(refreshed?.turn, first.turn);
+  assert(
+    await engine.call("schedulerGrade", {
+      deckId: 1,
+      turn: first.turn,
+      cardId: first.cardId,
+      rating: 4,
+      elapsedMs: 3400,
+    }),
+  );
+});

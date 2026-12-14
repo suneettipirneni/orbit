@@ -14,7 +14,7 @@ import {
 import { studyLog } from "./log.ts";
 
 /** Create once per open collection so grading and undo share its issued turns and receipts. */
-export function studyScheduler(core: CoreCollection) {
+export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[]) => void) {
   const log = studyLog(core);
   let issued:
     | {
@@ -32,7 +32,8 @@ export function studyScheduler(core: CoreCollection) {
       return deck;
     },
     schedulerQueue({ deckId, runtime = "node" }: { deckId: number; runtime?: "node" | "browser" }) {
-      const queue = readQueue(core, deckId);
+      const queue = readQueue(core, deckId, onQueue ? 3 : 1);
+      onQueue?.(queue.cards.map(({ card }) => card.noteId));
       const top = queue.cards[0];
       if (!top) {
         issued = undefined;

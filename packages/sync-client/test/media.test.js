@@ -77,3 +77,61 @@ test(
     assert.equal(collectionTicks, 0);
   },
 );
+
+test("a face observes only its installed attachments and keeps the receipt across unrelated ticks", async () => {
+  const { mediaView } = await import("../src/index.js");
+  const { store } = await import("../src/store.js");
+  const status = store({ revision: 1 });
+  const source = mediaView(
+    status,
+    '<img src="Mercury%20&amp;%20Venus.png">[sound:sun.mp3] other.png',
+  );
+  const updates = [];
+  const unsubscribe = source.subscribe(() => updates.push(source.getSnapshot()));
+  status.publish({ revision: 2, keys: ["media", "media:other.png"] });
+  status.publish({ revision: 3, keys: ["media", "media:Mercury & Venus.png"] });
+  status.publish({ revision: 4, keys: ["media", "media:mars.mp3"] });
+  status.publish({ revision: 4, receiving: 2 });
+  assert.equal(source.getSnapshot(), 3);
+  status.publish({ revision: 5, keys: ["media:sun.mp3"] });
+  unsubscribe();
+  assert.deepEqual(updates, [3, 5]);
+  assert.equal(status.observed, false);
+});
+
+test("media hints stay out of the body and an older server can ignore them", async () => {
+  const { createRelayAdapter } = await import("../src/index.js");
+  const index = "b".repeat(56) + "1",
+    want = "c".repeat(32);
+  const packet = { id: "a".repeat(24), body: "d".repeat(32) };
+  let cursor = 0;
+  const adapter = createRelayAdapter({
+    url: "http://127.0.0.1:4181/v1/changes",
+    token: "e".repeat(64),
+    channel: "media",
+    store: {
+      pending: () => ({
+        cursor,
+        packets: [{ ...packet, name: "private.png" }],
+        review: ["secret"],
+        index,
+        want,
+      }),
+      preview: () => assert.fail("legacy response"),
+      apply: (position) => {
+        cursor = position;
+        return { changed: ["media:private.png"] };
+      },
+      status: () => ({ cursor, pending: 0, conflicts: 0 }),
+    },
+    fetch: async (_, options) => {
+      assert.equal(options.headers["Orbit-Media-Index"], index);
+      assert.equal(options.headers["Orbit-Media-Want"], want);
+      assert.deepEqual(JSON.parse(options.body), { cursor: 0, packets: [packet], wait: false });
+      return Response.json({ head: 1, changes: [{ ...packet, cursor: 1 }] });
+    },
+  });
+  const page = await adapter.step(false, AbortSignal.timeout(1000));
+  assert.deepEqual(page.keys, ["media", "media:private.png"]);
+  assert.equal(page.cursor, 1);
+});

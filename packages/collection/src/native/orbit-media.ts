@@ -18,6 +18,7 @@ export function openOrbitMedia(
   const rpc = openMediaJournal(directory, config.key);
   const status = () => rpc<MediaState>("status");
   const pending = () => rpc<OutboxPage>("pending");
+  let review: string[] = [];
   const apply = (cursor: number, packet: Packet) =>
     rpc<{ changed: string[] }>("apply", { cursor, packet });
   let active: ReturnType<typeof run> | undefined;
@@ -30,11 +31,12 @@ export function openOrbitMedia(
     token: config.token,
     store: {
       pending: async () => {
-        const page = await pending();
+        const page = await rpc<OutboxPage>("plan", { review });
         if (page.packets.length) idle = false;
         return page;
       },
       status,
+      preview: (head, entries) => rpc<{ changed: string[] }>("preview", { head, entries, review }),
       apply: (cursor, packet) => {
         idle = false;
         return apply(cursor, packet);
@@ -65,6 +67,11 @@ export function openOrbitMedia(
     }
   }
   return {
+    prioritize(texts: string[]) {
+      if (review.length === texts.length && review.every((text, i) => text === texts[i])) return;
+      review = texts;
+      wake();
+    },
     status,
     pending,
     apply,

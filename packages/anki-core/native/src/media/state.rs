@@ -42,6 +42,7 @@ impl Store {
         CREATE TABLE IF NOT EXISTS received(id TEXT PRIMARY KEY,cursor INTEGER UNIQUE);
         CREATE TABLE IF NOT EXISTS partial(transfer TEXT PRIMARY KEY, name TEXT,base TEXT,hash TEXT,size INTEGER,offset INTEGER);
         CREATE TABLE IF NOT EXISTS install(name TEXT PRIMARY KEY,hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS previews(name TEXT PRIMARY KEY, through INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS conflicts(cursor INTEGER PRIMARY KEY,name TEXT,previous TEXT,incoming TEXT);")?;
         let identity = crypto::digest(secret.as_bytes());
         let tx = db.unchecked_transaction()?;
@@ -82,11 +83,27 @@ impl Store {
             .query_row("SELECT cursor FROM stream", [], |r| r.get(0))?)
     }
 
-    pub fn pending(&self) -> Result<Value> {
-        let mut stmt = self
-            .db
-            .prepare("SELECT id,body FROM outbox ORDER BY seq LIMIT 64")?;
-        let mut rows = stmt.query([])?;
+    pub fn has_pending(&self, name: &str) -> Result<bool> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM outbox WHERE name=?1)",
+            [name],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub fn pending(&self, priority: Option<&str>) -> Result<Value> {
+        // Reorder independent files only. Within a file every chunk and
+        // replacement must retain its original sequence across retries.
+        let mut stmt = self.db.prepare(if priority.is_some() {
+            "SELECT id,body FROM outbox WHERE name=?1 ORDER BY seq LIMIT 64"
+        } else {
+            "SELECT id,body FROM outbox ORDER BY seq LIMIT 64"
+        })?;
+        let mut rows = if let Some(name) = priority {
+            stmt.query([name])?
+        } else {
+            stmt.query([])?
+        };
         let mut packets = vec![];
         let mut size = 0;
         while let Some(row) = rows.next()? {

@@ -20,6 +20,7 @@ import {
 } from "./use-study-queue";
 
 import { useAutoAdvance } from "./use-auto-advance";
+import { useReviewMedia } from "../sync/review-media";
 
 interface TurnState {
   playing: boolean;
@@ -65,6 +66,7 @@ function StudyTurn({
     error,
     face,
   } = usePreviewFace(card.cardId, side, state.typed ?? "", revision, initialFace);
+  useReviewMedia(frame, face?.html);
   // The frame reports its new height before it reports the answer ready. Keep
   // the old controls at their question position until both can change together.
   const height = state.revealHeight ?? state.height;

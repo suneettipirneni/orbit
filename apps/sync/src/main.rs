@@ -3,6 +3,7 @@ mod authority;
 mod fragments;
 mod http;
 mod log;
+mod media;
 mod protocol;
 mod snapshot;
 

@@ -48,13 +48,16 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
           // replacing a card that the user is currently reading.
           revision: page.changed ? cursor : (status.getSnapshot().revision ?? 0),
           ...(scope === "media" ? { receiving: page.receiving ?? 0 } : {}),
+          ...(scope === "media" && page.changed && page.keys
+            ? { keys: Object.freeze([...page.keys]) }
+            : {}),
           offline: false,
           lastSync: Date.now(),
         }),
       );
       if (page.changed) {
         invalidate(page.keys ?? [scope]);
-        adapter.changed?.();
+        adapter.changed?.(page.keys ?? [scope]);
       }
       nextWait = !dirty && !page.more && pending === 0;
       if (nextWait) delay = 20;

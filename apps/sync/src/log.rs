@@ -54,6 +54,8 @@ impl Log {
         if collection {
             fragments::install(&db)?;
             authority::install(&db)?;
+        } else {
+            crate::media::install(&db)?;
         }
         let (head, _) = watch::channel(head(&db)?);
         Ok(Self {
@@ -73,7 +75,12 @@ impl Log {
 
     // A retry after a lost response must be byte-for-byte identical. Any
     // collision rolls back the entire batch before assigning visible cursors.
-    pub fn exchange(&self, request: Exchange, window: Window) -> Result<Page, StatusCode> {
+    pub fn exchange(
+        &self,
+        request: Exchange,
+        window: Window,
+        hints: crate::media::Hints,
+    ) -> Result<Page, StatusCode> {
         let mut db = self
             .db
             .lock()
@@ -90,7 +97,7 @@ impl Log {
         // and checked against the durable log. Earlier or interleaved
         // operations still need their full bodies, even from this device.
         let mut submitted = HashSet::new();
-        for packet in &request.packets {
+        for (i, packet) in request.packets.iter().enumerate() {
             if compact {
                 submitted.insert(packet.id.as_str());
             }
@@ -131,6 +138,10 @@ impl Log {
                     params![tx.last_insert_rowid(), value],
                 )
                 .map_err(storage_error)?;
+            } else {
+                hints
+                    .record(&tx, i, tx.last_insert_rowid())
+                    .map_err(storage_error)?;
             }
         }
         let through = head(&tx).map_err(storage_error)?;
@@ -179,7 +190,12 @@ impl Log {
                 },
             });
         }
+        let preview = match changes.last() {
+            Some(last) if last.cursor < through => hints.preview(&db, last.cursor)?,
+            _ => Vec::new(),
+        };
         Ok(Page {
+            preview,
             delta: compact.then_some(1),
             head: through,
             changes,
@@ -206,6 +222,7 @@ mod tests {
                     .collect(),
             },
             Window::Standard,
+            Default::default(),
         )
     }
 

@@ -153,6 +153,14 @@ export function openOrbitSync(
   }
   return {
     media,
+    reviewMedia(noteIds: string[]) {
+      // The scheduler supplies its actual study order. Fetch fields on the
+      // owner, then leave parsing, disk reads and exchange to the media worker.
+      const texts = noteIds.map(
+        (id) => core.query("SELECT flds FROM notes WHERE id=?", [id])[0]?.[0],
+      );
+      media.prioritize(texts.filter((text): text is string => typeof text === "string"));
+    },
     inspect: client.inspect,
     resolve(input: ConflictDecision) {
       const receipt = client.resolve(input);

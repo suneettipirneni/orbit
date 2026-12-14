@@ -64,6 +64,7 @@ export function useCardFrame(props: AnkiCardProps) {
     () => ({
       reveal: () => channel.current?.postMessage({ type: "reveal" }),
       replay: () => channel.current?.postMessage({ type: "replay" }),
+      refreshMedia: (names) => channel.current?.postMessage({ type: "media", names }),
     }),
     [],
   );

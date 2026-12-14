@@ -11,6 +11,7 @@ struct RelayPage: Sendable {
     }
     let head: Int
     let changes: [Entry]
+    let preview: [Entry]
     let compact: Bool
 
     private struct Response: Decodable {
@@ -24,6 +25,7 @@ struct RelayPage: Sendable {
         let delta: Int?
         let head: Int
         let changes: [Row]
+        let preview: [Row]?
     }
 
     init(_ bytes: Data, cursor: Int, media: Bool, submitted: [String: String]) throws {
@@ -65,6 +67,14 @@ struct RelayPage: Sendable {
             expected = row.cursor
         }
         changes = entries
+        // Preview entries need not be consecutive. The native journal
+        // authenticates their order, complete digest and requested filename.
+        if media, let rows = response.preview, rows.count <= 8 {
+            preview = rows.compactMap { row in
+                guard let body = row.body, body.utf8.count <= 256 * 1024 else { return nil }
+                return Entry(cursor: row.cursor, id: row.id, body: body, verdict: nil)
+            }
+        } else { preview = [] }
     }
 
     private static func isHex(_ value: String) -> Bool {

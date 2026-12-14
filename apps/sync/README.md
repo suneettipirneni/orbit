@@ -258,8 +258,20 @@ folder with its database and `collection.media/` during backup and restore.
   directories. Keep unrelated files outside this folder. Folder watches on Mac and
   import notifications on iOS interrupt an idle poll. Periodic scans cover missed events.
 - The local collection and the media queue commit independently. An attachment must
-  still be present when scanned. A remote note can arrive before its images. Wait for
-  transfer to finish and reopen the card if necessary.
+  still be present when scanned. A remote note can arrive before its images.
+- During study, the scheduler prioritizes up to eight attachment references from the
+  current note and the next two queued cards. Each filename retains its own order.
+  Ordinary staging yields after 64 changed files or 2 MiB, finishing the current file
+  first. This lets a new review take priority between batches.
+- A missing attachment up to 960 KiB can appear ahead of the normal download cursor.
+  The receiver authenticates every chunk, checks the name and digest, and only fills
+  a missing file. It keeps the verified copy visible while processing older versions.
+  An edit to that copy becomes an ordinary local change. Ordered replay still downloads
+  and verifies those bytes again, so the optimization trades some bandwidth for latency.
+  Larger files, template-only references and the initial pairing seed follow normal transfer.
+- A visible iOS card reloads its media view when a referenced file arrives. The desktop
+  review frame retries images in place, preserving typed answers. Audio that was unavailable
+  when the card opened may need a tap to replay.
 - Readers see a complete file only after checksum verification. An interrupted transfer
   resumes at the last committed chunk. A zero-length file and a deletion are distinct.
   The latest completed transfer in relay order wins for simultaneous edits to one name.
@@ -330,6 +342,16 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
   with AES-256-GCM. Both key derivation and authenticated data use the domain
   `Orbit/media/v1`. The host can observe packet sizes and timing.
+- Optional `Orbit-Media-Index` and `Orbit-Media-Want` request headers enable early
+  reads. An index record contains a 32-character hex label, a 24-character random
+  transfer ID and a completion digit per submitted packet. Labels are the first
+  128 bits of HMAC-SHA256 over the filename with a collection-specific key derived
+  under `Orbit/media/lookup/v1`. The request lists up to eight labels in priority order.
+  The relay can associate revisions and lookups for the same filename. It cannot
+  read filenames, plaintext hashes, card fields or file bytes. Keep these headers
+  out of access logs. An unindexed upload suppresses previews of older files.
+  The optional `preview` array carries one transfer of up to eight packets and never
+  changes a cursor or counts as an acknowledgement. Older relays ignore the headers.
 - Standard requests accept 64 packets and pages target 256 KiB. Collection clients
   advertise `Orbit-Delta: 1`. A relay that supports this extension replies with
   `delta: 1`, can return up to 256 entries immediately, and accepts subsequent

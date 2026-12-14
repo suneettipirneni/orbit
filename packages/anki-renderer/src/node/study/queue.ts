@@ -33,10 +33,10 @@ export function customSchedulingSource(core: CoreCollection) {
   return core.invoke<{ val: string }>("GetConfigString", { key: "CARD_STATE_CUSTOMIZER" }).val;
 }
 
-export function readQueue(core: CoreCollection, deckId: number) {
+export function readQueue(core: CoreCollection, deckId: number, fetchLimit = 1) {
   if (Number(core.invoke<Deck>("GetCurrentDeck").id) !== deckId)
     throw Error("The selected deck changed. Reopen Study deck.");
-  return core.invoke<Queue>("GetQueuedCards", { fetchLimit: 1 });
+  return core.invoke<Queue>("GetQueuedCards", { fetchLimit });
 }
 
 export function fingerprint(

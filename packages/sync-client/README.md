@@ -160,6 +160,14 @@ incomplete files separately. After publication, it invalidates `media` and
 In React, `useMediaStatus(state => state.revision ?? 0)` observes installations while
 ignoring transfer progress.
 
+For a single rendered card, `useMediaRevision(html)` subscribes only to the image
+and audio references on that face. The imperative equivalent is
+`mediaView(client.media, html)`, which exposes `subscribe` and `getSnapshot`.
+Pass the installed `media:<filename>` keys in the local adapter's page to enable
+this filtering. No media subscription starts an upload or waits for the network.
+The host can use the scheduler's next notes to prioritize transfers independently
+of React. See [review prefetch and privacy](../../apps/sync/README.md#attachment-sync).
+
 ## React 19
 
 Create the client, adapter and local query handle once per collection, outside render.

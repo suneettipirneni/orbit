@@ -38,6 +38,15 @@ export function createRelayAdapter({
     // Whitelist the wire fields. Host stores can attach local metadata
     // to an outbox record that must never be sent to the relay.
     const packets = page.packets.map(({ id, body }) => ({ id, body }));
+    // These optional headers are opaque routing hints. Keep filenames,
+    // review HTML and all other local metadata off the wire.
+    const headers = {};
+    if (!collection && store.preview) {
+      if (page.index && /^[0-9a-f]+$/.test(page.index) && page.index.length === packets.length * 57)
+        headers["Orbit-Media-Index"] = page.index;
+      if (page.want && /^(?:[0-9a-f]{32}){1,8}$/.test(page.want))
+        headers["Orbit-Media-Want"] = page.want;
+    }
     const response = await send(endpoint.href, {
       method: "POST",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
@@ -45,6 +54,7 @@ export function createRelayAdapter({
       credentials: "omit",
       cache: "no-store",
       headers: {
+        ...headers,
         ...(collection ? { "Orbit-Delta": "1" } : {}),
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
@@ -57,27 +67,34 @@ export function createRelayAdapter({
       }),
     });
     if (!response.ok) throw Error("Sync relay returned " + response.status);
-    const { head, changes, compact } = decodePage(
-      await response.json(),
-      page.cursor,
-      packets,
-      collection,
-    );
+    const responsePage = await response.json();
+    const { head, changes, compact } = decodePage(responsePage, page.cursor, packets, collection);
     if (compact) packetLimit = deltaWindow;
-    return { page, head, changes };
+    const preview = headers["Orbit-Media-Want"] && responsePage.preview;
+    return { page, head, changes, ...(preview ? { preview } : {}) };
   }
 
   async function step(wait, signal) {
-    const { head, changes, page } = await exchange(signal, wait);
+    const { head, changes, page, preview } = await exchange(signal, wait);
     if (channel === "collection" && page.packets.length) pullThrough = head;
     const keys = await applyDeltas(store, changes, collection, signal);
+    // Ordered replay is authoritative. A corrupt or obsolete speculative
+    // response never stalls catch-up or conceals a committed page.
+    if (!signal.aborted && Array.isArray(preview) && preview.length > 0 && preview.length <= 8) {
+      try {
+        const result = await store.preview(head, preview);
+        for (const key of result.changed) keys.add(key);
+      } catch {
+        // A changed turn or a failed early read falls back to regular replay.
+      }
+    }
     const status = await store.status();
     if (status.cursor >= pullThrough) pullThrough = 0;
     return {
       ...status,
       changed: keys.size > 0,
       keys: keys.size ? [channel, ...keys] : [],
-      more: status.cursor < head,
+      more: status.cursor < head || (!collection && page.scanning === true),
     };
   }
   return { step, exchange, local: async () => store.status() };

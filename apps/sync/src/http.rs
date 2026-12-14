@@ -87,7 +87,12 @@ async fn changes(
             let _ = tokio::time::timeout(Duration::from_secs(10), rx.changed()).await;
         }
     }
-    tokio::task::spawn_blocking(move || log.exchange(input, window))
+    let hints = if input.protocol.is_none() {
+        crate::media::Hints::parse(&headers, input.packets.len())?
+    } else {
+        Default::default()
+    };
+    tokio::task::spawn_blocking(move || log.exchange(input, window, hints))
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map(Json)

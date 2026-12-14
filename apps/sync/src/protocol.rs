@@ -47,6 +47,8 @@ pub struct Entry {
 }
 #[derive(Serialize)]
 pub struct Page {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub preview: Vec<Entry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delta: Option<u8>,
     pub head: i64,

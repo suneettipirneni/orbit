@@ -9,23 +9,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import test, { type TestContext } from "node:test";
-import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
+import test from "node:test";
 import { digest } from "../pairing/format.ts";
-import { fixture } from "./fixture.ts";
-
-async function devices(t: TestContext) {
-  const { config, mac, phone, cleanup, startRelay } = fixture(t);
-  config.url = (await startRelay()).url;
-  function open(profile: string) {
-    const directory = join(profile, "collection.media");
-    mkdirSync(directory, { recursive: true });
-    const media = openOrbitMedia(directory, config);
-    cleanup.push(() => media.close());
-    return { ...media, path: (name: string) => join(directory, name) };
-  }
-  return { mac, phone, open, config };
-}
+import { devices } from "./media-fixture.ts";
 
 test("sealed media survives lost replies, interrupted writes and reopening on both devices", async (t) => {
   const { mac, phone, config, open } = await devices(t);

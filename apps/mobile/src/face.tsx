@@ -1,6 +1,7 @@
 import { useRef, type ComponentRef } from "react";
 import { ScrollView, Text, View, useColorScheme } from "react-native";
 import WebView from "react-native-webview";
+import { useMediaRevision } from "@orbit/react-hooks";
 import type { Face } from "./collection";
 import { color, s } from "./ui";
 
@@ -29,6 +30,7 @@ export function ReadingCard({
   spacious?: boolean;
 }) {
   const dark = useColorScheme() === "dark";
+  const revision = useMediaRevision(revealed ? face.back : face.front);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const parts = face.back.split(/<hr\s+id=["']?answer["']?\s*\/?>/i);
   const front = plain(face.front),
@@ -134,6 +136,7 @@ export function ReadingCard({
   return (
     <View style={compact ? { height: 260, borderRadius: 12, overflow: "hidden" } : { flex: 1 }}>
       <WebView
+        key={revision}
         source={{ html, baseUrl }}
         allowingReadAccessToURL={baseUrl}
         originWhitelist={["*"]}

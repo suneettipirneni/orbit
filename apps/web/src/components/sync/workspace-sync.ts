@@ -1,5 +1,6 @@
 import { createSyncClient, type SyncAdapter } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
+import { publishMedia } from "./review-media";
 
 // Only the primary workspace starts a session. Auxiliary windows share
 // the collection owner and receive its invalidations through Electron.
@@ -17,6 +18,7 @@ export const client = createSyncClient({
 export const adapter: SyncAdapter = {
   local: () => request("orbitLocalStatus", {}),
   media: {
+    changed: publishMedia,
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
     subscribe(wake) {
       window.addEventListener("online", wake);

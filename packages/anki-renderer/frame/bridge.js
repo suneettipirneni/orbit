@@ -41,6 +41,30 @@
     if (side === "question")
       send({ type: "reveal", typedAnswer: document.querySelector("input#typeans")?.value || "" });
   }
+  // Swap only the affected asset. A full render would rerun template
+  // scripts and interrupt typing, playback and the answer timer.
+  function refreshMedia(names) {
+    for (const node of document.querySelectorAll(
+      "#qa img[src], #qa audio[src], #qa video[src], #qa source[src]",
+    )) {
+      const url = new URL(node.src, location.href);
+      if (url.origin !== location.origin) continue;
+      let filename;
+      try {
+        filename = decodeURIComponent(url.pathname.split("/").at(-1));
+      } catch {
+        continue;
+      }
+      if (!names.includes(filename)) continue;
+      if (node instanceof HTMLImageElement) {
+        url.searchParams.set("orbit-media", String(Date.now()));
+        node.src = url.href;
+      } else {
+        const player = node.closest("audio,video");
+        if (player?.paused && player.error) player.load();
+      }
+    }
+  }
   function replay() {
     if (!side) return;
     const sides = side === "answer" && includeQuestionAudio ? ["question", "answer"] : [side];
@@ -69,6 +93,7 @@
     port.onmessage = ({ data }) => {
       if (data.type === "reveal") return reveal();
       if (data.type === "replay") return replay();
+      if (data.type === "media") return refreshMedia(data.names);
       if (data.type !== "render") return;
       // Questions refreshed after an editor save keep the learner's in-progress answer.
       const typed =

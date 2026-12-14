@@ -17,6 +17,7 @@ struct OrbitProgress: Encodable, Sendable {
     let pending: Int
     let conflicts: Int
     var receiving: Int? = nil
+    var keys: [String]? = nil
 }
 
 // Both streams use the same bounded page format and redirect policy. Keep
@@ -43,7 +44,14 @@ struct RelayExchange: Sendable {
             "cursor": cursor, "packets": packets, "wait": polling
         ]
         var bodies = [String: String]()
-        if !media {
+        if media {
+            // The Rust media journal supplies only opaque hex labels.
+            for (key, field) in [("index", "Orbit-Media-Index"), ("want", "Orbit-Media-Want")] {
+                if let hint = pending[key] as? String, !hint.isEmpty {
+                    request.setValue(hint, forHTTPHeaderField: field)
+                }
+            }
+        } else {
             request.setValue("1", forHTTPHeaderField: "Orbit-Delta")
             payload["protocol"] = 2
             for packet in packets {

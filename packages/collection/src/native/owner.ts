@@ -85,7 +85,7 @@ export function openOwner(
       },
     }),
     ...libraryCommands(browser, profile, legacySidebar),
-    ...studyScheduler(sets.tracked("Study")),
+    ...studyScheduler(sets.tracked("Study"), orbit?.reviewMedia),
     applyCollectionHistory: history.apply,
     collectionReadContext(input: Commands["collectionReadContext"]["input"]) {
       const timing = input.includeClock || input.includeStudyTiming ? studyTiming(core) : undefined;

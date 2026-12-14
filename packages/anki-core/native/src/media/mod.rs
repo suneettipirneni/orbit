@@ -4,6 +4,8 @@
 mod capture;
 mod crypto;
 mod install;
+mod preview;
+mod priority;
 mod receive;
 mod state;
 
@@ -27,7 +29,18 @@ struct Request {
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Operation {
     Pending,
-    Apply { cursor: i64, packet: Packet },
+    Plan {
+        review: Vec<String>,
+    },
+    Preview {
+        review: Vec<String>,
+        entries: Vec<preview::Entry>,
+        head: i64,
+    },
+    Apply {
+        cursor: i64,
+        packet: Packet,
+    },
     Status,
 }
 
@@ -36,8 +49,20 @@ fn run(req: Request) -> Result<Value> {
     match req.operation {
         Operation::Pending => {
             install::recover(&store)?;
-            capture::scan(&store)?;
-            store.pending()
+            capture::scan(&store, false)?;
+            store.pending(None)
+        }
+        Operation::Plan { review } => {
+            install::recover(&store)?;
+            priority::plan(&store, &req.key, review)
+        }
+        Operation::Preview {
+            review,
+            entries,
+            head,
+        } => {
+            preview::stage(&store, review, entries, head)?;
+            Ok(json!({"changed":install::recover(&store)?}))
         }
         Operation::Apply { cursor, packet } => {
             receive::apply(&store, cursor, packet)?;

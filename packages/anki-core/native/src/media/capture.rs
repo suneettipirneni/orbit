@@ -131,7 +131,21 @@ pub fn record(store: &Store, name: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn scan(store: &Store) -> Result<()> {
+/// Returns true when staging paused to let the transport drain a batch.
+pub fn scan(store: &Store, incremental: bool) -> Result<bool> {
+    // The network path drains a bounded batch, then checks the scheduler
+    // again. A manual inventory still seals the entire directory.
+    if incremental
+        && store
+            .db
+            .query_row("SELECT EXISTS(SELECT 1 FROM outbox)", [], |r| {
+                r.get::<_, bool>(0)
+            })?
+    {
+        return Ok(true);
+    }
+    let mut staged = 0;
+    let mut bytes = 0u64;
     // Skip redundant directory walks between chunks of a large backlog.
     // A rename/add/delete changes the directory stamp immediately. The
     // idle pass also detects files edited in place and missed wakeups.
@@ -142,7 +156,7 @@ pub fn scan(store: &Store) -> Result<()> {
         [&directory_stamp],
         |r| r.get::<_, bool>(0),
     )? {
-        return Ok(());
+        return Ok(false);
     }
     // Read known stamps once. A warm pass costs one directory walk and
     // one index scan, with no per-file SQLite queries or content reads.
@@ -168,6 +182,21 @@ pub fn scan(store: &Store) -> Result<()> {
             }
         }
         record(store, &name)?;
+        if incremental {
+            staged += 1;
+            bytes = bytes.saturating_add(entry.metadata()?.len());
+            // A single file remains one atomic capture. Never mark a partial
+            // walk complete or infer deletions from the unvisited suffix.
+            if (staged >= 64 || bytes >= 2 * 1024 * 1024)
+                && store
+                    .db
+                    .query_row("SELECT EXISTS(SELECT 1 FROM outbox)", [], |r| {
+                        r.get::<_, bool>(0)
+                    })?
+            {
+                return Ok(true);
+            }
+        }
     }
     // Never infer deletions from a partial or failed listing.
     for name in previous.into_keys() {
@@ -179,5 +208,5 @@ pub fn scan(store: &Store) -> Result<()> {
         "INSERT OR REPLACE INTO scans VALUES(1,?1,unixepoch())",
         [directory_stamp],
     )?;
-    Ok(())
+    Ok(false)
 }

@@ -179,6 +179,31 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
   assert.equal(typingFace.stock?.kind, "basic");
   await show(typingFace, true, true);
   await qa.locator(".orbit-question input#typeans").fill("Roma");
+  // Simulate the image arriving while the learner is typing. Keep the
+  // actual input node and its selection, even when the request had failed.
+  const field = await frame.locator("#typeans").elementHandle();
+  await qa.evaluate((root) => {
+    const image = document.createElement("img");
+    image.id = "arriving";
+    image.src = "review%20asset.svg";
+    root.append(image);
+  });
+  const arriving = qa.locator("#arriving");
+  await arriving.evaluate(async (img) => (img as HTMLImageElement).decode().catch(() => {}));
+  assert.equal(await arriving.evaluate((el) => (el as HTMLImageElement).naturalWidth), 0);
+  await col.writeMedia(
+    "review asset.svg",
+    Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="74" height="36"/>'),
+  );
+  await page.evaluate(() => {
+    (window as unknown as { refreshMedia(names: string[]): void }).refreshMedia([
+      "review asset.svg",
+    ]);
+  });
+  await qa.locator('#arriving[src*="orbit-media"]').waitFor();
+  await arriving.evaluate((img) => (img as HTMLImageElement).decode());
+  assert.equal(await arriving.evaluate((el) => (el as HTMLImageElement).naturalWidth), 74);
+  assert.equal(await field.inputValue(), "Roma");
   await show({ ...typingFace, html: typingFace.html.replace("Italy?", "Italia?") }, true, true);
   await qa.getByText("Capital of Italia?").waitFor();
   assert.equal(await frame.locator("#typeans").inputValue(), "Roma");

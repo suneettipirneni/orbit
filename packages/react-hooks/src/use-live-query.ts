@@ -1,5 +1,11 @@
 import { use, useMemo, useSyncExternalStore } from "react";
-import { selectSnapshot, type Resource, type Store, type SyncState } from "@orbit/sync-client";
+import {
+  mediaView,
+  selectSnapshot,
+  type Resource,
+  type Store,
+  type SyncState,
+} from "@orbit/sync-client";
 import { useSyncClient } from "./sync-provider";
 
 // Memoize per render so concurrent renders never modify each other's selection.
@@ -27,4 +33,11 @@ export function useSyncStatus<S>(select: (status: SyncState) => S) {
 
 export function useMediaStatus<S>(select: (status: SyncState) => S) {
   return useSelection(useSyncClient().media, select);
+}
+
+/** Refresh a rendered face only when one of its attachments is installed. */
+export function useMediaRevision(html: string) {
+  const { media } = useSyncClient();
+  const view = useMemo(() => mediaView(media, html), [media, html]);
+  return useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
 }

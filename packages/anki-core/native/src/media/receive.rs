@@ -87,8 +87,8 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
         params![packet.id, cursor],
     )?;
     tx.execute(
-        "DELETE FROM outbox WHERE id=?1 AND body=?2 AND seq=(SELECT min(seq) FROM outbox)",
-        params![packet.id, packet.body],
+        "DELETE FROM outbox WHERE id=?1 AND body=?2 AND seq=(SELECT min(seq) FROM outbox WHERE name=?3)",
+        params![packet.id, packet.body,h.name],
     )?;
     if tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM outbox WHERE id=?1)",
@@ -114,9 +114,15 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
             "UPDATE files SET confirmed=?2 WHERE name=?1",
             params![h.name, h.hash],
         )?;
+        // Keep an early, verified copy visible across older replacements
+        // and tombstones. All history still advances in server order.
         tx.execute(
-            "INSERT OR REPLACE INTO install VALUES(?1,?2)",
-            params![h.name, h.hash],
+            "DELETE FROM previews WHERE name=?1 AND through<=?2",
+            params![h.name, cursor],
+        )?;
+        tx.execute(
+            "INSERT OR REPLACE INTO install SELECT ?1,?2 WHERE NOT EXISTS(SELECT 1 FROM previews WHERE name=?1)",
+            params![h.name,h.hash],
         )?;
     }
     tx.execute("UPDATE stream SET cursor=?1", [cursor])?;

@@ -50,7 +50,14 @@ struct RelayTests {
         let turn = try #require(try await phone.next(optics.deckId))
         #expect(try await phone.flagValue(turn.cardID) == 2)
         var draft = try await phone.detail(turn.cardID).draft
-        #expect(draft.fields == ["<b>Prism</b>", "Dispersion"] && draft.tags == "physics")
+        #expect(draft.fields == ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"] && draft.tags == "physics")
+        // The active review gets both audio chunks before the earlier image
+        // finishes. The resumable stream still commits only its next chunk.
+        let early = try #require(try await phone.transfers.step(wait: false))
+        #expect(early.cursor == 2 && early.receiving == 1 && early.keys == ["media", "media:prism.mp3"])
+        let audio = target.appending(path: "collection.media/prism.mp3")
+        #expect(try Data(contentsOf: audio) == Data(repeating: 37, count: 140000))
+        #expect(!FileManager.default.fileExists(atPath: arrival.path))
         try await phone.grade(turn.id, .easy)
         draft.fields[1] = "Refraction"
         try await phone.save(draft)
@@ -65,16 +72,19 @@ struct RelayTests {
         }
         #expect(receipt.cursor > page.cursor && receipt.pending == 0 && receipt.conflicts == 0)
         #expect(try await phone.library().days.last?.count == 2)
-        // Recreate the transfer actor after the first chunk. Grading and
+        // Recreate the transfer actor during an image download. Grading and
         // syncing the answer already finished while the file was incomplete.
         let resumed = OrbitMedia(folder: target)
         _ = try await resumed.step(wait: false)
         let complete = try #require(try await resumed.step(wait: false))
-        #expect(complete.cursor == 3 && complete.receiving == 0 && complete.changed)
-        #expect(try Data(contentsOf: arrival) == Data(repeating: 19, count: 280000))
+        #expect(complete.cursor == 4 && complete.receiving == 0 && complete.changed)
+        #expect(try Data(contentsOf: arrival) == Data(repeating: 19, count: 480000))
+        _ = try await resumed.step(wait: false)
+        let replay = try #require(try await resumed.step(wait: false))
+        #expect(replay.cursor == 6 && !replay.changed && replay.pending == 0)
         try Data("From iOS".utf8).write(to: target.appending(path: "collection.media/phone.txt"))
         let sent = try #require(try await resumed.step(wait: false))
-        #expect(sent.cursor == 4 && sent.pending == 0)
+        #expect(sent.cursor == 7 && sent.pending == 0)
     }
 }
 
