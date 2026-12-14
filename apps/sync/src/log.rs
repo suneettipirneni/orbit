@@ -3,10 +3,11 @@
 //! head notification so observers never see a newer head followed by an older one.
 use crate::{
     authority, fragments,
-    protocol::{Entry, Exchange, Page, LIMIT},
+    protocol::{Entry, Exchange, Page, Window},
 };
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 
@@ -72,7 +73,7 @@ impl Log {
 
     // A retry after a lost response must be byte-for-byte identical. Any
     // collision rolls back the entire batch before assigning visible cursors.
-    pub fn exchange(&self, request: Exchange) -> Result<Page, StatusCode> {
+    pub fn exchange(&self, request: Exchange, window: Window) -> Result<Page, StatusCode> {
         let mut db = self
             .db
             .lock()
@@ -84,7 +85,15 @@ impl Log {
         if request.cursor > old {
             return Err(StatusCode::CONFLICT);
         }
-        for packet in request.packets {
+        let compact = matches!(window, Window::Delta);
+        // A reference is valid only for bytes submitted in this request
+        // and checked against the durable log. Earlier or interleaved
+        // operations still need their full bodies, even from this device.
+        let mut submitted = HashSet::new();
+        for packet in &request.packets {
+            if compact {
+                submitted.insert(packet.id.as_str());
+            }
             let prior: Option<String> = tx
                 .query_row("SELECT body FROM changes WHERE id=?1", [&packet.id], |r| {
                     r.get(0)
@@ -97,7 +106,7 @@ impl Log {
                 None => {}
             }
             let verdict = if self.collection {
-                match fragments::record(&tx, &packet)? {
+                match fragments::record(&tx, packet)? {
                     fragments::Record::AlreadyStored => continue,
                     fragments::Record::Complete { id, header } => {
                         Some(authority::decide(&tx, id, &header)?)
@@ -136,20 +145,29 @@ impl Log {
             )
             .map_err(storage_error)?;
         let mut rows = stmt
-            .query(params![request.cursor, LIMIT])
+            .query(params![request.cursor, window.limit()])
             .map_err(storage_error)?;
+        // The bound counts the expanded ciphertext, including echoes.
+        // Large fragment transfers keep their existing one-piece cadence.
+        let mut budget = if compact { PAGE * 2 } else { PAGE };
         let mut bytes = 0;
         let mut changes = vec![];
         while let Some(row) = rows.next().map_err(storage_error)? {
             let body: String = row.get(2).map_err(storage_error)?;
-            if !changes.is_empty() && bytes + body.len() > PAGE {
+            if body.len() > 240 * 1024 {
+                budget = PAGE;
+            }
+            if !changes.is_empty() && bytes + body.len() > budget {
                 break;
             }
             bytes += body.len();
+            let id: String = row.get(1).map_err(storage_error)?;
+            let echo = submitted.contains(id.as_str());
             changes.push(Entry {
                 cursor: row.get(0).map_err(storage_error)?,
-                id: row.get(1).map_err(storage_error)?,
-                body,
+                id,
+                echo: echo.then_some(true),
+                body: (!echo).then_some(body),
                 verdict: if self.collection {
                     Some(
                         row.get::<_, Option<String>>(3)
@@ -162,6 +180,7 @@ impl Log {
             });
         }
         Ok(Page {
+            delta: compact.then_some(1),
             head: through,
             changes,
         })
@@ -173,18 +192,21 @@ mod tests {
     use super::*;
     use crate::protocol::Packet;
     fn send(r: &Log, items: &[(u64, u64)]) -> Result<Page, StatusCode> {
-        r.exchange(Exchange {
-            protocol: Some(2),
-            cursor: 0,
-            wait: false,
-            packets: items
-                .iter()
-                .map(|(id, body)| Packet {
-                    id: format!("{id:024x}"),
-                    body: format!("4f726269742f7772697465732f76310000000000{body:032x}"),
-                })
-                .collect(),
-        })
+        r.exchange(
+            Exchange {
+                protocol: Some(2),
+                cursor: 0,
+                wait: false,
+                packets: items
+                    .iter()
+                    .map(|(id, body)| Packet {
+                        id: format!("{id:024x}"),
+                        body: format!("4f726269742f7772697465732f76310000000000{body:032x}"),
+                    })
+                    .collect(),
+            },
+            Window::Standard,
+        )
     }
 
     #[test]

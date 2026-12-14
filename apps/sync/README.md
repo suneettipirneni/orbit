@@ -326,9 +326,20 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
   with AES-256-GCM. Both key derivation and authenticated data use the domain
   `Orbit/media/v1`. The host can observe packet sizes and timing.
-- Maximum 64 packets per request, 8 MiB request body, 32 simultaneous authenticated
-  requests. Pages target 256 KiB. The prototype trusts the relay's ordering and all paired
-  devices. A shared bearer token has no per-device revocation. Key rotation, signed device
+- Standard requests accept 64 packets and pages target 256 KiB. Collection clients
+  advertise `Orbit-Delta: 1`. A relay that supports this extension replies with
+  `delta: 1`, can return up to 256 entries immediately, and accepts subsequent
+  uploads of up to 256 packets. The target for a negotiated page is 512 KiB
+  of expanded ciphertext. Full-size fragments retain the 256 KiB target. After
+  a failed request the client retries at the standard limit. Media stays on
+  the original limits. The service limits request bodies to 8 MiB and accepts
+  up to 32 simultaneous authenticated requests.
+- In a negotiated response, `echo: true` replaces the body of a packet just
+  submitted by this request. The relay checks duplicate bytes before returning
+  a receipt. The caller restores the exact bytes from that request by ID and
+  verifies them as usual. A later read or another device still gets the full
+  ciphertext. Every entry retains its ordered cursor and server verdict.
+- The prototype trusts the relay's ordering and all paired devices. A shared bearer token has no per-device revocation. Key rotation, signed device
   membership, quotas, compaction and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
@@ -350,7 +361,10 @@ pnpm --filter @orbit/sync-server test
 ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/*.test.ts
 ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" node --test apps/sync/test/ios.test.ts
 node apps/sync/benchmark.ts
-ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" node apps/sync/benchmark-import.ts
+export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+node apps/sync/benchmark-import.ts
+node apps/sync/benchmark-backlog.ts
+ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ```
 
 The optional browser test needs Chrome and the built web app. Set `ORBIT_SYNC_SIMULATOR` to
@@ -372,3 +386,22 @@ owner figures measure individual calls during which the collection cannot
 serve a local command. Each summary reports p95 and maximum before the final
 call, then the final call separately. These timings exclude network waits
 and React rendering.
+
+### Reconnect benchmark
+
+The backlog benchmark runs two sequential measurements against the release
+Rust server. It times a device uploading 10,000 offline operations through
+their ordered acknowledgements, then another device catching up to the same
+checkpoint. Use `ORBIT_SYNC_REVIEWS=1` for 10,000 separate cards or leave
+it unset for 10,000 revisions to one note. Add `ORBIT_SYNC_BASELINE=1` to
+disable the delta extension while retaining the same native apply code.
+
+A fetch wrapper adds a 50 ms round trip plus 20 Mbps transfer time for the
+JSON bytes in each direction. The benchmark schedules a grade and undo every
+100 ms on a separate card per device. The grade interval starts at the intended
+timer deadline and ends after the local write. It includes timer delay and
+scheduler lookup. The save measurement covers just the native answer call.
+The owner measurement times each native sync apply call before it yields.
+After the timed intervals both queues drain, and the benchmark checks history,
+conflicts and final state. This measures native work with simulated network
+delay. It excludes UI rendering and does not emulate mobile hardware.

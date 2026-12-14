@@ -74,12 +74,21 @@ export function openReplica({ url, token, store }) {
 ```
 
 The host owns durability, encryption and merge rules. Commit the local edit and sealed
-outbox entry in **one transaction**. `store.pending()` returns `{ cursor, packets }` in
-commit order. `store.apply(cursor, packet)` authenticates and applies one entry, commits
+outbox entry in **one transaction**. `store.pending(limit)` returns `{ cursor, packets }` in
+commit order. Respect the caller's limit or use the standard maximum of 64.
+`store.apply(cursor, packet)` authenticates and applies one entry, commits
 the cursor with it, and returns `{ changed: ["decks"] }` with affected keys. Acknowledge
 local packets when their echoes apply. `store.status()` returns `{ cursor, pending, conflicts }`.
 The [native implementation](../anki-core/native/src/sync/mod.rs) and
 [collection adapter](../collection/src/native/orbit-sync.ts) implement this contract.
+
+A host may implement `store.applyGroup(entries)` to share a short transaction
+across consecutive small operations. Return `{ applied, changed }` for exactly
+the committed prefix, or zero applied entries to use `apply` for the first
+one. Retain the individual server decisions and transaction order. Yield to
+local commands between groups. If an entry fails after earlier commits,
+the adapter reports those invalidations with `more: true`. It retries the
+failed entry first on the next step, where a persistent failure surfaces.
 
 The cursor counts packets. Pending counts logical operations. A large operation
 may span many pages. Its intermediate packets return an empty `changed` list, so

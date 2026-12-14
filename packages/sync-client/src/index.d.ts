@@ -102,9 +102,13 @@ export interface OutboxPage {
 type AsyncValue<T> = T | Promise<T>;
 export interface RelayStore {
   /** Read the durable cursor and a bounded prefix of the sealed outbox in commit order. */
-  pending(): AsyncValue<OutboxPage>;
+  pending(limit?: number): AsyncValue<OutboxPage>;
   /** Authenticate and apply the packet, advancing the cursor atomically. */
   apply(cursor: number, packet: ReceivedPacket): AsyncValue<{ changed: string[] }>;
+  /** Commit a contiguous prefix of up to 16 small entries. Zero delegates the first to apply. */
+  applyGroup?(
+    entries: (ReceivedPacket & { cursor: number })[],
+  ): AsyncValue<{ applied: number; changed: string[] }>;
   status(): AsyncValue<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
 }
 export function createRelayAdapter(options: {

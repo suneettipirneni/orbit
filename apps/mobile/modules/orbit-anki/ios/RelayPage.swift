@@ -1,0 +1,73 @@
+import Foundation
+
+// Keep the wire format separate from the packets that may reach SQLite.
+// A compact echo can refer only to bytes sent in this HTTP request.
+struct RelayPage: Sendable {
+    struct Entry: Sendable {
+        let cursor: Int
+        let id: String
+        let body: String
+        let verdict: String?
+    }
+    let head: Int
+    let changes: [Entry]
+    let compact: Bool
+
+    private struct Response: Decodable {
+        struct Row: Decodable {
+            let cursor: Int
+            let id: String
+            let body: String?
+            let echo: Bool?
+            let verdict: String?
+        }
+        let delta: Int?
+        let head: Int
+        let changes: [Row]
+    }
+
+    init(_ bytes: Data, cursor: Int, media: Bool, submitted: [String: String]) throws {
+        let response = try JSONDecoder().decode(Response.self, from: bytes)
+        compact = !media && response.delta == 1
+        head = response.head
+        guard response.delta == nil || compact, head >= cursor,
+              response.changes.count <= (compact ? 256 : 64),
+              !response.changes.isEmpty || head == cursor else {
+            throw OrbitError("Invalid sync page.")
+        }
+
+        var expected = cursor
+        var seen = Set<String>()
+        var entries = [Entry]()
+        for row in response.changes {
+            guard media || ["accepted", "rebased", "conflict", "staged", "legacy"].contains(row.verdict ?? "") else {
+                throw OrbitError("Missing Orbit server decision.")
+            }
+            guard row.cursor > expected, row.cursor <= head, row.cursor - expected == 1,
+                  seen.insert(row.id).inserted else {
+                throw OrbitError("Missing sync operation.")
+            }
+            let body: String
+            if let echo = row.echo {
+                guard compact, echo, row.body == nil, let original = submitted[row.id] else {
+                    throw OrbitError("Invalid sync echo.")
+                }
+                body = original
+            } else {
+                guard let full = row.body else { throw OrbitError("Missing sync body.") }
+                body = full
+            }
+            guard row.id.utf8.count == 24, (32...8 * 1024 * 1024).contains(body.utf8.count),
+                  body.utf8.count.isMultiple(of: 2), Self.isHex(row.id), Self.isHex(body) else {
+                throw OrbitError("Corrupt sync operation.")
+            }
+            entries.append(Entry(cursor: row.cursor, id: row.id, body: body, verdict: row.verdict))
+            expected = row.cursor
+        }
+        changes = entries
+    }
+
+    private static func isHex(_ value: String) -> Bool {
+        value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+}

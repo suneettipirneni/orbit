@@ -4,10 +4,9 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { setImmediate as yieldToOwner } from "node:timers/promises";
 import test from "node:test";
 import { importFile } from "../../packages/collection/src/native/transfers/import-results.ts";
-import type { replica } from "../../packages/collection/src/native/orbit-sync.ts";
+import { timeSlices } from "./test/owner-timing.ts";
 import { fixture } from "./test/fixture.ts";
 
 function summary(samples: number[]) {
@@ -15,16 +14,6 @@ function summary(samples: number[]) {
   assert(final !== undefined && samples.length);
   samples.sort((a, b) => a - b);
   return { p95: samples[Math.ceil(samples.length * 0.95) - 1], max: samples.at(-1), final };
-}
-
-function timeSlices(samples: number[]): NonNullable<Parameters<typeof replica>[2]> {
-  return async (work) => {
-    const start = performance.now();
-    const result = work();
-    samples.push(performance.now() - start);
-    await yieldToOwner();
-    return result;
-  };
 }
 
 test("native owner time for a segmented 8,000-note import", async (t) => {

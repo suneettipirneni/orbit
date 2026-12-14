@@ -2,11 +2,11 @@
 //! including idle readers. Only health checks are public.
 use crate::{
     log::Log,
-    protocol::{Exchange, Page},
+    protocol::{Exchange, Page, Window},
 };
 use axum::{
     extract::{DefaultBodyLimit, Request, State},
-    http::{header, StatusCode},
+    http::{header, HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -64,9 +64,16 @@ async fn authenticate(State(relay): State<Relay>, req: Request, next: Next) -> R
 
 async fn changes(
     State(log): State<Log>,
+    headers: HeaderMap,
     Json(input): Json<Exchange>,
 ) -> Result<Json<Page>, StatusCode> {
-    if !input.valid() {
+    let window =
+        if input.protocol == Some(2) && headers.get("orbit-delta").is_some_and(|v| v == "1") {
+            Window::Delta
+        } else {
+            Window::Standard
+        };
+    if !input.valid(window) {
         return Err(StatusCode::BAD_REQUEST);
     }
     // Never let an older client append writes that omit version claims.
@@ -80,7 +87,7 @@ async fn changes(
             let _ = tokio::time::timeout(Duration::from_secs(10), rx.changed()).await;
         }
     }
-    tokio::task::spawn_blocking(move || log.exchange(input))
+    tokio::task::spawn_blocking(move || log.exchange(input, window))
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map(Json)

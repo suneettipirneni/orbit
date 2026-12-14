@@ -10,17 +10,6 @@ final class RelaySession: NSObject, URLSessionTaskDelegate {
     }
 }
 
-struct RelayPage: Decodable, Sendable {
-    struct Entry: Decodable {
-        let cursor: Int
-        let id: String
-        let body: String
-        let verdict: String?
-    }
-    let head: Int
-    let changes: [Entry]
-}
-
 struct OrbitProgress: Encodable, Sendable {
     let cursor: Int
     let changed: Bool
@@ -34,6 +23,7 @@ struct OrbitProgress: Encodable, Sendable {
 // ownership of cancellation in each actor so a local edit interrupts only
 // its own idle poll. No account keys or profile metadata go into the body.
 struct RelayExchange: Sendable {
+    private let submitted: [String: String]
     let media: Bool
     let task: Task<(Data, URLResponse), Error>
     let polling: Bool
@@ -52,7 +42,17 @@ struct RelayExchange: Sendable {
         var payload: Object = [
             "cursor": cursor, "packets": packets, "wait": polling
         ]
-        if !media { payload["protocol"] = 2 }
+        var bodies = [String: String]()
+        if !media {
+            request.setValue("1", forHTTPHeaderField: "Orbit-Delta")
+            payload["protocol"] = 2
+            for packet in packets {
+                let id: String = try packet.read("id")
+                let body: String = try packet.read("body")
+                bodies[id] = body
+            }
+        }
+        submitted = bodies
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         task = Task { [request] in
             try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
@@ -66,21 +66,6 @@ struct RelayExchange: Sendable {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw OrbitError("Sync unavailable.")
         }
-        let page = try JSONDecoder().decode(RelayPage.self, from: bytes)
-        guard page.head >= cursor, page.changes.count <= 64,
-              !page.changes.isEmpty || page.head == cursor else {
-            throw OrbitError("Invalid sync page.")
-        }
-        var expected = cursor
-        for row in page.changes {
-            if !media && !["accepted", "rebased", "conflict", "staged", "legacy"].contains(row.verdict ?? "") {
-                throw OrbitError("Missing Orbit server decision.")
-            }
-            guard row.cursor > expected, row.cursor <= page.head, row.cursor - expected == 1 else {
-                throw OrbitError("Missing sync operation.")
-            }
-            expected = row.cursor
-        }
-        return page
+        return try RelayPage(bytes, cursor: cursor, media: media, submitted: submitted)
     }
 }

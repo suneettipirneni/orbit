@@ -28,10 +28,8 @@ pub(in crate::sync) fn remember(
 ) -> Result<()> {
     if let Some(entry) = answer(changes) {
         if simple(changes) {
-            db.execute(
-                "INSERT OR REPLACE INTO orbit_review_heads VALUES(?1,?2,?3)",
-                params![entry.after[1].as_i64(), packet.id, packet.body],
-            )?;
+            db.prepare_cached("INSERT OR REPLACE INTO orbit_review_heads VALUES(?1,?2,?3)")?
+                .execute(params![entry.after[1].as_i64(), packet.id, packet.body])?;
         }
     }
     Ok(())

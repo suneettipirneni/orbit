@@ -27,11 +27,8 @@ pub(super) fn reconcile(
         let k = change.key.to_string();
         let live = spec.read(tx, &k)?;
         let shadow: Option<(String, i64)> = tx
-            .query_row(
-                "SELECT confirmed,pending FROM orbit_shadow WHERE kind=?1 AND k=?2",
-                params![spec.name, k],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .prepare_cached("SELECT confirmed,pending FROM orbit_shadow WHERE kind=?1 AND k=?2")?
+            .query_row(params![spec.name, k], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         let (base, count) = match shadow {
             Some((value, count)) => (
@@ -74,7 +71,8 @@ pub(super) fn reconcile(
         }
     }
     let mut changed = vec![];
-    tx.execute("UPDATE orbit_local SET enabled=0", [])?;
+    tx.prepare_cached("UPDATE orbit_local SET enabled=0")?
+        .execute([])?;
     for (spec, k, live, base, merged, count) in plan {
         let mut value = if conflict {
             base.clone()
@@ -86,16 +84,19 @@ pub(super) fn reconcile(
             decks::resolve(tx, &base, &mut value, publish, &mut changed)?;
         }
         if !publish {
-            tx.execute(
+            tx.prepare_cached(
                 "UPDATE orbit_shadow SET confirmed=?3,pending=?4 WHERE kind=?1 AND k=?2",
-                params![spec.name, k, value.to_string(), count - i64::from(own)],
-            )?;
+            )?
+            .execute(params![
+                spec.name,
+                k,
+                value.to_string(),
+                count - i64::from(own)
+            ])?;
         } else {
             if own {
-                tx.execute(
-                    "DELETE FROM orbit_shadow WHERE kind=?1 AND k=?2",
-                    params![spec.name, k],
-                )?;
+                tx.prepare_cached("DELETE FROM orbit_shadow WHERE kind=?1 AND k=?2")?
+                    .execute(params![spec.name, k])?;
             }
             if value != live {
                 spec.write(tx, &k, &value)?;

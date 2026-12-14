@@ -5,6 +5,7 @@ mod bulk;
 mod conflicts;
 mod decks;
 mod fragments;
+mod group;
 mod journal;
 mod merge;
 mod packet;
@@ -31,7 +32,9 @@ enum Request {
     Enable {
         key: String,
     },
-    Pending,
+    Pending {
+        limit: Option<usize>,
+    },
     Status,
     Conflicts,
     InspectConflicts {
@@ -41,6 +44,9 @@ enum Request {
         id: String,
         version: String,
         choice: conflicts::Choice,
+    },
+    ApplyGroup {
+        entries: Vec<group::Entry>,
     },
     BeginApply {
         cursor: i64,
@@ -131,7 +137,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 .cancel(db)
                 .and_then(|()| enable(db, &key))
                 .map(|s| (s, false)),
-            Request::Pending => pending(db).map(|s| (s, false)),
+            Request::Pending { limit } => pending(db, limit.unwrap_or(64)).map(|s| (s, false)),
             Request::Status => status(db).map(|s| (s, false)),
             Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
             Request::InspectConflicts { before } => conflicts::page(db, before).map(|s| (s, false)),
@@ -140,6 +146,10 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 version,
                 choice,
             } => conflicts::resolve(db, &id, &version, choice),
+            Request::ApplyGroup { entries } => backend
+                .preparation
+                .cancel(db)
+                .and_then(|()| group::apply(db, entries)),
             Request::BeginApply {
                 cursor,
                 packet,

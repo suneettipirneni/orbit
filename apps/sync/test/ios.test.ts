@@ -47,6 +47,10 @@ test(
     added.tags = ["physics"];
     peer.db.invoke("AddNote", { note: added, deckId: id });
     const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
+    // One page of ordinary deltas larger than the original 64-entry
+    // window. The iOS actor must commit every prefix before applying the
+    // following fragmented import.
+    for (let i = 0; i < 140; i++) peer.db.invoke("SetFlag", { cardIds: [card], flag: 1 + (i % 3) });
     // Exercise the same cooperative bulk path in the Swift actor while
     // keeping the existing review and deck edits on separate cards.
     importDeck(peer.db, mac, 1024, 2);

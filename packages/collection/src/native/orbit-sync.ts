@@ -17,6 +17,9 @@ interface ApplyResult {
   preparing?: boolean;
   waiting?: boolean;
 }
+interface GroupResult extends ApplyResult {
+  applied: number;
+}
 interface Status {
   cursor: number;
   pending: number;
@@ -26,14 +29,14 @@ interface Status {
 export function replica(
   core: CoreCollection,
   config: Config,
-  schedule?: (work: () => ApplyResult) => Promise<ApplyResult>,
+  schedule?: <T extends ApplyResult>(work: () => T) => Promise<T>,
 ) {
   const { key, token, url } = config;
   if (!/^[0-9a-f]{64}$/.test(key) || key === token) throw Error("Invalid Orbit Sync key.");
   const rpc = <T>(action: string, input: object = {}) =>
     core.invoke<T>("OrbitSync", { action, ...input });
   rpc("enable", { key });
-  const pending = () => rpc<OutboxPage>("pending");
+  const pending = (limit = 64) => rpc<OutboxPage>("pending", { limit });
   const status = () => rpc<Status>("status");
   function apply(cursor: number, { id, body, verdict }: ReceivedPacket) {
     return rpc<{ changed: string[]; conflict?: boolean }>("apply", {
@@ -48,11 +51,23 @@ export function replica(
     let work = () => rpc<ApplyResult>("beginApply", { cursor, packet: { id, body }, verdict });
     for (;;) {
       const result = schedule ? await schedule(work) : work();
-      if (!result.preparing) return result;
+      if (!result.preparing) {
+        // Direct consumers have no owner scheduler. Let timers and local
+        // commands run even when every operation fits in one native call.
+        if (!schedule) await yieldToOwner();
+        return result;
+      }
       if (result.waiting) await new Promise((resolve) => setTimeout(resolve, 2));
       else if (!schedule) await yieldToOwner();
       work = () => rpc<ApplyResult>("continueApply", { cursor, id });
     }
+  }
+  async function applyGroup(entries: (ReceivedPacket & { cursor: number })[]) {
+    const work = () => rpc<GroupResult>("applyGroup", { entries });
+    if (schedule) return schedule(work);
+    const result = work();
+    await yieldToOwner();
+    return result;
   }
   const adapter = createRelayAdapter({
     url,
@@ -61,6 +76,7 @@ export function replica(
       pending,
       status,
       apply: applyCooperatively,
+      applyGroup,
     },
   });
   function inspect(before: number | null) {
@@ -69,7 +85,7 @@ export function replica(
   function resolve({ id, version, choice }: ConflictDecision) {
     return rpc<ConflictReceipt>("resolveConflict", { id, version, choice });
   }
-  return { apply, applyCooperatively, ...adapter, pending, status, inspect, resolve };
+  return { apply, applyCooperatively, applyGroup, ...adapter, pending, status, inspect, resolve };
 }
 
 // Network waits are never part of the collection's serial command queue.

@@ -57,14 +57,18 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
 
 // Bound reads as well as requests. A large import stays one outbox entry
 // until the last authenticated fragment is echoed and applied.
-pub(super) fn pending(db: &Connection) -> Result<Value> {
+pub(super) fn pending(db: &Connection, limit: usize) -> Result<Value> {
+    if !(1..=256).contains(&limit) {
+        return Err(InvalidQuery);
+    }
     let mut stmt = db.prepare_cached(
         "SELECT seq,id,octet_length(body),CASE WHEN octet_length(body)<=?1 THEN body END
-         FROM orbit_outbox ORDER BY seq LIMIT 64",
+         FROM orbit_outbox ORDER BY seq LIMIT ?2",
     )?;
     let mut batch = vec![];
+    let budget = if limit > 64 { 512 * 1024 } else { 256 * 1024 };
     let mut bytes = 0;
-    let mut rows = stmt.query([fragments::SIZE])?;
+    let mut rows = stmt.query([fragments::SIZE, limit])?;
     while let Some(row) = rows.next()? {
         let size: usize = row.get(2)?;
         if size > fragments::SIZE {
@@ -73,7 +77,7 @@ pub(super) fn pending(db: &Connection) -> Result<Value> {
             }
             break;
         }
-        if bytes + size > 256 * 1024 {
+        if bytes + size > budget {
             break;
         }
         bytes += size;

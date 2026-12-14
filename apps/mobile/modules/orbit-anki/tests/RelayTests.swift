@@ -48,6 +48,7 @@ struct RelayTests {
         let optics = try #require(library.all.first { $0.name == "Optics" })
         #expect(optics.newCount == 1)
         let turn = try #require(try await phone.next(optics.deckId))
+        #expect(try await phone.flagValue(turn.cardID) == 2)
         var draft = try await phone.detail(turn.cardID).draft
         #expect(draft.fields == ["<b>Prism</b>", "Dispersion"] && draft.tags == "physics")
         try await phone.grade(turn.id, .easy)
@@ -78,6 +79,10 @@ struct RelayTests {
 }
 
 extension Collection {
+    fileprivate func flagValue(_ cid: String) throws -> Int? {
+        try rows("SELECT flags FROM cards WHERE id=?", [cid]).first?.first as? Int
+    }
+
     fileprivate func importedPlanets() throws -> Int? {
         try rows("SELECT count(*) FROM cards c JOIN notes n ON n.id=c.nid WHERE n.flds LIKE 'Planet %'", []).first?.first as? Int
     }

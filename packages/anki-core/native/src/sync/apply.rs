@@ -41,11 +41,10 @@ pub(super) fn apply(
         ) {
             return Err(InvalidQuery);
         }
-        tx.execute(
-            "INSERT INTO orbit_received VALUES(?1,?2)",
-            params![wire_id, cursor],
-        )?;
-        tx.execute("UPDATE orbit_stream SET cursor=?1", [cursor])?;
+        tx.prepare_cached("INSERT INTO orbit_received VALUES(?1,?2)")?
+            .execute(params![wire_id, cursor])?;
+        tx.prepare_cached("UPDATE orbit_stream SET cursor=?1")?
+            .execute([cursor])?;
         tx.commit()?;
         return Ok((json!({"changed":[]}), false));
     };
@@ -83,48 +82,63 @@ pub(super) fn publish(
     decoded: Decoded,
     staged: bool,
 ) -> Result<(Value, bool)> {
+    let (changed, conflict) = write(&tx, cursor, wire_id, decoded, staged)?;
+    tx.commit()?;
+    let refresh = !changed.is_empty();
+    let mut result = json!({"conflict":conflict});
+    result["changed"] = Value::Array(changed.into_iter().map(Value::String).collect());
+    Ok((result, refresh))
+}
+
+// The caller controls the commit boundary. Small operations may share
+// a commit but always advance the logical cursor and versions in order.
+pub(super) fn write(
+    tx: &Connection,
+    cursor: i64,
+    wire_id: &str,
+    decoded: Decoded,
+    staged: bool,
+) -> Result<(Vec<String>, bool)> {
     let Decoded {
         packet,
         changes,
         claims,
     } = decoded;
     let verdict = claims.verdict;
-    tx.execute(
-        "INSERT INTO orbit_received VALUES(?1,?2)",
-        params![wire_id, cursor],
-    )?;
+    tx.prepare_cached("INSERT INTO orbit_received VALUES(?1,?2)")?
+        .execute(params![wire_id, cursor])?;
     // The transport receipt deduplicates a retried page. The original ID
     // identifies the decision, conflict or grade across all replicas.
     if packet.id != wire_id {
         tx.execute("DELETE FROM orbit_fragments WHERE id=?1", [&packet.id])?;
-        tx.execute(
-            "INSERT INTO orbit_received VALUES(?1,?2)",
-            params![packet.id, cursor],
-        )?;
+        tx.prepare_cached("INSERT INTO orbit_received VALUES(?1,?2)")?
+            .execute(params![packet.id, cursor])?;
     }
     // Only the oldest pending packet can be acknowledged. A reordered
     // echo would decrement the wrong shadow count and expose stale rows.
-    let own = tx.execute(
-        "DELETE FROM orbit_outbox WHERE id=?1 AND body=?2
+    let own = tx
+        .prepare_cached(
+            "DELETE FROM orbit_outbox WHERE id=?1 AND body=?2
          AND seq=(SELECT min(seq) FROM orbit_outbox)",
-        params![packet.id, packet.body],
-    )? == 1;
-    if !own
-        && tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM orbit_outbox WHERE id=?1)",
-            [&packet.id],
-            |r| r.get::<_, bool>(0),
         )?
+        .execute(params![packet.id, packet.body])?
+        == 1;
+    if !own
+        && tx
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM orbit_outbox WHERE id=?1)")?
+            .query_row([&packet.id], |r| r.get::<_, bool>(0))?
     {
         return Err(InvalidQuery);
     }
     if own {
         // Clearing both proposal indexes one entry at a time can cost more
         // than the import itself. Only truncate after the last pending echo.
-        if tx.query_row("SELECT EXISTS(SELECT 1 FROM orbit_outbox)", [], |r| {
-            r.get::<_, bool>(0)
-        })? {
-            tx.execute("DELETE FROM orbit_proposals WHERE op=?1", [&packet.id])?;
+        if tx
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM orbit_outbox)")?
+            .query_row([], |r| r.get::<_, bool>(0))?
+        {
+            tx.prepare_cached("DELETE FROM orbit_proposals WHERE op=?1")?
+                .execute([&packet.id])?;
         } else {
             tx.execute("DELETE FROM orbit_proposals", [])?;
         }
@@ -140,24 +154,22 @@ pub(super) fn publish(
             return Err(InvalidQuery);
         }
     } else {
-        versions::confirm(&tx, &packet.id, &packet.body, &claims)?;
+        versions::confirm(tx, &packet.id, &packet.body, &claims)?;
     }
-    let fast = staged && bulk::can_publish(&tx, own)?;
-    let (mut changed, conflict) = reconcile(&tx, cursor, &packet, &changes, verdict, own, fast)?;
+    let fast = staged && bulk::can_publish(tx, own)?;
+    let (mut changed, conflict) = reconcile(tx, cursor, &packet, &changes, verdict, own, fast)?;
     if fast {
-        bulk::publish(&tx, own, conflict, &changes, &mut changed)?;
+        bulk::publish(tx, own, conflict, &changes, &mut changed)?;
     }
     if !changed.is_empty() {
-        tx.execute(
+        tx.prepare_cached(
             "UPDATE col SET mod=max(mod+1,CAST(unixepoch('subsec')*1000 AS INTEGER))",
-            [],
-        )?;
+        )?
+        .execute([])?;
     }
-    tx.execute("UPDATE orbit_local SET enabled=1", [])?;
-    tx.execute("UPDATE orbit_stream SET cursor=?1", [cursor])?;
-    tx.commit()?;
-    let refresh = !changed.is_empty();
-    let mut result = json!({"conflict":conflict});
-    result["changed"] = Value::Array(changed.into_iter().map(Value::String).collect());
-    Ok((result, refresh))
+    tx.prepare_cached("UPDATE orbit_local SET enabled=1")?
+        .execute([])?;
+    tx.prepare_cached("UPDATE orbit_stream SET cursor=?1")?
+        .execute([cursor])?;
+    Ok((changed, conflict))
 }

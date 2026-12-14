@@ -20,7 +20,8 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [local edits and grades during import preparation](../apps/sync/test/preparation.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
 [offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
-[interrupted catch-up](../apps/sync/test/offline.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
+[interrupted catch-up](../apps/sync/test/offline.test.ts),
+[compact acknowledgements and failed local writes](../apps/sync/test/delta.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
 and the [iOS simulator](../apps/sync/test/ios.test.ts). The remaining sections describe the
 full milestone, including targets that have yet to be measured.
 
@@ -201,7 +202,9 @@ imports and changed templates. Never equate two local row IDs across installatio
 ### Steady state
 
 1. **Push.** Read committed entries in device order. Start the first small batch promptly,
-   coalesce bursts for up to 20 ms and cap pages initially at 128 operations or 256 KiB.
+   coalesce bursts for up to 20 ms and negotiate [page limits](../apps/sync/README.md#protocol-and-limits).
+   The current protocol starts with 64 outgoing operations and permits up to 256 after
+   negotiation. A compact receipt reuses only bytes from the corresponding upload.
    Seal payloads off the owner thread and persist the exact wire bytes before sending.
    `POST /collections/{id}/changes` checks authorization, epoch, protocol, sizes and origin
    sequence. In one transaction lock the collection head, append new entries with contiguous
@@ -221,7 +224,12 @@ imports and changed templates. Never equate two local row IDs across installatio
    upload. A device with unresolved conflicts reports those alongside its cursor.
 4. **Stay responsive.** Decode and validate outside the writer. Target ≤ 4 ms owner slices,
    yield between atomic groups, prioritize local turns, and shrink batches under contention.
-   Bound in-flight bytes and slow pulls when apply falls behind. The current core
+   Bound in-flight bytes and slow pulls when apply falls behind. Orbit's [small-change
+   transaction](../packages/anki-core/native/src/sync/group.rs) stops after 16 operations
+   or about 2 ms of processing. Each operation retains its own verdict, cursor and savepoint.
+   When an entry fails, publish the durable prefix and resume at the failed entry.
+   The [reconnect benchmark](../apps/sync/README.md#reconnect-benchmark) measures the
+   original backlog separately from grades made while it drains. The current core
    [stages ciphertext incrementally](../apps/sync/README.md#large-deck-imports). Orbit uses
    [a per-collection decoder](../packages/anki-core/native/src/sync/preparation.rs) for oversized
    operations and [temporary SQLite tables](../packages/anki-core/native/src/sync/bulk.rs)

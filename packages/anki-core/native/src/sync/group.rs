@@ -1,0 +1,82 @@
+//! Amortize a durable SQLite commit across a short run of ordinary
+//! changes. Never combine their server decisions or mutate their order.
+use super::{
+    apply::{write, Decoded},
+    fragments,
+    packet::{self, Packet},
+    versions::Verdict,
+};
+use rusqlite::{Connection, Error::InvalidQuery, Result};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, Instant},
+};
+
+#[derive(Deserialize)]
+pub(super) struct Entry {
+    cursor: i64,
+    id: String,
+    body: String,
+    verdict: Verdict,
+}
+
+pub(super) fn apply(db: &Connection, entries: Vec<Entry>) -> Result<(Value, bool)> {
+    if entries.is_empty() || entries.len() > 16 {
+        return Err(InvalidQuery);
+    }
+    let start = Instant::now();
+    let mut tx = db.unchecked_transaction()?;
+    let secret = packet::secret(&tx)?;
+    let mut last: i64 = tx.query_row("SELECT cursor FROM orbit_stream", [], |r| r.get(0))?;
+    let mut keys = BTreeSet::new();
+    let mut applied = 0;
+    for Entry {
+        cursor,
+        id,
+        body,
+        verdict,
+    } in entries
+    {
+        if last.checked_add(1) != Some(cursor) {
+            return Err(InvalidQuery);
+        }
+        // A tiny final fragment can represent a very large operation. Let
+        // the cooperative decoder handle it, including when it comes first.
+        if body.len() > 4096 || body.starts_with(fragments::MAGIC) {
+            break;
+        }
+        let mut save = tx.savepoint()?;
+        let result = Decoded::new(
+            &secret,
+            Packet {
+                id: id.clone(),
+                body,
+            },
+            Some(verdict),
+        )
+        .and_then(|decoded| write(&save, cursor, &id, decoded, false));
+        match result {
+            Ok((changed, _)) => {
+                save.commit()?;
+                keys.extend(changed);
+                applied += 1;
+                last = cursor;
+            }
+            Err(err) if applied == 0 => return Err(err),
+            Err(_) => {
+                // Publish the prefix. Retry the failed operation first on
+                // the next call. A failed rollback must abort the group.
+                save.rollback()?;
+                save.commit()?;
+                break;
+            }
+        }
+        if start.elapsed() >= Duration::from_millis(2) {
+            break;
+        }
+    }
+    tx.commit()?;
+    Ok((json!({"applied":applied,"changed":keys}), !keys.is_empty()))
+}

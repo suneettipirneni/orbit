@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Resul
 // V1 sizes count hex characters. Preserve the layout across upgrades so
 // retries after a lost response produce exactly the same relay packet.
 pub(super) const SIZE: usize = 240 * 1024;
-const MAGIC: &str = "4f726269742f70617274732f76310001";
+pub(super) const MAGIC: &str = "4f726269742f70617274732f76310001";
 const ID: usize = MAGIC.len() + 24;
 const INDEX: usize = ID + 8;
 const HEADER: usize = INDEX + 8;
