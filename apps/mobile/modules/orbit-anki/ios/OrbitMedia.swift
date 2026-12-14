@@ -104,25 +104,46 @@ actor OrbitMedia {
                                          media: true, encoded: accepted, receipt: receipt)
         if exchange.polling { idle = exchange.task }
         defer { idle = nil }
-        var cursor = exchange.cursor
-        var changed = Set<String>()
-        var more = true
         let response: RelayPage?
         do { response = try await exchange.page() }
         catch let error as RelayError { return try await .paused(error, status(link, owner: owner)) }
+        idle = nil
+        if let response { encoded = response.encoded }
+        return try await replay(response, after: exchange.cursor, link: link, owner: owner,
+                                scanning: pending["scanning"] as? Bool == true, seed: seed)
+    }
+
+    // The HTTP response is already decoded. Each row still needs the
+    // collection key to prove its contents. Stop at the first failure.
+    //
+    //   41 picture installed   -> tell React it can show the picture
+    //   42 audio unreadable    -> tell React why downloads paused
+    //   43 replacement         -> do not apply or preview it yet
+    //
+    // Throwing away the whole page would hide the picture that the
+    // journal already saved. Requesting 43 next would lose the audio.
+    func replay(_ response: RelayPage?, after start: Int, link: OrbitLink, owner: Collection,
+                scanning: Bool, seed: String?) async throws -> OrbitProgress {
+        var cursor = start
+        var changed = Set<String>()
+        var more = true
+        var invalidPacket: Int?
         if let page = response {
-            encoded = page.encoded
-            idle = nil
             for row in page.changes {
                 try Task.checkCancellation()
-                let keys: [String] = try command(link, "apply", [
+                let result = try command(link, "apply", [
                     "cursor": row.cursor, "packet": ["id": row.id, "body": row.body]
-                ]).read("changed")
+                ])
+                if result["invalidPacket"] as? Bool == true {
+                    invalidPacket = row.cursor
+                    break
+                }
+                let keys: [String] = try result.read("changed")
                 changed.formUnion(keys)
                 cursor = row.cursor
                 await Task.yield()
             }
-            if !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
+            if invalidPacket == nil, !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
                 let entries: [Object] = page.preview.map { ["cursor": $0.cursor, "id": $0.id, "body": $0.body] }
                 if let early = try? command(link, "preview", [
                     "head": page.head, "checkpoint": headCheckpoint, "entries": entries, "review": review.withLock { $0 }
@@ -146,13 +167,16 @@ actor OrbitMedia {
                     throw error
                 }
             }
-            more = cursor < page.head || pending["scanning"] as? Bool == true
+            more = cursor < page.head || scanning
         }
         let state = try await status(link, owner: owner)
         let remaining = state["seedRemaining"] as? Int
-        return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: more || (remaining ?? 0) > 0, pending: try state.read("pending"),
+        // Pending initial files cannot bypass the ordered log. One
+        // of the unreadable changes might replace or delete such a file.
+        let continueNow = invalidPacket == nil && (more || (remaining ?? 0) > 0)
+        return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: continueNow, pending: try state.read("pending"),
                              conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,
                              keys: changed.isEmpty ? [] : ["media"] + changed.sorted(),
-                             interrupted: response == nil ? true : nil)
+                             invalidPacket: invalidPacket, interrupted: response == nil ? true : nil)
     }
 }

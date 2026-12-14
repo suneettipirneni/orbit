@@ -175,6 +175,29 @@ The phone can show the new deck name immediately. It also tells you which change
 
 You can keep studying. A restart or **Retry sync** can send the same grade again. Its ID and encrypted bytes stay the same, so the relay can recognize it. Even if the relay already has the grade at 43, the phone keeps its copy queued until it can apply 42 and read the decision at 43. Follow this sequence in the [browser test](../apps/sync/test/replay-recovery.test.ts) or the [iOS replay test](../apps/mobile/modules/orbit-anki/tests/ReplayRecoveryTests.swift).
 
+### Does a damaged recording stop my reviews?
+
+The two streams have separate saved positions. Imagine a card that shows
+a picture on the front and plays a recording on the back.
+
+```text
+Attachment log   1 moon.png       2 voice.mp3       3 sun.png
+                 install          cannot verify     wait
+                     |                  |
+                     v                  v
+Study screen     show moon        warn about 2
+Collection log   41 answer        42 new answer     43 deck rename
+                 apply            apply             apply
+```
+
+The [Rust reader](../packages/anki-core/native/src/media/receive.rs)
+verifies each piece before saving its position. A damaged piece leaves
+the attachment cursor at 1. The [shared client](../packages/sync-client/src/delta.ts)
+still tells React that the moon picture arrived. After repair, **Retry sync**
+starts with the recording. A failed disk write on the phone can also delay
+the recording. That error follows the ordinary retry path because it says
+nothing about the encrypted bytes on the server.
+
 ## 6. Why can I see a picture before all the files arrive?
 
 A card refers to a file by name. The note and the file travel in separate queues, so an old video download cannot hold up today's grades. Imagine the phone is missing the image on the next card. The server can send a **preview**, a copy of the encrypted image packets from further down the list. The device checks that it requested the file, has every piece and can verify the complete image before displaying it.

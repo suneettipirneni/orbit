@@ -79,7 +79,16 @@ fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
     Ok(true)
 }
 
-pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
+// A disk failure and an unreadable packet require different responses.
+// An I/O error can go away on retry. If the next encrypted piece cannot
+// be opened, repeating it forever only burns bandwidth. Return a distinct
+// outcome so both hosts can pause at exactly that position.
+pub enum Outcome {
+    Applied,
+    InvalidPacket,
+}
+
+pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
     let tx = store.db.unchecked_transaction()?;
     let last = store.cursor()?;
     if cursor <= last
@@ -89,12 +98,25 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
             |r| r.get::<_, bool>(0),
         )?
     {
-        return Ok(());
+        return Ok(Outcome::Applied);
     }
     if cursor != last + 1 {
         return Err("Missing media change.".into());
     }
-    let (h, data) = crypto::open(&store.key, &packet)?;
+    // The packet ID may still match our history fingerprint after a
+    // single byte of the body changes. Verify the bytes before writing
+    // anything, including the acknowledgement of our own upload.
+    //
+    //   position 41   valid picture    -> installed, safe to display
+    //   position 42   unreadable audio -> keep cursor 41, keep queue
+    //   position 43   our own upload   -> still waiting for its echo
+    //
+    // Only this check depends entirely on the key and the packet. A
+    // missing local .part file or failed disk write below is a different
+    // problem. Don't tell the operator to repair the relay for those.
+    let Ok((h, data)) = crypto::open(&store.key, &packet) else {
+        return Ok(Outcome::InvalidPacket);
+    };
     tx.execute(
         "INSERT INTO received VALUES(?1,?2)",
         params![packet.id, cursor],
@@ -145,5 +167,5 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
     crate::checkpoint::Stream::Media.advance(&tx, cursor, &packet.id, &packet.id)?;
     tx.execute("DELETE FROM preview_receipt WHERE cursor<=?1", [cursor])?;
     tx.commit()?;
-    Ok(())
+    Ok(Outcome::Applied)
 }

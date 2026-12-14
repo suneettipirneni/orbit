@@ -457,9 +457,12 @@ imports and changed templates. Never equate two local row IDs across installatio
    swap at a safe boundary. If rebase fails, leave the live copy intact.
 5. **Recover.** Retry transient failures with capped exponential backoff, jitter and server
    retry hints. The client pauses on revoked access, incompatible protocol, a history
-   mismatch or an [unverifiable encrypted collection operation](sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
+   mismatch or an [unverifiable encrypted operation](sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
    An unreadable operation leaves earlier commits visible and the local queue intact.
-   This check runs after page validation and excludes media. A full server
+   This check runs after page validation. For attachments, an unreadable
+   [ordered packet](../packages/anki-core/native/src/media/receive.rs) pauses
+   only the media stream. Failed preview reads and initial downloads remain
+   separate from ordered replay. A full server
    [pauses the affected stream](../apps/sync/README.md#limit-database-growth)
    until explicit retry or restart. Whole-directory quotas and general schema
    recovery still need separate handling.

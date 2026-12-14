@@ -9,7 +9,8 @@
 // Filtering only the latest page during render could miss cat.jpg if
 // React batched both notifications. A new face gets its own view.
 
-import type { Store, SyncState } from "./types.ts";
+import type { Store, SyncState, SyncRecovery } from "./types.ts";
+import { syncRecovery } from "./recovery.ts";
 import { mediaKeys } from "./review-media.ts";
 
 // Keep a per-face snapshot, including when unrelated pages commit before
@@ -55,7 +56,14 @@ export function describeMediaRecovery({
   historyMismatch,
   serverStorageFull,
   updateRequired,
-}: Pick<SyncState, "historyMismatch" | "updateRequired" | "serverStorageFull">) {
+  invalidPacket,
+}: Pick<SyncState, "historyMismatch" | "updateRequired" | "serverStorageFull" | "invalidPacket">) {
+  if (invalidPacket !== undefined)
+    return (
+      "Attachment sync paused. Orbit couldn’t verify attachment change " +
+      invalidPacket +
+      ". Update Orbit and retry. If it persists, ask the server owner to check the backup."
+    );
   if (serverStorageFull)
     return "Attachment sync paused. The server is out of storage. Ask the server owner to make space, then retry.";
   if (historyMismatch)
@@ -71,24 +79,14 @@ export function describeMediaRecovery({
 
 // A local progress snapshot can arrive before the first network response.
 // Use a primitive selector so partial chunks don't re-render library rows.
-export function describeInitialMedia({
-  seedRemaining,
-  offline,
-  accessDenied,
-  historyMismatch,
-  serverStorageFull,
-  updateRequired,
-}: Pick<
-  SyncState,
-  | "seedRemaining"
-  | "offline"
-  | "accessDenied"
-  | "historyMismatch"
-  | "updateRequired"
-  | "serverStorageFull"
->) {
-  if (!seedRemaining || accessDenied || historyMismatch || serverStorageFull || updateRequired)
-    return "";
+// If the scheduler needs help, leave the space for its recovery message.
+// Otherwise a count like "5 attachments left" can suggest a download is
+// still running when the client is waiting for the user to retry.
+export function describeInitialMedia(
+  state: SyncRecovery & Pick<SyncState, "seedRemaining" | "offline">,
+) {
+  const { seedRemaining, offline } = state;
+  if (!seedRemaining || syncRecovery(state)) return "";
   const label = seedRemaining === 1 ? "One attachment" : seedRemaining + " attachments";
   return (offline ? "Download paused · " : "") + label + " left to download";
 }

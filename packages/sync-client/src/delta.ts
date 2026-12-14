@@ -101,12 +101,16 @@ export function decodePage(
   return { head, changes, compact, encoded, preview: page.preview, checkpoints };
 }
 
-// A store throws this only when the incoming collection operation failed
+// A store throws this only when the incoming collection or attachment operation failed
 // verification before commit. A timeout or a full disk must not be
 // mistaken for evidence of unreadable data. Never attach packet contents.
 export class InvalidSyncPacket extends Error {
-  constructor() {
-    super("Unable to verify the next encrypted change.");
+  constructor(channel: "collection" | "media" = "collection") {
+    super(
+      channel === "media"
+        ? "Media authentication or header verification failed."
+        : "Unable to verify the next encrypted change.",
+    );
   }
 }
 
@@ -151,7 +155,10 @@ export async function applyDeltas(
     } catch (error) {
       // Keep every earlier invalidation. A valid rename at 41 should
       // appear even when an unreadable grade at 42 stops this page.
-      if (collection && error instanceof InvalidSyncPacket) return { keys, invalidPacket: cursor };
+      // Both logs are ordered. If a picture was installed at 41, keep
+      // its filename in keys so a visible card can refresh even though
+      // the recording at 42 needs repair. Never skip ahead to 43.
+      if (error instanceof InvalidSyncPacket) return { keys, invalidPacket: cursor };
       // Return only the durable prefix. The next page starts at the failed
       // entry and surfaces the error if it still cannot be applied.
       if (index === 0) throw error;

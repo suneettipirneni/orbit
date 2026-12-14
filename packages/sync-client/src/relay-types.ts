@@ -72,7 +72,7 @@ export interface RelayStore {
   pendingAfter?(id: string, limit: number): AsyncValue<OutboxPage>;
   /**
    * Save the change and its position together. Returning { changed: [] }
-   * means "saved, nothing on screen needs refreshing". For a collection
+   * means "saved, nothing on screen needs refreshing". For a collection or attachment
    * change that fails verification, roll it back and throw InvalidSyncPacket
    * instead. Ordinary database errors should keep their original type.
    */

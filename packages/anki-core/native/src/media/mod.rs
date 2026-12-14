@@ -99,7 +99,9 @@ fn run(req: Request) -> Result<Value> {
             Ok(json!({"changed":install::recover(&store)?}))
         }
         Operation::Apply { cursor, packet } => {
-            receive::apply(&store, cursor, packet)?;
+            if let receive::Outcome::InvalidPacket = receive::apply(&store, cursor, packet)? {
+                return Ok(json!({"invalidPacket":true}));
+            }
             let changed = install::recover(&store)?;
             Ok(json!({"changed":changed}))
         }

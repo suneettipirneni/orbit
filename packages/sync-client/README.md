@@ -110,6 +110,12 @@ that entry and throw `new InvalidSyncPacket()` from `store.apply`. The adapter
 returns `cursor: 41`, `invalidPacket: 42` and `more: false`. Readers still get
 the changes through 41. The session shows the recovery message through
 `describeSyncUpdate` and waits for `client.syncNow()` or a new session.
+For an ordered attachment that fails authentication or header validation,
+throw `new InvalidSyncPacket("media")` from the media store's `apply`.
+`describeMediaRecovery` identifies the attachment position. Files installed
+earlier in that page still notify their subscribers. Collection sync continues.
+A failed optional preview falls back to ordered replay. Initial snapshot
+downloads have their own retry queue and no numbered log position.
 Keep the outbox intact, even if the relay already accepted an upload.
 See the [worked example](../../docs/sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
 

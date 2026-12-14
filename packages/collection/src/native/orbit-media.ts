@@ -13,7 +13,12 @@ import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";
 import type { mediaJobs } from "./orbit-media-jobs.ts";
 import { openMediaJournal } from "@orbit/anki-core";
-import { createRelayAdapter, type OutboxPage, type Packet } from "@orbit/sync-client";
+import {
+  createRelayAdapter,
+  InvalidSyncPacket,
+  type OutboxPage,
+  type Packet,
+} from "@orbit/sync-client";
 
 interface MediaState {
   cursor: number;
@@ -39,8 +44,16 @@ export function openOrbitMedia(
   const pending = () => rpc<OutboxPage>("pending");
   let review: string[] = [];
   let deferScan = false;
-  const apply = (cursor: number, packet: Packet) =>
-    rpc<{ changed: string[] }>("apply", { cursor, packet });
+  async function apply(cursor: number, packet: Packet) {
+    // The native journal knows whether the encrypted bytes were valid.
+    // Preserve ordinary filesystem errors so they can retry after backoff.
+    const result = await rpc<{ changed: string[] } | { invalidPacket: true }>("apply", {
+      cursor,
+      packet,
+    });
+    if ("invalidPacket" in result) throw new InvalidSyncPacket("media");
+    return result;
+  }
   let active: ReturnType<typeof run> | undefined;
   let request: AbortController | undefined;
   let idle = false,

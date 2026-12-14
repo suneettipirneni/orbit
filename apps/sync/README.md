@@ -406,6 +406,14 @@ yet. Collection sync pauses for this session. Local study and editing still
 work. A restart can send queued changes again, so keep the server's latest
 copy even if an affected device still shows a pending count.
 
+If the warning names **attachment change 42**, use the position in the
+attachment log (`media.sqlite`). Position 42 in the collection log can be
+an unrelated grade. Only attachment transfers pause. Files installed before
+that position remain available, and grades continue syncing. The
+[Chrome repair test](test/media-recovery.test.ts) and
+[iOS test](../mobile/modules/orbit-anki/tests/MediaRecoveryTests.swift)
+cover a damaged recording between two pictures.
+
 1. Keep all paired profiles and their queues intact. Update Orbit and choose
    **Retry sync**. A reader that doesn't understand a newer encrypted format
    can show the same warning as a reader that received damaged data.
