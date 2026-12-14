@@ -101,6 +101,15 @@ export function decodePage(
   return { head, changes, compact, encoded, preview: page.preview, checkpoints };
 }
 
+// A store throws this only when the incoming collection operation failed
+// verification before commit. A timeout or a full disk must not be
+// mistaken for evidence of unreadable data. Never attach packet contents.
+export class InvalidSyncPacket extends Error {
+  constructor() {
+    super("Unable to verify the next encrypted change.");
+  }
+}
+
 // The network page can be much larger than a safe collection transaction.
 // A host may apply a shorter prefix to yield to local review commands.
 export async function applyDeltas(
@@ -140,11 +149,14 @@ export async function applyDeltas(
       for (const key of result.changed) keys.add(key);
       index++;
     } catch (error) {
+      // Keep every earlier invalidation. A valid rename at 41 should
+      // appear even when an unreadable grade at 42 stops this page.
+      if (collection && error instanceof InvalidSyncPacket) return { keys, invalidPacket: cursor };
       // Return only the durable prefix. The next page starts at the failed
       // entry and surfaces the error if it still cannot be applied.
       if (index === 0) throw error;
       break;
     }
   }
-  return keys;
+  return { keys, invalidPacket: undefined };
 }

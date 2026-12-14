@@ -116,12 +116,27 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
           ahead.start({ cursor: end, checkpoint: result.checkpoints?.end, packets: [] }, signal);
       }
     }
-    let keys;
+    let replay;
     try {
-      keys = await applyDeltas(store, changes, collection, signal);
+      replay = await applyDeltas(store, changes, collection, signal);
     } catch (error) {
       ahead.discard();
       throw error;
+    }
+    const { keys, invalidPacket } = replay;
+    if (invalidPacket !== undefined) {
+      // An HTTP receipt records that the relay stored an upload. It
+      // cannot tell us which incoming changes this device verified.
+      // Drop both shortcuts so Retry rereads the durable queue.
+      ahead.discard();
+      uploads.reset();
+      return {
+        ...(await store.status()),
+        invalidPacket,
+        changed: keys.size > 0,
+        keys: keys.size ? [channel, ...keys] : [],
+        more: false,
+      };
     }
     // Ordered replay is authoritative. A corrupt or obsolete speculative
     // response never stalls catch-up or conceals a committed page.

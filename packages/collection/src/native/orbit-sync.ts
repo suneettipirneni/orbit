@@ -19,7 +19,12 @@ import { dirname, join } from "node:path";
 import type { CoreCollection } from "@orbit/anki-core";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
-import { createRelayAdapter, type ReceivedPacket, type OutboxPage } from "@orbit/sync-client";
+import {
+  createRelayAdapter,
+  InvalidSyncPacket,
+  type ReceivedPacket,
+  type OutboxPage,
+} from "@orbit/sync-client";
 import { migrateStudySets } from "./study-set-storage.ts";
 import { mediaJobs } from "./orbit-media-jobs.ts";
 import { openOrbitMedia } from "./orbit-media.ts";
@@ -71,7 +76,15 @@ export function replica(
   // Return the owner queue to local commands between preparation slices.
   // While the decoder works independently, sleep instead of busy polling.
   async function applyCooperatively(cursor: number, { id, body, verdict }: ReceivedPacket) {
-    let work = () => rpc<ApplyResult>("beginApply", { cursor, packet: { id, body }, verdict });
+    // Turn the native failure variant into a typed error before the
+    // scheduler can treat it as a receipt. Checking error text would
+    // confuse local SQLite failures with authentication failures.
+    function applySlice(action: "beginApply" | "continueApply", input: object) {
+      const result = rpc<ApplyResult | { invalidPacket: true }>(action, input);
+      if ("invalidPacket" in result) throw new InvalidSyncPacket();
+      return result;
+    }
+    let work = () => applySlice("beginApply", { cursor, packet: { id, body }, verdict });
     for (;;) {
       const result = schedule ? await schedule(work) : work();
       if (!result.preparing) {
@@ -82,7 +95,7 @@ export function replica(
       }
       if (result.waiting) await new Promise((resolve) => setTimeout(resolve, 2));
       else if (!schedule) await yieldToOwner();
-      work = () => rpc<ApplyResult>("continueApply", { cursor, id });
+      work = () => applySlice("continueApply", { cursor, id });
     }
   }
   async function applyGroup(entries: (ReceivedPacket & { cursor: number })[]) {
@@ -143,6 +156,7 @@ export function openOrbitSync(
     accessDenied = false,
     historyMismatch = false,
     lastSync = 0;
+  let invalidPacket: number | undefined;
   let updateRequired: "app" | "server" | undefined;
   let active: ReturnType<typeof run> | undefined;
   let controller: AbortController | undefined;
@@ -198,7 +212,8 @@ export function openOrbitSync(
       accessDenied = page.accessDenied === true;
       updateRequired = page.updateRequired;
       historyMismatch = page.historyMismatch === true;
-      offline = accessDenied || !!updateRequired || historyMismatch;
+      invalidPacket = page.invalidPacket;
+      offline = accessDenied || !!updateRequired || historyMismatch || !!invalidPacket;
       if (!offline) lastSync = Date.now();
       // Detached inspectors do not own a sync session. A second rejected
       // learning step advances the cursor without increasing the number
@@ -255,6 +270,7 @@ export function openOrbitSync(
       ...(accessDenied ? { accessDenied } : {}),
       ...(updateRequired ? { updateRequired } : {}),
       ...(historyMismatch ? { historyMismatch } : {}),
+      ...(invalidPacket ? { invalidPacket } : {}),
     }),
     step(wait: boolean) {
       if (active) return active;

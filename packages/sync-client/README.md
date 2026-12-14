@@ -99,9 +99,19 @@ A host may implement `store.applyGroup(entries)` to share a short transaction
 across consecutive small operations. Return `{ applied, changed }` for exactly
 the committed prefix, or zero applied entries to use `apply` for the first
 one. Retain the individual server decisions and transaction order. Yield to
-local commands between groups. If an entry fails after earlier commits,
-the adapter reports those invalidations with `more: true`. It retries the
-failed entry first on the next step, where a persistent failure surfaces.
+local commands between groups. If a group stops before entry 42, return
+the count and changed keys through 41. The adapter tries 42 next. A disk
+or scheduling failure should throw an ordinary error. After partial progress
+the adapter publishes the committed changes with `more: true` and tries the
+failed entry first on the next step.
+
+If the collection cannot verify the encrypted operation itself, roll back
+that entry and throw `new InvalidSyncPacket()` from `store.apply`. The adapter
+returns `cursor: 41`, `invalidPacket: 42` and `more: false`. Readers still get
+the changes through 41. The session shows the recovery message through
+`describeSyncUpdate` and waits for `client.syncNow()` or a new session.
+Keep the outbox intact, even if the relay already accepted an upload.
+See the [worked example](../../docs/sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
 
 When the relay negotiates compact deltas and there is more history to read,
 `step()` can [request one more page](src/read-ahead.ts) while the host applies

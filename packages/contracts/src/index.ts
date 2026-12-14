@@ -505,6 +505,7 @@ export interface Commands
       accessDenied?: boolean;
       updateRequired?: "app" | "server";
       historyMismatch?: boolean;
+      invalidPacket?: number;
       seedRemaining?: number;
       cursor: number;
       pending: number;

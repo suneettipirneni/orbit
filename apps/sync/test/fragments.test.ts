@@ -84,6 +84,16 @@ test("damaged or reordered parts and failed final apply leave the cursor recover
   const a = connect(mac);
   const b = connect(phone);
   importDeck(a.db, mac, 24);
+  // Send the whole encrypted import directly to exercise the worker
+  // that verifies the assembled bytes. The fragment check below runs
+  // on the collection thread, before an import can reach that worker.
+  const [[id, body]] = a.db.query("SELECT id,body FROM orbit_outbox ORDER BY seq LIMIT 1");
+  const corrupt = String(body).slice(0, -1) + (String(body).endsWith("0") ? "1" : "0");
+  await assert.rejects(
+    b.applyCooperatively(1, { id: String(id), body: corrupt, verdict: "accepted" }),
+    /Unable to verify/,
+  );
+  assert.equal(b.status().cursor, 0);
   const packets: ReturnType<typeof a.pending>["packets"] = [];
   while (a.status().pending) {
     const [part] = a.pending().packets;
@@ -101,6 +111,10 @@ test("damaged or reordered parts and failed final apply leave the cursor recover
   const damaged =
     first.body.slice(0, 120) + (first.body[120] === "0" ? "1" : "0") + first.body.slice(121);
   assert.throws(() => b.apply(1, { ...first, body: damaged }));
+  await assert.rejects(
+    b.applyCooperatively(1, { ...first, body: damaged, verdict: "staged" }),
+    /Unable to verify/,
+  );
   assert.equal(staged(b.db), 0);
   assert.equal(b.status().cursor, 0);
   for (const [i, part] of packets.slice(0, -1).entries()) {

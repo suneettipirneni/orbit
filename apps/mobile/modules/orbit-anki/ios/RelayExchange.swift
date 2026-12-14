@@ -44,6 +44,7 @@ struct OrbitProgress: Encodable, Sendable {
     var accessDenied: Bool? = nil
     var updateRequired: RelayUpdate? = nil
     var historyMismatch: Bool? = nil
+    var invalidPacket: Int? = nil
     var interrupted: Bool? = nil
     var reviewChanged: Bool? = nil
 

@@ -279,6 +279,28 @@ partial downloads and restoring the wrong log. These checks compare the
 ordered packet IDs. They cannot establish that the server is trustworthy or
 recover damaged bytes. Clients still authenticate the encrypted payloads.
 
+### Recover an unreadable encrypted change
+
+If Orbit says it couldn't verify encrypted change 42, that device has saved
+through 41. It may have downloaded later changes, but it cannot apply them
+yet. Collection sync pauses for this session. Local study and editing still
+work. A restart can send queued changes again, so keep the server's latest
+copy even if an affected device still shows a pending count.
+
+1. Keep all paired profiles and their queues intact. Update Orbit and choose
+   **Retry sync**. A reader that doesn't understand a newer encrypted format
+   can show the same warning as a reader that received damaged data.
+2. If the same position fails again, check the endpoint and original pairing.
+   Share the position and app version with the operator. Keep the key and
+   collection contents private. The server cannot decrypt an edit to fix it.
+3. Before any restore, stop the relay and preserve a separate copy of the
+   whole server directory. Follow the [history recovery steps](#recover-from-a-history-mismatch)
+   only with an intact copy that includes later accepted work. Never skip the
+   failing position, patch live rows or discard a profile to silence the warning.
+   Without a matching copy, preserve the data for manual recovery.
+4. After repair, retry and verify the pending count drains. The [recovery test](test/replay-recovery.test.ts)
+   shows a grade reaching both devices once even after a restart.
+
 ## Connect the apps
 
 Run from the repository root. The first command opens the Mac copy of either setup.

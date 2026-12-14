@@ -10,6 +10,14 @@
 //! own C conflicts            D            D         0
 //! ```
 //!
+//! A "shadow" is the private copy of a row's confirmed value while
+//! local writes are waiting for a decision. The user keeps seeing the
+//! working row, including the effects of those writes. For example, a
+//! grade adjusts the daily counters in the same row as the deck name.
+//! A rename arriving while that grade is queued updates the shadow.
+//! When the phone reads its own grade back, it combines the counters
+//! with the confirmed name and can show both in one update.
+//!
 //! Each rejected operation remains available for comparison. The last
 //! echo releases the shadow. Deletion is special because showing a card
 //! whose note has been removed would leave an invalid collection.

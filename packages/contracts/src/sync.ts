@@ -27,6 +27,7 @@ export interface OrbitSyncStatus {
   accessDenied?: boolean;
   updateRequired?: "app" | "server";
   historyMismatch?: boolean;
+  invalidPacket?: number;
   cursor: number;
   pending: number;
   conflicts: number;

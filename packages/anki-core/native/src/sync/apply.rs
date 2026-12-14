@@ -26,6 +26,22 @@ use crate::checkpoint::Stream::Collection;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result, Transaction};
 use serde_json::{json, Value};
 
+// The cooperative bridge uses a separate result for an unreadable
+// operation. It deliberately has no "changed" array. An empty array
+// normally means "committed, nothing to redraw" and would let a caller
+// continue to the next position. Here the transaction must roll back.
+//
+//   41 saved   42 fails verification   43 depends on 42
+//      |                |                       |
+//   keep 41        retry from 41          never apply 43 yet
+//
+// Only report this from fragment checks or the pure packet decoder.
+// A failed database write, cancellation or stale worker is a different
+// failure and must retain its original error for ordinary recovery.
+pub(super) fn invalid_packet() -> (Value, bool) {
+    (json!({"invalidPacket":true}), false)
+}
+
 pub(super) fn apply(
     db: &Connection,
     cursor: i64,
@@ -50,7 +66,11 @@ pub(super) fn apply(
         return Err(InvalidQuery);
     }
     let wire_id = packet.id.clone();
-    let Some(packet) = fragments::receive(&tx, packet)? else {
+    let received = match fragments::receive(&tx, packet) {
+        Err(InvalidQuery) if preparation.is_some() => return Ok(invalid_packet()),
+        result => result?,
+    };
+    let Some(packet) = received else {
         if !matches!(
             verdict,
             Some(versions::Verdict::Staged | versions::Verdict::Legacy)
@@ -68,7 +88,12 @@ pub(super) fn apply(
         // No receipt yet. The preceding pieces stay durable until publish.
         return job.start(cursor, wire_id, secret, packet, verdict);
     }
-    let decoded = Decoded::new(&secret, packet, verdict)?;
+    // The synchronous diagnostic API still throws on malformed input.
+    // The session needs a machine-readable pause across the native bridge.
+    let decoded = match Decoded::new(&secret, packet, verdict) {
+        Err(InvalidQuery) if preparation.is_some() => return Ok(invalid_packet()),
+        result => result?,
+    };
     publish(tx, cursor, &wire_id, decoded, false)
 }
 

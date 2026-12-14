@@ -456,7 +456,11 @@ imports and changed templates. Never equate two local row IDs across installatio
    schema migrations in a shadow copy, replay intervening local edits, validate the head and
    swap at a safe boundary. If rebase fails, leave the live copy intact.
 5. **Recover.** Retry transient failures with capped exponential backoff, jitter and server
-   retry hints. Pause on revoked access, invalid ciphertext, unsupported schema or quota.
+   retry hints. The client pauses on revoked access, incompatible protocol, a history
+   mismatch or an [unverifiable encrypted collection operation](sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
+   An unreadable operation leaves earlier commits visible and the local queue intact.
+   This check runs after page validation and excludes media. Quota and general
+   schema recovery still need separate handling.
    Preserve local work and offer repair or export. On iOS persist progress before suspension,
    resume on foreground and treat [background execution](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app)
    as an optimization. Flush local transactions on quit. Upload can resume next launch.

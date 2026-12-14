@@ -88,6 +88,23 @@ A **checkpoint** pairs the position with a short fingerprint of all the IDs that
 
 There can be two positions to check. Imagine the phone has applied through 42 and the server has already stored its newest grade at 90. The phone can skip uploading that grade again while it downloads rows 43 through 90. If the server loses row 90, checking 42 alone would leave the phone waiting for a grade that will never arrive. That's why the next request also includes the server's receipt for 90. See the [restore tests](../apps/sync/test/checkpoint.test.ts) and [operator recovery steps](../apps/sync/README.md#recover-from-a-history-mismatch).
 
+### What if the IDs match but my phone can't read an edit?
+
+A checkpoint checks the order of IDs. Imagine a backup with the right labels but one damaged envelope. The relay can still list the labels in order. Only a paired device has the key to open each envelope and check the contents.
+
+```text
+Server position       41               42                  43
+                      rename deck      edit note           my grade
+First pass            save and show    cannot verify       leave queued
+                           |                |
+Local cursor              41 <--------------+ stop here
+After repair               +---------> apply edit -------> retire grade
+```
+
+The phone can show the new deck name immediately. It also tells you which change it couldn't verify. Skipping 42 would be unsafe. The missing edit might have changed the very question you answered. The phone keeps the old question and your saved answer locally while you [check the problem](../apps/sync/README.md#recover-an-unreadable-encrypted-change).
+
+You can keep studying. A restart or **Retry sync** can send the same grade again. Its ID and encrypted bytes stay the same, so the relay can recognize it. Even if the relay already has the grade at 43, the phone keeps its copy queued until it can apply 42 and read the decision at 43. Follow this sequence in the [browser test](../apps/sync/test/replay-recovery.test.ts) or the [iOS replay test](../apps/mobile/modules/orbit-anki/tests/ReplayRecoveryTests.swift).
+
 ## 6. Why can I see a picture before all the files arrive?
 
 A card refers to a file by name. The note and the file travel in separate queues, so an old video download cannot hold up today's grades. Imagine the phone is missing the image on the next card. The server can send a **preview**, a copy of the encrypted image packets from further down the list. The device checks that it requested the file, has every piece and can verify the complete image before displaying it.

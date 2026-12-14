@@ -8,7 +8,7 @@
 //! publishing because local edits may have committed during decoding.
 
 use super::{
-    apply::{publish, Decoded},
+    apply::{invalid_packet, publish, Decoded},
     bulk,
     packet::Packet,
     versions::Verdict,
@@ -82,7 +82,12 @@ impl Preparation {
         let mut job = slot.take().ok_or(InvalidQuery)?;
         let (mut decoded, mut stage) = match job.phase {
             Phase::Decoding(handle) => {
-                let decoded = handle.join().map_err(|_| InvalidQuery)??;
+                // A worker crash is not evidence about the encrypted data.
+                // Propagate it separately from a completed verification failure.
+                let decoded = match handle.join().map_err(|_| InvalidQuery)? {
+                    Err(InvalidQuery) => return Ok(invalid_packet()),
+                    result => result?,
+                };
                 if !bulk::eligible(&decoded) {
                     return publish(db.unchecked_transaction()?, cursor, id, decoded, false);
                 }

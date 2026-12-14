@@ -70,7 +70,12 @@ export interface RelayStore {
   /** Read the ordered suffix after a stored packet. A missing anchor or
    * incomplete fragment returns the current cursor and no packets. */
   pendingAfter?(id: string, limit: number): AsyncValue<OutboxPage>;
-  /** Authenticate and apply the packet, advancing the cursor atomically. */
+  /**
+   * Save the change and its position together. Returning { changed: [] }
+   * means "saved, nothing on screen needs refreshing". For a collection
+   * change that fails verification, roll it back and throw InvalidSyncPacket
+   * instead. Ordinary database errors should keep their original type.
+   */
   apply(cursor: number, packet: ReceivedPacket): AsyncValue<{ changed: string[] }>;
   /** Authenticate a complete review asset without advancing the log. */
   preview?(
@@ -81,7 +86,12 @@ export interface RelayStore {
   /** Verify and checkpoint initial bytes outside the ordered incremental log. */
   seedChunk?(id: string, bytes: Uint8Array): AsyncValue<{ changed: string[] }>;
   seedFailed?(id: string): AsyncValue<void>;
-  /** Commit a contiguous prefix of up to 16 small entries. Zero delegates the first to apply. */
+  /**
+   * Save up to 16 small entries in order. Stop before the first failure.
+   * For [41, 42, 43] with unreadable 42, report applied=1 and the keys
+   * changed by 41. On [42, 43] report applied=0 so apply can check 42
+   * alone. Throwing after committing 41 would hide that update from React.
+   */
   applyGroup?(
     entries: (ReceivedPacket & { cursor: number })[],
   ): AsyncValue<{ applied: number; changed: string[] }>;

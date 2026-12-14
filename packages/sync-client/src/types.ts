@@ -52,22 +52,33 @@ export interface Resource<T> extends Store<T> {
 }
 
 /**
+ * Reasons to pause instead of repeatedly sending the same request.
+ * The owner reports one of these with the last saved cursor. The
+ * session copies it into the snapshot so the UI can explain how to
+ * resume while the user keeps studying. A successful retry clears it.
+ */
+export interface SyncRecovery {
+  /** The server refused this credential. Pause until explicit retry. */
+  accessDenied?: boolean;
+  /** The server and this device disagree on previously saved history. */
+  historyMismatch?: boolean;
+  /** First encrypted change this device could not verify. Cursor stays before it. */
+  invalidPacket?: number;
+  /** Relay protocol mismatch. No new local cursor has been acknowledged. */
+  updateRequired?: "app" | "server";
+}
+
+/**
  * The result of one exchange after the host has saved what it could.
  * For example, receiving positions 41 through 60 and committing only
  * through 47 means cursor is 47 and more is true. The next request will
  * ask for 48 again. Advancing to 60 here would lose thirteen changes.
  */
-export interface SyncPage {
+export interface SyncPage extends SyncRecovery {
   /** A canceled host long poll can return local counters without a server reply. */
   interrupted?: boolean;
   /** Only the local owner can prove that the current review is unaffected. */
   reviewChanged?: boolean;
-  /** The server refused this credential. Pause until explicit retry. */
-  accessDenied?: boolean;
-  /** The server and this device disagree on previously saved history. */
-  historyMismatch?: boolean;
-  /** Relay protocol mismatch. No new local cursor has been acknowledged. */
-  updateRequired?: "app" | "server";
   seedRemaining?: number;
   receiving?: number;
   /** Last position applied locally, including decisions that left the visible card unchanged. */
@@ -125,24 +136,23 @@ export interface MutationOptions<I, O> {
  * Cursor counts log positions. Revision tracks changes visible to
  * readers. A successful echo can advance one without the other.
  */
-export type SyncState = Readonly<{
-  accessDenied?: boolean;
-  historyMismatch?: boolean;
-  updateRequired?: "app" | "server";
-  /** Local invalidations for the most recent media page. */
-  keys?: readonly string[];
-  /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
-  revision?: number;
-  /** Last collection change requiring review revalidation. */
-  reviewRevision?: number;
-  seedRemaining?: number;
-  receiving?: number;
-  cursor: number;
-  pending: number;
-  conflicts: number;
-  offline: boolean;
-  lastSync: number;
-}>;
+export type SyncState = Readonly<
+  SyncRecovery & {
+    /** Local invalidations for the most recent media page. */
+    keys?: readonly string[];
+    /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
+    revision?: number;
+    /** Last collection change requiring review revalidation. */
+    reviewRevision?: number;
+    seedRemaining?: number;
+    receiving?: number;
+    cursor: number;
+    pending: number;
+    conflicts: number;
+    offline: boolean;
+    lastSync: number;
+  }
+>;
 export interface SyncClient extends Store<SyncState> {
   readonly conflicts: ConflictInbox;
   /** Quiet during fast saves. A slow or large outbox shows a live count until drained. */

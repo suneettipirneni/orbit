@@ -10,17 +10,19 @@
 //   start / resume ---> exchange ---+-- backlog or dirty --> exchange
 //                         ^         +-- caught up ---------> idle poll
 //                         |         +-- network error -----> retry timer
-//                         |         +-- revoked / old app / different history -> paused
+//                         |         +-- operator or user action -> paused
 //                         +----------- retry / reconnect / wake as allowed
 //
 // An edit can interrupt a step started as an idle poll. During an
 // ordinary upload it sets dirty and lets the step finish. Cancellation
 // cannot tell us whether a server committed a write, so the local queue
 // always survives until replay. Backgrounding suspends work. Revocation,
-// an outdated app or a different server history needs an explicit retry.
+// an old app, different server history or an unreadable change requires
+// an explicit retry.
 // If only the server needs an update, check again in a minute. Closing
 // ends this session.
 
+import { needsRecovery } from "./recovery.ts";
 import { localProgress } from "./local-progress.ts";
 
 import type { SyncAdapter, SyncClient, SyncState } from "./types.ts";
@@ -83,7 +85,8 @@ export function startSession(
       const { cursor } = page;
       // Missing hints from older owners always take the safe path.
       const reviewChanged = scope === "collection" && page.reviewChanged !== false;
-      if (page.accessDenied || page.updateRequired || page.historyMismatch) {
+      const recovery = needsRecovery(page);
+      if (recovery) {
         // Preserve the last confirmed time and the local outbox. Normal
         // mutations still refresh counts without sending more credentials.
         // An operator can upgrade a relay while the app is open. Probe
@@ -93,19 +96,10 @@ export function startSession(
           failures = 1;
           delay = 60000;
         }
-        status.publish(
-          Object.freeze({
-            ...status.getSnapshot(),
-            ...counts,
-            offline: true,
-            accessDenied: page.accessDenied,
-            updateRequired: page.updateRequired,
-            historyMismatch: page.historyMismatch,
-          }),
-        );
-        void local.refresh();
-        return;
       }
+      // A page can both update the UI and pause the session. If 41 was
+      // saved and 42 failed verification, publish revision 41 together
+      // with the warning about 42. Keep the last successful sync time.
       status.publish(
         Object.freeze({
           ...counts,
@@ -114,22 +108,32 @@ export function startSession(
           // A completed seed file can refresh a face at cursor zero.
           revision: page.changed
             ? scope === "media"
-              ? Math.max(cursor, (status.getSnapshot().revision ?? 0) + 1)
+              ? Math.max(cursor, (prior.revision ?? 0) + 1)
               : cursor
-            : (status.getSnapshot().revision ?? 0),
+            : (prior.revision ?? 0),
           ...(scope === "collection" && {
             reviewRevision: page.changed && reviewChanged ? cursor : (prior.reviewRevision ?? 0),
           }),
           ...(scope === "media" && page.changed && page.keys
             ? { keys: Object.freeze([...page.keys]) }
             : {}),
-          offline: page.interrupted ? prior.offline : false,
-          lastSync: page.interrupted ? prior.lastSync : Date.now(),
+          ...(recovery && {
+            accessDenied: page.accessDenied,
+            updateRequired: page.updateRequired,
+            historyMismatch: page.historyMismatch,
+            invalidPacket: page.invalidPacket,
+          }),
+          offline: recovery || (page.interrupted ? prior.offline : false),
+          lastSync: recovery || page.interrupted ? prior.lastSync : Date.now(),
         }),
       );
       if (page.changed) {
         invalidate(page.keys ?? [scope]);
         adapter.changed?.(page.keys ?? [scope], reviewChanged);
+      }
+      if (recovery) {
+        void local.refresh();
+        return;
       }
       nextWait = !dirty && !page.interrupted && !page.more && counts.pending === 0;
       if (nextWait) delay = 20;

@@ -31,7 +31,7 @@ extension Collection {
         orbitEncoded = false
         let exchange = try CollectionExchange(link: link, pending: pending, wait: wait, encoded: encoded,
                                               uploads: orbitUploads, ahead: &orbitReadAhead)
-        var cursor = exchange.read.cursor
+        let cursor = exchange.read.cursor
         if exchange.read.polling { idleRequest = exchange.read.task }
         defer { idleRequest = nil }
         let response: RelayPage?
@@ -68,77 +68,6 @@ extension Collection {
             orbitReadAhead.start(link: link, after: end, checkpoint: page.checkpoints?.end,
                                  packets: packets, encoded: orbitEncoded)
         }
-        defer {
-            if cursor != end || Task.isCancelled { orbitReadAhead.discard() }
-        }
-        let startingReview = reviewRevision
-        var changed = false
-        var remaining = page.changes[...]
-        while !remaining.isEmpty {
-            do {
-                try Task.checkCancellation()
-                let applied = try await applyNext(remaining)
-                changed = changed || applied.changed
-                remaining = remaining.dropFirst(applied.count)
-                cursor += applied.count
-                await Task.yield()
-            } catch where cursor > exchange.read.cursor {
-                // Publish the committed prefix to React. The next page
-                // retries the failed entry first with the same cursor.
-                break
-            }
-        }
-        let status = try call("OrbitSync", ["action": "status"])
-        orbitUploads.applied(through: cursor)
-        let count: Int = try status.read("pending")
-        return OrbitProgress(cursor: cursor, changed: changed, more: cursor < page.head || count > 0,
-                             pending: count, conflicts: try status.read("conflicts"),
-                             reviewChanged: reviewRevision != startingReview)
-    }
-
-    // Rust may stop at a time boundary or just before a fragmented
-    // operation. Yield after each durable prefix so grading stays available.
-    private func applyNext(_ rows: ArraySlice<RelayPage.Entry>) async throws -> (count: Int, changed: Bool) {
-        guard let first = rows.first, let verdict = first.verdict else {
-            throw OrbitError("Missing Orbit server decision.")
-        }
-        let group = rows.prefix(16).prefix { $0.body.utf8.count <= 4096 }
-        if group.count > 1 {
-            let entries: [Object] = group.map {
-                ["cursor": $0.cursor, "id": $0.id, "body": $0.body, "verdict": $0.verdict ?? ""]
-            }
-            let result = try call("OrbitSync", ["action": "applyGroup", "entries": entries])
-            let applied: Int = try result.read("applied")
-            guard (0...group.count).contains(applied) else { throw OrbitError("Invalid applied prefix.") }
-            if applied > 0 { return (applied, try publishOrbit(result)) }
-        }
-        let touched = try await applyOrbit(first.cursor, id: first.id, body: first.body, verdict: verdict)
-        return (1, touched)
-    }
-
-    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String) async throws -> Bool {
-        var result = try call("OrbitSync", [
-            "action": "beginApply", "cursor": cursor, "packet": ["id": id, "body": body], "verdict": verdict
-        ])
-        // A remote import must give the actor back to review commands.
-        // Only the final call publishes keys or advances the durable cursor.
-        while result["preparing"] as? Bool == true {
-            if result["waiting"] as? Bool == true {
-                try await Task.sleep(nanoseconds: 2_000_000)
-            } else {
-                await Task.yield()
-            }
-            try Task.checkCancellation()
-            result = try call("OrbitSync", ["action": "continueApply", "cursor": cursor, "id": id])
-        }
-        return try publishOrbit(result)
-    }
-
-    private func publishOrbit(_ result: Object) throws -> Bool {
-        let keys: [String] = try result.read("changed")
-        guard !keys.isEmpty else { return false }
-        invalidateRemoteChanges(keys, queueUnchanged: result["queueUnchanged"] as? Bool == true)
-        widgetsChanged()
-        return true
+        return try await replayOrbit(page, after: cursor)
     }
 }

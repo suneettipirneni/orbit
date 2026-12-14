@@ -43,6 +43,7 @@ test("unmarked historical grades replay unchanged and unknown formats stop befor
   const before = c.status();
   const unknown = replayPacket(key, b, "Z");
   assert.throws(() => c.apply(2, unknown));
+  await assert.rejects(c.applyCooperatively(2, unknown), /Unable to verify/);
   assert.deepEqual(c.status(), before);
   // Old replicas retained the collision as a conflict. A new device
   // joining that log must reach the same history, even after upgrade.

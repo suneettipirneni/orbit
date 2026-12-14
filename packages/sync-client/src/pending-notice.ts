@@ -6,6 +6,7 @@
 // recovery message. A second “Offline” warning would suggest waiting for
 // a connection could fix missing server history.
 
+import { needsRecovery } from "./recovery.ts";
 import { store } from "./store.ts";
 
 import type { Store, SyncState } from "./types.ts";
@@ -23,22 +24,15 @@ export function createPendingNotice(status: Store<SyncState>) {
   }
   function show() {
     stop();
-    const { pending, offline, accessDenied, updateRequired, historyMismatch } =
-      status.getSnapshot();
-    if (!pending || accessDenied || updateRequired || historyMismatch) return notice.publish("");
+    const state = status.getSnapshot();
+    const { pending, offline } = state;
+    if (!pending || needsRecovery(state)) return notice.publish("");
     const count = pending === 1 ? "One change" : pending.toLocaleString() + " changes";
     notice.publish((offline ? "Offline" : "Syncing") + " · " + count + " saved on this device");
   }
   const detach = status.subscribe(() => {
-    const { pending, accessDenied, updateRequired, historyMismatch } = status.getSnapshot();
-    if (
-      !pending ||
-      accessDenied ||
-      updateRequired ||
-      historyMismatch ||
-      pending >= burst ||
-      notice.getSnapshot()
-    )
+    const state = status.getSnapshot();
+    if (!state.pending || needsRecovery(state) || state.pending >= burst || notice.getSnapshot())
       show();
     else timer ??= setTimeout(show, delay);
   });
@@ -50,26 +44,4 @@ export function createPendingNotice(status: Store<SyncState>) {
       notice.clear();
     },
   };
-}
-
-// Both native shells and the web workspace use the same status selector.
-// Neither a required upgrade nor a history mismatch consumes queued edits.
-// Keep the count live as the person studies while the server is repaired.
-export function describeSyncUpdate({
-  updateRequired,
-  historyMismatch,
-  pending,
-}: Pick<SyncState, "historyMismatch" | "updateRequired" | "pending">) {
-  if (!updateRequired && !historyMismatch) return "";
-  const target = updateRequired === "app" ? "Orbit" : "the Orbit Sync server";
-  const action = historyMismatch
-    ? "Sync paused. The server history differs from this device. Ask the server owner to restore the matching history before retrying."
-    : "Update " + target + " to resume syncing.";
-  if (!pending) return action;
-  return (
-    action +
-    " " +
-    (pending === 1 ? "One change" : pending.toLocaleString() + " changes") +
-    " saved on this device."
-  );
 }

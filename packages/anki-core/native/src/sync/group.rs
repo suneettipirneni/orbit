@@ -61,17 +61,22 @@ pub(super) fn apply(db: &Connection, entries: Vec<Entry>) -> Result<(Value, bool
         if body.len() > 4096 || body.starts_with(fragments::MAGIC) {
             break;
         }
-        let mut save = tx.savepoint()?;
-        let result = Decoded::new(
+        // Decode before opening the savepoint. If authentication fails,
+        // commit only the earlier entries. A zero prefix asks the host
+        // to use the single-entry path, which can report the exact pause.
+        let decoded = match Decoded::new(
             &secret,
             Packet {
                 id: id.clone(),
                 body,
             },
             Some(verdict),
-        )
-        .and_then(|decoded| write(&save, cursor, &id, decoded, false));
-        match result {
+        ) {
+            Err(InvalidQuery) => break,
+            result => result?,
+        };
+        let mut save = tx.savepoint()?;
+        match write(&save, cursor, &id, decoded, false) {
             Ok((changed, _)) => {
                 save.commit()?;
                 keys.extend(changed);
