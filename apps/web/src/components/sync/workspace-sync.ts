@@ -35,13 +35,13 @@ export const adapter: SyncAdapter = {
     local: () => request("orbitMediaStatus", {}),
     changed: publishMedia,
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
-    subscribe(wake) {
-      window.addEventListener("online", wake);
-      return () => window.removeEventListener("online", wake);
+    subscribe(_wake, online) {
+      window.addEventListener("online", online);
+      return () => window.removeEventListener("online", online);
     },
   },
   step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
-  subscribe(wake) {
+  subscribe(wake, online) {
     if (!window.orbitQuit) {
       tabs = new BroadcastChannel("orbit:collection");
       tabs.onmessage = ({ data }) => {
@@ -52,12 +52,12 @@ export const adapter: SyncAdapter = {
       };
     }
     window.addEventListener("orbit:syncActivity", wake);
-    window.addEventListener("online", wake);
+    window.addEventListener("online", online);
     return () => {
       tabs?.close();
       tabs = undefined;
       window.removeEventListener("orbit:syncActivity", wake);
-      window.removeEventListener("online", wake);
+      window.removeEventListener("online", online);
     };
   },
   changed,

@@ -18,14 +18,16 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
   }
-  function wake() {
+  function wake(reconnect = false) {
     if (closed) return;
     if (status.getSnapshot().offline) void refreshLocal();
     // Interrupt an idle long poll on local writes. If an exchange is already
     // pushing changes, dirty schedules a second pass after that page settles.
     dirty = true;
     if (waiting) request?.abort();
-    if (!request) schedule(0);
+    // A saved grade adds work, but says nothing about connectivity. Keep
+    // the existing retry deadline even during a burst of offline writes.
+    if (!request && (!failures || reconnect)) schedule(0);
   }
   async function run(wait) {
     if (request || closed || !active) return;
@@ -141,18 +143,19 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
     }
   }
   void refreshLocal();
-  const unsubscribe = adapter.subscribe?.(wake);
+  const resume = () => wake(true);
+  const unsubscribe = adapter.subscribe?.(() => wake(), resume);
   schedule(0);
   return {
     wake,
     retry() {
       denied = false;
-      wake();
+      resume();
     },
     setActive(value) {
       if (active === value) return;
       active = value;
-      if (value) wake();
+      if (value) resume();
       else {
         clearTimeout(timer);
         request?.abort();

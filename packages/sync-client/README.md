@@ -113,8 +113,10 @@ A relay 401 sets `accessDenied` and `offline` on the affected channel. Backgroun
 requests pause. Local writes still update the pending count and the last successful
 sync time stays intact. Once the owner confirms an expired session, call
 `client.syncNow()` to retry both channels. Transient failures back off automatically.
-Use the adapter's `subscribe(wake)` for background events and changes outside
-`mutate` so those events respect an access pause. Subscribe to the client itself
+Use the adapter's `subscribe(wake, online)` to call `wake()` after local writes
+outside `mutate`. Offline writes update local counts and keep the current retry
+deadline. Call `online()` when connectivity returns to try immediately. Neither
+signal bypasses an access pause. Subscribe to the client itself
 for sync status. `setActive(false)` pauses requests. `disconnect()` detaches the adapter
 and leaves local queries usable. `dispose()` ends the client lifetime.
 

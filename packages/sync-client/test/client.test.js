@@ -185,6 +185,7 @@ test(
     await offline.promise;
     const grade = () => client.mutate(async () => ++pending);
     await grade();
+    client.syncNow();
     await stalled.promise;
     await grade();
     assert.equal(client.getSnapshot().pending, 2);

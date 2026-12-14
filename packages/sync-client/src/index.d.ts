@@ -48,7 +48,8 @@ export interface SyncAdapter {
   media?: Omit<SyncAdapter, "media">;
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage | null>;
-  subscribe?(wake: () => void): () => void;
+  /** Local writes respect backoff. A connectivity signal can retry early. */
+  subscribe?(wake: () => void, online: () => void): () => void;
   changed?(keys: readonly string[]): void;
 }
 export interface MutationOptions<I, O> {
