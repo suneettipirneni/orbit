@@ -15,6 +15,8 @@ export interface ConflictEntry {
   fields: { name: string; base: string | null; current: string | null; retained: string | null }[];
   current?: ConflictRating | null;
   retained?: ConflictRating;
+  /** Complete alternative in schedule order, present for linked answers. */
+  retainedReviews?: ConflictRating[];
   canRestore: boolean;
 }
 export interface ConflictPage {

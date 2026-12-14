@@ -140,6 +140,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     }
     tx.execute("DELETE FROM orbit_local", [])?;
     tx.execute("INSERT INTO orbit_local VALUES(1,?1)", [key])?;
+    conflicts::install(&tx)?;
     for table in TABLES {
         table.install(&tx)?
     }
@@ -156,7 +157,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
 fn status(db: &Connection) -> Result<Value> {
     db.query_row(
         "SELECT cursor, (SELECT count(*) FROM orbit_outbox),
-         (SELECT count(*) FROM orbit_conflicts c WHERE NOT EXISTS(SELECT 1 FROM orbit_resolutions r WHERE r.id=c.id)) FROM orbit_stream",
+         (SELECT count(*) FROM orbit_open_conflicts) FROM orbit_stream",
         [],
         |r| {
             Ok(json!({

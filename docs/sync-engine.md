@@ -34,6 +34,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [live changes to an open review in Electron](../apps/sync/test/review-window.test.ts),
 [stale turns and timers on iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift),
 [review undo across incoming edits and offline races](../apps/sync/test/review-undo.test.ts),
+[linked offline review recovery](../apps/sync/test/review-branch.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
 [optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
 [resumable imports larger than one request](../apps/sync/test/fragments.test.ts),
@@ -368,6 +369,17 @@ provisional statistics and sibling effects without touching unrelated reviews. L
 inspect both branches, keep the current one or select a still-applicable alternative through a
 new conditional operation. If later reviews depend on the winner, offer comparison and export
 instead of silently rewriting them. This first-valid-branch policy needs product testing.
+
+The [native comparison](../packages/anki-core/native/src/sync/conflicts/branches.rs)
+now groups up to 64 simple grades by authenticated schedule predecessor and exact
+card continuity. It rebuilds these links locally when upgrading an older replica.
+Only unresolved steps participate. The [restore](../packages/anki-core/native/src/sync/conflicts/restore.rs)
+checks the current winning version and its saved receipt, removes the winner's
+contribution and adds each retained attempt's own study-day delta. A different
+card studied in between the attempts keeps its contribution. The existing server
+protocol checks every decision ID and the schedule in one conditional write.
+The index stays local and is removed from portable exports. Complex side effects
+and later dependent answers still restrict automatic replacement.
 
 Represent counters as contributions keyed by review ID and study day. Version sibling burial,
 leech tags and other side effects independently. Preserve timestamps and scheduling inputs for

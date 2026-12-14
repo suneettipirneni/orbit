@@ -37,6 +37,15 @@ pub(super) fn split(body: &str) -> Result<(&str, &str)> {
     Ok(body.split_at(end))
 }
 
+// A simple grade has just one authenticated claim, its schedule.
+// A transaction with additional claims cannot be linked by guessing
+// which predecessor in the sorted header belongs to this card.
+pub(super) fn single_claim(body: &str) -> Result<Option<(&str, &str)>> {
+    let (header, _) = split(body)?;
+    Ok((header.starts_with(MAGIC) && header.len() == START + WIDTH)
+        .then(|| header[START..].split_at(32)))
+}
+
 // A plain property assignment can be replayed on a newer revision.
 // Never give an entire grade, tree move or rich-text edit that privilege.
 fn scalar(changes: &[Change]) -> bool {

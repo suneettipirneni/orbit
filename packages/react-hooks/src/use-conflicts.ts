@@ -9,7 +9,11 @@ import { useButtonAction } from "./use-button-action";
 // across refreshes, but bind each decision to the version the user saw.
 export function useConflicts() {
   const { conflicts } = useSyncClient();
-  const revision = useSyncStatus((status) => [status.revision ?? 0, status.conflicts].join("/"));
+  // A rejected follow-up can extend a comparison without changing its
+  // count or the visible card. Recheck the open inbox on cursor progress.
+  const revision = useSyncStatus((status) =>
+    status.conflicts ? status.cursor + "/" + status.conflicts : "empty",
+  );
   const [before, setBefore] = useState<number | null>(null);
   const [attempt, reload] = useState(0);
   const [failure, setFailure] = useState("");

@@ -14,6 +14,18 @@ extension Collection {
         return try JSONDecoder().decode(Envelope.self, from: JSONSerialization.data(withJSONObject: entries[0]))
     }
 
+    // Take the next learning step on this exact card without waiting for
+    // the scheduler's due timer or answering the rest of the sample deck.
+    fileprivate func followUp(_ id: String) throws {
+        let states = try call("GetSchedulingStates", ["cid": id])
+        try call("AnswerCard", [
+            "cardId": id, "currentState": try states.read("current") as Object,
+            "newState": try states.read("good") as Object, "rating": "GOOD",
+            "answeredAtMillis": String(Int(Date.now.timeIntervalSince1970 * 1000) + 1000),
+            "millisecondsTaken": 1300
+        ])
+    }
+
     fileprivate func closeShelfForRestart() throws {
         try call("CloseCollection")
     }
@@ -166,11 +178,14 @@ struct OrbitSyncTests {
         #expect(try await mac.library().days.last?.count == 1)
     }
 
-    @Test func compareOfflineGradesAndRestoreOnPhone() async throws {
+    @Test(arguments: [false, true])
+    func compareOfflineGradesAndRestoreOnPhone(linked: Bool) async throws {
         struct Inbox: Decodable {
             struct Row: Decodable {
                 let kind, id, version: String
                 let canRestore: Bool
+                struct Rating: Decodable { let rating: Int }
+                let retainedReviews: [Rating]?
             }
             let entries: [Row]
             let total: Int
@@ -183,28 +198,40 @@ struct OrbitSyncTests {
         let remote = try #require(try await phone.next(deck.deckId))
         #expect(local.cardID == remote.cardID)
         try await mac.grade(local.id, .easy)
-        let steps = try await phone.grade(remote.id, .good)
+        let steps = try await phone.grade(remote.id, linked ? .again : .good)
+        if linked { try await phone.followUp(remote.cardID) }
         let first = try await mac.firstChange()
         let second = try await phone.firstChange()
         for device in [mac, phone] {
             _ = try await device.applyOrbit(1, id: first.id, body: first.body, verdict: "accepted")
             _ = try await device.applyOrbit(2, id: second.id, body: second.body, verdict: "conflict")
         }
+        if linked {
+            let third = try await phone.firstChange()
+            for device in [mac, phone] {
+                _ = try await device.applyOrbit(3, id: third.id, body: third.body, verdict: "conflict")
+            }
+        }
         let stale = try #require(steps.first)
         #expect(try await phone.reviewSteps().isEmpty)
         await #expect(throws: OrbitError.self) { try await phone.undoReview(stale) }
         let raw = try await phone.orbitConflictPage(nil)
-        let entry = try #require(JSONDecoder().decode(Inbox.self, from: Data(raw.utf8)).entries.first)
+        let page = try JSONDecoder().decode(Inbox.self, from: Data(raw.utf8))
+        #expect(page.total == 1 && page.entries.count == 1)
+        let entry = try #require(page.entries.first)
+        if linked { #expect(entry.retainedReviews?.map(\.rating) == [1, 3]) }
         #expect(entry.kind == "review" && entry.canRestore)
         _ = try await phone.orbitResolveConflict(entry.id, entry.version, "restore")
         let decision = try await phone.firstChange()
         for device in [mac, phone] {
-            _ = try await device.applyOrbit(3, id: decision.id, body: decision.body, verdict: "accepted")
+            _ = try await device.applyOrbit(linked ? 4 : 3, id: decision.id, body: decision.body, verdict: "accepted")
             let resolved = try await device.orbitConflictPage(nil)
             #expect(try JSONDecoder().decode(Inbox.self, from: Data(resolved.utf8)).total == 0)
             let detail = try await device.detail(local.cardID)
-            #expect(detail.reviews == 1 && detail.history.first?.rating == 3)
-            #expect(try await device.library().days.last?.ratings == [0, 0, 1, 0])
+            #expect(detail.reviews == (linked ? 2 : 1))
+            #expect(detail.history.map(\.rating) == (linked ? [3, 1] : [3]))
+            let ratings = try await device.library().days.last?.ratings
+            #expect(ratings == (linked ? [1, 0, 1, 0] : [0, 0, 1, 0]))
         }
     }
 }

@@ -38,10 +38,15 @@ pub(super) fn reconcile(
             None if own => return Err(InvalidQuery),
             None => (live.clone(), 0),
         };
-        // Decisions compare every pre-image. A later answer, edit or other
-        // decision invalidates the entire attempt, never just one row.
+        // Compare decisions to their original rows. A correction owns only
+        // its schedule and contribution to deck totals. A later answer
+        // or competing decision invalidates the entire replacement.
         let merged = if rejected {
             None
+        } else if decision && change.table == "decks" {
+            super::review::correct_deck(&change.before, &change.after, &base)
+        } else if decision && change.table == "cards" {
+            super::review::correct_schedule(&change.before, &change.after, &base)
         } else if decision {
             (base == change.before).then(|| change.after.clone())
         } else {
@@ -57,6 +62,7 @@ pub(super) fn reconcile(
             "INSERT INTO orbit_conflicts VALUES(?1,?2,?3)",
             params![cursor, packet.id, packet.body],
         )?;
+        conflicts::link(tx, cursor, packet, changes)?;
     }
     // A rejected decision leaves the original alternative open unless
     // another device resolved it first. Avoid recursive conflict records.

@@ -1,12 +1,12 @@
 //! Attribute an accepted rating to its exact scheduling predecessor.
 //! Keep one sealed receipt per card. Older replicas without that proof
 //! can still compare ratings but cannot swap their schedules by guesswork.
-use super::{decrypt, live, Change, Packet, Preview};
-use crate::sync::review::deck_progress;
+use super::{branches::Step, decrypt, restore, Change, Packet, Preview};
+use crate::sync::review::changed_schedule;
 use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde_json::{json, Value};
 
-fn answer(changes: &[Change]) -> Option<&Change> {
+pub(super) fn answer(changes: &[Change]) -> Option<&Change> {
     changes.iter().find(|c| {
         c.table == "revlog" && c.before.is_null() && matches!(c.after[3].as_i64(), Some(1..=4))
     })
@@ -19,6 +19,19 @@ fn simple(changes: &[Change]) -> bool {
         && changes.iter().filter(|c| c.table == "revlog").count() == 1
         && changes.iter().filter(|c| c.table == "cards").count() == 1
         && changes.iter().any(|c| c.table == "decks")
+}
+
+// A combined operation (sibling burial, suspension, leech tagging)
+// cannot be replaced by restoring only its graded card.
+pub(super) fn review_card(changes: &[Change]) -> Option<&Change> {
+    let entry = answer(changes)?;
+    let card = changes.iter().find(|c| c.table == "cards")?;
+    (simple(changes)
+        && card.key[0] == entry.after[1]
+        && card.before.is_array()
+        && card.after.is_array()
+        && changed_schedule(&card.before, &card.after))
+    .then_some(card)
 }
 
 pub(in crate::sync) fn remember(
@@ -39,7 +52,8 @@ fn detail(row: &Value) -> Value {
     json!({"rating":row[3],"timestamp":row[0],"milliseconds":row[7],"interval":row[4]})
 }
 
-pub(super) fn preview(db: &Connection, changes: &[Change]) -> Result<Option<Preview>> {
+pub(super) fn preview(db: &Connection, steps: &[Step]) -> Result<Option<Preview>> {
+    let changes = &steps.last().ok_or(rusqlite::Error::InvalidQuery)?.changes;
     let Some(entry) = answer(changes) else {
         return Ok(None);
     };
@@ -78,6 +92,16 @@ pub(super) fn preview(db: &Connection, changes: &[Change]) -> Result<Option<Prev
         }),
         edits: vec![],
     };
+    if steps.len() > 1 {
+        let ratings = steps
+            .iter()
+            .map(|step| {
+                let entry = answer(&step.changes).ok_or(rusqlite::Error::InvalidQuery)?;
+                Ok(detail(&entry.after))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        result.view["retainedReviews"] = json!(ratings);
+    }
     let receipt = db
         .query_row(
             "SELECT id,body FROM orbit_review_heads WHERE cid=?1",
@@ -94,87 +118,10 @@ pub(super) fn preview(db: &Connection, changes: &[Change]) -> Result<Option<Prev
         let winner = decrypt(db, &packet)?;
         if let Some(accepted) = answer(&winner) {
             if latest == Some(detail(&accepted.after)) && simple(changes) && simple(&winner) {
-                result.edits = swap(db, changes, entry, &winner, accepted)?.unwrap_or_default();
+                result.edits =
+                    restore::swap(db, steps, &packet, &winner, accepted)?.unwrap_or_default();
             }
         }
     }
     Ok(Some(result))
-}
-
-fn swap(
-    db: &Connection,
-    changes: &[Change],
-    entry: &Change,
-    winner: &[Change],
-    accepted: &Change,
-) -> Result<Option<Vec<Change>>> {
-    if changes.len() != winner.len() || live(db, accepted)? != accepted.after {
-        return Ok(None);
-    }
-    let mut edits = vec![];
-    // Keep separate IDs when timestamps differ. A collision with a third
-    // review must leave the current log and all counters untouched.
-    if entry.key != accepted.key {
-        if !live(db, entry)?.is_null() {
-            return Ok(None);
-        }
-        edits.push(Change {
-            table: "revlog".into(),
-            key: accepted.key.clone(),
-            before: accepted.after.clone(),
-            after: Value::Null,
-        });
-    }
-    edits.push(Change {
-        table: "revlog".into(),
-        key: entry.key.clone(),
-        before: live(db, entry)?,
-        after: entry.after.clone(),
-    });
-    for incoming in changes.iter().filter(|c| c.table != "revlog") {
-        let Some(prior) = winner
-            .iter()
-            .find(|c| c.table == incoming.table && c.key == incoming.key)
-        else {
-            return Ok(None);
-        };
-        let current = live(db, incoming)?;
-        if prior.before != incoming.before
-            || !current.is_array()
-            || !incoming.after.is_array()
-            || !prior.before.is_array()
-        {
-            return Ok(None);
-        }
-        let replacement = if incoming.table == "cards" {
-            // Equal card images would be coalesced out of the journal,
-            // losing the schedule precondition on a later offline replay.
-            if current == incoming.after
-                || current != prior.after
-                || incoming.key[0] != entry.after[1]
-            {
-                return Ok(None);
-            }
-            incoming.after.clone()
-        } else {
-            // Only change the two ratings' contributions. Preserve later
-            // study of other cards, deck names and the current day's quota.
-            let mut deck = current.clone();
-            let Some(progress) = deck_progress(&prior.after[4], &incoming.after[4], &current[4])
-            else {
-                return Ok(None);
-            };
-            deck[4] = progress;
-            deck
-        };
-        if current != replacement {
-            edits.push(Change {
-                table: incoming.table.clone(),
-                key: incoming.key.clone(),
-                before: current,
-                after: replacement,
-            });
-        }
-    }
-    Ok(Some(edits))
 }

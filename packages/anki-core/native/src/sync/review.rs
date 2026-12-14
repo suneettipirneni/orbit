@@ -35,3 +35,41 @@ pub fn deck_progress(base: &Value, next: &Value, current: &Value) -> Option<Valu
 pub fn changed_schedule(base: &Value, row: &Value) -> bool {
     (6..=15).chain([17]).any(|i| row[i] != base[i])
 }
+
+// A review decision may race a different card in the same deck. Only
+// the comparison's daily progress delta can move onto that newer row.
+// Preserve its name, timestamps, expansion state and unrelated totals.
+pub fn correct_deck(before: &Value, after: &Value, live: &Value) -> Option<Value> {
+    if !before.is_array()
+        || !after.is_array()
+        || !live.is_array()
+        || live[5] != before[5]
+        || [0, 1, 2, 3, 5]
+            .iter()
+            .any(|&i: &usize| before[i] != after[i])
+    {
+        return None;
+    }
+    let mut result = live.clone();
+    result[4] = deck_progress(&before[4], &after[4], &live[4])?;
+    Some(result)
+}
+
+// Flags have their own server version. A schedule replacement must
+// carry the current flag forward without claiming it in the journal.
+// Changes of card identity, deck, template or schedule still block it.
+pub fn correct_schedule(before: &Value, after: &Value, live: &Value) -> Option<Value> {
+    if !before.is_array()
+        || !after.is_array()
+        || !live.is_array()
+        || (0..4).any(|i| before[i] != live[i] || before[i] != after[i])
+        || before[16] != after[16]
+        || changed_schedule(before, live)
+        || !changed_schedule(before, after)
+    {
+        return None;
+    }
+    let mut result = after.clone();
+    result[16] = live[16].clone();
+    Some(result)
+}

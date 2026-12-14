@@ -85,3 +85,22 @@ export function grade(db: CoreCollection, rating: "good" | "easy", millisecondsT
     millisecondsTaken,
   });
 }
+
+// Drive a specific card through learning steps while other cards are due.
+export function answer(
+  db: CoreCollection,
+  cid: unknown,
+  rating: "AGAIN" | "GOOD" | "EASY",
+  at: number,
+  ms: number,
+) {
+  const states = db.invoke<Record<string, object>>("GetSchedulingStates", { cid });
+  db.invoke("AnswerCard", {
+    cardId: cid,
+    currentState: states.current,
+    newState: states[rating.toLowerCase()],
+    rating,
+    answeredAtMillis: String(at),
+    millisecondsTaken: ms,
+  });
+}

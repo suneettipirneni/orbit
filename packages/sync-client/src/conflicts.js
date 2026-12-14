@@ -34,12 +34,9 @@ export function describeRating(review) {
   if (!review) return "No active review";
   const label = ["", "Again", "Hard", "Good", "Easy"][review.rating];
   const interval = review.interval < 0 ? -review.interval + " s" : review.interval + " d";
-  return [
-    label,
-    new Date(review.timestamp).toLocaleString(),
-    "Interval " + interval,
-    (review.milliseconds / 1000).toFixed(1) + " s spent",
-  ].join(" · ");
+  const when = new Date(review.timestamp).toLocaleString();
+  const spent = (review.milliseconds / 1000).toFixed(1);
+  return label + " · " + when + "\nInterval " + interval + " · " + spent + " s spent";
 }
 
 // Render plain strings on every host. A note may contain arbitrary HTML
@@ -52,6 +49,27 @@ export function describeConflict(entry) {
       explanation: entry.canRestore
         ? "Restoring applies the retained searches and deletes any marked as removed."
         : "These searches already match the retained version.",
+    };
+  }
+  if (entry.kind === "review" && entry.retainedReviews?.length > 1) {
+    const reviews = entry.retainedReviews;
+    return {
+      title: entry.caption || "Card " + entry.subject,
+      fields: [
+        {
+          name: "Review history",
+          current: describeRating(entry.current),
+          retained: reviews.map((review, i) => i + 1 + ". " + describeRating(review)).join("\n\n"),
+          base: null,
+        },
+      ],
+      explanation: entry.canRestore
+        ? "Restoring replaces the current answer with these " +
+          reviews.length +
+          " answers. The last one sets the schedule."
+        : "The current schedule can’t safely be replaced. These " +
+          reviews.length +
+          " linked answers stay in the archive together.",
     };
   }
   const title =

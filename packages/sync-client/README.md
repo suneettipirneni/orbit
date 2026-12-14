@@ -152,6 +152,14 @@ a different version on the user's behalf. React hosts share `useConflicts()`
 for the page, actions and refresh behavior. Render the strings returned by
 `describeConflict(entry)` as text. They may contain user-authored HTML.
 
+One comparison can represent multiple linked answers. When present,
+`entry.retainedReviews` contains them in schedule order. `entry.retained`
+remains the last one for single-rating consumers. Present the entire sequence
+before offering a decision. The host reconstructs it from the encrypted archive
+and checks all steps against the preview. A late step can change the comparison
+without changing the unresolved count. `useConflicts()` follows cursor progress
+while the inbox has unresolved changes.
+
 ### Independent media transfers
 
 An optional `adapter.media` implements the same one-page interface. It has a separate

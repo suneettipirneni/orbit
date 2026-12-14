@@ -347,8 +347,18 @@ shown in the comparison when Orbit can verify the replacement is safe.
   Renaming checks the source and destination together. Review both names before
   restoring. A value marked **Removed** deletes that entry.
 - For a simple competing review, compare the grade, time, interval and duration.
-  A restore replaces the counted answer and adjusts the schedule and daily totals.
-  A later answer on the same card can prevent replacement.
+  If the phone answered Again and then Good while offline, those linked answers
+  appear together in schedule order. **Restore retained** replaces the Mac’s
+  competing answer with both logged attempts and the schedule after Good.
+  **Keep current** archives both attempts. Both choices work offline.
+- A restore is available only while the original winning schedule is current.
+  Reviews of other cards, study time and separate flag changes survive the
+  replacement. A later grade on this card prevents replacement. If another
+  step arrives after you reviewed an earlier comparison, any unseen step
+  remains available separately. Refresh a comparison that has changed.
+- A comparison groups up to 64 directly linked, single-card answers. Longer
+  sequences, forks and steps with additional effects can appear separately.
+  A partial sequence without its original predecessor is comparison-only.
 - Complex transactions, missing review history and incompatible note changes may
   only offer **Keep current**. Check the affected items and edit manually as needed.
   Attachment conflicts have a [separate recovery path](#attachment-sync).
@@ -423,18 +433,19 @@ The device waits for the corresponding decision in the ordered log before
 removing its pending edit. If that decision is on a later page, the device pulls
 through the returned checkpoint without repeatedly uploading the batch.
 
-| Situation                                             | Server rule                                                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Two answers to the same scheduled turn                | Accept the first proposal matching the schedule version. Return the other as a conflict for comparison.      |
-| Edits to different fields of one note                 | Advance each field independently.                                                                            |
-| Competing edits to the same rich-text field           | Retain the stale transaction as a conflict. A later local edit based on the rejected version also conflicts. |
-| Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.  |
-| A save that only changes scheduling preferences       | Order each changed preference independently. The last assignment in server order wins for that key.          |
-| A policy change saved with a preset or card update    | Check all declared versions together and keep a stale operation as one conflict.                             |
-| A single deck cover or flag label                     | Order assignments by deck ID or flag number. A later removal clears only that entry.                         |
-| A saved search edit, deletion or rename               | Check each affected name's version. Retain stale operations for comparison.                                  |
-| Two decisions about one conflict                      | Only the first matching decision advances its version.                                                       |
-| Incomplete import                                     | Store the validated packet sequence. Decide the whole operation when its last piece arrives.                 |
+| Situation                                             | Server rule                                                                                                      |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Two answers to the same scheduled turn                | Accept the first proposal matching the schedule version. Return the other as a conflict for comparison.          |
+| Edits to different fields of one note                 | Advance each field independently.                                                                                |
+| Competing edits to the same rich-text field           | Retain the stale transaction as a conflict. A later local edit based on the rejected version also conflicts.     |
+| Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.      |
+| A save that only changes scheduling preferences       | Order each changed preference independently. The last assignment in server order wins for that key.              |
+| A policy change saved with a preset or card update    | Check all declared versions together and keep a stale operation as one conflict.                                 |
+| A single deck cover or flag label                     | Order assignments by deck ID or flag number. A later removal clears only that entry.                             |
+| A saved search edit, deletion or rename               | Check each affected name's version. Retain stale operations for comparison.                                      |
+| Restore a sequence of offline grades                  | Check the schedule version and all included decision IDs together. A stale claim rejects the entire replacement. |
+| Two decisions about one conflict                      | Only the first matching decision advances its version.                                                           |
+| Incomplete import                                     | Store the validated packet sequence. Decide the whole operation when its last piece arrives.                     |
 
 The [server](src/authority.rs) checks all declared versions before advancing any of
 them. A rejected proposal advances the log cursor while leaving the accepted resource
