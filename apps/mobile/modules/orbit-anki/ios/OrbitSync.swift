@@ -30,21 +30,26 @@ extension Collection {
         let encoded = orbitEncoded
         orbitEncoded = false
         let exchange = try CollectionExchange(link: link, pending: pending, wait: wait, encoded: encoded,
-                                              through: orbitUploads.head, ahead: &orbitReadAhead)
+                                              uploads: orbitUploads, ahead: &orbitReadAhead)
         var cursor = exchange.read.cursor
         if exchange.read.polling { idleRequest = exchange.read.task }
         defer { idleRequest = nil }
         let response: RelayPage?
         do { response = try await exchange.page() }
-        catch RelayError.updateRequired(let target) {
+        catch let error as RelayError {
+            // Forget only the in-memory shortcuts. If the server has been
+            // restored, retry from the local transaction that last committed.
             orbitReadAhead.discard()
+            orbitUploads = RelayUploadWindow()
             let state = try call("OrbitSync", ["action": "status"])
-            return try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
-                                     pending: state.read("pending"), conflicts: state.read("conflicts"),
-                                     updateRequired: target)
-        }
-        catch RelayError.accessDenied {
-            return try .denied(call("OrbitSync", ["action": "status"]))
+            var progress = try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
+                                             pending: state.read("pending"), conflicts: state.read("conflicts"))
+            switch error {
+            case .accessDenied: progress.accessDenied = true
+            case .historyMismatch: progress.historyMismatch = true
+            case .updateRequired(let target): progress.updateRequired = target
+            }
+            return progress
         }
         guard let page = response else {
             let state = try call("OrbitSync", ["action":"status"])
@@ -54,20 +59,22 @@ extension Collection {
         idleRequest = nil
         if page.compact { orbitWindow = 256 }
         orbitEncoded = page.encoded
-        orbitUploads.stored(exchange.lastID, through: page.head)
+        orbitUploads.stored(exchange.lastID, through: page)
         // Don't start a redundant pull when a grade entered the outbox
         // during the request and the next step can already upload it.
         let end = page.changes.last?.cursor ?? cursor
         if page.compact, end < page.head, !Task.isCancelled {
             let pulling = end < orbitUploads.head
             if pulling || (try? call("OrbitSync", ["action": "status"])["pending"] as? Int) == 0 {
-                orbitReadAhead.start(link: link, after: end)
+                orbitReadAhead.start(link: link, after: end, checkpoint: page.checkpoints?.end,
+                                     receipt: orbitUploads.receipt(after: end))
             }
         } else if page.compact, end == page.head, !Task.isCancelled, exchange.canPipeline(page),
                   let next = try? call("OrbitSync", orbitUploads.request(limit: orbitWindow)),
                   next["cursor"] as? Int == cursor,
                   let packets = next["packets"] as? [Object], packets.count > 1 {
-            orbitReadAhead.start(link: link, after: end, packets: packets, encoded: orbitEncoded)
+            orbitReadAhead.start(link: link, after: end, checkpoint: page.checkpoints?.end,
+                                 packets: packets, encoded: orbitEncoded)
         }
         defer {
             if cursor != end || Task.isCancelled { orbitReadAhead.discard() }

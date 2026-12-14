@@ -20,11 +20,14 @@ struct RelayReadAhead {
 
     var batchCount: Int { exchange?.batch.count ?? 0 }
 
-    mutating func start(link: OrbitLink, after cursor: Int, packets: [Object] = [], encoded: Bool = false) {
+    mutating func start(link: OrbitLink, after cursor: Int, checkpoint: String? = nil,
+                        packets: [Object] = [], encoded: Bool = false, receipt: RelayUpload.Receipt? = nil) {
         discard()
         deadline = .now.advanced(by: .seconds(15))
-        exchange = try? RelayExchange(link: link, pending: ["cursor": cursor, "packets": packets],
-                                      wait: false, encoded: encoded)
+        var pending: Object = ["cursor": cursor, "packets": packets]
+        pending["checkpoint"] = checkpoint
+        exchange = try? RelayExchange(link: link, pending: pending,
+                                      wait: false, encoded: encoded, receipt: receipt)
     }
 
     mutating func take(for pending: Object) throws -> RelayExchange? {
@@ -34,7 +37,10 @@ struct RelayReadAhead {
         // Appends during replay are allowed. Only the original prefix
         // belongs to this response, so later writes stay in the queue.
         let batch = exchange.batch
-        guard cursor == exchange.cursor, ContinuousClock.now < deadline,
+        // Same position, different edits? A local restore can make a
+        // perfectly valid network response unsafe for this collection.
+        guard cursor == exchange.cursor, exchange.checkpoint == pending["checkpoint"] as? String,
+              ContinuousClock.now < deadline,
               batch.isEmpty == packets.isEmpty, batch.count <= packets.count,
               zip(batch, packets).allSatisfy({ row, packet in
                   row.id == packet["id"] as? String && row.body == packet["body"] as? String

@@ -20,11 +20,12 @@ test(
     // Protocol 2 returned a bare 426 on unknown collection versions. Swap
     // in the real upgraded relay at the same endpoint during the session.
     let attempts = 0;
+    let responseCode = 426;
     const old = createServer((request, response) => {
       request.resume();
       if (request.url === "/v1/changes") {
         attempts++;
-        response.writeHead(426).end();
+        response.writeHead(responseCode).end();
       } else response.writeHead(503).end();
     });
     old.listen(0, "127.0.0.1");
@@ -78,10 +79,20 @@ test(
     assert.equal(local?.updateRequired, "server");
     assert.equal(local?.pending, 1);
     assert.equal(local?.lastSync, 0);
+    // A server upgrade followed by a stale restore needs a different
+    // action. Retry must keep the queued grade and replace the old notice.
+    responseCode = 412;
+    await button("Retry sync").click();
+    const mismatch = page.getByRole("status").filter({ hasText: "The server history differs" });
+    await mismatch.filter({ hasText: "One change saved on this device." }).waitFor();
+    const paused = await engine.call("orbitLocalStatus", {});
+    assert.equal(paused?.historyMismatch, true);
+    assert.equal(paused?.updateRequired, undefined);
+    assert.equal(paused?.lastSync, 0);
     await stop();
     await startRelay(address.port);
     await button("Retry sync").click();
-    await status.waitFor({ state: "detached" });
+    await mismatch.waitFor({ state: "detached" });
     assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 0);
     await peer.step(false, AbortSignal.timeout(5000));
     assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);

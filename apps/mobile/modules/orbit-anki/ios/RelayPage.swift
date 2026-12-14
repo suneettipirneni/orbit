@@ -22,10 +22,23 @@ struct RelayPage: Sendable {
     let encoded: Bool
     var initial: Data? = nil
 
+    // If a download only fits rows 41...56 of a 90-row log, use the
+    // fingerprint at 56 for the next read and the one at 90 for a parallel
+    // upload. Rust computes its own fingerprint as it commits each row.
+    struct Checkpoints: Decodable, Sendable {
+        let end: String
+        let head: String
+    }
+    var checkpoints: Checkpoints? = nil
+
     // Only ordered reads contribute data. The upload response can
     // extend the known head and narrow negotiated capabilities.
     init(prefix: RelayPage, receipt: RelayPage) {
         head = max(prefix.head, receipt.head)
+        let tip = receipt.head >= prefix.head ? receipt : prefix
+        if let end = prefix.checkpoints?.end, let digest = tip.checkpoints?.head {
+            checkpoints = Checkpoints(end: end, head: digest)
+        }
         changes = prefix.changes
         preview = []
         compact = prefix.compact && receipt.compact
@@ -56,9 +69,10 @@ struct RelayPage: Sendable {
         let head: Int
         let changes: [Row]
         let preview: [Row]?
+        let checkpoints: Checkpoints?
     }
 
-    init(_ bytes: Data, cursor: Int, media: Bool, submitted: [String: String]) throws {
+    init(_ bytes: Data, cursor: Int, media: Bool, submitted: [String: String], checkpoint: String? = nil) throws {
         let response = try JSONDecoder().decode(Response.self, from: bytes)
         compact = !media && response.delta == 1
         let packed = response.encoding == "base64"
@@ -97,6 +111,14 @@ struct RelayPage: Sendable {
             }
             entries.append(Entry(cursor: row.cursor, id: row.id, body: body, verdict: row.verdict))
             expected = row.cursor
+        }
+        if let checkpoint {
+            guard let pair = response.checkpoints, OrbitLink.validID(pair.end), OrbitLink.validID(pair.head),
+                  expected != head || pair.end == pair.head,
+                  !entries.isEmpty || pair.end == checkpoint else {
+                throw OrbitError("Invalid sync checkpoints.")
+            }
+            checkpoints = pair
         }
         changes = entries
         // Preview entries need not be consecutive. The native journal

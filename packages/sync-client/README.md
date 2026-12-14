@@ -149,6 +149,20 @@ Node's Buffer. A failed exchange retries with the original format. Hosts with
 neither API can use the same adapter without adding a polyfill. See the
 [wire format](../../apps/sync/README.md#protocol-and-limits) for details.
 
+A collection store can return `checkpoint` together with `cursor` from both
+`pending` and `pendingAfter`. Orbit's native store always supplies the
+[fingerprint of the ordered IDs](../../apps/sync/README.md#protocol-and-limits).
+Compute it as part of each local apply transaction. A server response can
+start the next download early but cannot supply a durable checkpoint.
+Stores that omit the field have only the older numeric cursor check.
+
+HTTP 412 sets `historyMismatch` and pauses collection sync. Existing
+`useSyncStatus(describeSyncUpdate)` subscribers see the reason and the live
+pending count. Editing still works. Once the server owner
+[restores the matching log](../../apps/sync/README.md#recover-from-a-history-mismatch),
+call `client.syncNow()`. A checked request rejected with HTTP 422 produces
+the server update notice. The adapter never retries without the fingerprint.
+
 A collection 426 sets `updateRequired` to `"app"` or `"server"`. Subscribe with
 `useSyncStatus(describeSyncUpdate)` or call `describeSyncUpdate(client.getSnapshot())`.
 The notice includes the pending count. Reads and edits continue locally and

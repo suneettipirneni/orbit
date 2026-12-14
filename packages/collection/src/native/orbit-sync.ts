@@ -141,6 +141,7 @@ export function openOrbitSync(
   let closed = false,
     offline = false,
     accessDenied = false,
+    historyMismatch = false,
     lastSync = 0;
   let updateRequired: "app" | "server" | undefined;
   let active: ReturnType<typeof run> | undefined;
@@ -195,7 +196,8 @@ export function openOrbitSync(
       );
       accessDenied = page.accessDenied === true;
       updateRequired = page.updateRequired;
-      offline = accessDenied || !!updateRequired;
+      historyMismatch = page.historyMismatch === true;
+      offline = accessDenied || !!updateRequired || historyMismatch;
       if (!offline) lastSync = Date.now();
       return { ...page, reviewChanged };
     } catch (error) {
@@ -245,6 +247,7 @@ export function openOrbitSync(
       lastSync,
       ...(accessDenied ? { accessDenied } : {}),
       ...(updateRequired ? { updateRequired } : {}),
+      ...(historyMismatch ? { historyMismatch } : {}),
     }),
     step(wait: boolean) {
       if (active) return active;

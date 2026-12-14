@@ -19,9 +19,9 @@ use crate::{authority, log::storage_error, protocol::Packet};
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
 
-const MAGIC: &str = "4f726269742f70617274732f76310001";
+pub(crate) const MAGIC: &str = "4f726269742f70617274732f76310001";
 const SIZE: usize = 240 * 1024;
-const ID: usize = MAGIC.len() + 24;
+pub(crate) const ID: usize = MAGIC.len() + 24;
 const INDEX: usize = ID + 8;
 const HEADER: usize = INDEX + 8;
 const TAG: usize = 64;

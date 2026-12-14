@@ -52,12 +52,21 @@ struct RelayUpload: Sendable {
         let body: String
     }
 
+    // A previous upload can be stored beyond the last row we have
+    // replayed. Ask the relay to verify that promise before skipping it.
+    struct Receipt: Encodable, Sendable {
+        let cursor: Int
+        let checkpoint: String
+    }
+
     private struct Payload: Encodable {
         let cursor: Int
         let packets: [Packet]
         let wait: Bool
         let `protocol`: Int?
         let encoding: String?
+        let checkpoint: String?
+        let receipt: Receipt?
     }
 
     let cursor: Int
@@ -65,6 +74,8 @@ struct RelayUpload: Sendable {
     let wait: Bool
     let media: Bool
     let encoded: Bool
+    var checkpoint: String? = nil
+    var receipt: Receipt? = nil
 
     func data() throws -> Data {
         let pack = encoded && !packets.isEmpty
@@ -74,6 +85,8 @@ struct RelayUpload: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
         return try encoder.encode(Payload(cursor: cursor, packets: rows, wait: wait,
-                                          protocol: media ? nil : Self.collectionProtocol, encoding: pack ? "base64" : nil))
+                                          protocol: media ? nil : Self.collectionProtocol, encoding: pack ? "base64" : nil,
+                                          checkpoint: media ? nil : checkpoint,
+                                          receipt: media ? nil : receipt))
     }
 }

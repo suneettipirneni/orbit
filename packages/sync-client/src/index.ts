@@ -2,7 +2,9 @@
 // copy of the collection (a replica). Reading a card means reading that
 // copy. The server (the relay) puts changes from all devices into one
 // numbered list (the log). A cursor is the last list position this device
-// has finished applying. It is safe to ask for everything after it.
+// has finished applying. A checkpoint is a fingerprint of the IDs up
+// to that position. The server checks it before sending the next page.
+// If it lost last night's changes during a restore, pause here.
 //
 // Follow one tap on Good while the phone has no connection.
 //

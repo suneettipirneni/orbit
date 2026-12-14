@@ -54,6 +54,8 @@ mod tests {
     fn reject_oversized_expansions_and_noncanonical_input() {
         let unpack_body = |body: &str, budget| {
             let mut request = Exchange {
+                checkpoint: None,
+                receipt: None,
                 encoding: Some(Encoding::Base64),
                 protocol: Some(2),
                 cursor: 0,

@@ -503,6 +503,7 @@ export interface Commands
       reviewChanged?: boolean;
       accessDenied?: boolean;
       updateRequired?: "app" | "server";
+      historyMismatch?: boolean;
       seedRemaining?: number;
       cursor: number;
       pending: number;

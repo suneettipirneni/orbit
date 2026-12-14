@@ -4,6 +4,23 @@
 //! number of entries, and the byte budget bounds memory even for a single
 //! large packet. Media omits the collection protocol. A response head
 //! names the log tip even when the returned page stops before it.
+//!
+//! One message can ask for more rows and submit an edit at the same time.
+//! Here's a phone downloading old changes while you continue studying.
+//!
+//! ```text
+//! position          40          56                 90
+//!                   |           |                  |
+//! request      saved here       |        earlier upload stored here
+//!             (cursor and       |           (optional receipt)
+//!              checkpoint)      |
+//! response             rows 41..56        log already has 90 rows
+//!                         end digest           head digest
+//! ```
+//!
+//! A digest is a short fingerprint of the packet IDs up to one position.
+//! The two in the reply help the phone start its next requests early.
+//! Neither says that the phone finished saving any of the returned rows.
 
 use crate::encoding::Encoding;
 use serde::{Deserialize, Serialize};
@@ -24,9 +41,20 @@ impl Window {
     }
 }
 
+/// Reminds the relay which earlier upload the caller is counting on.
+/// If a backup restore removed the upload, stop before storing its children.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Receipt {
+    pub cursor: i64,
+    pub checkpoint: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exchange {
+    pub receipt: Option<Receipt>,
+    pub checkpoint: Option<String>,
     pub encoding: Option<Encoding>,
     #[serde(default)]
     pub protocol: Option<u8>,
@@ -54,7 +82,14 @@ pub struct Entry {
     pub verdict: Option<String>,
 }
 #[derive(Serialize)]
+pub struct Checkpoints {
+    pub end: String,
+    pub head: String,
+}
+#[derive(Serialize)]
 pub struct Page {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checkpoints: Option<Checkpoints>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub encoding: Option<Encoding>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -74,6 +109,15 @@ pub fn valid_hex(value: &str) -> bool {
 impl Exchange {
     pub fn valid(&self, window: Window) -> bool {
         self.cursor >= 0
+            && self.checkpoint.as_ref().is_none_or(|value| {
+                self.protocol.is_some() && value.len() == 64 && valid_hex(value)
+            })
+            && self.receipt.as_ref().is_none_or(|receipt| {
+                self.checkpoint.is_some()
+                    && receipt.cursor > self.cursor
+                    && receipt.checkpoint.len() == 64
+                    && valid_hex(&receipt.checkpoint)
+            })
             && self.packets.len() <= window.limit()
             && self.packets.iter().all(|p| {
                 p.id.len() == 24

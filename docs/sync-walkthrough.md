@@ -58,7 +58,23 @@ In the first example the relay may store A at 42 and the connection may break be
 
 If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
 
-## 5. What else can go wrong?
+## 5. What if the server lost a change while I was away?
+
+Imagine you graded a card on your Mac, then renamed a deck. Your phone downloaded both changes before going offline. Someone restored the server from a backup. A different edit filled the missing spot, then the Mac retried the rename. Both lists end with the same rename.
+
+```text
+                        row 40        row 41       row 42
+Phone remembers         add note  ->  grade    ->  rename
+Restored server         add note  ->  edit tag ->  rename
+                                       ^
+                          Asking for row 43 skips this difference.
+```
+
+A **checkpoint** pairs the position with a short fingerprint of all the IDs that led there. Each new ID changes the fingerprint. The [device](../packages/anki-core/native/src/sync/checkpoint.rs) and [server](../apps/sync/src/log/checkpoint.rs) calculate it independently. The server checks the phone's fingerprint before accepting the next batch. In this example it refuses the batch. The phone keeps the grades you saved offline and tells you why sync paused.
+
+There can be two positions to check. Imagine the phone has applied through 42 and the server has already stored its newest grade at 90. The phone can skip uploading that grade again while it downloads rows 43 through 90. If the server loses row 90, checking 42 alone would leave the phone waiting for a grade that will never arrive. That's why the next request also includes the server's receipt for 90. See the [restore tests](../apps/sync/test/checkpoint.test.ts) and [operator recovery steps](../apps/sync/README.md#recover-from-a-history-mismatch).
+
+## 6. What else can go wrong?
 
 | Situation                                               | Where to follow the decision                                                                                                           | Test                                                                   |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

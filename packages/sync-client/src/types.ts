@@ -64,6 +64,8 @@ export interface SyncPage {
   reviewChanged?: boolean;
   /** The server refused this credential. Pause until explicit retry. */
   accessDenied?: boolean;
+  /** The server and this device disagree on previously saved history. */
+  historyMismatch?: boolean;
   /** Relay protocol mismatch. No new local cursor has been acknowledged. */
   updateRequired?: "app" | "server";
   seedRemaining?: number;
@@ -125,6 +127,7 @@ export interface MutationOptions<I, O> {
  */
 export type SyncState = Readonly<{
   accessDenied?: boolean;
+  historyMismatch?: boolean;
   updateRequired?: "app" | "server";
   /** Local invalidations for the most recent media page. */
   keys?: readonly string[];

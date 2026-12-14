@@ -26,6 +26,14 @@ doesn't make the switch. The minimum survives restart in `stream.sqlite`. Keep
 the upgraded server in place. Older servers cannot enforce this minimum.
 Attachment transfers keep their own protocol.
 
+Upgrade the relay first even if it already supports protocol 3. Current clients
+send a collection checkpoint with every request. Earlier strict relays reject
+that JSON field with HTTP 422. Orbit asks for a server update and keeps the
+queue. The first launch builds fingerprints from existing receipts on each
+device and from the ordered log on the server. Older clients can still use
+the new relay within the protocol limits above, but cannot detect a rewritten
+log of the same length. Upgrade every device for that protection.
+
 If Orbit says to update the server, local study still works. Update the server,
 then choose **Retry sync** or wait for the next automatic check. If Orbit says to
 update the app, install the compatible build and reopen the same profile.
@@ -233,9 +241,31 @@ Stop the service before backing up the entire directory, including `stream.sqlit
 `media.sqlite`, `access.sqlite`, their journal files, any legacy `token` and `objects/`.
 Restoring stale access records can undo revocations. Recheck grants before exposing
 any restored server to the network. Keep the original seed
-and key separately. The relay alone cannot reconstruct a collection. Restoring an older
-stream will cause devices ahead of its cursor to stop syncing. Preserve all device copies
-and recover the latest stream before resuming. Both logs currently grow without compaction.
+and key separately. The relay alone cannot reconstruct a collection. Both logs
+currently grow without compaction.
+
+### Recover from a history mismatch
+
+Orbit pauses collection sync if a server is missing a previously saved change
+or if the order of IDs differs through a checked position. A server can have
+the same number of rows and the same last ID after a restore and still fail
+this check. Study and editing continue locally.
+
+1. Stop the relay. Keep every device profile and a separate copy of each server
+   directory, including any changes made since the restore. Avoid re-pairing,
+   clearing a queue or changing a cursor by hand.
+2. Check that the endpoint routes to one server and the intended collection.
+   Locate the latest intact copy containing the shared history. Restore the
+   whole directory together and recheck device grants.
+3. Start the matching server and use **Retry sync**. Confirm that pending
+   counts drain and review any competing edits. The server checks history
+   again before accepting the queued changes.
+
+If multiple copies have diverged, preserve them for manual recovery. Orbit
+cannot automatically reconstruct lost rows or combine two unrelated histories.
+The [restore tests](test/checkpoint.test.ts) show how the check protects grades.
+This check covers collection IDs. It cannot detect damage to the separate
+media log or prove that a server is trustworthy.
 
 ## Connect the apps
 
@@ -583,15 +613,26 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
-- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 3, cursor, packets, wait}`. Each packet has
+- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 3, cursor, checkpoint, packets, wait}`. Each packet has
   a 96-bit hex ID and a body in lowercase hex by default. The response contains `head` and ordered
   `changes` with a cursor and server-issued `verdict` for each ID and body.
   The possible verdicts are `accepted`, `rebased`, `conflict`, `staged` and `legacy`.
   A protocol mismatch returns HTTP 426 with `Orbit-Protocol` set to the newest
   supported version. Protocol 2 servers omit this header. See the [upgrade
   procedure](#upgrade-a-linked-collection). Repeated IDs with the same bytes are safe.
-  A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
-  cursors and wakes waiting readers after commit. Polling is optional.
+  A conflicting ID yields HTTP 409. A transaction assigns contiguous cursors and
+  wakes waiting readers after commit. Polling is optional.
+- The collection `checkpoint` is the lowercase hex SHA-256 chain through
+  `cursor`. Start with 32 zero bytes. Hash the previous 32 raw bytes followed
+  by the packet's 24 ASCII hex ID characters. For the final piece of a split
+  operation append both IDs in lexical order instead, with no separator.
+  Each response to a checked request includes `checkpoints: {end, head}` for
+  the last row in this page and the tip of the log. A request relying on an
+  earlier upload ahead of its read cursor also sends `receipt: {cursor, checkpoint}`.
+  The server checks both positions in one transaction before writing.
+  A missing position or differing digest returns HTTP 412. See
+  [history recovery](#recover-from-a-history-mismatch). Older clients omit
+  the checkpoint and receive HTTP 409 for a cursor beyond the server head.
 - A collection client can request the next page while committing the current
   page. This read contains no packets and never waits for future writes.
   The request cursor is a read offset. Only a device's local transaction

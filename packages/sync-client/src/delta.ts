@@ -37,7 +37,13 @@ function record(value: unknown): value is Record<string, unknown> {
 
 // Expand only references to this request's sealed bytes. Validate the
 // complete sequence before giving the first entry to the local owner.
-export function decodePage(page: unknown, cursor: number, packets: Packet[], collection: boolean) {
+export function decodePage(
+  page: unknown,
+  cursor: number,
+  packets: Packet[],
+  collection: boolean,
+  checkpoint?: string,
+) {
   if (!record(page)) throw Error("Invalid sync page.");
   const { head, changes: rows, delta, encoding } = page;
   const encoded = encoding === "base64" && supportsBase64;
@@ -90,7 +96,26 @@ export function decodePage(page: unknown, cursor: number, packets: Packet[], col
     }
     changes.push(row);
   }
-  return { head, changes, compact, encoded, preview: page.preview };
+  // Imagine the server has 90 rows and this page ends at 56. The two
+  // fingerprints may differ. Once the page reaches 90, they describe the
+  // same list of IDs and must match. An idle poll adds another constraint.
+  // The digest for an empty response must equal the one we just sent.
+  let checkpoints;
+  if (checkpoint !== undefined) {
+    const pair = page.checkpoints;
+    if (
+      !record(pair) ||
+      typeof pair.end !== "string" ||
+      typeof pair.head !== "string" ||
+      !/^[0-9a-f]{64}$/.test(pair.end) ||
+      !/^[0-9a-f]{64}$/.test(pair.head) ||
+      (head === cursor && pair.end !== pair.head) ||
+      (!changes.length && pair.end !== checkpoint)
+    )
+      throw Error("Invalid sync checkpoints.");
+    checkpoints = { end: pair.end, head: pair.head };
+  }
+  return { head, changes, compact, encoded, preview: page.preview, checkpoints };
 }
 
 // The network page can be much larger than a safe collection transaction.

@@ -175,6 +175,27 @@ A new grade still waits behind older work for its server response.
 Local study continues throughout. The receiving timer delay increased in
 this sample despite faster native saves. These timings exclude rendering.
 
+### Checking collection history during reconnect
+
+With [history checks](sync-walkthrough.md#5-what-if-the-server-lost-a-change-while-i-was-away)
+enabled, one `ORBIT_SYNC_REVIEW_CACHE=1` run replayed 10,000 answers over a
+simulated 50 ms round trip at 20 Mbps. Both copies ended with identical cards,
+decks and review history. Each column measures a separate catch-up on the same Mac.
+
+| Measurement                            |  Author | Receiving copy |
+| -------------------------------------- | ------: | -------------: |
+| Replay through the original backlog    |  4.96 s |         4.67 s |
+| Additional grades during replay        |      48 |             45 |
+| Native save alone, p95                 | 0.61 ms |        0.64 ms |
+| Timer deadline through local save, p95 | 3.09 ms |        5.18 ms |
+| Local save through server reply, p95   |  4.61 s |         169 ms |
+
+The author's new grades queued behind the original uploads. Local grading
+could finish seconds before the server replied. The benchmark checks that
+each live grade eventually received a reply, including those still in the
+queue when the original backlog finished. These timings exclude rendering
+and do not isolate the cost of hashing from variation between runs.
+
 ## Cost of a grade
 
 The [local benchmark](../apps/sync/benchmark.ts) ran 1,000 grade and undo cycles

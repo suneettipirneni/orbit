@@ -5,6 +5,12 @@ import Testing
 struct RelayTests {
     private func checkBufferedReads(_ link: OrbitLink) throws {
         var ahead = RelayReadAhead()
+        // A local database restore can leave the cursor unchanged while
+        // replacing the very history the in-flight response depended on.
+        ahead.start(link: link, after: 1, checkpoint: String(repeating: "a", count: 64))
+        let changed = try ahead.take(for: ["cursor": 1, "packets": [Object](),
+                                          "checkpoint": String(repeating: "b", count: 64)])
+        #expect(changed == nil && ahead.cursor == nil)
         ahead.start(link: link, after: 1)
         let partial = try ahead.take(for: ["cursor": 0, "packets": [Object]()])
         #expect(partial == nil && ahead.cursor == nil)

@@ -15,10 +15,9 @@
 //! peer operation that the server ordered before either local edit.
 
 use super::{
-    fragments, library,
+    checkpoint, fragments, library,
     packet::{seal, Packet},
     rows::{Change, TABLES},
-    status,
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use serde_json::{json, Value};
@@ -167,5 +166,6 @@ pub(super) fn pending(db: &Connection, limit: usize, after: Option<&str>) -> Res
             body: row.get(3)?,
         });
     }
-    Ok(json!({"packets":batch,"cursor":status(db)?["cursor"]}))
+    let (cursor, checkpoint) = checkpoint::current(db)?;
+    Ok(json!({"packets":batch,"cursor":cursor,"checkpoint":checkpoint}))
 }

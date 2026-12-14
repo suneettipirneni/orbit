@@ -1,4 +1,6 @@
-// Overlap latency without opening a second writer to the collection.
+// A page is one batch of changes. Read-ahead means starting the next
+// download while the device is still saving this batch. We can hide some
+// of the network delay without opening a second writer to the collection.
 //
 //   network   [receive N] [--------- request N+1 ---------]
 //   storage               [apply N] [check cursor]        [apply N+1]
@@ -30,8 +32,7 @@ export type ReadAhead = ReturnType<typeof createReadAhead>;
 export function createReadAhead(read: Read) {
   let buffered:
     | {
-        cursor: number;
-        packets: Packet[];
+        request: OutboxPage;
         controller: AbortController;
         lifetime: AbortSignal;
         page: Promise<Transfer>;
@@ -43,23 +44,26 @@ export function createReadAhead(read: Read) {
     buffered = undefined;
   }
 
-  function start(cursor: number, signal: AbortSignal, packets: Packet[] = [], encoded = false) {
+  function start(request: OutboxPage, signal: AbortSignal, encoded = false) {
     discard();
     const controller = new AbortController();
     const lifetime = AbortSignal.any([controller.signal, signal, AbortSignal.timeout(15000)]);
-    const page = read({ cursor, packets }, lifetime, false, encoded);
+    const page = read(request, lifetime, false, encoded);
     // A network error may arrive before the current commit finishes.
     // Only a consumer at this exact cursor should observe that error.
     page.catch(() => {});
-    buffered = { cursor, packets, controller, lifetime, page };
+    buffered = { request, controller, lifetime, page };
   }
 
   function take(page: OutboxPage, signal: AbortSignal) {
     const next = buffered;
     if (!next) return;
     if (
-      next.cursor !== page.cursor ||
-      !matchesPrefix(next.packets, page.packets) ||
+      next.request.cursor !== page.cursor ||
+      // The server predicted this digest before local replay finished.
+      // Use the buffer only if the committed ID sequence agrees.
+      next.request.checkpoint !== page.checkpoint ||
+      !matchesPrefix(next.request.packets, page.packets) ||
       next.lifetime.aborted ||
       signal.aborted
     ) {

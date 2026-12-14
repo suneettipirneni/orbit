@@ -341,6 +341,14 @@ Orbit chose a collection-wide boundary because the server cannot know which
 sealed operation first needs a newer reader. A [browser test](../apps/sync/test/update-browser.test.ts)
 covers a grade and reload while the server is outdated, then recovery on retry.
 
+The [collection checkpoint](sync-walkthrough.md#5-what-if-the-server-lost-a-change-while-i-was-away)
+adds an ordered fingerprint to a position. A restored server may have the same
+number of entries as the phone and still have different history. Both sides
+compute the fingerprint from the IDs they store. A mismatch pauses the
+collection before the server accepts dependent uploads. This is an Orbit
+extension for self-hosted backups. It covers collection packets, including
+staged fragments. Media keeps its independent numeric cursor.
+
 Use a complete local replica of structured data. Keep only the working set in JS memory.
 The server sequences changes and owns the accepted version of each opaque resource.
 The [implemented protocol](../apps/sync/README.md#who-decides-what) records the
@@ -421,7 +429,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    packets comes back in order through the server head, the next request can
    carry the following durable batch. Each upload waits for server ordering
    of its predecessor. An intervening grade stays behind both batches.
-   The next step verifies the durable cursor and exact packet prefix before
+   The next step verifies the durable cursor, fingerprint and exact packet prefix before
    consuming the response. A partial commit or restart drops the buffer and
    [retries from disk](../apps/sync/test/upload-ahead.test.ts).
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement

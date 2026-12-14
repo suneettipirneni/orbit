@@ -11,6 +11,14 @@ import Foundation
 // Losing this hint at restart simply resends the same packet IDs.
 struct RelayUploadWindow {
     private(set) var head = 0
+    private(set) var checkpoint: String?
+
+    // If we still expect an echo, verify that the server retains it
+    // even when our own saved position is far behind that upload.
+    func receipt(after cursor: Int) -> RelayUpload.Receipt? {
+        guard let checkpoint, head > cursor else { return nil }
+        return RelayUpload.Receipt(cursor: head, checkpoint: checkpoint)
+    }
     private var after: String?
 
     func request(limit: Int) -> Object {
@@ -19,10 +27,11 @@ struct RelayUploadWindow {
         return request
     }
 
-    mutating func stored(_ id: String?, through checkpoint: Int) {
+    mutating func stored(_ id: String?, through page: RelayPage) {
         guard let id else { return }
         after = id
-        head = checkpoint
+        head = page.head
+        checkpoint = page.checkpoints?.head
     }
 
     mutating func applied(through cursor: Int) {
@@ -49,18 +58,21 @@ struct CollectionExchange: Sendable {
     private let upload: RelayExchange?
 
     init(link: OrbitLink, pending: Object, wait: Bool, encoded: Bool,
-         through: Int, ahead: inout RelayReadAhead) throws {
+         uploads: RelayUploadWindow, ahead: inout RelayReadAhead) throws {
         let packets: [Object] = try pending.read("packets")
-        let cursor: Int = try pending.read("cursor")
+        let through = uploads.head
         let following = through > 0 && !packets.isEmpty
-        let offset: Object = ["cursor": cursor, "packets": [Object]()]
+        var offset = pending
+        offset["packets"] = [Object]()
         if let buffered = try ahead.take(for: following ? offset : pending) {
             read = buffered
-            upload = following ? try RelayExchange(link: link,
-                pending: ["cursor": through, "packets": packets], wait: false, encoded: encoded) : nil
+            var next: Object = ["cursor": through, "packets": packets]
+            next["checkpoint"] = uploads.checkpoint
+            upload = following ? try RelayExchange(link: link, pending: next, wait: false, encoded: encoded) : nil
         } else {
-            read = try RelayExchange(link: link, pending: pending,
-                                     wait: wait && through == 0, encoded: encoded)
+            let cursor: Int = try pending.read("cursor")
+            read = try RelayExchange(link: link, pending: pending, wait: wait && through == 0,
+                                     encoded: encoded, receipt: uploads.receipt(after: cursor))
             upload = nil
         }
     }

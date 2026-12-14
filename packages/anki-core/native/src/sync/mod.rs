@@ -26,6 +26,7 @@
 
 mod apply;
 mod bulk;
+mod checkpoint;
 mod conflicts;
 mod deck_overlay;
 mod decks;
@@ -193,6 +194,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     }
     tx.execute("DELETE FROM orbit_local", [])?;
     tx.execute("INSERT INTO orbit_local VALUES(1,?1)", [key])?;
+    checkpoint::install(&tx)?;
     large_reviews::install(&tx)?;
     conflicts::install(&tx)?;
     conflicts::install_receipts(&tx)?;

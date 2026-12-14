@@ -14,7 +14,7 @@
 
 import { createUploadWindow, combineUpload } from "./upload-window.ts";
 import { createReadAhead } from "./read-ahead.ts";
-import { createTransport, AccessDenied, UpdateRequired } from "./transport.ts";
+import { createTransport, AccessDenied, HistoryMismatch, UpdateRequired } from "./transport.ts";
 import { fetchSeedObject } from "./seed.ts";
 import { applyDeltas, deltaWindow, standardWindow } from "./delta.ts";
 
@@ -33,11 +33,16 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
     readAhead = true,
     uploadAhead = false,
   } = options;
-  const { endpoint, requestPage } = createTransport(options);
+  const { endpoint, requestPage: sendPage } = createTransport(options);
   const collection = channel === "collection";
   let packetLimit = standardWindow;
   const uploads = createUploadWindow(store);
   let acceptedBase64 = false;
+  // Include the prior receipt on ordinary reads as well as speculative
+  // ones. Closing the app discards this shortcut and retries the outbox.
+  function requestPage(page: OutboxPage, signal: AbortSignal, wait: boolean, encoded: boolean) {
+    return sendPage(page, signal, wait, encoded, uploads.receipt);
+  }
   const ahead = createReadAhead(requestPage);
 
   async function exchange(signal: AbortSignal, wait = false): Promise<ExchangeResult> {
@@ -62,10 +67,14 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
     // First uploads replace a speculative read. Later batches can use
     // the previous receipt to upload alongside that read.
     const following = uploads.head > 0 && page.packets.length > 0;
-    const read = ahead.take(following ? { cursor: page.cursor, packets: [] } : page, signal);
+    const read = ahead.take(following ? { ...page, packets: [] } : page, signal);
     if (!read) return requestPage(page, signal, wait && !uploads.head, encodedUpload);
     if (!following) return read;
-    const next = { cursor: uploads.head, packets: page.packets };
+    const next = {
+      cursor: uploads.head,
+      checkpoint: uploads.receipt?.checkpoint,
+      packets: page.packets,
+    };
     return combineUpload(read, requestPage(next, signal, false, encodedUpload), page);
   }
 
@@ -74,20 +83,25 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
     try {
       result = await exchange(signal, wait);
     } catch (error) {
-      if (error instanceof UpdateRequired) {
+      if (error instanceof HistoryMismatch || error instanceof UpdateRequired) {
+        // A retry must return to the durable queue. A receipt remembered
+        // from a replaced server is no longer safe to seek past.
         ahead.discard();
+        uploads.reset();
         return {
           ...(await store.status()),
           changed: false,
           more: false,
-          updateRequired: error.target,
+          ...(error instanceof HistoryMismatch
+            ? { historyMismatch: true }
+            : { updateRequired: error.target }),
         };
       }
       if (!(error instanceof AccessDenied)) throw error;
       return { ...(await store.status()), changed: false, more: false, accessDenied: true };
     }
     const { head, changes, page, preview } = result;
-    if (collection) uploads.stored(page.packets, head);
+    if (collection) uploads.stored(page.packets, head, result.checkpoints?.head);
     const end = page.cursor + changes.length;
     if (collection && packetLimit === deltaWindow && !signal.aborted) {
       if (uploadAhead && end === head) {
@@ -95,7 +109,8 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
       } else if (readAhead && end < head) {
         // A grade saved during this request may already need the next
         // exchange. Subsequent writes can accompany a buffered pull.
-        if (end < uploads.head || !(await store.status()).pending) ahead.start(end, signal);
+        if (end < uploads.head || !(await store.status()).pending)
+          ahead.start({ cursor: end, checkpoint: result.checkpoints?.end, packets: [] }, signal);
       }
     }
     let keys;

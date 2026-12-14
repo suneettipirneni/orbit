@@ -10,14 +10,16 @@
 //   start / resume ---> exchange ---+-- backlog or dirty --> exchange
 //                         ^         +-- caught up ---------> idle poll
 //                         |         +-- network error -----> retry timer
-//                         |         +-- revoked / old app -> paused
+//                         |         +-- revoked / old app / different history -> paused
 //                         +----------- retry / reconnect / wake as allowed
 //
 // An edit can interrupt a step started as an idle poll. During an
 // ordinary upload it sets dirty and lets the step finish. Cancellation
 // cannot tell us whether a server committed a write, so the local queue
-// always survives until replay. Backgrounding suspends work. A credential
-// or app failure needs an explicit retry. Closing ends this session.
+// always survives until replay. Backgrounding suspends work. Revocation,
+// an outdated app or a different server history needs an explicit retry.
+// If only the server needs an update, check again in a minute. Closing
+// ends this session.
 
 import { localProgress } from "./local-progress.ts";
 
@@ -81,7 +83,7 @@ export function startSession(
       const { cursor } = page;
       // Missing hints from older owners always take the safe path.
       const reviewChanged = scope === "collection" && page.reviewChanged !== false;
-      if (page.accessDenied || page.updateRequired) {
+      if (page.accessDenied || page.updateRequired || page.historyMismatch) {
         // Preserve the last confirmed time and the local outbox. Normal
         // mutations still refresh counts without sending more credentials.
         // An operator can upgrade a relay while the app is open. Probe
@@ -98,6 +100,7 @@ export function startSession(
             offline: true,
             accessDenied: page.accessDenied,
             updateRequired: page.updateRequired,
+            historyMismatch: page.historyMismatch,
           }),
         );
         void local.refresh();

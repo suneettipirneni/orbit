@@ -16,7 +16,7 @@
 //! the owner returns to publish the decoded operation successfully.
 
 use super::{
-    bulk, fragments,
+    bulk, checkpoint, fragments,
     packet::{self, Packet},
     reconcile::reconcile,
     rows::Change,
@@ -58,8 +58,7 @@ pub(super) fn apply(
         }
         tx.prepare_cached("INSERT INTO orbit_received VALUES(?1,?2)")?
             .execute(params![wire_id, cursor])?;
-        tx.prepare_cached("UPDATE orbit_stream SET cursor=?1")?
-            .execute([cursor])?;
+        checkpoint::advance(&tx, cursor, &wire_id, &wire_id)?;
         tx.commit()?;
         return Ok((json!({"changed":[]}), false));
     };
@@ -188,7 +187,6 @@ pub(super) fn write(
     }
     tx.prepare_cached("UPDATE orbit_local SET enabled=1")?
         .execute([])?;
-    tx.prepare_cached("UPDATE orbit_stream SET cursor=?1")?
-        .execute([cursor])?;
+    checkpoint::advance(tx, cursor, wire_id, &packet.id)?;
     Ok((changed, conflict))
 }

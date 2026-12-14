@@ -18,6 +18,7 @@
 //! Retry the same IDs and bytes. A duplicate reuses its first decision
 //! even when intervening edits have changed the resource heads.
 
+mod checkpoint;
 mod compatibility;
 pub use compatibility::{Head, CURRENT};
 mod page;
@@ -74,6 +75,7 @@ impl Log {
             compatibility::install(&db)?;
             fragments::install(&db)?;
             authority::install(&db)?;
+            checkpoint::install(&db)?;
         } else {
             crate::media::install(&db)?;
         }
@@ -123,8 +125,13 @@ impl Log {
         if !current.accepts(request.protocol) {
             return Err(StatusCode::UPGRADE_REQUIRED);
         }
-        if request.cursor > old {
-            return Err(StatusCode::CONFLICT);
+        checkpoint::verify(&tx, request.cursor, old, request.checkpoint.as_deref())?;
+        // A phone may have saved through 40 and received confirmation
+        // that its upload was stored at 90. If a restore lost rows 81-90,
+        // checking 40 alone would let a dependent edit arrive before its
+        // parent. Check both promises before writing any part of the batch.
+        if let Some(receipt) = &request.receipt {
+            checkpoint::verify(&tx, receipt.cursor, old, Some(&receipt.checkpoint))?;
         }
         let compact = matches!(window, Window::Delta);
         // A reference is valid only for bytes submitted in this request
@@ -169,9 +176,12 @@ impl Log {
             )
             .map_err(storage_error)?;
             if let Some(value) = verdict {
+                let cursor = tx.last_insert_rowid();
+                checkpoint::append(&tx, cursor, &packet.id, &packet.body, verdict)
+                    .map_err(storage_error)?;
                 tx.execute(
                     "INSERT INTO decisions VALUES(?1,?2)",
-                    params![tx.last_insert_rowid(), value],
+                    params![cursor, value],
                 )
                 .map_err(storage_error)?;
             } else {
@@ -208,7 +218,14 @@ impl Log {
             Some(last) if last.cursor < through => hints.preview(&db, last.cursor)?,
             _ => Vec::new(),
         };
+        let end = changes.last().map_or(request.cursor, |entry| entry.cursor);
+        let checkpoints = request
+            .checkpoint
+            .map(|_| checkpoint::positions(&db, end, through))
+            .transpose()
+            .map_err(storage_error)?;
         Ok(Page {
+            checkpoints,
             encoding: None,
             preview,
             delta: compact.then_some(1),
@@ -225,6 +242,8 @@ mod tests {
     fn send(r: &Log, items: &[(u64, u64)]) -> Result<Page, StatusCode> {
         r.exchange(
             Exchange {
+                checkpoint: None,
+                receipt: None,
                 encoding: None,
                 protocol: Some(2),
                 cursor: 0,

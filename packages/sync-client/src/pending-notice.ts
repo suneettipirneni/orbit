@@ -2,7 +2,9 @@
 // restart the grace period. Set it once when a backlog starts. Resetting
 // it after every review could hide an outage throughout a long session.
 // Once visible, keep showing progress even as the count drops below the
-// burst threshold. Access and upgrade notices supply their own guidance.
+// burst threshold. When a user needs to act, show only the more specific
+// recovery message. A second “Offline” warning would suggest waiting for
+// a connection could fix missing server history.
 
 import { store } from "./store.ts";
 
@@ -21,14 +23,22 @@ export function createPendingNotice(status: Store<SyncState>) {
   }
   function show() {
     stop();
-    const { pending, offline, accessDenied, updateRequired } = status.getSnapshot();
-    if (!pending || accessDenied || updateRequired) return notice.publish("");
+    const { pending, offline, accessDenied, updateRequired, historyMismatch } =
+      status.getSnapshot();
+    if (!pending || accessDenied || updateRequired || historyMismatch) return notice.publish("");
     const count = pending === 1 ? "One change" : pending.toLocaleString() + " changes";
     notice.publish((offline ? "Offline" : "Syncing") + " · " + count + " saved on this device");
   }
   const detach = status.subscribe(() => {
-    const { pending, accessDenied, updateRequired } = status.getSnapshot();
-    if (!pending || accessDenied || updateRequired || pending >= burst || notice.getSnapshot())
+    const { pending, accessDenied, updateRequired, historyMismatch } = status.getSnapshot();
+    if (
+      !pending ||
+      accessDenied ||
+      updateRequired ||
+      historyMismatch ||
+      pending >= burst ||
+      notice.getSnapshot()
+    )
       show();
     else timer ??= setTimeout(show, delay);
   });
@@ -43,14 +53,18 @@ export function createPendingNotice(status: Store<SyncState>) {
 }
 
 // Both native shells and the web workspace use the same status selector.
-// An update never consumes queued edits or changes the current review.
+// Neither a required upgrade nor a history mismatch consumes queued edits.
+// Keep the count live as the person studies while the server is repaired.
 export function describeSyncUpdate({
   updateRequired,
+  historyMismatch,
   pending,
-}: Pick<SyncState, "updateRequired" | "pending">) {
-  if (!updateRequired) return "";
+}: Pick<SyncState, "historyMismatch" | "updateRequired" | "pending">) {
+  if (!updateRequired && !historyMismatch) return "";
   const target = updateRequired === "app" ? "Orbit" : "the Orbit Sync server";
-  const action = "Update " + target + " to resume syncing.";
+  const action = historyMismatch
+    ? "Sync paused. The server history differs from this device. Ask the server owner to restore the matching history before retrying."
+    : "Update " + target + " to resume syncing.";
   if (!pending) return action;
   return (
     action +

@@ -38,6 +38,14 @@ export interface ReceivedPacket extends Packet {
 /** A bounded group of local changes paired with the saved position to pull from. */
 export interface OutboxPage {
   cursor: number;
+  /**
+   * A fingerprint of the IDs saved so far. For example, two collections
+   * can both have 40 rows but different edits at row 35. The relay checks
+   * the fingerprint before accepting row 41. Native stores update it in
+   * the same transaction as cursor. Omit only for media or a legacy store
+   * without receipts. See the SHA-256 format in apps/sync/README.md.
+   */
+  checkpoint?: string;
   packets: Packet[];
   /** Optional fixed-width opaque media labels. Never include raw filenames. */
   index?: string;
@@ -89,6 +97,8 @@ export interface RelayOptions {
 
 export type LogEntry = ReceivedPacket & { cursor: number };
 export interface ExchangeResult {
+  /** Only for starting speculative requests. Commit your own digest locally. */
+  checkpoints?: { end: string; head: string };
   page: OutboxPage;
   head: number;
   changes: LogEntry[];

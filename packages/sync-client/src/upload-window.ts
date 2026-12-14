@@ -21,13 +21,17 @@ import type { LogEntry, OutboxPage, Packet, RelayStore } from "./relay-types.ts"
 
 export function createUploadWindow(store: RelayStore) {
   let head = 0;
+  let checkpoint: string | undefined;
   let lastID: string | undefined;
 
+  function reset() {
+    head = 0;
+    lastID = undefined;
+    checkpoint = undefined;
+  }
+
   function applied(cursor: number) {
-    if (cursor >= head) {
-      head = 0;
-      lastID = undefined;
-    }
+    if (cursor >= head) reset();
   }
 
   async function pending(limit: number): Promise<OutboxPage> {
@@ -37,16 +41,18 @@ export function createUploadWindow(store: RelayStore) {
       if (head) {
         if (store.pendingAfter && lastID) return store.pendingAfter(lastID, limit);
         // Stores that cannot seek in the outbox must wait for the echo.
-        return { cursor, packets: [] };
+        const position = await store.pending(1);
+        return { cursor: position.cursor, checkpoint: position.checkpoint, packets: [] };
       }
     }
     return store.pending(limit);
   }
 
-  function stored(packets: Packet[], through: number) {
+  function stored(packets: Packet[], through: number, digest?: string) {
     if (!packets.length) return;
     lastID = packets[packets.length - 1].id;
     head = through;
+    checkpoint = digest;
   }
 
   // Only pipeline a contiguous page of our own decisions. The server has
@@ -76,7 +82,7 @@ export function createUploadWindow(store: RelayStore) {
       if (signal.aborted) return;
       const next = await store.pendingAfter(lastID, deltaWindow);
       if (next.cursor === cursor && next.packets.length > 1 && !signal.aborted) {
-        ahead.start(head, signal, next.packets, encoded);
+        ahead.start({ cursor: head, checkpoint, packets: next.packets }, signal, encoded);
         await yieldToOwner();
       }
     } catch {
@@ -87,6 +93,13 @@ export function createUploadWindow(store: RelayStore) {
 
   return {
     pipeline,
+    reset,
+    // A receipt is a promise that the relay already stored a batch.
+    // Only trust it to skip those queued edits while the same history
+    // still exists. The next request asks the relay to check that too.
+    get receipt() {
+      return checkpoint && head ? { cursor: head, checkpoint } : undefined;
+    },
     pending,
     stored,
     applied,
@@ -112,8 +125,17 @@ export async function combineUpload(
   const [prefix, receipt] = await Promise.allSettled([read, upload]);
   if (receipt.status === "rejected") throw receipt.reason;
   if (prefix.status === "rejected") throw prefix.reason;
+  // The read supplies the end of the next replayable page. Whichever
+  // response saw the longer log supplies the starting point for uploads.
+  const tip = receipt.value.head >= prefix.value.head ? receipt.value : prefix.value;
+  const checkpoints = prefix.value.checkpoints &&
+    tip.checkpoints && {
+      end: prefix.value.checkpoints.end,
+      head: tip.checkpoints.head,
+    };
   return {
     page,
+    checkpoints,
     changes: prefix.value.changes,
     head: Math.max(prefix.value.head, receipt.value.head),
     compact: prefix.value.compact && receipt.value.compact,

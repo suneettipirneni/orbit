@@ -24,6 +24,23 @@ struct RelayEncodingTests {
         #expect(throws: OrbitError.self) { try RelayEncoding.pack("abcd00z1") }
     }
 
+    @Test func checkedPagesKeepTheDigestPairedWithItsPosition() throws {
+        let digest = String(repeating: "2", count: 64)
+        let read = RelayUpload(cursor: 8, packets: [], wait: true, media: false, encoded: false,
+                               checkpoint: digest)
+        let raw = try #require(try JSONSerialization.jsonObject(with: read.data()) as? Object)
+        #expect(raw["checkpoint"] as? String == digest)
+        let idle: Object = ["head": 8, "changes": [Object](),
+                            "checkpoints": ["head": digest, "end": digest]]
+        let data = try JSONSerialization.data(withJSONObject: idle)
+        let page = try RelayPage(data, cursor: 8, media: false, submitted: [:], checkpoint: digest)
+        #expect(page.checkpoints?.end == digest)
+        #expect(throws: OrbitError.self) {
+            try RelayPage(data, cursor: 8, media: false, submitted: [:],
+                          checkpoint: String(repeating: "3", count: 64))
+        }
+    }
+
     @Test func protocolMismatchPreservesLocalStatus() throws {
         #expect(RelayUpdate.target(serverVersion: nil) == .server)
         #expect(RelayUpdate.target(serverVersion: "2") == .server)
