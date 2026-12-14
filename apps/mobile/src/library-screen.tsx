@@ -1,3 +1,4 @@
+import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
 import { SyncNotice } from "./sync-notice";
 import { useButtonAction } from "@orbit/react-hooks";
@@ -26,6 +27,7 @@ export function LibraryScreen({ library = false }: { library?: boolean }) {
 }
 
 function Decks({ library }: { library: boolean }) {
+  const write = useCollectionWrite();
   const { data, error, refresh } = useLibrary();
   const { wide, pad } = useStudyLayout();
   const [selection, select] = useState("today");
@@ -61,7 +63,7 @@ function Decks({ library }: { library: boolean }) {
     const start = (keep: boolean) =>
       run(async () => {
         try {
-          const summary = await db.importDeck(uri, keep);
+          const summary = await write(() => db.importDeck(uri, keep));
           Alert.alert("Import complete", summary);
         } finally {
           dispose();
@@ -213,7 +215,7 @@ function Decks({ library }: { library: boolean }) {
       secondary
       icon="sparkles"
       disabled={busy}
-      action={() => run(() => db.sampleDeck())}
+      action={() => run(() => write(() => db.sampleDeck()))}
     />
   );
   if (today)

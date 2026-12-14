@@ -27,6 +27,8 @@ export interface Resource<T> extends Store<T> {
   optimistic(project: (value: T) => T): (commit?: (value: T) => T) => void;
 }
 export interface SyncPage {
+  /** A canceled host long poll can return local counters without a server reply. */
+  interrupted?: boolean;
   /** The server refused this credential. Pause until explicit retry. */
   accessDenied?: boolean;
   seedRemaining?: number;
@@ -81,6 +83,8 @@ export function mediaKeys(html: string): Set<string>;
 export function mediaView(media: Store<SyncState>, html: string): Store<number>;
 export interface SyncClient extends Store<SyncState> {
   readonly conflicts: ConflictInbox;
+  /** Quiet during fast saves. A slow or large outbox shows a live count until drained. */
+  readonly pendingNotice: Store<string>;
   readonly media: Store<SyncState>;
   read<T>(query: LiveQuery<T>): Promise<T>;
   preload<T>(query: LiveQuery<T>): Resource<T>;

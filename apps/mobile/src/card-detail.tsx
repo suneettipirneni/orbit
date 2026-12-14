@@ -1,3 +1,4 @@
+import { useCollectionWrite } from "./use-collection-write";
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
 import { useButtonAction, useAsyncRead, useSyncStatus, type ReadResult } from "@orbit/react-hooks";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
@@ -51,6 +52,7 @@ function CardContent({
   id: string;
   source: Promise<ReadResult<Detail>>;
 }) {
+  const write = useCollectionWrite();
   const { pending, run } = useButtonAction();
   const { pad } = useStudyLayout();
   const routes = useDeckRoutes();
@@ -70,7 +72,7 @@ function CardContent({
         style: "destructive",
         onPress: () =>
           run((signal) =>
-            db.deleteNote(noteID).then(() => {
+            write(() => db.deleteNote(noteID)).then(() => {
               if (!signal.aborted) (onDeleted ?? router.back)();
             }, report),
           ),

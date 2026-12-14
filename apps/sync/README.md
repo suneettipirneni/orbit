@@ -248,8 +248,8 @@ collection stays untouched. The Release build ignores this Debug shortcut. A phy
 needs an HTTPS host reachable from the phone. Open a replica in just one process at a time.
 
 Create a deck, edit a note or grade a card. Stop the server and keep studying. Restart the
-server and observe the other device catch up. On Mac, Sync shows the cursor, pending count and
-conflicts. Anki account sync is disabled for linked replicas. Use a separate local profile
+server and observe the other device catch up. On Mac, Sync shows the cursor,
+pending count, conflicts and the last successful sync time for this session. Anki account sync is disabled for linked replicas. Use a separate local profile
 for AnkiWeb or collection replacement.
 
 ## Study offline and catch up
@@ -258,6 +258,12 @@ Once paired, you can review cards, edit notes and work with decks without the re
 A successful grade commits the card schedule, review entry, deck counts and encrypted
 outbox entry together. The outbox survives restarting Orbit. Opening a replica offline
 uses its local state. There is no time-based expiry on queued operations.
+
+The library stays quiet for quick saves. If ten changes are waiting or the queue
+stays nonempty for ten seconds, it shows how many changes are saved on this
+device. Each change counts one queued operation. A large import can count as
+one change and a grade followed by undo counts as two. If access expires, the
+recovery action takes priority. Attachment transfers have their own status.
 
 On reconnect, Orbit uploads pending batches and reads from its saved cursor. The UI
 can keep accepting changes while that happens. Only the matching committed echo clears
@@ -294,6 +300,9 @@ space on both devices and the relay.
 - Reviews of different cards count independently. A late answer from an earlier study
   day updates history and the card without consuming today's quota. Check the deck's
   available count, today's review count and study time, and the individual card history.
+  The library counts ratings from the start of the local study day up to the next
+  rollover. An answer dated tomorrow by a fast clock stays in the card history
+  and enters the daily totals on its recorded study day.
 - If different cards are graded in the same millisecond, the first accepted grade
   keeps its history timestamp. Later grades use the next free millisecond in server
   order. This lets Anki store each answer separately. Orbit preserves original times

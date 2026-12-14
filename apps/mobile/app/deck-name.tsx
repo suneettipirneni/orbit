@@ -1,3 +1,4 @@
+import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -9,12 +10,13 @@ export default function DeckName() {
   const { id, path } = useLocalSearchParams<{ id?: string; path?: string }>();
   const [name, setName] = useState(path ?? "");
   const { pending: busy, run } = useButtonAction();
+  const write = useCollectionWrite();
   const disabled = busy || !name.trim() || name.trim().endsWith("::");
   function save() {
     if (disabled) return;
     run(async (signal) => {
       try {
-        await db.saveDeck(name, id ?? null);
+        await write(() => db.saveDeck(name, id ?? null));
         if (!signal.aborted) router.back();
       } catch (e) {
         report(e);

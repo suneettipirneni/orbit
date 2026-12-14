@@ -93,7 +93,7 @@ function tagSelection(input?: { cardIds?: unknown; noteIds?: unknown }) {
 }
 
 export async function listen(
-  call: Call,
+  call: Call & { syncActivity?(): number },
   desktop: boolean,
   openPreview?: (id: number, cursor?: PreviewCursor, follow?: boolean) => Promise<void>,
   importStaging?: string,
@@ -195,6 +195,12 @@ export async function listen(
         chunks.push(chunk);
       }
       const { command, input } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      // The browser only needs a wake hint. Concurrent requests may see
+      // the same event, so never infer a count or a receipt from this bit.
+      const activity =
+        !desktop && typeof command === "string" && !command.startsWith("orbit")
+          ? call.syncActivity?.()
+          : undefined;
       const review = routeStudy(study, desktop, command, input);
       let result;
       if (review) result = await review;
@@ -1149,6 +1155,9 @@ export async function listen(
         result?.changed
       )
         web.changed();
+      // The web reviewer already commits through the shared mutation hook.
+      if (!review && activity !== undefined && activity !== call.syncActivity?.())
+        res.setHeader("Orbit-Sync-Activity", "1");
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
     } catch (error) {
       if (res.headersSent || res.destroyed) return;

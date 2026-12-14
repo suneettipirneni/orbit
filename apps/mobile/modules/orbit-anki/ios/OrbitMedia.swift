@@ -136,6 +136,7 @@ actor OrbitMedia {
         let remaining = state["seedRemaining"] as? Int
         return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: more || (remaining ?? 0) > 0, pending: try state.read("pending"),
                              conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,
-                             keys: changed.isEmpty ? [] : ["media"] + changed.sorted())
+                             keys: changed.isEmpty ? [] : ["media"] + changed.sorted(),
+                             interrupted: response == nil ? true : nil)
     }
 }

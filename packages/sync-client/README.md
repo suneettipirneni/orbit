@@ -151,6 +151,26 @@ Orbit web keeps secrets in its private collection process. Web and iOS use an ad
 implementing `step(wait, signal)` to delegate one page to the host. Return `null` for
 a local-only profile. See the [self-hosting guide](../../apps/sync/README.md) for limits.
 
+### Pending changes
+
+For a quiet library indicator, read `client.pendingNotice.getSnapshot()` and
+subscribe through `client.pendingNotice.subscribe(render)`. In React, call
+`usePendingNotice()` under the existing provider. Both read the same string.
+It stays empty for a quick save. Once the outbox has ten operations or has
+remained nonempty for ten seconds, the count follows each confirmed page
+until the outbox drains. An access pause hides the message so the host can
+show its recovery action. The timer belongs to the client, so opening the
+library after studying doesn't restart the delay.
+
+For detailed diagnostics, `client.getSnapshot().pending` reports the latest
+observed count without that display delay. Implement `adapter.local()` using
+a local read independent of transport. If a write hasn't received a fresh
+page after 100 ms, the client samples that count even while a request hangs.
+Writes share the scheduled check. During backoff the client checks locally
+on each write, leaving the retry schedule alone. An idle poll that returns
+local progress after cancellation should set `interrupted: true` and `more: true`.
+This preserves the last successful connection time.
+
 ### Offline comparisons
 
 Pass an optional local host with `inspect(before)` and `resolve(decision)` to the

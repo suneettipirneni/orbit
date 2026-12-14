@@ -188,8 +188,14 @@ comparative measurements of Linear.
   retries with jitter. Browser connectivity, app resume and manual retry can
   shorten that wait. Only explicit retry can resume a denied session.
 - **Know when attention matters.** Show last successful sync, pending changes, media readiness
-  and device progress on demand. After 10 seconds with unsent work show a quiet “Saved on this
-  device” status. Surface conflicts, storage exhaustion and sign-in recovery with a specific
+  and device progress on demand. Following [Linear's backlog indicator](https://linear.app/docs/get-the-app),
+  the shared [JS notice](../packages/sync-client/src/pending-notice.js) stays quiet
+  for ordinary saves. Orbit's thresholds are ten operations or ten seconds with
+  unsent work. The [React hook](../packages/react-hooks/src/use-live-query.ts)
+  subscribes only to the resulting message. A [browser test](../apps/sync/test/pending-browser.test.ts)
+  holds the first upload open through a deck creation and a grade, then checks
+  the count, focus and peer data on reconnect. Surface conflicts, storage
+  exhaustion and sign-in recovery with a specific
   action. Announce meaningful state changes once to assistive technology.
 - **First pairing and uncached attachments** can require network access. Give a new device
   resumable setup with real progress. Keep the original usable. Prioritize due media, reserve

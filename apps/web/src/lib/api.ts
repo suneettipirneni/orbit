@@ -21,6 +21,8 @@ export async function request<K extends keyof Commands>(
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Could not reach the collection.");
+  if (response.headers.get("Orbit-Sync-Activity") === "1")
+    window.dispatchEvent(new Event("orbit:syncActivity"));
   return result;
 }
 export async function getLibrary(signal?: AbortSignal) {

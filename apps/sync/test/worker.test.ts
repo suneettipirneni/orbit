@@ -34,9 +34,17 @@ test(
       stalled.closeAllConnections();
       stalled.close();
     });
-    const waiting = once(stalled, "request");
+    const polling = once(stalled, "request");
     const first = start(mac);
     await first.ready;
+    // Waking a blocked idle poll returns local counters. It must not
+    // fabricate a connection timestamp before the first real reply.
+    const idle = first.call("orbitSyncStep", { wait: true });
+    await polling;
+    await first.call("native", { action: "sync" });
+    assert.equal((await idle)?.interrupted, true);
+    assert.equal((await first.call("syncActivity", {})).orbit?.lastSync, 0);
+    const waiting = once(stalled, "request");
     const stuck = first.call("orbitSyncStep", { wait: false }).catch(() => null);
     await waiting;
     const mediaWaiting = once(stalled, "request");

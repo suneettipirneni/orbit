@@ -1,6 +1,7 @@
 import {
   describeInitialMedia,
   useMediaStatus,
+  usePendingNotice,
   useSyncClient,
   useSyncStatus,
 } from "@orbit/react-hooks";
@@ -21,14 +22,7 @@ export function SyncNotice() {
     return state.pending || state.receiving ? "Syncing attachments…" : "";
   });
   const count = useSyncStatus((state) => state.conflicts);
-  const notice =
-    useSyncStatus((state) => {
-      if (!state.offline) return "";
-      if (!state.pending) return "Offline · Saved on this device";
-      return state.pending === 1
-        ? "Offline · One change saved on this device"
-        : "Offline · " + state.pending + " changes saved on this device";
-    }) || media;
+  const notice = usePendingNotice();
   return (
     <>
       {(denied || mediaDenied) && (
@@ -40,15 +34,20 @@ export function SyncNotice() {
         </>
       )}
       {!!progress && !denied && <Text style={s.sub}>{progress}</Text>}
+      {!!notice && !denied && !mediaDenied && (
+        <Text accessibilityLiveRegion="polite" style={s.sub}>
+          {notice}
+        </Text>
+      )}
       {count > 0 ? (
         <Button
           secondary
           label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
           press={() => router.push("/conflicts")}
         />
-      ) : !denied && !mediaDenied && notice ? (
+      ) : !denied && !mediaDenied && !notice && media ? (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
-          {notice}
+          {media}
         </Text>
       ) : null}
     </>

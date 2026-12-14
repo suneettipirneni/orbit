@@ -3,6 +3,7 @@ export { describeRating, describeConflict } from "./conflicts.js";
 import { startSession } from "./session.js";
 import { createCache } from "./cache.js";
 import { createMutations } from "./mutations.js";
+import { createPendingNotice } from "./pending-notice.js";
 import { store } from "./store.js";
 export { selectSnapshot } from "./store.js";
 export { createRelayAdapter } from "./relay.js";
@@ -18,6 +19,7 @@ export function createSyncClient({ capacity = 128, conflicts } = {}) {
   // Media has independent backpressure, retries, and subscribers. A stalled
   // transfer must never delay an edit or notify every collection consumer.
   const media = store(status.getSnapshot());
+  const notice = createPendingNotice(status);
   let transfers;
   let session,
     disposed = false;
@@ -44,6 +46,7 @@ export function createSyncClient({ capacity = 128, conflicts } = {}) {
     session = undefined;
   }
   return {
+    pendingNotice: notice.view,
     conflicts: createInbox(conflicts, submit, status, check),
     media: { subscribe: media.subscribe, getSnapshot: media.getSnapshot },
     preload,
@@ -89,6 +92,7 @@ export function createSyncClient({ capacity = 128, conflicts } = {}) {
       disposed = true;
       disconnect();
       cache.clear();
+      notice.dispose();
       status.clear();
       media.clear();
     },

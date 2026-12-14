@@ -22,6 +22,7 @@ struct OrbitProgress: Encodable, Sendable {
     var seedRemaining: Int? = nil
     var keys: [String]? = nil
     var accessDenied: Bool? = nil
+    var interrupted: Bool? = nil
 
     static func denied(_ state: Object) throws -> OrbitProgress {
         try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,

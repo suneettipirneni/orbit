@@ -1,3 +1,4 @@
+import { useCollectionWrite } from "./use-collection-write";
 import { useDeckRoutes } from "./layout";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router } from "expo-router";
@@ -11,6 +12,7 @@ import { CardHeader, Icon, color, s } from "./ui";
 type NamedDeck = Deck & { path: string };
 
 export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void) {
+  const write = useCollectionWrite();
   const { pending: busy, run } = useButtonAction();
 
   function share() {
@@ -40,7 +42,7 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
           style: "destructive",
           onPress: () =>
             run((signal) =>
-              db.deleteDeck(id).then(() => {
+              write(() => db.deleteDeck(id)).then(() => {
                 if (!signal.aborted) onDelete();
               }, report),
             ),

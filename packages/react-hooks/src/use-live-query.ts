@@ -31,6 +31,12 @@ export function useSyncStatus<S>(select: (status: SyncState) => S) {
   return useSelection(useSyncClient(), select);
 }
 
+/** A shared outbox deadline survives view changes and leaves fast saves silent. */
+export function usePendingNotice() {
+  const notice = useSyncClient().pendingNotice;
+  return useSyncExternalStore(notice.subscribe, notice.getSnapshot, notice.getSnapshot);
+}
+
 export function useMediaStatus<S>(select: (status: SyncState) => S) {
   return useSelection(useSyncClient().media, select);
 }

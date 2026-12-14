@@ -81,7 +81,7 @@ export function openOrbitMedia(
       return await relay.step(wait && !deferScan, request.signal);
     } catch (error) {
       if (!request.signal.aborted || closed) throw error;
-      return { ...(await status()), changed: false, more: true };
+      return { ...(await status()), changed: false, more: true, interrupted: true };
     } finally {
       idle = false;
       request = undefined;

@@ -42,7 +42,9 @@ function MediaStatus() {
 
 export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOverview["orbit"]> }) {
   // Use the persisted outbox counts until the session reports its first page.
-  const state = useSyncStatus((status) => (status.offline || status.lastSync ? status : initial));
+  const state = useSyncStatus((status) =>
+    status.offline || status.lastSync || status.cursor || status.pending ? status : initial,
+  );
   const client = useSyncClient();
   const retry = useMutation<void, null>(() => {
     // Retry both channels even if a disconnected host is backing off.
@@ -78,9 +80,14 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
         <ConflictNotice initial={state.conflicts} />
         {retry.error !== undefined && <p role="alert">Couldn’t start sync. Try again.</p>}
         <MediaStatus />
-        <p className="text-muted-foreground">
-          Experimental replica · Study sets stay on this device.
-        </p>
+        {!!state.lastSync && (
+          <p className="text-muted-foreground">
+            Last successful sync{" "}
+            <time dateTime={new Date(state.lastSync).toISOString()}>
+              {new Date(state.lastSync).toLocaleString()}
+            </time>
+          </p>
+        )}
       </CardContent>
     </Card>
   );

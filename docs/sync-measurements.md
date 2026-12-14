@@ -48,6 +48,19 @@ through local writes, failed collection and media calls during the offline
 runs fell from 19 to 4 (reduced) and 20 to 6 (normal). Jitter varies the counts.
 The harness allows failed sync calls only in the deliberate outage.
 
+### Pending change indicator
+
+With the [shared backlog notice](../packages/sync-client/src/pending-notice.js)
+enabled, a second 96-grade run used the same six conditions. The next usable
+question took 35.5 ms p95 locally, 36.1 ms offline and 35.1 ms while catching
+up in the reduced-motion viewport. The corresponding normal-motion figures
+were 158.9, 149.7 and 160.0 ms. Both catch-up runs sampled zero blank frames
+and required no additional face requests. The queue still revalidated 8 times
+during reduced-motion catch-up and 24 times with motion, despite all 10,000
+remote edits targeting a different note. Both local-only runs made zero
+extra queue requests. These small samples point to a remaining opportunity
+to narrow review invalidations.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers

@@ -16,6 +16,7 @@ export function startWorkspaceEngine(
 ) {
   const worker = launch(source);
   let sequence = 0;
+  let syncActivity = 0;
   let closing = false;
   let stopped: Error | undefined;
   const pending = new Map<
@@ -44,6 +45,7 @@ export function startWorkspaceEngine(
   worker.onMessage((m) => {
     if (m.event) {
       if (m.event === "ready") signalReady();
+      if (m.event === "syncActivity") syncActivity++;
       notify?.(m.event);
       return;
     }
@@ -80,5 +82,7 @@ export function startWorkspaceEngine(
       }
     });
   };
-  return { call, ready: ready, closed, close };
+  // Browser hosts do not receive Electron events. Let the local API
+  // detect an outbox wake during a command without another owner call.
+  return { call: Object.assign(call, { syncActivity: () => syncActivity }), ready, closed, close };
 }

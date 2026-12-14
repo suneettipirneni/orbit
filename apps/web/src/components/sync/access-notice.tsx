@@ -1,6 +1,7 @@
 import {
   describeInitialMedia,
   useMediaStatus,
+  usePendingNotice,
   useSyncClient,
   useSyncStatus,
 } from "@orbit/react-hooks";
@@ -12,9 +13,19 @@ export function AccessNotice() {
   const client = useSyncClient();
   const denied = useSyncStatus((s) => s.accessDenied);
   const mediaDenied = useMediaStatus((s) => s.accessDenied);
+  const notice = usePendingNotice();
   const progress = useMediaStatus(describeInitialMedia);
   if (!denied && !mediaDenied)
-    return progress ? <p className="my-3 text-sm text-muted-foreground">{progress}</p> : null;
+    return (
+      <>
+        {notice && (
+          <p role="status" className="my-3 text-sm text-muted-foreground">
+            {notice}
+          </p>
+        )}
+        {progress && <p className="my-3 text-sm text-muted-foreground">{progress}</p>}
+      </>
+    );
   return (
     <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
       <span role="status">Sync access expired or revoked. Changes are saved on this device.</span>

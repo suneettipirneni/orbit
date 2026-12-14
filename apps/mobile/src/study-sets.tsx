@@ -1,3 +1,4 @@
+import { useCollectionWrite } from "./use-collection-write";
 import { useState } from "react";
 import { useStudyShelf, withMembers, type StudySet } from "./use-study-shelf";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -83,6 +84,7 @@ export function StudySets({
   refresh: () => void;
   browse: (ids: string[]) => void;
 }) {
+  const write = useCollectionWrite();
   const [history, timeline] = useState<{ events: HistoricalChange[]; sets: StudySet[] }>();
   const { shelf, deleted, refresh: readShelf, closeShelf, restore, update } = useStudyShelf();
   const [review, set] = useState<Review>();
@@ -206,7 +208,7 @@ export function StudySets({
       ? changes
       : selectedCards.filter((c) => c.suspended !== suspend).map((card) => ({ card, suspend }));
     if (!pending.length) return;
-    const step = await db.changeStudyCards(JSON.stringify(pending), incoming);
+    const step = await write(() => db.changeStudyCards(JSON.stringify(pending), incoming));
     close();
     finish();
     refresh();
@@ -215,7 +217,7 @@ export function StudySets({
         text: "Undo",
         onPress: () =>
           void run(async () => {
-            await db.undoStudyChanges(step);
+            await write(() => db.undoStudyChanges(step));
             refresh();
           }),
       },

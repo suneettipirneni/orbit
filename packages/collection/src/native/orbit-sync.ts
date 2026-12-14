@@ -170,7 +170,8 @@ export function openOrbitSync(
       if (!accessDenied) lastSync = Date.now();
       return page;
     } catch (error) {
-      if (request.signal.aborted && !closed) return { ...client.status(), changed, more: true };
+      if (request.signal.aborted && !closed)
+        return { ...client.status(), changed, more: true, interrupted: true };
       offline = true;
       throw error;
     } finally {

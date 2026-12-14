@@ -28,7 +28,7 @@ extension Collection {
         guard let page = response else {
             let state = try call("OrbitSync", ["action":"status"])
             return OrbitProgress(cursor: cursor, changed: false, more: true,
-                                 pending: try state.read("pending"), conflicts: try state.read("conflicts"))
+                                 pending: try state.read("pending"), conflicts: try state.read("conflicts"), interrupted: true)
         }
         idleRequest = nil
         if page.compact { orbitWindow = 256 }

@@ -1,3 +1,4 @@
+import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
@@ -61,6 +62,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
   );
   const { fontScale } = useWindowDimensions();
   const [focused, focus] = useState(-1);
+  const write = useCollectionWrite();
   const [dirty, mark] = useState(false);
   const { pending: busy, run } = useButtonAction();
   function cancel() {
@@ -77,7 +79,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
     if (disabled) return;
     run(async (signal) => {
       try {
-        await db.saveNote(JSON.stringify(draft));
+        await write(() => db.saveNote(JSON.stringify(draft)));
         if (!signal.aborted) router.back();
       } catch (e) {
         report(e);

@@ -492,6 +492,7 @@ export interface Commands
   orbitSyncStep: {
     input: { wait: boolean };
     output: {
+      interrupted?: boolean;
       accessDenied?: boolean;
       seedRemaining?: number;
       cursor: number;
