@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createRelayAdapter } from "../../packages/sync-client/src/index.js";
-import { studySeed, answer, reviewBacklog, editBacklog } from "./test/backlog-fixture.ts";
+import {
+  cacheReviewTimes,
+  studySeed,
+  answer,
+  reviewBacklog,
+  editBacklog,
+} from "./test/backlog-fixture.ts";
 import { timeSlices } from "./test/owner-timing.ts";
 import { fixture } from "./test/fixture.ts";
 
@@ -13,7 +19,8 @@ const uploadAhead = process.env.ORBIT_SYNC_SERIAL_UPLOAD !== "1";
 const readAhead = process.env.ORBIT_SYNC_SERIAL !== "1";
 const baseline = process.env.ORBIT_SYNC_BASELINE === "1";
 const hexOnly = baseline || process.env.ORBIT_SYNC_HEX === "1";
-const reviews = process.env.ORBIT_SYNC_REVIEWS === "1";
+const cached = process.env.ORBIT_SYNC_REVIEW_CACHE === "1";
+const reviews = cached || process.env.ORBIT_SYNC_REVIEWS === "1";
 const backlog = 10_000;
 const rtt = 50;
 const bytesPerMs = 20_000_000 / 8 / 1000;
@@ -29,6 +36,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
   const { mac, phone, connect, config, configFor, startRelay } = fixture(t);
   config.url = (await startRelay()).url;
   if (reviews) studySeed(mac, phone, backlog);
+  if (cached) cacheReviewTimes(phone, backlog);
   const authorSlices: number[] = [],
     readerSlices: number[] = [];
   const author = connect(mac, timeSlices(authorSlices));
@@ -169,7 +177,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     followWrites,
     checkpointPages,
     backlog,
-    workload: reviews ? "reviews" : "edits",
+    workload: cached ? "reviews with cached timestamps" : reviews ? "reviews" : "edits",
     unit: "ms",
     rtt,
     bytesPerMs,

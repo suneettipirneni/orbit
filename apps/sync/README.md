@@ -310,6 +310,11 @@ space on both devices and the relay.
   and enters the daily totals on its recorded study day. Local grades use the
   first available millisecond at or after the device clock. A future entry
   cannot hide a new grade from the session summary or disable its undo.
+- Opening card statistics on an older build may have saved a last-review
+  timestamp on just one device. When that device sends or receives a grade,
+  [Orbit verifies the timestamp](test/review-cache.test.ts) against confirmed
+  history. A matching timestamp alone won't block the accepted grade. A
+  mismatched schedule still leaves the whole answer available for inspection.
 - If different cards are graded in the same millisecond, the first accepted grade
   keeps its history timestamp. Later grades use the next free millisecond in server
   order. This lets Anki store each answer separately. Orbit preserves original times
@@ -745,7 +750,11 @@ The backlog benchmark runs two sequential measurements against the release
 Rust server. It times a device uploading 10,000 offline operations through
 their ordered acknowledgements, then another device catching up to the same
 checkpoint. Use `ORBIT_SYNC_REVIEWS=1` for 10,000 separate cards or leave
-it unset for 10,000 revisions to one note. Add `ORBIT_SYNC_HEX=1` to compare
+it unset for 10,000 revisions to one note. `ORBIT_SYNC_REVIEW_CACHE=1` selects
+the review workload and opens statistics for every imported card on the reader
+before linking it. This reproduces a pre-upgrade timestamp on each card.
+Fixture generation is excluded from reconnect timing.
+Add `ORBIT_SYNC_HEX=1` to compare
 identical delta windows with hex transfer. `ORBIT_SYNC_BASELINE=1` disables
 both the delta and Base64 extensions while retaining the same native apply code.
 To isolate the effect of overlapping downloads with local writes, compare

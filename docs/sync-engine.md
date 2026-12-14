@@ -167,6 +167,15 @@ last-review times from the log on linked replicas. Anki normally caches that
 value in the schedule during the read. A later edit could otherwise capture
 that cache write and compete with a genuine grade on a different device.
 
+[Upgraded replicas](../apps/sync/test/review-cache.test.ts) may already have this
+local timestamp. During replay of a server-accepted grade, Orbit treats a missing
+timestamp and a cached one as equivalent only if confirmed history reproduces
+the cached value and the rest of the schedule matches. Pending local grades
+cannot supply that proof. For a competing branch, Orbit checks the history
+before the winning grade and requires each later step to match its predecessor
+exactly. The check leaves sealed proposals, server versions and existing
+conflicts intact.
+
 Orbit also applies Linear's [restart and retry behavior](https://linear.app/docs/get-the-app)
 to attachments. The local file layout and recovery rules are Orbit-specific.
 Anki's collection connection owns the note savepoint. Its jobs identify immutable

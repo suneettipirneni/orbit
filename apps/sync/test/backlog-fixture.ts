@@ -15,6 +15,21 @@ export function studySeed(mac: string, phone: string, count: number) {
   copyFileSync(path, join(phone, "collection.anki2"));
 }
 
+// Populate only the returning reader before Orbit capture is enabled.
+// Use Anki's original statistics path so the benchmark reproduces the
+// local-only cache write made by earlier builds on every imported card.
+export function cacheReviewTimes(phone: string, count: number) {
+  using db = openCollection(join(phone, "collection.anki2"));
+  const cards = importedCards(db);
+  assert.equal(cards.length, count);
+  for (const [cid] of cards) db.invoke("CardStats", { cid });
+  assert.deepEqual(
+    db.query(`SELECT count(*) FROM cards c JOIN notes n ON c.nid=n.id
+      WHERE n.flds LIKE 'Planet %' AND json_extract(c.data,'$.lrt')=0`),
+    [[count]],
+  );
+}
+
 export function answer(db: CoreCollection, cardId: unknown, at: number) {
   const states = db.invoke<{ current: object; good: object }>("GetSchedulingStates", {
     cid: cardId,
@@ -31,10 +46,14 @@ export function answer(db: CoreCollection, cardId: unknown, at: number) {
   return performance.now() - pressed;
 }
 
-export function reviewBacklog(db: CoreCollection, count: number) {
-  const cards = db.query(
+function importedCards(db: CoreCollection) {
+  return db.query(
     "SELECT c.id FROM cards c JOIN notes n ON c.nid=n.id WHERE n.flds LIKE 'Planet %' ORDER BY c.id",
   );
+}
+
+export function reviewBacklog(db: CoreCollection, count: number) {
+  const cards = importedCards(db);
   assert.equal(cards.length, count);
   const start = Date.now() - count * 1000;
   for (const [i, [cid]] of cards.entries()) answer(db, cid, start + i * 1000);

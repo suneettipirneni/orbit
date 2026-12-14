@@ -76,9 +76,10 @@ pub(super) fn reconcile(
             // existing schedule. Both the note and its cards must be absent.
             (base == change.before).then(|| change.after.clone())
         } else {
+            let current = super::review_cache::for_merge(tx, decoded, change, &base)?;
             merge::merge(
                 change,
-                &base,
+                &current,
                 verdict == versions::Verdict::Rebased,
                 versions::tag_delta(&packet.body),
             )

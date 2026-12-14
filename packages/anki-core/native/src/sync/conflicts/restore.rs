@@ -9,6 +9,7 @@ use super::{
 };
 use crate::sync::{
     review::{correct_schedule, deck_progress},
+    review_cache,
     review_decks::kind_matches,
     versions::single_claim,
 };
@@ -32,18 +33,26 @@ pub(super) fn swap(
     // The caller verified this receipt still owns the live schedule.
     // Both proposals must start at the same confirmed predecessor.
     let live_card = live(db, prior)?;
+    let winner_time = accepted.key[0].as_i64().ok_or(InvalidQuery)?;
     let mut expected = &prior.before;
     let mut predecessor = parent;
     let mut edits = vec![];
     let mut times = BTreeSet::new();
-    for step in steps {
+    for (index, step) in steps.iter().enumerate() {
         let Some(card) = review_card(&step.changes) else {
             return Ok(None);
         };
         if single_claim(&step.packet.body)? != Some((schedule, predecessor))
             || step.changes.len() != winner.len()
             || card.key != prior.key
-            || card.before != *expected
+        {
+            return Ok(None);
+        }
+        // Only the initial turn could predate the old statistics read.
+        // Later steps must exactly match the preceding proposal.
+        if card.before != *expected
+            && (index != 0
+                || !review_cache::same_predecessor(db, &card.before, expected, winner_time)?)
         {
             return Ok(None);
         }
@@ -72,7 +81,7 @@ pub(super) fn swap(
         }
         edits.push(replacement);
     }
-    if !times.contains(&accepted.key[0].as_i64().ok_or(InvalidQuery)?) {
+    if !times.contains(&winner_time) {
         edits.push(Change {
             table: accepted.table.clone(),
             key: accepted.key.clone(),
