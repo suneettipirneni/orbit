@@ -7,6 +7,7 @@ mod decks;
 mod fragments;
 mod group;
 mod journal;
+mod library;
 mod merge;
 mod packet;
 mod preparation;
@@ -36,6 +37,7 @@ enum Request {
     Pending {
         limit: Option<usize>,
     },
+    LibraryItems,
     Status,
     MediaJobCount,
     MediaJobs {
@@ -171,6 +173,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::FinishMediaJobs { ids } => {
                     crate::media::jobs::finish(db, ids).map(|s| (s, false))
                 }
+                Request::LibraryItems => library::snapshot(db).map(|s| (s, false)),
                 Request::Status => status(db).map(|s| (s, false)),
                 Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
                 Request::InspectConflicts { before } => {

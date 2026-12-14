@@ -60,6 +60,11 @@ struct RelayTests {
         #expect(library.days.last?.ratings == [0, 0, 0, 1])
         let optics = try #require(library.all.first { $0.name == "Optics" })
         #expect(optics.newCount == 1)
+        #expect(optics.art?.tone == "midnight" && optics.art?.symbol == "physics")
+        #expect(optics.art?.scene == "waves" && optics.art?.lettering == "serif")
+        let savedQuery = try #require(library.savedSearches["Experiments"])
+        let matches = try await phone.browse(savedQuery, scope: "", deckID: nil)
+        #expect(matches.total == 1)
         let turn = try #require(try await phone.next(optics.deckId))
         #expect(try await phone.flagValue(turn.cardID) == 2)
         var draft = try await phone.detail(turn.cardID).draft

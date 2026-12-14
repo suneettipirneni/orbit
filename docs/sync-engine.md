@@ -27,6 +27,7 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[deck artwork, saved search conflicts and flag labels](../apps/sync/test/library.test.ts),
 [offline scheduling preferences and atomic preset updates](../apps/sync/test/settings.test.ts),
 [offline review and catch-up in the browser](../apps/sync/test/web-review.test.ts),
 [duplicate submissions and failed preloads](../apps/sync/test/web-session.test.ts),
@@ -81,6 +82,19 @@ The same-turn review policy and the rules for retaining review undo are specific
 The scheduler keeps valid local steps as remote changes arrive. An undo enters the same
 encrypted queue as a grade, so the server can reject it if another review has advanced
 that card's version.
+
+[Linear's custom views](https://linear.app/docs/custom-views) provide the model for
+saving a query and evaluating it against current data. Orbit keeps saved searches
+within the owner's paired collection. Anki stores saved searches, deck artwork and
+flag labels in three dictionaries. Orbit's [library projection](../packages/anki-core/native/src/sync/library.rs)
+replicates only the affected entries. It assigns a separate opaque version to each.
+Cover changes and flag labels use server order. Saved searches use their names as
+identifiers, so a rename checks both names in one operation. A stale edit cannot
+silently recreate the old name or overwrite a new search at the destination.
+The [comparison](../packages/anki-core/native/src/sync/conflicts/searches.rs) shows
+the queries and any removals before a restore. Local dictionary reads still scale
+with the size of that dictionary. One edited query in a 2,000-entry test sends a
+single packet with a body under 1 KiB.
 
 The active review is another Orbit-specific decision. The local scheduler checks
 the currently issued turn as each batch commits. A change to the records behind

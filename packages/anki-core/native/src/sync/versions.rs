@@ -42,6 +42,11 @@ pub(super) fn split(body: &str) -> Result<(&str, &str)> {
 fn scalar(changes: &[Change]) -> bool {
     let [change] = changes else { return false };
     let (old, new) = (&change.before, &change.after);
+    // A saved search is identified by its editable name. Check its
+    // predecessor on every edit to prevent resurrecting a renamed search.
+    if change.table == "library" {
+        return change.key[0] != "savedFilters";
+    }
     // Writing a default can delete the row. It is still an assignment.
     if change.table == "config" {
         return true;
@@ -121,6 +126,7 @@ fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
                 }
             }
             "decks" if old[1] != new[1] => reserve("deck-name", 0),
+            "library" => reserve("library", 0),
             "config" => reserve("scheduling", 0),
             "orbit_resolutions" => reserve("resolution", 0),
             _ => {}
@@ -168,7 +174,9 @@ pub(super) fn verify(
     let (header, _) = split(body)?;
     if header.is_empty()
         && verdict == Verdict::Legacy
-        && !changes.iter().any(|c| c.table == "config")
+        && !changes
+            .iter()
+            .any(|c| matches!(c.table.as_str(), "config" | "library"))
     {
         return Ok(Claims {
             keys: vec![],

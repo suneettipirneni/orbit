@@ -1,5 +1,5 @@
 //! The Anki config table also contains editor history, scripts, device
-//! preferences and local scheduler bookkeeping. Only queue policy travels.
+//! preferences and local scheduler bookkeeping. Only selected values travel.
 use rusqlite::{Error::InvalidQuery, Result};
 use serde_json::Value;
 
@@ -39,7 +39,9 @@ const SETTINGS: &[(&str, Setting)] = &[
 pub(super) fn trigger_condition(alias: &str) -> String {
     let names = SETTINGS
         .iter()
-        .map(|(name, _)| format!("'{name}'"))
+        .map(|(name, _)| *name)
+        .chain(super::library::MAPS.iter().copied())
+        .map(|name| format!("'{name}'"))
         .collect::<Vec<_>>()
         .join(",");
     format!(" AND {alias}.key COLLATE BINARY IN ({names})")

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { readResult, useLiveQuery, type Resource, type ReadResult } from "@orbit/react-hooks";
 import { useFocusEffect } from "expo-router";
@@ -27,6 +27,16 @@ const tree = syncClient.preload({
     return readResult(deckTree());
   },
 });
+
+const emptySearches = Object.freeze({}) as Record<string, string>;
+// Optional menu contents never block opening the card browser. Share the
+// library read and its subscription with the study tab.
+function savedSearches() {
+  return (library.hasValue && library.getSnapshot().data?.savedSearches) || emptySearches;
+}
+export function useSavedSearches() {
+  return useSyncExternalStore(library.subscribe, savedSearches, savedSearches);
+}
 
 export function useLibrary() {
   return useFocusedData(library);

@@ -4,7 +4,8 @@ import { Link, router } from "expo-router";
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { FlatList, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Svg, Defs, RadialGradient, Stop, Rect } from "react-native-svg";
-import { Cover, OrbitPlanet, colors, toneFor } from "./artwork";
+import { Cover, OrbitPlanet } from "./artwork";
+import { coverColors } from "./cover-art";
 import { beginStudy, cards, due, sum, type Deck, type Library } from "./collection";
 import {
   ScreenFrame,
@@ -31,7 +32,8 @@ export function study(deck: Deck) {
     params: { deck: deck.deckId, name: deck.name, session },
   });
 }
-function Glow({ name }: { name: string }) {
+function Glow({ name, art }: { name: string; art: Deck["art"] }) {
+  const [color] = coverColors(name, art);
   return (
     <View
       pointerEvents="none"
@@ -40,8 +42,8 @@ function Glow({ name }: { name: string }) {
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id="halo" cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor={colors[toneFor(name)][0]} stopOpacity={0.35} />
-            <Stop offset="1" stopColor={colors[toneFor(name)][0]} stopOpacity={0} />
+            <Stop offset="0" stopColor={color} stopOpacity={0.35} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#halo)" />
@@ -95,8 +97,12 @@ export function Session({
           stack && { flexDirection: "column", alignItems: "flex-start" },
         ]}
       >
-        <Glow name={path} />
-        <Cover name={path} width={stack ? 56 : wide ? (room >= 440 ? 110 : 88) : 74} />
+        <Glow name={path} art={deck.art} />
+        <Cover
+          name={path}
+          art={deck.art}
+          width={stack ? 56 : wide ? (room >= 440 ? 110 : 88) : 74}
+        />
         <View
           style={[
             { flexShrink: 1, maxWidth: "100%", gap: 4, alignItems: "flex-start" },
@@ -258,7 +264,7 @@ const QueueRow = memo(function QueueRow({
                 }}
               >
                 <View style={{ width: 40, alignItems: "center" }}>
-                  <Cover name={path} width={30} />
+                  <Cover name={path} art={deck.art} width={30} />
                 </View>
                 <View style={{ flex: 1, gap: 5 }}>
                   <Text maxFontSizeMultiplier={2} style={[s.label, { fontSize: 16 }]}>

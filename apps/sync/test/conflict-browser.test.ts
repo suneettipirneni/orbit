@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
+import { browserActions } from "../../../packages/collection/src/native/browser/actions.ts";
+import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { fixture, grade } from "./fixture.ts";
 
 test(
@@ -17,6 +19,9 @@ test(
     config.url = server.url;
     const a = connect(mac),
       b = connect(phone);
+    const save = { action: "save", name: "Physics topics", scope: "all" } as const;
+    browserActions(a.db).changeSavedSearch({ ...save, query: "Jupiter" });
+    browserActions(b.db).changeSavedSearch({ ...save, query: "Moon" });
     grade(a.db, "easy");
     grade(b.db, "good");
     for (const peer of [a, b, a]) await peer.step(false, AbortSignal.timeout(5000));
@@ -46,10 +51,15 @@ test(
     await dialog.getByText(/^Easy ·/).waitFor();
     await dialog.getByText(/^Good ·/).waitFor();
     assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const saved = dialog.locator("section").filter({ hasText: "Saved search" });
+    await saved.getByText("Physics topics", { exact: true }).waitFor();
+    await saved.getByText(/Moon/).waitFor();
+    await saved.getByRole("button", { name: "Restore retained" }).click();
+    await saved.waitFor({ state: "detached" });
     await dialog.getByRole("button", { name: "Restore retained" }).click();
     await dialog.getByText("All changes reviewed.").waitFor();
     const status = await engine.call("orbitLocalStatus", {});
-    assert.equal(status?.pending, 1);
+    assert.equal(status?.pending, 2);
     assert.equal(status?.conflicts, 0);
     await startRelay(Number(new URL(server.url).port));
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -61,6 +71,7 @@ test(
     await b.step(false, AbortSignal.timeout(5000));
     assert.deepEqual(b.db.query("SELECT ease FROM revlog"), [[3]]);
     assert.equal(b.status().conflicts, 0);
+    assert.match(libraryCommands(b.db, phone).library().savedSearches[0].query, /Moon/);
     assert.deepEqual(errors, []);
   },
 );

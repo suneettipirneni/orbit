@@ -1,3 +1,6 @@
+import type { DeckArt } from "@orbit/contracts";
+import { coverColors, defaultTone } from "./cover-art";
+import { CoverScene, CoverPrint } from "./custom-cover";
 import { useId } from "react";
 import { View } from "react-native";
 import {
@@ -113,16 +116,6 @@ function NightSky() {
   );
 }
 
-// Keep the same root-deck hash and tone order as apps/web/src/lib/item-color.ts.
-export const colors = [
-  ["#8147fe", "#ffafcf"],
-  ["#6784ab", "#b6e2ec"],
-  ["#fc486d", "#ffd397"],
-  ["#00a798", "#a8ffbf"],
-  ["#ff6728", "#ffe397"],
-  ["#176dff", "#70edff"],
-  ["#c036b8", "#ffac91"],
-];
 function mix(hex: string, amount: number) {
   return (
     "rgb(" +
@@ -135,14 +128,14 @@ function mix(hex: string, amount: number) {
   );
 }
 
-export function Cover({ name, width = 36 }: { name: string; width?: number }) {
+export function Cover({ name, width = 36, art }: { name: string; width?: number; art?: DeckArt }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const tone = toneFor(name);
-  const [cover, horizon] = colors[tone];
+  const tone = defaultTone(name);
+  const [cover, horizon] = coverColors(name, art);
   const deep = mix(cover, 0.22),
     ridge = mix(cover, 0.61);
-  const peak = [0, 1, 3].includes(tone);
-  const planet = tone === 5 || tone === 6;
+  const peak = ["iris", "lagoon", "indigo"].includes(tone);
+  const planet = tone === "teal" || tone === "berry";
   const large = width >= 52;
   const height = (width * 11) / 9;
   const shape = { width, height, borderRadius: width * 0.14, borderCurve: "continuous" as const };
@@ -188,60 +181,58 @@ export function Cover({ name, width = 36 }: { name: string; width?: number }) {
             </LinearGradient>
           </Defs>
           <Rect width="90" height="110" fill={"url(#" + id + ")"} />
-          {large && <NightSky />}
-          {planet ? (
-            <G transform="rotate(-28 45 47)">
-              <Circle cx="45" cy="47" r="22" fill="#fff9ed" />
-              <Path d="M23 47a22 22 0 0 0 44 0q-20 6-44 0" fill={cover} opacity=".38" />
-              <Path
-                d="M23 39C-12 43-10 56 45 56S102 43 67 39"
-                stroke="white"
-                strokeWidth={large ? 2 : 4}
-              />
-              {large && (
-                <Path d="M19 38C-18 42-14 59 45 59S108 42 71 38" stroke="white" opacity=".55" />
-              )}
-            </G>
+          {art ? (
+            <CoverScene scene={art.scene} ink={deep} />
           ) : (
-            <Circle cx={peak ? 61 : 33} cy="43" r={large ? 14 : 17} fill="#fff8df" />
-          )}
-          {peak ? (
             <>
-              <Path fill={cover} d="M0 65 14 49 25 59 38 39 53 61 64 54 90 70V110H0Z" />
-              <Path fill="#fff" opacity=".8" d="m20 66 18-27 15 22-13-12 2 10-7-7-4 7-1-3Z" />
-              <Path fill={deep} opacity=".55" d="m0 62 26 12 16-9 13 2 35-21v64H0Z" />
+              {large && <NightSky />}
+              {planet ? (
+                <G transform="rotate(-28 45 47)">
+                  <Circle cx="45" cy="47" r="22" fill="#fff9ed" />
+                  <Path d="M23 47a22 22 0 0 0 44 0q-20 6-44 0" fill={cover} opacity=".38" />
+                  <Path
+                    d="M23 39C-12 43-10 56 45 56S102 43 67 39"
+                    stroke="white"
+                    strokeWidth={large ? 2 : 4}
+                  />
+                  {large && (
+                    <Path d="M19 38C-18 42-14 59 45 59S108 42 71 38" stroke="white" opacity=".55" />
+                  )}
+                </G>
+              ) : (
+                <Circle cx={peak ? 61 : 33} cy="43" r={large ? 14 : 17} fill="#fff8df" />
+              )}
+              {peak ? (
+                <>
+                  <Path fill={cover} d="M0 65 14 49 25 59 38 39 53 61 64 54 90 70V110H0Z" />
+                  <Path fill="#fff" opacity=".8" d="m20 66 18-27 15 22-13-12 2 10-7-7-4 7-1-3Z" />
+                  <Path fill={deep} opacity=".55" d="m0 62 26 12 16-9 13 2 35-21v64H0Z" />
+                </>
+              ) : (
+                <Path fill={cover} d="M0 62Q18 56 36 69T90 60V110H0Z" />
+              )}
+              <Path fill={ridge} d="M0 72Q18 68 45 81Q72 70 90 68V110H0Z" />
+              {large && (
+                <Path
+                  fill={horizon}
+                  opacity=".85"
+                  d="M0 79Q60 78 48 83T51 90Q70 97 10 110H0Q63 99 41 91Q29 87 43 83T0 79"
+                />
+              )}
+              <Path fill={deep} d="M0 74Q14 76 29 89L0 107ZM90 78Q84 78 64 93T21 110H90Z" />
             </>
-          ) : (
-            <Path fill={cover} d="M0 62Q18 56 36 69T90 60V110H0Z" />
           )}
-          <Path fill={ridge} d="M0 72Q18 68 45 81Q72 70 90 68V110H0Z" />
-          {large && (
-            <Path
-              fill={horizon}
-              opacity=".85"
-              d="M0 79Q60 78 48 83T51 90Q70 97 10 110H0Q63 99 41 91Q29 87 43 83T0 79"
-            />
-          )}
-          <Path fill={deep} d="M0 74Q14 76 29 89L0 107ZM90 78Q84 78 64 93T21 110H90Z" />
-
           <Rect x=".5" y=".5" width="89" height="109" rx="12" stroke="white" strokeOpacity=".25" />
         </Svg>
+        {art && <CoverPrint name={name} art={art} width={width} />}
       </View>
     </View>
   );
 }
 
-export function toneFor(name: string) {
-  let hash = 0;
-  for (const char of name.split("::")[0].normalize("NFC").toLowerCase())
-    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  const tone = hash % colors.length;
-  return tone;
-}
-
 // Keep color at the edges of the card so the reading area stays quiet.
 export function StudyBackdrop({ name }: { name: string }) {
-  const [base, accent] = colors[toneFor(name)];
+  const [base, accent] = coverColors(name);
   return (
     <View
       pointerEvents="none"

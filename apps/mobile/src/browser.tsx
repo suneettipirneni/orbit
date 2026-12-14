@@ -1,4 +1,5 @@
 import { Row } from "./browser-row";
+import { useSavedSearches } from "./use-library";
 import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
 import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
@@ -62,6 +63,14 @@ export default function Browse() {
   const loadMore = useRef<(() => void) | undefined>(undefined);
   const [members, limit] = useState<string[]>();
   const [checked, choose] = useState<Set<string>>();
+  const searches = useSavedSearches();
+  const savedNames = Object.keys(searches).sort((a, b) => a.localeCompare(b));
+  function openSaved(name: string) {
+    select(undefined);
+    limit(undefined);
+    filter(0);
+    query(searches[name]);
+  }
   // Keep existing matches visible while the user chooses a filter value.
   const last = text.endsWith(":") ? searchTerms(text).at(-1) : undefined;
   const term =
@@ -249,6 +258,13 @@ export default function Browse() {
                     }}
                   />
                 ))}
+                {savedNames.length > 0 && (
+                  <Menu label="Saved searches" systemImage="bookmark">
+                    {savedNames.map((name) => (
+                      <Button key={name} label={name} onPress={() => openSaved(name)} />
+                    ))}
+                  </Menu>
+                )}
                 <Button
                   label="Note types & templates"
                   systemImage="doc.on.doc"
@@ -300,6 +316,15 @@ export default function Browse() {
           {label}
         </Stack.Toolbar.MenuAction>
       ))}
+      {savedNames.length > 0 && (
+        <Stack.Toolbar.Menu title="Saved searches" icon="bookmark">
+          {savedNames.map((name) => (
+            <Stack.Toolbar.MenuAction key={name} onPress={() => openSaved(name)}>
+              {name}
+            </Stack.Toolbar.MenuAction>
+          ))}
+        </Stack.Toolbar.Menu>
+      )}
       <Stack.Toolbar.MenuAction icon="doc.on.doc" onPress={() => openExamples(true)}>
         Note types &amp; templates
       </Stack.Toolbar.MenuAction>

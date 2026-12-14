@@ -43,12 +43,13 @@ export async function stageDatabase(
       .all();
     if (objects.some((row) => row.type !== "table" || !tables.has(String(row.name))))
       throw Error("Choose an unlinked collection without extension tables, triggers or views.");
-    // Preserve scheduling inputs, discard add-on config and device preferences.
+    // Preserve scheduling inputs and library maps, discard device preferences.
     // Rebuild the database below to leave deleted data and free pages behind.
     db.exec(`DELETE FROM config WHERE key NOT IN (
       'creationOffset','firstDayOfWeek','rollover','lastUnburied','collapseTime','newSpread',
       'nextPos','schedVer','sched2021','dayLearnFirst','fsrs','fsrsShortTermWithStepsEnabled',
-      'loadBalancerEnabled','applyAllParentLimits','newCardsIgnoreReviewLimit'
+      'loadBalancerEnabled','applyAllParentLimits','newCardsIgnoreReviewLimit',
+      'orbitDeckCovers','savedFilters','flagLabels'
     );
     UPDATE col SET conf='',models='',decks='',dconf='',tags='';`);
   }
@@ -56,6 +57,12 @@ export async function stageDatabase(
   // and VACUUM. Only the private snapshot is modified by opening Anki.
   using db = openCollection(scratch);
   if (db.query("PRAGMA quick_check")[0]?.[0] !== "ok") throw Error("Damaged collection snapshot.");
+  // Apply the same per-entry projection as incremental writes. In particular,
+  // an old cover must not carry additional add-on data into the seed.
+  const items = db.invoke<Record<string, unknown>>("OrbitSync", { action: "libraryItems" });
+  for (const [name, map] of Object.entries(items)) {
+    db.query("UPDATE config SET val=CAST(? AS BLOB) WHERE key=?", [JSON.stringify(map), name]);
+  }
   db.invoke("OrbitSync", { action: "enable", key });
   db.query("VACUUM INTO ?", [destination]);
   const [notes, cards, reviews] = ["notes", "cards", "revlog"].map((table) =>

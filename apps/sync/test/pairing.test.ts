@@ -14,6 +14,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { openCollection } from "@orbit/anki-core";
+import { setConfig } from "../../../packages/collection/src/native/config.ts";
+import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { devices } from "../devices.ts";
 import { enroll } from "../enroll.ts";
@@ -36,6 +38,21 @@ function original(t: TestContext) {
   note.fields = ["Secret prompt", "Sealed answer"];
   db.invoke("AddNote", { note, deckId: "1" });
   grade(db, "easy");
+  setConfig(
+    db,
+    "savedFilters",
+    { "Due again": "is:due", bad: { private: "unrelated-add-on" } },
+    true,
+  );
+  setConfig(
+    db,
+    "orbitDeckCovers",
+    {
+      1: { tone: "berry", scene: "hills", sky: "sun", face: "smile", extra: "unrelated-add-on" },
+    },
+    true,
+  );
+  setConfig(db, "flagLabels", { 4: "Memorize" }, true);
   db.query(
     "INSERT INTO config(key,usn,mtime_secs,val) VALUES('addon_private',0,0,CAST('private-pref' AS BLOB))",
   );
@@ -108,6 +125,13 @@ test("enrollment forks a read-only source, authenticates chunks, and catches up 
   );
   using peer = openCollection(join(target, "collection.anki2"));
   assert.deepEqual(peer.query("SELECT key FROM config WHERE key='addon_private'"), []);
+  assert.equal(readFileSync(join(target, "collection.anki2")).includes("unrelated-add-on"), false);
+  const library = libraryCommands(peer, "Linked").library();
+  assert.deepEqual(library.deckCovers, [
+    ["Default", { tone: "berry", scene: "hills", symbol: "none", lettering: "hidden" }],
+  ]);
+  assert.deepEqual(library.savedSearches, [{ name: "Due again", query: "is:due" }]);
+  assert.deepEqual(library.flagLabels, { 4: "Memorize" });
   const device = JSON.parse(readFileSync(join(target, "orbit-sync.json"), "utf8"));
   assert.equal(invite.version, 2);
   assert.notEqual(device.token, invite.token);

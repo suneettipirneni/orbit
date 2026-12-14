@@ -5,10 +5,26 @@ struct OrbitError: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
+struct LibraryItems: Decodable, Sendable {
+    let orbitDeckCovers: [String: DeckArt]
+    let savedFilters: [String: String]
+    let flagLabels: [String: String]
+}
+
+struct DeckArt: Codable, Sendable {
+    let tone, scene, symbol, lettering: String
+}
+
 struct Deck: Identifiable, Codable, Sendable {
     let deckId: String
     let name: String
-    let children: [Deck]
+    var children: [Deck]
+    var art: DeckArt?
+
+    mutating func decorate(_ covers: [String: DeckArt]) {
+        art = covers[deckId]
+        for index in children.indices { children[index].decorate(covers) }
+    }
     let newCount, learnCount, reviewCount, totalIncludingChildren: Int
     let filtered: Bool
     var id: String { deckId }
@@ -28,6 +44,8 @@ struct Library: Encodable, Sendable {
     var decks: [Deck] = []
     var days: [Day] = []
     var forecast: [Int] = []
+    var savedSearches: [String: String] = [:]
+    var flagLabels: [String: String] = [:]
     var all: [Deck] { decks.flatMap(\.branch) }
     var total: Int { decks.reduce(0) { $0 + $1.totalIncludingChildren } }
 }

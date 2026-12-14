@@ -35,8 +35,8 @@ Use `http://127.0.0.1:4181/v1/changes` for testing on one Mac with an iOS simula
 The output directory must be new. Check the printed note, card, review and media counts.
 Setup accepts an unlinked schema-18 database and regular files in its sibling
 `collection.media` folder. It rejects extension tables, views, triggers and symlinks.
-It filters config to scheduling inputs and omits side stores, approvals and history
-outside the collection. All regular media files are included, even unreferenced ones,
+It keeps scheduling inputs, deck covers, saved searches and flag labels. It omits
+side stores, approvals and history outside the collection. All regular media files are included, even unreferenced ones,
 apart from Finder metadata and the media trash.
 
 - Keep `pair/mac` local. Open it with the [Mac or web commands below](#connect-the-apps).
@@ -258,9 +258,15 @@ space on both devices and the relay.
   scripts, backup settings, time zone and current deck stay local. A remote change
   refreshes the scheduler before the next grade. Reviews already committed offline
   keep their recorded outcomes.
-- Upgrade every replica before editing these settings. Older clients cannot apply the
-  new encrypted rows. Existing paired devices publish subsequent changes only. A
-  fresh pairing starts with the owner's scheduling preferences.
+- Deck covers follow the deck ID through moves and renames. The iOS deck list and
+  study overview use native versions of the chosen colors, scene, symbol and lettering.
+  Mac and web can change covers. The iOS card browser can run saved searches from
+  **Filter cards → Saved searches**. A saved search syncs its query, so the matches
+  reflect the local collection and study day. Recent search history stays local.
+- Upgrade every replica before editing scheduling rules, covers, saved searches or
+  flag labels. Older clients cannot apply these encrypted rows. Existing paired
+  devices publish subsequent changes only. A fresh pairing starts with the owner's
+  current values.
 - Reviews of different cards count independently. A late answer from an earlier study
   day updates history and the card without consuming today's quota. Check the deck's
   available count, today's review count and study time, and the individual card history.
@@ -324,6 +330,9 @@ shown in the comparison when Orbit can verify the replacement is safe.
 
 - For a single note, compare the original, current and retained fields. Formatting
   appears as literal markup. A restore replaces the displayed fields together.
+- For a competing saved search, compare the original, current and retained queries.
+  Renaming checks the source and destination together. Review both names before
+  restoring. A value marked **Removed** deletes that entry.
 - For a simple competing review, compare the grade, time, interval and duration.
   A restore replaces the counted answer and adjusts the schedule and daily totals.
   A later answer on the same card can prevent replacement.
@@ -409,6 +418,8 @@ through the returned checkpoint without repeatedly uploading the batch.
 | Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.  |
 | A save that only changes scheduling preferences       | Order each changed preference independently. The last assignment in server order wins for that key.          |
 | A policy change saved with a preset or card update    | Check all declared versions together and keep a stale operation as one conflict.                             |
+| A single deck cover or flag label                     | Order assignments by deck ID or flag number. A later removal clears only that entry.                         |
+| A saved search edit, deletion or rename               | Check each affected name's version. Retain stale operations for comparison.                                  |
 | Two decisions about one conflict                      | Only the first matching decision advances its version.                                                       |
 | Incomplete import                                     | Store the validated packet sequence. Decide the whole operation when its last piece arrives.                 |
 

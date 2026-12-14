@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { browserActions } from "../../../packages/collection/src/native/browser/actions.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { studyPreferenceCommands } from "../../../packages/collection/src/native/study-preferences.ts";
 import { importDeck } from "./import-fixture.ts";
@@ -48,7 +49,19 @@ test(
     peer.db.invoke("UpdateNotes", { notes: [note] });
     grade(peer.db, "easy");
     const library = libraryCommands(peer.db, "Mac");
-    const { id } = library.createDeck({ name: "Science::Optics" });
+    const art = {
+      tone: "midnight",
+      scene: "waves",
+      symbol: "physics",
+      lettering: "serif",
+    } as const;
+    const { id } = library.createDeck({ name: "Science::Optics", art });
+    browserActions(peer.db).changeSavedSearch({
+      action: "save",
+      name: "Experiments",
+      query: "tag:physics",
+      scope: "all",
+    });
     const { ntid } = peer.db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
     const added = peer.db.invoke<{ fields: string[]; tags: string[] }>("NewNote", { ntid });
     added.fields = ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"];
@@ -152,6 +165,7 @@ test(
     );
     const synced = library.library();
     assert.equal(synced.reviewed, 2);
+    assert.deepEqual(synced.deckCovers, [["Science::Light", art]]);
     const deck = synced.decks.find((d) => d.id === id);
     assert.equal(deck?.name, "Light");
     assert.equal(deck?.new, 1);

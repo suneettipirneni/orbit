@@ -46,6 +46,8 @@ pub const TABLES: &[Table] = &[
     ),
     table("decks", "id,name,mtime_secs,usn,common,kind", 1, &[4, 5]),
     table("config", "key,usn,mtime_secs,val", 1, &[3]),
+    // Virtual rows backed by allowlisted dictionaries in config.
+    table("library", "group_name,item_name,value", 2, &[]),
     table("deck_config", "id,name,mtime_secs,usn,config", 1, &[4]),
     table("notetypes", "id,name,mtime_secs,usn,config", 1, &[4]),
     table("fields", "ntid,ord,name,config", 2, &[3]),
@@ -95,11 +97,23 @@ impl Change {
         {
             return Err(rusqlite::Error::InvalidQuery);
         }
+        if self.table == "library" {
+            super::library::validate(self)?;
+        }
         Ok(spec)
     }
 }
 
 impl Table {
+    pub(super) fn invalidation(&self, key: &str) -> String {
+        // Saved-search names belong in the encrypted payload and local
+        // comparison UI. Keep them out of tab and process notifications.
+        if self.name == "library" {
+            return self.name.to_string();
+        }
+        format!("{}:{}", self.name, key)
+    }
+
     fn projection(&self) -> String {
         let cells = self
             .columns
@@ -137,6 +151,9 @@ impl Table {
     // repeatedly. BEFORE INSERT also sees a row about to be replaced by Anki.
     pub fn install(&self, db: &Connection) -> Result<()> {
         let name = self.name;
+        if name == "library" {
+            return Ok(());
+        }
         for (event, alias) in [("insert", "new"), ("update", "old"), ("delete", "old")] {
             let key = self
                 .columns
@@ -166,6 +183,9 @@ impl Table {
     }
 
     pub fn read(&self, db: &Connection, key: &str) -> Result<Value> {
+        if self.name == "library" {
+            return super::library::read(db, key);
+        }
         let sql = format!(
             "SELECT {} FROM {} WHERE {}",
             self.projection(),
@@ -207,6 +227,9 @@ impl Table {
     }
 
     pub fn write(&self, db: &Connection, key: &str, value: &Value) -> Result<()> {
+        if self.name == "library" {
+            return super::library::write(db, key, value);
+        }
         if value.is_null() {
             db.prepare_cached(&format!(
                 "DELETE FROM {} WHERE {}",

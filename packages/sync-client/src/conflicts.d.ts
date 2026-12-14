@@ -8,7 +8,7 @@ export interface ConflictEntry {
   id: string;
   version: string;
   cursor: number;
-  kind: "note" | "review" | "other";
+  kind: "note" | "review" | "search" | "other";
   subject?: string;
   caption?: string | null;
   tables: string[];

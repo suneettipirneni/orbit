@@ -8,7 +8,7 @@ pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
     let next = &change.after;
     // A confirmed preference replaces the effective value even when a
     // device has materialized Anki's default with different local metadata.
-    if current == base || change.table == "config" {
+    if current == base || matches!(change.table.as_str(), "config" | "library") {
         return Some(next.clone());
     }
     if next.is_null()

@@ -1,9 +1,11 @@
+import type { DeckArt } from "@orbit/contracts";
 import { requireNativeModule } from "expo";
 import { Alert } from "react-native";
 export interface Deck {
   deckId: string;
   name: string;
   children: Deck[];
+  art?: DeckArt;
   newCount: number;
   learnCount: number;
   reviewCount: number;
@@ -12,7 +14,13 @@ export interface Deck {
 }
 
 export type Day = { date: number; ratings: number[]; seconds: number };
-export type Library = { decks: Deck[]; days: Day[]; forecast: number[] };
+export type Library = {
+  decks: Deck[];
+  days: Day[];
+  forecast: number[];
+  savedSearches: Record<string, string>;
+  flagLabels: Record<string, string>;
+};
 export type Draft = {
   id?: string;
   deckID: string;

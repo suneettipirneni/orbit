@@ -1,7 +1,7 @@
 //! Outbound changes are part of Anki's savepoint. Returning an error here
 //! rolls the user's edit back too, so no successful grade can miss the outbox.
 use super::{
-    fragments,
+    fragments, library,
     packet::{seal, Packet},
     rows::{Change, TABLES},
     status,
@@ -36,14 +36,16 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
             }
         }
         let key: Value = serde_json::from_str(&k).map_err(|_| InvalidQuery)?;
-        if table == "config" && !super::settings::changed(&key, &before, &after)? {
-            continue;
+        if table == "config" {
+            let group = key[0].as_str().ok_or(InvalidQuery)?;
+            if library::MAPS.contains(&group) {
+                library::capture(group, &before, &after, &mut changed)?;
+                continue;
+            }
+            if !super::settings::changed(&key, &before, &after)? {
+                continue;
+            }
         }
-        db.prepare_cached(
-            "INSERT INTO orbit_shadow VALUES(?1,?2,?3,1)
-            ON CONFLICT(kind,k) DO UPDATE SET pending=pending+1",
-        )?
-        .execute(params![table, key.to_string(), before.to_string()])?;
         changed.push(Change {
             table,
             key,
@@ -55,6 +57,17 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
     db.execute("DELETE FROM orbit_touched", [])?;
     if changed.is_empty() {
         return Ok(());
+    }
+    let mut shadow = db.prepare_cached(
+        "INSERT INTO orbit_shadow VALUES(?1,?2,?3,1)
+        ON CONFLICT(kind,k) DO UPDATE SET pending=pending+1",
+    )?;
+    for change in &changed {
+        shadow.execute(params![
+            change.table,
+            change.key.to_string(),
+            change.before.to_string()
+        ])?;
     }
     // Let independent preferences rebase separately. If a preset or card
     // changed too, retain the original all-or-nothing scheduling operation.

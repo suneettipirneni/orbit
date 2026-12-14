@@ -2,6 +2,7 @@
 //! journal and ordered echo as an ordinary edit, including after restart.
 mod notes;
 mod reviews;
+mod searches;
 use super::{
     journal,
     packet::{decrypt, Packet},
@@ -54,6 +55,12 @@ fn preview(db: &Connection, packet: &Packet, cursor: i64) -> Result<Preview> {
     }
     let mut result = if let Some(review) = reviews::preview(db, &changes)? {
         review
+    } else if !changes.is_empty()
+        && changes
+            .iter()
+            .all(|c| c.table == "library" && c.key[0] == "savedFilters")
+    {
+        searches::preview(db, &changes)?
     } else if let [change] = changes.as_slice() {
         notes::preview(db, change)?
     } else {
@@ -142,7 +149,7 @@ pub(super) fn resolve(
             let spec = edit.spec()?;
             let key = edit.key.to_string();
             spec.write(&tx, &key, &edit.after)?;
-            changed.push(format!("{}:{}", spec.name, key));
+            changed.push(spec.invalidation(&key));
         }
         tx.execute(
             "UPDATE col SET mod=max(mod+1,CAST(unixepoch('subsec')*1000 AS INTEGER))",

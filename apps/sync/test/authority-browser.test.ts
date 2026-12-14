@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { fixture, grade } from "./fixture.ts";
 
 test(
@@ -73,6 +74,25 @@ test(
     await online.step(false, AbortSignal.timeout(5000));
     assert.deepEqual(online.db.query("SELECT ease FROM revlog"), [[3]]);
     assert.deepEqual(online.db.query("SELECT name FROM decks WHERE id=1"), [["Local title"]]);
+    // Artwork travels separately from the deck name and today's counts.
+    // Updating only that entry must refresh the mounted library in place.
+    const library = libraryCommands(online.db, phone);
+    await search.fill("Local");
+    library.setDeckCover({
+      deckId: 1,
+      art: { tone: "midnight", scene: "waves", symbol: "physics", lettering: "serif" },
+    });
+    await online.step(false, AbortSignal.timeout(5000));
+    const cover = page.locator(
+      '.queue [data-cover="midnight"][data-scene="waves"][data-symbol="physics"]',
+    );
+    await cover.first().waitFor();
+    assert.equal(await search.inputValue(), "Local");
+    assert(await search.evaluate((node) => document.activeElement === node));
+    library.setDeckCover({ deckId: 1, art: null });
+    await online.step(false, AbortSignal.timeout(5000));
+    await cover.first().waitFor({ state: "detached" });
+    await title("Local title").waitFor();
     assert.deepEqual(errors, []);
   },
 );

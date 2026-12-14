@@ -100,7 +100,7 @@ pub(super) fn reconcile(
             }
             if value != live {
                 spec.write(tx, &k, &value)?;
-                changed.push(format!("{}:{}", spec.name, k));
+                changed.push(spec.invalidation(&k));
             }
         }
     }

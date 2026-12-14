@@ -45,6 +45,15 @@ export function describeRating(review) {
 // Render plain strings on every host. A note may contain arbitrary HTML
 // and should never run as markup inside a conflict comparison.
 export function describeConflict(entry) {
+  if (entry.kind === "search") {
+    return {
+      title: entry.fields.length > 1 ? "Saved search rename" : "Saved search",
+      fields: entry.fields,
+      explanation: entry.canRestore
+        ? "Restoring applies the retained searches and deletes any marked as removed."
+        : "These searches already match the retained version.",
+    };
+  }
   const title =
     entry.kind === "review"
       ? entry.caption || "Card " + entry.subject

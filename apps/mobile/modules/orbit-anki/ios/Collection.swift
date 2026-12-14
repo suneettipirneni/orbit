@@ -115,14 +115,30 @@ actor Collection {
         return rows
     }
 
+    // Read the same sanitized dictionaries used by encrypted pairing. Join
+    // covers by stable deck ID so renaming a parent preserves its artwork.
+    private func libraryItems() throws -> LibraryItems {
+        let data = try engine().data("OrbitSync", ["action": "libraryItems"])
+        return try JSONDecoder().decode(LibraryItems.self, from: data)
+    }
+
     func decks() throws -> [Deck] {
+        try decks(with: libraryItems().orbitDeckCovers)
+    }
+
+    private func decks(with covers: [String: DeckArt]) throws -> [Deck] {
         struct Tree: Decodable { let children: [Deck] }
         let data = try engine().data("DeckTree", ["now": Int(Date.now.timeIntervalSince1970)])
-        return try JSONDecoder().decode(Tree.self, from: data).children
+        var tree = try JSONDecoder().decode(Tree.self, from: data).children
+        if !covers.isEmpty {
+            for index in tree.indices { tree[index].decorate(covers) }
+        }
+        return tree
     }
 
     func library() throws -> Library {
-        let tree = try decks()
+        let items = try libraryItems()
+        let tree = try decks(with: items.orbitDeckCovers)
         let timing = try call("SchedTimingToday")
         let cutoff: String = try timing.read("nextDayAt")
         let today: Int = try timing.read("daysElapsed")
@@ -165,7 +181,8 @@ actor Collection {
         for row in schedule {
             if let day = row[0] as? Int, let n = row[1] as? Int { forecast[day] = n }
         }
-        let library = Library(decks: tree, days: days, forecast: forecast)
+        let library = Library(decks: tree, days: days, forecast: forecast,
+                              savedSearches: items.savedFilters, flagLabels: items.flagLabels)
         publishWidgets(library, nextDay: end)
         return library
     }
