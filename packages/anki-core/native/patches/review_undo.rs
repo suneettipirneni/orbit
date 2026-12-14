@@ -8,7 +8,9 @@ use crate::collection::undo::UndoableCollectionChange as CollectionChange;
 use crate::decks::{immediate_parent_name, undo::UndoableDeckChange as DeckChange};
 use crate::prelude::*;
 use crate::revlog::undo::UndoableRevlogChange as LogChange;
+use crate::revlog::RevlogEntry;
 use crate::scheduler::queue::undo::UndoableQueueChange as QueueChange;
+use crate::storage::SqliteStorage;
 
 type Decks = HashMap<DeckId, Deck>;
 
@@ -77,7 +79,15 @@ impl Collection {
         };
         let after = self.orbit_review_decks();
         let safe = |step: &mut UndoableOp| {
-            refresh_step(step, &changed, &before, &after, times.collection_change).is_some()
+            refresh_step(
+                step,
+                &changed,
+                &before,
+                &after,
+                times.collection_change,
+                &self.storage,
+            )
+            .is_some()
         };
 
         // Never skip past a stale step to undo a different action. The two
@@ -98,6 +108,7 @@ fn refresh_step(
     before: &Decks,
     after: &Decks,
     modified: TimestampMillis,
+    storage: &SqliteStorage,
 ) -> Option<()> {
     if !matches!(step.kind, Op::AnswerCard) {
         return None;
@@ -109,6 +120,9 @@ fn refresh_step(
                 if !touched("cards", card.id.0) && !touched("notes", card.note_id.0) => {}
             Change::Revlog(LogChange::Added(log) | LogChange::Removed(log))
                 if !touched("revlog", log.id.0) && !touched("cards", log.cid.0) => {}
+            Change::Revlog(LogChange::Added(log)) if !touched("cards", log.cid.0) => {
+                relocate_review(storage, log)?;
+            }
             Change::Deck(DeckChange::Updated(saved)) => {
                 let prior = before.get(&saved.id)?;
                 let live = after.get(&saved.id)?;
@@ -129,6 +143,24 @@ fn refresh_step(
         }
     }
     Some(())
+}
+
+// The first grade in server order keeps the original millisecond.
+// Never let Undo remove that card's history on behalf of a later one.
+// Rebind only to a proven current receipt with identical review data.
+fn relocate_review(storage: &SqliteStorage, log: &mut RevlogEntry) -> Option<()> {
+    let stamp: i64 = storage
+        .db
+        .query_row(
+            "SELECT s.stamp FROM orbit_review_slots s JOIN orbit_review_heads h
+         ON h.id=s.op AND h.cid=s.cid WHERE s.original=?1 AND s.cid=?2 AND s.held_by IS NULL",
+            rusqlite::params![log.id.0, log.cid.0],
+            |row| row.get(0),
+        )
+        .ok()?;
+    log.id = RevlogId(stamp);
+    let live = storage.get_revlog_entry(log.id).ok()??;
+    (live == *log).then_some(())
 }
 
 // A grade saves entire deck rows, including ancestors. Carry the difference

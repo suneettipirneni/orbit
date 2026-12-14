@@ -1,4 +1,4 @@
-use super::{conflicts, decks, merge, packet::Packet, rows::Change, versions};
+use super::{apply::Decoded, conflicts, decks, merge, review_time, versions};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 
 // Each dirty key has a confirmed base and a count of outstanding local writes.
@@ -7,12 +7,14 @@ use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Resul
 pub(super) fn reconcile(
     tx: &Connection,
     cursor: i64,
-    packet: &Packet,
-    changes: &[Change],
-    verdict: versions::Verdict,
+    decoded: &Decoded,
     own: bool,
     fast: bool,
 ) -> Result<(Vec<String>, bool)> {
+    let packet = &decoded.packet;
+    let changes = &decoded.changes;
+    let verdict = decoded.claims.verdict;
+    let mut placement = None;
     let rejected = verdict == versions::Verdict::Conflict;
     let decision = changes
         .iter()
@@ -56,6 +58,11 @@ pub(super) fn reconcile(
         // or competing decision invalidates the entire replacement.
         let merged = if rejected {
             None
+        } else if decoded.projected && change.table == "revlog" && base != change.before {
+            // A different card can already own this millisecond. Leave its
+            // row intact and plan a separate write within this transaction.
+            placement = review_time::plan(tx, change)?;
+            placement.as_ref().map(|_| base.clone())
         } else if decision && change.table == "decks" {
             super::review::correct_deck(&change.before, &change.after, &base)
         } else if decision && change.table == "cards" {
@@ -103,6 +110,16 @@ pub(super) fn reconcile(
         } else {
             merged.ok_or(InvalidQuery)?
         };
+        if spec.name == "revlog" {
+            if own {
+                review_time::release(tx, spec, &k, &mut changed)?;
+            }
+            if !conflict {
+                if let Some(slot) = placement.take() {
+                    slot.publish(tx, spec, &packet.id, own && count > 1, &mut changed)?;
+                }
+            }
+        }
         let publish = count <= i64::from(own);
         if spec.name == "decks" && (value[1] != base[1] || value[1] != live[1]) {
             decks::resolve(tx, &base, &mut value, publish, &mut changed)?;

@@ -60,17 +60,24 @@ pub(super) fn swap(
         // A shared timestamp is safe only if replacing the winner itself.
         // Never overwrite the log of an unrelated card or an earlier step.
         let entry = answer(&step.changes).ok_or(InvalidQuery)?;
-        let time = entry.key[0].as_i64().ok_or(InvalidQuery)?;
-        let before = live(db, entry)?;
-        if !times.insert(time) || (entry.key != accepted.key && !before.is_null()) {
-            return Ok(None);
-        }
-        edits.push(Change {
+        let mut time = entry.key[0].as_i64().ok_or(InvalidQuery)?;
+        let mut replacement = Change {
             table: entry.table.clone(),
             key: entry.key.clone(),
-            before,
+            before: Value::Null,
             after: entry.after.clone(),
-        });
+        };
+        loop {
+            replacement.key[0] = time.into();
+            replacement.after[0] = time.into();
+            let before = live(db, &replacement)?;
+            if (replacement.key == accepted.key || before.is_null()) && times.insert(time) {
+                replacement.before = before;
+                break;
+            }
+            time = time.checked_add(1).ok_or(InvalidQuery)?;
+        }
+        edits.push(replacement);
     }
     if !times.contains(&accepted.key[0].as_i64().ok_or(InvalidQuery)?) {
         edits.push(Change {

@@ -19,6 +19,9 @@ new submissions without version information. Keep any unsent older profile
 intact and use its matching builds to finish syncing before upgrading.
 This applies to the new note tag format too. Current builds replay old tag
 history. Older clients cannot read per-tag writes, and older servers reject them.
+New grades and their undos carry an encrypted replay marker. An older client
+will stop at these packets. Upgrade all clients together. Existing recorded
+conflicts retain their original decisions.
 
 ## Start from an existing collection
 
@@ -285,6 +288,11 @@ space on both devices and the relay.
 - Reviews of different cards count independently. A late answer from an earlier study
   day updates history and the card without consuming today's quota. Check the deck's
   available count, today's review count and study time, and the individual card history.
+- If different cards are graded in the same millisecond, the first accepted grade
+  keeps its history timestamp. Later grades use the next free millisecond in server
+  order. This lets Anki store each answer separately. Orbit preserves original times
+  in the encrypted log. [Three-device tests](test/review-time.test.ts) cover recovery,
+  concurrent answers, and undo before and after sync.
 - If a sync changes the card you're reading, the reviewer keeps the visible face
   and replaces the rating controls. **Show updated card** opens the corrected
   question, **Continue review** opens the current queue, and **Finish review**

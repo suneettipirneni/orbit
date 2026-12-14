@@ -61,16 +61,18 @@ pub(super) struct Decoded {
     pub packet: Packet,
     pub changes: Vec<Change>,
     pub claims: versions::Claims,
+    pub projected: bool,
 }
 
 impl Decoded {
     pub fn new(secret: &[u8], packet: Packet, verdict: Option<versions::Verdict>) -> Result<Self> {
-        let changes = packet::open(secret, &packet)?;
+        let (changes, projected) = packet::open(secret, &packet)?;
         let claims = versions::verify(secret, &packet.body, &changes, verdict)?;
         Ok(Self {
             packet,
             changes,
             claims,
+            projected,
         })
     }
 }
@@ -103,8 +105,8 @@ pub(super) fn write(
         packet,
         changes,
         claims,
-    } = decoded;
-    let verdict = claims.verdict;
+        ..
+    } = &decoded;
     tx.prepare_cached("INSERT INTO orbit_received VALUES(?1,?2)")?
         .execute(params![wire_id, cursor])?;
     // The transport receipt deduplicates a retried page. The original ID
@@ -154,12 +156,12 @@ pub(super) fn write(
             return Err(InvalidQuery);
         }
     } else {
-        versions::confirm(tx, &packet.id, &packet.body, &claims)?;
+        versions::confirm(tx, &packet.id, &packet.body, claims)?;
     }
     let fast = staged && bulk::can_publish(tx, own)?;
-    let (mut changed, conflict) = reconcile(tx, cursor, &packet, &changes, verdict, own, fast)?;
+    let (mut changed, conflict) = reconcile(tx, cursor, &decoded, own, fast)?;
     if fast {
-        bulk::publish(tx, own, conflict, &changes, &mut changed)?;
+        bulk::publish(tx, own, conflict, changes, &mut changed)?;
     }
     if !changed.is_empty() {
         tx.prepare_cached(

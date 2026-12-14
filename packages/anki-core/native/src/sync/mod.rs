@@ -13,6 +13,7 @@ mod packet;
 mod preparation;
 mod reconcile;
 mod review;
+mod review_time;
 mod rows;
 mod sets;
 mod settings;
@@ -122,6 +123,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
         CREATE TABLE IF NOT EXISTS orbit_received(id TEXT PRIMARY KEY,cursor INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TEMP TABLE IF NOT EXISTS orbit_local(enabled INTEGER,secret BLOB);
         CREATE TEMP TABLE IF NOT EXISTS orbit_touched(kind TEXT,k TEXT,prior TEXT,PRIMARY KEY(kind,k));")?;
+    review_time::install(&tx)?;
     sets::install(&tx)?;
     if !seed.is_empty() {
         if tx.query_row("SELECT EXISTS(SELECT 1 FROM orbit_stream)", [], |row| {

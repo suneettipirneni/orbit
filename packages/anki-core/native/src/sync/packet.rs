@@ -1,6 +1,6 @@
 //! The server sees an opaque write set and the sealed changes. The AAD
 //! binds the write set, protocol and schema to the encrypted payload.
-use super::{rows::Change, versions};
+use super::{review_time, rows::Change, versions};
 use ring::{
     aead,
     rand::{SecureRandom, SystemRandom},
@@ -31,7 +31,13 @@ fn aad(header: &str) -> aead::Aad<Vec<u8>> {
 // A fresh random 96-bit nonce identifies each immutable operation. Retries
 // always resend the already sealed bytes, even after process death.
 pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
-    let mut bytes = serde_json::to_vec(changed).map_err(|_| InvalidQuery)?;
+    // Keep the projection version inside the authenticated ciphertext.
+    // Old builds must stop before applying a new review with old rules.
+    let mut bytes = Vec::new();
+    if review_time::eligible(changed) {
+        bytes.push(b'R');
+    }
+    serde_json::to_writer(&mut bytes, changed).map_err(|_| InvalidQuery)?;
     let mut id = [0; 12];
     SystemRandom::new()
         .fill(&mut id)
@@ -52,10 +58,10 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
 }
 
 pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
-    open(&secret(db)?, packet)
+    Ok(open(&secret(db)?, packet)?.0)
 }
 
-pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Vec<Change>> {
+pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<(Vec<Change>, bool)> {
     let id = hex::decode(&packet.id).map_err(|_| InvalidQuery)?;
     if packet.id != hex::encode(&id) {
         return Err(InvalidQuery);
@@ -66,5 +72,11 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Vec<Change>> {
     let data = key(secret)?
         .open_in_place(nonce, aad(header), &mut bytes)
         .map_err(|_| InvalidQuery)?;
-    serde_json::from_slice(data).map_err(|_| InvalidQuery)
+    let projected = data.starts_with(b"R");
+    let payload = data.strip_prefix(b"R").unwrap_or(data);
+    let changes: Vec<Change> = serde_json::from_slice(payload).map_err(|_| InvalidQuery)?;
+    if projected && !review_time::eligible(&changes) {
+        return Err(InvalidQuery);
+    }
+    Ok((changes, projected))
 }

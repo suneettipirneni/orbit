@@ -52,10 +52,14 @@ export function fixture(t: TestContext) {
   // Tests bind an ephemeral port after enrollment. Share that URL while
   // retaining the separate credentials issued to each profile.
   const configFor = (dir: string) => (dir === phone ? { ...phoneConfig, url: config.url } : config);
-  const connect = (dir: string, schedule?: Parameters<typeof replica>[2]) => {
+  const connect = (
+    dir: string,
+    schedule?: Parameters<typeof replica>[2],
+    token = configFor(dir).token,
+  ) => {
     const db = openCollection(join(dir, "collection.anki2"));
     cleanup.push(() => db.close());
-    return { db, ...replica(db, configFor(dir), schedule) };
+    return { db, ...replica(db, { ...configFor(dir), token }, schedule) };
   };
   return {
     relay,

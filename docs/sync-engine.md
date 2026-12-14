@@ -417,6 +417,18 @@ protocol checks every decision ID and the schedule in one conditional write.
 The index stays local and is removed from portable exports. Complex side effects
 and later dependent answers still restrict automatic replacement.
 
+**History identity.** Anki stores a review under its timestamp in milliseconds.
+Two cards can have legitimate answers at the same instant. In keeping with
+[Linear's ordered log](https://linear.app/now/rebuilding-delta-sync-read-path), the
+server's sequence determines replay order. Orbit's [history projection](../packages/anki-core/native/src/sync/review_time.rs)
+keeps the first row at that time and assigns subsequent accepted grades the next
+available millisecond in the confirmed history. Ignore unsent rows when choosing
+the slot. The original timestamp stays in the encrypted operation. The local slot
+index binds the displaced row to the operation ID so Undo and conflict recovery
+can verify it before changing it. Portable exports omit the index and retain the
+distinct history rows. The encrypted payload prefix `R` selects this rule for new
+single-review inserts and undos. Unmarked history retains its original replay rules.
+
 Represent counters as contributions keyed by review ID and study day. Version sibling burial,
 leech tags and other side effects independently. Preserve timestamps and scheduling inputs for
 audit. Order by causality and server sequence, never by device time. Test day rollover, clock

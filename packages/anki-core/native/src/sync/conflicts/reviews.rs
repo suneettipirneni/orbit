@@ -115,7 +115,19 @@ pub(super) fn preview(db: &Connection, steps: &[Step]) -> Result<Option<Preview>
         )
         .optional()?;
     if let Some(packet) = receipt {
-        let winner = decrypt(db, &packet)?;
+        let mut winner = decrypt(db, &packet)?;
+        // The receipt keeps the original timestamp. Resolve its physical
+        // key before checking the live row or offering a replacement.
+        let stamp: Option<i64> = db
+            .prepare_cached("SELECT stamp FROM orbit_review_slots WHERE op=?1")?
+            .query_row([&packet.id], |r| r.get(0))
+            .optional()?;
+        if let Some(stamp) = stamp {
+            if let Some(entry) = winner.iter_mut().find(|c| c.table == "revlog") {
+                entry.key[0] = stamp.into();
+                entry.after[0] = stamp.into();
+            }
+        }
         if let Some(accepted) = answer(&winner) {
             if latest == Some(detail(&accepted.after)) && simple(changes) && simple(&winner) {
                 result.edits =
