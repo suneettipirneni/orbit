@@ -3,6 +3,19 @@
 //! private sets into an already shared collection. Edit records a new user
 //! action. Only the latter two need outbound changes. Replaying the baseline
 //! as new edits would send the same starting collection back to its source.
+//!
+//! Imagine that "Plants" was in the Mac collection when the user paired
+//! a phone. The phone also has a private list called "Exam" from an older
+//! version of Orbit. The user then adds a card to Exam while offline.
+//!
+//!   action                              what the relay needs
+//!   seed Plants in the starting copy    nothing, both copies have it
+//!   import Exam from this phone         one creation with its members
+//!   add another card to Exam            one membership change
+//!   restart after a crash               retry existing IDs, no new Exam
+//!
+//! A membership is a reference to a card. Removing that reference
+//! from Exam leaves the underlying card and its review history alone.
 
 use super::{read::titles, valid_card, valid_id, valid_title, Card};
 use crate::sync::journal;
@@ -87,6 +100,10 @@ pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) 
     }
     let tx = db.unchecked_transaction()?;
     super::require_capture(&tx)?;
+    // This marker answers "did we already copy the old private list?"
+    // A crash after the marker but before queuing the sets could leave
+    // them permanently invisible to the Mac. Keep both in this transaction
+    // so the next launch sees either the entire import or no marker.
     let first = tx.execute(
         "INSERT OR IGNORE INTO orbit_set_imports VALUES(?1)",
         [source],
@@ -112,6 +129,10 @@ pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
             Err(InvalidQuery)
         }
     };
+    // We can catch a duplicate title on this device immediately. Two
+    // offline devices can still choose the same name for different sets.
+    // read::titles adds a display suffix in that case. Stable IDs keep
+    // the two lists separate even when the titles happen to match.
     let unique = |id: &str, name: &str| {
         let folded = name.to_lowercase();
         if !valid_title(name)
@@ -142,6 +163,10 @@ pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
             tx.execute("UPDATE orbit_sets SET deleted_at=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE id=?1",[id])?;
         }
         Edit::Restore { id, deleted_at } => {
+            // The restore button refers to one specific deletion.
+            // If a peer restored the set and deleted it again while the
+            // dialog was open, the old button must not undo that new
+            // deletion. Compare the saved value, never the local clock.
             if deleted_at <= 0 || !all.iter().any(|(k, _, t)| *k == id && *t == deleted_at) {
                 return Err(InvalidQuery);
             }

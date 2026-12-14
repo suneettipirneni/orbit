@@ -8,6 +8,22 @@
 //! merged     [front B, back Y]
 //! ```
 //!
+//! Suppose a Basic note starts as ["Star?", "Sun"]. The Mac changes
+//! the front to "Closest star?" and the phone changes the back to
+//! "The Sun". Neither has downloaded the other edit yet.
+//!
+//!   Mac uploads first     relay accepts the front at position 41
+//!   phone uploads second  relay accepts the back at position 42
+//!
+//! The phone's packet still contains the *old* front. Copying the
+//! entire packet over position 41 would undo the Mac edit. Instead,
+//! compare the phone's before and after values to find what it wrote.
+//! Apply only that difference to the confirmed row through position 41.
+//! Both devices should end up with ["Closest star?", "The Sun"].
+//!
+//! The relay already checked the opaque field versions. This function
+//! runs on a device with the key, after reconcile.rs has ruled out a
+//! rejected operation. It cannot turn a server rejection into a win.
 //! A different edit of the same field cannot be resolved by column order.
 //! Return None to let reconcile retain the entire operation. Special cases
 //! below must match the resources claimed in versions/resources.rs. For
@@ -48,6 +64,9 @@ pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -
             let old = base[6].as_str()?.split('\u{1f}').collect::<Vec<_>>();
             let new = next[6].as_str()?.split('\u{1f}').collect::<Vec<_>>();
             let mut fields = current[6].as_str()?.split('\u{1f}').collect::<Vec<_>>();
+            // Positions only mean the same thing if the note type
+            // (column 2) and number of fields still match. Field zero
+            // might be "Question" on one type and "Hint" on another.
             if old.len() != new.len()
                 || new.len() != fields.len()
                 || current[2] != base[2]
@@ -55,6 +74,15 @@ pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -
             {
                 return None;
             }
+            // Start with the receiver's confirmed fields. For each one:
+            //
+            //   sender left it alone       keep the receiver's value
+            //   receiver has the old text  install the sender's change
+            //   receiver has the new text  both agree
+            //   receiver has a third text  preserve the edit for comparison
+            //
+            // No database writes happen inside this loop. If the last
+            // field is ambiguous, discard the tentative first fields too.
             for i in 0..old.len() {
                 if new[i] != old[i] {
                     if fields[i] != old[i] && fields[i] != new[i] {
@@ -97,6 +125,10 @@ pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -
         }
         _ => return None,
     };
+    // Modification time and Anki's update sequence number sit next
+    // to each other at different offsets in each table. They describe
+    // the write. Neither decides whose edit wins, so a phone with a
+    // fast clock cannot claim the other device's version of a field.
     let stamp = if change.table == "cards" {
         4
     } else if change.table == "notes" {

@@ -36,6 +36,24 @@ pub(in crate::sync) fn tracks_guids(changes: &[Change]) -> bool {
         .any(|change| changed_guids(change).next().is_some())
 }
 
+// Each paired device has the same secret. HMAC turns a description into
+// a repeatable label using that secret. Derive a key for this one purpose
+// so these labels have their own namespace within the collection.
+//
+// Imagine the Mac edits the front and the phone edits the back of note 17.
+// The letters below stand for 16-byte labels, shown as hex on the wire.
+//
+//   input on either device    label the server can compare
+//   field/0/[17]  --------->  F
+//   field/1/[17]  --------->  B
+//   field/0/[18]  --------->  X
+//
+// If two edits to F cite the same starting version, the first one
+// accepted changes that version. The relay retains the second edit as
+// a conflict. An edit to B can proceed independently. The relay learns
+// which labels repeat. The question and answer stay encrypted.
+// Using the field text in the label would break this property. Changing
+// the text would give the same field a new label on every edit.
 fn version_key(secret: &[u8]) -> hmac::Key {
     let derived = hmac::sign(
         &hmac::Key::new(hmac::HMAC_SHA256, secret),
@@ -101,6 +119,11 @@ pub(super) fn keys(
                 }
             }
             "notes" => {
+                // The notes table packs all the fields into one string.
+                // Column 6 is that string (see rows.rs). Split it at
+                // Anki's unit separator, preserving even empty answers.
+                // Use the longer length so removing a trailing field
+                // claims its former position as well as adding one does.
                 let before = old[6]
                     .as_str()
                     .unwrap_or("")

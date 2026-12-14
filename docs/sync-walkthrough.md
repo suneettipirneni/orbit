@@ -82,6 +82,29 @@ The [local card index](../packages/anki-core/native/src/sync/conflicts/by_card.r
 
 **Keep current** leaves Easy active. When **Restore retained** is available, it replaces Easy with Again and Good together. The review total becomes two and the next interval comes from Good. Orbit saves the choice locally and queues it for the relay. If another answer has already changed the schedule, the [version check](../packages/anki-core/native/src/sync/conflicts/mod.rs) can stop the swap locally or the relay can reject the pending choice. Reopen the comparison to see the latest history. The [two-device browser test](../apps/sync/test/review-branch-browser.test.ts) walks through the successful swap.
 
+### What if both devices edit the same note offline?
+
+A Basic note has two fields. The Mac corrects the question and the phone
+expands the answer. Both devices save their own full row. The relay can
+compare [opaque labels for the fields](../packages/anki-core/native/src/sync/versions/resources.rs)
+without reading either value.
+
+```text
+                            question           answer
+starting copy               Star?              Sun
+Mac writes field 0          Closest star?      Sun
+phone writes field 1        Star?              The Sun
+after replay on both        Closest star?      The Sun
+```
+
+The relay accepts both changes because the fields have separate versions.
+The [merge code](../packages/anki-core/native/src/sync/merge.rs) compares
+each sender's old and new values. It leaves the question alone when applying
+the phone's change. The [two-device test](../apps/sync/test/note-fields.test.ts)
+also tries the opposite order and drops a reply. If both writers had changed
+the question from the same starting version, the relay would retain the
+later submission [for comparison](../apps/sync/test/conflicts.test.ts).
+
 ### What if a change arrives while I'm still typing?
 
 Imagine the phone editor opened a note with front A and back B. You type C on the back. Before you save, the Mac changes the front to X and the phone receives it. The local database now has X and B. Saving the whole form as A and C would undo the Mac edit, and the server would see a valid edit based on the latest version.
