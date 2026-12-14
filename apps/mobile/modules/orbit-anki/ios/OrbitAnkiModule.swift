@@ -8,15 +8,7 @@ private func json<T: Encodable>(_ value: T) throws -> String {
 }
 
 public final class OrbitAnkiModule: Module {
-    private let collection: Collection = {
-        #if DEBUG
-        let replica = URL.documentDirectory.appending(path: "Orbit Replica")
-        if FileManager.default.fileExists(atPath: replica.appending(path: "orbit-sync.json").path) {
-            return Collection(folder: replica)
-        }
-        #endif
-        return Collection(widgetFile: WidgetSnapshot.file)
-    }()
+    private let collection = OrbitProfile.open()
 
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
@@ -34,6 +26,13 @@ public final class OrbitAnkiModule: Module {
         }
 
         let db = collection
+        Function("hasOrbitProfile") { OrbitProfile.installed }
+        Function("selectOrbitProfile") { (paired: Bool) throws in
+            try OrbitProfile.choose(paired)
+        }
+        AsyncFunction("pairOrbit") { (uri: String) async throws in
+            try await OrbitProfile.join(uri)
+        }
         AsyncFunction("syncOrbit") { (wait: Bool) async throws -> String in
             try await json(db.syncOrbit(wait: wait))
         }

@@ -2,13 +2,6 @@ import Foundation
 import Testing
 @testable import OrbitAnki
 
-// The Node integration fixture supplies a one-use URL for a fresh collection.
-// Standalone engine tests never contact an external service.
-private struct ReplicaSeed: Decodable {
-    let config: [String: String]
-    let collection: Data
-}
-
 struct RelayTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ORBIT_TEST_SEED"] != nil))
     func roundTripToMac() async throws {
@@ -16,14 +9,17 @@ struct RelayTests {
         let url = try #require(URL(string: endpoint))
         try #require(url.host == "127.0.0.1")
         let (bytes, _) = try await URLSession.shared.data(from: url)
-        let seed = try JSONDecoder().decode(ReplicaSeed.self, from: bytes)
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try seed.collection.write(to: root.appending(path: "collection.anki2"))
-        try JSONEncoder().encode(seed.config).write(to: root.appending(path: "orbit-sync.json"))
-
-        let phone = Collection(folder: root)
+        let target = root.appending(path: "Replica")
+        try await OrbitPairing.shared.install(bytes, at: target)
+        let id = try String(contentsOf: target.appending(path: "orbit-account"), encoding: .utf8)
+        defer { LinkKeychain.remove(id) }
+        #expect(!FileManager.default.fileExists(atPath: target.appending(path: "orbit-sync.json").path))
+        let media = try Data(contentsOf: target.appending(path: "collection.media/moon.png"))
+        #expect(media == Data(repeating: 7, count: 1024 * 1024 + 42))
+        await #expect(throws: OrbitError.self) { try await OrbitPairing.shared.install(bytes, at: target) }
+        let phone = Collection(folder: target)
         let page = try #require(try await phone.syncOrbit(wait: false))
         #expect(page.changed && page.cursor == 1)
         let front = try await phone.firstField()

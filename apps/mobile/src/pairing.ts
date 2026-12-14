@@ -1,0 +1,61 @@
+import { Alert } from "react-native";
+import { getDocumentAsync } from "expo-document-picker";
+import { File } from "expo-file-system";
+import { db, report } from "./collection";
+
+function restart(paired: boolean) {
+  Alert.alert(
+    "Reopen Orbit",
+    paired
+      ? "The paired collection will open next time. Changes here stay in the current collection."
+      : "Your original collection will open next time. Your paired copy will stay on this device.",
+  );
+}
+
+async function pair() {
+  const result = await getDocumentAsync({ copyToCacheDirectory: true });
+  if (result.canceled) return;
+  const { uri, name } = result.assets[0];
+  // Only the native installer decodes this invitation. Discard the picker's
+  // temporary copy on every exit, leaving the original in Files untouched.
+  const temporary = new File(uri);
+  try {
+    if (!name.toLowerCase().endsWith(".orbit"))
+      throw Error("Choose the join.orbit file created on your Mac.");
+    await db.pairOrbit(uri);
+    restart(true);
+  } finally {
+    if (temporary.exists) temporary.delete();
+  }
+}
+
+export function managePairing(begin: (work: () => Promise<void>) => void) {
+  if (!db.hasOrbitProfile()) {
+    Alert.alert(
+      "Pair with Orbit Sync?",
+      "Choose a private invitation from a Mac you trust. Orbit will download a separate copy of that collection and its media. Your current cards stay here. This feature is experimental.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Choose invitation", onPress: () => begin(pair) },
+      ],
+    );
+    return;
+  }
+  const select = (paired: boolean) => {
+    try {
+      db.selectOrbitProfile(paired);
+      restart(paired);
+    } catch (error) {
+      report(error);
+    }
+  };
+  Alert.alert(
+    "Orbit Sync",
+    "Choose which collection opens next time. Only the paired collection syncs.",
+    [
+      { text: "Paired collection", onPress: () => select(true) },
+      { text: "Original collection", onPress: () => select(false) },
+      { text: "Cancel", style: "cancel" },
+    ],
+  );
+}

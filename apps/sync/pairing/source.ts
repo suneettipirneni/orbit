@@ -1,0 +1,90 @@
+import { constants } from "node:fs";
+import { copyFile, lstat, mkdir, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { openCollection } from "@orbit/anki-core";
+import { snapshotAnkiDatabase } from "../../../packages/anki-renderer/src/node/package/export-source.ts";
+import { checkName } from "./format.ts";
+
+const tables = new Set([
+  "col",
+  "notes",
+  "cards",
+  "revlog",
+  "graves",
+  "config",
+  "deck_config",
+  "fields",
+  "templates",
+  "notetypes",
+  "decks",
+  "tags",
+]);
+
+// Only open the source through the read-only SQLite backup API. Reject
+// unknown tables rather than copying another replica's pending overlays,
+// extension data or any locally stored credentials to paired devices.
+export async function stageDatabase(
+  source: string,
+  scratch: string,
+  destination: string,
+  key: string,
+) {
+  await snapshotAnkiDatabase(source, scratch);
+  {
+    using db = new DatabaseSync(scratch, { allowExtension: false });
+    db.exec("PRAGMA trusted_schema=OFF");
+    if (db.prepare("SELECT ver FROM col").get()?.ver !== 18)
+      throw Error("Pairing requires a schema-18 collection.");
+    const objects = db
+      .prepare(
+        "SELECT type,name FROM sqlite_schema WHERE type != 'index' AND name NOT GLOB 'sqlite_*'",
+      )
+      .all();
+    if (objects.some((row) => row.type !== "table" || !tables.has(String(row.name))))
+      throw Error("Choose an unlinked collection without extension tables, triggers or views.");
+    // Preserve scheduling inputs, discard add-on config and device preferences.
+    // Rebuild the database below to leave deleted data and free pages behind.
+    db.exec(`DELETE FROM config WHERE key NOT IN (
+      'creationOffset','firstDayOfWeek','rollover','lastUnburied','collapseTime','newSpread',
+      'nextPos','schedVer','sched2021','dayLearnFirst','fsrs','fsrsShortTermWithStepsEnabled',
+      'loadBalancerEnabled','applyAllParentLimits','newCardsIgnoreReviewLimit'
+    );
+    UPDATE col SET conf='',models='',decks='',dconf='',tags='';`);
+  }
+  // Native SQLite supplies Anki's custom collations for integrity checks
+  // and VACUUM. Only the private snapshot is modified by opening Anki.
+  using db = openCollection(scratch);
+  if (db.query("PRAGMA quick_check")[0]?.[0] !== "ok") throw Error("Damaged collection snapshot.");
+  db.invoke("OrbitSync", { action: "enable", key });
+  db.query("VACUUM INTO ?", [destination]);
+  const [notes, cards, reviews] = ["notes", "cards", "revlog"].map((table) =>
+    Number(db.query("SELECT count(*) FROM " + table)[0][0]),
+  );
+  return { notes, cards, reviews };
+}
+
+export async function stageMedia(source: string, destination: string) {
+  await mkdir(destination, { mode: 0o700 });
+  const stats = await lstat(source).catch((e: NodeJS.ErrnoException) => {
+    if (e.code !== "ENOENT") throw e;
+    return undefined;
+  });
+  if (!stats) return 0;
+  if (!stats.isDirectory()) throw Error("Expected a local media directory.");
+  let count = 0;
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    if (entry.name === ".DS_Store" || entry.name === ".trash") continue;
+    checkName(entry.name);
+    if (!entry.isFile()) throw Error("Remove media symlinks or subfolders before pairing.");
+    const original = join(source, entry.name);
+    const before = await lstat(original);
+    if (!before.isFile()) throw Error("Media changed during enrollment.");
+    await copyFile(original, join(destination, entry.name), constants.COPYFILE_EXCL);
+    const after = await lstat(original);
+    if (before.ino !== after.ino || before.ctimeMs !== after.ctimeMs)
+      throw Error("Media changed during enrollment. Close the collection and try again.");
+    count++;
+  }
+  return count;
+}

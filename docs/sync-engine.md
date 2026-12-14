@@ -3,7 +3,10 @@
 **Milestone proposal for `next` · Mac, iPhone and iPad · baseline `cd3efc1`**
 
 The current experiment includes a [vanilla JS client and React bindings](../packages/sync-client/README.md)
-and a [self-hosted Rust relay](../apps/sync/README.md) for replicas created from a common seed.
+and a [self-hosted Rust relay](../apps/sync/README.md). An owner can now fork a schema-18
+collection and its media into an encrypted seed at cursor zero. The receiving device verifies
+the private invitation, installs a separate copy, then follows the log. Invitations are
+reusable and ongoing media replication and revocation are still open.
 The relay guide lists coverage and known limitations. The goals below describe the full milestone.
 
 A student grades a card on the train, edits the next one, and quits in a tunnel. On reopening,

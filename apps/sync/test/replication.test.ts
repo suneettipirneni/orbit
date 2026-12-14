@@ -1,23 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fixture } from "./fixture.ts";
+import { fixture, grade } from "./fixture.ts";
 import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
-
-function grade(db: CoreCollection, rating: "good" | "easy") {
-  const { cards } = db.invoke<{
-    cards: { card: { id: string }; states: { current: object; good: object; easy: object } }[];
-  }>("GetQueuedCards", { fetchLimit: 1 });
-  const { card, states } = cards[0];
-  db.invoke("AnswerCard", {
-    cardId: card.id,
-    currentState: states.current,
-    newState: states[rating],
-    rating: rating.toUpperCase(),
-    answeredAtMillis: String(Date.now()),
-    millisecondsTaken: 1200,
-  });
-}
 
 function edit(db: CoreCollection, index: number, value: string) {
   const nid = db.query("SELECT min(id) FROM notes")[0][0];

@@ -1,0 +1,108 @@
+import CryptoKit
+import Foundation
+
+struct OrbitInvite: Decodable, Sendable {
+    let version: Int
+    let url: URL
+    let token: String
+    let manifest: String
+    let secret: Data
+
+    func validate() throws {
+        try OrbitLink.validate(url, token: token)
+        guard version == 1, secret.count == 32, OrbitLink.validID(manifest) else {
+            throw OrbitError("Invalid Orbit invitation.")
+        }
+    }
+
+    struct File: Decodable, Sendable {
+        let name: String
+        let size: Int
+        let sha256: String
+        let chunks: [String]
+    }
+
+    struct Manifest: Decodable, Sendable {
+        let version: Int
+        let key: String
+        let database: File
+        let media: [File]
+    }
+}
+
+private extension SHA256.Digest {
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
+}
+
+struct SnapshotDownload {
+    let invite: OrbitInvite
+    let cache: URL
+    private static let limit = 8 * 1024 * 1024
+
+    // Cache ciphertext by digest. A corrupt cached chunk is replaceable,
+    // while the manifest still authenticates its expected content and order.
+    private func object(_ id: String, kind: String) async throws -> Data {
+        try Task.checkCancellation()
+        guard OrbitLink.validID(id) else { throw OrbitError("Invalid snapshot identifier.") }
+        let file = cache.appending(path: id)
+        let bytes: Data
+        if let saved = try? Data(contentsOf: file), SHA256.hash(data: saved).hex == id {
+            bytes = saved
+        } else {
+            let url = invite.url.deletingLastPathComponent().appending(path: "objects").appending(path: id)
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+            request.setValue("Bearer " + invite.token, forHTTPHeaderField: "Authorization")
+            let (data, response) = try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  (28...Self.limit).contains(data.count), SHA256.hash(data: data).hex == id else {
+                throw OrbitError("Couldn’t verify the download. Choose the same invitation to retry.")
+            }
+            try data.write(to: file, options: .atomic)
+            bytes = data
+        }
+        return try AES.GCM.open(AES.GCM.SealedBox(combined: bytes),
+                                using: SymmetricKey(data: invite.secret),
+                                authenticating: Data("Orbit/seed/v1/\(kind)".utf8))
+    }
+
+    private func install(_ file: OrbitInvite.File, in folder: URL) async throws {
+        let name = file.name
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+              !name.contains("\\"), !name.contains(":"), !name.utf8.contains(0) else {
+            throw OrbitError("Unsupported filename in Orbit snapshot.")
+        }
+        let target = folder.appending(path: name)
+        // Exclusive creation catches case and Unicode collisions on this device.
+        try Data().write(to: target, options: .withoutOverwriting)
+        let handle = try FileHandle(forWritingTo: target)
+        defer { try? handle.close() }
+        var hash = SHA256()
+        var size = 0
+        for id in file.chunks {
+            let data = try await object(id, kind: "chunk")
+            size += data.count
+            guard size <= file.size else { throw OrbitError("Unexpected snapshot size.") }
+            hash.update(data: data)
+            try handle.write(contentsOf: data)
+        }
+        guard size == file.size, hash.finalize().hex == file.sha256 else {
+            throw OrbitError("The downloaded file did not match the snapshot.")
+        }
+        try handle.synchronize()
+    }
+
+    func restore(in folder: URL) async throws -> OrbitLink {
+        let bytes = try await object(invite.manifest, kind: "manifest")
+        let manifest = try JSONDecoder().decode(OrbitInvite.Manifest.self, from: bytes)
+        guard manifest.version == 1, manifest.database.name == "collection.anki2" else {
+            throw OrbitError("Unsupported Orbit snapshot.")
+        }
+        let link = OrbitLink(key: manifest.key, token: invite.token, url: invite.url)
+        try link.validate()
+        try await install(manifest.database, in: folder)
+        let media = folder.appending(path: "collection.media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: false)
+        for file in manifest.media { try await install(file, in: media) }
+        return link
+    }
+}

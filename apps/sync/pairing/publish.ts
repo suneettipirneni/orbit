@@ -1,0 +1,69 @@
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { constants } from "node:fs";
+import { mkdir, open, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  checkName,
+  chunkSize,
+  digest,
+  endpoint,
+  objectLimit,
+  type Invite,
+  type Manifest,
+  type SeedFile,
+} from "./format.ts";
+
+// Pairing uses a fresh key, separate from the long-lived change stream.
+// CryptoKit's combined representation is nonce || ciphertext || tag.
+export async function publishSeed(
+  folder: string,
+  relay: string,
+  config: { key: string; url: string; token: string },
+): Promise<Invite> {
+  const url = endpoint(config.url).href;
+  const objects = join(relay, "objects");
+  await mkdir(objects, { mode: 0o700 });
+  const secret = randomBytes(32);
+  async function put(bytes: Buffer, kind: "manifest" | "chunk") {
+    if (bytes.length > objectLimit - 28)
+      throw Error("Snapshot manifest exceeds the 8 MiB pairing limit.");
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", secret, nonce);
+    cipher.setAAD(Buffer.from("Orbit/seed/v1/" + kind));
+    const sealed = Buffer.concat([
+      nonce,
+      cipher.update(bytes),
+      cipher.final(),
+      cipher.getAuthTag(),
+    ]);
+    const id = digest(sealed);
+    await writeFile(join(objects, id), sealed, { mode: 0o600, flag: "wx", flush: true });
+    return id;
+  }
+  async function store(directory: string, name: string): Promise<SeedFile> {
+    checkName(name);
+    const hash = createHash("sha256");
+    const chunks: string[] = [];
+    let size = 0;
+    await using file = await open(join(directory, name), constants.O_RDONLY | constants.O_NOFOLLOW);
+    const stream = file.createReadStream({ highWaterMark: chunkSize, autoClose: false });
+    for await (const bytes of stream) {
+      hash.update(bytes);
+      size += bytes.length;
+      chunks.push(await put(bytes, "chunk"));
+    }
+    return { name, size, sha256: hash.digest("hex"), chunks };
+  }
+  const database = await store(folder, "collection.anki2");
+  const media: SeedFile[] = [];
+  const directory = join(folder, "collection.media");
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile()) throw Error("Expected a flat media directory.");
+    media.push(await store(directory, entry.name));
+  }
+  // The invite is the commit point. Never hand out a manifest until all
+  // referenced objects are durable files in the private relay directory.
+  const snapshot: Manifest = { version: 1, key: config.key, database, media };
+  const manifest = await put(Buffer.from(JSON.stringify(snapshot)), "manifest");
+  return { version: 1, url, token: config.token, manifest, secret: secret.toString("base64") };
+}

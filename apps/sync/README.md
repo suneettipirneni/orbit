@@ -5,10 +5,60 @@ One process serves one private collection. It stores encrypted change packets in
 Devices keep the working collection, its encryption key, and their pending operations.
 Clients send changes immediately and use a 10-second long poll while idle.
 
-Use **disposable replicas**. This build exercises the protocol with a common seed. It does
-not yet enroll existing profiles, transfer attachments, or support account recovery.
+Use **test copies**. Keep the original and a separate backup. The initial encrypted
+snapshot can include cards, review history and media. Later media changes stay local.
+There is no account recovery or per-device revocation yet.
 
-## Start a pair
+## Start from an existing collection
+
+Install the [build prerequisites](../../docs/source-build.md), then run
+`pnpm install --frozen-lockfile` and `pnpm build` from the repository root.
+Choose a single source of truth and quit the apps using it. If you use AnkiWeb, finish
+any desired sync first. The following command creates a fork. It leaves the old profile
+and the remote account alone. Subsequent edits in the original do not reach the fork.
+
+```sh
+mkdir -p .orbit-data
+node apps/sync/enroll.ts "/path/to/User 1/collection.anki2" .orbit-data/pair https://sync.example.org/v1/changes
+```
+
+Use `http://127.0.0.1:4181/v1/changes` for testing on one Mac with an iOS simulator.
+The output directory must be new. Check the printed note, card, review and media counts.
+Setup accepts an unlinked schema-18 database and regular files in its sibling
+`collection.media` folder. It rejects extension tables, views, triggers and symlinks.
+It filters config to scheduling inputs and omits side stores, approvals and history
+outside the collection. All regular media files are included, even unreferenced ones,
+apart from Finder metadata and the media trash.
+
+- Keep `pair/mac` local. Open it with the [Mac or web commands below](#connect-the-apps).
+- Copy **only** `pair/relay` to the host. Include its token and entire `objects` folder.
+  Start the [Rust server](#run-the-rust-server) before pairing other devices.
+- Transfer `pair/join.orbit` privately to a device you trust. **Anyone with this reusable
+  invitation can read and change the collection.** Keep it out of source control, web
+  hosting and shared storage. A token alone cannot decrypt the seed.
+
+### Join from another device
+
+On iPhone or iPad, use a native build from this branch. From the library's **+** menu
+choose **Orbit Sync → Choose invitation**. Select `join.orbit` in Files. After confirmation,
+quit and reopen Orbit. The paired collection has its own folder. Choose **Orbit Sync →
+Original collection** and reopen to return to your local data. Only one paired collection
+is supported. The app stores the connection credentials in Keychain. Remove the invitation
+from Files when finished. The widget continues to reflect the original collection.
+
+For another Mac or browser workspace, install the verified seed into a new directory.
+
+```sh
+node apps/sync/join.ts /private/path/join.orbit ".orbit-data/second/User 1"
+ORBIT_WEB_DATA_DIR="$PWD/.orbit-data/second/User 1" node apps/api/src/start.ts
+```
+
+If the transfer stops, retry with the same invitation and destination. Clients recheck
+cached ciphertext and fetch missing or corrupt objects. They verify the files and open
+the native database in staging before installing it. The first connection then replays
+all later changes. Pairing leaves existing profiles in place and does not merge them.
+
+## Start a sample pair instead
 
 From the Orbit repository root, install the [build prerequisites](../../docs/source-build.md).
 Generate two test profiles locally. The final argument is the URL both devices will use.
@@ -75,8 +125,9 @@ and recover the latest stream before resuming. The log currently grows without c
 
 ## Connect the apps
 
-Run from the repository root. For two local clients, use separate terminals and open the
-printed workspace URL in each case. Both use the same React provider as the desktop workspace.
+Run from the repository root. The first command opens the Mac copy of either setup.
+The second command uses the phone folder from the sample pair only. Use separate terminals
+and open the printed workspace URLs. Both use the same React provider as the desktop workspace.
 
 ```sh
 ORBIT_WEB_DATA_DIR="$PWD/.orbit-data/pair/mac/User 1" node apps/api/src/start.ts
@@ -89,7 +140,8 @@ Alternatively open the Mac copy in Electron.
 ORBIT_DATA_DIR="$PWD/.orbit-data/pair/mac" pnpm --filter @orbit/desktop start
 ```
 
-For [iOS](../mobile/README.md), use a local Debug build. With the app stopped, copy the
+For [iOS](../mobile/README.md) use the [invitation flow](#join-from-another-device) above.
+For the sample pair only, use a local Debug build. With the app stopped, copy the
 `phone` directory as `Documents/Orbit Replica` in the app sandbox. The Debug build selects
 this separate folder when it contains `orbit-sync.json`. The ordinary application support
 collection stays untouched. The Release build ignores this Debug shortcut. A physical device
@@ -102,6 +154,11 @@ for AnkiWeb or collection replacement.
 
 ## Protocol and limits
 
+- `GET /v1/objects/{digest}` requires the same bearer token as the log. Objects are
+  addressed by SHA-256 of their sealed bytes. The encrypted manifest lists file names,
+  byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
+  has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
+  chunks with AES-256-GCM. Keep this initial seed with every relay backup.
 - `POST /v1/changes` accepts a bearer token and JSON `{cursor, packets, wait}`. Each packet has
   a random 96-bit hex ID and a hex sealed body. The response contains `head` and ordered
   `changes` with a cursor for each ID and body. Repeated IDs with the same bytes are safe.
@@ -116,7 +173,7 @@ for AnkiWeb or collection replacement.
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
   operations are retained as encrypted alternatives. Use the native `OrbitSync` action
   `conflicts` to inspect the latest 50. There is no interactive resolution flow yet.
-  A remote apply clears the native undo stack. Local scheduling preferences, media,
+  A remote apply clears the native undo stack. Later changes to scheduling preferences, media,
   study sets, Time Machine and edits outside native Anki transactions are outside coverage.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and
   foreground lifecycle run in the [JavaScript client](../../packages/sync-client/README.md).
@@ -134,7 +191,9 @@ node apps/sync/benchmark.ts
 ```
 
 The optional browser test needs Chrome and the built web app. Set `ORBIT_SYNC_SIMULATOR` to
-an available simulator UDID for a Mac edit and iOS grade round trip. This test runs the
-[mobile engine suite](../mobile/README.md) and uses a one-use loopback URL to deliver a
-temporary seed to the simulator. The benchmark measures native
+an available simulator UDID for a Mac edit and iOS grade round trip. Install CocoaPods
+via Homebrew or make the `xcodeproj` gem available to Ruby. The test generates an isolated
+simulator app under `.build` so the [mobile engine suite](../mobile/README.md) can exercise
+Keychain. A one-use loopback URL delivers a temporary invitation. The simulator downloads
+the encrypted database and media from the relay. The benchmark measures native
 grade and undo only, using a temporary 500-deck, 100,000-card collection.

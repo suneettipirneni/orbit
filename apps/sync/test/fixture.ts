@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { type TestContext } from "node:test";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { setup } from "../setup.ts";
 import { spawn } from "node:child_process";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 type Cleanup = (() => void | Promise<void>)[];
-async function startRelay(cleanup: Cleanup, directory: string, port = 0) {
+export async function startRelay(cleanup: Cleanup, directory: string, port = 0) {
   const binary =
     process.env.ORBIT_SYNC_BINARY ??
     fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
@@ -55,6 +55,7 @@ export function fixture(t: TestContext) {
     return { db, ...replica(db, config) };
   };
   return {
+    relay,
     mac,
     phone,
     config,
@@ -62,4 +63,19 @@ export function fixture(t: TestContext) {
     cleanup,
     startRelay: (port?: number) => startRelay(cleanup, relay, port),
   };
+}
+
+export function grade(db: CoreCollection, rating: "good" | "easy") {
+  const { cards } = db.invoke<{
+    cards: { card: { id: string }; states: { current: object; good: object; easy: object } }[];
+  }>("GetQueuedCards", { fetchLimit: 1 });
+  const { card, states } = cards[0];
+  db.invoke("AnswerCard", {
+    cardId: card.id,
+    currentState: states.current,
+    newState: states[rating],
+    rating: rating.toUpperCase(),
+    answeredAtMillis: String(Date.now()),
+    millisecondsTaken: 1200,
+  });
 }

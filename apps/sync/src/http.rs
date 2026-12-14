@@ -13,7 +13,7 @@ use axum::{
     Json, Router,
 };
 
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::sync::Semaphore;
 
@@ -26,7 +26,7 @@ struct Relay {
     permits: Arc<Semaphore>,
 }
 
-pub fn router(log: Log, token: &str) -> Router {
+pub fn router(log: Log, token: &str, objects: PathBuf) -> Router {
     let relay = Relay {
         log,
         authorization: Arc::new(format!("Bearer {token}")),
@@ -34,6 +34,10 @@ pub fn router(log: Log, token: &str) -> Router {
     };
     Router::new()
         .route("/v1/changes", post(changes))
+        .route(
+            "/v1/objects/{digest}",
+            get(crate::snapshot::download).layer(axum::Extension(objects)),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .route_layer(middleware::from_fn_with_state(relay.clone(), authenticate))
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))

@@ -1,24 +1,6 @@
 import Foundation
 
-struct OrbitLink: Decodable, Sendable {
-    let key: String
-    let token: String
-    let url: URL
-
-    static func read(_ folder: URL) throws -> OrbitLink? {
-        let file = folder.appending(path: "orbit-sync.json")
-        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        let link = try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
-        guard link.url.scheme == "https" || (link.url.scheme == "http" && link.url.host == "127.0.0.1"),
-              link.url.user == nil, link.url.password == nil,
-              link.url.path == "/v1/changes", link.url.query == nil, link.url.fragment == nil,
-              link.key != link.token, link.token.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil
-        else { throw OrbitError("Invalid Orbit Sync configuration.") }
-        return link
-    }
-}
-
-private final class RelaySession: NSObject, URLSessionTaskDelegate {
+final class RelaySession: NSObject, URLSessionTaskDelegate {
     static let shared = RelaySession()
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,

@@ -42,7 +42,9 @@ The filter menu includes due, new, learning, review, marked, suspended and burie
 
 Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export transfer copies and do not reconcile review histories.
 
-On `next`, a Debug build can connect a separate disposable collection to [Orbit Sync](../sync/README.md). Your regular collection stays local.
+On `next`, choose **+ → Orbit Sync** to [pair a separate test copy](../sync/README.md#join-from-another-device)
+with a private `join.orbit` invitation. Reopen Orbit to switch collections. Your regular
+collection stays local. Media transfers during setup only.
 
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 

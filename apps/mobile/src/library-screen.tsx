@@ -11,6 +11,7 @@ import { LibrarySplit, LibraryOverview } from "./library";
 import { Alert, Text, View } from "react-native";
 import { db, due, report } from "./collection";
 import { useLibrary } from "./use-library";
+import { managePairing } from "./pairing";
 import { Queue, PlanetPair, Session, Today } from "./decks";
 import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
@@ -44,6 +45,7 @@ function Decks({ library }: { library: boolean }) {
   const [selection, select] = useState("today");
   const [draft, setQuery] = useState("");
   const [available, setAvailable] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const today = pad && !library;
   const query = useDeferredValue(draft);
   const split = !pad && (wide || selection !== "today");
@@ -124,7 +126,11 @@ function Decks({ library }: { library: boolean }) {
         </>
       )}
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add or import" disabled={busy}>
+        <Stack.Toolbar.Menu
+          icon="plus"
+          accessibilityLabel="Add or import"
+          disabled={busy || pairing}
+        >
           <Stack.Toolbar.MenuAction icon="square.and.pencil" onPress={() => router.push("/editor")}>
             Add note
           </Stack.Toolbar.MenuAction>
@@ -139,6 +145,19 @@ function Decks({ library }: { library: boolean }) {
             onPress={() => start(() => pick().catch(report))}
           >
             Import deck
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="arrow.triangle.2.circlepath"
+            onPress={() =>
+              managePairing((work) => {
+                setPairing(true);
+                void work()
+                  .catch(report)
+                  .finally(() => setPairing(false));
+              })
+            }
+          >
+            Orbit Sync
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
@@ -158,7 +177,13 @@ function Decks({ library }: { library: boolean }) {
   const fresh = !decks.some((d) => d.totalIncludingChildren);
   const lead = (
     <>
-      <SyncNotice />
+      {pairing ? (
+        <Text accessibilityLiveRegion="polite" style={s.sub}>
+          Preparing a separate collection…
+        </Text>
+      ) : (
+        <SyncNotice />
+      )}
       {fresh ? (
         <View style={{ gap: 18, paddingTop: 14 }}>
           <PlanetPair />

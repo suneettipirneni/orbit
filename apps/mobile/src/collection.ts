@@ -46,6 +46,9 @@ export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
 export const db = requireNativeModule<{
+  hasOrbitProfile(): boolean;
+  selectOrbitProfile(paired: boolean): void;
+  pairOrbit(uri: string): Promise<void>;
   syncOrbit(wait: boolean): Promise<string>;
   timeMachine(): Promise<string>;
   clearTimeMachine(): Promise<void>;
