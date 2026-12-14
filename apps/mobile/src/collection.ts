@@ -23,6 +23,9 @@ export type Library = {
 };
 export type Draft = {
   id?: string;
+  // Native fingerprints from the original editor read. Leave them intact
+  // as the user types so the owner can recognize untouched fields.
+  revision?: { identity: string; fields: string[]; tags: string };
   deckID: string;
   labels: string[];
   fields: string[];
@@ -74,11 +77,11 @@ export const db = requireNativeModule<{
   changeStudyCards(changes: string, incoming: boolean): Promise<number>;
   undoStudyChanges(step: number): Promise<void>;
   library(): Promise<string>;
-  saveDeck(name: string, id: string | null): Promise<string>;
+  submitDeck(name: string, id: string | null, expected: string | null): Promise<string>;
   deleteDeck(id: string): Promise<void>;
   sampleDeck(): Promise<void>;
   deleteNote(id: string): Promise<void>;
-  saveNote(draft: string): Promise<void>;
+  submitNote(draft: string): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
   decks(): Promise<string>;

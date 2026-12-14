@@ -52,7 +52,15 @@ to finish before going offline. Interrupted transfers resume when the app is act
 Grades count immediately offline. If another device has already answered the
 same turn, the session total updates after sync. The completion screen shows
 how many answers are saved for comparison in Orbit Sync. The iOS app needs
-a native rebuild when updating to this review bridge.
+a native rebuild when updating to this review and editor bridge.
+
+If a Mac edit reaches the phone while a note is open, saving keeps changes to
+separate fields. If both devices changed the same field, compare the saved
+text with yours, pick **Keep my edit** or **Use saved version**, then save
+again. Tags share one comparison because the editor uses one text input.
+A changed deck name gets the same choice. If the deck was deleted, choose
+another destination before adding a new note. Unsaved drafts live in the
+open editor. They only enter the durable offline queue on a successful save.
 
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 

@@ -1,3 +1,5 @@
+import { DraftComparison } from "../src/draft-comparison";
+import { DeckChanged, submitDeck } from "../src/editor-save";
 import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -9,17 +11,21 @@ import { s } from "../src/ui";
 export default function DeckName() {
   const { id, path } = useLocalSearchParams<{ id?: string; path?: string }>();
   const [name, setName] = useState(path ?? "");
+  const [expected, setExpected] = useState(id ? path : undefined);
+  const [saved, compare] = useState<string>();
   const { pending: busy, run } = useButtonAction();
   const write = useCollectionWrite();
-  const disabled = busy || !name.trim() || name.trim().endsWith("::");
+  const disabled = busy || saved !== undefined || !name.trim() || name.trim().endsWith("::");
   function save() {
     if (disabled) return;
     run(async (signal) => {
       try {
-        await write(() => db.saveDeck(name, id ?? null));
+        await write(() => submitDeck(db.submitDeck(name, id ?? null, expected ?? null)));
         if (!signal.aborted) router.back();
       } catch (e) {
-        report(e);
+        if (signal.aborted) return;
+        if (e instanceof DeckChanged) compare(e.saved);
+        else report(e);
       }
     });
   }
@@ -51,6 +57,7 @@ export default function DeckName() {
       </Stack.Toolbar>
       <View style={[s.page, { flex: 1, gap: 12, paddingBottom: 12 }]}>
         <TextInput
+          editable={!busy}
           accessibilityLabel="Deck name"
           autoFocus
           autoCorrect={false}
@@ -64,6 +71,17 @@ export default function DeckName() {
           returnKeyType="done"
         />
         <ScrollView>
+          {saved !== undefined && (
+            <DraftComparison
+              label="Deck name"
+              saved={saved}
+              choose={(useSaved) => {
+                if (useSaved) setName(saved);
+                setExpected(saved);
+                compare(undefined);
+              }}
+            />
+          )}
           <Text style={s.sub}>Use two colons to nest decks, as in Languages::Italian.</Text>
         </ScrollView>
       </View>

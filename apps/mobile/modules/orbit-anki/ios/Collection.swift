@@ -198,12 +198,22 @@ actor Collection {
     }
 
     @discardableResult
-    func saveDeck(_ name: String, id: String? = nil) throws -> String {
+    func saveDeck(_ name: String, id: String? = nil, expectedPath: String? = nil) throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.count <= 256, name.components(separatedBy: "::").allSatisfy({
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }) else { throw OrbitError("Enter a valid deck name.") }
         let names: [Object] = try call("GetDeckNames", ["includeFiltered": true]).read("entries")
+        // The editor can stay open while a parent deck is renamed on the
+        // Mac. Compare the whole path because saving "A::French" after
+        // A moved to B could otherwise recreate A.
+        if let id, let expectedPath {
+            guard let current = names.first(where: { $0["id"] as? String == id })?["name"] as? String else {
+                throw OrbitError("This deck was removed. Copy your name before closing the editor.")
+            }
+            if current == name { return id }
+            if current != expectedPath { throw DeckNameChanged(saved: current) }
+        }
         if names.contains(where: {
             ($0["name"] as? String)?.caseInsensitiveCompare(name) == .orderedSame && $0["id"] as? String != id
         }) { throw OrbitError("A deck with this name already exists.") }
@@ -223,33 +233,6 @@ actor Collection {
 
     func deleteNote(_ id: String) throws {
         try call("RemoveNotes", ["noteIds": [id]])
-        widgetsChanged()
-    }
-
-    func save(_ draft: NoteDraft) throws {
-        var note: Object
-        if let id = draft.id {
-            note = try call("GetNote", ["nid": id])
-            note["fields"] = draft.fields
-        } else {
-            let type: String = try call("GetNotetypeIdByName", ["val": "Basic"]).read("ntid")
-            note = try call("NewNote", ["ntid": type])
-            note["fields"] = draft.fields.map { $0.htmlEscaped }
-        }
-        guard draft.fields.allSatisfy({ !$0.contains("\0") && !$0.contains("\u{1f}") }) else {
-            throw OrbitError("Remove unsupported control characters.")
-        }
-        note["tags"] = draft.tags.split(whereSeparator: \.isWhitespace).map(String.init)
-        let state: String = try call("NoteFieldsCheck", note).read("state")
-        guard ["NORMAL", "DUPLICATE"].contains(state) else {
-            throw OrbitError("Check the first field and any cloze deletions.")
-        }
-        if draft.id == nil {
-            try call("AddNote", ["note": note, "deckId": draft.deckID])
-        } else {
-            try call("UpdateNotes", ["notes": [note]])
-        }
-        if orbitLink != nil { Task { await transfers.wake() } }
         widgetsChanged()
     }
 
@@ -411,10 +394,7 @@ extension Collection {
         let nid: String = try card.read("noteId")
         let note = try call("GetNote", ["nid": nid])
         let type: String = try note.read("notetypeId")
-        let tags: [String] = try note.read("tags")
-        let draft = try NoteDraft(id: nid, deckID: card.read("deckId"),
-                                  labels: call("GetFieldNames", ["ntid": type]).read("vals"),
-                                  fields: note.read("fields"), tags: tags.joined(separator: " "))
+        let draft = try editableNote(note, id: nid, deckID: card.read("deckId"))
         let history = try rows("""
             SELECT id, ease, time FROM revlog WHERE cid = ? ORDER BY id DESC LIMIT 30
             """, [id]).compactMap { row -> ReviewEntry? in

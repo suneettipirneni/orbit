@@ -180,6 +180,9 @@ struct RelayTests {
         // saved note version and the replacement must reach the Mac.
         let sound = target.appending(path: "collection.media/message.m4a")
         try Data("at save".utf8).write(to: sound)
+        // A new editing session must start with the revision that now owns
+        // the earlier save. Reusing its old draft would be a stale edit.
+        draft = try await phone.detail(turn.cardID).draft
         draft.fields[1] = "Refraction[sound:message.m4a]"
         try await phone.save(draft)
         #expect(try await phone.attachmentCount() == 1)

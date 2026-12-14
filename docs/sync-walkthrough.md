@@ -46,6 +46,12 @@ Both devices read both positions. Only B counts toward the active schedule. The 
 
 The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/native/src/sync/versions.rs). Independent note fields can have separate versions. The [authority tests](../apps/sync/test/authority.test.ts) show why editing the front and back can both succeed.
 
+### What if a change arrives while I'm still typing?
+
+Imagine the phone editor opened a note with front A and back B. You type C on the back. Before you save, the Mac changes the front to X and the phone receives it. The local database now has X and B. Saving the whole form as A and C would undo the Mac edit, and the server would see a valid edit based on the latest version.
+
+The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) remembers a fingerprint of each value from when the form opened. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions before either edit is replaced. [Paired editor tests](../apps/mobile/modules/orbit-anki/tests/EditorSyncTests.swift) cover another edit arriving during that choice.
+
 ## 4. Why is a sent grade still waiting?
 
 In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay log](../apps/sync/src/log.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.

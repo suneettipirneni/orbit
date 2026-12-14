@@ -1,3 +1,5 @@
+import { DraftComparison } from "../src/draft-comparison";
+import { NoteChanged, submitNote, withSavedValue, type Difference } from "../src/editor-save";
 import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
@@ -64,6 +66,21 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
   const [focused, focus] = useState(-1);
   const write = useCollectionWrite();
   const [dirty, mark] = useState(false);
+  const [differences, compare] = useState<Difference[]>([]);
+  function comparison(label: string, index?: number) {
+    const difference = differences.find((item) => item.index === index);
+    if (!difference) return null;
+    return (
+      <DraftComparison
+        label={label}
+        saved={difference.saved}
+        choose={(useSaved) => {
+          if (useSaved) set((current) => withSavedValue(current, difference));
+          compare((remaining) => remaining.filter((item) => item !== difference));
+        }}
+      />
+    );
+  }
   const { pending: busy, run } = useButtonAction();
   function cancel() {
     if (!dirty) {
@@ -79,14 +96,25 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
     if (disabled) return;
     run(async (signal) => {
       try {
-        await write(() => db.saveNote(JSON.stringify(draft)));
+        await write(() => submitNote(db.submitNote(JSON.stringify(draft))));
         if (!signal.aborted) router.back();
       } catch (e) {
-        report(e);
+        if (signal.aborted) return;
+        if (e instanceof NoteChanged) {
+          // This draft already includes incoming edits to untouched fields.
+          // The competing values stay beside the inputs until each is resolved.
+          set(e.comparison.draft);
+          compare(e.comparison.differences);
+          Alert.alert(
+            "Note changed",
+            "Your edits are still here. Choose a version for each highlighted field, then save again.",
+          );
+        } else report(e);
       }
     });
   }
-  const disabled = busy || !draft.fields[0].trim() || (!card && !draft.fields[1].trim());
+  const disabled =
+    busy || differences.length > 0 || !draft.fields[0].trim() || (!card && !draft.fields[1].trim());
   return (
     <>
       <Stack.Screen
@@ -166,6 +194,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
                 {card && /<[a-z]/i.test(value) && <Text style={s.caption}>HTML</Text>}
               </View>
               <TextInput
+                editable={!busy}
                 accessibilityLabel={draft.labels[i]}
                 multiline
                 autoFocus={i === 0 && !card}
@@ -181,6 +210,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
                   set({ ...draft, fields: draft.fields.map((f, j) => (i === j ? v : f)) });
                 }}
               />
+              {comparison(draft.labels[i], i)}
             </View>
           ))}
         </View>
@@ -190,6 +220,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
             <Text style={s.sub}>Tags</Text>
           </View>
           <TextInput
+            editable={!busy}
             accessibilityLabel="Tags"
             returnKeyType="done"
             clearButtonMode="while-editing"
@@ -203,6 +234,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
               set({ ...draft, tags });
             }}
           />
+          {comparison("Tags")}
         </View>
       </Page>
     </>

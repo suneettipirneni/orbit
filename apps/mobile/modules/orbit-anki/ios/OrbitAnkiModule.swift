@@ -85,8 +85,14 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("library") { () async throws -> String in
             try await json(db.library())
         }
-        AsyncFunction("saveDeck") { (name: String, id: String?) async throws -> String in
-            try await db.saveDeck(name, id: id)
+        AsyncFunction("submitDeck") { (name: String, id: String?, expected: String?) async throws -> String in
+            if id != nil && expected == nil { throw OrbitError("Reopen the deck to load its current name.") }
+            do {
+                try await db.saveDeck(name, id: id, expectedPath: expected)
+                return "null"
+            } catch let change as DeckNameChanged {
+                return try json(change)
+            }
         }
         AsyncFunction("deleteDeck") { (id: String) async throws in
             try await db.deleteDeck(id)
@@ -94,8 +100,13 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("sampleDeck") { () async throws in
             try await db.sampleDeck()
         }
-        AsyncFunction("saveNote") { (draft: String) async throws in
-            try await db.save(JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8)))
+        AsyncFunction("submitNote") { (draft: String) async throws -> String in
+            do {
+                try await db.save(JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8)))
+                return "null"
+            } catch let comparison as NoteComparison {
+                return try json(comparison)
+            }
         }
         AsyncFunction("deleteNote") { (id: String) async throws in
             try await db.deleteNote(id)

@@ -50,12 +50,17 @@ struct Library: Encodable, Sendable {
     var total: Int { decks.reduce(0) { $0 + $1.totalIncludingChildren } }
 }
 
+struct DeckNameChanged: Error, Encodable, Sendable {
+    let saved: String
+}
+
 struct NoteDraft: Codable, Sendable {
     var id: String?
     var deckID: String
     var labels = ["Front", "Back"]
     var fields = ["", ""]
     var tags = ""
+    var revision: NoteRevision?
 }
 
 struct CardPage: Encodable, Sendable {

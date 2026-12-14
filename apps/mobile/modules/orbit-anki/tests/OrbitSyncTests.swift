@@ -2,13 +2,13 @@ import Foundation
 import Testing
 @testable import OrbitAnki
 
-private struct Envelope: Decodable, Sendable {
+struct Envelope: Decodable, Sendable {
     let id: String
     let body: String
 }
 
 extension Collection {
-    fileprivate func firstChange() throws -> Envelope {
+    func firstChange() throws -> Envelope {
         let page = try call("OrbitSync", ["action":"pending"])
         let entries: [Object] = try page.read("packets")
         return try JSONDecoder().decode(Envelope.self, from: JSONSerialization.data(withJSONObject: entries[0]))
@@ -37,7 +37,7 @@ extension Collection {
 }
 
 struct OrbitSyncTests {
-    private func replicas(at root: URL) async throws -> (Collection, Collection) {
+    func replicas(at root: URL) async throws -> (Collection, Collection) {
         let a = root.appending(path: "A"), b = root.appending(path: "B")
         try await Collection(folder: a).seedReplica()
         try FileManager.default.copyItem(at: a, to: b)
