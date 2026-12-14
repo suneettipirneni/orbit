@@ -25,7 +25,7 @@
 use ring::digest::{Context, SHA256};
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 
-fn extend(previous: &[u8], ids: &str) -> Vec<u8> {
+pub(crate) fn extend(previous: &[u8], ids: &str) -> Vec<u8> {
     let mut hash = Context::new(&SHA256);
     hash.update(previous);
     hash.update(ids.as_bytes());

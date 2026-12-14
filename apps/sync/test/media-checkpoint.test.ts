@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
@@ -62,6 +70,12 @@ test("a preview remembered across restart checks the unseen history before uploa
   assert.equal(saved.packets.length, 1);
   reader.close();
 
+  // Recovery needs row one again, but the preview already proves
+  // history through three. The older server must still reject uploads.
+  const folder = join(phone, "orbit-media");
+  const part = readdirSync(folder).find((name) => name.endsWith(".part"));
+  assert(part);
+  unlinkSync(join(folder, part));
   const interrupted = open(phone, restored.url);
   const paused = await interrupted.step(false);
   assert.equal(paused.historyMismatch, true);
@@ -175,3 +189,50 @@ test(
     assert.equal((await engine.call("orbitMediaStatus", {}))?.cursor, 1);
   },
 );
+
+test("rereading lost chunks still proves the full saved cursor before sending offline edits", async (t) => {
+  const { mac, phone, open, restored, replay } = await paired(t);
+  const sender = open(mac);
+  const reader = open(phone);
+  const bytes = Buffer.alloc(400000, 21);
+  writeFileSync(sender.file("photo.jpg"), bytes);
+  for (let i = 0; i < 2; i++) {
+    await sender.step(false);
+    await reader.step(false);
+  }
+  writeFileSync(reader.file("offline.txt"), "new");
+  const before = await reader.pending();
+  assert.equal(before.cursor, 2);
+  assert.equal(before.packets.length, 1);
+  assert.equal(before.receipt, undefined);
+  reader.close();
+  const folder = join(phone, "orbit-media");
+  const part = readdirSync(folder).find((name) => name.endsWith(".part"));
+  assert(part);
+  unlinkSync(join(folder, part));
+
+  // Both the saved file and this backup now start at zero. Matching
+  // zero is insufficient, because the device previously accepted two.
+  const wrong = open(phone, restored.url);
+  assert.equal((await wrong.step(false)).historyMismatch, true);
+  assert.deepEqual(await wrong.pending(), before);
+  assert.equal(await replay([]), 0);
+  wrong.close();
+  const same = open(phone);
+  const first = await same.step(false);
+  assert.equal(first.cursor, 2);
+  assert.equal(first.pending, 1);
+  assert.equal(first.changed, false);
+  // The tiny text echo fits in the same page as the second repair
+  // chunk. Only that new row may advance the cursor and clear the edit.
+  const second = await same.step(false);
+  assert.equal(second.cursor, 3);
+  assert.equal(second.pending, 0);
+  assert.equal(second.receiving, 1);
+  assert(!existsSync(same.file("photo.jpg")));
+  for (let i = 0; i < 5 && (await sender.status()).pending; i++) await sender.step(false);
+  for (let i = 0; i < 5 && (await same.status()).cursor < 5; i++) await same.step(false);
+  assert.deepEqual(await same.status(), { cursor: 5, receiving: 0, conflicts: 0, pending: 0 });
+  assert.deepEqual(readFileSync(same.file("photo.jpg")), bytes);
+  assert.equal(readFileSync(sender.file("offline.txt"), "utf8"), "new");
+});

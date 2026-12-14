@@ -53,6 +53,8 @@ impl Store {
         CREATE INDEX IF NOT EXISTS pending_by_file ON outbox(name);
         CREATE TABLE IF NOT EXISTS received(id TEXT PRIMARY KEY,cursor INTEGER UNIQUE);
         CREATE TABLE IF NOT EXISTS partial(transfer TEXT PRIMARY KEY, name TEXT,base TEXT,hash TEXT,size INTEGER,offset INTEGER);
+        CREATE TABLE IF NOT EXISTS partial_seek(transfer TEXT, offset INTEGER, cursor INTEGER UNIQUE, digest BLOB NOT NULL, PRIMARY KEY(transfer,offset));
+        CREATE TABLE IF NOT EXISTS repair_scan(singleton INTEGER PRIMARY KEY CHECK(singleton=1), cursor INTEGER NOT NULL, digest BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS install(name TEXT PRIMARY KEY,hash TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS preview_receipt(singleton INTEGER PRIMARY KEY CHECK(singleton=1), cursor INTEGER NOT NULL, digest TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS previews(name TEXT PRIMARY KEY, through INTEGER NOT NULL);

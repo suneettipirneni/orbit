@@ -9,11 +9,7 @@
 
 use super::{crypto, state::Store, Result};
 use ring::aead;
-use std::{
-    fs::{self, OpenOptions},
-    io::{Seek, SeekFrom, Write},
-    path::Path,
-};
+use std::fs;
 
 pub fn open(store: &Store, id: &str, secret: &str) -> Result<Vec<u8>> {
     let path = store.private.join("seed.chunk");
@@ -37,22 +33,4 @@ pub fn open(store: &Store, id: &str, secret: &str) -> Result<Vec<u8>> {
         )
         .map_err(|_| "Initial object authentication failed.")?;
     Ok(plain.to_vec())
-}
-
-pub fn append(path: &Path, offset: u64, bytes: &[u8]) -> Result<()> {
-    // File writes lead the SQLite checkpoint. Replaying a chunk after a
-    // crash truncates just the uncommitted suffix at that boundary.
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)?;
-    if file.metadata()?.len() < offset {
-        return Err("Missing initial media prefix.".into());
-    }
-    file.set_len(offset)?;
-    file.seek(SeekFrom::Start(offset))?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
-    Ok(())
 }

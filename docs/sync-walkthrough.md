@@ -198,6 +198,34 @@ starts with the recording. A failed disk write on the phone can also delay
 the recording. That error follows the ordinary retry path because it says
 nothing about the encrypted bytes on the server.
 
+### What if part of the recording disappears from my phone?
+
+The phone keeps unfinished downloads in a private folder. Imagine it saved
+two pieces of a recording, then a restore cut the second piece in half.
+The database still remembers both receipts. Asking for the third piece
+would leave a hole in the recording.
+
+```text
+Server log       1 photo    2 audio A    3 audio B    4 audio C
+Phone files        done       saved        half         absent
+Read again                    after 2 --------^
+Keep proving                             through 3
+```
+
+The [repair code](../packages/anki-core/native/src/media/repair.rs) keeps
+a bookmark for each unfinished piece. It can ask for B again without
+reinstalling the photo or counting an upload twice. The server still
+checks history through 3, or through a later preview if one exists, before
+accepting offline edits. The phone authenticates B again and replaces
+the incomplete bytes. Once C arrives, the phone verifies the entire
+recording before a card can play it. The bookmarks disappear with the
+completed download.
+
+Older downloads may have no bookmarks. In that case the phone reads
+earlier packets in small pages to find the missing pieces. The
+[recovery tests](../apps/sync/test/media-repair.test.ts) restart the
+phone's media worker during this process.
+
 ## 6. Why can I see a picture before all the files arrive?
 
 A card refers to a file by name. The note and the file travel in separate queues, so an old video download cannot hold up today's grades. Imagine the phone is missing the image on the next card. The server can send a **preview**, a copy of the encrypted image packets from further down the list. The device checks that it requested the file, has every piece and can verify the complete image before displaying it.

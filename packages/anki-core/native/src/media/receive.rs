@@ -20,10 +20,7 @@ use super::{
     Result,
 };
 use rusqlite::params;
-use std::{
-    fs::{self, File, OpenOptions},
-    io::{Seek, SeekFrom, Write},
-};
+use std::fs::{self, File};
 
 fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
     let db = &store.db;
@@ -56,22 +53,10 @@ fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
     {
         return Ok(true);
     }
-    let mut output = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&part)?;
-    if output.metadata()?.len() < h.offset {
-        return Err("Missing partial media file.".into());
-    }
-    output.set_len(h.offset)?;
-    output.seek(SeekFrom::Start(h.offset))?;
-    output.write_all(data)?;
-    output.sync_all()?;
+    super::staging::append(&part, h.offset, data)?;
     if next < h.size {
         return Ok(false);
     }
-    drop(output);
     if capture::hash(&mut File::open(&part)?)? != h.hash {
         return Err("Media checksum mismatch.".into());
     }
@@ -98,7 +83,9 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
             |r| r.get::<_, bool>(0),
         )?
     {
-        return Ok(Outcome::Applied);
+        let outcome = super::repair::replay(store, cursor, last, &packet)?;
+        tx.commit()?;
+        return Ok(outcome);
     }
     if cursor != last + 1 {
         return Err("Missing media change.".into());
@@ -134,6 +121,7 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
     }
     if append(store, &h, &data)? {
         super::seed::discard(store, &h.name)?;
+        tx.execute("DELETE FROM partial_seek WHERE transfer=?1", [&h.transfer])?;
         tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;
         tx.execute(
             "INSERT OR IGNORE INTO files VALUES(?1,'',NULL,'')",
@@ -159,6 +147,13 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
         tx.execute(
             "INSERT OR REPLACE INTO install SELECT ?1,?2 WHERE NOT EXISTS(SELECT 1 FROM previews WHERE name=?1)",
             params![h.name,h.hash],
+        )?;
+    } else {
+        // Save the position immediately BEFORE this piece. On a later
+        // read from that position the relay will send the piece again.
+        tx.execute(
+            "INSERT INTO partial_seek SELECT ?1,?2,cursor,digest FROM orbit_checkpoint",
+            params![h.transfer, h.offset],
         )?;
     }
     // One media chunk has just one ID. The final chunk may publish the

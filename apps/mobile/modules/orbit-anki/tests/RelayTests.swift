@@ -153,7 +153,20 @@ struct RelayTests {
         #expect(try await phone.detail(turn.cardID).draft.tags == "physics rainbow")
         // Recreate the transfer actor during an image download. Grading and
         // syncing the answer already finished while the file was incomplete.
+        // Lose the two private chunks, leaving SQLite and the verified
+        // audio preview intact. After the first repair page the network
+        // reader is at row one while the public cursor must stay at two.
+        let staging = target.appending(path: "orbit-media")
+        let parts = try FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil)
+        let imagePart = try #require(parts.first { $0.pathExtension == "part" && !$0.lastPathComponent.hasPrefix("seed-") })
+        try FileManager.default.removeItem(at: imagePart)
         let resumed = OrbitMedia(folder: target)
+        for _ in 0..<2 {
+            let repair = try #require(try await resumed.step(wait: false, owner: phone))
+            #expect(repair.cursor == 2 && repair.more && !repair.changed && repair.receiving == 1)
+            #expect(!FileManager.default.fileExists(atPath: arrival.path))
+        }
+        #expect(try Data(contentsOf: audio) == Data(repeating: 37, count: 140000))
         _ = try await resumed.step(wait: false, owner: phone)
         #expect(try await phone.attachmentCount() == 0)
         let complete = try #require(try await resumed.step(wait: false, owner: phone))

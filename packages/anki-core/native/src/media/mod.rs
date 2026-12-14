@@ -23,9 +23,11 @@ pub(crate) mod jobs;
 mod preview;
 mod priority;
 mod receive;
+mod repair;
 mod seed;
 mod seed_chunk;
 pub(crate) mod snapshot;
+mod staging;
 mod state;
 
 use crypto::Packet;

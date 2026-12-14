@@ -174,7 +174,10 @@ actor OrbitMedia {
         // Pending initial files cannot bypass the ordered log. One
         // of the unreadable changes might replace or delete such a file.
         let continueNow = invalidPacket == nil && (more || (remaining ?? 0) > 0)
-        return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: continueNow, pending: try state.read("pending"),
+        // During attachment repair the request may revisit an older row.
+        // Show the committed position to subscribers even while the download
+        // reads earlier pieces to replace a missing temporary file.
+        return OrbitProgress(cursor: try state.read("cursor"), changed: !changed.isEmpty, more: continueNow, pending: try state.read("pending"),
                              conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,
                              keys: changed.isEmpty ? [] : ["media"] + changed.sorted(),
                              invalidPacket: invalidPacket, interrupted: response == nil ? true : nil)

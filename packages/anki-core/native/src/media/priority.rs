@@ -84,6 +84,9 @@ pub fn plan(store: &Store, secret: &str, review: Vec<String>, defer_scan: bool) 
     if let Some(id) = super::seed::next(store, &names)? {
         page["seed"] = id.into()
     }
-    page["scanning"] = scanning.into();
+    // A repair can take several requests even at the head of the log.
+    // Keep the worker awake until it can resume its usual forward read.
+    let repairing = super::repair::plan(store, &mut page)?;
+    page["scanning"] = (scanning || repairing).into();
     Ok(page)
 }

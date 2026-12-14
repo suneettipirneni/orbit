@@ -2,16 +2,16 @@
 
 <!-- sync:summary -->
 
-**56.6% verified · 43.4% remaining**
+**57.9% verified · 42.1% remaining**
 
-43 of 76 checks verified. Of the 33 remaining, 13 are partial and 20 are open.
+44 of 76 checks verified. Of the 32 remaining, 12 are partial and 20 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 5/8      | 2       | 1    | 62.5%    |
 | 1. Local client and React    | 9/12     | 2       | 1    | 75.0%    |
 | 2. Two replicas              | 11/13    | 1       | 1    | 84.6%    |
-| 3. Real devices and recovery | 10/15    | 1       | 4    | 66.7%    |
+| 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 6/19     | 6       | 7    | 31.6%    |
 | 5. Opt-in rollout            | 2/9      | 1       | 6    | 22.2%    |
 
@@ -84,7 +84,7 @@ It never awards credit based on a test count.
 - [x] Study during [initial media downloads](../apps/sync/test/initial-media.test.ts) and [prevent timed grades on missing questions](../apps/sync/test/review-media-browser.test.ts).
 - [x] Pause at unreadable encrypted [collection](../apps/sync/test/replay-recovery.test.ts) and [media](../apps/sync/test/media-recovery.test.ts) changes, then retry after repair.
 - [x] Keep grades queued on a [full relay and isolate attachment storage limits](../apps/sync/test/capacity.test.ts).
-- [ ] **Partial** Rebuild a missing or truncated partial attachment during incremental transfer. [Current recovery](../apps/sync/test/media.test.ts) handles extra bytes after a crash.
+- [x] Rebuild [missing or truncated attachment chunks](../apps/sync/test/media-repair.test.ts) during incremental transfer while [checking history before uploads](../apps/sync/test/media-checkpoint.test.ts).
 - [ ] Pair a physical iPhone, interrupt setup, grade offline, reconnect to Mac and verify the result on iPad.
 - [ ] Recover a lost device key through a trusted device or recovery key, and rotate keys after revocation.
 - [ ] Verify signed device membership and reject forged or retired generations on all endpoints.

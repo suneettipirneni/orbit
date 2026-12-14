@@ -178,7 +178,10 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
         return Err("Unexpected initial attachment size.".into());
     }
     let path = part(store, &name);
-    super::seed_chunk::append(&path, offset, &bytes)?;
+    if super::staging::length(&path)? < offset {
+        return Err("Missing initial media prefix.".into());
+    }
+    super::staging::append(&path, offset, &bytes)?;
     if let Some(next) = next {
         tx.execute(
             "UPDATE initial SET offset=?2,position=position+1,next=?3,failures=0 WHERE name=?1",
