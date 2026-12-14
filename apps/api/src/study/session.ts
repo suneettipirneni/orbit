@@ -14,6 +14,20 @@ export class StudySession {
   private presentation = ticket();
   cardStarted = performance.now();
   entries: StudyLogEntry[] = [];
+  // The second reply boundary is between the host and the renderer.
+  // Only the most recent tap can still be waiting for its next face.
+  // Keep no copy of that face here. A remote change may have replaced it.
+  private lastGrade?: { id: string; turn: string; rating: number };
+
+  committed(rating?: number) {
+    this.lastGrade = rating === undefined ? undefined : { id: this.id, turn: this.turn, rating };
+  }
+
+  gradeResult({ id, turn, rating }: { id: string; turn: string; rating: number }) {
+    const last = this.lastGrade;
+    if (!last || last.id !== id || last.turn !== turn || last.rating !== rating) return null;
+    return this.finished ? { id, next: null } : { id };
+  }
   endedEarly = false;
   finished = false;
   private started = performance.now();
@@ -82,6 +96,7 @@ export class StudySession {
   }
 
   resume() {
+    this.lastGrade = undefined;
     this.finished = false;
     this.endedEarly = false;
     this.started = performance.now();

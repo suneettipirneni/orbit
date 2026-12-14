@@ -13,16 +13,36 @@ struct ReviewSession {
     var receipts: [(step: Int?, entry: Object)] = []
 }
 
+extension UUID {
+    // Use the UUID already issued to the renderer. No timestamp or card
+    // content has to cross the bridge a second time to locate a receipt.
+    var gradeTicket: String { uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
+}
+
 extension Collection {
-    func rememberRating(session: String, step: Int?, stamp: Int, card: String, grade: Grade) {
+    // nil means this ticket and rating did not commit here. An empty
+    // list means they did, but this owner cannot offer an undo. A new
+    // process may already have reused the old step for a different card.
+    func gradeResult(_ token: UUID, _ grade: Grade, session: String) throws -> [Int]? {
+        let result = try call("OrbitSync", ["action": "gradeCommand", "commandId": token.gradeTicket])
+        guard let entry = result["entry"] as? Object,
+              let index = Grade.allCases.firstIndex(of: grade),
+              entry["rating"] as? Int == index + 1,
+              let operation = entry["operationId"] as? String else { return nil }
+        guard let current = reviewSession, current.id == session,
+              let latest = current.receipts.last, latest.entry["operationId"] as? String == operation,
+              let step = latest.step, let steps = try? reviewSteps(), steps.first == step else { return [] }
+        return steps
+    }
+
+    func rememberRating(session: String, step: Int?, stamp: Int, card: String, grade: Grade, operation: String?) {
         guard orbitLink != nil, let cardID = Int(card),
               let index = Grade.allCases.firstIndex(of: grade) else { return }
         if reviewSession?.id != session { reviewSession = ReviewSession(id: session) }
         var entry: Object = ["id": stamp, "cardId": cardID, "rating": index + 1]
-        // AnswerCard has already committed. Never turn a failed receipt
-        // lookup into a failed grade or invite a duplicate tap.
-        guard let proof = try? call("OrbitSync", ["action": "reviewReceipt", "entry": entry]),
-              let operation = proof["operationId"] as? String else {
+        // The paired answer returns the exact packet saved in its own
+        // transaction. A later upload can retire it without losing its ID.
+        guard let operation else {
             // Keep the UI's local count for the rest of this session.
             // Recounting only the next receipts would erase earlier grades.
             reviewSession?.complete = false

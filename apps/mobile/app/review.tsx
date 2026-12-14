@@ -1,4 +1,4 @@
-import { ratingFeedbackMs, retainedAnswerNotice } from "@orbit/contracts/study-review";
+import { ratingFeedbackMs, retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, useMutation, type ReadResult } from "@orbit/react-hooks";
 import {
@@ -73,7 +73,12 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const activity = useId();
   const session = ready.data?.id ?? activity;
   const answer = useMutation(
-    ({ id, grade }: { id: string; grade: Grade }) => db.grade(id, grade, session),
+    ({ id, grade }: { id: string; grade: Grade }) =>
+      submitGrade(
+        id,
+        (ticket) => db.grade(ticket, grade, session),
+        (ticket) => db.gradeResult(ticket, grade, session),
+      ),
     {
       id: turn?.id,
       lane: "review",

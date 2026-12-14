@@ -1,6 +1,6 @@
 import type { BrowserReview } from "./web-review";
 import type { WebStudy } from "@orbit/contracts/study-review";
-import { ratingPressMs, reviewChange } from "@orbit/contracts/study-review";
+import { ratingPressMs, reviewChange, submitGrade } from "@orbit/contracts/study-review";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 
@@ -131,15 +131,23 @@ function StudyTurn({
     if (ready && answer)
       void perform(
         (signal) =>
-          request(
-            "gradeStudyCard",
-            {
-              id,
-              turn: card.turn,
-              rating,
-              animateRating: window.matchMedia("(prefers-reduced-motion: no-preference)").matches,
-            },
-            signal,
+          submitGrade(
+            card.turn,
+            (turn) =>
+              request(
+                "gradeStudyCard",
+                {
+                  id,
+                  turn,
+                  rating,
+                  animateRating: window.matchMedia("(prefers-reduced-motion: no-preference)")
+                    .matches,
+                },
+                signal,
+              ),
+            // If the host committed but its response was lost, read the
+            // next question through the normal queue path exactly once.
+            (turn) => request("studyGradeResult", { id, turn, rating }, signal),
           ),
         rating,
       );

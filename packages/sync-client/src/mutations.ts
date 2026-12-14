@@ -12,8 +12,9 @@
 
 import type { MutationOptions } from "./types.ts";
 
-// Claims expire when the local command settles. Only the durable outbox
-// and relay can deduplicate a retry after a crash.
+// Claims expire when the local command settles. A lost local reply
+// requires a durable command receipt (see grade.ts). After upload the
+// relay independently deduplicates the encrypted operation ID.
 export function createMutations(
   onCommit: (keys: readonly string[]) => void,
   isClosed: () => boolean,

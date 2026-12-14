@@ -167,6 +167,30 @@ struct OrbitSyncTests {
         #expect(try await phone.next("1") != nil)
     }
 
+    @Test func lostGradeReplySurvivesEchoAndOwnerRestart() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let turn = try #require(try await phone.next(deck.deckId))
+        let session = "lost-reply"
+        #expect(try await phone.gradeResult(turn.id, .good, session: session) == nil)
+        let steps = try await phone.grade(turn.id, .good, session: session)
+        #expect(!steps.isEmpty)
+        #expect(try await phone.gradeResult(turn.id, .good, session: session) == steps)
+        #expect(try await phone.gradeResult(turn.id, .easy, session: session) == nil)
+        let packet = try await phone.firstChange()
+        _ = try await mac.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted")
+        // The peer knows the grade, never the phone's command ticket.
+        #expect(try await mac.gradeResult(turn.id, .good, session: session) == nil)
+        _ = try await phone.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted")
+        try await phone.closeShelfForRestart()
+        let reopened = Collection(folder: root.appending(path: "B"))
+        #expect(try await reopened.gradeResult(turn.id, .good, session: session) == [])
+        #expect(try await reopened.detail(turn.cardID).history.count == 1)
+        #expect(try await reopened.gradeResult(UUID(), .good, session: session) == nil)
+    }
+
     @Test func gradeAndUndoAcrossReplicas() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -47,6 +47,43 @@ A grade changes when the card is due, adds a history entry and updates study tot
 
 This is the first point where the answer can survive a restart. A prediction drawn on screen before a database write finishes is called an **optimistic update**. It can improve responsiveness, but it disappears with the process. See [what survives two outages and several restarts](../apps/sync/test/offline.test.ts).
 
+### What if I tap Good and never get a reply?
+
+There are two conversations, even when the phone has no internet.
+The screen asks a local collection owner to save your answer. Later
+the owner sends an encrypted operation to the relay. A reply can get
+lost in either conversation.
+
+```text
+Screen                Collection owner                      Relay
+  |--- ticket T ----->|                                       |
+  |                   | save grade + receipt T + packet P     |
+  |    X--- reply ----|                                       |
+  |--- lookup T ----->|                                       |
+  |<--- saved P ------|                                       |
+  |                   |------- reconnect and send P --------->|
+  |                   |<------ echo P at position 42 ---------|
+  |                   | retire P from outbox, keep receipt T  |
+```
+
+A ticket names one showing of one question. If the same card comes
+back in ten minutes, the new question gets a different ticket. The
+[receipt](../packages/anki-core/native/src/sync/grade_commands.rs)
+connects that original ticket to the encrypted operation. A failed
+receipt write rolls back the whole grade.
+
+The [shared client](../packages/sync-client/src/grade.ts) asks about the
+same ticket after a failure. A matching receipt lets the UI continue.
+If the owner is unavailable or has no match, the caller sees the original
+error. The client never guesses from the next card or resubmits an answer.
+A reopened owner can look up the ticket, but its new undo stack cannot
+authorize undoing the old answer. The [worker test](../apps/sync/test/grade-command.test.ts)
+closes the owner before passing the grade result to the session.
+
+A saved grade can still lose to a competing answer on another device.
+Use the session's current history to decide which answers count. Looking
+up T only tells us that this particular tap reached local storage.
+
 ## 2. Why can the user keep reviewing?
 
 The [TypeScript client](../packages/sync-client/src/index.ts) separates local commands from the [background session](../packages/sync-client/src/session.ts). On a failed connection the session waits progressively longer between attempts. Saving another grade does not restart that timer. [Swift on iOS](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) and the [desktop and web collection owner](../packages/collection/src/native/orbit-sync.ts) give local commands time between small batches of incoming changes.

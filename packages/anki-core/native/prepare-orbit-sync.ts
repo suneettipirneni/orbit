@@ -46,13 +46,36 @@ export function prepareOrbitSync(source: string) {
     `pub struct CollectionState {
     pub(crate) orbit_capture: Option<fn(&rusqlite::Connection) -> rusqlite::Result<()>>,`,
   );
+  // The ordinary path supplies a no-op. For an identified grade, the
+  // extra callback can see both the newly sealed packet and the exact undo
+  // counter. Passing it down the stack keeps failed calls from leaving a
+  // pending ticket on the connection for an unrelated edit to consume.
+  patch(
+    "collection/transact.rs",
+    "        let have_op = op.is_some();",
+    `        self.orbit_transact(op, func, |_, _| Ok(()))
+    }
+
+    pub(crate) fn orbit_transact<F, R>(
+        &mut self,
+        op: Option<Op>,
+        func: F,
+        receipt: impl FnOnce(&rusqlite::Connection, usize) -> rusqlite::Result<()>,
+    ) -> Result<OpOutput<R>>
+    where
+        F: FnOnce(&mut Collection) -> Result<R>,
+    {
+        let have_op = op.is_some();`,
+  );
   patch(
     "collection/transact.rs",
     "                // then commit",
     `                if let Some(capture) = self.state.orbit_capture {
                     capture(&self.storage.db)?;
+                    receipt(&self.storage.db, self.undo_status().last_step)?;
                 }
                 // then commit`,
+    "                if let Some(capture) = self.state.orbit_capture",
   );
   // CardStats lazily caches a timestamp outside Anki's transaction. On
   // a replica the next unrelated save would claim that card's schedule.
@@ -82,6 +105,30 @@ export function prepareOrbitSync(source: string) {
             col.orbit_after_sync(before.unwrap_or_default(), &mut value);
         }
         Ok(value)
+    }
+
+    // Hold the same collection lock across lookup, native scheduling
+    // and receipt creation. A matching retry never enters the scheduler.
+    pub fn orbit_grade(
+        &self,
+        answer: anki_proto::scheduler::CardAnswer,
+        lookup: impl FnOnce(&rusqlite::Connection) -> rusqlite::Result<Option<serde_json::Value>>,
+        save: impl FnOnce(&rusqlite::Connection, usize) -> rusqlite::Result<serde_json::Value>,
+    ) -> std::result::Result<serde_json::Value, String> {
+        self.with_col(|col| {
+            if let Some(result) = lookup(&col.storage.db)? {
+                return Ok(result);
+            }
+            let mut result = serde_json::Value::Null;
+            col.orbit_transact(Some(Op::AnswerCard),
+                |col| col.answer_card_inner(&mut answer.into()),
+                |db, step| {
+                    result = save(db, step)?;
+                    Ok(())
+                },
+            )?;
+            Ok(result)
+        }).map_err(|e| e.to_string())
     }
 
     pub fn orbit_review_steps(&self) -> std::result::Result<Vec<usize>, String> {

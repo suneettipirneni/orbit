@@ -577,6 +577,14 @@ can verify it before changing it. Portable exports omit the index and retain the
 distinct history rows. The encrypted payload prefix `R` selects this rule for new
 single-review inserts and undos. Unmarked history retains its original replay rules.
 
+**Local grade commands.** Before submission, the host supplies its random
+presentation ticket as the command ID. The [receipt table](../packages/anki-core/native/src/sync/grade_commands.rs)
+links it to the exact history entry, undo step and sealed operation inside the
+scheduler savepoint. A matching retry can recover the original result after
+restart or outbox retirement. The ticket stays off the wire to the relay and
+out of portable exports. The [walkthrough](sync-walkthrough.md#what-if-i-tap-good-and-never-get-a-reply)
+distinguishes this local result from server acceptance.
+
 **Session totals.** A paired grade carries its original millisecond and sealed
 operation ID in the local receipt. [Rust](../packages/anki-core/native/src/sync/review_receipts.rs)
 checks that identity against the local outbox, applied operations and conflict

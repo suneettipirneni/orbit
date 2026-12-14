@@ -115,16 +115,25 @@ extension Collection {
         // Resolve local clock collisions in the same actor turn as the grade.
         let now = Int(Date.now.timeIntervalSince1970 * 1000)
         let stamp: Int = try call("OrbitSync", ["action": "answerTime", "now": now]).read("stamp")
-        try call("AnswerCard", [
+        var answer: Object = [
             "cardId": turn.cardID, "currentState": current,
             "newState": try states.read(grade.rawValue) as Object, "rating": grade.rawValue.uppercased(),
             "answeredAtMillis": String(stamp),
             "millisecondsTaken": min(ms, 60_000)
-        ])
+        ]
+        let operation: String?
+        if orbitLink != nil {
+            answer["commandId"] = token.gradeTicket
+            operation = try call("OrbitAnswerCard", answer)["operationId"] as? String
+        } else {
+            try call("AnswerCard", answer)
+            operation = nil
+        }
         // A receipt lookup failure must never invite retrying a committed grade.
         let steps = (try? reviewSteps()) ?? []
         if let session {
-            rememberRating(session: session, step: steps.first, stamp: stamp, card: turn.cardID, grade: grade)
+            rememberRating(session: session, step: steps.first, stamp: stamp, card: turn.cardID,
+                           grade: grade, operation: operation)
         }
         if let step = steps.first, let ref = try? studyCards(ids: [turn.cardID]).first?.ref {
             try? record([HistoryEvent(ref: ref, field: "Reviews", before: String(previous),

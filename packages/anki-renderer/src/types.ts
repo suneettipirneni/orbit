@@ -83,6 +83,8 @@ export interface StudyLogEntry {
   step: number;
 }
 export interface StudyGrade {
+  /** Stable ID assigned by the local host before sending the command to its worker. */
+  commandId?: string;
   deckId: number;
   cardId: number;
   turn: string;

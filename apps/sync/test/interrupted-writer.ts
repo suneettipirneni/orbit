@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { openCollection } from "@orbit/anki-core";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { editBacklog } from "./backlog-fixture.ts";
-import { grade } from "./fixture.ts";
+import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
 
 assert(process.send);
-const [, , folder, url, phase] = process.argv;
+const [, , folder, url, phase, commandId] = process.argv;
 const config = JSON.parse(readFileSync(join(folder, "orbit-sync.json"), "utf8"));
 const db = openCollection(join(folder, "collection.anki2"), {
   allowSnapshotReaders: phase === "uploaded",
@@ -22,7 +22,18 @@ if (phase === "uploaded") {
   editBacklog(db, 720);
   while (owner.status().pending) await owner.step(false, AbortSignal.timeout(5000));
 }
-grade(db, "good");
+// The parent knows the command ID before the worker starts. Discard
+// the actual grade result, just as a broken local reply channel would.
+const scheduler = studyScheduler(db);
+const turn = scheduler.schedulerQueue({ deckId: 1 })!;
+scheduler.schedulerGrade({
+  commandId,
+  deckId: 1,
+  cardId: turn.cardId,
+  turn: turn.turn,
+  rating: 3,
+  elapsedMs: 1200,
+});
 const [packet] = owner.pending().packets;
 if (phase === "uploaded") {
   const sent = await owner.exchange(AbortSignal.timeout(5000));

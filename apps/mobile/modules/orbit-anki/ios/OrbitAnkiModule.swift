@@ -185,6 +185,12 @@ public final class OrbitAnkiModule: Module {
             }
             return try await db.grade(uuid, grade, session: session)
         }
+        AsyncFunction("gradeResult") { (token: String, rating: String, session: String) async throws -> [Int]? in
+            guard let uuid = UUID(uuidString: token), let grade = Grade(rawValue: rating) else {
+                throw OrbitError("Invalid rating.")
+            }
+            return try await db.gradeResult(uuid, grade, session: session)
+        }
         AsyncFunction("undoReview") { (step: Int) async throws in
             try await db.undoReview(step)
         }

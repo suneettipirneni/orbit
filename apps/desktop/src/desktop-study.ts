@@ -196,6 +196,8 @@ export function desktopStudy({
         current(input.id);
         return ready;
       }
+      case "studyGradeResult":
+        return session?.gradeResult(input) ?? null;
       case "buryStudyCard":
       case "gradeStudyCard":
         return advance(input);
@@ -236,6 +238,7 @@ export function desktopStudy({
     "studyQueue",
     "applyStudyScheduling",
     "gradeStudyCard",
+    "studyGradeResult",
     "buryStudyCard",
     "endStudySession",
     "editReviewNote",

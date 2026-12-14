@@ -73,12 +73,21 @@ test("one browser session owns a turn and a failed preload never repeats a grade
   assert.deepEqual(replies.map((r) => r.status).sort(), [200, 400]);
   assert.deepEqual(await replies.find((r) => r.ok)?.json(), { id });
   assert.equal(failFace, false);
+  const recover = (session: string, ticket: string, rating = 4) =>
+    read("studyGradeResult", { id: session, turn: ticket, rating });
+  assert.deepEqual(await recover(id, turn), { id });
+  assert.equal(await recover(id, turn, 1), null);
+  assert.equal(await recover(first.id, turn), null);
+  assert.equal(await recover(id, first.next.card.turn), null);
+  assert.equal((await api("schedulerGradeResult", { commandId: turn })).status, 400);
   const next = await read("studyQueue", { id });
   assert.notEqual(next.cardId, second.next.card.cardId);
   await read("endStudySession", { id });
+  assert.deepEqual(await recover(id, turn), { id, next: null });
   const summary = await read("reviewSummary", { id });
   assert.deepEqual(summary.ratings, [0, 0, 0, 1]);
   await start();
+  assert.equal(await recover(id, turn), null);
   assert.equal((await api("reviewSummaryAction", { id: summary.id, action: "undo" })).status, 400);
   assert.equal((await engine.call("library", {})).reviewed, 1);
 });

@@ -137,6 +137,7 @@ function targets(method: string, input: Record<string, unknown>) {
       return input.cardIds;
     case "RestoreBuriedAndSuspendedCards":
       return input.cids;
+    case "OrbitAnswerCard":
     case "AnswerCard":
       return [input.cardId];
     case "AddNote":

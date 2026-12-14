@@ -109,11 +109,23 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
       queue.cards[0] = { ...top, states: issued.states };
       return describeQueue(core, queue, turn);
     },
-    schedulerGrade({ deckId, cardId, turn, rating, elapsedMs }: StudyGrade) {
+    schedulerGradeResult: log.result,
+    schedulerGrade({ deckId, cardId, turn, rating, elapsedMs, commandId }: StudyGrade) {
       if (!Number.isInteger(rating) || rating < 1 || rating > 4)
         throw Error("Choose an Anki rating from 1 to 4.");
       if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0)
         throw Error("Elapsed time must be a non-negative integer.");
+      // A retry can arrive after this owner has reopened or already
+      // issued another question. Return a receipt without touching the
+      // current queue, Time Machine or this owner's undo authority.
+      if (commandId) {
+        const saved = log.result({ commandId });
+        if (saved) {
+          if (saved.cardId !== cardId || saved.rating !== rating)
+            throw Error("That grade ticket already identifies a different answer.");
+          return saved;
+        }
+      }
       const top = readQueue(core, deckId).cards[0];
       if (
         !top ||
@@ -126,9 +138,9 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         throw Error("The current card changed. Reveal the current answer before rating it.");
       if (issued.program)
         throw Error("Wait for custom scheduling to finish before rating this card.");
-      const answeredAt = log.answerTime();
+      const { stamp: answeredAt, paired } = log.answerTime();
       const grade = grades[rating - 1];
-      core.invoke("AnswerCard", {
+      const answer = {
         cardId: top.card.id,
         currentState: issued.states?.current ?? {
           ...top.states.current,
@@ -138,9 +150,13 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         rating: grade.toUpperCase(),
         answeredAtMillis: String(answeredAt),
         millisecondsTaken: Math.min(elapsedMs, 0xffffffff),
-      });
+      };
+      const saved = paired
+        ? core.invoke<StudyLogEntry>("OrbitAnswerCard", { ...answer, commandId: commandId ?? turn })
+        : undefined;
+      if (!paired) core.invoke("AnswerCard", answer);
       issued = undefined;
-      return log.record(answeredAt, cardId, rating);
+      return log.record(answeredAt, cardId, rating, saved);
     },
     schedulerBury({ deckId, cardId, turn }: { deckId: number; cardId: number; turn: string }) {
       const top = readQueue(core, deckId).cards[0];

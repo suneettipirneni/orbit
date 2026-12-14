@@ -107,8 +107,27 @@ test(
       await button("Undo last rating").click();
       await text("Closest star to Earth?").waitFor();
       await button("Show answer").click();
+      // Let the host finish the grade, then drop its actual HTTP reply.
+      // The browser must advance from the receipt without a second POST
+      // to gradeStudyCard, even though the cloud relay is still offline.
+      let lost = false;
+      await page.route("**/api", async (route) => {
+        if (route.request().postDataJSON().command !== "gradeStudyCard" || lost)
+          return route.continue();
+        const response = await route.fetch();
+        assert.equal(response.status(), 200);
+        lost = true;
+        await route.abort("connectionreset");
+      });
+      commands.length = 0;
       await button("Easy").click();
       await text("Largest planet?").waitFor();
+      assert(lost);
+      assert.deepEqual(
+        commands.filter((command) => ["gradeStudyCard", "studyGradeResult"].includes(command)),
+        ["gradeStudyCard", "studyGradeResult"],
+      );
+      await page.unroute("**/api");
       await button("End session").click();
       await button("Resume study").click();
       await text("Largest planet?").waitFor();

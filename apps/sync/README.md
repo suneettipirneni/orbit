@@ -1002,7 +1002,10 @@ production web bundle, a local native worker and disposable profiles. It runs
 each keypress commits once. See [measurements](../../docs/sync-measurements.md)
 for the viewport, motion settings and timing boundaries.
 
-The native benchmark measures grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
+The native benchmark calls the review scheduler on a temporary 500-deck,
+100,000-card collection. It includes validating the issued turn and recording
+a durable receipt for each paired grade. After 1,000 grade and undo cycles,
+it verifies that each ticket still identifies its own queued operation. It compares
 local, offline capture and capture while staging 4,096 attachments. The overlap count
 shows how many grade calls began before the staging callback. A separate offline
 run adds a 100 KB description before capture and reports the largest queued

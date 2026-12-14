@@ -30,6 +30,7 @@ mod conflicts;
 mod deck_overlay;
 mod decks;
 mod fragments;
+pub(crate) mod grade_commands;
 mod group;
 mod journal;
 mod large_reviews;
@@ -92,6 +93,10 @@ enum Request {
     },
     AnswerTime {
         now: i64,
+    },
+    GradeCommand {
+        #[serde(rename = "commandId")]
+        command_id: String,
     },
     ReviewReceipt {
         entry: review_receipts::Rating,
@@ -174,6 +179,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
         CREATE TEMP TABLE IF NOT EXISTS orbit_touched(kind TEXT,k TEXT,prior TEXT,PRIMARY KEY(kind,k));")?;
     local_changes::install(&tx)?;
     review_time::install(&tx)?;
+    grade_commands::install(&tx)?;
     sets::install(&tx)?;
     if !seed.is_empty() {
         if tx.query_row("SELECT EXISTS(SELECT 1 FROM orbit_stream)", [], |row| {
@@ -256,8 +262,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::Pending { limit, after } => {
                     pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
                 }
-                Request::AnswerTime { now } => review_time::local_stamp(db, now)
-                    .map(|stamp| (json!({ "stamp": stamp }), false)),
+                Request::AnswerTime { now } => grade_commands::prepare(db, now).map(|s| (s, false)),
+                Request::GradeCommand { command_id } => grade_commands::lookup(db, &command_id)
+                    .map(|entry| (json!({ "entry": entry }), false)),
                 Request::ReviewReceipt { entry } => {
                     review_receipts::receipt(db, entry).map(|s| (s, false))
                 }

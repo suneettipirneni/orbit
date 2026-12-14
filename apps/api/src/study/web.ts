@@ -8,6 +8,7 @@ const commands = [
   "startWebStudy",
   "studyQueue",
   "gradeStudyCard",
+  "studyGradeResult",
   "buryStudyCard",
   "applyStudyScheduling",
   "endStudySession",
@@ -77,6 +78,8 @@ export function webStudy(scheduler: Call, openFrame: () => Promise<string>) {
       }
       case "applyStudyScheduling":
         return turns.transform(current(input.id), input);
+      case "studyGradeResult":
+        return session?.gradeResult(input) ?? null;
       case "gradeStudyCard":
       case "buryStudyCard": {
         const s = current(input.id);

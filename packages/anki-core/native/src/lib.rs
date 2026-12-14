@@ -98,6 +98,9 @@ fn rpc(method: &str) -> Result<&'static Rpc, String> {
 }
 
 fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    if method == "OrbitAnswerCard" {
+        return sync::grade_commands::answer(backend, json).map_err(error);
+    }
     if method == "OrbitReviewSteps" {
         let steps = backend.orbit_review_steps().map_err(error)?;
         return Ok(serde_json::json!({ "steps": steps }).to_string());

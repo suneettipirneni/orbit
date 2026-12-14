@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 import assert from "node:assert/strict";
+import { studyScheduler } from "../../packages/anki-renderer/src/node/study/index.ts";
 import { openCollection, openMediaJournal } from "../../packages/anki-core/src/index.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "orbit-native-sync-bench-"));
@@ -65,38 +66,52 @@ async function sample(mode: "local" | "offline" | "media" | "description") {
     scanned = true;
     return performance.now() - startScan;
   });
+  const scheduler = studyScheduler(db);
   const timings: number[] = [];
   const undos: number[] = [];
   for (let i = 0; i < iterations; i++) {
-    const { cards } = db.invoke<{
-      cards: { card: { id: string }; states: { current: object; good: object } }[];
-    }>("GetQueuedCards", { fetchLimit: 1 });
-    const { card, states } = cards[0];
+    // The card and its ticket exist before the person taps Good.
+    // Include the owner's second queue check, timestamp selection,
+    // native commit, command receipt and undo eligibility in the timer.
+    const card = scheduler.schedulerQueue({ deckId: 1 });
+    assert(card);
+    const commandId = randomBytes(16).toString("hex");
     if (scan && !scanned) overlapping++;
     const start = performance.now();
-    db.invoke("AnswerCard", {
-      cardId: card.id,
-      currentState: states.current,
-      newState: states.good,
-      rating: "GOOD",
-      answeredAtMillis: String(Date.now()),
-      millisecondsTaken: 1000,
+    const entry = scheduler.schedulerGrade({
+      commandId,
+      deckId: 1,
+      cardId: card.cardId,
+      turn: card.turn,
+      rating: 3,
+      elapsedMs: 1000,
     });
     const saved = sync && takeLocalChanges();
     const grade = performance.now();
-    db.invoke("Undo");
+    assert(entry);
+    scheduler.schedulerUndo({ entry });
     const reversed = sync && takeLocalChanges();
     const undo = performance.now();
     if (saved && reversed) {
-      assert(saved.includes("cards:[" + card.id + "]"));
-      assert(reversed.includes("cards:[" + card.id + "]"));
+      assert(saved.includes("cards:[" + card.cardId + "]"));
+      assert(reversed.includes("cards:[" + card.cardId + "]"));
     }
     timings.push(grade - start);
     undos.push(undo - grade);
     await yieldToOwner();
   }
   assert.equal(db.query("SELECT count(*) FROM revlog")[0][0], 0);
-  if (sync) assert.equal(db.query("SELECT count(*) FROM orbit_outbox")[0][0], iterations * 2);
+  if (sync) {
+    assert.equal(db.query("SELECT count(*) FROM orbit_outbox")[0][0], iterations * 2);
+    // Undo removes the review from the visible log. We should still
+    // be able to identify every original command in the offline queue.
+    assert.equal(
+      db.query(
+        "SELECT count(DISTINCT op) FROM orbit_grade_commands JOIN orbit_outbox ON id=op",
+      )[0][0],
+      iterations,
+    );
+  }
   function stats(values: number[]) {
     values.sort((a, b) => a - b);
     return { p50: values[499], p95: values[949], p99: values[989] };

@@ -1,5 +1,6 @@
 import type { StudyGrade, StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
 import type { LayoutCommands } from "./template-layout";
+export { submitGrade } from "@orbit/sync-client";
 export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
 
 // Both hosts save immediately. Keep a short press animation with two
@@ -72,6 +73,10 @@ export interface StudyReviewCommands {
   };
   buryStudyCard: { input: { id: string; turn: string }; output: WebStudy | null };
   schedulerBury: { input: { deckId: number; cardId: number; turn: string }; output: null };
+  studyGradeResult: {
+    input: { id: string; turn: string; rating: 1 | 2 | 3 | 4 };
+    output: WebStudy | null;
+  };
   gradeStudyCard: {
     input: { id: string; turn: string; rating: 1 | 2 | 3 | 4; animateRating?: boolean };
     output: WebStudy | null;
@@ -93,6 +98,10 @@ export interface StudyReviewCommands {
   };
   schedulerGrade: {
     input: StudyGrade;
+    output: StudyLogEntry | null;
+  };
+  schedulerGradeResult: {
+    input: { commandId: string };
     output: StudyLogEntry | null;
   };
   schedulerLog: {

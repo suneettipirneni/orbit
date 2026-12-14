@@ -66,6 +66,10 @@ export function routeStudy(
     case "buryStudyCard":
       if (validOperationTicket(turn)) return call(command, { id, turn });
       return;
+    case "studyGradeResult":
+      if (validOperationTicket(turn) && validRating(rating))
+        return call(command, { id, turn, rating });
+      return;
     case "gradeStudyCard":
       if (validOperationTicket(turn) && validRating(rating))
         return call(command, { id, turn, rating, animateRating: input.animateRating === true });

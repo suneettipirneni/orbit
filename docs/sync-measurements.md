@@ -198,7 +198,34 @@ and do not isolate the cost of hashing from variation between runs.
 
 ## Cost of a grade
 
-The [local benchmark](../apps/sync/benchmark.ts) ran 1,000 grade and undo cycles
+### Scheduler and durable command receipts
+
+The updated [local benchmark](../apps/sync/benchmark.ts) ran on the same M1
+with Node 24.21.0. Each case grades and undoes a queued card 1,000 times in a
+100,000-card collection with 500 decks. The grade timer starts after the card
+and ticket are ready. It includes the scheduler's second queue check, timestamp
+selection, native save, undo eligibility and collection change notifications.
+Paired cases also include saving the command receipt and sealed packet. The
+benchmark verifies that all 1,000 receipts still point to distinct queued
+operations after undo.
+
+| Mode                            | Grade p95 | Grade p99 | Undo p95 |
+| ------------------------------- | --------: | --------: | -------: |
+| Local only                      |  0.264 ms |  0.398 ms | 0.175 ms |
+| Offline with receipts           |  0.463 ms |  0.696 ms | 0.331 ms |
+| During attachment staging       |  0.566 ms |  2.392 ms | 0.426 ms |
+| Offline with 100 KB description |  1.516 ms |  2.571 ms | 1.167 ms |
+
+All 1,000 media-mode grades began while the separate worker was staging
+4,096 files. The largest encrypted packet in the description case was
+1,436 bytes. These numbers exclude the renderer, transport between processes,
+Time Machine and the network. The timer includes more work than the earlier
+native measurements below, so subtracting the two would overstate the cost
+of adding receipts.
+
+### Earlier direct native calls
+
+The earlier benchmark ran 1,000 grade and undo cycles
 on each copy of a 100,000-card, 500-deck fixture. All 1,000 media-mode cycles
 began while the media worker was staging 4,096 attachments.
 

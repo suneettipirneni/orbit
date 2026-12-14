@@ -72,6 +72,7 @@ export async function openAnkiCollection(path: string, options: OpenOptions = {}
     schedulerQueue: method("schedulerQueue"),
     schedulerApplyTransform: method("schedulerApplyTransform"),
     schedulerGrade: method("schedulerGrade"),
+    schedulerGradeResult: method("schedulerGradeResult"),
     schedulerLog: method("schedulerLog"),
     schedulerUndo: method("schedulerUndo"),
     decks: method("decks"),

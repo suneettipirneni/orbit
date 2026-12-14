@@ -14,8 +14,10 @@ export function studyLog(core: CoreCollection) {
   // have entries dated tomorrow, so the newest ID need not be this grade.
   // The owner runs lookup, AnswerCard and verification without yielding.
   function answerTime() {
-    return core.invoke<{ stamp: number }>("OrbitSync", { action: "answerTime", now: Date.now() })
-      .stamp;
+    return core.invoke<{ stamp: number; paired: boolean }>("OrbitSync", {
+      action: "answerTime",
+      now: Date.now(),
+    });
   }
 
   // Keep physical timestamps out of the session. Resolve them again at
@@ -28,8 +30,28 @@ export function studyLog(core: CoreCollection) {
     }).states;
   }
 
-  function record(id: number, cardId: number, rating: number) {
+  // A recovered receipt proves a past commit. Reading it must never
+  // attach the undo counter of a different owner to this session.
+  function result({ commandId }: { commandId: string }) {
+    return core.invoke<{ entry: StudyLogEntry | null }>("OrbitSync", {
+      action: "gradeCommand",
+      commandId,
+    }).entry;
+  }
+
+  function record(id: number, cardId: number, rating: number, saved?: StudyLogEntry) {
     latest = undefined;
+    if (saved) {
+      // Only a fresh, successful AnswerCard can authorize native Undo.
+      // An unavailable undo stack cannot erase a committed answer.
+      try {
+        const { undo, lastStep } = core.invoke<UndoStatus>("GetUndoStatus");
+        if (lastStep === saved.step) latest = { entry: { ...saved }, operation: undo };
+      } catch {
+        // Return the durable result with Undo disabled.
+      }
+      return saved;
+    }
     const proof = core.invoke<{ operationId?: string } | null>("OrbitSync", {
       action: "reviewReceipt",
       entry: { id, cardId, rating },
@@ -94,5 +116,5 @@ export function studyLog(core: CoreCollection) {
     latest = undefined;
     return null;
   }
-  return { answerTime, record, read, undo };
+  return { answerTime, result, record, read, undo };
 }

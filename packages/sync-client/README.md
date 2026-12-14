@@ -74,6 +74,28 @@ client.dispose();
 - The default cache target is 128 queries. Observed, loading and optimistic entries are
   retained. Reacquire idle handles by key after navigation. Dispose on profile change.
 
+## Recovering a lost grade reply
+
+Use the same ticket on both sides of the local bridge. Generate it once per
+presentation, even if the same card will appear again in the current session.
+
+```ts
+import { submitGrade } from "@orbit/sync-client";
+
+const steps = await submitGrade(
+  turn.id,
+  (ticket) => db.grade(ticket, grade, session),
+  (ticket) => db.gradeResult(ticket, grade, session),
+);
+```
+
+On success the helper returns immediately. If submission throws, it calls the
+local lookup once. Return `null` for no matching receipt. Return the saved result
+on a match, including an empty list when a restarted owner has no undo steps.
+A missing receipt or failed lookup preserves the original error. No relay access
+or automatic resubmission is involved. The host must store the ticket atomically
+with the native grade. See [the transaction](../anki-core/native/src/sync/grade_commands.rs).
+
 ## Background replication
 
 ```js

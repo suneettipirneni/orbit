@@ -1,4 +1,5 @@
 import type { Call, Commands, PreparedStudyTurn } from "@orbit/contracts";
+import { submitGrade } from "@orbit/contracts/study-review";
 import type { StudySession } from "./session.ts";
 import { performance } from "node:perf_hooks";
 
@@ -20,12 +21,22 @@ export function studyActions(scheduler: Call, openFrame: () => Promise<string>) 
     const card = target(s, input.turn);
     const receipt =
       "rating" in input
-        ? await scheduler("schedulerGrade", {
-            ...card,
-            rating: input.rating,
-            elapsedMs: Math.floor(performance.now() - s.cardStarted),
-          })
+        ? await submitGrade(
+            input.turn,
+            (commandId) =>
+              scheduler("schedulerGrade", {
+                ...card,
+                commandId,
+                rating: input.rating,
+                elapsedMs: Math.floor(performance.now() - s.cardStarted),
+              }),
+            async (commandId) => {
+              const saved = await scheduler("schedulerGradeResult", { commandId });
+              return saved?.cardId === card.cardId && saved.rating === input.rating ? saved : null;
+            },
+          )
         : await scheduler("schedulerBury", card);
+    s.committed("rating" in input ? input.rating : undefined);
     if (receipt) s.entries.push(receipt);
     s.previous = card.cardId;
     s.card = undefined;
