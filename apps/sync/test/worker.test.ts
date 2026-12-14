@@ -129,3 +129,65 @@ test("the Mac and web scheduler asks for the next card's media while the current
     }),
   );
 });
+
+test("the owner rejects a stale grade before React reads the new template or preset", async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const { startWorkspaceEngine } =
+    await import("../../../packages/collection/src/native/engine.ts");
+  const { updateTemplates } =
+    await import("../../../packages/anki-renderer/src/node/collection/notetypes.ts");
+  const { presetCommands } =
+    await import("../../../packages/collection/src/native/decks/presets.ts");
+  const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
+  config.url = (await startRelay()).url;
+  writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
+  const peer = connect(phone);
+  const engine = startWorkspaceEngine({
+    databasePath: join(mac, "collection.anki2"),
+    profile: "Mac",
+  });
+  cleanup.push(async () => {
+    engine.close();
+    await engine.closed;
+  });
+  const sync = async () => {
+    await peer.step(false, AbortSignal.timeout(5000));
+    await engine.call("orbitSyncStep", { wait: false });
+  };
+  const target = { deckId: 1 };
+  const open = await engine.call("schedulerQueue", target);
+  assert(open);
+  const css = (val: string) => {
+    const { ntid } = peer.db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val });
+    updateTemplates(peer.db, Number(ntid), { css: ".card { color: navy }" });
+  };
+  css("Cloze");
+  await sync();
+  assert.equal((await engine.call("schedulerQueue", target))?.turn, open.turn);
+  const grade = (turn: string) =>
+    engine.call("schedulerGrade", {
+      ...target,
+      turn,
+      cardId: open.cardId,
+      rating: 3,
+      elapsedMs: 1100,
+    });
+  css("Basic");
+  await sync();
+  await assert.rejects(grade(open.turn), /changed/);
+  const edited = await engine.call("schedulerQueue", target);
+  assert(edited && edited.turn !== open.turn);
+  const presets = presetCommands(peer.db);
+  const view = presets.deckPresets(target);
+  presets.saveDeckPreset({
+    ticket: view.ticket,
+    presetId: view.assigned,
+    changes: { secondsToShowQuestion: 1.5 },
+  });
+  await sync();
+  await assert.rejects(grade(edited.turn), /changed/);
+  const fresh = await engine.call("schedulerQueue", target);
+  assert(fresh && fresh.turn !== edited.turn);
+  assert.equal(fresh.autoAdvance?.questionSeconds, 1.5);
+  assert(await grade(fresh.turn));
+});

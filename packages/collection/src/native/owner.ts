@@ -49,11 +49,19 @@ export function openOwner(
   const orbit = openOrbitSync(
     core,
     (event) => {
-      if (event === "refresh") history.update();
-      notify(event);
+      if (event === "refresh") {
+        history.update();
+        // A sync can invalidate a revealed turn. Let the review window
+        // distinguish it from the student's own edits and ratings.
+        notify("orbitRefresh");
+      } else notify(event);
     },
     enqueue,
+    (keys) => {
+      if (invalidateReview(keys)) notify("reviewInvalidated");
+    },
   );
+  const { invalidateReview, ...study } = studyScheduler(sets.tracked("Study"), orbit?.reviewMedia);
   function revision() {
     return Number(core.query("SELECT total_changes()")[0][0]);
   }
@@ -85,7 +93,7 @@ export function openOwner(
       },
     }),
     ...libraryCommands(browser, profile, legacySidebar),
-    ...studyScheduler(sets.tracked("Study"), orbit?.reviewMedia),
+    ...study,
     applyCollectionHistory: history.apply,
     collectionReadContext(input: Commands["collectionReadContext"]["input"]) {
       const timing = input.includeClock || input.includeStudyTiming ? studyTiming(core) : undefined;

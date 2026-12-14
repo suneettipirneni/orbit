@@ -86,7 +86,7 @@ export function desktopStudy({
       title: s.deck.name + (early ? " — Session ended" : " — Session complete"),
     });
   }
-  async function queue(id: string) {
+  async function queue({ id, resume }: Commands["studyQueue"]["input"]) {
     const s = current(id);
     if (s.finished) return null;
     const first = opening;
@@ -95,13 +95,10 @@ export function desktopStudy({
       ? first.read
       : scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" }));
     current(id);
-    if (!card) {
-      await finish(s, false);
-      return null;
-    }
     const last = s.card?.cardId;
-    const result = s.present(card);
-    if (last !== card.cardId) refreshInfo();
+    const result = s.read(card, resume);
+    if (!result) await finish(s, false);
+    else if (last !== result.cardId) refreshInfo();
     return result;
   }
   async function start(deckId?: number) {
@@ -144,7 +141,7 @@ export function desktopStudy({
   async function advance(input: Commands["gradeStudyCard" | "buryStudyCard"]["input"]) {
     const s = current(input.id);
     const card = s.card;
-    if (s.finished || !card || input.turn !== s.turn) throw Error("This card has already changed.");
+    if (!card || !s.accepts(input.turn)) throw Error("This card has already changed.");
     const previousRevision = revision;
     const target = { cardId: card.cardId, deckId: s.deck.id, turn: card.turn };
     // Save and prepare in parallel with the feedback. Only presentation (and
@@ -226,12 +223,11 @@ export function desktopStudy({
       case "native":
         return start(input.deckId);
       case "studyQueue":
-        return queue(input.id);
+        return queue(input);
       case "applyStudyScheduling": {
         const s = current(input.id);
         const card = s.card;
-        if (s.finished || !card || input.turn !== s.turn)
-          throw Error("This card has already changed.");
+        if (!card || !s.accepts(input.turn)) throw Error("This card has already changed.");
         const ready = await scheduler("schedulerApplyTransform", {
           deckId: s.deck.id,
           cardId: card.cardId,
@@ -304,7 +300,8 @@ export function desktopStudy({
     pending = next.catch(() => {});
     return next as Promise<Commands[typeof command]["output"]>;
   };
-  function refresh() {
+  function refresh(fromSync = false) {
+    if (fromSync) session?.synced();
     opening = undefined;
     revision++;
     // History notifications precede the mutation response. Rebuilding the
@@ -315,6 +312,9 @@ export function desktopStudy({
   }
   return {
     call,
+    // A large page can yield to a local grade before its final refresh.
+    // Mark the turn immediately so a failed grade cannot replace its face.
+    invalidate: () => session?.synced(),
     reset: () => {
       viewer.discard();
       reset();

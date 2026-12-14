@@ -11,6 +11,7 @@ import {
   readQueue,
   selectDeck,
 } from "./queue.ts";
+import { reviewDependencies } from "./dependencies.ts";
 import { studyLog } from "./log.ts";
 
 /** Create once per open collection so grading and undo share its issued turns and receipts. */
@@ -20,12 +21,18 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
     | {
         deckId: number;
         fingerprint: string;
+        affected?: (keys: string[]) => boolean;
         turn: string;
         states?: SchedulingStates;
         program?: string;
       }
     | undefined;
   return {
+    invalidateReview(keys: string[]) {
+      if (!issued?.affected?.(keys)) return false;
+      issued = undefined;
+      return true;
+    },
     schedulerDeck({ deckId }: { deckId?: number } = {}) {
       const deck = selectDeck(core, deckId);
       issued = undefined;
@@ -52,6 +59,7 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         issued = {
           deckId,
           fingerprint: next,
+          affected: onQueue && reviewDependencies(core, top.card),
           turn: randomBytes(32).toString("hex"),
           states,
           program:

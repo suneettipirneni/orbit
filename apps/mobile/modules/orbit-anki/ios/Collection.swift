@@ -73,12 +73,7 @@ actor Collection {
             let retained = Set((try? reviewSteps()) ?? [])
             inverses = inverses.filter { retained.contains($0.key) }
         }
-        guard let turn = issued else { return }
-        let note = try? rows("SELECT CAST(nid AS TEXT) FROM cards WHERE id=?", [turn.cardID]).first?.first as? String
-        if keys.contains("cards:[\(turn.cardID)]") || keys.contains("notes:[\(note ?? "")]") ||
-            keys.contains(where: { $0.hasPrefix("templates:") || $0.hasPrefix("notetypes:") || $0.hasPrefix("deck_config:") }) {
-            issued = nil
-        }
+        invalidateReview(keys)
     }
 
     private func engine() throws -> Backend {

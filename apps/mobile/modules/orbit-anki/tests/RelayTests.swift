@@ -45,7 +45,11 @@ struct RelayTests {
         #expect(try await phone.importedPlanets() == 1024)
         let front = try await phone.firstField()
         #expect(front == "From the Mac\u{1f}" + String(repeating: "Answer.", count: 40000))
-        let next = try #require(try await phone.next("1", preserving: open.id))
+        let held = try await phone.refreshReview("1", preserving: open.id)
+        #expect(held.turn == nil && held.queuedCardID != nil)
+        #expect(await phone.issued == nil)
+        let next = try #require(try await phone.next("1"))
+        #expect(held.queuedCardID == next.cardID)
         #expect(next.cardID != open.cardID && next.remaining == 2)
         await #expect(throws: OrbitError.self) { try await phone.grade(open.id, .again) }
         let previous = try await phone.detail(open.cardID)

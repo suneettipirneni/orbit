@@ -3,6 +3,7 @@ import Foundation
 struct ReviewRefresh: Encodable, Sendable {
     let turn: Turn?
     let steps: [Int]
+    let queuedCardID: String?
 }
 
 extension Collection {
@@ -13,8 +14,8 @@ extension Collection {
     // Return the queue and its undo steps in one actor turn. This includes
     // the last answer of a session, when there is no next card to display.
     func refreshReview(_ deckID: String, preserving token: UUID?) throws -> ReviewRefresh {
-        let turn = try next(deckID, preserving: token)
-        return ReviewRefresh(turn: turn, steps: try reviewSteps())
+        let (turn, queued) = try readTurn(deckID, preserving: token)
+        return ReviewRefresh(turn: turn, steps: try reviewSteps(), queuedCardID: queued)
     }
 
     private func queue(prefetch: Bool = false) throws -> (Object, [Int])? {
@@ -34,7 +35,14 @@ extension Collection {
         return (top, count)
     }
 
-    func next(_ deckID: String, preserving token: UUID? = nil) throws -> Turn? {
+    func next(_ deckID: String) throws -> Turn? {
+        try readTurn(deckID, preserving: nil).0
+    }
+
+    private func readTurn(_ deckID: String, preserving token: UUID?) throws -> (Turn?, String?) {
+        // A late bridge request for a previous screen must never consume a
+        // newer turn already issued to the reviewer.
+        if let token, let issued, token != issued.id { return (nil, issued.cardID) }
         // Every remote apply clears Anki's queue. Preserve the reading
         // timer and revealed face only while the same turn remains valid.
         let previous = issued
@@ -42,9 +50,12 @@ extension Collection {
         if try call("GetCurrentDeck")["id"] as? String != deckID {
             try call("SetCurrentDeck", ["did": deckID])
         }
-        guard let (top, count) = try queue(prefetch: orbitLink != nil) else { return nil }
+        guard let (top, count) = try queue(prefetch: orbitLink != nil) else { return (nil, nil) }
         let card: Object = try top.read("card")
         let id: String = try card.read("id")
+        // Leave the replacement unissued. Only an explicit next() starts
+        // its timer, even when an edit left the same card on top.
+        if token != nil && previous?.cardID != id { return (nil, id) }
         let context: Object = try top.read("context")
         let intervals: [String] = try call("DescribeNextStates", top.read("states")).read("vals")
         guard intervals.count == 4 else { throw OrbitError("Missing review intervals.") }
@@ -55,12 +66,13 @@ extension Collection {
             turn.remaining = count.reduce(0, +)
             turn.intervals = intervals
             issued = turn
-            return turn
+            return (turn, id)
         }
         let turn = try Turn(cardID: id, deckName: deckName, face: render(id),
-                            remaining: count.reduce(0, +), counts: count, intervals: intervals)
+                            remaining: count.reduce(0, +), counts: count, intervals: intervals,
+                            dependencies: reviewDependencies(card))
         issued = turn
-        return turn
+        return (turn, id)
     }
 
     @discardableResult

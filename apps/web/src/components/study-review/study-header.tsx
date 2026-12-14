@@ -65,7 +65,7 @@ export function StudyHeader({
         {card.timer.enabled && (
           <ReviewTimer
             elapsedMs={card.elapsedMs}
-            paused={answer && card.timer.stopOnAnswer}
+            paused={!!card.change || (answer && card.timer.stopOnAnswer)}
             limitSeconds={card.timer.limitSeconds}
           />
         )}

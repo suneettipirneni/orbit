@@ -12,10 +12,35 @@ export interface PreparedStudyTurn {
   face: { id: number; frame: string; card: LayoutCommands["previewFace"]["output"] };
 }
 
+// Preserve a visible answer until the student explicitly accepts a change.
+// Both clients read the queue again on acceptance. It can move while waiting.
+export type ReviewChange = "updated" | "advanced" | "finished";
+
+export function reviewChangeFor<Id extends number | string>(
+  current: Id,
+  queued?: Id,
+): ReviewChange {
+  if (queued === undefined) return "finished";
+  return current === queued ? "updated" : "advanced";
+}
+
+export const reviewChange = {
+  updated: { message: "This card changed during sync.", action: "Show updated card" },
+  advanced: { message: "The review queue changed during sync.", action: "Continue review" },
+  finished: { message: "No cards are due after sync.", action: "Finish review" },
+} satisfies Record<ReviewChange, { message: string; action: string }>;
+
 export interface StudyReviewCommands {
   studyQueue: {
-    input: { id: string };
-    output: (StudyQueueCard & { presentation: string; elapsedMs: number }) | null;
+    input: { id: string; resume?: boolean };
+    output:
+      | (StudyQueueCard & {
+          presentation: string;
+          elapsedMs: number;
+          preserved?: boolean;
+          change?: ReviewChange;
+        })
+      | null;
   };
   applyStudyScheduling: {
     input: {

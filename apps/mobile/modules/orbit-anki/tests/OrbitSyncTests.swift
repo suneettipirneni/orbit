@@ -33,6 +33,36 @@ struct OrbitSyncTests {
         return (Collection(folder: a), Collection(folder: b))
     }
 
+    @Test func editDuringReviewWaitsForExplicitReveal() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let open = try #require(try await phone.next(deck.deckId))
+        let records = try #require(open.dependencies)
+        await phone.invalidateRemoteChanges(["templates:[0,0]", "fields:[0,1]", "deck_config:[0]"])
+        #expect(await phone.issued?.id == open.id)
+        #expect(records.affected(by: ["templates:[\(records.typeID),0]"]))
+        #expect(records.affected(by: ["fields:[\(records.typeID),1]"]))
+        #expect(records.affected(by: ["deck_config:[\(records.presetID)]"]))
+        var draft = try await mac.detail(open.cardID).draft
+        draft.fields[1] = "A corrected answer"
+        try await mac.save(draft)
+        let packet = try await mac.firstChange()
+        #expect(try await phone.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
+        for _ in 0..<2 {
+            let held = try await phone.refreshReview(deck.deckId, preserving: open.id)
+            #expect(held.turn == nil && held.queuedCardID == open.cardID)
+            #expect(await phone.issued == nil)
+        }
+        await #expect(throws: OrbitError.self) { try await phone.grade(open.id, .good) }
+        let fresh = try #require(try await phone.next(deck.deckId))
+        #expect(fresh.cardID == open.cardID && fresh.id != open.id)
+        #expect(fresh.started > open.started)
+        try await phone.grade(fresh.id, .good)
+        #expect(try await phone.detail(open.cardID).reviews == 1)
+    }
+
     @Test func gradeAndUndoAcrossReplicas() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -41,7 +71,7 @@ struct OrbitSyncTests {
         let first = try #require(try await phone.next(deck.deckId))
         let stale = try #require(try await mac.next(deck.deckId))
         #expect(first.cardID == stale.cardID)
-        let unchanged = try #require(try await mac.next(deck.deckId, preserving: stale.id))
+        let unchanged = try #require(try await mac.refreshReview(deck.deckId, preserving: stale.id).turn)
         #expect(unchanged.id == stale.id && unchanged.started == stale.started)
         try await phone.grade(first.id, .easy)
         let packet = try await phone.firstChange()
@@ -49,14 +79,23 @@ struct OrbitSyncTests {
         #expect(try await !phone.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
         await #expect(throws: OrbitError.self) { try await mac.grade(stale.id, .again) }
         #expect(try await mac.detail(first.cardID).history.count == 1)
-        let advanced = try #require(try await mac.next(deck.deckId, preserving: stale.id))
+        let held = try await mac.refreshReview(deck.deckId, preserving: stale.id)
+        #expect(held.turn == nil && held.queuedCardID != stale.cardID)
+        #expect(await mac.issued == nil)
+        let advanced = try #require(try await mac.next(deck.deckId))
+        #expect(held.queuedCardID == advanced.cardID)
+        _ = try await mac.refreshReview(deck.deckId, preserving: stale.id)
+        #expect(await mac.issued?.id == advanced.id)
         #expect(advanced.id != stale.id && advanced.cardID != first.cardID)
         #expect(advanced.remaining == first.remaining - 1)
         try await phone.undo()
         let undo = try await phone.firstChange()
         #expect(try await mac.applyOrbit(2, id: undo.id, body: undo.body, verdict: "accepted"))
         #expect(try await mac.detail(first.cardID).history.isEmpty)
-        let restored = try #require(try await mac.next(deck.deckId, preserving: advanced.id))
+        let refreshed = try await mac.refreshReview(deck.deckId, preserving: advanced.id)
+        let restored: Turn
+        if let kept = refreshed.turn { restored = kept }
+        else { restored = try #require(try await mac.next(deck.deckId)) }
         #expect(restored.remaining == first.remaining)
         #expect(try await mac.library().days.last?.count == 0)
     }

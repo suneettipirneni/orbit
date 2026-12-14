@@ -105,7 +105,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const retain = useCallback((steps: number[]) => {
     setReceipts((local) => reviewSteps(local, steps, "refresh"));
   }, []);
-  useReviewChanges(deck, turn, focused && !busy, present, set, retain, fail);
+  const change = useReviewChanges(deck, turn, focused && !busy, present, set, retain, fail);
   const latest = receipts[0];
   const load = () => nextTurn(deck).then(present);
   useEffect(() => {
@@ -115,6 +115,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     return () => sub.remove();
   }, []);
   function rate(grade?: Grade) {
+    if (change) return;
     run(async (signal) => {
       try {
         if (grade && turn) {
@@ -178,7 +179,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           icon="arrow.uturn.backward"
           accessibilityLabel="Undo rating"
           onPress={() => rate()}
-          disabled={!latest || busy}
+          disabled={!latest || busy || !!change}
         />
       </Stack.Toolbar>
       {error ? (
@@ -256,15 +257,28 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               key={revealed ? "ratings" : "reveal"}
               entering={revealed ? showRatings : undefined}
             >
-              <StudyActions
-                twoRows={twoRows}
-                revealed={revealed}
-                intervals={turn.intervals}
-                busy={busy}
-                selected={selected}
-                reveal={() => reveal(true)}
-                rate={rate}
-              />
+              {change ? (
+                <View style={{ gap: 8 }}>
+                  <Text accessibilityRole="alert" style={[s.sub, { textAlign: "center" }]}>
+                    {change.message}
+                  </Text>
+                  <Button
+                    label={change.action}
+                    disabled={busy}
+                    press={() => run(() => load().catch((e) => fail(message(e))))}
+                  />
+                </View>
+              ) : (
+                <StudyActions
+                  twoRows={twoRows}
+                  revealed={revealed}
+                  intervals={turn.intervals}
+                  busy={busy}
+                  selected={selected}
+                  reveal={() => reveal(true)}
+                  rate={rate}
+                />
+              )}
             </Animated.View>
           </View>
         </View>

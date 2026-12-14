@@ -95,6 +95,7 @@ export function openOrbitSync(
   core: CoreCollection,
   notify: (event: string) => void,
   enqueue: (work: () => void) => void,
+  invalidateReview: (keys: string[]) => void,
 ) {
   const file = join(dirname(core.databasePath), "orbit-sync.json");
   const enrolled = !!core.query("SELECT 1 FROM sqlite_master WHERE name='orbit_stream'").length;
@@ -125,8 +126,14 @@ export function openOrbitSync(
   let changed = false;
   const config: Config = JSON.parse(readFileSync(file, "utf8"));
   const client = replica(core, config, async (work) => {
-    const result = await local(work);
-    changed ||= result.changed.length > 0;
+    const result = await local(() => {
+      const page = work();
+      if (page.changed.length) {
+        changed = true;
+        invalidateReview(page.changed);
+      }
+      return page;
+    });
     await yieldToOwner();
     return result;
   });
@@ -169,7 +176,10 @@ export function openOrbitSync(
       const receipt = client.resolve(input);
       if (waiting) controller?.abort();
       notify("syncActivity");
-      if (receipt.changed.length) notify("refresh");
+      if (receipt.changed.length) {
+        invalidateReview(receipt.changed);
+        notify("refresh");
+      }
       return receipt;
     },
     status: () => ({

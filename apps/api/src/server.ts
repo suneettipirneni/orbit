@@ -647,10 +647,12 @@ export async function listen(
           },
           { includeStudyTiming: true, includeRevision: true },
         );
+      else if (desktop && validOperationTicket(input?.id) && command === "studyQueue")
+        result = await call(command, { id: input.id, resume: input.resume === true });
       else if (
         desktop &&
         validOperationTicket(input?.id) &&
-        (command === "studyQueue" || command === "endStudySession" || command === "editReviewNote")
+        (command === "endStudySession" || command === "editReviewNote")
       )
         result = await call(command, { id: input.id });
       else if (

@@ -1,3 +1,4 @@
+import { reviewChange } from "@orbit/contracts/study-review";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 
@@ -37,6 +38,7 @@ function StudyTurn({
   id,
   card,
   revision,
+  resume,
   initialFace,
   autoAdvance,
   setAutoAdvance,
@@ -44,6 +46,7 @@ function StudyTurn({
   id: string;
   card: StudyCard;
   revision: number;
+  resume: () => Promise<void>;
   initialFace: InitialFace;
   autoAdvance: boolean;
   setAutoAdvance: (value: boolean) => void;
@@ -57,6 +60,7 @@ function StudyTurn({
   const [selection, selectRating] = useOptimistic<Rating | undefined>(
     state.committed === "bury" ? undefined : state.committed,
   );
+  const change = card.change && reviewChange[card.change];
   const busy = pending || !!state.committed;
   const answer = state.typed !== undefined;
   const side = answer ? "answer" : "question";
@@ -72,13 +76,18 @@ function StudyTurn({
   const height = state.revealHeight ?? state.height;
   const scheduling = useStudyScheduling(id, card);
   const ready =
-    scheduling.ready && !busy && !error && face?.side === side && state.renderedFace === face;
+    !change &&
+    scheduling.ready &&
+    !busy &&
+    !error &&
+    face?.side === side &&
+    state.renderedFace === face;
 
   function perform(
     operation: (signal: AbortSignal) => Promise<unknown>,
     advance?: Rating | "bury",
   ) {
-    if (state.committed) return;
+    if (state.committed || change) return;
     return run(async (signal) => {
       if (advance && advance !== "bury") selectRating(advance);
       update({ error: "" });
@@ -153,7 +162,11 @@ function StudyTurn({
         void perform((signal) => request("buryStudyCard", { id, turn: card.turn }, signal), "bury");
     },
   });
+  const toggleAutoAdvance = () => {
+    if (!change) setAutoAdvance(!autoAdvance);
+  };
   useStudyKeys((action) => {
+    if (change) return;
     if (action === "autoAdvance") setAutoAdvance(!autoAdvance);
     else if (action === "current" || action === "previous") info(action);
     else if (action === "edit") edit();
@@ -168,11 +181,11 @@ function StudyTurn({
       data-responding={!!selection || (state.revealHeight !== undefined && !error) || undefined}
     >
       <StudyHeader
-        autoAdvance={autoAdvance}
-        toggleAutoAdvance={() => setAutoAdvance(!autoAdvance)}
+        autoAdvance={autoAdvance && !change}
+        toggleAutoAdvance={toggleAutoAdvance}
         answer={answer}
         card={card}
-        busy={busy}
+        busy={busy || !!change}
         edit={edit}
         end={() => void perform((signal) => request("endStudySession", { id }, signal))}
         info={info}
@@ -200,7 +213,7 @@ function StudyTurn({
                 frameUrl={result.frame}
                 face={face ?? result.card.face}
                 presentation="review"
-                onAutoAdvance={() => setAutoAdvance(!autoAdvance)}
+                onAutoAdvance={toggleAutoAdvance}
                 onEdit={edit}
                 onShowInfo={info}
                 onFaceReady={(renderedFace) => {
@@ -219,28 +232,45 @@ function StudyTurn({
             )}
           </Read>
         </div>
-        {(state.error || error || scheduling.error) && (
+        {!change && (state.error || error || scheduling.error) && (
           <div className="px-3">
             <Alert variant="destructive">
               <AlertDescription>{state.error || error || scheduling.error}</AlertDescription>
             </Alert>
           </div>
         )}
-        <StudyGrades
-          answer={state.renderedFace?.side === "answer"}
-          selected={selection}
-          disabled={!ready}
-          intervals={card.showIntervals && scheduling.ready ? scheduling.intervals : undefined}
-          reveal={reveal}
-          rate={rate}
-          replay={
-            face &&
-            (face.audio[side].length ||
-              (answer && face.replayQuestionOnAnswer && face.audio.question.length))
-              ? replay
-              : undefined
-          }
-        />
+        {change ? (
+          <footer className="study-response">
+            <span role="status" className="text-control text-muted-foreground">
+              {change.message}
+            </span>
+            <Button
+              disabled={pending}
+              onClick={() => {
+                setAutoAdvance(false);
+                void run(resume);
+              }}
+            >
+              {change.action}
+            </Button>
+          </footer>
+        ) : (
+          <StudyGrades
+            answer={state.renderedFace?.side === "answer"}
+            selected={selection}
+            disabled={!ready}
+            intervals={card.showIntervals && scheduling.ready ? scheduling.intervals : undefined}
+            reveal={reveal}
+            rate={rate}
+            replay={
+              face &&
+              (face.audio[side].length ||
+                (answer && face.replayQuestionOnAnswer && face.audio.question.length))
+                ? replay
+                : undefined
+            }
+          />
+        )}
       </div>
     </main>
   );
@@ -284,6 +314,7 @@ export function StudyReview({
       id={id}
       card={result.card}
       revision={result.revision}
+      resume={refresh}
       initialFace={result.initialFace}
     />
   );

@@ -247,6 +247,13 @@ space on both devices and the relay.
 - Reviews of different cards count independently. A late answer from an earlier study
   day updates history and the card without consuming today's quota. Check the deck's
   available count, today's review count and study time, and the individual card history.
+- If a sync changes the card you're reading, the reviewer keeps the visible face
+  and replaces the rating controls. **Show updated card** opens the corrected
+  question, **Continue review** opens the current queue, and **Finish review**
+  closes a completed queue. Orbit checks the queue again when you choose the
+  action. Waiting here adds no time to the next answer. This applies to a change
+  in the note, card, note type, template or scheduling preset. Unrelated updates
+  preserve the answer and timer.
 - If two devices answer the same scheduled turn offline, the first valid answer in relay
   order counts. The competing transaction stays in the encrypted conflict journal.
 - An unrelated edit or another card's review can arrive while you study. If the same
@@ -476,6 +483,7 @@ pnpm --filter @orbit/sync-client test
 pnpm --filter @orbit/sync-server test
 ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/*.test.ts
 ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" node --test apps/sync/test/ios.test.ts
+ORBIT_TEST_ELECTRON="$PWD/apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" node --test apps/sync/test/review-window.test.ts
 node apps/sync/benchmark.ts
 export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
 node apps/sync/benchmark-import.ts
@@ -483,7 +491,10 @@ node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ```
 
-The optional browser test needs Chrome and the built web app. Set `ORBIT_SYNC_SIMULATOR` to
+The optional browser test needs Chrome and the built web app. The review window
+test uses that build and the Mac Electron executable with an isolated profile.
+It checks the original answer survives a remote edit, template change, grade
+and queue completion, and that shortcuts cannot submit a stale grade. Set `ORBIT_SYNC_SIMULATOR` to
 an available simulator UDID for a Mac edit and iOS grade round trip. Install CocoaPods
 via Homebrew or make the `xcodeproj` gem available to Ruby. The test generates an isolated
 simulator app under `.build` so the [mobile engine suite](../mobile/README.md) can exercise

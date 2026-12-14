@@ -36,6 +36,7 @@ export type Detail = {
 };
 export type Turn = {
   id: string;
+  cardID: string;
   deckName: string;
   face: Face;
   remaining: number;

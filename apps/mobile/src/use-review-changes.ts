@@ -1,5 +1,6 @@
+import { reviewChange, reviewChangeFor, type ReviewChange } from "@orbit/contracts/study-review";
 import { useSyncStatus } from "@orbit/react-hooks";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db, message, type Turn } from "./collection";
 
 // Refresh only after an applied change. An acknowledgement, status tick or
@@ -16,6 +17,8 @@ export function useReviewChanges(
   const revision = useSyncStatus((state) => state.revision ?? 0);
   const seen = useRef(0);
   const token = current?.id ?? null;
+  const card = current?.cardID;
+  const [held, hold] = useState<{ token: string; reason: ReviewChange }>();
   useEffect(() => {
     if (!active || seen.current === revision) return;
     let cancelled = false;
@@ -25,11 +28,23 @@ export function useReviewChanges(
       .refreshReview(deck, token)
       .then((raw) => {
         if (cancelled) return;
-        const { turn, steps }: { turn?: Turn; steps: number[] } = JSON.parse(raw);
+        const {
+          turn,
+          steps,
+          queuedCardID,
+        }: { turn?: Turn; steps: number[]; queuedCardID?: string } = JSON.parse(raw);
         const next = turn ?? null;
         retain(steps);
         seen.current = revision;
-        if (next && next.id === token) update(next);
+        if (token && card && !next) {
+          // The native owner retired this ticket. Keep the current face,
+          // including a revealed answer, until the student continues.
+          hold({
+            token,
+            reason: reviewChangeFor(card, queuedCardID),
+          });
+          fail("");
+        } else if (next && next.id === token) update(next);
         else present(next);
       })
       .catch((error) => {
@@ -41,5 +56,6 @@ export function useReviewChanges(
     return () => {
       cancelled = true;
     };
-  }, [active, deck, revision, token, present, update, retain, fail]);
+  }, [active, deck, revision, token, card, present, update, retain, fail]);
+  return held && held.token === token ? reviewChange[held.reason] : undefined;
 }

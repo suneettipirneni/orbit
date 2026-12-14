@@ -24,6 +24,8 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[live changes to an open review in Electron](../apps/sync/test/review-window.test.ts),
+[stale turns and timers on iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift),
 [review undo across incoming edits and offline races](../apps/sync/test/review-undo.test.ts),
 [server authority](../apps/sync/test/authority.test.ts),
 [optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
@@ -67,6 +69,13 @@ The same-turn review policy and the rules for retaining review undo are specific
 The scheduler keeps valid local steps as remote changes arrive. An undo enters the same
 encrypted queue as a grade, so the server can reject it if another review has advanced
 that card's version.
+
+The active review is another Orbit-specific decision. The local scheduler checks
+the currently issued turn as each batch commits. A change to the records behind
+a visible card retires that ticket before a new grade can run. The reviewer keeps
+the old face visible until the student continues. Only then does it read the latest
+queue and start timing the next question. An offline grade already committed on
+each device still goes through the server's competing review decision.
 
 | Evidence                                                                                                                                                                                                                                                               | Decision for Orbit                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

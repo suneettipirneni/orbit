@@ -164,8 +164,10 @@ async function start() {
       preview.close();
       summary.close();
       if (window.isVisible()) window.reload();
-    } else if (event === "refresh") {
-      study.refresh();
+    } else if (event === "reviewInvalidated") {
+      study.invalidate();
+    } else if (event === "refresh" || event === "orbitRefresh") {
+      study.refresh(event === "orbitRefresh");
     } else if (event === "syncActivity" || event === "promptChanged") {
       window.webContents.send("orbit:event", event);
     }
