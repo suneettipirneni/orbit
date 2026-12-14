@@ -302,7 +302,9 @@ space on both devices and the relay.
   available count, today's review count and study time, and the individual card history.
   The library counts ratings from the start of the local study day up to the next
   rollover. An answer dated tomorrow by a fast clock stays in the card history
-  and enters the daily totals on its recorded study day.
+  and enters the daily totals on its recorded study day. Local grades use the
+  first available millisecond at or after the device clock. A future entry
+  cannot hide a new grade from the session summary or disable its undo.
 - If different cards are graded in the same millisecond, the first accepted grade
   keeps its history timestamp. Later grades use the next free millisecond in server
   order. This lets Anki store each answer separately. Orbit preserves original times

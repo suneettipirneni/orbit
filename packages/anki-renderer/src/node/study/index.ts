@@ -126,7 +126,7 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         throw Error("The current card changed. Reveal the current answer before rating it.");
       if (issued.program)
         throw Error("Wait for custom scheduling to finish before rating this card.");
-      const before = Number(core.query("SELECT coalesce(max(id),0) FROM revlog")[0][0]);
+      const answeredAt = log.answerTime();
       const grade = grades[rating - 1];
       core.invoke("AnswerCard", {
         cardId: top.card.id,
@@ -136,11 +136,11 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         },
         newState: (issued.states ?? top.states)[grade],
         rating: grade.toUpperCase(),
-        answeredAtMillis: String(Date.now()),
+        answeredAtMillis: String(answeredAt),
         millisecondsTaken: Math.min(elapsedMs, 0xffffffff),
       });
       issued = undefined;
-      return log.record(before, cardId, rating);
+      return log.record(answeredAt, cardId, rating);
     },
     schedulerBury({ deckId, cardId, turn }: { deckId: number; cardId: number; turn: string }) {
       const top = readQueue(core, deckId).cards[0];

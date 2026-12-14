@@ -10,14 +10,24 @@ export function studyLog(core: CoreCollection) {
   // The undo counter restarts when a collection reopens. Bind undo to a receipt
   // issued by this owner as well as the matching live undo step and log row.
   let latest: { entry: StudyLogEntry; operation: string } | undefined;
-  function record(before: number, cardId: number, rating: number) {
+  // Anki uses answeredAtMillis as the log key. Another device can already
+  // have entries dated tomorrow, so the newest ID need not be this grade.
+  // The owner runs lookup, AnswerCard and verification without yielding.
+  function answerTime() {
+    return core.invoke<{ stamp: number }>("OrbitSync", { action: "answerTime", now: Date.now() })
+      .stamp;
+  }
+
+  function hasRating(id: number, cardId: number, rating: number) {
+    return (
+      core.query("SELECT 1 FROM revlog WHERE id = ? AND cid = ? AND ease = ?", [id, cardId, rating])
+        .length === 1
+    );
+  }
+
+  function record(id: number, cardId: number, rating: number) {
     latest = undefined;
-    const [[id]] = core.query("SELECT max(id) FROM revlog WHERE id > ? AND cid = ? AND ease = ?", [
-      before,
-      cardId,
-      rating,
-    ]);
-    if (typeof id !== "number") return null;
+    if (!hasRating(id, cardId, rating)) return null;
     const { undo, lastStep } = core.invoke<UndoStatus>("GetUndoStatus");
     const entry = { id, cardId, rating, step: lastStep };
     latest = { entry: { ...entry }, operation: undo };
@@ -38,11 +48,7 @@ export function studyLog(core: CoreCollection) {
     return (
       lastStep === entry.step &&
       undo === latest.operation &&
-      core.query("SELECT 1 FROM revlog WHERE id = ? AND cid = ? AND ease = ?", [
-        entry.id,
-        entry.cardId,
-        entry.rating,
-      ]).length === 1
+      hasRating(entry.id, entry.cardId, entry.rating)
     );
   }
 
@@ -76,5 +82,5 @@ export function studyLog(core: CoreCollection) {
     latest = undefined;
     return null;
   }
-  return { record, read, undo };
+  return { answerTime, record, read, undo };
 }

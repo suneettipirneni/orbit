@@ -56,6 +56,9 @@ enum Request {
         limit: Option<usize>,
         after: Option<String>,
     },
+    AnswerTime {
+        now: i64,
+    },
     LibraryItems,
     Status,
     MediaJobCount,
@@ -201,6 +204,8 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::Pending { limit, after } => {
                     pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
                 }
+                Request::AnswerTime { now } => review_time::local_stamp(db, now)
+                    .map(|stamp| (json!({ "stamp": stamp }), false)),
                 Request::MediaJobCount => {
                     db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |row| {
                         Ok((json!({"pending":row.get::<_, i64>(0)?}), false))

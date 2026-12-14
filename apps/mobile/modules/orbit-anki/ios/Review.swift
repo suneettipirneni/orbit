@@ -43,7 +43,7 @@ extension Collection {
         // A late bridge request for a previous screen must never consume a
         // newer turn already issued to the reviewer.
         if let token, let issued, token != issued.id { return (nil, issued.cardID) }
-        // Every remote apply clears Anki's queue. Preserve the reading
+        // A schedule change can rebuild Anki's queue. Keep the reading
         // timer and revealed face only while the same turn remains valid.
         let previous = issued
         issued = nil
@@ -87,10 +87,13 @@ extension Collection {
         let elapsed = turn.started.duration(to: .now).components
         let ms = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
         let previous = (card["reps"] as? Int) ?? 0
+        // Resolve local clock collisions in the same actor turn as the grade.
+        let now = Int(Date.now.timeIntervalSince1970 * 1000)
+        let stamp: Int = try call("OrbitSync", ["action": "answerTime", "now": now]).read("stamp")
         try call("AnswerCard", [
             "cardId": turn.cardID, "currentState": current,
             "newState": try states.read(grade.rawValue) as Object, "rating": grade.rawValue.uppercased(),
-            "answeredAtMillis": String(Int(Date.now.timeIntervalSince1970 * 1000)),
+            "answeredAtMillis": String(stamp),
             "millisecondsTaken": min(ms, 60_000)
         ])
         // A receipt lookup failure must never invite retrying a committed grade.

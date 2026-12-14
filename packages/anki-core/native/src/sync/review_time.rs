@@ -8,6 +8,22 @@ use super::{
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::Value;
 
+// The owner asks just before AnswerCard, without yielding between calls.
+// Anki's collision fallback picks max(id) + 1, which could be tomorrow if
+// a peer's clock is fast. Seek directly to now and skip only occupied
+// milliseconds. Simultaneous offline writes still reconcile in server order.
+pub fn local_stamp(db: &Connection, mut stamp: i64) -> Result<i64> {
+    let mut query = db.prepare_cached("SELECT id FROM revlog WHERE id >= ? ORDER BY id")?;
+    let mut rows = query.query([stamp])?;
+    while let Some(row) = rows.next()? {
+        if row.get::<_, i64>(0)? != stamp {
+            break;
+        }
+        stamp = stamp.checked_add(1).ok_or(InvalidQuery)?;
+    }
+    Ok(stamp)
+}
+
 pub fn install(db: &Connection) -> Result<()> {
     db.execute_batch(
         "

@@ -1,10 +1,68 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
 import { answer } from "./fixture.ts";
 import { devices } from "./three-devices.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 
 const signal = () => AbortSignal.timeout(5000);
+
+test("a fast peer clock cannot hide the next local rating or its undo receipt", async (t) => {
+  const { a, b, ids } = await devices(t);
+  const future = Date.now() + 86400000;
+  answer(a.db, ids[0], "EASY", future, 1200);
+  for (const peer of [a, b]) await peer.step(false, signal());
+
+  const study = studyScheduler(b.db);
+  const deckId = 1;
+  study.schedulerDeck({ deckId });
+  const card = study.schedulerQueue({ deckId })!;
+  assert.notEqual(card.cardId, ids[0]);
+  const entry = study.schedulerGrade({
+    deckId,
+    cardId: card.cardId,
+    turn: card.turn,
+    rating: 4,
+    elapsedMs: 930,
+  });
+  assert.equal(libraryCommands(b.db, "Study").library().reviewed, 1);
+  assert(entry);
+  assert(entry.id < future);
+  assert.equal(study.schedulerLog({ entries: [entry] }).canUndo, true);
+  study.schedulerUndo({ entry });
+  for (const peer of [b, a]) {
+    await peer.step(false, signal());
+    assert.deepEqual(peer.db.query("SELECT id,cid FROM revlog"), [[future, ids[0]]]);
+    assert.equal(peer.status().conflicts, 0);
+  }
+});
+
+test("a local timestamp collision stays on today's schedule despite a future review", async (t) => {
+  const { a, b, ids, at } = await devices(t);
+  answer(a.db, ids[0], "EASY", at, 1100);
+  answer(a.db, ids[1], "EASY", at + 86400000, 1200);
+  for (const peer of [a, b]) await peer.step(false, signal());
+
+  const study = studyScheduler(b.db);
+  const deckId = 1;
+  study.schedulerDeck({ deckId });
+  const card = study.schedulerQueue({ deckId })!;
+  const clock = t.mock.method(Date, "now", () => at);
+  const entry = study.schedulerGrade({
+    deckId,
+    cardId: card.cardId,
+    turn: card.turn,
+    rating: 4,
+    elapsedMs: 940,
+  });
+  clock.mock.restore();
+  assert.equal(entry?.id, at + 1);
+  for (const peer of [b, a]) {
+    await peer.step(false, signal());
+    assert.equal(libraryCommands(peer.db, "Study").library().reviewed, 2);
+    assert.equal(peer.status().conflicts, 0);
+  }
+});
 
 test("three simultaneous offline answers on different cards all count in server order", async (t) => {
   const { a, b, c, ids, at } = await devices(t);
