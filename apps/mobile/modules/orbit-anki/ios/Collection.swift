@@ -68,7 +68,11 @@ actor Collection {
 
     func invalidateRemoteChanges(_ keys: [String]) {
         searches.removeAll()
-        inverses.removeAll()
+        // Preserve Time Machine entries only for surviving local ratings.
+        if !inverses.isEmpty {
+            let retained = Set((try? reviewSteps()) ?? [])
+            inverses = inverses.filter { retained.contains($0.key) }
+        }
         guard let turn = issued else { return }
         let note = try? rows("SELECT CAST(nid AS TEXT) FROM cards WHERE id=?", [turn.cardID]).first?.first as? String
         if keys.contains("cards:[\(turn.cardID)]") || keys.contains("notes:[\(note ?? "")]") ||

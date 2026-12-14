@@ -10,6 +10,7 @@ export function useReviewChanges(
   active: boolean,
   present: (turn: Turn | null) => void,
   update: (turn: Turn | null) => void,
+  retain: (steps: number[]) => void,
   fail: (message: string) => void,
 ) {
   const revision = useSyncStatus((state) => state.revision ?? 0);
@@ -24,7 +25,9 @@ export function useReviewChanges(
       .refreshReview(deck, token)
       .then((raw) => {
         if (cancelled) return;
-        const next: Turn | null = JSON.parse(raw);
+        const { turn, steps }: { turn?: Turn; steps: number[] } = JSON.parse(raw);
+        const next = turn ?? null;
+        retain(steps);
         seen.current = revision;
         if (next && next.id === token) update(next);
         else present(next);
@@ -38,6 +41,5 @@ export function useReviewChanges(
     return () => {
       cancelled = true;
     };
-  }, [active, deck, revision, token, present, update, fail]);
-  return revision;
+  }, [active, deck, revision, token, present, update, retain, fail]);
 }

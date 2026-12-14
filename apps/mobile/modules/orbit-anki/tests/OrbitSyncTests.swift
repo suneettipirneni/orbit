@@ -61,6 +61,38 @@ struct OrbitSyncTests {
         #expect(try await mac.library().days.last?.count == 0)
     }
 
+    @Test func undoSurvivesAnotherCardsReview() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let first = try #require(try await phone.next(deck.deckId))
+        let steps = try await phone.grade(first.id, .easy)
+        let receipt = try #require(steps.first)
+        let packet = try await phone.firstChange()
+        for device in [mac, phone] {
+            _ = try await device.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted")
+        }
+        let other = try #require(try await mac.next(deck.deckId))
+        #expect(other.cardID != first.cardID)
+        try await mac.grade(other.id, .easy)
+        let remote = try await mac.firstChange()
+        for device in [mac, phone] {
+            _ = try await device.applyOrbit(2, id: remote.id, body: remote.body, verdict: "accepted")
+        }
+        let refreshed = try await phone.refreshReview(deck.deckId, preserving: nil)
+        #expect(refreshed.steps == steps)
+        #expect(await phone.inverses[receipt] != nil)
+        await #expect(throws: OrbitError.self) { try await phone.undoReview(receipt + 1) }
+        try await phone.undoReview(receipt)
+        await #expect(throws: OrbitError.self) { try await phone.undoReview(receipt) }
+        let undo = try await phone.firstChange()
+        _ = try await mac.applyOrbit(3, id: undo.id, body: undo.body, verdict: "accepted")
+        #expect(try await mac.detail(first.cardID).history.isEmpty)
+        #expect(try await mac.detail(other.cardID).history.count == 1)
+        #expect(try await mac.library().days.last?.count == 1)
+    }
+
     @Test func compareOfflineGradesAndRestoreOnPhone() async throws {
         struct Inbox: Decodable {
             struct Row: Decodable {
@@ -78,13 +110,16 @@ struct OrbitSyncTests {
         let remote = try #require(try await phone.next(deck.deckId))
         #expect(local.cardID == remote.cardID)
         try await mac.grade(local.id, .easy)
-        try await phone.grade(remote.id, .good)
+        let steps = try await phone.grade(remote.id, .good)
         let first = try await mac.firstChange()
         let second = try await phone.firstChange()
         for device in [mac, phone] {
             _ = try await device.applyOrbit(1, id: first.id, body: first.body, verdict: "accepted")
             _ = try await device.applyOrbit(2, id: second.id, body: second.body, verdict: "conflict")
         }
+        let stale = try #require(steps.first)
+        #expect(try await phone.reviewSteps().isEmpty)
+        await #expect(throws: OrbitError.self) { try await phone.undoReview(stale) }
         let raw = try await phone.orbitConflictPage(nil)
         let entry = try #require(JSONDecoder().decode(Inbox.self, from: Data(raw.utf8)).entries.first)
         #expect(entry.kind == "review" && entry.canRestore)

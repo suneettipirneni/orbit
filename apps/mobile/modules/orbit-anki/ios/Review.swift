@@ -1,6 +1,22 @@
 import Foundation
 
+struct ReviewRefresh: Encodable, Sendable {
+    let turn: Turn?
+    let steps: [Int]
+}
+
 extension Collection {
+    func reviewSteps() throws -> [Int] {
+        try call("OrbitReviewSteps").read("steps")
+    }
+
+    // Return the queue and its undo steps in one actor turn. This includes
+    // the last answer of a session, when there is no next card to display.
+    func refreshReview(_ deckID: String, preserving token: UUID?) throws -> ReviewRefresh {
+        let turn = try next(deckID, preserving: token)
+        return ReviewRefresh(turn: turn, steps: try reviewSteps())
+    }
+
     private func queue() throws -> (Object, [Int])? {
         let result = try call("GetQueuedCards", ["fetchLimit": 1])
         let cards: [Object] = try result.read("cards")
@@ -40,7 +56,8 @@ extension Collection {
         return turn
     }
 
-    func grade(_ token: UUID, _ grade: Grade) throws {
+    @discardableResult
+    func grade(_ token: UUID, _ grade: Grade) throws -> [Int] {
         guard let turn = issued, turn.id == token, let (top, _) = try queue(),
               let card = top["card"] as? Object, card["id"] as? String == turn.cardID else {
             throw OrbitError("This card has changed. Reopen the deck.")
@@ -57,13 +74,24 @@ extension Collection {
             "answeredAtMillis": String(Int(Date.now.timeIntervalSince1970 * 1000)),
             "millisecondsTaken": min(ms, 60_000)
         ])
-        if let ref = try? studyCards(ids: [turn.cardID]).first?.ref,
-           let step = try? call("GetUndoStatus")["lastStep"] as? Int {
+        // A receipt lookup failure must never invite retrying a committed grade.
+        let steps = (try? reviewSteps()) ?? []
+        if let step = steps.first, let ref = try? studyCards(ids: [turn.cardID]).first?.ref {
             try? record([HistoryEvent(ref: ref, field: "Reviews", before: String(previous),
                                       after: String(previous + 1), source: grade.rawValue.capitalized)], step: step)
         }
         issued = nil
         widgetsChanged()
+        return steps
+    }
+
+    func undoReview(_ step: Int) throws {
+        // A sync or another local command can land between render and tap.
+        // No await between checking this receipt and applying its inverse.
+        guard try reviewSteps().first == step else {
+            throw OrbitError("This rating can no longer be undone.")
+        }
+        try undo()
     }
 
     func undo() throws {

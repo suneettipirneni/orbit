@@ -130,46 +130,58 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     } else {
         None
     };
-    backend.orbit_access(hook, |db| {
-        let result = match req {
-            Request::Enable { key } => backend
-                .preparation
-                .cancel(db)
-                .and_then(|()| enable(db, &key))
-                .map(|s| (s, false)),
-            Request::Pending { limit } => pending(db, limit.unwrap_or(64)).map(|s| (s, false)),
-            Request::Status => status(db).map(|s| (s, false)),
-            Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
-            Request::InspectConflicts { before } => conflicts::page(db, before).map(|s| (s, false)),
-            Request::ResolveConflict {
-                id,
-                version,
-                choice,
-            } => conflicts::resolve(db, &id, &version, choice),
-            Request::ApplyGroup { entries } => backend
-                .preparation
-                .cancel(db)
-                .and_then(|()| group::apply(db, entries)),
-            Request::BeginApply {
-                cursor,
-                packet,
-                verdict,
-            } => backend
-                .preparation
-                .cancel(db)
-                .and_then(|()| apply(db, cursor, packet, verdict, Some(&backend.preparation))),
-            Request::ContinueApply { cursor, id } => backend.preparation.resume(db, cursor, &id),
-            Request::Apply {
-                cursor,
-                packet,
-                verdict,
-            } => backend
-                .preparation
-                .cancel(db)
-                .and_then(|()| apply(db, cursor, packet, verdict, None)),
-        };
-        result
-            .map(|(s, refresh)| (s.to_string(), refresh))
-            .map_err(|e| format!("Orbit Sync: {e}"))
-    })
+    let may_refresh = matches!(
+        req,
+        Request::Apply { .. }
+            | Request::ApplyGroup { .. }
+            | Request::BeginApply { .. }
+            | Request::ContinueApply { .. }
+            | Request::ResolveConflict { .. }
+    );
+    backend
+        .orbit_access(hook, may_refresh, |db| {
+            let result = match req {
+                Request::Enable { key } => backend
+                    .preparation
+                    .cancel(db)
+                    .and_then(|()| enable(db, &key))
+                    .map(|s| (s, false)),
+                Request::Pending { limit } => pending(db, limit.unwrap_or(64)).map(|s| (s, false)),
+                Request::Status => status(db).map(|s| (s, false)),
+                Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
+                Request::InspectConflicts { before } => {
+                    conflicts::page(db, before).map(|s| (s, false))
+                }
+                Request::ResolveConflict {
+                    id,
+                    version,
+                    choice,
+                } => conflicts::resolve(db, &id, &version, choice),
+                Request::ApplyGroup { entries } => backend
+                    .preparation
+                    .cancel(db)
+                    .and_then(|()| group::apply(db, entries)),
+                Request::BeginApply {
+                    cursor,
+                    packet,
+                    verdict,
+                } => backend
+                    .preparation
+                    .cancel(db)
+                    .and_then(|()| apply(db, cursor, packet, verdict, Some(&backend.preparation))),
+                Request::ContinueApply { cursor, id } => {
+                    backend.preparation.resume(db, cursor, &id)
+                }
+                Request::Apply {
+                    cursor,
+                    packet,
+                    verdict,
+                } => backend
+                    .preparation
+                    .cancel(db)
+                    .and_then(|()| apply(db, cursor, packet, verdict, None)),
+            };
+            result.map_err(|e| format!("Orbit Sync: {e}"))
+        })
+        .map(|s| s.to_string())
 }

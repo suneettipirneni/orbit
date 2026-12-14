@@ -13,26 +13,7 @@ pub fn deck_progress(base: &Value, next: &Value, current: &Value) -> Option<Valu
     let before = decode(base)?;
     let after = decode(next)?;
     let mut deck = decode(current)?;
-    let day = deck.last_day_studied.max(after.last_day_studied);
-    // Only contributions to the newest day belong in its quota. This
-    // handles both day rollover and undo of the first answer on a new day.
-    let combine = |field: fn(&Common) -> i32| {
-        let on_day = |value: &Common| {
-            if value.last_day_studied == day {
-                field(value)
-            } else {
-                0
-            }
-        };
-        on_day(&deck).checked_add(on_day(&after).checked_sub(on_day(&before))?)
-    };
-    let new = combine(|d| d.new_studied)?;
-    let review = combine(|d| d.review_studied)?;
-    let time = combine(|d| d.milliseconds_studied)?;
-    deck.new_studied = new;
-    deck.review_studied = review;
-    deck.milliseconds_studied = time;
-    deck.last_day_studied = day;
+    anki::decks::orbit::apply_daily_delta(&before, &after, &mut deck)?;
     // Expansion state and add-on fields can change independently of study.
     if before.study_collapsed != after.study_collapsed {
         deck.study_collapsed = after.study_collapsed;

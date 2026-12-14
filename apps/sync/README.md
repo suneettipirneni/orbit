@@ -180,7 +180,11 @@ space on both devices and the relay.
   available count, today's review count and study time, and the individual card history.
 - If two devices answer the same scheduled turn offline, the first valid answer in relay
   order counts. The competing transaction stays in the encrypted conflict journal.
-  A remote change invalidates the local undo stack. An ordinary upload receipt leaves it intact.
+- An unrelated edit or another card's review can arrive while you study. If the same
+  turn is still valid, the app keeps it open. Undoing your grade preserves the other
+  device's review, study time and deck rename. A change to the graded card itself
+  expires that undo step. If an offline undo arrives after the next grade on that
+  card, the server rejects the stale change and both devices keep the newer schedule.
 - A deck rename keeps cards attached by deck ID. If separate deck IDs take the same
   case-insensitive name, the later one gets its ID in parentheses. Rename it normally
   on either device after catch-up.
@@ -346,8 +350,13 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   operations are retained as encrypted alternatives. The native `OrbitSync` action
   `inspectConflicts` pages through unresolved entries. The diagnostic `conflicts`
   action includes archived changes among the latest 50.
-  A remote apply clears the native undo stack. Later changes to scheduling preferences,
-  study sets, Time Machine and edits outside native Anki transactions are outside coverage.
+- Undo and redo are session-local. After a visible remote change, the native core keeps
+  consecutive safe review steps at the top of each stack. It stops at a changed card,
+  note or history row, an incompatible deck change, or a more complex operation such as
+  leech tagging. Template and preset changes clear the stack. A clean upload receipt
+  leaves it untouched. An undo is a new encrypted write subject to server version checks.
+- Later changes to scheduling preferences, study sets, Time Machine and edits outside
+  native Anki transactions are outside coverage.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and
   foreground lifecycle run in the [JavaScript client](../../packages/sync-client/README.md).
   The relay sees sizes, timing, opaque operation IDs and order. Local profile files remain

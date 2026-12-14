@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges } from "../src/use-review-changes";
+import { reviewSteps } from "../src/review-steps";
 import { ReadingCard } from "../src/face";
 import { GlassView } from "expo-glass-effect";
 import { StudyActions, StudyProgress } from "../src/study-controls";
@@ -74,8 +75,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   });
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
-  const [undo, setUndo] = useState({ revision: 0, depth: 0 });
-  const undoRating = useMutation(() => db.undo(), { lane: "review" });
+  const [receipts, setReceipts] = useState<number[]>([]);
+  const undoRating = useMutation((step: number) => db.undoReview(step), { lane: "review" });
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
   const [selected, select] = useOptimistic<Grade | undefined>(undefined);
@@ -101,10 +102,11 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     set(next);
     fail("");
   }, []);
-  const revision = useReviewChanges(deck, turn, focused && !busy, present, set, fail);
-  // A remote apply clears the native undo stack. Session totals survive
-  // this boundary, but earlier local ratings can no longer be undone.
-  const undoDepth = undo.revision === revision ? undo.depth : 0;
+  const retain = useCallback((steps: number[]) => {
+    setReceipts((local) => reviewSteps(local, steps, "refresh"));
+  }, []);
+  useReviewChanges(deck, turn, focused && !busy, present, set, retain, fail);
+  const latest = receipts[0];
   const load = () => nextTurn(deck).then(present);
   useEffect(() => {
     if (!glassAvailable) return;
@@ -121,7 +123,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           if (!reduceMotion) select(grade);
           // Save immediately, but let the native button finish before nextTurn
           // issues another card and starts its timer.
-          await Promise.all([
+          const [steps] = await Promise.all([
             answer.run({ id: turn.id, grade }),
             reduceMotion
               ? undefined
@@ -129,12 +131,12 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           ]);
           if (signal.aborted) return;
           count((n) => n + 1);
-          setUndo({ revision, depth: undoDepth + 1 });
-        } else if (!grade && undoDepth > 0) {
-          await undoRating.run(undefined);
+          setReceipts((local) => reviewSteps(local, steps, "grade"));
+        } else if (!grade && latest) {
+          await undoRating.run(latest);
           if (signal.aborted) return;
           count((n) => n - 1);
-          setUndo({ revision, depth: undoDepth - 1 });
+          setReceipts((local) => local.filter((step) => step !== latest));
         }
         if (!signal.aborted) await load();
       } catch (e) {
@@ -176,7 +178,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           icon="arrow.uturn.backward"
           accessibilityLabel="Undo rating"
           onPress={() => rate()}
-          disabled={!undoDepth || busy}
+          disabled={!latest || busy}
         />
       </Stack.Toolbar>
       {error ? (

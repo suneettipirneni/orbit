@@ -79,8 +79,8 @@ export const db = requireNativeModule<{
   reviewActivity(id: string, reviewed: number, remaining: number): void;
   next(deck: string): Promise<string>;
   refreshReview(deck: string, token: string | null): Promise<string>;
-  grade(token: string, grade: Grade): Promise<void>;
-  undo(): Promise<void>;
+  grade(token: string, grade: Grade): Promise<number[]>;
+  undoReview(step: number): Promise<void>;
 }>("OrbitAnki");
 
 export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
