@@ -6,6 +6,8 @@ pub const LIMIT: usize = 64;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exchange {
+    #[serde(default)]
+    pub protocol: Option<u8>,
     pub cursor: i64,
     pub packets: Vec<Packet>,
     #[serde(default)]
@@ -23,6 +25,8 @@ pub struct Entry {
     pub cursor: i64,
     pub id: String,
     pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Page {

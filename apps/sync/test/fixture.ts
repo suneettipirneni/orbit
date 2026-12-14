@@ -65,7 +65,7 @@ export function fixture(t: TestContext) {
   };
 }
 
-export function grade(db: CoreCollection, rating: "good" | "easy") {
+export function grade(db: CoreCollection, rating: "good" | "easy", millisecondsTaken = 1200) {
   const { cards } = db.invoke<{
     cards: { card: { id: string }; states: { current: object; good: object; easy: object } }[];
   }>("GetQueuedCards", { fetchLimit: 1 });
@@ -76,6 +76,6 @@ export function grade(db: CoreCollection, rating: "good" | "easy") {
     newState: states[rating],
     rating: rating.toUpperCase(),
     answeredAtMillis: String(Date.now()),
-    millisecondsTaken: 1200,
+    millisecondsTaken,
   });
 }

@@ -15,6 +15,7 @@ struct RelayPage: Decodable, Sendable {
         let cursor: Int
         let id: String
         let body: String
+        let verdict: String?
     }
     let head: Int
     let changes: [Entry]
@@ -33,11 +34,13 @@ struct OrbitProgress: Encodable, Sendable {
 // ownership of cancellation in each actor so a local edit interrupts only
 // its own idle poll. No account keys or profile metadata go into the body.
 struct RelayExchange: Sendable {
+    let media: Bool
     let task: Task<(Data, URLResponse), Error>
     let polling: Bool
     let cursor: Int
 
     init(link: OrbitLink, pending: Object, wait: Bool, media: Bool = false) throws {
+        self.media = media
         cursor = try pending.read("cursor")
         let packets: [Object] = try pending.read("packets")
         polling = wait && packets.isEmpty
@@ -46,9 +49,11 @@ struct RelayExchange: Sendable {
         request.httpMethod = "POST"
         request.setValue("Bearer " + link.token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        var payload: Object = [
             "cursor": cursor, "packets": packets, "wait": polling
-        ])
+        ]
+        if !media { payload["protocol"] = 2 }
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         task = Task { [request] in
             try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
         }
@@ -68,6 +73,9 @@ struct RelayExchange: Sendable {
         }
         var expected = cursor
         for row in page.changes {
+            if !media && !["accepted", "rebased", "conflict", "staged", "legacy"].contains(row.verdict ?? "") {
+                throw OrbitError("Missing Orbit server decision.")
+            }
             guard row.cursor > expected, row.cursor <= page.head, row.cursor - expected == 1 else {
                 throw OrbitError("Missing sync operation.")
             }

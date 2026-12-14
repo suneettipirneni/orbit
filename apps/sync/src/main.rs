@@ -1,4 +1,6 @@
 //! One private, append-only encrypted collection per data directory.
+mod authority;
+mod fragments;
 mod http;
 mod log;
 mod protocol;
@@ -21,7 +23,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Invalid token file. Supply 32 random bytes as lowercase hex.".into());
     }
     let log = log::Log::new(Connection::open(root.join("stream.sqlite"))?)?;
-    let media = log::Log::new(Connection::open(root.join("media.sqlite"))?)?;
+    let media = log::Log::media(Connection::open(root.join("media.sqlite"))?)?;
     let router = http::router(log, media, token, root.join("objects"));
     let bind = env::var("ORBIT_BIND").unwrap_or_else(|_| "127.0.0.1:4181".into());
     let listener = tokio::net::TcpListener::bind(bind).await?;

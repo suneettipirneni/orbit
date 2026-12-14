@@ -42,6 +42,7 @@ actor Collection {
     private var backend: Backend?
     var orbitLink: OrbitLink?
     var exchanging = false
+    var orbitPullThrough = 0
     var idleRequest: Task<(Data, URLResponse), Error>?
     var issued: Turn?
     var inverses: [Int: [HistoryEvent]] = [:]

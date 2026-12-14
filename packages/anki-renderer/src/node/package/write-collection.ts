@@ -23,6 +23,8 @@ async function archiveDatabase(snapshot: string, legacy = false) {
         DROP TABLE IF EXISTS orbit_stream;
         DROP TABLE IF EXISTS orbit_outbox;
         DROP TABLE IF EXISTS orbit_fragments;
+        DROP TABLE IF EXISTS orbit_versions;
+        DROP TABLE IF EXISTS orbit_proposals;
         DROP TABLE IF EXISTS orbit_shadow;
         DROP TABLE IF EXISTS orbit_conflicts;
         DROP TABLE IF EXISTS orbit_resolutions;

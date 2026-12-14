@@ -1,0 +1,201 @@
+//! Clients describe *which* values they changed and which operation they
+//! observed. Only the server advances the accepted version of each resource.
+use super::{review, rows::Change};
+use ring::hmac;
+use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
+use serde::Deserialize;
+use std::collections::BTreeSet;
+
+// Hex header: marker, u32 count, then (128-bit opaque resource, 96-bit
+// predecessor operation) pairs in lexical order. Zero denotes the seed.
+const MAGIC: &str = "4f726269742f7772697465732f763100";
+const ASSIGN: &str = "4f726269742f7772697465732f763101";
+const START: usize = MAGIC.len() + 8;
+const WIDTH: usize = 32 + 24;
+const SEED: &str = "000000000000000000000000";
+
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Verdict {
+    Accepted,
+    Rebased,
+    Conflict,
+    Staged,
+    Legacy,
+}
+
+pub(super) fn split(body: &str) -> Result<(&str, &str)> {
+    if !body.starts_with(MAGIC) && !body.starts_with(ASSIGN) {
+        return Ok(("", body));
+    }
+    let count = usize::from_str_radix(body.get(MAGIC.len()..START).ok_or(InvalidQuery)?, 16)
+        .map_err(|_| InvalidQuery)?;
+    let end = START + count * WIDTH;
+    if end + 32 > body.len() || !body.is_ascii() {
+        return Err(InvalidQuery);
+    }
+    Ok(body.split_at(end))
+}
+
+// A plain property assignment can be replayed on a newer revision.
+// Never give an entire grade, tree move or rich-text edit that privilege.
+fn scalar(changes: &[Change]) -> bool {
+    let [change] = changes else { return false };
+    let (old, new) = (&change.before, &change.after);
+    if !old.is_array() || !new.is_array() {
+        return false;
+    }
+    match change.table.as_str() {
+        "decks" => {
+            let parent = |name: &serde_json::Value| {
+                name.as_str()
+                    .and_then(|s| s.rsplit_once('\u{1f}'))
+                    .map(|(path, _)| path.to_owned())
+            };
+            old[1] != new[1]
+                && parent(&old[1]) == parent(&new[1])
+                && old[4] == new[4]
+                && old[5] == new[5]
+        }
+        "cards" => {
+            old[16] != new[16]
+                && (0..18)
+                    .filter(|i| !matches!(i, 4 | 5 | 16))
+                    .all(|i| old[i] == new[i])
+        }
+        _ => false,
+    }
+}
+
+// A change to deck statistics must never reserve the deck name or a
+// different card's schedule. Use one resource per editable note field.
+fn resources(db: &Connection, changes: &[Change]) -> Result<BTreeSet<String>> {
+    let secret: Vec<u8> = db.query_row("SELECT secret FROM orbit_local", [], |r| r.get(0))?;
+    let derived = hmac::sign(
+        &hmac::Key::new(hmac::HMAC_SHA256, &secret),
+        b"Orbit/versions/v1",
+    );
+    let key = hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref());
+    let mut result = BTreeSet::new();
+    for change in changes {
+        change.spec()?;
+        let mut reserve = |domain: &str, ordinal: usize| {
+            let data = format!("{domain}/{ordinal}/{}", change.key);
+            let token = hmac::sign(&key, data.as_bytes());
+            result.insert(hex::encode(&token.as_ref()[..16]));
+        };
+        let (old, new) = (&change.before, &change.after);
+        match change.table.as_str() {
+            "cards" => {
+                if review::changed_schedule(old, new) {
+                    reserve("schedule", 0);
+                }
+                if old[2] != new[2] {
+                    reserve("membership", 0);
+                }
+                if old[16] != new[16] {
+                    reserve("flag", 0);
+                }
+            }
+            "notes" => {
+                let before = old[6]
+                    .as_str()
+                    .unwrap_or("")
+                    .split('\u{1f}')
+                    .collect::<Vec<_>>();
+                let after = new[6]
+                    .as_str()
+                    .unwrap_or("")
+                    .split('\u{1f}')
+                    .collect::<Vec<_>>();
+                for i in 0..before.len().max(after.len()) {
+                    if before.get(i) != after.get(i) {
+                        reserve("field", i);
+                    }
+                }
+                if old[5] != new[5] {
+                    reserve("tags", 0);
+                }
+            }
+            "decks" if old[1] != new[1] => reserve("deck-name", 0),
+            "orbit_resolutions" => reserve("resolution", 0),
+            _ => {}
+        }
+    }
+    Ok(result)
+}
+
+pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<String> {
+    let keys = resources(db, changes)?;
+    let marker = if scalar(changes) { ASSIGN } else { MAGIC };
+    let mut header = format!("{marker}{:08x}", keys.len());
+    let mut previous = db.prepare_cached(
+        "SELECT coalesce(
+        (SELECT op FROM orbit_proposals WHERE resource=?1 ORDER BY seq DESC LIMIT 1),
+        (SELECT op FROM orbit_versions WHERE resource=?1),?2)",
+    )?;
+    let mut enqueue =
+        db.prepare_cached("INSERT INTO orbit_proposals(resource,op) VALUES(?1,?2)")?;
+    for key in keys {
+        let parent: String = previous.query_row(params![key, SEED], |r| r.get(0))?;
+        header.push_str(&key);
+        header.push_str(&parent);
+        enqueue.execute(params![key, id])?;
+    }
+    Ok(header)
+}
+
+// Verify the encrypted payload really touches the advertised resources.
+// An accepted operation becomes the next parent even when a local schema
+// guard needs to retain its content for manual recovery.
+pub(super) fn confirm(
+    db: &Connection,
+    id: &str,
+    body: &str,
+    changes: &[Change],
+    verdict: Option<Verdict>,
+) -> Result<bool> {
+    let (header, _) = split(body)?;
+    if header.is_empty() {
+        return if verdict == Some(Verdict::Legacy) {
+            Ok(false)
+        } else {
+            Err(InvalidQuery)
+        };
+    }
+    let assignment = scalar(changes);
+    if header.starts_with(ASSIGN) != assignment {
+        return Err(InvalidQuery);
+    }
+    // The server can refuse even a proposal whose parents still match.
+    // Clients only check that an approval is safe to materialize.
+    let accepted = match verdict {
+        Some(Verdict::Accepted) => true,
+        Some(Verdict::Rebased) if assignment => true,
+        Some(Verdict::Conflict) => false,
+        _ => return Err(InvalidQuery),
+    };
+    let keys = resources(db, changes)?;
+    if keys.len() * WIDTH + START != header.len() {
+        return Err(InvalidQuery);
+    }
+    let mut get = db.prepare_cached("SELECT op FROM orbit_versions WHERE resource=?1")?;
+    let mut put = db.prepare_cached("INSERT OR REPLACE INTO orbit_versions VALUES(?1,?2)")?;
+    for (i, key) in keys.iter().enumerate() {
+        let start = START + i * WIDTH;
+        if &header[start..start + 32] != key {
+            return Err(InvalidQuery);
+        }
+        if verdict == Some(Verdict::Accepted) {
+            let last: Option<String> = get.query_row([key], |r| r.get(0)).optional()?;
+            if last.as_deref().unwrap_or(SEED) != &header[start + 32..start + WIDTH] {
+                return Err(InvalidQuery);
+            }
+        }
+        if accepted {
+            put.execute(params![key, id])?;
+        }
+    }
+    db.execute("DELETE FROM orbit_proposals WHERE op=?1", [id])?;
+    Ok(!accepted)
+}

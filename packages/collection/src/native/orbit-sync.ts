@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { CoreCollection } from "@orbit/anki-core";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
-import { createRelayAdapter, type Packet, type OutboxPage } from "@orbit/sync-client";
+import { createRelayAdapter, type ReceivedPacket, type OutboxPage } from "@orbit/sync-client";
 import { openOrbitMedia } from "./orbit-media.ts";
 interface Config {
   key: string;
@@ -29,8 +29,12 @@ export function replica(
   rpc("enable", { key });
   const pending = () => rpc<OutboxPage>("pending");
   const status = () => rpc<Status>("status");
-  function apply(cursor: number, packet: Packet) {
-    return rpc<{ changed: string[]; conflict?: boolean }>("apply", { cursor, packet });
+  function apply(cursor: number, { id, body, verdict }: ReceivedPacket) {
+    return rpc<{ changed: string[]; conflict?: boolean }>("apply", {
+      cursor,
+      packet: { id, body },
+      verdict,
+    });
   }
   const adapter = createRelayAdapter({
     url,

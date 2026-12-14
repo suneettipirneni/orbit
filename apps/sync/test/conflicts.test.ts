@@ -21,7 +21,10 @@ function comparison(t: TestContext, kind: "review" | "note") {
     edit(b.db, "Phone <img src=x onerror=bad()>");
   }
   const packets = [...a.pending().packets, ...b.pending().packets];
-  for (const peer of [a, b]) packets.forEach((packet, i) => peer.apply(i + 1, packet));
+  for (const peer of [a, b])
+    packets.forEach((packet, i) =>
+      peer.apply(i + 1, { ...packet, verdict: i ? "conflict" : "accepted" }),
+    );
   const [entry] = a.inspect(null).entries;
   assert.equal(entry.kind, kind);
   assert(entry.canRestore);
@@ -41,8 +44,8 @@ test("recovering a competing grade replaces exactly one schedule and survives an
   const reopened = connect(mac);
   assert.deepEqual(reopened.pending().packets, [packet]);
   for (const peer of [reopened, b]) {
-    peer.apply(3, packet);
-    peer.apply(3, packet);
+    peer.apply(3, { ...packet, verdict: "accepted" });
+    peer.apply(3, { ...packet, verdict: "accepted" });
     assert.deepEqual(peer.db.query("SELECT ease,time FROM revlog"), [[3, 1200]]);
     assert.deepEqual(peer.db.query("SELECT reps,type FROM cards WHERE reps>0"), [[1, 1]]);
     assert.deepEqual(peer.status(), { cursor: 3, pending: 0, conflicts: 0 });
@@ -77,7 +80,9 @@ test("simultaneous keep and restore converge in relay order without recursive co
   b.resolve({ ...entry, choice: "restore" });
   const packets = [...a.pending().packets, ...b.pending().packets];
   for (const peer of [a, b]) {
-    packets.forEach((packet, i) => peer.apply(i + 3, packet));
+    packets.forEach((packet, i) =>
+      peer.apply(i + 3, { ...packet, verdict: i ? "conflict" : "accepted" }),
+    );
     assert.deepEqual(peer.status(), { pending: 0, conflicts: 0, cursor: 4 });
     assert.equal(
       peer.db.query("SELECT flds FROM notes ORDER BY id LIMIT 1")[0][0],
@@ -93,7 +98,9 @@ test("an unseen newer edit wins over a stale offline restore, leaving the confli
   b.resolve({ ...entry, choice: "restore" });
   const packets = [...a.pending().packets, ...b.pending().packets];
   for (const peer of [a, b]) {
-    packets.forEach((packet, i) => peer.apply(i + 3, packet));
+    packets.forEach((packet, i) =>
+      peer.apply(i + 3, { ...packet, verdict: i ? "conflict" : "accepted" }),
+    );
     assert.deepEqual(peer.status(), { pending: 0, conflicts: 1, cursor: 4 });
     const [current] = peer.inspect(null).entries;
     assert.equal(current.fields[0].current, "Later revision");
@@ -131,7 +138,7 @@ test("restoring a note preserves literal markup, sort fields and checksums on ev
   assert.equal(decision.pending, 1);
   const [packet] = a.pending().packets;
   for (const peer of [a, b]) {
-    peer.apply(3, packet);
+    peer.apply(3, { ...packet, verdict: "accepted" });
     assert.equal(
       peer.db.query("SELECT flds FROM notes ORDER BY id LIMIT 1")[0][0],
       "Phone <img src=x onerror=bad()>\x1fThe Sun",
@@ -149,7 +156,10 @@ test("a long offline edit chain can be paged while newer entries are resolved", 
   edit(a.db, "Mac");
   for (let i = 1; i <= 13; i++) edit(b.db, "Offline revision " + i);
   const packets = [...a.pending().packets, ...b.pending().packets];
-  for (const peer of [a, b]) packets.forEach((packet, i) => peer.apply(i + 1, packet));
+  for (const peer of [a, b])
+    packets.forEach((packet, i) =>
+      peer.apply(i + 1, { ...packet, verdict: i ? "conflict" : "accepted" }),
+    );
   const first = a.inspect(null);
   assert.equal(first.total, 13);
   assert.equal(first.entries.length, 10);
@@ -164,6 +174,6 @@ test("a long offline edit chain can be paged while newer entries are resolved", 
   assert.equal(older.next, null);
   assert.equal(a.inspect(null).entries[0].cursor, 13);
   const [packet] = a.pending().packets;
-  b.apply(packets.length + 1, packet);
+  b.apply(packets.length + 1, { ...packet, verdict: "accepted" });
   assert.deepEqual(b.inspect(null), a.inspect(null));
 });

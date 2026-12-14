@@ -3,6 +3,7 @@
 use super::{
     conflicts, decks, fragments, merge,
     packet::{decrypt, Packet},
+    versions,
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::{json, Value};
@@ -10,7 +11,12 @@ use serde_json::{json, Value};
 // Each dirty key has a confirmed base and a count of outstanding local writes.
 // Fold the server prefix against this base. Retain the user's working copy
 // until its last echo. A clean echo does not invalidate Anki's undo stack.
-pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Value, bool)> {
+pub(super) fn apply(
+    db: &Connection,
+    cursor: i64,
+    packet: Packet,
+    verdict: Option<versions::Verdict>,
+) -> Result<(Value, bool)> {
     let tx = db.unchecked_transaction()?;
     let previous: i64 = tx.query_row("SELECT cursor FROM orbit_stream", [], |r| r.get(0))?;
     if cursor <= previous {
@@ -33,6 +39,12 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
         params![wire_id, cursor],
     )?;
     let Some(packet) = fragments::receive(&tx, packet)? else {
+        if !matches!(
+            verdict,
+            Some(versions::Verdict::Staged | versions::Verdict::Legacy)
+        ) {
+            return Err(InvalidQuery);
+        }
         tx.execute("UPDATE orbit_stream SET cursor=?1", [cursor])?;
         tx.commit()?;
         return Ok((json!({"changed":[]}), false));
@@ -46,6 +58,7 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
         )?;
     }
     let changes = decrypt(&tx, &packet)?;
+    let rejected = versions::confirm(&tx, &packet.id, &packet.body, &changes, verdict)?;
     // Only the oldest pending packet can be acknowledged. A reordered
     // echo would decrement the wrong shadow count and expose stale rows.
     let own = tx.execute(
@@ -66,7 +79,7 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
         .iter()
         .any(|change| change.table == "orbit_resolutions");
     let mut plan = vec![];
-    let mut conflict = false;
+    let mut conflict = rejected;
     for change in &changes {
         let spec = change.spec()?;
         let k = change.key.to_string();
@@ -88,10 +101,12 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
         };
         // Decisions compare every pre-image. A later answer, edit or other
         // decision invalidates the entire attempt, never just one row.
-        let merged = if decision {
+        let merged = if rejected {
+            None
+        } else if decision {
             (base == change.before).then(|| change.after.clone())
         } else {
-            merge::merge(change, &base)
+            merge::merge(change, &base, verdict == Some(versions::Verdict::Rebased))
         };
         conflict |= merged.is_none();
         plan.push((spec, k, live, base, merged, count));

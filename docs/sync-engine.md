@@ -3,7 +3,7 @@
 **Milestone proposal for `next` · Mac, iPhone and iPad · baseline `cd3efc1`**
 
 The current experiment includes a [vanilla JS client and React bindings](../packages/sync-client/README.md)
-and a [self-hosted Rust relay](../apps/sync/README.md). An owner can now fork a schema-18
+and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now fork a schema-18
 collection and its media into an encrypted seed at cursor zero. The receiving device verifies
 the private invitation, installs a separate copy, then follows independent collection and
 [media logs](../apps/sync/README.md#attachment-sync). The native scanner journals encrypted
@@ -14,6 +14,8 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[server authority](../apps/sync/test/authority.test.ts),
+[optimistic updates and reconciliation in React](../apps/sync/test/authority-browser.test.ts),
 [resumable imports larger than one request](../apps/sync/test/fragments.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
 [offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
@@ -36,6 +38,19 @@ interchange and offline profiles. Start with one person's devices per collection
 presence and organization permissions are outside this milestone.
 
 ## What to borrow from Linear
+
+Use Linear's documented behavior as the default at each design decision. Check the
+latest primary sources before relying on an older description. When no public
+evidence settles a choice, label the choice as Orbit's. Preserve the requirements
+for encrypted content, independent hosting and durable offline review history.
+
+[Linear's sync architecture](https://linear.app/now/scaling-the-linear-sync-engine)
+separates instant local interaction from backend acceptance. [Jori Lallo's account](https://www.devtools.fm/episode/44)
+describes last-update-wins behavior. Linear later introduced
+[collaborative editing](https://linear.app/changelog/2023-12-06-editor-improvements)
+for documents and issue descriptions. Orbit applies server order to simple
+property assignments. Rich-text fields still use safe field-level comparison.
+The same-turn review policy is specific to Orbit.
 
 | Evidence                                                                                                                                                                                                                                                               | Decision for Orbit                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,7 +174,11 @@ can serve as the replication log.
 ## Replication protocol
 
 Use a complete local replica of structured data. Keep only the working set in JS memory.
-The relay sequences changes. The same versioned reducer on both devices decides their meaning.
+The server sequences changes and owns the accepted version of each opaque resource.
+The [implemented protocol](../apps/sync/README.md#who-decides-what) records the
+verdict and immutable log entry together. Devices authenticate the payload,
+materialize that verdict and preserve remaining local edits. The target protocol
+below adds device membership, epochs and finer-grained coverage.
 Use domain operations with typed effects so replay never needs to execute another device's
 template, JavaScript, wall clock or random scheduler choice.
 

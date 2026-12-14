@@ -45,9 +45,9 @@ test("durable encrypted grade, replay, bad ciphertext, undo and redo", (t) => {
   assert.throws(() => b.apply(2, gradePacket));
   assert.throws(() => b.apply(1, { ...gradePacket, body: gradePacket.body.slice(2) }));
   assert.equal(b.status().cursor, 0);
-  assert.deepEqual(a.apply(1, gradePacket).changed, []);
-  assert.ok(b.apply(1, gradePacket).changed.length);
-  assert.deepEqual(b.apply(1, gradePacket).changed, []);
+  assert.deepEqual(a.apply(1, { ...gradePacket, verdict: "accepted" }).changed, []);
+  assert.ok(b.apply(1, { ...gradePacket, verdict: "accepted" }).changed.length);
+  assert.deepEqual(b.apply(1, { ...gradePacket, verdict: "accepted" }).changed, []);
   assert.deepEqual(projection(b.db), projection(a.db));
   // Anki undo belongs to the open session. Grade the next card after restart.
   grade(a.db, "easy");
@@ -55,8 +55,8 @@ test("durable encrypted grade, replay, bad ciphertext, undo and redo", (t) => {
     if (method) a.db.invoke(method);
     const [packet] = a.pending().packets;
     const cursor = a.status().cursor + 1;
-    a.apply(cursor, packet);
-    b.apply(cursor, packet);
+    a.apply(cursor, { ...packet, verdict: "accepted" });
+    b.apply(cursor, { ...packet, verdict: "accepted" });
     assert.deepEqual(projection(a.db), projection(b.db));
   }
   assert.equal(b.status().pending, 0);
@@ -72,7 +72,9 @@ test("disjoint edits merge and a competing review is retained without double gra
   grade(b.db, "good");
   const packets = [...a.pending().packets, ...b.pending().packets];
   for (const peer of [a, b]) {
-    packets.forEach((packet, i) => peer.apply(i + 1, packet));
+    packets.forEach((packet, i) =>
+      peer.apply(i + 1, { ...packet, verdict: i === 3 ? "conflict" : "accepted" }),
+    );
     assert.deepEqual(peer.status(), { pending: 0, cursor: 4, conflicts: 1 });
     assert.deepEqual(peer.db.query("SELECT flds FROM notes ORDER BY id LIMIT 1"), [
       ["star\x1fSun"],

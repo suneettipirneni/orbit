@@ -86,6 +86,13 @@ may span many pages. Its intermediate packets return an empty `changed` list, so
 the visible review turn and cached queries stay intact. Only its final packet
 can publish content or retire the local operation.
 
+The collection adapter uses [protocol 2](../../apps/sync/README.md#who-decides-what).
+The server supplies `verdict` on received packets. Outbound submissions contain
+only an ID and authenticated body. After a successful push, the client can
+request just the intervening deltas until it reaches the server checkpoint.
+The host keeps unconfirmed changes durable throughout. Treat the in-memory
+checkpoint as a bandwidth optimization. A restart can safely resend the same IDs.
+
 Call `client.syncNow()` after changes outside `mutate`. Subscribe to the client itself
 for sync status. `setActive(false)` pauses requests. `disconnect()` detaches the adapter
 and leaves local queries usable. `dispose()` ends the client lifetime.

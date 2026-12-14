@@ -45,8 +45,8 @@ struct OrbitSyncTests {
         #expect(unchanged.id == stale.id && unchanged.started == stale.started)
         try await phone.grade(first.id, .easy)
         let packet = try await phone.firstChange()
-        #expect(try await mac.applyOrbit(1, id: packet.id, body: packet.body))
-        #expect(try await !phone.applyOrbit(1, id: packet.id, body: packet.body))
+        #expect(try await mac.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
+        #expect(try await !phone.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
         await #expect(throws: OrbitError.self) { try await mac.grade(stale.id, .again) }
         #expect(try await mac.detail(first.cardID).history.count == 1)
         let advanced = try #require(try await mac.next(deck.deckId, preserving: stale.id))
@@ -54,7 +54,7 @@ struct OrbitSyncTests {
         #expect(advanced.remaining == first.remaining - 1)
         try await phone.undo()
         let undo = try await phone.firstChange()
-        #expect(try await mac.applyOrbit(2, id: undo.id, body: undo.body))
+        #expect(try await mac.applyOrbit(2, id: undo.id, body: undo.body, verdict: "accepted"))
         #expect(try await mac.detail(first.cardID).history.isEmpty)
         let restored = try #require(try await mac.next(deck.deckId, preserving: advanced.id))
         #expect(restored.remaining == first.remaining)
@@ -82,8 +82,8 @@ struct OrbitSyncTests {
         let first = try await mac.firstChange()
         let second = try await phone.firstChange()
         for device in [mac, phone] {
-            _ = try await device.applyOrbit(1, id: first.id, body: first.body)
-            _ = try await device.applyOrbit(2, id: second.id, body: second.body)
+            _ = try await device.applyOrbit(1, id: first.id, body: first.body, verdict: "accepted")
+            _ = try await device.applyOrbit(2, id: second.id, body: second.body, verdict: "conflict")
         }
         let raw = try await phone.orbitConflictPage(nil)
         let entry = try #require(JSONDecoder().decode(Inbox.self, from: Data(raw.utf8)).entries.first)
@@ -91,7 +91,7 @@ struct OrbitSyncTests {
         _ = try await phone.orbitResolveConflict(entry.id, entry.version, "restore")
         let decision = try await phone.firstChange()
         for device in [mac, phone] {
-            _ = try await device.applyOrbit(3, id: decision.id, body: decision.body)
+            _ = try await device.applyOrbit(3, id: decision.id, body: decision.body, verdict: "accepted")
             let resolved = try await device.orbitConflictPage(nil)
             #expect(try JSONDecoder().decode(Inbox.self, from: Data(resolved.utf8)).total == 0)
             let detail = try await device.detail(local.cardID)

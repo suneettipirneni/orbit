@@ -1,7 +1,8 @@
 # Self-host Orbit Sync
 
 This experimental Rust service runs independently of the desktop app, AnkiWeb and Node.
-One process serves one private collection. It stores encrypted change packets in SQLite.
+One process serves one private collection. It stores encrypted changes and makes
+version decisions in SQLite.
 Devices keep the working collection, its encryption key, and their pending operations.
 Clients send changes immediately and use a 10-second long poll while idle.
 
@@ -9,6 +10,13 @@ Use **test copies**. Keep the original and a separate backup. The initial encryp
 snapshot can include cards, review history and media. After pairing, attachments have
 their own transfer queue so a large file cannot hold up an answer.
 There is no account recovery or per-device revocation yet.
+
+**Upgrading an experimental replica** requires every linked device to finish
+uploading and downloading with the old builds first. Check for zero pending
+operations on every device and back up their profiles and the server. Then update
+the server and all devices together. Protocol 2 can read the old log. It rejects
+new submissions without version information. Keep any unsent older profile
+intact and use its matching builds to finish syncing before upgrading.
 
 ## Start from an existing collection
 
@@ -248,6 +256,38 @@ folder with its database and `collection.media/` during backup and restore.
   a version, copy its bytes into `collection.media/` under a fresh name and update
   the note. The archive and relay currently retain history including deleted content.
 
+## Who decides what
+
+Orbit saves each edit on the device and displays it immediately. The Rust server
+decides which versions become shared. A successful HTTP request confirms storage.
+The device waits for the corresponding decision in the ordered log before
+removing its pending edit. If that decision is on a later page, the device pulls
+through the returned checkpoint without repeatedly uploading the batch.
+
+| Situation                                             | Server rule                                                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Two answers to the same scheduled turn                | Accept the first proposal matching the schedule version. Return the other as a conflict for comparison.      |
+| Edits to different fields of one note                 | Advance each field independently.                                                                            |
+| Competing edits to the same rich-text field           | Retain the stale transaction as a conflict. A later local edit based on the rejected version also conflicts. |
+| Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.  |
+| Two decisions about one conflict                      | Only the first matching decision advances its version.                                                       |
+| Incomplete import                                     | Store the validated packet sequence. Decide the whole operation when its last piece arrives.                 |
+
+The [server](src/authority.rs) checks all declared versions before advancing any of
+them. A rejected proposal advances the log cursor while leaving the accepted resource
+versions intact. The [native core](../../packages/anki-core/native/src/sync/versions.rs)
+derives each resource ID from a keyed digest. The server sees operation IDs, equality
+of resource IDs, predecessor links, assignment versus conditional writes, sizes and
+timing. It can correlate repeated changes. It does not receive the collection key,
+note text, ratings or the actual schedule.
+
+Each device verifies the authenticated write set before applying the decision.
+Local checks still protect Anki schema constraints, deletion cases, deck name
+collisions and dependent rows. A client cannot promote a rejected change to
+accepted. An accepted version may still require local recovery if its contents
+cannot safely be applied. The server cannot recompute a rating or verify that
+an encrypted operation honestly describes its effects. Only pair trusted devices.
+
 ## Protocol and limits
 
 - `GET /v1/objects/{digest}` requires the same bearer token as the log. Objects are
@@ -255,19 +295,24 @@ folder with its database and `collection.media/` during backup and restore.
   byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
-- `POST /v1/changes` accepts a bearer token and JSON `{cursor, packets, wait}`. Each packet has
+- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 2, cursor, packets, wait}`. Each packet has
   a 96-bit hex ID and a hex body. The response contains `head` and ordered
-  `changes` with a cursor for each ID and body. Repeated IDs with the same bytes are safe.
+  `changes` with a cursor and server-issued `verdict` for each ID and body.
+  The possible verdicts are `accepted`, `rebased`, `conflict`, `staged` and `legacy`.
+  A protocol mismatch returns HTTP 426. Repeated IDs with the same bytes are safe.
   A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
   cursors and wakes waiting readers after commit. Polling is optional.
-- The native core seals an operation once with a random ID. When its hex body exceeds
+- The operation header carries a sorted set of opaque 128-bit IDs and their expected
+  96-bit parent IDs. All-zero parent means the seeded version. AES-GCM authenticates
+  this header alongside the schema and encrypted changes. The core seals an
+  operation once with a random ID. When its hex body exceeds
   240 KiB, it sends [authenticated fragments](../../packages/anki-core/native/src/sync/fragments.rs).
   A fragment carries the operation ID, index, total length and ciphertext range.
   An HMAC-SHA256 tag under a key derived with `Orbit/parts/v1` authenticates the
   header and range. Its first 96 bits form a stable packet ID for retries. The
   relay can associate pieces of an operation. Each piece advances the cursor.
   The final piece determines the operation's order relative to concurrent edits.
-- `POST /v1/media` has the same authentication and page format, with a separate
+- `POST /v1/media` uses the original page format without `protocol` or `verdict`, with a separate
   SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
   with AES-256-GCM. Both key derivation and authenticated data use the domain
   `Orbit/media/v1`. The host can observe packet sizes and timing.
@@ -295,6 +340,7 @@ pnpm --filter @orbit/sync-server test
 ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/*.test.ts
 ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" node --test apps/sync/test/ios.test.ts
 node apps/sync/benchmark.ts
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" node apps/sync/benchmark-import.ts
 ```
 
 The optional browser test needs Chrome and the built web app. Set `ORBIT_SYNC_SIMULATOR` to
@@ -308,3 +354,9 @@ grade and undo calls using a temporary 500-deck, 100,000-card collection. It com
 local, offline capture and capture while staging 4,096 attachments. The overlap count
 shows how many grade calls began before the staging callback. This excludes UI and
 network latency.
+
+Build the release server before running the import benchmark. It imports 8,000
+notes and measures the native sender and receiver over the same server-issued
+packets. It reports intermediate apply time separately from the last packet,
+which materializes the complete import. These timings exclude network waits
+and React rendering.

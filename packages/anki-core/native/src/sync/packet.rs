@@ -1,6 +1,6 @@
-//! The relay and retries only see sealed bytes. The AAD binds each packet to
-//! this protocol and collection schema. Each replica set has its own key.
-use super::rows::Change;
+//! The server sees an opaque write set and the sealed changes. The AAD
+//! binds the write set, protocol and schema to the encrypted payload.
+use super::{rows::Change, versions};
 use ring::{
     aead,
     rand::{SecureRandom, SystemRandom},
@@ -21,8 +21,8 @@ fn key(db: &Connection) -> Result<aead::LessSafeKey> {
     ))
 }
 
-fn aad() -> aead::Aad<&'static [u8]> {
-    aead::Aad::from(&b"Orbit/changes/v1/anki18"[..])
+fn aad(header: &str) -> aead::Aad<Vec<u8>> {
+    aead::Aad::from([&b"Orbit/changes/v1/anki18"[..], header.as_bytes()].concat())
 }
 
 // A fresh random 96-bit nonce identifies each immutable operation. Retries
@@ -33,12 +33,18 @@ pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
     SystemRandom::new()
         .fill(&mut id)
         .map_err(|_| InvalidQuery)?;
+    let mut body = versions::propose(db, &hex::encode(id), changed)?;
     key(db)?
-        .seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(id), aad(), &mut bytes)
+        .seal_in_place_append_tag(
+            aead::Nonce::assume_unique_for_key(id),
+            aad(&body),
+            &mut bytes,
+        )
         .map_err(|_| InvalidQuery)?;
+    body.push_str(&hex::encode(bytes));
     Ok(Packet {
         id: hex::encode(id),
-        body: hex::encode(bytes),
+        body,
     })
 }
 
@@ -47,10 +53,11 @@ pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
     if packet.id != hex::encode(&id) {
         return Err(InvalidQuery);
     }
-    let mut bytes = hex::decode(&packet.body).map_err(|_| InvalidQuery)?;
+    let (header, ciphertext) = versions::split(&packet.body)?;
+    let mut bytes = hex::decode(ciphertext).map_err(|_| InvalidQuery)?;
     let nonce = aead::Nonce::try_assume_unique_for_key(&id).map_err(|_| InvalidQuery)?;
     let data = key(db)?
-        .open_in_place(nonce, aad(), &mut bytes)
+        .open_in_place(nonce, aad(header), &mut bytes)
         .map_err(|_| InvalidQuery)?;
     serde_json::from_slice(data).map_err(|_| InvalidQuery)
 }

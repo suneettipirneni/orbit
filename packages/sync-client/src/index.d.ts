@@ -91,6 +91,10 @@ export interface Packet {
   id: string;
   body: string;
 }
+/** Only the server can supply a verdict, and only in the collection log. */
+export interface ReceivedPacket extends Packet {
+  verdict?: "accepted" | "rebased" | "conflict" | "staged" | "legacy";
+}
 export interface OutboxPage {
   cursor: number;
   packets: Packet[];
@@ -100,7 +104,7 @@ export interface RelayStore {
   /** Read the durable cursor and a bounded prefix of the sealed outbox in commit order. */
   pending(): AsyncValue<OutboxPage>;
   /** Authenticate and apply the packet, advancing the cursor atomically. */
-  apply(cursor: number, packet: Packet): AsyncValue<{ changed: string[] }>;
+  apply(cursor: number, packet: ReceivedPacket): AsyncValue<{ changed: string[] }>;
   status(): AsyncValue<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
 }
 export function createRelayAdapter(options: {
@@ -115,5 +119,5 @@ export function createRelayAdapter(options: {
   exchange(
     signal: AbortSignal,
     wait?: boolean,
-  ): Promise<{ page: OutboxPage; head: number; changes: (Packet & { cursor: number })[] }>;
+  ): Promise<{ page: OutboxPage; head: number; changes: (ReceivedPacket & { cursor: number })[] }>;
 };

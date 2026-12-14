@@ -3,7 +3,7 @@ use serde_json::Value;
 
 // None means retain the entire operation as a conflict. In particular, never
 // install the revlog or deck counts of a rejected schedule transition.
-pub fn merge(change: &Change, current: &Value) -> Option<Value> {
+pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
     let base = &change.before;
     let next = &change.after;
     if current == base {
@@ -66,7 +66,11 @@ pub fn merge(change: &Change, current: &Value) -> Option<Value> {
         if ignore.contains(&i) || next[i] == base[i] {
             continue;
         }
-        if current[i] != base[i] && current[i] != next[i] {
+        // A server-approved scalar assignment replaces exactly its own
+        // property. Preserve intervening deck totals and card schedules.
+        let assigned =
+            rebased && matches!((change.table.as_str(), i), ("decks", 1) | ("cards", 16));
+        if !assigned && current[i] != base[i] && current[i] != next[i] {
             return None;
         }
         result[i] = next[i].clone();

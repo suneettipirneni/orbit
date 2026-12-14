@@ -69,6 +69,10 @@ async fn changes(
     if !input.valid() {
         return Err(StatusCode::BAD_REQUEST);
     }
+    // Never let an older client append writes that omit version claims.
+    if !log.compatible(&input) {
+        return Err(StatusCode::UPGRADE_REQUIRED);
+    }
     // Subscribe before checking the head. No SQLite lock is held while idle.
     if input.wait && input.packets.is_empty() {
         let mut rx = log.subscribe();

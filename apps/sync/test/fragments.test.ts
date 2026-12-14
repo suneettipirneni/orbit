@@ -6,10 +6,10 @@ import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
 import { importFile } from "../../../packages/collection/src/native/transfers/import-results.ts";
 import { fixture, grade } from "./fixture.ts";
 
-function importDeck(db: CoreCollection, dir: string, count: number) {
+function importDeck(db: CoreCollection, dir: string, count: number, repeats = 830) {
   const path = join(dir, "notes.json");
   const notes = Array.from({ length: count }, (_, i) => ({
-    fields: ["Planet " + i, "Detailed answer " + i + " " + "0123456789abcdef".repeat(830)],
+    fields: ["Planet " + i, "Detailed answer " + i + " " + "0123456789abcdef".repeat(repeats)],
   }));
   writeFileSync(
     path,
@@ -37,8 +37,11 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
   config.url = server.url;
   let a = connect(mac);
   let b = connect(phone);
-  const count = 320;
-  importDeck(a.db, mac, count);
+  // The version metadata alone exceeds one packet. Losing the receipt
+  // also exercises recovery of the server's incomplete write set.
+  const count = 1200;
+  importDeck(a.db, mac, count, 210);
+  assert(Number(a.db.query("SELECT count(*) FROM orbit_proposals")[0][0]) * 56 > 240 * 1024);
   assert.equal(a.status().pending, 1);
   assert(Number(a.db.query("SELECT octet_length(body) FROM orbit_outbox")[0][0]) > 8 * 1024 * 1024);
   const step = (peer: typeof a) => peer.step(false, AbortSignal.timeout(5000));
@@ -114,7 +117,10 @@ test("damaged or reordered parts and failed final apply leave the cursor recover
     const [part] = a.pending().packets;
     packets.push(part);
     assert(packets.length < 10);
-    a.apply(packets.length, part);
+    a.apply(packets.length, {
+      ...part,
+      verdict: part.body.length === 240 * 1024 + 136 ? "staged" : "accepted",
+    });
   }
   assert(packets.length >= 3);
   const first = packets[0];
@@ -126,19 +132,19 @@ test("damaged or reordered parts and failed final apply leave the cursor recover
   assert.equal(staged(b.db), 0);
   assert.equal(b.status().cursor, 0);
   for (const [i, part] of packets.slice(0, -1).entries()) {
-    assert.deepEqual(b.apply(i + 1, part).changed, []);
-    assert.deepEqual(b.apply(i + 1, part).changed, []);
+    assert.deepEqual(b.apply(i + 1, { ...part, verdict: "staged" }).changed, []);
+    assert.deepEqual(b.apply(i + 1, { ...part, verdict: "staged" }).changed, []);
   }
   b.db.query(
     "CREATE TEMP TRIGGER disk_full BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT,'disk full'); END",
   );
   const last = packets.at(-1)!;
-  assert.throws(() => b.apply(packets.length, last));
+  assert.throws(() => b.apply(packets.length, { ...last, verdict: "accepted" }));
   assert.equal(imported(b.db), 0);
   assert.equal(b.status().cursor, packets.length - 1);
   assert.equal(staged(b.db), packets.length - 1);
   b.db.query("DROP TRIGGER disk_full");
-  assert(b.apply(packets.length, last).changed.length);
+  assert(b.apply(packets.length, { ...last, verdict: "accepted" }).changed.length);
   assert.equal(imported(b.db), 24);
   assert.equal(staged(b.db), 0);
 });
@@ -153,8 +159,8 @@ test("a previously uploaded whole packet supersedes its redundant first fragment
   // The old client lost the response before installing the new build.
   // Its retry submitted part zero before it could see the whole echo.
   for (const peer of [a, b]) {
-    peer.apply(1, { id: String(id), body: String(body) });
-    assert.deepEqual(peer.apply(2, part).changed, []);
+    peer.apply(1, { id: String(id), body: String(body), verdict: "accepted" });
+    assert.deepEqual(peer.apply(2, { ...part, verdict: "staged" }).changed, []);
     assert.equal(staged(peer.db), 0);
     assert.equal(imported(peer.db), 24);
     assert.deepEqual(peer.status(), { cursor: 2, pending: 0, conflicts: 0 });

@@ -9,8 +9,10 @@ extension Collection {
         guard !exchanging else { throw OrbitError("Sync is in progress.") }
         exchanging = true
         defer { exchanging = false }
-        let pending = try call("OrbitSync", ["action": "pending"])
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait)
+        // The server may be many pages ahead of us. After it stores a
+        // batch, pull through that checkpoint before uploading again.
+        let pending = try nextOrbitPage()
+        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && orbitPullThrough == 0)
         var cursor = exchange.cursor
         if exchange.polling { idleRequest = exchange.task }
         defer { idleRequest = nil }
@@ -20,23 +22,37 @@ extension Collection {
                                  pending: try state.read("pending"), conflicts: try state.read("conflicts"))
         }
         idleRequest = nil
+        if let packets = pending["packets"] as? [Object], !packets.isEmpty {
+            orbitPullThrough = page.head
+        }
         var changed = false
         for row in page.changes {
             try Task.checkCancellation()
-            let touched = try applyOrbit(row.cursor, id: row.id, body: row.body)
+            guard let verdict = row.verdict else { throw OrbitError("Missing Orbit server decision.") }
+            let touched = try applyOrbit(row.cursor, id: row.id, body: row.body, verdict: verdict)
             changed = changed || touched
             cursor = row.cursor
             await Task.yield()
         }
         let status = try call("OrbitSync", ["action": "status"])
+        if cursor >= orbitPullThrough { orbitPullThrough = 0 }
         let count: Int = try status.read("pending")
         return OrbitProgress(cursor: cursor, changed: changed, more: cursor < page.head || count > 0,
                              pending: count, conflicts: try status.read("conflicts"))
     }
 
-    func applyOrbit(_ cursor: Int, id: String, body: String) throws -> Bool {
+    private func nextOrbitPage() throws -> Object {
+        if orbitPullThrough > 0 {
+            let cursor: Int = try call("OrbitSync", ["action": "status"]).read("cursor")
+            if cursor < orbitPullThrough { return ["cursor": cursor, "packets": [Object]()] }
+            orbitPullThrough = 0
+        }
+        return try call("OrbitSync", ["action": "pending"])
+    }
+
+    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String) throws -> Bool {
         let result = try call("OrbitSync", [
-            "action": "apply", "cursor": cursor, "packet": ["id": id, "body": body]
+            "action": "apply", "cursor": cursor, "packet": ["id": id, "body": body], "verdict": verdict
         ])
         let keys: [String] = try result.read("changed")
         guard !keys.isEmpty else { return false }

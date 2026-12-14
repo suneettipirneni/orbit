@@ -1,7 +1,10 @@
 //! Durable log and long-poll notifications for one collection.
 //! Serialize SQLite access on a blocking thread. Keep the lock through the
 //! head notification so observers never see a newer head followed by an older one.
-use crate::protocol::{Entry, Exchange, Page, LIMIT};
+use crate::{
+    authority, fragments,
+    protocol::{Entry, Exchange, Page, LIMIT},
+};
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use std::sync::{Arc, Mutex};
@@ -12,6 +15,7 @@ const PAGE: usize = 256 * 1024;
 pub struct Log {
     db: Arc<Mutex<Connection>>,
     head: watch::Sender<i64>,
+    collection: bool,
 }
 
 fn head(db: &Connection) -> rusqlite::Result<i64> {
@@ -20,30 +24,50 @@ fn head(db: &Connection) -> rusqlite::Result<i64> {
     })
 }
 
-fn storage_error(e: rusqlite::Error) -> StatusCode {
+pub(super) fn storage_error(e: rusqlite::Error) -> StatusCode {
     eprintln!("SQLite operation failed: {:?}", e.sqlite_error_code());
     StatusCode::SERVICE_UNAVAILABLE
 }
 
 impl Log {
     pub fn new(db: Connection) -> rusqlite::Result<Self> {
+        Self::open(db, true)
+    }
+
+    pub fn media(db: Connection) -> rusqlite::Result<Self> {
+        Self::open(db, false)
+    }
+
+    fn open(db: Connection, collection: bool) -> rusqlite::Result<Self> {
         db.execute_batch(
             "PRAGMA journal_mode=WAL;
             PRAGMA synchronous=FULL;
             PRAGMA trusted_schema=OFF;
             CREATE TABLE IF NOT EXISTS changes(
               cursor INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, body TEXT NOT NULL
+            ) STRICT;
+            CREATE TABLE IF NOT EXISTS decisions(
+                cursor INTEGER PRIMARY KEY, verdict TEXT NOT NULL
             ) STRICT;",
         )?;
+        if collection {
+            fragments::install(&db)?;
+            authority::install(&db)?;
+        }
         let (head, _) = watch::channel(head(&db)?);
         Ok(Self {
             db: Arc::new(Mutex::new(db)),
             head,
+            collection,
         })
     }
 
     pub fn subscribe(&self) -> watch::Receiver<i64> {
         self.head.subscribe()
+    }
+
+    pub fn compatible(&self, request: &Exchange) -> bool {
+        request.protocol == self.collection.then_some(2)
     }
 
     // A retry after a lost response must be byte-for-byte identical. Any
@@ -70,13 +94,35 @@ impl Log {
             match prior {
                 Some(bytes) if bytes != packet.body => return Err(StatusCode::CONFLICT),
                 Some(_) => continue,
-                None => tx
-                    .execute(
-                        "INSERT INTO changes(id,body) VALUES(?1,?2)",
-                        params![packet.id, packet.body],
-                    )
-                    .map_err(storage_error)?,
+                None => {}
+            }
+            let verdict = if self.collection {
+                match fragments::record(&tx, &packet)? {
+                    fragments::Record::AlreadyStored => continue,
+                    fragments::Record::Complete { id, header } => {
+                        Some(authority::decide(&tx, id, &header)?)
+                    }
+                    fragments::Record::Partial => Some("staged"),
+                    fragments::Record::Whole => {
+                        let length = authority::header_size(&packet.body, packet.body.len())?;
+                        Some(authority::decide(&tx, &packet.id, &packet.body[..length])?)
+                    }
+                }
+            } else {
+                None
             };
+            tx.execute(
+                "INSERT INTO changes(id,body) VALUES(?1,?2)",
+                params![packet.id, packet.body],
+            )
+            .map_err(storage_error)?;
+            if let Some(value) = verdict {
+                tx.execute(
+                    "INSERT INTO decisions VALUES(?1,?2)",
+                    params![tx.last_insert_rowid(), value],
+                )
+                .map_err(storage_error)?;
+            }
         }
         let through = head(&tx).map_err(storage_error)?;
         tx.commit().map_err(storage_error)?;
@@ -85,7 +131,8 @@ impl Log {
         }
         let mut stmt = db
             .prepare_cached(
-                "SELECT cursor,id,body FROM changes WHERE cursor>?1 ORDER BY cursor LIMIT ?2",
+                "SELECT cursor,id,body,verdict FROM changes LEFT JOIN decisions USING(cursor)
+                 WHERE cursor>?1 ORDER BY cursor LIMIT ?2",
             )
             .map_err(storage_error)?;
         let mut rows = stmt
@@ -103,6 +150,15 @@ impl Log {
                 cursor: row.get(0).map_err(storage_error)?,
                 id: row.get(1).map_err(storage_error)?,
                 body,
+                verdict: if self.collection {
+                    Some(
+                        row.get::<_, Option<String>>(3)
+                            .map_err(storage_error)?
+                            .unwrap_or_else(|| "legacy".into()),
+                    )
+                } else {
+                    None
+                },
             });
         }
         Ok(Page {
@@ -118,13 +174,14 @@ mod tests {
     use crate::protocol::Packet;
     fn send(r: &Log, items: &[(u64, u64)]) -> Result<Page, StatusCode> {
         r.exchange(Exchange {
+            protocol: Some(2),
             cursor: 0,
             wait: false,
             packets: items
                 .iter()
                 .map(|(id, body)| Packet {
                     id: format!("{id:024x}"),
-                    body: format!("{body:032x}"),
+                    body: format!("4f726269742f7772697465732f76310000000000{body:032x}"),
                 })
                 .collect(),
         })

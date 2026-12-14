@@ -21,8 +21,13 @@ export function createRelayAdapter({
     throw Error("Invalid Orbit Sync endpoint or token.");
   if (channel === "media") endpoint.pathname = "/v1/media";
 
+  let pullThrough = 0;
   async function exchange(signal, wait = false) {
-    const page = await store.pending();
+    // A successful POST may return an earlier page than its own echo.
+    // Pull through that checkpoint without resending the same batch.
+    // A process restart loses only this hint and reuses the original IDs.
+    const cursor = pullThrough ? (await store.status()).cursor : 0;
+    const page = cursor < pullThrough ? { cursor, packets: [] } : await store.pending();
     // Whitelist the wire fields. Host stores can attach local metadata
     // to an outbox record that must never be sent to the relay.
     const packets = page.packets.map(({ id, body }) => ({ id, body }));
@@ -33,7 +38,12 @@ export function createRelayAdapter({
       credentials: "omit",
       cache: "no-store",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ cursor: page.cursor, packets, wait: wait && !packets.length }),
+      body: JSON.stringify({
+        protocol: channel === "collection" ? 2 : undefined,
+        cursor: page.cursor,
+        packets,
+        wait: wait && !packets.length && !pullThrough,
+      }),
     });
     if (!response.ok) throw Error("Sync relay returned " + response.status);
     const { head, changes } = await response.json();
@@ -51,6 +61,8 @@ export function createRelayAdapter({
     for (const entry of changes) {
       if (
         !entry ||
+        (channel === "collection" &&
+          !["accepted", "rebased", "conflict", "staged", "legacy"].includes(entry.verdict)) ||
         entry.cursor !== ++expected ||
         entry.cursor > head ||
         typeof entry.id !== "string" ||
@@ -67,14 +79,19 @@ export function createRelayAdapter({
   }
 
   async function step(wait, signal) {
-    const { head, changes } = await exchange(signal, wait);
+    const { head, changes, page } = await exchange(signal, wait);
+    if (channel === "collection" && page.packets.length) pullThrough = head;
     const keys = new Set();
-    for (const { cursor, id, body } of changes) {
+    for (const { cursor, id, body, verdict } of changes) {
       if (signal.aborted) throw signal.reason;
-      const result = await store.apply(cursor, { id, body });
+      const result = await store.apply(
+        cursor,
+        channel === "collection" ? { id, body, verdict } : { id, body },
+      );
       for (const key of result.changed) keys.add(key);
     }
     const status = await store.status();
+    if (status.cursor >= pullThrough) pullThrough = 0;
     return {
       ...status,
       changed: keys.size > 0,

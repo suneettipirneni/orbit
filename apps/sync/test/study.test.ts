@@ -137,7 +137,7 @@ test("independent reviews in one deck combine daily counts and preserve both sch
   }
   const packets = [...a.pending().packets, ...b.pending().packets];
   for (const device of [a, b]) {
-    packets.forEach((packet, i) => device.apply(i + 1, packet));
+    packets.forEach((packet, i) => device.apply(i + 1, { ...packet, verdict: "accepted" }));
     assert.equal(device.status().conflicts, 0);
     const report = progress(device.db, 1);
     assert.equal(report.reviewed, 2);
@@ -189,7 +189,7 @@ test("a late offline review from yesterday keeps its history without resetting t
   assert(expected.lastDayStudied > counters(yesterday.db).lastDayStudied);
   const packets = [...today.pending().packets, ...yesterday.pending().packets];
   for (const device of [today, yesterday]) {
-    packets.forEach((packet, i) => device.apply(i + 1, packet));
+    packets.forEach((packet, i) => device.apply(i + 1, { ...packet, verdict: "accepted" }));
     const report = progress(device.db, 1);
     assert.equal(report.history.length, 2);
     assert.equal(report.reviewed, 1);
@@ -218,7 +218,7 @@ test("offline decks with colliding names keep their own cards and do not block l
   const second = make(b.db, "vocabulary", "Phone");
   const packets = [...a.pending().packets, ...b.pending().packets];
   for (const peer of [a, b]) {
-    packets.forEach((packet, i) => peer.apply(i + 1, packet));
+    packets.forEach((packet, i) => peer.apply(i + 1, { ...packet, verdict: "accepted" }));
     assert.deepEqual(peer.status(), { cursor: packets.length, pending: 0, conflicts: 0 });
     assert.equal(progress(peer.db, first).path, "Vocabulary");
     assert.equal(progress(peer.db, second).path, "vocabulary (" + second + ")");

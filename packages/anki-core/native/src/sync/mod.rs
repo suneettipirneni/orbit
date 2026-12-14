@@ -9,6 +9,7 @@ mod merge;
 mod packet;
 mod review;
 mod rows;
+mod versions;
 
 use anki::backend::Backend;
 use apply::apply;
@@ -40,6 +41,7 @@ enum Request {
     Apply {
         cursor: i64,
         packet: Packet,
+        verdict: Option<versions::Verdict>,
     },
 }
 
@@ -56,6 +58,10 @@ fn enable(db: &Connection, secret: &str) -> Result<Value> {
         CREATE TABLE IF NOT EXISTS orbit_stream(singleton INTEGER PRIMARY KEY CHECK(singleton=1), identity TEXT NOT NULL, cursor INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_fragments(id TEXT,part INTEGER,total INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(id,part)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS orbit_versions(resource TEXT PRIMARY KEY,op TEXT NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS orbit_proposals(seq INTEGER PRIMARY KEY,resource TEXT NOT NULL,op TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS orbit_parent ON orbit_proposals(resource,seq);
+        CREATE INDEX IF NOT EXISTS orbit_by_op ON orbit_proposals(op);
         CREATE TABLE IF NOT EXISTS orbit_shadow(kind TEXT,k TEXT,confirmed TEXT NOT NULL, pending INTEGER NOT NULL, PRIMARY KEY(kind,k)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS orbit_conflicts(cursor INTEGER PRIMARY KEY,id TEXT NOT NULL,body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_resolutions(id TEXT PRIMARY KEY, choice TEXT NOT NULL, version TEXT NOT NULL);
@@ -117,7 +123,11 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 version,
                 choice,
             } => conflicts::resolve(db, &id, &version, choice),
-            Request::Apply { cursor, packet } => apply(db, cursor, packet),
+            Request::Apply {
+                cursor,
+                packet,
+                verdict,
+            } => apply(db, cursor, packet, verdict),
         };
         result
             .map(|(s, refresh)| (s.to_string(), refresh))
