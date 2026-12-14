@@ -1,5 +1,12 @@
 //! The Anki config table also contains editor history, scripts, device
 //! preferences and local scheduler bookkeeping. Only selected values travel.
+//!
+//! A read can cause Anki to save an implicit default into SQLite. That
+//! looks like an insertion to a trigger even though the user chose nothing.
+//! Compare the old and new effective values before creating a sync operation.
+//! Otherwise opening a screen offline could overwrite a deliberate choice
+//! made earlier on another device.
+
 use rusqlite::{Error::InvalidQuery, Result};
 use serde_json::Value;
 

@@ -1,5 +1,19 @@
 //! Authenticate before reading request bodies and bound in-flight work,
 //! including idle readers. Only health checks are public.
+//!
+//! An idle request crosses two boundaries where assumptions can expire.
+//!
+//! ```text
+//! authenticate -> subscribe -> inspect head -> wait without DB locks
+//!                                                    |
+//! respond <--- exchange under grant check <-----------+
+//! ```
+//!
+//! Subscribe first so a write between observing the head and sleeping is
+//! visible to the waiter. Access can change during the wait too. Recheck
+//! the credential before entering the log, then recheck compatibility in
+//! the transaction because another writer may have upgraded the stream.
+
 use crate::{
     access::{self, Access, Credential, Role},
     encoding,

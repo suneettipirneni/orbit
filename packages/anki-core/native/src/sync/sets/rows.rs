@@ -1,3 +1,9 @@
+//! A rename and a deletion can race while two devices are offline. The
+//! deletion hides the set by recording when it was removed. Applying a later
+//! rename should update the title while keeping that deletion time intact.
+//! Reject a combined change to both fields so a rename cannot silently
+//! restore the set. Explicit restoration has its own edit.
+
 use super::{valid_card, valid_id, valid_title};
 use crate::sync::rows::Change;
 use rusqlite::{Error::InvalidQuery, Result};

@@ -1,6 +1,20 @@
 //! A client may reference a live container concurrently with other writers.
 //! Replacing it requires observing every previously accepted admission.
 //! Only keyed resource IDs and operation IDs cross this boundary.
+//!
+//! Two versions prevent a deck deletion from stranding a concurrent note.
+//!
+//! ```text
+//! life      L ------------------------------ unchanged by admissions
+//! contents  H -- admit A --> hash(H,A) -- admit B --> hash(hash(H,A),B)
+//! ```
+//!
+//! Both additions can cite L. A deletion based on H must now fail. Chaining
+//! the contents token also detects a peer's A when the deleting device has
+//! seen its own B and would otherwise mistake B for the entire history.
+//! Return proposed advances to the caller so a failed ordinary row claim
+//! cannot leave any of these guards advanced.
+
 use super::{storage_error, SEED, START};
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};

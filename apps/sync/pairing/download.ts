@@ -1,3 +1,12 @@
+// A manifest is the encrypted packing list for the starting collection.
+// It identifies the pieces needed to rebuild each file. Verify the list
+// before trusting any filename and verify each piece before using it.
+//
+//   invitation -> manifest -> ordered pieces -> complete local file
+//
+// A cache hit means we can skip a download. It does not make those bytes
+// trustworthy. An interrupted write or a changed file can survive a restart.
+
 import { createDecipheriv, createHash } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";

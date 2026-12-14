@@ -1,3 +1,17 @@
+// The sync engine needs to hear about edits before Anki finishes saving.
+// Calling capture after AnswerCard returns leaves a crash window in which
+// the phone remembers a grade but has nothing to send to the Mac.
+//
+//   Anki starts save -> writes card + history -> Orbit records outbox
+//                                                    |
+//                         both saved <--- success ---+
+//                         both undone <--- error ----+
+//
+// Install this hook in the cached, pinned Anki source at build time.
+// Require one unambiguous anchor so an upstream change fails the build
+// instead of quietly moving capture outside the save. Unpaired profiles
+// leave the hook empty and keep Anki's usual behavior.
+
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

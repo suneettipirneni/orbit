@@ -1,5 +1,19 @@
 //! Amortize a durable SQLite commit across a short run of ordinary
 //! changes. Never combine their server decisions or mutate their order.
+//!
+//! A group reduces disk flushes during catch-up. Each operation still has
+//! its own savepoint so a later decoding or write error can be isolated.
+//!
+//! ```text
+//! transaction [save 41] [save 42] [rollback 43] -> commit through 42
+//! next call                                     -> retry 43 first
+//! ```
+//!
+//! A time check between entries keeps the collection owner available for
+//! local grades. The time bound is cooperative. A single slow entry can
+//! exceed it. A zero-length prefix hands control to the single-entry path,
+//! which also knows how to resume fragmented imports.
+
 use super::{
     apply::{write, Decoded},
     fragments,

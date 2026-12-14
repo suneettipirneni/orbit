@@ -1,5 +1,19 @@
 //! Clients describe *which* values they changed and which operation they
 //! observed. Only the server advances the accepted version of each resource.
+//!
+//! There are two histories for one resource while this replica is ahead.
+//!
+//! ```text
+//! confirmed head P -> local proposal A -> local proposal B
+//! accepted log   P -> peer operation X -> conflict A -> conflict B
+//! ```
+//!
+//! B must name A as its parent. Replacing it with P or X during retry
+//! would pretend the scheduler had seen a history it never observed.
+//! Local proposals therefore persist separately from confirmed versions.
+//! The server compares the submitted parents in append order. On replay,
+//! recompute the opaque resource set before trusting the claimed scope.
+
 pub(super) mod containers;
 
 mod resources;

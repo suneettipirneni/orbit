@@ -1,3 +1,9 @@
+// The snapshot is the starting copy, before log entry 1. Its manifest
+// lists the pieces needed to build the database and each attachment.
+// An object ID identifies an encrypted piece. The final file digest
+// identifies the assembled file. Check both so a damaged or incomplete
+// download cannot become the database used for the first review.
+
 import CryptoKit
 import Foundation
 

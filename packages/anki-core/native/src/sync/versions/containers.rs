@@ -1,6 +1,20 @@
 //! Version 3 prepends deck guards to the conditional write set. An
 //! admission needs the current deck generation. Closing a generation
 //! also requires observing all admissions, including offline ones.
+//!
+//! A generation identifies an incarnation of a deck. A separate digest
+//! records admissions within it. Independent admissions can cite the same
+//! generation, while deletion must also account for every accepted child.
+//!
+//! ```text
+//! create -> admit A -> admit B -> delete -> recreate
+//! life L ----------------------- closed --> life M
+//! ```
+//!
+//! A delayed addition citing L cannot attach to M even when the local deck
+//! ID was reused. Match the byte order and digest truncation in the relay's
+//! authority/containers.rs or replicas will disagree after the first edit.
+
 use super::{Change, SEED, START};
 use ring::{digest, hmac};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};

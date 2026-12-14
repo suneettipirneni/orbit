@@ -1,6 +1,23 @@
 //! Durable log and long-poll notifications for one collection.
 //! Serialize SQLite access on a blocking thread. Keep the lock through the
 //! head notification so observers never see a newer head followed by an older one.
+//!
+//! An exchange combines an append attempt with a pull from the caller's
+//! previous checkpoint. They have different failure boundaries.
+//!
+//! ```text
+//! BEGIN IMMEDIATE
+//!   check minimum and cursor -> deduplicate -> decide -> append
+//!   update protocol floor if needed
+//! COMMIT
+//!   notify waiters -> build bounded page -> send HTTP response
+//! ```
+//!
+//! A failure before commit rolls back the whole batch, including decisions
+//! made for earlier packets. A failure after commit can lose the reply.
+//! Retry the same IDs and bytes. A duplicate reuses its first decision
+//! even when intervening edits have changed the resource heads.
+
 mod compatibility;
 pub use compatibility::{Head, CURRENT};
 mod page;

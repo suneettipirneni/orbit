@@ -1,5 +1,20 @@
 //! Session receipts keep the original timestamp and the immutable operation
 //! ID. Only the local owner resolves that pair to a physical history row.
+//!
+//! A receipt answers "does the answer I gave still count?" after sync.
+//! A timestamp alone can point to the wrong answer. Suppose both devices
+//! graded the same turn Good at the same millisecond. Only one operation
+//! won, even though its visible fields match the losing one.
+//!
+//! ```text
+//! session receipt -> operation ID -> confirmed history placement
+//!                                 -> retained alternative
+//!                                 -> ownership changed by a restore
+//! ```
+//!
+//! Resolve that identity before reading the row. This also handles an
+//! unrelated grade that moved into the same millisecond during replay.
+
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};

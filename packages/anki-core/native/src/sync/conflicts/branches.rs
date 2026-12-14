@@ -1,6 +1,20 @@
 //! A rejected learning step can have successors made while offline.
 //! Index the immutable predecessor edges, independent of any provisional
 //! decisions on this device. Only the newest unresolved step is listed.
+//!
+//! Suppose both devices started from the same card. The Mac tapped Good.
+//! Offline, the phone tapped Again and later Hard on the learning step.
+//!
+//! ```text
+//! start -> Good             accepted schedule
+//!       -> Again -> Hard    one alternative history
+//! ```
+//!
+//! Hard makes sense only after Again. Follow the previous operation named
+//! by each answer so the user can compare them as a sequence. Two grades
+//! close together in time can belong to different histories. A decision
+//! already saved for a step also ends the search for older steps.
+
 use super::{decrypt, reviews, Change, Packet};
 use crate::sync::versions;
 use rusqlite::{params, Connection, OptionalExtension, Result};

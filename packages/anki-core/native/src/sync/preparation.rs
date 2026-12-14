@@ -1,5 +1,12 @@
 //! Only the collection owner touches SQLite. Authentication and decoding
 //! run on an isolated worker whose result belongs to one log position.
+//!
+//! A worker may spend longer decoding an import than the user takes to
+//! answer another card. Do not hold the collection transaction while it
+//! runs. The job's cursor and ID identify the only continuation allowed to
+//! consume its result. The owner must still compare against live rows when
+//! publishing because local edits may have committed during decoding.
+
 use super::{
     apply::{publish, Decoded},
     bulk,

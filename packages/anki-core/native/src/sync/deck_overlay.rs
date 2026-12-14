@@ -1,6 +1,13 @@
 //! A crash can split a winning change from a stale local echo. Keep the
 //! deck visible for as long as local cards need it, without changing the
 //! confirmed deletion or letting later references pass its generation.
+//!
+//! The working deck list is what local code can open right now. It can
+//! temporarily differ from what the server has confirmed. For example,
+//! a pending addition still needs a valid deck while its verdict travels
+//! back. Hold that deck for as long as local references require it, then
+//! release the hold. This does not reopen the deck for new server writes.
+
 use super::{decks, packet, rows::TABLES, versions::containers};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::Value;

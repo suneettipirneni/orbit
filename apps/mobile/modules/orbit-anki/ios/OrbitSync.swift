@@ -1,8 +1,22 @@
+// The phone has three jobs. TypeScript decides when to ask for another
+// page. Swift waits for the network and gives other commands a turn. Rust
+// owns the database and decides how much of that page is safely committed.
+//
+//   TypeScript step -> syncOrbit -> read queued changes -> await HTTP
+//                                                            |
+//   user taps Good -> same actor can save the grade here <---+
+//                                                            |
+//   update React   <- read local status <- apply in slices <-+
+//
+// Swift actors can run another command whenever this method suspends.
+// That is intentional for grades. The exchanging flag prevents another
+// sync call from applying the same page during one of those pauses.
+
 import Foundation
 
 extension Collection {
     // A single page per call. The actor is free for local commands at every
-    // network await. Only ciphertext and a cursor leave the native module.
+    // network await. The relay sees opaque claims, sealed changes and a cursor.
     func syncOrbit(wait: Bool) async throws -> OrbitProgress? {
         try openIfNeeded()
         guard let link = orbitLink else { return nil }

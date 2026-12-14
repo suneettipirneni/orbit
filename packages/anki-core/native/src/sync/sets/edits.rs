@@ -1,3 +1,9 @@
+//! There are three ways these rows can arrive here. Seed creates the
+//! baseline both devices start from. Import brings an existing device's
+//! private sets into an already shared collection. Edit records a new user
+//! action. Only the latter two need outbound changes. Replaying the baseline
+//! as new edits would send the same starting collection back to its source.
+
 use super::{read::titles, valid_card, valid_id, valid_title, Card};
 use crate::sync::journal;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};

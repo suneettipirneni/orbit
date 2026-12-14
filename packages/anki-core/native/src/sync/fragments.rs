@@ -1,6 +1,19 @@
 //! Oversize operations travel over the existing log one piece at a time.
 //! Cursor movement acknowledges durable bytes. Only the last piece can
 //! publish a collection edit or retire its single logical outbox entry.
+//!
+//! There are two retry keys. A wire ID deduplicates delivery of one piece.
+//! The logical operation ID ties every piece to the original outbox row.
+//!
+//! ```text
+//! outbox X -> [part 0] [part 1] [part 2]
+//!                |        |        +-> assemble, verify and publish X
+//!                +--------+----------> stage bytes and advance cursor
+//! ```
+//!
+//! After a restart the next cursor can land in the middle of X. Keep the
+//! earlier pieces durable until the transaction publishing X commits.
+
 use super::packet::Packet;
 use ring::hmac;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};

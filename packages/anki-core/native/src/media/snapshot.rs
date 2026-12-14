@@ -1,5 +1,12 @@
 //! Snapshot each note transaction in one private file. Flushing each
 //! attachment separately makes a deck import pay one disk sync per file.
+//!
+//! A job must refer to the image that existed when the note was saved.
+//! Reading the live path later could pick up an unrelated replacement.
+//! Store that version now. Group the saved bytes in a pack and record the
+//! offset and length of each item so the worker can read just one attachment
+//! without loading the rest of a large import.
+
 use super::{capture::stamp, crypto, directory, valid_name};
 use ring::digest;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};

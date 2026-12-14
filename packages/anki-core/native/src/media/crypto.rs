@@ -1,5 +1,12 @@
 //! A separate key and authenticated domain prevent a collection operation
 //! from being replayed as a media packet, even by an untrusted relay.
+//!
+//! A transfer groups the pieces of one version of a file. Each packet
+//! carries enough encrypted information to tell which transfer it belongs
+//! to and where it fits. Authenticate that information before letting it
+//! influence a local path or offset. A public packet ID only helps match
+//! retries. It cannot vouch for the contents of the packet.
+
 use super::Result;
 use ring::{
     aead, digest, hmac,

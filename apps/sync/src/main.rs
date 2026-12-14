@@ -1,4 +1,16 @@
 //! One private, append-only encrypted collection per data directory.
+//!
+//! One router shares grants across three ways of obtaining data.
+//!
+//! ```text
+//! /v1/changes  -> stream.sqlite   ordered edits and server decisions
+//! /v1/media    -> media.sqlite    independent attachment log
+//! /v1/objects  -> objects/        immutable pairing snapshot
+//! ```
+//!
+//! A stalled attachment request should never hold the collection log's
+//! SQLite mutex. Neither log's cursor has meaning in the other database.
+
 mod access;
 mod authority;
 mod encoding;

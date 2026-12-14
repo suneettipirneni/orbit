@@ -1,6 +1,31 @@
-//! A version is the ID of the most recent accepted operation touching
-//! an opaque resource. Compare the entire write set before advancing any
-//! head. The decision and its encrypted alternative share one log entry.
+//! Each value that can change independently is a resource. A resource
+//! has a current version (its head), identified by the last operation
+//! allowed to change it. A proposed edit declares which version it started
+//! from (its parent). Comparing the two detects edits made while offline.
+//!
+//! A log position answers "what came next across the whole collection?"
+//! A resource version answers "has this particular value changed since I
+//! read it?" A rename in another deck can advance the log without making
+//! this card's grade stale.
+//!
+//! Example with a conditional claim on a card's scheduling state. Each
+//! letter stands for an opaque token. No rating or card text is needed.
+//!
+//! ```text
+//! initial head P
+//!    +-- Mac proposes A(parent P)   -> accepted   head A
+//!    +-- iOS proposes B(parent P)   -> conflict   head A
+//!              +-- C(parent B)      -> conflict   head A
+//! ```
+//!
+//! All three decisions advance the log cursor. Only A advances this
+//! resource. Accepting C against A would silently apply a schedule computed
+//! from a different review history. Devices retain B and C for comparison.
+//!
+//! The relay checks declared dependencies. Only a replica with the key
+//! can verify that these claims describe the decrypted changes. Keep this
+//! decision logic aligned with the replica's sync/versions module.
+
 mod containers;
 
 use crate::log::storage_error;

@@ -1,5 +1,20 @@
 //! A crash after sealing but before the collection drops a job must not
 //! enqueue the old bytes again, even if a later version already synced.
+//!
+//! The collection and media databases cannot finish a single shared
+//! transaction. Arrange the two commits so failure can only repeat work.
+//!
+//! ```text
+//! collection DB   keep job J ------------------------> remove J
+//! media DB                    save packets + mark J
+//!                                           ^
+//!                              crash here can repeat J
+//! ```
+//!
+//! On retry the mark proves that J has already become queued packets.
+//! It must survive their eventual upload, since the collection might still
+//! hold the original job after those packets have left the media outbox.
+
 use super::{capture, crypto, jobs::Job, state::Store, valid_name, Result};
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};

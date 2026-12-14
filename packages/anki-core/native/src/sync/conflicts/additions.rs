@@ -1,6 +1,13 @@
 //! New notes can arrive after their destination was deleted offline.
 //! Retain the whole operation together and rebuild it locally on consent.
 //! Only a bounded sample of a large import crosses the UI bridge.
+//!
+//! Suppose a phone added a note while the Mac deleted its deck. Recover
+//! the note and its generated cards only into an existing destination.
+//! Recreating the old deck would undo a separate decision. A sample helps
+//! identify a large import, but the restore command must work from the full
+//! saved operation, including every card outside that sample.
+
 use super::{live, notes, Change, Preview};
 use rusqlite::{Connection, OptionalExtension, Result};
 use serde_json::{json, Value};

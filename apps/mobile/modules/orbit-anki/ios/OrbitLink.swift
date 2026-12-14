@@ -1,3 +1,8 @@
+// A link tells the phone where to sync and how to open its changes.
+// The relay credential permits requests and the collection key decrypts
+// content. They have separate jobs. The profile folder refers to a
+// Keychain entry so copying that folder alone does not grant access.
+
 import Foundation
 import Security
 

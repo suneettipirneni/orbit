@@ -1,3 +1,10 @@
+// Sending changes and asking for other devices' changes share a request.
+// When there is nothing to send we can let the server hold it open until
+// a peer writes. That is a long poll. A new local grade can interrupt the
+// wait and send immediately. An interrupted wait says nothing about
+// whether the phone is online. Let the caller distinguish cancellation
+// from a real network failure.
+
 import Foundation
 
 final class RelaySession: NSObject, URLSessionTaskDelegate {

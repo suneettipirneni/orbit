@@ -1,3 +1,16 @@
+//! A filename can have three different states. The last confirmed version
+//! is what ordered replay says should be there. The last local version is
+//! what Orbit remembers seeing on disk. The actual file can change outside
+//! Orbit between scans. Keep those observations separate.
+//!
+//! ```text
+//! confirmed differs from local -> an install may be needed
+//! disk differs from local      -> first preserve the user's change
+//! ```
+//!
+//! The database and partial downloads live outside the rendered media
+//! folder. A scan must never treat its own temporary files as new content.
+
 use super::{
     crypto::{self, Packet},
     directory, Result,

@@ -2,6 +2,13 @@
 //! blob (column 5) can contain an entire deck description. Keep a digest of
 //! unchanged metadata inside the ciphertext so a restore can still verify
 //! the original deck without resending its contents on every answer.
+//!
+//! Grading a card can touch its deck and every parent deck. Copying each
+//! unchanged description twice into every review would make a tiny counter
+//! change cost as much as the deck's content. A digest acts as a fingerprint
+//! for comparison. It can prove a match but cannot reconstruct a description.
+//! Only compact the outgoing copy and preserve the full local rows.
+
 use super::rows::Change;
 use ring::digest::{digest, SHA256};
 use rusqlite::{Error::InvalidQuery, Result};

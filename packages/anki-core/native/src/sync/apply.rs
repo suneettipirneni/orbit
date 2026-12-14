@@ -1,5 +1,20 @@
 //! Inbound operations and the cursor commit together. A crash can leave
 //! either side of a packet boundary durable, never half a review.
+//!
+//! Distinguish receipt of one wire packet from publication of a logical
+//! operation. A fragment has its own wire ID. Only a completed operation
+//! can own a schedule or resolve a conflict.
+//!
+//! ```text
+//! old cursor  -> require a matching recorded wire ID
+//! next cursor -> stage a fragment OR publish a verified operation
+//! gap         -> stop before touching any state
+//! ```
+//!
+//! Large payloads can leave this call for background preparation. Starting
+//! that job is reversible. The last fragment is acknowledged only when
+//! the owner returns to publish the decoded operation successfully.
+
 use super::{
     bulk, fragments,
     packet::{self, Packet},

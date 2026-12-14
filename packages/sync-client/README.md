@@ -1,17 +1,24 @@
 # Orbit Sync client
 
-`@orbit/sync-client` is dependency-free JavaScript with [TypeScript declarations](src/index.d.ts).
+`@orbit/sync-client` is a [TypeScript client](src/index.ts) with no runtime dependencies.
+The implementation and [public types](src/types.ts) are checked together in strict mode.
+React bindings live in [a separate package](../react-hooks/src/index.ts).
 Use the ESM entry point from a browser, Node, React Native or a framework adapter. Each
 client owns one collection's in-memory views and one optional background sync session.
 
+If you're new to sync, [follow one offline answer](../../docs/sync-walkthrough.md) from the
+local save to the server's decision and back. The [client entry point](src/index.ts) has
+a diagram of how the pieces fit together.
+
 ## Imperative JavaScript
 
-Run this as an ES module from the repository root. The example uses memory in place of a
-local database so it needs no server or build step. Inside the workspace, dependent packages
-can import from `"@orbit/sync-client"`.
+Run this ES module from the repository root with Node 24. The example uses memory in place of a
+local database so it needs no server or build step. Workspace packages import from
+`"@orbit/sync-client"`. For a plain browser module run `pnpm --filter @orbit/sync-client build`
+and serve the generated `dist` directory. Import from `dist/index.js` in that case.
 
 ```js
-import { createSyncClient } from "./packages/sync-client/src/index.js";
+import { createSyncClient } from "./packages/sync-client/src/index.ts";
 
 const client = createSyncClient();
 let saved = { id: 1, title: "Space" };
@@ -91,7 +98,7 @@ the adapter reports those invalidations with `more: true`. It retries the
 failed entry first on the next step, where a persistent failure surfaces.
 
 When the relay negotiates compact deltas and there is more history to read,
-`step()` can [request one more page](src/read-ahead.js) while the host applies
+`step()` can [request one more page](src/read-ahead.ts) while the host applies
 the current one. By default it only reads when behind the server. A new
 upload takes priority over a buffered pull. Set `readAhead: false` to
 disable these pulls.
@@ -123,7 +130,7 @@ contiguous batch **after** that ID in local commit order. Return no packets
 if the ID is missing or belongs to an incomplete operation. Stores without
 this method wait for the previous batch's checkpoint before sending again.
 
-The [upload window](src/upload-window.js) allows one follow-up upload
+The [upload window](src/upload-window.ts) allows one follow-up upload
 alongside a buffered read. The upload asks for changes from the last known
 server head to avoid downloading the same history twice. Only the contiguous
 read reaches `apply`. Even if the upload already returned a conflict, the

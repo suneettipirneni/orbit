@@ -1,5 +1,12 @@
 //! A speculative read is strictly additive. It can fill a missing file but
 //! cannot replace local bytes, acknowledge a packet or advance either log.
+//!
+//! Suppose a card needs audio at position 900 while replay has reached
+//! only 300. A preview can make that missing clip available now. It cannot
+//! tell us what happened to every other file from 301 through 899. Keep
+//! the checkpoint at 300 and let the ordered stream handle any later
+//! replacement, deletion or conflict as usual.
+
 use super::{
     crypto::{self, Packet},
     priority,

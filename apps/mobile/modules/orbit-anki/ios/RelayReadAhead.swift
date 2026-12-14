@@ -1,3 +1,13 @@
+// Read-ahead means starting the next download before the last one has
+// finished saving. The next starting point is still a prediction.
+//
+//   received 41...60 -> ask for 61 while saving
+//   saved to 60      -> use that answer if the outgoing queue still matches
+//   saved to 55      -> discard and ask for 56
+//
+// Keep this check in sync with the TypeScript client's read-ahead.ts.
+// A response in memory must never serve as a saved checkpoint.
+
 import Foundation
 
 // One buffered page per collection. The request can finish while the

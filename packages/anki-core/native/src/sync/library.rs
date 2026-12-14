@@ -1,5 +1,11 @@
 //! Anki persists a whole dictionary per config key. Project each entry as
 //! a separate sync row so an offline edit never replaces a sibling entry.
+//!
+//! For example, two devices can each change a different item in the same
+//! dictionary. Sending the entire dictionary would make the second writer
+//! restore its older copy of the first item. Split changes by item before
+//! sealing. When applying them, update just the named item in the local map.
+
 use super::rows::Change;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::{json, Map, Value};

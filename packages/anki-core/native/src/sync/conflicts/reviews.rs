@@ -1,6 +1,13 @@
 //! Attribute an accepted rating to its exact scheduling predecessor.
 //! Keep one sealed receipt per card. Older replicas without that proof
 //! can still compare ratings but cannot swap their schedules by guesswork.
+//!
+//! A matching rating is insufficient evidence for a swap. The card might
+//! have been reviewed again with that same rating. Find the operation that
+//! still owns today's schedule, then check that the proposed alternative
+//! started from the same earlier state. If either fact is missing, show
+//! the comparison but leave automatic restoration unavailable.
+
 use super::{branches::Step, decrypt, live, restore, Change, Packet, Preview};
 use crate::sync::{review::changed_schedule, versions::single_claim};
 use rusqlite::{params, Connection, OptionalExtension, Result};

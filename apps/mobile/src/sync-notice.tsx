@@ -1,3 +1,9 @@
+// A successful local save and a successful upload are separate events.
+// Short delays need no warning. Use the client's shared timer for longer
+// delays so moving between screens does not hide a growing offline queue.
+// Access or version problems need a different message because waiting
+// for a stronger connection alone cannot resolve them.
+
 import {
   describeInitialMedia,
   describeSyncUpdate,

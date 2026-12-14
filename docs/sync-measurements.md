@@ -50,7 +50,7 @@ The harness allows failed sync calls only in the deliberate outage.
 
 ### Pending change indicator
 
-With the [shared backlog notice](../packages/sync-client/src/pending-notice.js)
+With the [shared backlog notice](../packages/sync-client/src/pending-notice.ts)
 enabled, a second 96-grade run used the same six conditions. The next usable
 question took 35.5 ms p95 locally, 36.1 ms offline and 35.1 ms while catching
 up in the reduced-motion viewport. The corresponding normal-motion figures

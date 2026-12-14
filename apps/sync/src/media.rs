@@ -1,5 +1,17 @@
 //! Optional routing hints for the existing encrypted media log. A lookup
 //! never moves a cursor or authorizes a write. Old peers omit both headers.
+//!
+//! The current card can need a file far beyond the next ordered page.
+//! The client sends opaque labels to find candidates without sharing HTML.
+//!
+//! ```text
+//! ordered page  [41 ... 56] ---------> durable replay
+//! preview                      [92] -> verify locally, keep cursor 56
+//! ```
+//!
+//! An unusable preview costs latency only. A client must still process
+//! 57 through 92 in order, including replacements and deletions.
+
 use crate::{
     log::storage_error,
     protocol::{valid_hex, Entry},

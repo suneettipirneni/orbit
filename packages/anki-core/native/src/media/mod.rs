@@ -1,6 +1,20 @@
 //! Media is a separate log. Both Node's async worker and the iOS media
 //! actor call these operations off the collection queue. No Anki lock is
 //! needed for scanning, encrypting, or installing an attachment.
+//!
+//! A note contains a reference such as "cat.jpg". The file itself can
+//! be much larger than the note. Two independent queues let the note
+//! arrive first and let the user keep reviewing while the file catches up.
+//!
+//! ```text
+//! collection save -> saved file + job -> media worker -> sealed pieces
+//! peer receives pieces -> private staging -> install -> refresh face
+//! ```
+//!
+//! A successful collection sync cannot tell us whether the picture is ready.
+//! Only the media worker knows that all its pieces arrived and the file is
+//! visible to the renderer. It reports the exact filenames that changed.
+
 mod capture;
 mod crypto;
 mod handoff;

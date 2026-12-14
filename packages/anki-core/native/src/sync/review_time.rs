@@ -1,6 +1,17 @@
-//! Anki keys every review by a millisecond, even across unrelated cards.
-//! Allocate collisions in server order against confirmed history. Neither
-//! the current clock nor the local outbox can choose a different row.
+//! The review log (revlog) uses a timestamp as a unique row key. Two
+//! offline devices can choose exactly the same millisecond for unrelated
+//! cards. That is a storage collision, even if both grades are valid.
+//!
+//! ```text
+//! incoming order     original time       free row chosen
+//! card A                  1000                 1000
+//! card B                  1000                 1001  (if free)
+//! ```
+//!
+//! Every replica sees that same order. Consult confirmed rows so a local
+//! grade still awaiting its turn cannot cause a different choice. A later
+//! undo of B must find its new row without erasing A.
+
 use super::{
     review,
     rows::{Change, Table},

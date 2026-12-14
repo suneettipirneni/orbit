@@ -1,5 +1,16 @@
 //! Shared by incoming grade reconciliation and the native undo stack.
 //! Project only the difference attributable to this grade onto the live deck.
+//!
+//! A delayed grade can arrive tomorrow. Its review still belongs in
+//! history, but counting it in tomorrow's quota would hide a due card.
+//! Use the same day for all three inputs before doing the arithmetic.
+//!
+//!     result = current total + (total after grade - total before grade)
+//!
+//! Values from an earlier day count as zero for this calculation. Using
+//! the inverse change when undoing a grade preserves other reviews that
+//! arrived from a second device after the original tap.
+
 use super::DeckCommon;
 
 pub fn apply_daily_delta(

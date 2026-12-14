@@ -1,6 +1,20 @@
 //! Pure imports can publish with set-based SQL. Staging uses temporary
 //! tables on the owning connection, invisible to exports and review queries.
 //! Never hold a transaction open while another command can run.
+//!
+//! Think of staging as building a candidate set of inserts. Card queries
+//! continue to see the old collection, and grades can interleave with work.
+//!
+//! ```text
+//! decode -> stage a slice -> yield -> stage more -> check live IDs
+//!                                                   |
+//!                                   ordinary merge or atomic insert
+//! ```
+//!
+//! The final check is essential. An ID that was free at decode time can
+//! be occupied by a local edit before publication. A fast path must reach
+//! the same decision as processing the import through ordinary replay.
+
 use super::{
     apply::Decoded,
     rows::{Change, TABLES},

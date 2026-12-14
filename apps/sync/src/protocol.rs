@@ -1,4 +1,10 @@
 //! Wire types and bounds shared by the HTTP handler and SQLite log.
+//!
+//! The protocol selects the collection reader, the window bounds the
+//! number of entries, and the byte budget bounds memory even for a single
+//! large packet. Media omits the collection protocol. A response head
+//! names the log tip even when the returned page stops before it.
+
 use crate::encoding::Encoding;
 use serde::{Deserialize, Serialize};
 

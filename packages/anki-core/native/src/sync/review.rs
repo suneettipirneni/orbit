@@ -1,6 +1,22 @@
 //! A card's schedule and its history are committed as a unit by apply.rs.
 //! Deck counters are a projection of just one study day. Rejecting a late
 //! answer because that projection has advanced would lose a valid review.
+//!
+//! Imagine studying different cards on two devices in the same deck. Both
+//! start with 10 reviews today. Both devices now show 11. Replacing one
+//! total with the other would drop a review. Apply each change to the count
+//! for the relevant day instead.
+//!
+//! ```text
+//! Mac       10 -> 11    contributes +1
+//! phone     10 -> 11    contributes +1
+//! together  10 + 1 + 1  gives 12
+//! ```
+//!
+//! Two grades of the SAME turn are different. Only the winning schedule
+//! contributes to the total. The server decides which one wins before the
+//! replica applies this arithmetic.
+
 use anki_proto::decks::deck::Common;
 use prost::Message;
 use serde_json::Value;

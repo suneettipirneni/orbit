@@ -1,3 +1,14 @@
+// Two browser tabs can display the same collection. The shared owner
+// already has the data. A tab only needs to tell another tab when to
+// read again or start a transfer.
+//
+//   tab A edits -> local commit -> tab B wakes uploader and rereads
+//   tab B syncs -> refresh      -> tab A rereads without waking again
+//
+// Keeping those messages distinct prevents each received change from
+// being announced as a brand new edit. A workspace-only change can
+// refresh a deck list while leaving the question on screen untouched.
+
 import { createSyncClient, type SyncAdapter } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 import { publishMedia } from "./review-media";

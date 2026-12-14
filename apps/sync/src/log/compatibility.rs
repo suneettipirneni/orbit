@@ -1,6 +1,18 @@
 //! A relay cannot inspect encrypted review markers. The first new write
 //! therefore raises the minimum for the entire collection, atomically with
 //! its cursor. Polls, duplicate receipts and failed batches never raise it.
+//!
+//! An installed binary and a collection's required reader version can
+//! differ during a rolling upgrade.
+//!
+//! ```text
+//! v2 data -> v3 reader polls      -> v2 still allowed
+//!         -> v3 operation commits -> v2 receives 426 before replay
+//! ```
+//!
+//! Persisting the floor prevents a restart from re-admitting an older
+//! writer. Media has no collection protocol and retains its own timeline.
+
 use rusqlite::Connection;
 
 pub const CURRENT: u8 = 3;

@@ -1,6 +1,13 @@
 //! A restore replaces the winning operation with one or more earlier
 //! proposals. Index that ownership locally, using only sealed journal data.
 //! Receipt lookup never has to decrypt history or run the scheduler.
+//!
+//! After a restore, the operation that wrote a history row may differ from
+//! the answer that earned credit for it. A session holding the original
+//! answer's receipt needs to follow that link. Build the link from verified
+//! rows in order. Matching only the timestamp or rating could transfer
+//! credit to a different answer that happened to look the same.
+
 use super::{decrypt, reviews, Change, Packet};
 use crate::sync::versions;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};

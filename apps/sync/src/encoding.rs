@@ -1,5 +1,10 @@
 //! Base64 is a transport option. Keep the journal, fragments, version
 //! proofs and duplicate detection byte-identical across client upgrades.
+//!
+//! A retry may be hex even when the original upload used Base64. Comparing
+//! the wire strings would turn a safe retry into an ID collision. Apply
+//! the byte budget to the expanded form too, before opening a transaction.
+
 use crate::protocol::{Exchange, Page};
 use axum::http::StatusCode;
 use base64::{engine::general_purpose::STANDARD, Engine};

@@ -1,3 +1,9 @@
+// Collection position 42 and media position 42 describe unrelated work.
+// A note can already show up in study while its recording is downloading.
+// The media actor applies chunks independently and reports completed files
+// so the UI can refresh just the cards that reference them. Keep the
+// collection actor available for answering even during a large download.
+
 import Foundation
 import os
 

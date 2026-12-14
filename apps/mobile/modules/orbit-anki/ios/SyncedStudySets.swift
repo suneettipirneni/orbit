@@ -1,3 +1,8 @@
+// Members refer to cards by the note's stable identifier and which
+// card it generated. A local card number can change across imports.
+// Resolve references against this collection so editing a shared list
+// never changes the card's deck or its review schedule.
+
 import Foundation
 
 extension Collection {

@@ -1,3 +1,12 @@
+// Publishing works from the contents toward the invitation. Each object
+// gets its ID from its encrypted bytes, so those IDs must be known before
+// we can describe a file in the manifest.
+//
+//   file -> chunks -> encrypt -> object IDs -> encrypted manifest -> invite
+//
+// The invite needs just enough information to start the reverse journey.
+// Keep the private names and the order of the pieces inside the manifest.
+
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdir, open, readdir, writeFile } from "node:fs/promises";

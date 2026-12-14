@@ -1,3 +1,8 @@
+// The initial library can be ready for study before all of its audio
+// arrives. A chunk can travel in an otherwise empty media reply or in a
+// separate download. Both must go to the same private staging location.
+// The review screen should only refresh after the complete file is ready.
+
 import Foundation
 
 // The Rust journal owns authentication, partial file checkpoints and

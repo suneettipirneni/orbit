@@ -1,3 +1,9 @@
+// A conflict is an edit that was kept for comparison because applying
+// it automatically might overwrite another edit. The dialog displays a
+// local comparison. The shared hook sends the entry ID, version and
+// choice back for verification. Keep the dialog open as the last entry
+// disappears so the user can see the outcome of the action.
+
 import { useState } from "react";
 import { describeConflict, useConflicts, useSyncStatus } from "@orbit/react-hooks";
 import {

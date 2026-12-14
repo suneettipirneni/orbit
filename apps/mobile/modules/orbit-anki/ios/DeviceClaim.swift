@@ -1,3 +1,9 @@
+// The invitation registers a device once. If the relay accepts the claim
+// and the phone closes before receiving the reply, a new random key would
+// look like a second device trying to reuse the invitation. Save the first
+// choice in Keychain. Scope it to this server, invitation and destination
+// so retrying can prove it is the same installation.
+
 import CryptoKit
 import Foundation
 

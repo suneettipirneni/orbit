@@ -1,3 +1,9 @@
+// A page is the next stretch of the server's numbered list. If we have
+// saved through 40, the first row must be 41 even if the server already
+// has 90 rows. Accepting a gap would make the phone skip an edit forever.
+// Rebuild an omitted body only from the exact upload that produced this
+// reply. Match the checks in sync-client/src/delta.ts on desktop.
+
 import Foundation
 
 // Keep the wire format separate from the packets that may reach SQLite.

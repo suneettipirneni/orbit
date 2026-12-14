@@ -1,5 +1,19 @@
 //! Read ordered deltas through the exact checkpoint established by the
 //! write transaction. A compact reply never needs the newly stored bodies.
+//!
+//! A compact page may contain another device's work before our uploads.
+//!
+//! ```text
+//! caller cursor    previous head   through
+//!      |                 |            |
+//!      +-- peer -- retry +-- A --- B -+
+//!           body   echo     echo  echo
+//! ```
+//!
+//! A retry in the old prefix qualifies only by exact membership in the
+//! submitted IDs. New rows all belong to this exchange because the writer
+//! still owns the lock. Releasing it earlier requires preserving both bounds.
+
 use super::storage_error;
 use crate::protocol::{Entry, Window};
 use axum::http::StatusCode;

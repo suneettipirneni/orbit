@@ -1,3 +1,12 @@
+// Treat pairing like installing a new library while another is open.
+// The current review must keep its original database even if a new copy
+// finishes downloading halfway through an answer.
+//
+//   invitation -> claim -> restore in staging -> verify -> install
+//   active profile -------------------------------------> unchanged
+//
+// A restart gives the new collection its own review session and cursor.
+
 import Foundation
 
 // Pairing has its own actor so the active collection stays usable throughout

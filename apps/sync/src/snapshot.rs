@@ -1,6 +1,12 @@
 //! The owner publishes an immutable, encrypted seed alongside the log.
 //! No directory listing or write API. Content hashes are over ciphertext,
 //! keeping media names and plaintext hashes private to paired devices.
+//!
+//! The initial copy and incremental replay meet on the device. An object
+//! request cannot advance the log or choose a local filename. Keep the
+//! direct GET and inline media response on the same read path so both
+//! enforce identical digest and size constraints.
+
 use crate::protocol::valid_hex;
 use axum::{extract::Path, http::StatusCode, Extension};
 use std::{fs, path::PathBuf};

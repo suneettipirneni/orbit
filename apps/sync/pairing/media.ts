@@ -1,3 +1,8 @@
+// The sender already has each picture. The receiver may only have a list
+// of encrypted chunks until the background worker fetches them. Record
+// that difference explicitly. On the first scan a missing picture on the
+// new device must become a download request instead of a deletion.
+
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SeedFile } from "./format.ts";

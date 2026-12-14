@@ -1,6 +1,20 @@
 //! A device can stop replay after a deletion, before its queued answers
 //! are rejected. Remove those provisional contributions at the same
 //! commit boundary as the card. Only ordered echoes may retire packets.
+//!
+//! A tombstone is a deletion that must still be remembered. Consider a
+//! phone that answered a card while the Mac removed it.
+//!
+//! ```text
+//! phone                           server order
+//! answer locally (+1)             41 delete card
+//! replay 41, withdraw the +1      42 reject answer
+//! replay 42, retire queued answer
+//! ```
+//!
+//! If the app closes after 41, it must reopen with neither an orphaned
+//! answer nor an inflated count. At 42 it must avoid subtracting twice.
+
 use super::{
     fragments,
     packet::{self, Packet},

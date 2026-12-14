@@ -1,5 +1,13 @@
 //! Installed beside Anki's private UndoManager. Keep its transaction, step
 //! numbers and inverse generation intact when the replica advances.
+//!
+//! Suppose the phone answers card A, then receives a review of card B
+//! in the same deck. Undo on the phone should remove A's contribution
+//! without rolling back B. An old snapshot of the deck alone cannot do
+//! that. Check which local steps are still safe and account for the new
+//! progress when preparing the inverse operation. Never offer an old
+//! answer as undoable after its own scheduling state has changed.
+
 use std::collections::{HashMap, HashSet};
 
 use super::{UndoableChange as Change, UndoableOp};

@@ -1,5 +1,21 @@
-//! The server sees an opaque write set and the sealed changes. The AAD
-//! binds the write set, protocol and schema to the encrypted payload.
+//! A write set is the list of things this edit changes. Each appears
+//! as a token so the server can compare two edits without seeing card
+//! text. Additional authenticated data (AAD) means the header stays
+//! readable, but changing it invalidates the encrypted packet.
+//!
+//! The relay compares visible version claims. A recipient must establish
+//! both that the header traveled with these exact bytes and that it names
+//! the resources actually changed inside the envelope.
+//!
+//! ```text
+//! claims + schema context -> authenticated data
+//! row changes             -> encrypted payload
+//! open -> check authentication -> verify claims -> reconcile
+//! ```
+//!
+//! A valid envelope can still describe an invalid collection operation.
+//! Keep row validation and version checks on the receiving path too.
+
 use super::{review_decks, review_packet, review_time, rows::Change, versions};
 use ring::{
     aead,

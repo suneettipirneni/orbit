@@ -1,3 +1,9 @@
+// Signing in to the relay and decrypting a card are separate abilities.
+// An owner credential manages access. A device credential authorizes
+// transfers. The collection key opens the encrypted changes. Keeping the
+// operator's files away from the relay is what lets someone else host the
+// relay without needing the keys to read the cards.
+
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,5 +1,11 @@
 //! Restore a saved query or both sides of a rename against the values
 //! shown to the user. The server also checks each affected name's version.
+//!
+//! A rename touches two dictionary entries. Restoring only the old name
+//! can leave duplicates. Removing the new one without comparing its current
+//! value can erase a later edit. Prepare both sides of the change together
+//! and let the normal version checks protect each name.
+
 use super::{live, Change, Preview};
 use rusqlite::{Connection, Result};
 use serde_json::json;

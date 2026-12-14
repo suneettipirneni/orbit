@@ -1,5 +1,12 @@
 //! Local scheduling information never crosses the wire. A keyed label lets
 //! the relay find a completed transfer without knowing the filename or hash.
+//!
+//! A deck import might contain thousands of pictures, but the current
+//! card only needs one of them. Derive a stable label from the filename
+//! using a private key. The server can match that label to earlier uploads
+//! without receiving the review text. Matching tells us which bytes to try
+//! first. The client must still authenticate the returned file.
+
 use super::{capture, crypto, state::Store, valid_name, Result};
 use ring::hmac;
 use serde_json::Value;

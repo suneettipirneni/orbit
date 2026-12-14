@@ -1,3 +1,9 @@
+// A note can commit just before shutdown. If we removed its file job
+// when we read it, a crash before the worker saved the bytes would lose
+// the upload. Read first, stage in the media database, then remove only
+// those jobs the worker acknowledged. Repeating a stage is safe because
+// the worker remembers the IDs it already handled.
+
 import type { CoreCollection, openMediaJournal } from "@orbit/anki-core";
 
 type Page = { jobs: unknown[]; pending: number };

@@ -2,7 +2,10 @@
 
 **Milestone proposal for `next` · Mac, web, iPhone and iPad · baseline `cd3efc1`**
 
-The current experiment includes a [vanilla JS client and React bindings](../packages/sync-client/README.md)
+New to sync engines? [Follow one offline answer from the phone to the Mac](sync-walkthrough.md).
+The walkthrough links each step to the code and its regression tests.
+
+The current experiment includes a [framework-independent TypeScript client and React bindings](../packages/sync-client/README.md)
 and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now fork a schema-18
 collection and its media into an encrypted seed at cursor zero. The receiving device verifies
 the private invitation, installs a separate copy, then follows independent collection and
@@ -220,12 +223,12 @@ comparative measurements of Linear.
   and unsaved text. Keep a revealed card visually stable. If its content or schedule changed,
   invalidate its turn, reject stale grades and offer the updated card.
 - **Stay offline.** A local write updates the pending count without restarting
-  a failed network request. The [session loop](../packages/sync-client/src/session.js)
+  a failed network request. The [session loop](../packages/sync-client/src/session.ts)
   retries with jitter. Browser connectivity, app resume and manual retry can
   shorten that wait. Only explicit retry can resume a denied session.
 - **Know when attention matters.** Show last successful sync, pending changes, media readiness
   and device progress on demand. Following [Linear's backlog indicator](https://linear.app/docs/get-the-app),
-  the shared [JS notice](../packages/sync-client/src/pending-notice.js) stays quiet
+  the shared [client notice](../packages/sync-client/src/pending-notice.ts) stays quiet
   for ordinary saves. Orbit's thresholds are ten operations or ten seconds with
   unsent work. The [React hook](../packages/react-hooks/src/use-live-query.ts)
   subscribes only to the resulting message. A [browser test](../apps/sync/test/pending-browser.test.ts)
@@ -369,7 +372,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    The current protocol starts with 64 outgoing operations and permits up to 256 after
    negotiation. A compact receipt reuses only bytes from the corresponding upload.
    [Linear retries locally stored changes as connectivity returns](https://linear.app/docs/get-the-app#real-time-sync-and-offline).
-   Orbit uses one [in-memory upload position](../packages/sync-client/src/upload-window.js)
+   Orbit uses one [in-memory upload position](../packages/sync-client/src/upload-window.ts)
    per replica so another grade can reach the server during catch-up. The
    [native journal](../packages/anki-core/native/src/sync/journal.rs) locates the
    next unsent batch by the last stored ID. It retains every row until ordered
@@ -411,7 +414,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    compare it with the earlier JSON format.
    The [server read path](../apps/sync/src/log/page.rs) uses the stored byte
    lengths for new echoes and reads through the transaction's exact head.
-   The [JS adapter](../packages/sync-client/src/read-ahead.js) and
+   The [TypeScript adapter](../packages/sync-client/src/read-ahead.ts) and
    [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
    can buffer one additional page while applying the current one. Orbit chose
    this bound to limit buffering. After an entire batch of at least 64 local
@@ -423,7 +426,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    [retries from disk](../apps/sync/test/upload-ahead.test.ts).
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
-   The [Rust server](../apps/sync/src/encoding.rs), [JS adapter](../packages/sync-client/src/packet-encoding.js)
+   The [Rust server](../apps/sync/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/packet-encoding.ts)
    and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.

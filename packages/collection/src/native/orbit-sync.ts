@@ -1,3 +1,18 @@
+// The collection owner is the one process allowed to operate this open
+// database. The web and desktop views ask it for work. A grade must not
+// spend a network round trip waiting for that process to become available.
+//
+//   owner queue   [read outbox] [answer card] [apply 41] [grade] [apply 42]
+//   network                    [send and receive]
+//
+// A page is a batch for transport, not one giant database transaction.
+// Schedule short pieces of replay alongside ordinary local commands. The
+// card on screen can change between pieces, so test each committed piece
+// against the card that is current at that moment.
+//
+// The key opens encrypted content inside the native owner. The token
+// authorizes HTTP requests. Pass only the token to the relay adapter.
+
 import type { ConflictDecision, ConflictPage, ConflictReceipt } from "@orbit/sync-client";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -1,3 +1,13 @@
+// A note can arrive before its images. Give files their own background
+// worker and their own saved position in the server log. The scanner
+// discovers files changed outside Orbit. Jobs record the exact bytes a
+// note edit saved. Both can produce uploads, so their outstanding work
+// must be reflected in status even before the next network request.
+//
+//   saved image jobs ---+
+//   directory changes --+--> media journal --> relay
+//   requested card -----+--> prioritize its missing files
+
 import { rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";

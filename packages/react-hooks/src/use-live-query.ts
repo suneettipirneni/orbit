@@ -1,3 +1,15 @@
+// The handle is acquired outside this hook so a render retry sees the
+// same promise even if React discards its initial component state.
+//
+//   cold      use(ready) -> Suspense -> retry -> subscribe and read
+//   warm      getSnapshot() -----------------> render current view
+//   refresh   old view stays visible -> publish -> read new snapshot
+//
+// Only readiness belongs to Suspense. A failed refresh has a separate
+// error subscription so it cannot replace an already usable view with
+// a fallback. A selector that returns an object needs a cached reference
+// even when React reads twice before committing the subscription.
+
 import { use, useMemo, useSyncExternalStore } from "react";
 import {
   mediaView,

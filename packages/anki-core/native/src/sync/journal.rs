@@ -1,5 +1,19 @@
 //! Outbound changes are part of Anki's savepoint. Returning an error here
 //! rolls the user's edit back too, so no successful grade can miss the outbox.
+//!
+//! Three representations of a row can coexist during an offline session.
+//!
+//! ```text
+//! before first edit       A    saved as the initial confirmed shadow
+//! after two local edits   C    visible to the scheduler
+//! queued changes       A->B, B->C    two sealed operations in order
+//! ```
+//!
+//! Within one savepoint repeated updates collapse to a single before/after
+//! pair. Across savepoints they must remain distinct. Incrementing pending
+//! without replacing the confirmed value lets reconciliation process a
+//! peer operation that the server ordered before either local edit.
+
 use super::{
     fragments, library,
     packet::{seal, Packet},

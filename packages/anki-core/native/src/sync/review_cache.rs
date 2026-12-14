@@ -3,6 +3,13 @@
 //! sharing a confirmed schedule with its peers. Never relax the wire claims
 //! or rewrite queued packets. Check this exception only during replay of
 //! an accepted grade or comparison of two versions of the same turn.
+//!
+//! For example, one older device may have opened Card Stats and filled
+//! in a value that can be calculated from history. Its peer may never have
+//! opened that screen. Verify the extra value against the same confirmed
+//! history both peers know before treating the schedules as equivalent.
+//! Blindly ignoring that field could instead hide a real review.
+
 use super::{apply::Decoded, rows::Change, versions::Verdict};
 use rusqlite::{params, Connection, Result};
 use serde_json::{Map, Value};

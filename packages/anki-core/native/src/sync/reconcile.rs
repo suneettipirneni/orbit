@@ -1,3 +1,23 @@
+//! Replay folds the ordered stream into a confirmed base while keeping
+//! unacknowledged local edits visible. Example for one note field, where
+//! a peer's change D wins before our two offline changes B and C.
+//!
+//! ```text
+//! event                   confirmed     visible   pending
+//! offline A -> B -> C         A            C         2
+//! peer A -> D accepted       D            C         2
+//! own B conflicts            D            C         1
+//! own C conflicts            D            D         0
+//! ```
+//!
+//! Each rejected operation remains available for comparison. The last
+//! echo releases the shadow. Deletion is special because showing a card
+//! whose note has been removed would leave an invalid collection.
+//!
+//! Plan the complete operation before writing any visible row. A single
+//! failed comparison must also protect the other rows in a compound edit,
+//! especially the history and daily counters of a rejected grade.
+
 use super::{apply::Decoded, conflicts, decks, merge, review_time, versions};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 
@@ -129,6 +149,9 @@ pub(super) fn reconcile(
                 }
             }
         }
+        // A peer's packet retires zero of our writes. Our own echo retires
+        // one, even when the server rejected it. The working row can show
+        // the confirmed value once no newer local edit still depends on it.
         let publish = count <= i64::from(own);
         if spec.name == "decks" && (value[1] != base[1] || value[1] != live[1]) {
             decks::resolve(tx, &base, &mut value, publish, &mut changed)?;

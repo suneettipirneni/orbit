@@ -1,11 +1,15 @@
+// Use this path to create two replicas that can start from a common
+// sample collection. Independently created empty databases can already
+// disagree on generated IDs. Make one database first and copy that exact
+// starting point. For an existing collection, enroll.ts also prepares a
+// downloadable snapshot and the invitation needed by a new device.
+
 import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { credential, provision } from "./pairing/grants.ts";
 import { openCollection } from "../../packages/anki-core/src/index.ts";
 
-// Never open or replace an existing profile. Both replicas must start from
-// the same closed database (even an empty Anki collection has generated IDs).
 export function setup(root: string, url = "http://127.0.0.1:4181/v1/changes") {
   const token = randomBytes(32).toString("hex");
   const key = randomBytes(32).toString("hex");

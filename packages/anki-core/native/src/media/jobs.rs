@@ -1,6 +1,13 @@
 //! This table belongs to the collection savepoint. Only a committed
 //! descriptor can authorize the media worker to publish a saved object.
 //! A rollback can leave an unreferenced file, never a sendable job.
+//!
+//! A job is a small description of where a saved file lives and which
+//! bytes to read. The collection owns these descriptions until the media
+//! worker confirms receipt. Passing a job across the queue leaves the file
+//! on disk, so a long video does not have to cross the JavaScript bridge
+//! while the next card waits for the collection.
+
 use super::priority;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};

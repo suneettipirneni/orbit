@@ -1,3 +1,16 @@
+// Pairing gives two devices the same starting point. Imagine trying to
+// sync a rename of deck 17 onto a phone where deck 17 is a different deck.
+// Copying the starting database first makes those identities meaningful.
+//
+//   existing profile -> separate working copy -> encrypted seed for peers
+//         |                     |                          |
+//   stays untouched       first replica              new replica
+//                               +---- ordered log ---------+
+//
+// Changes made after this copy travel through the log. The original
+// profile is still separate, so it cannot submit the same edits through
+// both Orbit and Anki sync.
+
 import { randomBytes } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";

@@ -1,5 +1,16 @@
 //! Portable membership lives beside the outbox only on paired profiles.
 //! Keep scheduling, local history and the synthetic recent list independent.
+//!
+//! A saved set refers to existing cards. Changing membership should never
+//! copy a card, reset its schedule, or delete it from its home deck.
+//!
+//! ```text
+//! set ID -> membership (note GUID, card ordinal) -> local card
+//! ```
+//!
+//! The GUID identifies the note across imports and the ordinal selects a
+//! card generated from it. Resolve local row numbers only when reading.
+
 mod edits;
 mod read;
 mod rows;

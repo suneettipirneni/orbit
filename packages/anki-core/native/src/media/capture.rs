@@ -1,5 +1,12 @@
 //! A touched file becomes a sealed, retryable sequence in one SQLite
 //! transaction. A file changed during capture is retried from scratch.
+//!
+//! A scan may find a sound clip while an editor is replacing it. Reading
+//! the first half of the old file and the rest of the new one would produce
+//! a broken clip that no user saved. Treat the entire sequence as one unit
+//! and retry when the source changes. Once recorded, resend the saved bytes
+//! even if the filename now points to something else.
+
 use super::{
     crypto::{self, Header, CHUNK},
     state::Store,

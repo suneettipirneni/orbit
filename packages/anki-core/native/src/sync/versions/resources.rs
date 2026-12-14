@@ -1,4 +1,18 @@
 //! Deterministic opaque resource keys shared by proposal and verification.
+//!
+//! Choose identities at the granularity at which edits can safely merge.
+//!
+//! ```text
+//! note   -> field 0, field 1, individual tag memberships
+//! card   -> schedule, flag
+//! import -> identity claims in addition to changed rows
+//! ```
+//!
+//! Splitting a schedule into its individual columns would let two grades
+//! consume one turn. Claiming a whole note would unnecessarily reject edits
+//! to its other fields. Keep domain names and ordinals stable across builds
+//! because they are inputs to the keyed identity seen by the relay.
+
 use super::Change;
 use crate::sync::{review, tags};
 use ring::hmac;

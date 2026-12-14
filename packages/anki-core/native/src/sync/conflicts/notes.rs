@@ -1,5 +1,12 @@
 //! HTML is displayed as source and restored intact. Reuse Anki's derived
 //! sort field and checksum only when the retained fields are a safe unit.
+//!
+//! Compare three versions of each field. Base is the text before the
+//! offline edit, current is what the user sees now, and retained is the
+//! saved alternative. If a peer also changed an unrelated field, restoring
+//! the entire old note could erase that work. In that case offer the text
+//! for manual comparison without preparing an automatic replacement.
+
 use super::{live, Change, Preview};
 use rusqlite::{Connection, Result};
 use serde_json::{json, Value};

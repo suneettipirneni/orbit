@@ -1,5 +1,12 @@
 //! Both preview and restore check the complete batch against live SQLite.
 //! A single occupied ID or incompatible sibling makes the whole set unsafe.
+//!
+//! One note can generate several cards. Restoring just the first free
+//! card ID could leave its siblings attached to a different note. Check
+//! the relationships and availability for every row as one candidate.
+//! Repeat this work when saving because a local edit may have taken an ID
+//! since the user opened the comparison.
+
 use super::Change;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,6 +1,12 @@
 //! One worker command may run several Anki transactions. Collect their
 //! invalidations inside the same savepoints as the outbox writes, including
 //! edits which don't add an undo step. Only the local owner sees these keys.
+//!
+//! Invalidation means "this saved result may be out of date". It is only
+//! a hint for local views to reread. The encrypted outbox separately tracks
+//! what another device must receive. Draining these hints after a command
+//! therefore cannot acknowledge an upload or lose a queued edit.
+
 use super::rows::Change;
 use rusqlite::{Connection, Result};
 use serde_json::{json, Value};

@@ -1,3 +1,9 @@
+// A phone that was offline can have a long queue in each direction.
+// Suppose the server stores grades A and B at 89 and 90, while the phone
+// has only replayed through 40. The next upload may start after B. The
+// next download still starts at 41. Keep both positions until replay
+// catches up, just as sync-client/src/upload-window.ts does on desktop.
+
 import Foundation
 
 // A successful POST is a storage receipt. It lets us seek past one

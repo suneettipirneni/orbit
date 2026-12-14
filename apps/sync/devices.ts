@@ -1,3 +1,10 @@
+// These commands control which installations can reach the relay.
+// The owner keeps a private credential for these actions. A new invite
+// has its own random secret and permits one installation to register.
+// Only a fingerprint of that secret is needed to list the invitation.
+// A lost response can mean the grant already exists, so preserve the
+// original invitation file and check its status before issuing another.
+
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { credential, manage, verifier, type Owner } from "./pairing/grants.ts";

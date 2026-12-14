@@ -1,6 +1,13 @@
 //! Large grades travel in fragments. Capture a bounded local projection
 //! while the grade is already in memory. Its lifetime matches the logical
 //! outbox operation, including across restarts and partial uploads.
+//!
+//! An answer can include large custom data, even when its effect on daily
+//! totals is tiny. A peer can delete that card before the final piece of
+//! the answer comes back. Save just enough information at grading time to
+//! undo its contribution without opening or reassembling the full transfer
+//! while the user is waiting for the next card.
+
 use super::{
     fragments,
     packet::{self, Packet},

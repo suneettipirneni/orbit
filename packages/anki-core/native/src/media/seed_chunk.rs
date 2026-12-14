@@ -1,5 +1,12 @@
 //! The platform downloads one sealed object into the private journal.
 //! Neither a media filename nor the decryption key enters a relay request.
+//!
+//! The object ID identifies encrypted bytes in the initial snapshot. The
+//! device can check that it received the expected object before opening it.
+//! The resulting plaintext may be only part of a file. Write it at the last
+//! saved offset and leave final publication to the installer. A partial
+//! file must never become visible to a review card.
+
 use super::{crypto, state::Store, Result};
 use ring::aead;
 use std::{

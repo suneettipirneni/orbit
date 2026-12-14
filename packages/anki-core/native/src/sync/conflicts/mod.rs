@@ -1,5 +1,23 @@
 //! Inspect encrypted alternatives locally. Decisions use the same atomic
 //! journal and ordered echo as an ordinary edit, including after restart.
+//!
+//! A conflict is a saved alternative that could not safely become live.
+//! Opening the inbox changes nothing. Choosing an option creates another
+//! operation so the user's decision can reach the other devices too.
+//!
+//! ```text
+//! inspect -> compute comparison and version -> display
+//!                                                 |
+//! resolve <- check version again <--- ID, version, choice
+//!    |
+//!    +-> keep current, or restore the verified alternative
+//!    +-> save decision and queue it together
+//! ```
+//!
+//! The version is a fingerprint of the comparison, including hidden values.
+//! If another grade arrived while the dialog was open, the old choice must
+//! fail. Otherwise the user might replace an answer they never saw.
+
 mod additions;
 mod branches;
 mod notes;

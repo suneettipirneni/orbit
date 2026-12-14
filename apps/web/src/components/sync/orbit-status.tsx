@@ -1,3 +1,10 @@
+// This screen combines a saved state read from disk with live updates
+// from the client. On launch the client starts with zeros, even if the
+// last session closed with a hundred saved changes waiting to send.
+// Prefer the owner's initial counts until live status has evidence of
+// work or a connection result. Collection and file progress are separate
+// because reaching the latest card can precede its attachments.
+
 import { ConflictNotice } from "./conflict-dialog";
 import {
   Card,

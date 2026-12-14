@@ -1,3 +1,9 @@
+// The desktop publisher and the iOS reader must agree on the exact byte
+// layout. The file digest identifies the assembled plaintext on a device.
+// An object ID identifies one encrypted piece on the server. Swapping
+// these would make retries request the wrong object and could expose which
+// files different collections share.
+
 import { createHash } from "node:crypto";
 
 // v1 always starts at cursor zero. Later changes come from the ordered log.

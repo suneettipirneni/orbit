@@ -1,5 +1,18 @@
 //! Anki requires case-insensitive unique deck paths. Two offline creates
 //! can choose the same name even though their deck and card IDs differ.
+//!
+//! A deck's ID tells us which deck it is. Its path tells us what to show.
+//! If both devices independently create "Science", changing the IDs would
+//! break the cards that already point at them. Resolve only the paths.
+//!
+//! ```text
+//! confirmed names + next accepted ID -> permanent display path
+//! unconfirmed local name in the way  -> temporary move until its turn
+//! ```
+//!
+//! Using the visible table alone would give each device's local deck first
+//! choice, leaving the replicas with opposite answers after replay.
+
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::Value;
 

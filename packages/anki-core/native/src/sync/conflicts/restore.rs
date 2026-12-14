@@ -1,6 +1,21 @@
 //! Swap one accepted grade for a causally linked sequence. No scheduler
 //! reruns or device clocks participate. Reuse the saved schedule and each
 //! grade's original revlog row, preserving work on every other card.
+//!
+//! Restoring an alternative changes what counts as active history. For a
+//! winning answer A and linked alternatives B then C, the result must match
+//! having actually taken the B -> C path while keeping later work on other
+//! cards. A simplified example within one study day is
+//!
+//! ```text
+//! history    remove A       insert B and C
+//! progress   subtract A     add contributions from B and C
+//! schedule   replace A      take the state after C
+//! ```
+//!
+//! All three changes belong to one decision. Restarting between them would
+//! leave the visible interval inconsistent with the history that explains it.
+
 use super::{
     branches::Step,
     live,

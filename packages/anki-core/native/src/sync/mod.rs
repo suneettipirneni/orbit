@@ -1,5 +1,29 @@
 //! One sync stream per collection. The backend owns the SQLite connection
 //! and serializes these commands with scheduler operations.
+//!
+//! Each device has a local copy of the collection (a replica). A transaction
+//! is a set of database changes that succeed or fail together. COMMIT is
+//! the point where those changes become durable. A grade uses two separate
+//! transactions so the user can close the app before the network returns.
+//! The outbox is the queue of local edits waiting for a server decision.
+//!
+//! ```text
+//! AnswerCard -> capture changed rows -> seal -> outbox  [COMMIT]
+//!                                                 |
+//! owner reads pending <---------------------------+
+//!          |
+//!          +--> relay orders operations and returns verdicts
+//!                         |
+//! apply <- authenticate <-+
+//!   +-> confirmed versions, visible rows or retained conflict
+//!   +-> outbox retirement, received ID and cursor        [COMMIT]
+//! ```
+//!
+//! On restart the persisted cursor tells us what to pull. Outbox rows tell
+//! us what to resend. Reinstall the temporary triggers and key before
+//! allowing any new writes. Keep these responsibilities here so iOS and
+//! desktop cannot accidentally use different commit boundaries.
+
 mod apply;
 mod bulk;
 mod conflicts;

@@ -1,5 +1,18 @@
 //! Each acknowledged cursor covers durable bytes. The last chunk records a
 //! separate install intent, so an interrupted publish resumes on the next RPC.
+//!
+//! SQLite cannot roll back bytes already written to a file. Write the
+//! chunk first, then record how many bytes are safe to keep. If the app
+//! stops between those steps the next attempt starts at the saved offset.
+//!
+//! ```text
+//! saved offset 100 -> write through 200 -> crash
+//! reopen at 100    -> rewrite same range -> record 200
+//! ```
+//!
+//! Recording 200 first could leave a permanent hole. Rewriting an
+//! unconfirmed suffix is safe because it is still in private staging.
+
 use super::{
     capture,
     crypto::{self, Header, Packet},

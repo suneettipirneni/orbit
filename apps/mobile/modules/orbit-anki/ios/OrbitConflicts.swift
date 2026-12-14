@@ -1,3 +1,9 @@
+// The person comparing answers might leave the dialog open while a peer
+// studies the card again. Pass the version shown in that dialog back with
+// the choice. Rust recreates the comparison against the current database
+// before writing anything. A stale answer should prompt another comparison
+// instead of silently replacing newer progress.
+
 import Foundation
 
 extension Collection {

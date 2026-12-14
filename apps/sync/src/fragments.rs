@@ -1,6 +1,20 @@
 //! Validate transfer shape and ordering before assigning a log position.
 //! A session can restart at any point. The transfer and the packet that
 //! advanced it always commit in the same SQLite transaction.
+//!
+//! A large import has one logical ID and one wire ID per fragment. Other
+//! operations can arrive between parts, including edits to the same rows.
+//!
+//! ```text
+//! cursor 17   part 0   staged     reserve ID and save header prefix
+//! cursor 18   peer     accepted   advance the peer's resources
+//! cursor 19   part 1   final      compare against heads including 18
+//! ```
+//!
+//! The server needs only the version header, which itself can span parts.
+//! The final part supplies the decision for the entire operation. Advancing
+//! a resource earlier could block a valid edit behind an abandoned upload.
+
 use crate::{authority, log::storage_error, protocol::Packet};
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};

@@ -1,3 +1,9 @@
+// Treat the user's collection as the source of a new copy. SQLite can
+// keep committed rows outside the main file while it is open. A database
+// backup reads a consistent view. Copying only the main file could miss
+// recent reviews. Check the resulting schema before publishing anything,
+// since pairing makes the starting state available to every new device.
+
 import { constants } from "node:fs";
 import { copyFile, lstat, mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";

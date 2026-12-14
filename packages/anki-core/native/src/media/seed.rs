@@ -1,6 +1,13 @@
 //! An initial attachment has a confirmed hash before we have its bytes.
 //! Only materialized files have a nonempty local hash. The scanner can
 //! therefore tell an unrequested file from an offline deletion.
+//!
+//! A seed is the starting copy shared during pairing. The new device can
+//! know that a file should exist before it has downloaded the contents.
+//! For a missing cat.jpg, distinguish "never downloaded" from "previously
+//! installed and then removed". Only the second is evidence of a deletion.
+//! Getting this wrong could delete the original while a new phone sets up.
+
 use super::{capture, crypto, state::Store, valid_name, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;

@@ -1,3 +1,14 @@
+// A joining device needs two things. The seed is the starting database.
+// The log records later changes and the decisions made about them.
+//
+//   invitation -> claim device -> download into staging -> verify -> install
+//                                     |                              |
+//                                retry here                    replay from 0
+//
+// A completed download is still private until the database and the record
+// of outstanding media are usable. If pairing stops early, retry from the
+// saved encrypted objects without presenting a half-built profile.
+
 import {
   lstat,
   mkdir,

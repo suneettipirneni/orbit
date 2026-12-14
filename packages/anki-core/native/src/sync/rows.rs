@@ -1,3 +1,17 @@
+//! The projection order is part of the encrypted format. Numeric indexes
+//! in merge, review and versions refer to this order, which can differ from
+//! the physical table layout. Changing an index requires checking capture,
+//! validation, version claims, compact codecs and replay together.
+//!
+//! ```text
+//! local SQL row -> projected values -> sealed Change
+//! opened Change -> known table spec -> bound key and values -> SQL
+//! ```
+//!
+//! A missing row is represented by a null image. Insertions have a missing
+//! before image, deletions a missing after image. Keep that distinction
+//! when handling nullable values inside a present row.
+
 use rusqlite::{params_from_iter, Connection, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

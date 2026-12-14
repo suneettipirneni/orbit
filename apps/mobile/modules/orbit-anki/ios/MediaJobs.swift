@@ -1,3 +1,9 @@
+// Saving a note can also save the exact image it references. The
+// collection keeps a job describing that copy until the media worker
+// confirms it has queued the bytes. A crash between those steps repeats
+// the job. Rust remembers job IDs so a retry cannot upload an old version
+// as a fresh replacement.
+
 import Foundation
 
 // Descriptors are the only values crossing actors. The collection owns

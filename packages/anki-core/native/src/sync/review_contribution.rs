@@ -1,6 +1,13 @@
 //! Only the revlog row and four daily counters per deck are needed to
 //! withdraw a queued grade. Never copy a deck description, add-on data,
 //! card content or a leech-tagged note into the local rollback record.
+//!
+//! A contribution is the part of today's total attributable to one grade.
+//! If a queued grade disappears because a remote deletion won, subtract
+//! that grade's change. Restoring the entire earlier deck row would erase
+//! other cards studied since then. Keep this small record local so removal
+//! does not need to decrypt a large packet on the collection thread.
+
 use super::{review, rows::Change};
 use anki_proto::decks::deck::Common;
 use prost::Message;

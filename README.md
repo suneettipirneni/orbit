@@ -138,7 +138,7 @@ Open a field’s **Source** control or **Fields & templates → Edit templates**
 
 ## Workspace
 
-Orbit Sync on `next` is experimental. Try [two disposable replicas and a self-hosted Rust server](apps/sync/README.md) or start with the [vanilla JavaScript client and React hooks](packages/sync-client/README.md). The [milestone plan](docs/sync-engine.md) covers performance targets and the longer-term migration from AnkiWeb.
+Orbit Sync on `next` is experimental. Try [two disposable replicas and a self-hosted Rust server](apps/sync/README.md) or start with the [framework-independent TypeScript client and React hooks](packages/sync-client/README.md). The [milestone plan](docs/sync-engine.md) covers performance targets and the longer-term migration from AnkiWeb.
 
 Vite builds the React workspace with React Compiler and the Tailwind CSS v4 Vite plugin. Orbit's colors, type sizes, spacing and radii live in the [Tailwind theme](apps/web/src/styles.css). The stylesheet scans both the web app and the shared UI package. At 1200 CSS pixels and above, deck and browser details dock from the top to the bottom of the workspace. Search, filters, and list actions stay in the results column. The header and action footer stay visible while details scroll independently. Smaller windows open those same details in a drawer.
 

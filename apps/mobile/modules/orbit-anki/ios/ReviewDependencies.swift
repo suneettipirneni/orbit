@@ -1,3 +1,9 @@
+// A turn is the particular question the user is looking at. Sync could
+// change that question between showing it and tapping Good. A change to
+// its template can matter even if the card row itself never changed.
+// Compare the records used to build this face against what the incoming
+// operation touched, so unrelated edits can leave the current turn alone.
+
 import Foundation
 
 // Capture the records behind the rendered face once per issued turn. An

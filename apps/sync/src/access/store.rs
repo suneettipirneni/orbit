@@ -1,5 +1,18 @@
 //! Grants are independent of collection encryption. The relay persists
 //! verifiers of random credentials, never raw device or invitation secrets.
+//!
+//! Bind the invite and insert the device in one transaction. On retry
+//! compare against that original binding to survive a lost acknowledgement.
+//!
+//! ```text
+//! unclaimed + D -> bind D
+//! claimed D + D -> success only while D is still authorized
+//! claimed D + E -> conflict
+//! ```
+//!
+//! The retry never issues a second secret. The device generated and kept
+//! the one whose verifier it sent before making the first request.
+
 use super::{valid, Role};
 use crate::log::storage_error;
 use axum::http::StatusCode;

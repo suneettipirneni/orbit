@@ -1,5 +1,18 @@
 //! Data requests, one-use invitations and operator commands have disjoint
 //! credentials. Access checks never need the collection encryption key.
+//!
+//! An invitation grants permission to register one device. The device
+//! then authenticates with its own secret. Revoking that grant blocks
+//! future access through this service. It cannot erase a replica or
+//! rotate the key already held by a paired device.
+//!
+//! ```text
+//! owner -> manage grants    invite -> claim    device -> data routes
+//! ```
+//!
+//! Check grants again at the point of use. A long poll may have started
+//! while the device was still authorized.
+
 mod store;
 use crate::{log::storage_error, protocol::valid_hex};
 use axum::{

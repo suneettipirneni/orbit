@@ -2,6 +2,19 @@
 //! envelope. Keep both schedule rows and all counter bytes so replay and
 //! conflict recovery never have to infer them from the receiving replica.
 //! The schema is fixed for the RP marker. Extend it under a new marker.
+//!
+//! Think of this as a shorter spelling of a regular collection edit.
+//! It is safe only if decoding gives exactly the same ordered changes.
+//!
+//! ```text
+//! grade  -> add history -> adjust decks -> update card
+//! undo   -> update card -> adjust decks -> remove history
+//! ```
+//!
+//! A grade may also bury siblings or mark a note as a leech. Use the full
+//! format whenever the short form cannot represent every side effect. A
+//! partially reconstructed grade would make a later undo unsafe.
+
 use super::rows::Change;
 use prost::Message;
 use rusqlite::{Error::InvalidQuery, Result};

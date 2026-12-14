@@ -1,3 +1,10 @@
+// The pager position and the comparison version solve separate races.
+// Moving to an older page changes the read key. A new server decision can
+// instead change a comparison on the same page. In that case keep the
+// page readable while reloading and submit the exact version the user saw.
+// After either outcome return to the newest page because the resolved
+// entry may have moved or disappeared while the action was in flight.
+
 import { useCallback, useState } from "react";
 import type { ConflictDecision, ConflictEntry } from "@orbit/sync-client";
 import { useSyncClient } from "./sync-provider";

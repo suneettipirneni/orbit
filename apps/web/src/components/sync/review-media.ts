@@ -1,3 +1,10 @@
+// A review window can show a question while its picture is still on the
+// way. The workspace hears about completed files first. It sends their
+// local keys to the review window, which intersects that list with the
+// files referenced by the visible face. Only matching filenames reach
+// the card frame. This avoids reloading the question for every file in
+// a large import and hides unrelated filenames from card scripts.
+
 import type { AnkiCardHandle } from "@orbit/anki-renderer";
 import { mediaKeys } from "@orbit/react-hooks";
 import { useEffect, type RefObject } from "react";

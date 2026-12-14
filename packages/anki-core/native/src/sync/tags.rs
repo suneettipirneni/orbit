@@ -1,5 +1,12 @@
 //! Anki stores a note's tags in one space-delimited column. Use the same
 //! case-insensitive membership identity for version claims and local replay.
+//!
+//! Imagine a note initially tagged "exam". The phone adds "week1" while
+//! the Mac adds "hard". Replacing the complete text would drop one tag.
+//! Compare memberships individually so both additions can survive. Removing
+//! a tag or changing its spelling carries more intent and needs the version
+//! of the membership the editor actually saw.
+
 use super::rows::Change;
 use std::{
     collections::BTreeMap,

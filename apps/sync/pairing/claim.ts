@@ -1,3 +1,13 @@
+// An invitation should work once even if a connection drops at the worst
+// possible moment. The device chooses its own credential before contacting
+// the relay. The relay remembers a fingerprint of that choice.
+//
+//   first try   save random bytes -> send proof -> server binds -> reply lost
+//   retry       read same bytes   -> same proof -> same device -> success
+//
+// Include the destination and server when deriving the proof so another
+// installation cannot accidentally inherit this device's grant.
+
 import { createHmac, randomBytes } from "node:crypto";
 import { constants, open, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";

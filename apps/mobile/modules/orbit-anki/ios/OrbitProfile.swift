@@ -1,3 +1,8 @@
+// A card ID alone cannot identify a card across profiles. Both libraries
+// could contain a card numbered 17. Selecting a profile takes effect when
+// the next collection opens. That keeps an answer from the previous screen
+// from being written into the newly paired collection.
+
 import Foundation
 
 // A workspace and its outstanding review tokens belong to one collection.

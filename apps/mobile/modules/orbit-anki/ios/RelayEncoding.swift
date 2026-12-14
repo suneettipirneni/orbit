@@ -1,3 +1,9 @@
+// A packet can travel as hex or Base64. They are two ways to spell the
+// same encrypted bytes. Converting at the network boundary lets a retry
+// change format without changing which saved edit it represents. Enforce
+// the size of the decoded result as well as the wire form. A short string
+// on the wire can expand substantially when returned to the local journal.
+
 import Foundation
 
 // Keep transport conversion away from the collection actor. The local

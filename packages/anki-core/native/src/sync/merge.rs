@@ -1,3 +1,18 @@
+//! There are three row images. The sender edited before into after. The
+//! receiver has current, including all earlier accepted peer operations.
+//!
+//! ```text
+//! before     [front A, back X]
+//! after      [front B, back X]   sender changed the first field
+//! current    [front A, back Y]   peer changed the second field
+//! merged     [front B, back Y]
+//! ```
+//!
+//! A different edit of the same field cannot be resolved by column order.
+//! Return None to let reconcile retain the entire operation. Special cases
+//! below must match the resources claimed in versions/resources.rs. For
+//! example, deck totals accumulate even though a schedule is conditional.
+
 use super::{review, review_decks, rows::Change};
 use serde_json::Value;
 

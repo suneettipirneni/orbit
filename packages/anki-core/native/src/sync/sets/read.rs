@@ -1,3 +1,8 @@
+//! Two offline creations can share a title. Resolve collisions at display
+//! time so merely opening the list does not create another synchronized
+//! rename. The ID still targets the same set if a competing name disappears
+//! and the suffix shown to the user changes.
+
 use super::Card;
 use rusqlite::{Connection, Result};
 use serde_json::{json, Value};
