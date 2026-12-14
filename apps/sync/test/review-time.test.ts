@@ -156,3 +156,30 @@ test("overlapping offline histories converge across upload boundaries and a lost
     }
   }
 });
+
+test("late and clock-skewed offline answers keep history but only today's work counts today", async (t) => {
+  const { a, b, c, ids } = await devices(t);
+  const end = libraryCommands(a.db, "Study").library().nextDayAt * 1000;
+  // Subtract a calendar day so the actual scheduler boundary is tested
+  // even on a day that contains a daylight saving transition.
+  const start = new Date(end);
+  start.setDate(start.getDate() - 1);
+  const times = [start.getTime() - 1, start.getTime(), end];
+  const peers = [a, b, c];
+  for (const [i, peer] of peers.entries()) {
+    answer(peer.db, ids[i], "EASY", times[i], [12000, 42000, 25000][i]);
+  }
+  // Simulate the device with a fast clock arriving first.
+  for (const peer of [c, b, a, c, b]) await peer.step(false, signal());
+  for (const peer of peers) {
+    assert.deepEqual(peer.status(), { cursor: 3, pending: 0, conflicts: 0 });
+    assert.deepEqual(
+      peer.db.query("SELECT id,cid FROM revlog ORDER BY id"),
+      times.map((time, i) => [time, ids[i]]),
+    );
+    const library = libraryCommands(peer.db, "Study").library();
+    assert.equal(library.reviewed, 1);
+    assert.equal(library.reviewMinutes, 1);
+    assert.deepEqual(peer.db.query("SELECT reps FROM cards"), [[1], [1], [1]]);
+  }
+});

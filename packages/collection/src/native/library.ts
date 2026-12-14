@@ -97,8 +97,10 @@ export function libraryCommands(core: CoreCollection, profile: string, legacySid
       const start = new Date(cutoff * 1000);
       start.setDate(start.getDate() - 1);
       const [[count, ms]] = core.query(
-        "SELECT count(*), coalesce(sum(time),0) FROM revlog WHERE id>=? AND ease>0",
-        [+start],
+        // Match the iOS calendar buckets even when a peer's clock is
+        // ahead. Retain every answer in history, including future days.
+        "SELECT count(*), coalesce(sum(time),0) FROM revlog WHERE id>=? AND id<? AND ease BETWEEN 1 AND 4",
+        [+start, cutoff * 1000],
       );
       const searches = config<Record<string, string>>(core, "savedFilters", {});
       return {

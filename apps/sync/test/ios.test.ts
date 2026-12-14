@@ -90,7 +90,9 @@ test(
     prefs.saveStudyPreferences({
       profile: mac,
       previous,
-      settings: { ...previous, learnAheadSecs: 570 },
+      // Both grades should fall on the same study day even if building
+      // and booting the simulator takes us past the default 4 am cutoff.
+      settings: { ...previous, learnAheadSecs: 570, rollover: (new Date().getHours() + 12) % 24 },
     });
     let sent = await peer.step(false, AbortSignal.timeout(5000));
     assert(sent.pending > 0);
