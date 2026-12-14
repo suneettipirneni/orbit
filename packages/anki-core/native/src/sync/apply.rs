@@ -1,7 +1,7 @@
 //! Inbound operations and the cursor commit together. A crash can leave
 //! either side of a packet boundary durable, never half a review.
 use super::{
-    merge,
+    decks, merge,
     packet::{decrypt, Packet},
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
@@ -102,12 +102,16 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
     let mut changed = vec![];
     tx.execute("UPDATE orbit_local SET enabled=0", [])?;
     for (spec, k, live, base, merged, count) in plan {
-        let value = if conflict {
-            base
+        let mut value = if conflict {
+            base.clone()
         } else {
             merged.ok_or(InvalidQuery)?
         };
-        if count > i64::from(own) {
+        let publish = count <= i64::from(own);
+        if spec.name == "decks" && (value[1] != base[1] || value[1] != live[1]) {
+            decks::resolve(&tx, &base, &mut value, publish, &mut changed)?;
+        }
+        if !publish {
             tx.execute(
                 "UPDATE orbit_shadow SET confirmed=?3,pending=?4 WHERE kind=?1 AND k=?2",
                 params![spec.name, k, value.to_string(), count - i64::from(own)],

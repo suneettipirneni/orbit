@@ -3,7 +3,7 @@ import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
 import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
-import { pendingRead } from "@orbit/react-hooks";
+import { pendingRead, useSyncStatus, useSyncClient } from "@orbit/react-hooks";
 import { Suspense, use, startTransition, useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { cards, db, message, type CardRow } from "./collection";
@@ -45,6 +45,8 @@ export default function Browse() {
   // Let SwiftUI measure the sidebar before React lays out the result rows.
   // Doing both during a native stack transition can block text measurement.
   const [measured, setMeasured] = useState(false);
+  const client = useSyncClient();
+  const revision = useSyncStatus((state) => state.revision ?? 0);
   const ready = pad || !wide || measured;
   const [width, measure] = useState(0);
   // The native tab sidebar already owns navigation on iPad. Measure the
@@ -83,7 +85,9 @@ export default function Browse() {
             ? await db.more(continuation)
             : await db.browse(term, scoped, deck || null);
           const page: CardPage = JSON.parse(raw);
-          if (!active) {
+          // The native actor closes search cursors when a sync page lands.
+          // Drop a late page even if React has yet to clean up this effect.
+          if (!active || (client.getSnapshot().revision ?? 0) !== revision) {
             if (page.cursor) void db.endSearch(page.cursor);
             return;
           }
@@ -97,7 +101,7 @@ export default function Browse() {
             );
           });
         } catch (e) {
-          if (active) fail(message(e));
+          if (active && (client.getSnapshot().revision ?? 0) === revision) fail(message(e));
         }
       }
       const timer = term ? setTimeout(fetchPage, 90) : undefined;
@@ -108,7 +112,7 @@ export default function Browse() {
         loadMore.current = undefined;
         if (cursor) void db.endSearch(cursor);
       };
-    }, [deck, term, scoped, initial, ready]),
+    }, [deck, term, scoped, initial, ready, revision, client]),
   );
   const split = !pad && (wide || !!selected);
 

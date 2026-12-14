@@ -22,6 +22,7 @@ import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
+import { useReviewChanges } from "../src/use-review-changes";
 import { ReadingCard } from "../src/face";
 import { GlassView } from "expo-glass-effect";
 import { StudyActions, StudyProgress } from "../src/study-controls";
@@ -73,6 +74,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   });
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
+  const [undo, setUndo] = useState({ revision: 0, depth: 0 });
+  const undoRating = useMutation(() => db.undo(), { lane: "review" });
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
   const [selected, select] = useOptimistic<Grade | undefined>(undefined);
@@ -98,6 +101,10 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     set(next);
     fail("");
   }, []);
+  const revision = useReviewChanges(deck, turn, focused && !busy, present, set, fail);
+  // A remote apply clears the native undo stack. Session totals survive
+  // this boundary, but earlier local ratings can no longer be undone.
+  const undoDepth = undo.revision === revision ? undo.depth : 0;
   const load = () => nextTurn(deck).then(present);
   useEffect(() => {
     if (!glassAvailable) return;
@@ -122,10 +129,12 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           ]);
           if (signal.aborted) return;
           count((n) => n + 1);
-        } else if (!grade && answers > 0) {
-          await db.undo();
+          setUndo({ revision, depth: undoDepth + 1 });
+        } else if (!grade && undoDepth > 0) {
+          await undoRating.run(undefined);
           if (signal.aborted) return;
           count((n) => n - 1);
+          setUndo({ revision, depth: undoDepth - 1 });
         }
         if (!signal.aborted) await load();
       } catch (e) {
@@ -167,7 +176,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           icon="arrow.uturn.backward"
           accessibilityLabel="Undo rating"
           onPress={() => rate()}
-          disabled={!answers || busy}
+          disabled={!undoDepth || busy}
         />
       </Stack.Toolbar>
       {error ? (

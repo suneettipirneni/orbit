@@ -77,11 +77,12 @@ enum Grade: String, CaseIterable, Identifiable, Encodable, Sendable {
 
 struct Turn: Identifiable, Encodable, Sendable {
     let id = UUID()
-    let cardID, deckName: String
+    let cardID: String
+    var deckName: String
     let face: Face
-    let remaining: Int
-    let counts: [Int]
-    let intervals: [String]
+    var remaining: Int
+    var counts: [Int]
+    var intervals: [String]
     let started = ContinuousClock.now
     enum CodingKeys: CodingKey { case id, cardID, deckName, face, remaining, intervals, counts }
 }

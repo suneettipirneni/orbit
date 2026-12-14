@@ -10,7 +10,11 @@ the private invitation, installs a separate copy, then follows independent colle
 attachment chunks separately from note transactions. Prioritizing due media and committing
 file intent alongside note changes remain open. Invitations are reusable and per-device
 revocation is still pending.
-The relay guide lists coverage and known limitations. The goals below describe the full milestone.
+The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes the current
+review, progress and deck merge behavior. Tests cover [review and content](../apps/sync/test/study.test.ts),
+[interrupted catch-up](../apps/sync/test/offline.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
+and the [iOS simulator](../apps/sync/test/ios.test.ts). The remaining sections describe the
+full milestone, including targets that have yet to be measured.
 
 A student grades a card on the train, edits the next one, and quits in a tunnel. On reopening,
 the grade, edit and next due card are already correct. Once the phone uploads, the Mac catches

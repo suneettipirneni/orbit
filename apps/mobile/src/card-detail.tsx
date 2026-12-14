@@ -1,5 +1,5 @@
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
-import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
+import { useButtonAction, useAsyncRead, useSyncStatus, type ReadResult } from "@orbit/react-hooks";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useState } from "react";
 import { Alert, Text, View, useWindowDimensions } from "react-native";
@@ -21,7 +21,8 @@ export default function Card() {
 export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const focused = useIsFocused();
   const { pad } = useStudyLayout();
-  const { source } = useAsyncRead(loadDetail, id, undefined, { enabled: focused });
+  const revision = useSyncStatus((state) => state.revision ?? 0);
+  const { source } = useAsyncRead(loadDetail, id, revision, { enabled: focused });
   return (
     <Suspense
       fallback={

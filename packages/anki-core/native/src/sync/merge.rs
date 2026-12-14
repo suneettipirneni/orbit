@@ -1,6 +1,4 @@
-use super::rows::Change;
-use anki_proto::decks::deck::Common;
-use prost::Message;
+use super::{review, rows::Change};
 use serde_json::Value;
 
 // None means retain the entire operation as a conflict. In particular, never
@@ -45,51 +43,12 @@ pub fn merge(change: &Change, current: &Value) -> Option<Value> {
         }
         "decks" => {
             if next[4] != base[4] {
-                let decode =
-                    |v: &Value| Common::decode(hex::decode(v.as_str()?).ok()?.as_slice()).ok();
-                let prior = decode(&base[4])?;
-                let incoming = decode(&next[4])?;
-                let mut accepted = decode(&current[4])?;
-                if incoming.last_day_studied < accepted.last_day_studied {
-                    return None;
-                }
-                if incoming.last_day_studied > accepted.last_day_studied {
-                    accepted = incoming;
-                } else {
-                    let sum = |a: i32, b: i32, c: i32| {
-                        a.checked_add(b.checked_sub(
-                            if prior.last_day_studied == incoming.last_day_studied {
-                                c
-                            } else {
-                                0
-                            },
-                        )?)
-                    };
-                    accepted.new_studied = sum(
-                        accepted.new_studied,
-                        incoming.new_studied,
-                        prior.new_studied,
-                    )?;
-                    accepted.review_studied = sum(
-                        accepted.review_studied,
-                        incoming.review_studied,
-                        prior.review_studied,
-                    )?;
-                    accepted.milliseconds_studied = sum(
-                        accepted.milliseconds_studied,
-                        incoming.milliseconds_studied,
-                        prior.milliseconds_studied,
-                    )?;
-                }
-                result[4] = hex::encode_upper(accepted.encode_to_vec()).into();
+                result[4] = review::deck_progress(&base[4], &next[4], &current[4])?;
             }
             &[2, 3, 4]
         }
         "cards" => {
-            // A scheduling transition is indivisible, even when two answers
-            // would happen to produce the same interval.
-            let changed = |v: &Value| (6..=15).chain([17]).any(|i| v[i] != base[i]);
-            if changed(current) && changed(next) {
+            if review::changed_schedule(base, current) && review::changed_schedule(base, next) {
                 return None;
             }
             &[4, 5]

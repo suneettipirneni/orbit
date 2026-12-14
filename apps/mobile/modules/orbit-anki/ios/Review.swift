@@ -1,0 +1,75 @@
+import Foundation
+
+extension Collection {
+    private func queue() throws -> (Object, [Int])? {
+        let result = try call("GetQueuedCards", ["fetchLimit": 1])
+        let cards: [Object] = try result.read("cards")
+        guard let top = cards.first else { return nil }
+        let count: [Int] = try ["newCount", "learningCount", "reviewCount"].map {
+            try result.read($0)
+        }
+        return (top, count)
+    }
+
+    func next(_ deckID: String, preserving token: UUID? = nil) throws -> Turn? {
+        // Every remote apply clears Anki's queue. Preserve the reading
+        // timer and revealed face only while the same turn remains valid.
+        let previous = issued
+        issued = nil
+        if try call("GetCurrentDeck")["id"] as? String != deckID {
+            try call("SetCurrentDeck", ["did": deckID])
+        }
+        guard let (top, count) = try queue() else { return nil }
+        let card: Object = try top.read("card")
+        let id: String = try card.read("id")
+        let context: Object = try top.read("context")
+        let intervals: [String] = try call("DescribeNextStates", top.read("states")).read("vals")
+        guard intervals.count == 4 else { throw OrbitError("Missing review intervals.") }
+        let deckName: String = try context.read("deckName")
+        if var turn = previous, turn.id == token, turn.cardID == id {
+            turn.deckName = deckName
+            turn.counts = count
+            turn.remaining = count.reduce(0, +)
+            turn.intervals = intervals
+            issued = turn
+            return turn
+        }
+        let turn = try Turn(cardID: id, deckName: deckName, face: render(id),
+                            remaining: count.reduce(0, +), counts: count, intervals: intervals)
+        issued = turn
+        return turn
+    }
+
+    func grade(_ token: UUID, _ grade: Grade) throws {
+        guard let turn = issued, turn.id == token, let (top, _) = try queue(),
+              let card = top["card"] as? Object, card["id"] as? String == turn.cardID else {
+            throw OrbitError("This card has changed. Reopen the deck.")
+        }
+        let states: Object = try top.read("states")
+        var current: Object = try states.read("current")
+        current["customData"] = card["customData"]
+        let elapsed = turn.started.duration(to: .now).components
+        let ms = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+        let previous = (card["reps"] as? Int) ?? 0
+        try call("AnswerCard", [
+            "cardId": turn.cardID, "currentState": current,
+            "newState": try states.read(grade.rawValue) as Object, "rating": grade.rawValue.uppercased(),
+            "answeredAtMillis": String(Int(Date.now.timeIntervalSince1970 * 1000)),
+            "millisecondsTaken": min(ms, 60_000)
+        ])
+        if let ref = try? studyCards(ids: [turn.cardID]).first?.ref,
+           let step = try? call("GetUndoStatus")["lastStep"] as? Int {
+            try? record([HistoryEvent(ref: ref, field: "Reviews", before: String(previous),
+                                      after: String(previous + 1), source: grade.rawValue.capitalized)], step: step)
+        }
+        issued = nil
+        widgetsChanged()
+    }
+
+    func undo() throws {
+        let result = try call("Undo")
+        if let step = result["counter"] as? Int { recordUndo(step) }
+        issued = nil
+        widgetsChanged()
+    }
+}

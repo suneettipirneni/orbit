@@ -50,7 +50,7 @@ export interface MutationOptions<I, O> {
   optimistic?: (input: I) => (receipt?: O) => void;
 }
 export type SyncState = Readonly<{
-  /** Cursor of the last installed attachment. Progress alone keeps this stable. */
+  /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
   revision?: number;
   receiving?: number;
   cursor: number;

@@ -1,9 +1,11 @@
 //! One sync stream per collection. The backend owns the SQLite connection
 //! and serializes these commands with scheduler operations.
 mod apply;
+mod decks;
 mod journal;
 mod merge;
 mod packet;
+mod review;
 mod rows;
 
 use anki::backend::Backend;

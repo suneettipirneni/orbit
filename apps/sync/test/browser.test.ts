@@ -45,10 +45,48 @@ test(
       b = await open(phone);
     const input = b.page.getByRole("searchbox", { name: "Find deck" });
     await input.focus();
+    await b.page.getByLabel("Loading study activity").waitFor({ state: "hidden" });
+    // Watch the entire exchange. A transient Suspense fallback could be
+    // missed by an assertion that only checks the final DOM.
+    const loading = await b.page.evaluateHandle(() => {
+      const flashes: string[] = [];
+      const selector = '[aria-label="Opening collection"],[aria-label="Loading study activity"]';
+      const watcher = new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes) {
+            if (node instanceof Element && (node.matches(selector) || node.querySelector(selector)))
+              flashes.push(node.tagName);
+          }
+      });
+      watcher.observe(document.body, { childList: true, subtree: true });
+      return { watcher, flashes };
+    });
     const start = performance.now();
     await a.engine.call("createDeck", { name: "Astrophysics" });
     await b.page.locator('.queue button[aria-label="Astrophysics"]').first().waitFor();
     console.log("Local relay to visible peer deck, ms", Math.round(performance.now() - start));
+    // Observe the receiver's rendered totals, including recovery after
+    // undo. Reading the database alone would miss a stale React snapshot.
+    const metrics = b.page.getByRole("region", { name: "Today's collection totals" });
+    const reviewed = metrics.locator("article").filter({ hasText: "Reviewed" });
+    const available = metrics.locator("article").filter({ hasText: "Available" });
+    await reviewed.getByText("0", { exact: true }).waitFor();
+    const turn = await a.engine.call("schedulerQueue", { deckId: 1 });
+    assert(turn);
+    const entry = await a.engine.call("schedulerGrade", {
+      deckId: 1,
+      cardId: turn.cardId,
+      turn: turn.turn,
+      rating: 4,
+      elapsedMs: 32000,
+    });
+    assert(entry);
+    await reviewed.getByText("1", { exact: true }).waitFor();
+    await available.getByText("2", { exact: true }).waitFor();
+    await metrics.getByText("1 min", { exact: true }).waitFor();
+    await a.engine.call("schedulerUndo", { entry });
+    await reviewed.getByText("0", { exact: true }).waitFor();
+    await available.getByText("3", { exact: true }).waitFor();
     // Both workspaces own real React sessions. A watched file should arrive
     // without a manual sync or a refresh that loses the user's search focus.
     const target = join(phone, "collection.media", "live.txt");
@@ -60,6 +98,13 @@ test(
     }
     assert.equal(readFileSync(target, "utf8"), "attachment");
     assert(await input.evaluate((node) => node === document.activeElement));
+    assert.deepEqual(
+      await loading.evaluate(({ watcher, flashes }) => {
+        watcher.disconnect();
+        return flashes;
+      }),
+      [],
+    );
     assert.deepEqual(errors, []);
   },
 );

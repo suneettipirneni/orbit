@@ -123,3 +123,34 @@ test("reconnect resumes after failure, drains pages and ignores a detached adapt
   stop();
   client.dispose();
 });
+
+test(
+  "only a page changing local data advances the review revision",
+  { timeout: 3000 },
+  async (t) => {
+    const client = createSyncClient();
+    t.after(() => client.dispose());
+    const revisions = [];
+    const done = Promise.withResolvers();
+    client.subscribe(() => {
+      revisions.push(client.getSnapshot().revision);
+      if (revisions.length === 4) done.resolve();
+    });
+    let cursor = 0;
+    client.connect({
+      async step() {
+        // Outgoing grade echo, peer change, second echo, idle poll.
+        cursor++;
+        return {
+          cursor: Math.min(cursor, 3),
+          changed: cursor === 2,
+          more: cursor < 4,
+          pending: 0,
+          conflicts: 0,
+        };
+      },
+    });
+    await done.promise;
+    assert.deepEqual(revisions, [0, 2, 2, 2]);
+  },
+);

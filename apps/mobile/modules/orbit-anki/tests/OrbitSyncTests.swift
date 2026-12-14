@@ -37,15 +37,23 @@ struct OrbitSyncTests {
         let first = try #require(try await phone.next(deck.deckId))
         let stale = try #require(try await mac.next(deck.deckId))
         #expect(first.cardID == stale.cardID)
+        let unchanged = try #require(try await mac.next(deck.deckId, preserving: stale.id))
+        #expect(unchanged.id == stale.id && unchanged.started == stale.started)
         try await phone.grade(first.id, .easy)
         let packet = try await phone.firstChange()
         #expect(try await mac.applyOrbit(1, id: packet.id, body: packet.body))
         #expect(try await !phone.applyOrbit(1, id: packet.id, body: packet.body))
         await #expect(throws: OrbitError.self) { try await mac.grade(stale.id, .again) }
         #expect(try await mac.detail(first.cardID).history.count == 1)
+        let advanced = try #require(try await mac.next(deck.deckId, preserving: stale.id))
+        #expect(advanced.id != stale.id && advanced.cardID != first.cardID)
+        #expect(advanced.remaining == first.remaining - 1)
         try await phone.undo()
         let undo = try await phone.firstChange()
         #expect(try await mac.applyOrbit(2, id: undo.id, body: undo.body))
         #expect(try await mac.detail(first.cardID).history.isEmpty)
+        let restored = try #require(try await mac.next(deck.deckId, preserving: advanced.id))
+        #expect(restored.remaining == first.remaining)
+        #expect(try await mac.library().days.last?.count == 0)
     }
 }

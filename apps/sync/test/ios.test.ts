@@ -7,7 +7,8 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { fixture } from "./fixture.ts";
+import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
+import { fixture, grade } from "./fixture.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 
@@ -15,7 +16,7 @@ import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-me
 // fetch the encrypted database and media through the real Rust relay.
 const simulator = process.env.ORBIT_SYNC_SIMULATOR;
 test(
-  "a Mac edit reaches the iOS actor and its grade returns to the Mac",
+  "Mac and iOS exchange decks, edited content, review history, progress and media",
   { skip: !simulator },
   async (t) => {
     const { mac, relay, config, startRelay, connect, cleanup } = fixture(t);
@@ -35,7 +36,18 @@ test(
     const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
     note.fields[0] = "From the Mac";
     peer.db.invoke("UpdateNotes", { notes: [note] });
-    assert.equal((await peer.step(false, AbortSignal.timeout(5000))).cursor, 1);
+    grade(peer.db, "easy");
+    const library = libraryCommands(peer.db, "Mac");
+    const { id } = library.createDeck({ name: "Science::Optics" });
+    const { ntid } = peer.db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+    const added = peer.db.invoke<{ fields: string[]; tags: string[] }>("NewNote", { ntid });
+    added.fields = ["<b>Prism</b>", "Dispersion"];
+    added.tags = ["physics"];
+    peer.db.invoke("AddNote", { note: added, deckId: id });
+    const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
+    const sent = await peer.step(false, AbortSignal.timeout(5000));
+    assert.equal(sent.pending, 0);
+    assert.equal(library.library().reviewed, 1);
 
     const route = "/" + randomUUID();
     let served = false;
@@ -82,9 +94,25 @@ test(
     );
     assert.ok(served, "Simulator did not fetch the disposable collection");
     const page = await peer.step(false, AbortSignal.timeout(5000));
-    assert.equal(page.cursor, 2);
+    assert(page.cursor > sent.cursor);
     assert.equal(page.conflicts, 0);
-    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog ORDER BY id"), [[4], [4]]);
+    assert.deepEqual(
+      peer.db.query("SELECT c.reps,n.flds FROM cards c JOIN notes n ON n.id=c.nid WHERE c.id=?", [
+        card,
+      ]),
+      [[1, "<b>Prism</b>\x1fRefraction"]],
+    );
+    const synced = library.library();
+    assert.equal(synced.reviewed, 2);
+    const deck = synced.decks.find((d) => d.id === id);
+    assert.equal(deck?.name, "Light");
+    assert.equal(deck?.new, 1);
+    assert.equal(deck?.total, 2);
+    assert.equal(synced.decks.find((d) => d.id === 1)?.new, 2);
+    assert.deepEqual(peer.db.query("SELECT flds FROM notes WHERE flds LIKE 'Mirror%'"), [
+      ["Mirror\x1fReflection"],
+    ]);
     await media.step(false);
     assert.equal(readFileSync(join(directory, "phone.txt"), "utf8"), "From iOS");
     assert.equal((await media.status()).cursor, 4);

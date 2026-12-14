@@ -42,12 +42,10 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
           cursor,
           pending,
           conflicts,
-          ...(scope === "media"
-            ? {
-                receiving: page.receiving ?? 0,
-                revision: page.changed ? cursor : (status.getSnapshot().revision ?? 0),
-              }
-            : {}),
+          // Acknowledgements and idle polls move transport state without
+          // replacing a card that the user is currently reading.
+          revision: page.changed ? cursor : (status.getSnapshot().revision ?? 0),
+          ...(scope === "media" ? { receiving: page.receiving ?? 0 } : {}),
           offline: false,
           lastSync: Date.now(),
         }),

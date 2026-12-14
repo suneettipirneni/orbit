@@ -147,5 +147,11 @@ export function Workspace({ client, adapter, handle }) {
 for subsequent snapshots. Place an error boundary above the cold read. `useQueryError`
 observes background failures. `useMutation(command, options)` exposes `run(input)`, `pending`
 and `error` for a local React Action. The returned promise retains the command result.
+When an imperative native view owns a turn, use `useSyncStatus(state => state.revision ?? 0)`
+to recheck it on an applied remote change. The cursor can also advance on an outgoing
+acknowledgement. The revision only advances for a page that changed the local view.
+The [iOS reviewer](../../apps/mobile/src/use-review-changes.ts) defers this check while
+a grade is pending and preserves a valid turn's start time and revealed face.
+
 See [mobile library reads](../../apps/mobile/src/use-library.ts) and
 [review actions](../../apps/mobile/app/review.tsx).

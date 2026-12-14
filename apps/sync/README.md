@@ -154,6 +154,33 @@ server and observe the other device catch up. On Mac, Sync shows the cursor, pen
 conflicts. Anki account sync is disabled for linked replicas. Use a separate local profile
 for AnkiWeb or collection replacement.
 
+## Study offline and catch up
+
+Once paired, you can review cards, edit notes and work with decks without the relay.
+A successful grade commits the card schedule, review entry, deck counts and encrypted
+outbox entry together. The outbox survives restarting Orbit. Opening a replica offline
+uses its local state. There is no time-based expiry on queued operations.
+
+On reconnect, Orbit uploads pending batches and reads from its saved cursor. The UI
+can keep accepting changes while that happens. Only the matching committed echo clears
+a queued operation. Keep the local profile and its credentials until changes reach
+the other device. Unsynced work has no remote copy yet. Long backlogs require disk
+space on both devices and the relay.
+
+- Reviews of different cards count independently. A late answer from an earlier study
+  day updates history and the card without consuming today's quota. Check the deck's
+  available count, today's review count and study time, and the individual card history.
+- If two devices answer the same scheduled turn offline, the first valid answer in relay
+  order counts. The competing transaction stays in the encrypted conflict journal.
+  A remote change invalidates the local undo stack. An ordinary upload receipt leaves it intact.
+- A deck rename keeps cards attached by deck ID. If separate deck IDs take the same
+  case-insensitive name, the later one gets its ID in parentheses. Rename it normally
+  on either device after catch-up.
+- Edits to separate fields on one note can merge. Conflicting edits to the same field
+  retain an alternative for inspection. Keep backups during testing. The prototype
+  still uses Anki's numeric identifiers, so independently generated IDs that collide
+  can cause conflicts. There is no general-purpose merge UI yet.
+
 ## Attachment sync
 
 Upgrade the relay and both clients together. Use a single Orbit process per replica.
