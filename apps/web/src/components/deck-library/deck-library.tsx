@@ -102,8 +102,8 @@ export function DeckLibrary({
   const returnFocus = useRef<HTMLElement | null>(null);
   const top = data.decks.filter((d) => d.parentId === null);
   const ready = (d: DeckRow) => d.new + d.learning + d.review > 0;
-  const nextDeck = data.desktop && (deck && ready(deck) ? deck : top.find(ready));
-  useIdleReviewer(active && !!nextDeck);
+  const nextDeck = deck && ready(deck) ? deck : top.find(ready);
+  useIdleReviewer(data.desktop && active && !!nextDeck);
   const outlook = useStatistics(7, undefined, data.fetchedAt);
   const scheduled = useScheduledCards(
     deck ? deckQuery(data.decks, deck.id) : "",
@@ -169,6 +169,12 @@ export function DeckLibrary({
                     />
                   ) : (
                     <CollectionFocus
+                      next={
+                        nextDeck && {
+                          name: tree.paths.get(nextDeck.id) ?? nextDeck.name,
+                          study: () => native("study", nextDeck.id),
+                        }
+                      }
                       roots={top}
                       deckCount={data.decks.length}
                       browse={() => browseDeck()}

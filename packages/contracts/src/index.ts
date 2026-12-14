@@ -13,7 +13,7 @@ import type { PresetCommands } from "./presets/index.ts";
 export * from "./presets/index.ts";
 import type { StudyPreferences } from "./study-preferences";
 export * from "./study-preferences.ts";
-import type { StudyReviewCommands } from "./study-review";
+import type { StudyReviewCommands, WebStudy } from "./study-review";
 export type { PreparedStudyTurn, StudyQueueCard, StudyLogEntry } from "./study-review";
 import type { ReplaceCommands } from "./note-replace";
 export type { Replacement, ReplaceScope } from "./note-replace";
@@ -658,7 +658,7 @@ export interface Commands
   };
   openPackageFile: { input: { path: string }; output: null };
   applyCollectionHistory: { input: { ticket: string; direction: "undo" | "redo" }; output: null };
-  reviewSummary: { input: Record<string, never>; output: ReviewSummary };
+  reviewSummary: { input: { id?: string }; output: ReviewSummary };
   endStudySession: { input: { id: string }; output: null };
   editReviewNote: { input: { id: string }; output: null };
   returnToReview: { input: ReviewEditTarget; output: null };
@@ -666,7 +666,7 @@ export interface Commands
     input:
       | { id: string; action: "close" | "undo" | "resume" }
       | { id: string; action: "browse"; rating?: number };
-    output: null;
+    output: WebStudy | { query: string } | null;
   };
   editorDuplicates: {
     input: { modelId: number; noteId?: number; firstField: string; index: number };

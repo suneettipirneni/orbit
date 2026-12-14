@@ -61,5 +61,5 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
       window.removeEventListener("orbit:refresh", changed);
     };
   }, [id]);
-  return { result, error, refresh: () => refresh(undefined, true) };
+  return { result, error, advance: refresh, refresh: () => refresh(undefined, true) };
 }

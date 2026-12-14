@@ -150,7 +150,7 @@ export function DeckDetails({
       <DeckCommands
         customize={customize}
         options={deck.filtered ? undefined : () => setPanel(prepareOptions(deck.id))}
-        browse={desktop && (deck.filtered || !deck.total) ? onBrowse : undefined}
+        browse={deck.filtered || (desktop && !deck.total) ? onBrowse : undefined}
         remove={() => {
           onSelect(deck.id);
           setPanel("delete");
@@ -231,19 +231,18 @@ export function DeckDetails({
           deck.filtered ? (
             <>
               <Button
-                data-study={desktop ? "" : undefined}
-                disabled={!deck.total || (desktop && !available)}
-                action={desktop ? () => onAction("study") : onBrowse}
+                data-study=""
+                disabled={!deck.total || !available}
+                action={() => onAction("study")}
               >
-                {desktop ? <Play /> : <PanelsTopLeft />}
-                {desktop ? "Study deck" : "Browse cards"}
+                <Play /> Study deck
               </Button>
               <Button variant="outline" onClick={editFilter}>
                 <Settings2 />
                 Edit filter
               </Button>
             </>
-          ) : desktop ? (
+          ) : desktop || deck.total ? (
             <>
               <Button
                 data-study={deck.total ? "" : undefined}
@@ -260,9 +259,7 @@ export function DeckDetails({
             </>
           ) : (
             <>
-              <Button onClick={deck.total ? onBrowse : () => onAction("addNote")}>
-                {deck.total ? "Browse cards" : "Add first note"}
-              </Button>
+              <Button onClick={() => onAction("addNote")}>Add first note</Button>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Close
               </Button>

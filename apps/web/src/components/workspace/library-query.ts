@@ -7,6 +7,7 @@ export function preloadLibrary(client: SyncClient) {
   let opened = false;
   return client.preload({
     key: "workspace/library",
+    dependencies: ["review-progress"],
     async load(signal) {
       const result = await getLibrary(signal);
       if (result.data) opened = true;

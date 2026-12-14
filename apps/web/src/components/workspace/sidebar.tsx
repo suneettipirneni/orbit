@@ -151,7 +151,7 @@ export function Sidebar({
                         <DeckMark name={paths?.get(deck.id) ?? deck.name} />
                         <span>{deck.name}</span>
                       </SidebarMenuButton>
-                      {desktop && deck.new + deck.learning + deck.review > 0 && (
+                      {deck.new + deck.learning + deck.review > 0 && (
                         <SidebarMenuAction
                           showOnHover
                           type="button"

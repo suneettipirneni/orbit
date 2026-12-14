@@ -213,6 +213,14 @@ ORBIT_WEB_DATA_DIR="$PWD/.orbit-data/pair/mac/User 1" node apps/api/src/start.ts
 ORBIT_WEB_DATA_DIR="$PWD/.orbit-data/pair/phone" node apps/api/src/start.ts
 ```
 
+In a browser, choose **Start studying** or open a deck and select **Study deck**.
+The local Node workspace must stay running. It owns the SQLite collection, so
+you can grade, undo, resume and browse rated cards while the Rust host is down.
+Reloading preserves saved grades and pending changes. Start a new session to
+continue from the current queue. Opening a review in another tab retires the
+previous tab's review and undo controls. The separate card info and note editor
+windows during review are available in Electron.
+
 Alternatively open the Mac copy in Electron.
 
 ```sh
@@ -491,7 +499,10 @@ node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ```
 
-The optional browser test needs Chrome and the built web app. The review window
+The optional browser tests need Chrome and the built web app. The standalone
+review test uses two tabs, grades offline, reloads and checks the other replica's
+history after reconnecting. It also checks keyboard grading and an incoming
+review while the answer is visible at a narrow width. The review window
 test uses that build and the Mac Electron executable with an isolated profile.
 It checks the original answer survives a remote edit, template change, grade
 and queue completion, and that shortcuts cannot submit a stale grade. Set `ORBIT_SYNC_SIMULATOR` to

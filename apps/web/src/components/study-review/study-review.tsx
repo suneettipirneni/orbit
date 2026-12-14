@@ -1,3 +1,5 @@
+import type { BrowserReview } from "./web-review";
+import type { WebStudy } from "@orbit/contracts/study-review";
 import { reviewChange } from "@orbit/contracts/study-review";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
@@ -7,7 +9,7 @@ import { useStudyScheduling } from "./use-study-scheduling";
 import { Alert, AlertAction, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { AnkiCard, type AnkiCardHandle, type RenderedFace } from "@orbit/anki-renderer";
 import { Button } from "@orbit/ui/button";
-import { useOptimistic, useReducer, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useOptimistic, useReducer, useRef, useState, type CSSProperties } from "react";
 import { request } from "../../lib/api";
 import { usePreviewFace } from "../card-preview/use-preview-face";
 import { StudyGrades, type Rating } from "./study-grades";
@@ -35,6 +37,8 @@ interface TurnState {
 }
 
 function StudyTurn({
+  web,
+  next,
   id,
   card,
   revision,
@@ -43,6 +47,8 @@ function StudyTurn({
   autoAdvance,
   setAutoAdvance,
 }: {
+  web?: BrowserReview;
+  next: ReturnType<typeof useStudyQueue>["advance"];
   id: string;
   card: StudyCard;
   revision: number;
@@ -84,7 +90,7 @@ function StudyTurn({
     state.renderedFace === face;
 
   function perform(
-    operation: (signal: AbortSignal) => Promise<unknown>,
+    operation: (signal: AbortSignal) => Promise<WebStudy | null>,
     advance?: Rating | "bury",
   ) {
     if (state.committed || change) return;
@@ -92,15 +98,22 @@ function StudyTurn({
       if (advance && advance !== "bury") selectRating(advance);
       update({ error: "" });
       try {
-        await operation(signal);
+        const receipt =
+          web && advance ? await web.submit(() => operation(signal)) : await operation(signal);
         if (advance && !signal.aborted) {
           // A completed turn cannot be graded again while the next card is arriving.
           update({ committed: advance });
-          // The desktop session sends the queue refresh after committing this grade.
+          // Electron delivers its prepared turn via IPC. In a browser
+          // the local command response carries the same presentation.
+          if (web) {
+            if (receipt?.next === null) web.finish();
+            else await next(receipt?.next);
+          }
         }
       } catch (e) {
         if (signal.aborted) return;
         setAutoAdvance(false);
+        if (web) void next();
         update({
           error: e instanceof Error ? e.message : "The study action failed.",
         });
@@ -133,10 +146,12 @@ function StudyTurn({
       );
   };
   const edit = () => {
+    if (web) return;
     setAutoAdvance(false);
     void perform((signal) => request("editReviewNote", { id }, signal));
   };
   const info = (position: "current" | "previous") => {
+    if (web) return;
     setAutoAdvance(false);
     void perform((signal) => request("showStudyInfo", { id, position }, signal));
   };
@@ -186,9 +201,15 @@ function StudyTurn({
         answer={answer}
         card={card}
         busy={busy || !!change}
-        edit={edit}
-        end={() => void perform((signal) => request("endStudySession", { id }, signal))}
-        info={info}
+        edit={web ? undefined : edit}
+        end={() =>
+          void perform(async (signal) => {
+            await request("endStudySession", { id }, signal);
+            if (!signal.aborted) web?.finish();
+            return null;
+          })
+        }
+        info={web ? undefined : info}
       />
       {state.reminder && (
         <p role="status" className="mx-auto mt-3 text-control text-muted-foreground">
@@ -277,22 +298,32 @@ function StudyTurn({
 }
 
 export function StudyReview({
+  web,
   id,
   initial,
   initialFace,
 }: {
+  web?: BrowserReview;
   id: string;
   initial: InitialQueue;
   initialFace: InitialFace;
 }) {
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const { result, error, refresh } = useStudyQueue(id, initial, initialFace);
+  const { result, error, refresh, advance } = useStudyQueue(id, initial, initialFace);
+  useEffect(() => {
+    if (!result.card && !error) web?.finish();
+  }, [web, result.card, error]);
   if (error)
     return (
       <main className="p-5">
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
           <AlertAction>
+            {web && (
+              <Button size="xs" variant="ghost" onClick={() => web.exit()}>
+                Back to library
+              </Button>
+            )}
             <Button size="xs" variant="secondary" onClick={refresh}>
               Retry
             </Button>
@@ -308,6 +339,8 @@ export function StudyReview({
     );
   return (
     <StudyTurn
+      web={web}
+      next={advance}
       autoAdvance={autoAdvance}
       setAutoAdvance={setAutoAdvance}
       key={result.card.presentation}

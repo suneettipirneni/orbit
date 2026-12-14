@@ -1,3 +1,6 @@
+import { validOperationTicket } from "./operation-ticket.ts";
+import { routeStudy } from "./study/routes.ts";
+import { webStudy } from "./study/web.ts";
 import { validBrowserToggle } from "@orbit/contracts";
 import {
   hourlyPeriods,
@@ -74,7 +77,6 @@ function validSavedSearch(value: unknown): value is SavedSearch {
     typeof value.query === "string"
   );
 }
-const validOperationTicket = (v: unknown) => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 
 function validCardIds(input: unknown): input is number[] {
   return (
@@ -131,6 +133,7 @@ export async function listen(
   const assets = new Map([
     ["/", ["index.html", "text/html; charset=utf-8"]],
     ["/review-summary", ["index.html", "text/html; charset=utf-8"]],
+    ["/icon.svg", ["icon.svg", "image/svg+xml"]],
     ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
     ["/style.css", ["style.css", "text/css; charset=utf-8"]],
   ]);
@@ -143,6 +146,8 @@ export async function listen(
       assets.set("/assets/" + name, ["assets/" + name, "text/javascript; charset=utf-8"]);
   }
   let origin = "";
+  const web = desktop ? undefined : webStudy(call, () => frames.open(origin));
+  const study = web?.call ?? call;
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -190,8 +195,10 @@ export async function listen(
         chunks.push(chunk);
       }
       const { command, input } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const review = routeStudy(study, desktop, command, input);
       let result;
-      if (
+      if (review) result = await review;
+      else if (
         command === "timeMachine" &&
         (input?.setId === undefined || typeof input?.setId === "string")
       )
@@ -647,87 +654,6 @@ export async function listen(
           },
           { includeStudyTiming: true, includeRevision: true },
         );
-      else if (desktop && validOperationTicket(input?.id) && command === "studyQueue")
-        result = await call(command, { id: input.id, resume: input.resume === true });
-      else if (
-        desktop &&
-        validOperationTicket(input?.id) &&
-        (command === "endStudySession" || command === "editReviewNote")
-      )
-        result = await call(command, { id: input.id });
-      else if (
-        desktop &&
-        command === "applyStudyScheduling" &&
-        validOperationTicket(input?.id) &&
-        validOperationTicket(input.turn) &&
-        input.states &&
-        typeof input.states === "object" &&
-        !Array.isArray(input.states) &&
-        ["current", "again", "hard", "good", "easy"].every(
-          (key) =>
-            input.states[key] &&
-            typeof input.states[key] === "object" &&
-            !Array.isArray(input.states[key]),
-        )
-      )
-        result = await call(command, { id: input.id, turn: input.turn, states: input.states });
-      else if (
-        desktop &&
-        command === "buryStudyCard" &&
-        validOperationTicket(input?.id) &&
-        validOperationTicket(input.turn)
-      )
-        result = await call(command, { id: input.id, turn: input.turn });
-      else if (
-        desktop &&
-        command === "gradeStudyCard" &&
-        validOperationTicket(input?.id) &&
-        validOperationTicket(input.turn) &&
-        [1, 2, 3, 4].includes(input.rating)
-      )
-        result = await call(command, {
-          id: input.id,
-          turn: input.turn,
-          rating: input.rating,
-          animateRating: input.animateRating === true,
-        });
-      else if (
-        desktop &&
-        command === "showStudyInfo" &&
-        validOperationTicket(input?.id) &&
-        ["current", "previous"].includes(input.position)
-      )
-        result = await call(command, { id: input.id, position: input.position });
-      else if (command === "reviewSummary" && desktop) result = await call("reviewSummary", {});
-      else if (
-        desktop &&
-        command === "reviewCardInfo" &&
-        ["current", "previous"].includes(input?.position)
-      )
-        result = await call(command, { position: input.position });
-      else if (
-        desktop &&
-        command === "returnToReview" &&
-        validOperationTicket(input?.sessionId) &&
-        Number.isSafeInteger(input.cardId) &&
-        input.cardId > 0
-      )
-        result = await call(command, { sessionId: input.sessionId, cardId: input.cardId });
-      else if (
-        command === "reviewSummaryAction" &&
-        desktop &&
-        typeof input?.id === "string" &&
-        (input.action === "close" ||
-          input.action === "undo" ||
-          input.action === "resume" ||
-          (input.action === "browse" &&
-            (input.rating === undefined || [1, 2, 3, 4].includes(input.rating))))
-      )
-        result = await call("reviewSummaryAction", {
-          id: input.id,
-          action: input.action,
-          ...(input.action === "browse" && { rating: input.rating }),
-        });
       else if (
         command === "changeSavedSearch" &&
         input?.action === "save" &&
@@ -1217,6 +1143,12 @@ export async function listen(
       )
         result = await call("native", input);
       else return fail(400, "Unsupported action.");
+      if (
+        web &&
+        (command === "orbitSyncStep" || command === "orbitResolveConflict") &&
+        result?.changed
+      )
+        web.changed();
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
     } catch (error) {
       if (res.headersSent || res.destroyed) return;

@@ -94,6 +94,11 @@
       if (data.type === "reveal") return reveal();
       if (data.type === "replay") return replay();
       if (data.type === "media") return refreshMedia(data.names);
+      if (data.type === "theme" || data.type === "render") {
+        const root = document.documentElement;
+        if (data.theme === "light" || data.theme === "dark") root.dataset.orbitTheme = data.theme;
+        else delete root.dataset.orbitTheme;
+      }
       if (data.type !== "render") return;
       // Questions refreshed after an editor save keep the learner's in-progress answer.
       const typed =

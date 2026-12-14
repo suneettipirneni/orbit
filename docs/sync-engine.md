@@ -1,6 +1,6 @@
 # Orbit Sync
 
-**Milestone proposal for `next` · Mac, iPhone and iPad · baseline `cd3efc1`**
+**Milestone proposal for `next` · Mac, web, iPhone and iPad · baseline `cd3efc1`**
 
 The current experiment includes a [vanilla JS client and React bindings](../packages/sync-client/README.md)
 and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now fork a schema-18
@@ -24,6 +24,8 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[offline review and catch-up in the browser](../apps/sync/test/web-review.test.ts),
+[duplicate submissions and failed preloads](../apps/sync/test/web-session.test.ts),
 [live changes to an open review in Electron](../apps/sync/test/review-window.test.ts),
 [stale turns and timers on iOS](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift),
 [review undo across incoming edits and offline races](../apps/sync/test/review-undo.test.ts),
@@ -76,6 +78,17 @@ a visible card retires that ticket before a new grade can run. The reviewer keep
 the old face visible until the student continues. Only then does it read the latest
 queue and start timing the next question. An offline grade already committed on
 each device still goes through the server's competing review decision.
+
+On Mac and web, the [local session owner](../apps/api/src/study/session.ts)
+and [scheduler actions](../apps/api/src/study/actions.ts) are shared. Orbit's
+browser workspace runs against the local Node process. It keeps the React sync
+provider mounted during review and hides the library with Activity. The grade
+response normally includes both faces of the next card. A failed preload
+retries the read alone. Anki has one selected deck per collection, so the
+latest explicit start owns the session across tabs. A same-origin broadcast
+asks other tabs to reread local state after a grade, undo or incoming change.
+No card content or credentials cross that channel. This local ownership is
+separate from the Rust server's authority over competing offline reviews.
 
 | Evidence                                                                                                                                                                                                                                                               | Decision for Orbit                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,11 +1,10 @@
 import type { BrowserWindow } from "electron";
 import { setTimeout as delay } from "node:timers/promises";
 import { ratingFeedbackMs } from "@orbit/contracts/study-review";
-import { performance } from "node:perf_hooks";
+import { StudySession, studyActions } from "@orbit/api";
 import type { Call, Commands, PreparedStudyTurn, ReviewCardPosition } from "@orbit/contracts";
 import type { reviewSummaryWindow } from "./review-summary-window.ts";
 import { studyReviewWindow } from "./study-review-window.ts";
-import { StudySession } from "./study-session.ts";
 
 interface Options {
   workspace: BrowserWindow;
@@ -30,6 +29,7 @@ export function desktopStudy({
   openFrame,
   setMenu,
 }: Options) {
+  const turns = studyActions(scheduler, openFrame);
   let session: StudySession | undefined;
   let advancing = false;
   let revision = 0;
@@ -68,7 +68,7 @@ export function desktopStudy({
   async function show(s: StudySession) {
     // Overlap the scheduler with launching Chromium. Do not start the card
     // timer or issue a presentation until the renderer asks for this turn.
-    const read = scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" });
+    const read = turns.queue(s);
     opening = { id: s.id, read };
     void read.catch(() => {}); // queue() handles failures unless the window was closed.
     await viewer.open(s.id, s.deck.name);
@@ -91,9 +91,7 @@ export function desktopStudy({
     if (s.finished) return null;
     const first = opening;
     opening = undefined;
-    const card = await (first?.id === id
-      ? first.read
-      : scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" }));
+    const card = await (first?.id === id ? first.read : turns.queue(s));
     current(id);
     const last = s.card?.cardId;
     const result = s.read(card, resume);
@@ -121,52 +119,24 @@ export function desktopStudy({
     await show(session);
     return null;
   }
-  async function prepareNext(s: StudySession, committed: number) {
-    // Only Anki knows which card follows a committed grade or burial.
-    const next = await scheduler("schedulerQueue", { deckId: s.deck.id, runtime: "browser" });
-    if (session !== s || committed !== revision) return;
-    if (!next) return null;
-    const [frame, face] = await Promise.all([
-      openFrame(),
-      scheduler("previewFace", {
-        cardId: next.cardId,
-        side: "question",
-        typedAnswer: "",
-        includeAnswer: true,
-      }),
-    ]);
-    if (session !== s || committed !== revision) return;
-    return { card: next, face: { id: next.cardId, frame, card: face } };
-  }
   async function advance(input: Commands["gradeStudyCard" | "buryStudyCard"]["input"]) {
     const s = current(input.id);
-    const card = s.card;
-    if (!card || !s.accepts(input.turn)) throw Error("This card has already changed.");
     const previousRevision = revision;
-    const target = { cardId: card.cardId, deckId: s.deck.id, turn: card.turn };
     // Save and prepare in parallel with the feedback. Only presentation (and
     // its answer timer) or the final summary needs to wait for the button.
     const feedback = "rating" in input && input.animateRating ? delay(ratingFeedbackMs) : undefined;
     let prepared: PreparedStudyTurn | undefined;
     advancing = true;
     try {
-      const receipt =
-        "rating" in input
-          ? await scheduler("schedulerGrade", {
-              ...target,
-              rating: input.rating,
-              elapsedMs: Math.floor(performance.now() - s.cardStarted),
-            })
-          : await scheduler("schedulerBury", target);
+      await turns.commit(s, input);
       current(input.id);
-      if (receipt) s.entries.push(receipt);
-      s.previous = card.cardId;
-      s.card = undefined;
 
       // Read failures must never retry a committed rating. A refresh without
       // a payload uses the normal queue read and its existing retry UI.
       const committed = revision;
-      const next = await prepareNext(s, committed).catch(() => undefined);
+      const next = await turns
+        .prepare(s, () => session === s && revision === committed)
+        .catch(() => undefined);
       if (feedback) await feedback;
       if (session === s && revision === committed) {
         if (next === null) await finish(s, false);
@@ -188,26 +158,15 @@ export function desktopStudy({
       workspace.focus();
       return null;
     }
-    if (input.action === "browse" || input.action === "undo") {
-      const log = await scheduler("schedulerLog", { entries: s.entries });
+    if (input.action === "browse") {
+      const query = await turns.browse(s, input.rating);
       current(input.id);
-      if (input.action === "browse") {
-        const ids = new Set(
-          log.entries
-            .filter((e) => !input.rating || e.rating === input.rating)
-            .map((e) => e.cardId),
-        );
-        if (!ids.size) throw Error("These ratings no longer have cards to browse.");
-        workspaceEvent("browse", "cid:" + [...ids].join(","));
-        return null;
-      }
-      const entry = log.entries.at(-1);
-      if (!entry || !log.canUndo)
-        throw Error("Another collection change now comes after this rating.");
-      await scheduler("schedulerUndo", { entry });
+      workspaceEvent("browse", query);
+      return null;
+    }
+    if (input.action === "undo") {
+      await turns.undo(s, () => current(input.id));
       current(input.id);
-      s.entries = log.entries.filter((e) => e.id !== entry.id);
-      s.previous = s.entries.at(-1)?.cardId;
     } else if (!s.endedEarly) throw Error("This review queue is complete.");
     summary.close();
     s.resume();
@@ -226,17 +185,9 @@ export function desktopStudy({
         return queue(input);
       case "applyStudyScheduling": {
         const s = current(input.id);
-        const card = s.card;
-        if (!card || !s.accepts(input.turn)) throw Error("This card has already changed.");
-        const ready = await scheduler("schedulerApplyTransform", {
-          deckId: s.deck.id,
-          cardId: card.cardId,
-          turn: card.turn,
-          states: input.states,
-        });
+        const ready = await turns.transform(s, input);
         current(input.id);
-        s.card = ready;
-        return { ...ready, turn: s.turn };
+        return ready;
       }
       case "buryStudyCard":
       case "gradeStudyCard":
@@ -266,11 +217,8 @@ export function desktopStudy({
         const id = input.position === "current" ? session?.card?.cardId : session?.previous;
         return id ? scheduler("cardInfo", { cardId: id }) : null;
       }
-      case "reviewSummary": {
-        const s = current();
-        const log = await scheduler("schedulerLog", { entries: s.entries });
-        return s.summary(log.entries, log.canUndo);
-      }
+      case "reviewSummary":
+        return turns.summary(current());
       case "reviewSummaryAction":
         return summaryAction(input);
       default:

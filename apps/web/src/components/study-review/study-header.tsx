@@ -18,9 +18,9 @@ interface Props {
   card: StudyCard;
   answer: boolean;
   busy: boolean;
-  edit: () => void;
+  edit?: () => void;
   end: () => void;
-  info: (position: "current" | "previous") => void;
+  info?: (position: "current" | "previous") => void;
 }
 export function StudyHeader({
   card,
@@ -69,17 +69,19 @@ export function StudyHeader({
             limitSeconds={card.timer.limitSeconds}
           />
         )}
-        <Button
-          size="icon-sm"
-          variant="ghost"
+        {edit && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
 
-          aria-label="Edit note"
-          title="Edit note (E)"
-          onClick={edit}
-          disabled={busy}
-        >
-          <Pencil />
-        </Button>
+            aria-label="Edit note"
+            title="Edit note (E)"
+            onClick={edit}
+            disabled={busy}
+          >
+            <Pencil />
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="More"
@@ -96,9 +98,17 @@ export function StudyHeader({
             >
               Auto advance
             </DropdownMenuCheckboxItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => info("current")}>Current card info</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => info("previous")}>Previous card info</DropdownMenuItem>
+            {info && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => info("current")}>
+                  Current card info
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => info("previous")}>
+                  Previous card info
+                </DropdownMenuItem>
+              </>
+            )}
             <div className="study-end-menu">
               <DropdownMenuItem onClick={end}>End session</DropdownMenuItem>
             </div>

@@ -30,7 +30,16 @@ export const reviewChange = {
   finished: { message: "No cards are due after sync.", action: "Finish review" },
 } satisfies Record<ReviewChange, { message: string; action: string }>;
 
+// Electron delivers prepared turns over IPC. The local web host returns
+// them in the command response. A missing next turn asks for a fresh read,
+// while an explicit null means the queue is complete.
+export interface WebStudy {
+  id: string;
+  next?: PreparedStudyTurn | null;
+}
+
 export interface StudyReviewCommands {
+  startWebStudy: { input: { deckId: number }; output: WebStudy };
   studyQueue: {
     input: { id: string; resume?: boolean };
     output:
@@ -50,11 +59,11 @@ export interface StudyReviewCommands {
     };
     output: StudyQueueCard;
   };
-  buryStudyCard: { input: { id: string; turn: string }; output: null };
+  buryStudyCard: { input: { id: string; turn: string }; output: WebStudy | null };
   schedulerBury: { input: { deckId: number; cardId: number; turn: string }; output: null };
   gradeStudyCard: {
     input: { id: string; turn: string; rating: 1 | 2 | 3 | 4; animateRating?: boolean };
-    output: null;
+    output: WebStudy | null;
   };
   showStudyInfo: { input: { id: string; position: "current" | "previous" }; output: null };
   schedulerDeck: { input: { deckId?: number }; output: { id: number; name: string } };

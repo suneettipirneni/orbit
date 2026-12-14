@@ -3,10 +3,17 @@ import { useEffect, useState } from "react";
 import type { Commands } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
-const load = (_: null, signal: AbortSignal) => request("reviewSummary", {}, signal);
-export function useReviewSummary() {
+export interface WebSummary {
+  id: string;
+  act: (input: Commands["reviewSummaryAction"]["input"]) => Promise<void>;
+  exit: () => void;
+}
+
+const load = (id: string | undefined, signal: AbortSignal) =>
+  request("reviewSummary", { id }, signal);
+export function useReviewSummary(web?: WebSummary) {
   const [revision, setRevision] = useState(0);
-  const { source, data: summary } = useAsyncRead(load, null, revision);
+  const { source, data: summary } = useAsyncRead(load, web?.id, revision);
   const [error, setError] = useState("");
   const { pending, run } = useButtonAction();
   useEffect(() => {
@@ -19,11 +26,12 @@ export function useReviewSummary() {
     return run(async (signal) => {
       setError("");
       try {
-        await request(
-          "reviewSummaryAction",
-          action === "browse" ? { id: summary.id, action, rating } : { id: summary.id, action },
-          signal,
-        );
+        const input =
+          action === "browse"
+            ? ({ id: summary.id, action, rating } as const)
+            : { id: summary.id, action };
+        if (web) await web.act(input);
+        else await request("reviewSummaryAction", input, signal);
       } catch (reason) {
         setError(
           reason instanceof Error

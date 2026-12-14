@@ -66,15 +66,13 @@ export function WorkspaceFinder({
   const actions = [
     { label: "Add note", icon: SquarePen, run: addNote },
     { label: "New deck", icon: FolderPlus, run: createDeck },
-    ...(desktop
-      ? decks
-          .filter((deck) => deck.new + deck.learning + deck.review > 0)
-          .map((deck) => ({
-            label: "Study " + paths.get(deck.id),
-            icon: Play,
-            run: () => studyDeck(deck.id),
-          }))
-      : []),
+    ...decks
+      .filter((deck) => deck.new + deck.learning + deck.review > 0)
+      .map((deck) => ({
+        label: "Study " + paths.get(deck.id),
+        icon: Play,
+        run: () => studyDeck(deck.id),
+      })),
   ]
     .filter((action) => action.label.toLowerCase().includes(term))
     .slice(0, 5);

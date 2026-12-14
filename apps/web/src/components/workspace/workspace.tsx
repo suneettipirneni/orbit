@@ -40,6 +40,7 @@ import { Sidebar } from "./sidebar";
 import { useLibrary } from "./use-library";
 import { navigate, initialNavigation, type NavigationAction } from "./navigation";
 import { useWorkspaceEvents } from "./use-workspace-events";
+import { useWebStudy } from "../study-review/use-web-study";
 import { useWorkspaceEditor } from "./use-workspace-editor";
 
 const TimeMachine = lazy(() => import("../time-machine/time-machine"));
@@ -134,6 +135,7 @@ export function Workspace({ initial }: { initial: LibraryQuery }) {
 
 function OpenWorkspace({ initial }: { initial: LibraryQuery }) {
   const library = useLibrary(initial);
+  const review = useWebStudy(library.setError);
   useEffect(() => {
     performance.mark("orbit:library-ready");
     window.dispatchEvent(new Event("orbit:content"));
@@ -147,20 +149,32 @@ function OpenWorkspace({ initial }: { initial: LibraryQuery }) {
     );
   return (
     <DeckCovers entries={library.data.deckCovers}>
-      <ProfileWorkspace key={library.data.profile} {...library} data={library.data} />
+      <Activity mode={review.screen ? "hidden" : "visible"}>
+        <ProfileWorkspace
+          key={library.data.profile}
+          {...library}
+          data={library.data}
+          startStudy={review.start}
+        />
+      </Activity>
+      {review.screen}
     </DeckCovers>
   );
 }
 
 type Library = ReturnType<typeof useLibrary>;
 function ProfileWorkspace({
+  startStudy,
   data,
   error,
   refresh,
   pin,
   toggleRail,
   setError,
-}: Library & { data: NonNullable<Library["data"]> }) {
+}: Library & {
+  data: NonNullable<Library["data"]>;
+  startStudy: ReturnType<typeof useWebStudy>["start"];
+}) {
   const [
     {
       screen,
@@ -278,6 +292,10 @@ function ProfileWorkspace({
     action: NativeAction,
     deckId = screen === "Deck library" ? deck?.id : undefined,
   ) {
+    if (action === "study" && !data.desktop && deckId !== undefined) {
+      await startStudy(deckId);
+      return;
+    }
     if (action === "import") {
       chooseFile();
       return;
