@@ -63,7 +63,13 @@ async function openWindow() {
   if (position === "previous" || position === "current") {
     const { ReviewCardInformation } =
       await import("./components/card-info/review-card-information");
-    return <ReviewCardInformation position={position} />;
+    // The main window owns transfers. Give this window access to local
+    // conflict commands without starting a second network session.
+    return (
+      <SyncProvider client={client}>
+        <ReviewCardInformation position={position} />
+      </SyncProvider>
+    );
   }
   const preview = location.pathname.match(/^\/card-preview\/([1-9]\d*)$/);
   if (preview) {

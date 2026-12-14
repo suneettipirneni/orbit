@@ -166,6 +166,10 @@ async function start() {
       if (window.isVisible()) window.reload();
     } else if (event === "reviewInvalidated") {
       study.invalidate();
+    } else if (event === "orbitConflictRefresh") {
+      // A retained answer can change the comparison without changing
+      // the live schedule. Keep the active review turn intact.
+      info.refresh();
     } else if (event === "orbitWorkspaceRefresh") {
       study.updateWorkspace();
     } else if (event === "refresh" || event === "orbitRefresh") {

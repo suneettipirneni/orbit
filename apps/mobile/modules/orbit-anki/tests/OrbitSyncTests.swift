@@ -276,7 +276,9 @@ struct OrbitSyncTests {
         let stale = try #require(steps.first)
         #expect(try await phone.reviewSteps().isEmpty)
         await #expect(throws: OrbitError.self) { try await phone.undoReview(stale) }
-        let raw = try await phone.orbitConflictPage(nil)
+        let unrelated = try await phone.orbitConflictPage(nil, cardId: "1")
+        #expect(try JSONDecoder().decode(Inbox.self, from: Data(unrelated.utf8)).total == 0)
+        let raw = try await phone.orbitConflictPage(nil, cardId: local.cardID)
         let page = try JSONDecoder().decode(Inbox.self, from: Data(raw.utf8))
         #expect(page.total == 1 && page.entries.count == 1)
         let entry = try #require(page.entries.first)

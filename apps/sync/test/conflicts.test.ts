@@ -177,3 +177,36 @@ test("a long offline edit chain can be paged while newer entries are resolved", 
   b.apply(packets.length + 1, { ...packet, verdict: "accepted" });
   assert.deepEqual(b.inspect(null), a.inspect(null));
 });
+
+test("card history finds a grade behind ten newer edits without counting it twice", (t) => {
+  const { a, b, mac, connect, entry } = comparison(t, "review");
+  const cid = Number(entry.subject);
+  const [[other]] = a.db.query("SELECT id FROM cards WHERE id<>? LIMIT 1", [cid]);
+  for (let i = 0; i < 11; i++) edit(b.db, "Unrelated note revision " + i);
+  for (const [i, packet] of b.pending().packets.entries()) {
+    a.apply(i + 3, { ...packet, verdict: "conflict" });
+  }
+  assert.equal(a.inspect(null).total, 12);
+  assert(a.inspect(null).entries.every((row) => row.kind === "note"));
+  const plan = a.db.query(
+    "EXPLAIN QUERY PLAN SELECT cursor,id,body FROM orbit_open_reviews WHERE cursor<? AND cid=? ORDER BY cursor DESC LIMIT 11",
+    [100, cid],
+  );
+  assert.match(JSON.stringify(plan), /orbit_conflicts_by_card/);
+  const expected = { total: 1, entries: [entry], next: null };
+  assert.deepEqual(a.inspect(null, cid), expected);
+  assert.equal(a.inspect(entry.cursor, cid).entries.length, 0);
+  assert.equal(a.inspect(entry.cursor, cid).total, 1);
+  assert.equal(a.inspect(null, Number(other)).total, 0);
+  assert.deepEqual(a.db.query("SELECT ease FROM revlog"), [[4]]);
+  // Simulate a paired profile predating card-specific inspection.
+  a.db.query("DROP TABLE orbit_conflict_cards");
+  a.db.close();
+  const upgraded = connect(mac);
+  assert.deepEqual(upgraded.inspect(null, cid), expected);
+  const result = upgraded.resolve({ ...entry, choice: "keep" });
+  assert.equal(result.remaining, 11);
+  assert.equal(upgraded.inspect(null, cid).total, 0);
+  assert.equal(upgraded.inspect(null).total, 11);
+  assert.deepEqual(upgraded.db.query("SELECT ease FROM revlog"), [[4]]);
+});

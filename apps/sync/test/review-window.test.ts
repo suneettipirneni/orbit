@@ -10,13 +10,31 @@ import { fixture, grade } from "./fixture.ts";
 // Use Electron's real utility process and event channel. A manual DOM
 // refresh would miss failures between the collection owner and reviewer.
 const executablePath = process.env.ORBIT_TEST_ELECTRON;
+
+async function openReviewer(mac: string, cleanup: ReturnType<typeof fixture>["cleanup"]) {
+  const { _electron } = await import("playwright-core");
+  const app = await _electron.launch({
+    executablePath,
+    args: [fileURLToPath(new URL("../../desktop", import.meta.url))],
+    env: { ...process.env, ORBIT_DATA_DIR: dirname(mac) } as Record<string, string>,
+    timeout: 15000,
+  });
+  cleanup.push(() => app.close());
+  const workspace = await app.firstWindow();
+  workspace.setDefaultTimeout(10000);
+  await workspace.getByRole("button", { name: "Default", exact: true }).click();
+  await workspace.getByRole("button", { name: "Study deck", exact: true }).click();
+  const review = await waitForReviewer(app);
+  review.setDefaultTimeout(8000);
+  return { app, workspace, review };
+}
+
 test(
   "sync holds a revealed answer until the student accepts the new queue",
   { skip: !executablePath, timeout: 60000 },
   async (t) => {
     const { updateTemplates } =
       await import("../../../packages/anki-renderer/src/node/collection/notetypes.ts");
-    const { _electron } = await import("playwright-core");
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     config.url = (await startRelay()).url;
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
@@ -25,19 +43,7 @@ test(
       const sent = await peer.step(false, AbortSignal.timeout(5000));
       assert.equal(sent.pending, 0);
     };
-    const app = await _electron.launch({
-      executablePath,
-      args: [fileURLToPath(new URL("../../desktop", import.meta.url))],
-      env: { ...process.env, ORBIT_DATA_DIR: dirname(mac) } as Record<string, string>,
-      timeout: 15000,
-    });
-    cleanup.push(() => app.close());
-    const workspace = await app.firstWindow();
-    workspace.setDefaultTimeout(10000);
-    await workspace.getByRole("button", { name: "Default", exact: true }).click();
-    await workspace.getByRole("button", { name: "Study deck", exact: true }).click();
-    const review = await waitForReviewer(app);
-    review.setDefaultTimeout(8000);
+    const { workspace, review } = await openReviewer(mac, cleanup);
     const frame = review.frameLocator('iframe[title="Study card"]');
     const button = (name: string) => review.getByRole("button", { name, exact: true });
     await button("Show answer").click();
@@ -137,5 +143,68 @@ test(
     await frame.getByText("Jupiter, the gas giant", { exact: true }).waitFor();
     assert(!reads.includes("gradeStudyCard"));
     await Promise.all([review.waitForEvent("close"), button("Finish review").click()]);
+  },
+);
+
+test(
+  "previous card info receives an offline alternative without replacing the current question",
+  { skip: !executablePath, timeout: 45000 },
+  async (t) => {
+    const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
+    config.url = (await startRelay()).url;
+    writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
+    const peer = connect(phone);
+    grade(peer.db, "good");
+    const { app, workspace, review } = await openReviewer(mac, cleanup);
+    // Hold the phone offline until the Mac has confirmed Easy and the
+    // inspector has painted the previous card's single active answer.
+    function confirmed(cursor: number) {
+      return workspace.waitForResponse(
+        async (response) => {
+          if (
+            !response.url().endsWith("/api") ||
+            response.request().postDataJSON().command !== "orbitSyncStep"
+          )
+            return false;
+          const page = await response.json();
+          return page?.cursor >= cursor && page.pending === 0;
+        },
+        { timeout: 12000 },
+      );
+    }
+    await review.getByRole("button", { name: "Show answer", exact: true }).click();
+    await Promise.all([
+      confirmed(1),
+      review.getByRole("button", { name: "Easy", exact: true }).click(),
+    ]);
+    const question = review
+      .frameLocator('iframe[title="Study card"]')
+      .getByText("Largest planet?", { exact: true });
+    await question.waitFor();
+    const opening = app.waitForEvent("window", { timeout: 8000 });
+    await app.evaluate(({ Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById("review-info-previous");
+      if (!item?.enabled) throw Error("Expected a previous card");
+      item.click();
+    });
+    const info = await opening;
+    info.setDefaultTimeout(8000);
+    const log = info.locator(".review-activity");
+    await log.getByText("1 entry", { exact: true }).waitFor();
+    const compare = log.getByRole("button", { name: "Compare answers" });
+    assert.equal(await compare.count(), 0);
+    await peer.step(false, AbortSignal.timeout(5000));
+    await compare.click();
+    const dialog = info.getByRole("dialog", { name: "Compare answers" });
+    await dialog.getByText(/^Good ·/).waitFor();
+    await dialog.getByText(/^Easy ·/).waitFor();
+    await Promise.all([confirmed(3), dialog.getByRole("button", { name: "Keep current" }).click()]);
+    await dialog.getByText("All changes reviewed.").waitFor();
+    await info.keyboard.press("Escape");
+    await compare.waitFor({ state: "detached" });
+    await question.waitFor();
+    await peer.step(false, AbortSignal.timeout(5000));
+    assert.equal(peer.status().conflicts, 0);
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
   },
 );

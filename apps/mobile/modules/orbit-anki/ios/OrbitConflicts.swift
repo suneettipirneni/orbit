@@ -19,11 +19,18 @@ extension Collection {
         return try encoded(call("OrbitSync", ["action": "status"]))
     }
 
-    func orbitConflictPage(_ before: Int?) throws -> String {
+    func orbitConflictPage(_ before: Int?, cardId: String? = nil) throws -> String {
         try openIfNeeded()
         guard orbitLink != nil else { throw OrbitError("No paired collection.") }
         var input: Object = ["action": "inspectConflicts"]
         if let before { input["before"] = before }
+        // Native card IDs can be wider than a JavaScript safe integer.
+        // Parse only after crossing the bridge. Dropping an invalid filter
+        // here would accidentally return the entire inbox.
+        if let cardId {
+            guard let id = Int64(cardId), id > 0 else { throw OrbitError("Invalid review card.") }
+            input["cardId"] = id
+        }
         return try encoded(call("OrbitSync", input))
     }
 

@@ -37,7 +37,11 @@ function changed(_keys?: readonly string[], reviewChanged = true) {
 // the collection owner and receive its invalidations through Electron.
 export const client = createSyncClient({
   conflicts: {
-    inspect: (before) => request("orbitConflictPage", { before }),
+    inspect: (before, cardId) =>
+      request("orbitConflictPage", {
+        before,
+        cardId: cardId === undefined ? undefined : Number(cardId),
+      }),
     async resolve(decision) {
       const receipt = await request("orbitResolveConflict", decision);
       if (receipt.changed.length) changed();

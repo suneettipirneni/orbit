@@ -1,3 +1,4 @@
+import { RetainedAnswers } from "./retained-answers";
 import { useCollectionWrite } from "./use-collection-write";
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
 import { useButtonAction, useAsyncRead, useSyncStatus, type ReadResult } from "@orbit/react-hooks";
@@ -140,6 +141,7 @@ function CardContent({
             {detail.lapses} {detail.lapses === 1 ? "lapse" : "lapses"}
           </Text>
         </View>
+        <RetainedAnswers key={id} cardId={id} />
         {!detail.history?.length && <Text style={s.sub}>No recorded reviews.</Text>}
         {detail.history?.map((entry) => {
           const time = new Date(entry.timestamp);

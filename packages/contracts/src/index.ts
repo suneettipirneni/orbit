@@ -479,7 +479,7 @@ export interface Commands
   };
   syncOverview: { input: Record<string, never>; output: SyncOverview };
   syncActivity: { input: Record<string, never>; output: SyncActivity };
-  orbitConflictPage: { input: { before: number | null }; output: ConflictPage };
+  orbitConflictPage: { input: { before: number | null; cardId?: number }; output: ConflictPage };
   orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
   orbitLocalStatus: {
     input: Record<string, never>;

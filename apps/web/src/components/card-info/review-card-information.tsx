@@ -43,7 +43,12 @@ export function ReviewCardInformation({ position }: { position: ReviewCardPositi
         >
           {(snapshot) =>
             snapshot.card ? (
-              <CardInfoDetails key={snapshot.card.id} card={snapshot.card} asOf={snapshot.asOf} />
+              <CardInfoDetails
+                key={snapshot.card.id}
+                card={snapshot.card}
+                asOf={snapshot.asOf}
+                detached
+              />
             ) : (
               <p role="status" className="text-muted-foreground">
                 {current ? "No current review card." : "No previous card in this session."}

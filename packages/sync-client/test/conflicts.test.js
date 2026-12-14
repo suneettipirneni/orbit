@@ -68,3 +68,17 @@ test("an older local read cannot republish a resolved conflict after reconnect",
   assert.equal(client.getSnapshot().conflicts, 0);
   assert.equal(client.getSnapshot().cursor, 3);
 });
+
+test("a scoped inspector refuses results from a host that ignores the card ID", async (t) => {
+  const client = createSyncClient({
+    conflicts: {
+      async inspect() {
+        return { entries: [{ kind: "review", subject: "42" }], total: 1, next: null };
+      },
+    },
+  });
+  t.after(() => client.dispose());
+  await assert.rejects(client.conflicts.inspect(null, "7"), /isolate/);
+  await assert.rejects(client.conflicts.inspect(null, ""), /Invalid review card/);
+  assert.equal((await client.conflicts.inspect(null, "42")).total, 1);
+});

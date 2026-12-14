@@ -46,6 +46,20 @@ Both devices read both positions. Only B counts toward the active schedule. The 
 
 The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/native/src/sync/versions.rs). Independent note fields can have separate versions. The [authority tests](../apps/sync/test/authority.test.ts) show why editing the front and back can both succeed.
 
+### Where does the phone's answer go?
+
+Open the card's review history and choose **Compare answers**. Suppose the Mac answered **Easy**. The phone answered **Again** and, when the same card came back a minute later, **Good**. These last two answers form a **branch** because the phone could only see the second question after choosing Again.
+
+```text
+                          +-- Easy             active history (one review)
+previous card schedule ---+
+                          +-- Again -> Good    saved alternative (one comparison)
+```
+
+The [local card index](../packages/anki-core/native/src/sync/conflicts/by_card.rs) finds this card's alternatives before paging through them. That lets you find an old grade even if a hundred more recent edits need attention. The [history view](../apps/web/src/components/card-info/review-activity.tsx) counts only the active rows. Otherwise it would report three reviews and display a schedule that no device actually followed.
+
+**Keep current** leaves Easy active. When **Restore retained** is available, it replaces Easy with Again and Good together. The review total becomes two and the next interval comes from Good. Orbit saves the choice locally and queues it for the relay. If another answer has already changed the schedule, the [version check](../packages/anki-core/native/src/sync/conflicts/mod.rs) can stop the swap locally or the relay can reject the pending choice. Reopen the comparison to see the latest history. The [two-device browser test](../apps/sync/test/review-branch-browser.test.ts) walks through the successful swap.
+
 ### What if a change arrives while I'm still typing?
 
 Imagine the phone editor opened a note with front A and back B. You type C on the back. Before you save, the Mac changes the front to X and the phone receives it. The local database now has X and B. Saving the whole form as A and C would undo the Mac edit, and the server would see a valid edit based on the latest version.

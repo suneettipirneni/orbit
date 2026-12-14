@@ -20,6 +20,7 @@
 
 mod additions;
 mod branches;
+mod by_card;
 mod notes;
 mod receipts;
 mod restore;
@@ -31,12 +32,29 @@ use super::{
     rows::Change,
     status,
 };
-pub(super) use branches::{install, link};
 pub(super) use receipts::{index_restore, install_receipts};
 pub(super) use reviews::remember;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
+
+pub(super) fn install(db: &Connection) -> Result<()> {
+    branches::install(db)?;
+    by_card::install(db)
+}
+
+// A lookup by card and a lookup by predecessor answer different questions.
+// Keep both in the transaction that saved the encrypted packet. Otherwise a
+// crash could leave a visible alternative that the inspector cannot find.
+pub(super) fn record(
+    db: &Connection,
+    cursor: i64,
+    packet: &Packet,
+    changes: &[Change],
+) -> Result<()> {
+    by_card::record(db, cursor, changes)?;
+    branches::link(db, cursor, packet, changes)
+}
 
 pub(super) fn raw(db: &Connection) -> Result<Value> {
     let mut stmt = db.prepare_cached(
@@ -113,12 +131,35 @@ fn preview(db: &Connection, packet: Packet, cursor: i64) -> Result<(Preview, Vec
     Ok((result, ids))
 }
 
-pub(super) fn page(db: &Connection, before: Option<i64>) -> Result<Value> {
-    let mut stmt = db.prepare_cached(
-        "SELECT cursor,id,body FROM orbit_open_conflicts WHERE cursor<?1
-         ORDER BY cursor DESC LIMIT 11",
-    )?;
-    let mut rows = stmt.query([before.unwrap_or(i64::MAX)])?;
+pub(super) fn page(db: &Connection, before: Option<i64>, card_id: Option<i64>) -> Result<Value> {
+    // Filter BEFORE limiting the page. Ten newer note edits must never
+    // hide an older grade from the card inspector. Fetch one extra row to
+    // detect a next page without decrypting that eleventh comparison.
+    let cursor = before.unwrap_or(i64::MAX);
+    let (mut stmt, total) = if let Some(cid) = card_id {
+        let count: i64 = db
+            .prepare_cached("SELECT count(*) FROM orbit_open_reviews WHERE cid=?1")?
+            .query_row([cid], |row| row.get(0))?;
+        (
+            db.prepare_cached(
+                "SELECT cursor,id,body FROM orbit_open_reviews WHERE cursor<?1 AND cid=?2
+                 ORDER BY cursor DESC LIMIT 11",
+            )?,
+            json!(count),
+        )
+    } else {
+        (
+            db.prepare_cached(
+                "SELECT cursor,id,body FROM orbit_open_conflicts WHERE cursor<?1
+                 ORDER BY cursor DESC LIMIT 11",
+            )?,
+            status(db)?["conflicts"].clone(),
+        )
+    };
+    let mut rows = match card_id {
+        Some(cid) => stmt.query([cursor, cid])?,
+        None => stmt.query([cursor])?,
+    };
     let mut entries = vec![];
     let mut next = None;
     while let Some(row) = rows.next()? {
@@ -132,7 +173,7 @@ pub(super) fn page(db: &Connection, before: Option<i64>) -> Result<Value> {
         };
         entries.push(preview(db, packet, row.get(0)?)?.0.view);
     }
-    Ok(json!({"entries":entries,"next":next,"total":status(db)?["conflicts"]}))
+    Ok(json!({"entries":entries,"next":next,"total":total}))
 }
 
 pub(super) fn resolve(

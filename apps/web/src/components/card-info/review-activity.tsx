@@ -3,6 +3,7 @@ import { Card, CardHeader, CardTitle } from "@orbit/ui/components/ui/card";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { useState } from "react";
 import type { ReviewEvent } from "@orbit/contracts";
+import { RetainedAnswers } from "./retained-answers";
 import { ReviewHistory } from "./review-history";
 import { ReviewMetrics } from "./review-metrics";
 const periods = [
@@ -12,7 +13,17 @@ const periods = [
   ["90d", 90],
   ["30d", 30],
 ] as const;
-export function ReviewActivity({ log, asOf }: { log: ReviewEvent[]; asOf: number }) {
+export function ReviewActivity({
+  cardId,
+  log,
+  asOf,
+  externalRevision,
+}: {
+  cardId: string;
+  log: ReviewEvent[];
+  asOf: number;
+  externalRevision?: number;
+}) {
   const [days, setDays] = useState(0);
   const entries = days ? log.filter((r) => r.timestamp >= asOf / 1000 - days * 86400) : log;
   return (
@@ -36,6 +47,9 @@ export function ReviewActivity({ log, asOf }: { log: ReviewEvent[]; asOf: number
           </>
         )}
       </CardHeader>
+      {/* Only accepted rows feed the period picker, metrics and history.
+          A saved alternative may predate the selected period. */}
+      <RetainedAnswers cardId={cardId} externalRevision={externalRevision} />
       {entries.length ? (
         <>
           <ReviewMetrics log={entries} />

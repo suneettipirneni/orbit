@@ -20,7 +20,8 @@ import { db } from "./collection";
 // client controls when to send the next page, including foreground resume.
 export const syncClient = createSyncClient({
   conflicts: {
-    inspect: async (before) => JSON.parse(await db.orbitConflictPage(before)),
+    inspect: async (before, cardId) =>
+      JSON.parse(await db.orbitConflictPage(before, cardId ?? null)),
     resolve: async ({ id, version, choice }) =>
       JSON.parse(await db.orbitResolveConflict(id, version, choice)),
   },

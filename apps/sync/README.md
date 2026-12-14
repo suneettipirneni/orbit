@@ -453,6 +453,11 @@ the new resolution records. Open **Compare changes** in the deck library on Mac 
 web, or tap the saved changes notice in the iOS library. This works with the relay
 offline. The list shows ten unresolved changes at a time, newest first.
 
+For one card, open **Card info** on Mac or web, or the card's **Review history**
+on iOS. **Compare answers** shows the saved alternatives for that card, including
+linked learning steps. The history count and study charts include only the
+current answers. The card lookup stays on the paired device.
+
 **Keep current** archives the alternative. **Restore retained** applies the version
 shown in the comparison when Orbit can verify the replacement is safe.
 

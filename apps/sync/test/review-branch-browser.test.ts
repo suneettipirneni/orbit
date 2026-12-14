@@ -86,8 +86,27 @@ test(
         });
       }
     }
-    await dialog.getByRole("button", { name: "Restore retained" }).click();
-    await dialog.getByText("All changes reviewed.").waitFor();
+    // The inspector must offer the same decision without appending
+    // provisional ratings to the student's live review log.
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.getByRole("button", { name: "Card browser", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Closest star to Earth?", exact: true })
+      .click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Card info", exact: true }).click();
+    const log = page.locator(".review-activity");
+    await log.getByText("1 entry", { exact: true }).waitFor();
+    await log.getByText(/Again → Good/).waitFor();
+    await log.getByRole("button", { name: "Compare answers" }).click();
+    const answers = page.getByRole("dialog", { name: "Compare answers" });
+    await answers.getByText(/1\. Again ·.*2\. Good ·/s).waitFor();
+    await answers.getByRole("button", { name: "Restore retained" }).click();
+    await answers.getByText("All changes reviewed.").waitFor();
+    await page.keyboard.press("Escape");
+    await log.getByText("2 entries", { exact: true }).waitFor();
+    assert.equal(await log.getByText(/Again → Good/).count(), 0);
     const deadline = Date.now() + 6000;
     while ((await engine.call("orbitLocalStatus", {}))?.pending) {
       assert(Date.now() < deadline, "timed out waiting for decision");

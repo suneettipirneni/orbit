@@ -16,6 +16,7 @@ import type {
   ConflictEntry,
   ConflictHost,
   ConflictInbox,
+  ConflictPage,
   ConflictRating,
 } from "./conflict-types.ts";
 import type { SyncClient, SyncState } from "./types.ts";
@@ -30,10 +31,17 @@ export function createInbox(
   check: () => void,
 ): ConflictInbox {
   return {
-    async inspect(before = null) {
+    async inspect(before = null, cardId) {
       check();
       if (!host) return { entries: [], total: 0, next: null };
-      return host.inspect(before);
+      if (cardId === undefined) return host.inspect(before);
+      if (!/^[1-9]\d*$/.test(cardId)) throw Error("Invalid review card.");
+      const page = await host.inspect(before, cardId);
+      // A host from before per-card inspection may silently ignore the
+      // second argument. Never offer a restore for a different card.
+      if (page.entries.some((entry) => entry.kind !== "review" || entry.subject !== cardId))
+        throw Error("This collection could not isolate the card’s saved answers.");
+      return page;
     },
     resolve({ id, version, choice }) {
       check();
@@ -58,9 +66,11 @@ export function createInbox(
   };
 }
 
+const ratingNames = ["", "Again", "Hard", "Good", "Easy"];
+
 export function describeRating(review?: ConflictRating | null) {
   if (!review) return "No active review";
-  const label = ["", "Again", "Hard", "Good", "Easy"][review.rating];
+  const label = ratingNames[review.rating];
   const interval = review.interval < 0 ? -review.interval + " s" : review.interval + " d";
   const when = new Date(review.timestamp).toLocaleString();
   const spent = (review.milliseconds / 1000).toFixed(1);
@@ -151,4 +161,17 @@ export function describeConflict(entry: ConflictEntry): ConflictDescription {
         ? "Restoring replaces the shown fields, including formatting."
         : "This change needs manual editing. The archived version will be kept.";
   return { title, fields, explanation };
+}
+
+// Summarize the newest *branch*, which may contain several grades. The
+// server orders branches by cursor. Sorting by the device clock could
+// put a phone with the wrong date ahead of a later accepted operation.
+export function describeRetainedAnswers(page?: ConflictPage) {
+  const newest = page?.entries[0];
+  if (!newest?.retained || newest.kind !== "review") return "";
+  const sequence = newest.retainedReviews ?? [newest.retained];
+  const grades = sequence.map((grade) => ratingNames[grade.rating]).join(" → ");
+  const when = new Date(newest.retained.timestamp).toLocaleString();
+  const more = page && page.total > 1 ? " · " + (page.total - 1) + " more" : "";
+  return grades + " · " + when + more;
 }

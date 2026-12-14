@@ -63,9 +63,17 @@ async function dispatch(
   if (command === "orbitMediaStep") return current.orbit?.media.step(input.wait === true) ?? null;
   if (command === "orbitMediaStatus") return current.orbit?.media.status() ?? null;
   if (command === "orbitLocalStatus") return current.orbit?.status() ?? null;
+  // A detached card window has no session of its own. It can ask for
+  // alternatives even when this profile has never been paired.
+  if (command === "orbitConflictPage")
+    return (
+      current.orbit?.inspect(input.before as number | null, input.cardId as number | undefined) ?? {
+        entries: [],
+        next: null,
+        total: 0,
+      }
+    );
   if (current.orbit) {
-    if (command === "orbitConflictPage")
-      return current.orbit.inspect(input.before as number | null);
     if (command === "orbitResolveConflict")
       return current.orbit.resolve({
         id: String(input.id),

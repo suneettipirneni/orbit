@@ -1,13 +1,14 @@
 import { describeConflict, useConflicts } from "@orbit/react-hooks";
-import { Stack, router } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 import { Page, Button, s } from "../src/ui";
 
 export default function Conflicts() {
-  const { data, error, refresh, pending, decide, newest, older } = useConflicts();
+  const { card } = useLocalSearchParams<{ card?: string }>();
+  const { data, error, refresh, pending, decide, newest, older } = useConflicts(card);
   return (
     <>
-      <Stack.Screen options={{ title: "Compare changes" }} />
+      <Stack.Screen options={{ title: card ? "Compare answers" : "Compare changes" }} />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           accessibilityLabel="Done"

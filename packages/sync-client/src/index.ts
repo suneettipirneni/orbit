@@ -52,7 +52,7 @@ import { store } from "./store.ts";
 export type * from "./types.ts";
 export type * from "./relay-types.ts";
 export type * from "./conflict-types.ts";
-export { describeRating, describeConflict } from "./conflicts.ts";
+export { describeRating, describeConflict, describeRetainedAnswers } from "./conflicts.ts";
 export { selectSnapshot } from "./store.ts";
 export { describeSyncUpdate } from "./pending-notice.ts";
 export { createRelayAdapter } from "./relay.ts";

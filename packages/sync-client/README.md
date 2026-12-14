@@ -243,6 +243,15 @@ and checks all steps against the preview. A late step can change the comparison
 without changing the unresolved count. `useConflicts()` follows cursor progress
 while the inbox has unresolved changes.
 
+For a single card, use `client.conflicts.inspect(null, cardId)` or
+`useConflicts(cardId)` with the decimal card ID as a string. Pass the same
+ID with every older page, for example `client.conflicts.inspect(page.next, cardId)`.
+The collection filters before pagination. A page's `total` counts open branches
+for that card. A decision's `remaining` counts the whole collection so closing
+the last comparison for one card leaves other notices intact. Display
+`describeRetainedAnswers(page)` next to the active log. Keep these alternatives
+out of the review count and charts until the collection reports a replacement.
+
 ### Independent media transfers
 
 An optional `adapter.media` implements the same one-page interface. It has a separate

@@ -45,6 +45,8 @@ async function race(t: TestContext) {
   const page = a.inspect(null);
   assert.equal(page.total, 1);
   assert.equal(page.entries.length, 1);
+  assert.deepEqual(a.inspect(null, Number(cid)), page);
+  assert.equal(b.inspect(null, Number(other)).total, 0);
   const [entry] = page.entries;
   assert.equal(entry.current?.rating, 4);
   assert.deepEqual(
@@ -93,6 +95,7 @@ test("a later answer invalidates the whole offline choice while preserving the a
     assert.equal(peer.status().conflicts, 1);
     const [current] = peer.inspect(null).entries;
     assert.equal(current.canRestore, false);
+    assert.deepEqual(peer.inspect(null, Number(cid)).entries, [current]);
     assert.deepEqual(current.retainedReviews, entry.retainedReviews);
     assert.throws(() => peer.resolve({ ...current, choice: "restore" }));
     assert.deepEqual(peer.db.query("SELECT count(*) FROM orbit_resolutions"), [[0]]);

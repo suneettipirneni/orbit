@@ -114,7 +114,7 @@ pub(super) fn reconcile(
             "INSERT INTO orbit_conflicts VALUES(?1,?2,?3)",
             params![cursor, packet.id, packet.body],
         )?;
-        conflicts::link(tx, cursor, packet, changes)?;
+        conflicts::record(tx, cursor, packet, changes)?;
     }
     // A rejected decision leaves the original alternative open unless
     // another device resolved it first. Avoid recursive conflict records.

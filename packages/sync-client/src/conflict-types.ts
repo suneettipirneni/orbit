@@ -39,6 +39,7 @@ export interface ConflictEntry {
 export interface ConflictPage {
   entries: ConflictEntry[];
   next: number | null;
+  /** Number of open comparisons in this scope, including older pages. */
   total: number;
 }
 
@@ -50,6 +51,7 @@ export interface ConflictDecision {
 
 export interface ConflictReceipt {
   changed: string[];
+  /** Always collection-wide, even if the decision came from one card. */
   remaining: number;
   pending: number;
 }
@@ -62,11 +64,12 @@ export interface ConflictDescription {
 }
 
 export interface ConflictHost {
-  inspect(before: number | null): Promise<ConflictPage>;
+  inspect(before: number | null, cardId?: string): Promise<ConflictPage>;
   resolve(decision: ConflictDecision): Promise<ConflictReceipt>;
 }
 
 export interface ConflictInbox {
-  inspect(before?: number | null): Promise<ConflictPage>;
+  /** Omit cardId for the whole inbox. IDs stay decimal strings across JS bridges. */
+  inspect(before?: number | null, cardId?: string): Promise<ConflictPage>;
   resolve(decision: ConflictDecision): Promise<ConflictReceipt>;
 }

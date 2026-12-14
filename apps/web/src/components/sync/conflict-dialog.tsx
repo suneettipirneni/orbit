@@ -48,8 +48,17 @@ export function ConflictNotice({ initial = 0 }: { initial?: number }) {
     </Dialog>
   );
 }
-function Comparisons() {
-  const { data, error, refresh, pending, decide, older, newest } = useConflicts();
+export function Comparisons({
+  cardId,
+  externalRevision,
+}: {
+  cardId?: string;
+  externalRevision?: number;
+}) {
+  const { data, error, refresh, pending, decide, older, newest } = useConflicts(
+    cardId,
+    externalRevision,
+  );
   return (
     <div className="grid min-w-0 gap-5" aria-busy={pending}>
       {error && (

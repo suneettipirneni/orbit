@@ -104,8 +104,8 @@ export function replica(
       applyGroup,
     },
   });
-  function inspect(before: number | null) {
-    return rpc<ConflictPage>("inspectConflicts", { before });
+  function inspect(before: number | null, cardId?: number) {
+    return rpc<ConflictPage>("inspectConflicts", { before, cardId });
   }
   function resolve({ id, version, choice }: ConflictDecision) {
     return rpc<ConflictReceipt>("resolveConflict", { id, version, choice });
@@ -183,6 +183,7 @@ export function openOrbitSync(
     { observeLocal: true },
   );
   const media = openOrbitMedia(core.mediaDirectory, config, mediaJobs(core, local));
+  let lastComparison = "";
   async function run(wait: boolean) {
     const request = new AbortController();
     controller = request;
@@ -199,6 +200,12 @@ export function openOrbitSync(
       historyMismatch = page.historyMismatch === true;
       offline = accessDenied || !!updateRequired || historyMismatch;
       if (!offline) lastSync = Date.now();
+      // Detached inspectors do not own a sync session. A second rejected
+      // learning step advances the cursor without increasing the number
+      // of branches. Wake the inspector even if no live rows changed.
+      const comparison = page.conflicts ? page.cursor + "/" + page.conflicts : "";
+      if (!closed && !changed && lastComparison !== comparison) notify("orbitConflictRefresh");
+      lastComparison = comparison;
       return { ...page, reviewChanged };
     } catch (error) {
       if (request.signal.aborted && !closed)
@@ -238,7 +245,7 @@ export function openOrbitSync(
       if (receipt.changed.length) {
         invalidateReview(receipt.changed);
         notify("refresh");
-      }
+      } else notify("orbitConflictRefresh");
       return receipt;
     },
     status: () => ({

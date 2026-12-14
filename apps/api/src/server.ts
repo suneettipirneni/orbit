@@ -415,9 +415,10 @@ export async function listen(
         result = await call(command, {});
       else if (
         command === "orbitConflictPage" &&
-        (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0))
+        (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0)) &&
+        (input.cardId === undefined || (Number.isSafeInteger(input.cardId) && input.cardId > 0))
       )
-        result = await call(command, { before: input.before });
+        result = await call(command, { before: input.before, cardId: input.cardId });
       else if (
         command === "orbitResolveConflict" &&
         typeof input?.id === "string" &&

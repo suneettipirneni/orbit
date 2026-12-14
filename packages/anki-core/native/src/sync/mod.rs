@@ -113,6 +113,8 @@ enum Request {
     Conflicts,
     InspectConflicts {
         before: Option<i64>,
+        #[serde(rename = "cardId")]
+        card_id: Option<i64>,
     },
     ResolveConflict {
         id: String,
@@ -284,8 +286,8 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::LibraryItems => library::snapshot(db).map(|s| (s, false)),
                 Request::Status => status(db).map(|s| (s, false)),
                 Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
-                Request::InspectConflicts { before } => {
-                    conflicts::page(db, before).map(|s| (s, false))
+                Request::InspectConflicts { before, card_id } => {
+                    conflicts::page(db, before, card_id).map(|s| (s, false))
                 }
                 Request::ResolveConflict {
                     id,

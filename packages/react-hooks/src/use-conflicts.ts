@@ -14,21 +14,36 @@ import { useButtonAction } from "./use-button-action";
 
 // Both native and web compare one local page at a time. Keep it visible
 // across refreshes, but bind each decision to the version the user saw.
-export function useConflicts() {
+export function useConflicts(cardId?: string, externalRevision?: number) {
   const { conflicts } = useSyncClient();
   // A rejected follow-up can extend a comparison without changing its
   // count or the visible card. Recheck the open inbox on cursor progress.
   const revision = useSyncStatus((status) =>
     status.conflicts ? status.cursor + "/" + status.conflicts : "empty",
   );
-  const [before, setBefore] = useState<number | null>(null);
+  // Store the scope alongside the cursor. Reusing card A's page boundary
+  // while moving to B would make B's newest answers appear to be missing.
+  const [page, setPage] = useState<{ cardId?: string; before: number | null }>();
+  const before = page?.cardId === cardId ? (page?.before ?? null) : null;
   const [attempt, reload] = useState(0);
   const [failure, setFailure] = useState("");
   const { pending, run } = useButtonAction();
-  const inspect = useCallback((cursor: number | null) => conflicts.inspect(cursor), [conflicts]);
-  const { data, error } = useAsyncRead(inspect, before, revision + "/" + attempt);
+  // Most profiles have nothing to compare. Skip the native bridge in
+  // that case. A detached inspector has no sync session, so it passes
+  // the revision from its owning window and reads the local page directly.
+  const empty = cardId !== undefined && externalRevision === undefined && revision === "empty";
+  const inspect = useCallback(
+    async (cursor: number | null) =>
+      empty ? { entries: [], total: 0, next: null } : conflicts.inspect(cursor, cardId),
+    [conflicts, cardId, empty],
+  );
+  const { data, error } = useAsyncRead(
+    inspect,
+    before,
+    [revision, externalRevision, attempt].join("/"),
+  );
   function refresh() {
-    setBefore(null);
+    setPage(undefined);
     reload((n) => n + 1);
   }
   function decide(entry: ConflictEntry, choice: ConflictDecision["choice"]) {
@@ -49,7 +64,7 @@ export function useConflicts() {
     decide,
     refresh,
     error: failure || error,
-    older: data?.next ? () => setBefore(data.next) : undefined,
+    older: data?.next ? () => setPage({ cardId, before: data.next }) : undefined,
     newest: before !== null ? refresh : undefined,
   };
 }
