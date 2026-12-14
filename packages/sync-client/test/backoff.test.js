@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSyncClient } from "../src/index.js";
+import { createSyncClient } from "../src/index.ts";
 
 test("offline reviews respect backoff and a network change reconnects immediately", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

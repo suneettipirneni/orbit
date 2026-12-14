@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSyncClient } from "../src/index.js";
+import { createSyncClient } from "../src/index.ts";
 
 test("local conflict inspection and resolution work without an exchange", async (t) => {
   const entry = { id: "change", version: "v1", kind: "review" };

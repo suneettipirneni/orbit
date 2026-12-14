@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSyncClient } from "../src/index.js";
+import { createSyncClient } from "../src/index.ts";
 
 // No failed connection is required. A request that hasn't returned yet
 // is enough to hide local progress if the client only reads on errors.

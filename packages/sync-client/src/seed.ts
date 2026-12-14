@@ -1,6 +1,24 @@
+// A new device may still be filling gaps from the pairing snapshot while
+// another device changes the same file. The adapter drains ordered media
+// changes first. A seed object is only a candidate for a remaining gap.
+//
+//   journal digest -> inline response or object GET -> bounded bytes
+//                                                     |
+//                                       owner verifies and checkpoints
+//
+// HTTP length checks detect truncation. They cannot establish identity
+// or authorize a file write. Both download paths go through seedChunk.
+
 // The private journal supplies a digest from the verified seed manifest.
 // A relay response may never choose a download URL or a destination file.
-export async function fetchSeedObject(send, endpoint, token, id, signal, inline) {
+export async function fetchSeedObject(
+  send: typeof fetch,
+  endpoint: URL,
+  token: string,
+  id: string,
+  signal: AbortSignal,
+  inline?: Response,
+) {
   if (!/^[a-f0-9]{64}$/.test(id)) throw Error("Invalid initial attachment identifier.");
   const response =
     inline ??

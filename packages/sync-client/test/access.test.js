@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { createSyncClient, createRelayAdapter } from "../src/index.js";
+import { createSyncClient, createRelayAdapter } from "../src/index.ts";
 
 test(
   "access denial pauses both channels while local writes remain observable until explicit retry",

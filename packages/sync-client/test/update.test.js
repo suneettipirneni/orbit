@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { createSyncClient, createRelayAdapter, describeSyncUpdate } from "../src/index.js";
+import { createSyncClient, createRelayAdapter, describeSyncUpdate } from "../src/index.ts";
 
 for (const [version, target] of [
   [undefined, "server"],
@@ -76,36 +76,37 @@ for (const [version, target] of [
   );
 }
 
-test("an older server gets a timed retry while local saves keep the same deadline",async t=>{
-  t.mock.timers.enable({apis:["setTimeout"]});
-  const client=createSyncClient();
-  t.after(()=>client.dispose());
-  let pending=0;
-  let attempts=0;
-  const counts=()=>({cursor:7,pending,conflicts:0});
+test("an older server gets a timed retry while local saves keep the same deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  let pending = 0;
+  let attempts = 0;
+  const counts = () => ({ cursor: 7, pending, conflicts: 0 });
   client.connect({
-    local:async()=>counts(),
-    async step(){
+    local: async () => counts(),
+    async step() {
       attempts++;
-      if (attempts===1) return {...counts(),changed:false,more:false,updateRequired:"server"};
-      pending=0;
-      return {...counts(),cursor:8,changed:false,more:false};
-    }
+      if (attempts === 1)
+        return { ...counts(), changed: false, more: false, updateRequired: "server" };
+      pending = 0;
+      return { ...counts(), cursor: 8, changed: false, more: false };
+    },
   });
-  async function tick(ms){
+  async function tick(ms) {
     t.mock.timers.tick(ms);
     await Promise.resolve();
   }
   await tick(0);
-  assert.equal(client.getSnapshot().updateRequired,"server");
+  assert.equal(client.getSnapshot().updateRequired, "server");
   await tick(59000);
-  await client.mutate(()=>++pending);
+  await client.mutate(() => ++pending);
   await tick(999);
-  assert.equal(client.getSnapshot().pending,1);
-  assert.equal(attempts,1);
+  assert.equal(client.getSnapshot().pending, 1);
+  assert.equal(attempts, 1);
   await tick(1);
-  assert.equal(attempts,2);
-  assert.equal(client.getSnapshot().updateRequired,undefined);
-  assert.equal(client.getSnapshot().pending,0);
-  assert.equal(client.getSnapshot().cursor,8);
+  assert.equal(attempts, 2);
+  assert.equal(client.getSnapshot().updateRequired, undefined);
+  assert.equal(client.getSnapshot().pending, 0);
+  assert.equal(client.getSnapshot().cursor, 8);
 });

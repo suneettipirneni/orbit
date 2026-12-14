@@ -1,0 +1,41 @@
+// Compile against the actual public entry. These calls are never run.
+// Both synchronous local commands and asynchronous hosts keep inference
+// through preload, optimistic projection, settlement and subscriptions.
+import {
+  createSyncClient,
+  selectSnapshot,
+  type RelayStore,
+  type SyncAdapter,
+} from "../src/index.ts";
+
+export async function typeContract(adapter: SyncAdapter, store: RelayStore) {
+  const client = createSyncClient();
+  client.connect(adapter);
+  const query = {
+    key: "deck/1",
+    load: async (signal: AbortSignal) => {
+      signal.throwIfAborted();
+      return { name: "Science", due: 4 };
+    },
+  };
+  const deck = client.preload(query);
+  await deck.ready;
+  const due: number = selectSnapshot(deck, (state) => state.due)();
+  // @ts-expect-error A projection must preserve the shape of this deck.
+  deck.update((current) => ({ ...current, due: "many" }));
+  const saved = await client.mutate(async (name: string) => ({ name, due }), "Optics", {
+    optimistic(name) {
+      const settle = deck.optimistic((current) => ({ ...current, name }));
+      return (receipt) => settle(receipt ? () => receipt : undefined);
+    },
+  });
+  const title: string = saved.name;
+  // @ts-expect-error The mutation result must not fall back to any.
+  saved.missing();
+  const total: number = await client.mutate((n: number) => n + 1, due);
+  // @ts-expect-error Only a server decision can supply an accepted verdict.
+  await store.apply(1, { id: "id", body: "body", verdict: "provisional" });
+  // @ts-expect-error A status snapshot is read-only.
+  client.getSnapshot().pending = 0;
+  return { title, total };
+}

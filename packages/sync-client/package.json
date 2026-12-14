@@ -4,14 +4,10 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": {
-    ".": {
-      "types": "./src/index.d.ts",
-      "default": "./src/index.js"
-    }
-  },
+  "exports": "./src/index.ts",
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "check": "tsc --noEmit --strict --skipLibCheck src/index.d.ts"
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.js"
   }
 }

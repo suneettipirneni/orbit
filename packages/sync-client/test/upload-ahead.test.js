@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRelayAdapter } from "../src/index.js";
+import { createRelayAdapter } from "../src/index.ts";
 
 const packet = (i) => ({ id: i.toString(16).padStart(24, "0"), body: "ab".repeat(32) });
 

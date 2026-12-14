@@ -1,6 +1,34 @@
+// A conflict decision is a new local command. It refers to a comparison
+// that may have changed while the dialog was open. Send only the choice
+// and the identity of that comparison, never a reconstructed row from
+// the UI. The owner verifies the version and computes any replacement.
+//
+//   inspect -> show current and retained -> resolve(id, version, choice)
+//                                              |           |
+//                                      stale: reread    saved: wake sync
+//
+// All resolutions share a lane because each receipt replaces the counts
+// for the whole inbox. Two clicks on one entry share the first decision.
+
+import type {
+  ConflictDecision,
+  ConflictDescription,
+  ConflictEntry,
+  ConflictHost,
+  ConflictInbox,
+  ConflictRating,
+} from "./conflict-types.ts";
+import type { SyncClient, SyncState } from "./types.ts";
+import type { WritableStore } from "./store.ts";
+
 // The local owner authenticates the version and builds the compensating
 // changes. UI code never gets a generic write primitive or the replica key.
-export function createInbox(host, submit, status, check) {
+export function createInbox(
+  host: ConflictHost | undefined,
+  submit: SyncClient["mutate"],
+  status: WritableStore<SyncState>,
+  check: () => void,
+): ConflictInbox {
   return {
     async inspect(before = null) {
       check();
@@ -11,7 +39,7 @@ export function createInbox(host, submit, status, check) {
       check();
       if (!host) throw Error("This profile has no conflict journal.");
       return submit(
-        async (input) => {
+        async (input: ConflictDecision) => {
           const result = await host.resolve(input);
           const prior = status.getSnapshot();
           status.publish(
@@ -30,7 +58,7 @@ export function createInbox(host, submit, status, check) {
   };
 }
 
-export function describeRating(review) {
+export function describeRating(review?: ConflictRating | null) {
   if (!review) return "No active review";
   const label = ["", "Again", "Hard", "Good", "Easy"][review.rating];
   const interval = review.interval < 0 ? -review.interval + " s" : review.interval + " d";
@@ -41,7 +69,7 @@ export function describeRating(review) {
 
 // Render plain strings on every host. A note may contain arbitrary HTML
 // and should never run as markup inside a conflict comparison.
-export function describeConflict(entry) {
+export function describeConflict(entry: ConflictEntry): ConflictDescription {
   if (entry.kind === "import" && entry.batch) {
     const { notes, cards, sample } = entry.batch;
     const fronts = sample.map((value) => value.trim()).filter(Boolean);
@@ -76,7 +104,7 @@ export function describeConflict(entry) {
         : "These searches already match the retained version.",
     };
   }
-  if (entry.kind === "review" && entry.retainedReviews?.length > 1) {
+  if (entry.kind === "review" && entry.retainedReviews && entry.retainedReviews.length > 1) {
     const reviews = entry.retainedReviews;
     return {
       title: entry.caption || "Card " + entry.subject,

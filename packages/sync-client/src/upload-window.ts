@@ -1,24 +1,41 @@
-import { deltaWindow, standardWindow } from "./delta.js";
+// Imagine a phone with five saved edits (A through E) reconnecting after
+// a week offline. The Mac also made changes during that week. The relay
+// can store A through C before the phone finishes reading the Mac's work.
+//
+// When a device comes back online it can have a long queue in both
+// directions. Sending the oldest batch on every pull wastes bandwidth.
+// Removing it on HTTP success loses the information needed for replay.
+//
+//   durable queue     [A B C] [D E]       stays intact until local apply
+//   upload receipt         ^ lastID=C     skip through C for the next POST
+//   log          ... peer edits ... A B C ...    head at receipt time
+//
+// The anchor is a transport optimization. A server verdict can still be
+// a conflict. The next launch can resend identical bytes because the
+// relay recognizes a retry by ID and checks that its bytes match.
 
-// The server can store a batch long before its decisions reach the local
-// cursor. Keep one in-memory anchor. Losing it only causes a safe retry.
-export function createUploadWindow(store) {
+import { deltaWindow, standardWindow } from "./delta.ts";
+
+import type { ReadAhead, Transfer } from "./read-ahead.ts";
+import type { LogEntry, OutboxPage, Packet, RelayStore } from "./relay-types.ts";
+
+export function createUploadWindow(store: RelayStore) {
   let head = 0;
-  let lastID;
+  let lastID: string | undefined;
 
-  function applied(cursor) {
+  function applied(cursor: number) {
     if (cursor >= head) {
       head = 0;
       lastID = undefined;
     }
   }
 
-  async function pending(limit) {
+  async function pending(limit: number): Promise<OutboxPage> {
     if (head) {
       const { cursor } = await store.status();
       applied(cursor);
       if (head) {
-        if (store.pendingAfter) return store.pendingAfter(lastID, limit);
+        if (store.pendingAfter && lastID) return store.pendingAfter(lastID, limit);
         // Stores that cannot seek in the outbox must wait for the echo.
         return { cursor, packets: [] };
       }
@@ -26,19 +43,26 @@ export function createUploadWindow(store) {
     return store.pending(limit);
   }
 
-  function stored(packets, through) {
+  function stored(packets: Packet[], through: number) {
     if (!packets.length) return;
-    lastID = packets.at(-1).id;
+    lastID = packets[packets.length - 1].id;
     head = through;
   }
 
   // Only pipeline a contiguous page of our own decisions. The server has
   // ordered this batch, so the next durable batch may now be submitted.
   // Replaying the current page remains the only way to retire these rows.
-  async function pipeline(page, changes, ahead, signal, encoded) {
+  async function pipeline(
+    page: OutboxPage,
+    changes: LogEntry[],
+    ahead: ReadAhead,
+    signal: AbortSignal,
+    encoded: boolean,
+  ) {
     const { packets, cursor } = page;
     if (
       !store.pendingAfter ||
+      !lastID ||
       packets.length < standardWindow ||
       packets.length !== changes.length ||
       !packets.every(({ id, body }, i) => id === changes[i].id && body === changes[i].body)
@@ -73,13 +97,18 @@ export function createUploadWindow(store) {
 }
 
 function yieldToOwner() {
-  return new Promise((resolve) => (globalThis.setImmediate ?? setTimeout)(resolve, 0));
+  const host = globalThis as { setImmediate?: (fn: () => void) => unknown };
+  return new Promise<void>((resolve) => (host.setImmediate ?? setTimeout)(resolve));
 }
 
 // The active read already covers the next local prefix. Submit newer
 // packets from the server's last known head to avoid downloading that
 // prefix twice. Only the read may supply changes or advance local state.
-export async function combineUpload(read, upload, page) {
+export async function combineUpload(
+  read: Promise<Transfer>,
+  upload: Promise<Transfer>,
+  page: OutboxPage,
+): Promise<Transfer> {
   const [prefix, receipt] = await Promise.allSettled([read, upload]);
   if (receipt.status === "rejected") throw receipt.reason;
   if (prefix.status === "rejected") throw prefix.reason;

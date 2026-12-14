@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRelayAdapter } from "../src/index.js";
-import { pack, unpack } from "../src/packet-encoding.js";
+import { createRelayAdapter } from "../src/index.ts";
+import { pack, unpack } from "../src/packet-encoding.ts";
 
 const url = "https://example.test/v1/changes";
 const token = "a".repeat(64);

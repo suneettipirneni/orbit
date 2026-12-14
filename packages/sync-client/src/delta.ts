@@ -1,34 +1,65 @@
-import { supportsBase64, unpack } from "./packet-encoding.js";
+// A delta is the set of changes since our last saved position. It can
+// span several responses (pages). Check that each page starts exactly
+// where the last local commit stopped and contains no missing positions.
+//
+// Treat the response as untrusted until the full page is structurally
+// valid. An echo saves bandwidth by omitting bytes the sender already
+// has, so it must resolve within this request, even if the outbox has
+// changed since the POST. Never look up an echo in the current queue.
+//
+//   response    [41, 42, 44]  -> gap at 43 -> hand nothing to the owner
+//   valid page  [41, 42, 43]  -> apply 41,42 -> fail 43 -> resume after 42
+//
+// Only the local owner can authenticate ciphertext and commit a cursor.
+// The second case must still notify readers of the committed prefix.
+
+import type { Packet, LogEntry, ReceivedPacket, RelayStore } from "./relay-types.ts";
+import { supportsBase64, unpack } from "./packet-encoding.ts";
 
 // A server without delta support ignores the request header. Keep its
 // 64-entry bound until an actual response confirms the larger window.
 export const standardWindow = 64;
 export const deltaWindow = 256;
 
-const verdicts = new Set(["accepted", "rebased", "conflict", "staged", "legacy"]);
+function isVerdict(value: unknown): value is NonNullable<ReceivedPacket["verdict"]> {
+  return (
+    value === "accepted" ||
+    value === "rebased" ||
+    value === "conflict" ||
+    value === "staged" ||
+    value === "legacy"
+  );
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 
 // Expand only references to this request's sealed bytes. Validate the
 // complete sequence before giving the first entry to the local owner.
-export function decodePage({ head, changes, delta, encoding }, cursor, packets, collection) {
+export function decodePage(page: unknown, cursor: number, packets: Packet[], collection: boolean) {
+  if (!record(page)) throw Error("Invalid sync page.");
+  const { head, changes: rows, delta, encoding } = page;
   const encoded = encoding === "base64" && supportsBase64;
   const compact = collection && delta === 1;
   if (
     (encoding !== undefined && !encoded) ||
     (delta !== undefined && !compact) ||
+    typeof head !== "number" ||
     !Number.isSafeInteger(head) ||
     head < cursor ||
-    !Array.isArray(changes) ||
-    changes.length > (compact ? deltaWindow : standardWindow) ||
-    (!changes.length && head > cursor)
+    !Array.isArray(rows) ||
+    rows.length > (compact ? deltaWindow : standardWindow) ||
+    (!rows.length && head > cursor)
   )
     throw Error("Invalid sync page.");
 
   const submitted = new Map(packets.map(({ id, body }) => [id, body]));
-  const seen = new Set();
-  for (const entry of changes) {
+  const seen = new Set<string>();
+  const changes: LogEntry[] = [];
+  for (const entry of rows as unknown[]) {
     if (
-      !entry ||
-      (collection && !verdicts.has(entry.verdict)) ||
+      !record(entry) ||
       entry.cursor !== ++cursor ||
       entry.cursor > head ||
       typeof entry.id !== "string" ||
@@ -38,28 +69,39 @@ export function decodePage({ head, changes, delta, encoding }, cursor, packets, 
       throw Error("Missing or corrupt sync operation.");
     }
     seen.add(entry.id);
+    let body = entry.body;
     if (entry.echo !== undefined) {
       if (!compact || entry.echo !== true || entry.body !== undefined || !submitted.has(entry.id))
         throw Error("Invalid sync echo.");
-      entry.body = submitted.get(entry.id);
-      delete entry.echo;
-    } else if (encoded) entry.body = unpack(entry.body);
+      body = submitted.get(entry.id);
+    } else if (encoded) body = unpack(body);
     if (
-      typeof entry.body !== "string" ||
-      entry.body.length > 8 * 1024 * 1024 ||
-      entry.body.length < 32 ||
-      entry.body.length % 2 ||
-      !/^[0-9a-f]+$/.test(entry.body)
+      typeof body !== "string" ||
+      body.length > 8 * 1024 * 1024 ||
+      body.length < 32 ||
+      body.length % 2 ||
+      !/^[0-9a-f]+$/.test(body)
     )
       throw Error("Missing or corrupt sync operation.");
+    const row: LogEntry = { id: entry.id, body, cursor };
+    if (collection) {
+      if (!isVerdict(entry.verdict)) throw Error("Missing or corrupt sync operation.");
+      row.verdict = entry.verdict;
+    }
+    changes.push(row);
   }
-  return { head, changes, compact, encoded };
+  return { head, changes, compact, encoded, preview: page.preview };
 }
 
 // The network page can be much larger than a safe collection transaction.
 // A host may apply a shorter prefix to yield to local review commands.
-export async function applyDeltas(store, changes, collection, signal) {
-  const keys = new Set();
+export async function applyDeltas(
+  store: RelayStore,
+  changes: LogEntry[],
+  collection: boolean,
+  signal: AbortSignal,
+) {
+  const keys = new Set<string>();
   let index = 0;
   while (index < changes.length) {
     const { cursor, id, body, verdict } = changes[index];

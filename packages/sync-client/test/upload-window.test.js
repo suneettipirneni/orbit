@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRelayAdapter } from "../src/index.js";
+import { createRelayAdapter } from "../src/index.ts";
 
 const first = { id: "1".repeat(24), body: "ab".repeat(16) };
 const second = { id: "2".repeat(24), body: "cd".repeat(16) };

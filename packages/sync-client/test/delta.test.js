@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRelayAdapter } from "../src/index.js";
+import { createRelayAdapter } from "../src/index.ts";
 
 const url = "https://example.test/v1/changes";
 const token = "c".repeat(64);

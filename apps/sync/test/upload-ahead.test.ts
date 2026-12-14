@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fixture, grade } from "./fixture.ts";
 import { editBacklog } from "./backlog-fixture.ts";
-import { createRelayAdapter } from "../../../packages/sync-client/src/index.js";
+import { createRelayAdapter } from "../../../packages/sync-client/src/index.ts";
 
 const signal = () => AbortSignal.timeout(5000);
 

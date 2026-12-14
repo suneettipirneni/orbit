@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRelayAdapter } from "../../packages/sync-client/src/index.js";
+import { createRelayAdapter } from "../../packages/sync-client/src/index.ts";
 import {
   cacheReviewTimes,
   studySeed,

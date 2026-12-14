@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { createSyncClient } from "../src/index.js";
+import { createSyncClient } from "../src/index.ts";
 
 test("preload shares one cold read, keeps a stable snapshot, rejects stale results", async () => {
   const client = createSyncClient();

@@ -5,7 +5,7 @@ import test, { type TestContext } from "node:test";
 import { browserActions } from "../../../packages/collection/src/native/browser/actions.ts";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
-import { describeConflict } from "../../../packages/sync-client/src/conflicts.js";
+import { describeConflict } from "../../../packages/sync-client/src/conflicts.ts";
 import { fixture, grade } from "./fixture.ts";
 
 const art = { tone: "midnight", scene: "grid", symbol: "physics", lettering: "sans" } as const;

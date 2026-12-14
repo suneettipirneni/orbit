@@ -51,8 +51,16 @@ test(
     const { chromium } = await import("playwright-core");
     const { readFileSync } = await import("node:fs");
     const { randomBytes } = await import("node:crypto");
-    const source = readFileSync(
-      new URL("../../../packages/sync-client/src/packet-encoding.js", import.meta.url),
+    const { stripTypeScriptTypes } = await import("node:module");
+    // Run only the browser codec. Stripping its type-only imports keeps
+    // the test independent of generated files and of Node globals.
+    const source = Buffer.from(
+      stripTypeScriptTypes(
+        readFileSync(
+          new URL("../../../packages/sync-client/src/packet-encoding.ts", import.meta.url),
+          "utf8",
+        ),
+      ),
     );
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     t.after(() => browser.close());

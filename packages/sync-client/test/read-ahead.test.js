@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRelayAdapter } from "../src/index.js";
+import { createRelayAdapter } from "../src/index.ts";
 
 function fixture({ failAt, response, onApply } = {}) {
   let cursor = 0;

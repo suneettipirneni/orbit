@@ -3,7 +3,7 @@ import test from "node:test";
 import { fixture, answer } from "./fixture.ts";
 import { importDeck, imported } from "./import-fixture.ts";
 import { editBacklog } from "./backlog-fixture.ts";
-import { createRelayAdapter } from "../../../packages/sync-client/src/index.js";
+import { createRelayAdapter } from "../../../packages/sync-client/src/index.ts";
 
 const signal = () => AbortSignal.timeout(5000);
 

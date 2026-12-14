@@ -1,12 +1,20 @@
-import { store } from "./store.js";
+// The timer belongs to the client so navigating between screens cannot
+// restart the grace period. Set it once when a backlog starts. Resetting
+// it after every review could hide an outage throughout a long session.
+// Once visible, keep showing progress even as the count drops below the
+// burst threshold. Access and upgrade notices supply their own guidance.
+
+import { store } from "./store.ts";
+
+import type { Store, SyncState } from "./types.ts";
 
 // One deadline per continuous backlog, shared across views. A burst can
 // surface immediately. Keep the count visible until the last ordered echo.
 const delay = 10000;
 const burst = 10;
-export function createPendingNotice(status) {
+export function createPendingNotice(status: Store<SyncState>) {
   const notice = store("");
-  let timer;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   function stop() {
     clearTimeout(timer);
     timer = undefined;
@@ -36,7 +44,10 @@ export function createPendingNotice(status) {
 
 // Both native shells and the web workspace use the same status selector.
 // An update never consumes queued edits or changes the current review.
-export function describeSyncUpdate({ updateRequired, pending }) {
+export function describeSyncUpdate({
+  updateRequired,
+  pending,
+}: Pick<SyncState, "updateRequired" | "pending">) {
   if (!updateRequired) return "";
   const target = updateRequired === "app" ? "Orbit" : "the Orbit Sync server";
   const action = "Update " + target + " to resume syncing.";

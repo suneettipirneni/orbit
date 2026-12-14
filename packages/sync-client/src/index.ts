@@ -1,0 +1,149 @@
+// Start here if this is your first sync engine. Each device keeps its own
+// copy of the collection (a replica). Reading a card means reading that
+// copy. The server (the relay) puts changes from all devices into one
+// numbered list (the log). A cursor is the last list position this device
+// has finished applying. It is safe to ask for everything after it.
+//
+// Follow one tap on Good while the phone has no connection.
+//
+//   1. The app can show the next card immediately. A temporary prediction
+//      about the result is called an optimistic update.
+//   2. The local database saves the schedule, history and encrypted change
+//      together. Its queue of changes to send is called the outbox.
+//   3. The phone reconnects and submits that change. Suppose the server
+//      accepts it at position 42. The Mac reads 42 and updates its copy.
+//   4. The phone reads 42 too. Seeing its own change again is an echo.
+//      It can now retire that queued change without grading twice.
+//
+// If both devices already graded the same turn, the server can instead
+// mark one answer as a conflict. Keep the alternative for comparison.
+// A successful local save means the answer survived on this device.
+// It cannot promise which answer the server will accept.
+//
+// The general path for commands that opt into optimistic updates is
+//
+//   input --> optimistic layer ---------------------> current view
+//     |                                                   ^
+//     +-----> local command --> receipt --> base + layers -+
+//                   |                            ^
+//                   v                            |
+//              durable outbox --> relay --> ordered replay
+//
+// Read mutations.ts for the part before the local result (the receipt),
+// resource.ts for how the view is drawn, and session.ts for how a saved
+// edit reaches the relay. The host owns the database. The TypeScript
+// client coordinates these pieces without needing a React component.
+//
+// Use one client per open collection. Disconnecting is reversible and keeps
+// reads warm. Dispose on profile replacement so even identical query keys
+// cannot give the next profile a previous user's cached data.
+
+import type { LiveQuery, SyncClient, SyncState } from "./types.ts";
+import type { ConflictHost } from "./conflict-types.ts";
+import { createInbox } from "./conflicts.ts";
+import { startSession } from "./session.ts";
+import { createCache } from "./cache.ts";
+import { createMutations } from "./mutations.ts";
+import { createPendingNotice } from "./pending-notice.ts";
+import { store } from "./store.ts";
+
+export type * from "./types.ts";
+export type * from "./relay-types.ts";
+export type * from "./conflict-types.ts";
+export { describeRating, describeConflict } from "./conflicts.ts";
+export { selectSnapshot } from "./store.ts";
+export { describeSyncUpdate } from "./pending-notice.ts";
+export { createRelayAdapter } from "./relay.ts";
+export { describeInitialMedia, mediaKeys, mediaView } from "./media.ts";
+
+/** Create a framework-independent client. Pass its bound methods directly to views. */
+export function createSyncClient({
+  capacity = 128,
+  conflicts,
+}: { capacity?: number; conflicts?: ConflictHost } = {}): SyncClient {
+  const cache = createCache(capacity);
+  const status = store<SyncState>(
+    Object.freeze({ cursor: 0, pending: 0, conflicts: 0, offline: false, lastSync: 0 }),
+  );
+  // Media has independent backpressure, retries, and subscribers. A stalled
+  // transfer must never delay an edit or notify every collection consumer.
+  const media = store(status.getSnapshot());
+  const notice = createPendingNotice(status);
+  let transfers: ReturnType<typeof startSession> | undefined;
+  let session: ReturnType<typeof startSession> | undefined;
+  let disposed = false;
+  function check() {
+    if (disposed) throw Error("The sync client is closed.");
+  }
+
+  const submit = createMutations(
+    (keys) => {
+      cache.invalidate(keys);
+      session?.wake();
+    },
+    () => disposed,
+  );
+
+  function preload<T>(query: LiveQuery<T>) {
+    check();
+    return cache.preload(query);
+  }
+  function disconnect() {
+    session?.close();
+    transfers?.close();
+    transfers = undefined;
+    session = undefined;
+  }
+  return {
+    pendingNotice: notice.view,
+    conflicts: createInbox(conflicts, submit, status, check),
+    media: { subscribe: media.subscribe, getSnapshot: media.getSnapshot },
+    preload,
+    mutate(command, input, options) {
+      check();
+      return submit(command, input, options);
+    },
+    invalidate: cache.invalidate,
+    async read(query) {
+      const entry = preload(query);
+      if (!entry.hasValue) await entry.ready;
+      return entry.getSnapshot();
+    },
+    prefetch(query) {
+      preload(query);
+    },
+    retry(query) {
+      check();
+      return cache.retry(query);
+    },
+    subscribe: status.subscribe,
+    getSnapshot: status.getSnapshot,
+    connect(adapter) {
+      check();
+      disconnect();
+      const current = startSession(status, cache.invalidate, adapter);
+      session = current;
+      if (adapter.media) transfers = startSession(media, cache.invalidate, adapter.media, "media");
+      return () => {
+        if (session === current) disconnect();
+      };
+    },
+    disconnect,
+    syncNow() {
+      session?.retry();
+      transfers?.retry();
+    },
+    setActive(active) {
+      session?.setActive(active);
+      transfers?.setActive(active);
+    },
+    dispose() {
+      disposed = true;
+      disconnect();
+      cache.clear();
+      notice.dispose();
+      status.clear();
+      media.clear();
+    },
+  };
+}

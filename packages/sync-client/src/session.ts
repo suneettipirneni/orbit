@@ -1,9 +1,37 @@
-import { localProgress } from "./local-progress.js";
+// A channel is one independent stream of work. We use one for collection
+// edits and another for files. An idle poll is a request the server can
+// hold open until a peer edits something. A wake tells us there is local
+// work to send. The dirty flag remembers a wake until the next run.
+//
+// One scheduler per channel. Each run owns one adapter step, which may
+// internally overlap network I/O with local replay. Only its finally block
+// schedules the next run while the step is in flight.
+//
+//   start / resume ---> exchange ---+-- backlog or dirty --> exchange
+//                         ^         +-- caught up ---------> idle poll
+//                         |         +-- network error -----> retry timer
+//                         |         +-- revoked / old app -> paused
+//                         +----------- retry / reconnect / wake as allowed
+//
+// An edit can interrupt a step started as an idle poll. During an
+// ordinary upload it sets dirty and lets the step finish. Cancellation
+// cannot tell us whether a server committed a write, so the local queue
+// always survives until replay. Backgrounding suspends work. A credential
+// or app failure needs an explicit retry. Closing ends this session.
 
-// Only the host adapter knows how to open the collection or authenticate.
-// One outstanding request per client. Local commands never await this loop.
-export function startSession(status, invalidate, adapter, scope = "collection") {
-  let timer, request;
+import { localProgress } from "./local-progress.ts";
+
+import type { SyncAdapter, SyncClient, SyncState } from "./types.ts";
+import type { WritableStore } from "./store.ts";
+
+export function startSession(
+  status: WritableStore<SyncState>,
+  invalidate: SyncClient["invalidate"],
+  adapter: SyncAdapter,
+  scope: "media" | "collection" = "collection",
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let request: AbortController | undefined;
   let active = true,
     paused = false,
     closed = false,
@@ -11,7 +39,7 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
     waiting = false,
     failures = 0;
   const local = localProgress(status, adapter, scope);
-  function schedule(delay, wait = false) {
+  function schedule(delay: number, wait = false) {
     if (closed || paused || !active) return;
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
@@ -27,7 +55,7 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
     // the existing retry deadline even during a burst of offline writes.
     if (!request && (!failures || reconnect)) schedule(0);
   }
-  async function run(wait) {
+  async function run(wait: boolean) {
     if (request || closed || !active) return;
     request = new AbortController();
     waiting = wait;
@@ -131,7 +159,7 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       paused = false;
       resume();
     },
-    setActive(value) {
+    setActive(value: boolean) {
       if (active === value) return;
       active = value;
       if (value) resume();

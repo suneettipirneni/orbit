@@ -1,13 +1,41 @@
-import { store } from "./store.js";
+// A resource is a local result that several screens can watch. A layer
+// is a function predicting how an edit will change it before the database
+// responds. Removing a layer discards only that prediction.
+//
+// Store the last known database value (base) separately from what the
+// screen shows (view). Running a projection in getSnapshot could make
+// two consecutive reads appear different to useSyncExternalStore.
+//
+//   event                       base       layers       published view
+//   first local read              4          -                4
+//   optimistic A adds one         4          A                5
+//   optimistic B adds two         4          A,B              7
+//   refresh reads new count       8          A,B             11
+//   local command A fails         8          B               10
+//
+// Restoring the value from before A would lose both B and the refresh.
+// Projections must therefore be pure and safe to run repeatedly. Commands
+// that depend on each other's receipts should share a mutation lane.
+
+import { store } from "./store.ts";
+
+import type { LiveQuery, Resource } from "./types.ts";
+
+type Projection<T> = (current: T) => T;
+export interface CachedResource<T> extends Resource<T> {
+  readonly dependencies: ReadonlySet<string>;
+  readonly active: boolean;
+  dispose(): void;
+}
 
 // A resource owns one local read. Optimistic projections are replayed over
 // the latest committed base, so rolling back one edit preserves newer edits.
-export function resource(query) {
+export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
   const state = store(0);
-  const layers = new Map();
+  const layers = new Map<symbol, Projection<T>>();
   const controller = new AbortController();
   const { signal } = controller;
-  let base, view, failure, inflight;
+  let base: T, view: T, failure: unknown, inflight: Promise<void> | undefined;
   let dirty = false,
     loaded = false;
   function publish() {
@@ -41,6 +69,9 @@ export function resource(query) {
   function refresh() {
     if (signal.aborted) return Promise.reject(signal.reason);
     if (!inflight) {
+      // A subscriber can invalidate after the last publish but before this
+      // promise settles. At that point load() has left its loop. Check dirty
+      // again after releasing inflight or that invalidation has no reader.
       inflight = load().finally(() => {
         inflight = undefined;
         if (dirty && !signal.aborted) void refresh().catch(() => {});
@@ -51,7 +82,7 @@ export function resource(query) {
   const ready = refresh();
   // A command can return enough data to update the view without another
   // read. Any older read must be discarded before it can overwrite this.
-  function update(project) {
+  function update(project: Projection<T>) {
     if (!loaded || signal.aborted) throw Error("Load a local snapshot before editing.");
     base = project(base);
     if (inflight) dirty = true;

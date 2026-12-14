@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSyncClient } from "../src/index.js";
+import { createSyncClient } from "../src/index.ts";
 
 const page = { cursor: 1, pending: 0, conflicts: 0, more: false, changed: false };
 function hold(signal) {
@@ -79,8 +79,8 @@ test(
 );
 
 test("a face observes only its installed attachments and keeps the receipt across unrelated ticks", async () => {
-  const { mediaView } = await import("../src/index.js");
-  const { store } = await import("../src/store.js");
+  const { mediaView } = await import("../src/index.ts");
+  const { store } = await import("../src/store.ts");
   const status = store({ revision: 1 });
   const source = mediaView(
     status,
@@ -100,7 +100,7 @@ test("a face observes only its installed attachments and keeps the receipt acros
 });
 
 test("media hints stay out of the body and an older server can ignore them", async () => {
-  const { createRelayAdapter } = await import("../src/index.js");
+  const { createRelayAdapter } = await import("../src/index.ts");
   const index = "b".repeat(56) + "1",
     want = "c".repeat(32);
   const packet = { id: "a".repeat(24), body: "d".repeat(32) };
@@ -140,7 +140,7 @@ test(
   "initial files at cursor zero refresh only the faces that use them",
   { timeout: 3000 },
   async (t) => {
-    const { mediaView } = await import("../src/index.js");
+    const { mediaView } = await import("../src/index.ts");
     const client = createSyncClient();
     t.after(() => client.dispose());
     const view = mediaView(client.media, '<img src="moon.png">[sound:sun.mp3]');
@@ -176,7 +176,7 @@ test(
 );
 
 test("the server can fill an empty poll with the requested object and older servers can use a separate download", async () => {
-  const { createRelayAdapter } = await import("../src/index.js");
+  const { createRelayAdapter } = await import("../src/index.ts");
   const id = "2".repeat(64),
     token = "3".repeat(64);
   for (const inline of [true, false]) {
