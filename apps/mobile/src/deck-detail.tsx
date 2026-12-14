@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCollectionWrite } from "./use-collection-write";
 import { useDeckRoutes } from "./layout";
 import { useButtonAction } from "@orbit/react-hooks";
@@ -54,7 +55,7 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
   return { busy, share, confirmDelete };
 }
 
-export function DeckBody({ deck }: { deck: NamedDeck }) {
+export function DeckBody({ deck, warning }: { deck: NamedDeck; warning?: ReactNode }) {
   const routes = useDeckRoutes();
   const { deckId: id, path, totalIncludingChildren } = deck;
   return (
@@ -64,6 +65,7 @@ export function DeckBody({ deck }: { deck: NamedDeck }) {
       listHeader={<CardHeader inset title="Subdecks" />}
       header={
         <>
+          {warning}
           {path.includes("::") && (
             <Text style={s.sub}>{path.split("::").slice(0, -1).join(" › ")}</Text>
           )}

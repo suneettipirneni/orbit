@@ -1,3 +1,4 @@
+import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
 import { SyncNotice } from "./sync-notice";
@@ -151,7 +152,7 @@ function Decks({ library }: { library: boolean }) {
       </Stack.Toolbar>
     </>
   );
-  if (!data || error)
+  if (!data)
     return (
       <>
         {header}
@@ -163,8 +164,10 @@ function Decks({ library }: { library: boolean }) {
   const searching = !!query.trim() || available;
   const next = decks.find((d) => due(d) > 0);
   const fresh = !decks.some((d) => d.totalIncludingChildren);
+  const warning = error ? <RefreshNotice retry={refresh} /> : null;
   const lead = (
     <>
+      {warning}
       {pairing ? (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           Preparing a separate collection…
@@ -233,6 +236,7 @@ function Decks({ library }: { library: boolean }) {
   if (split)
     return (
       <LibrarySplit
+        warning={warning}
         selection={selection}
         select={select}
         onDelete={() => {
@@ -259,7 +263,9 @@ function Decks({ library }: { library: boolean }) {
         available={available}
         resetFilter={() => setAvailable(false)}
         header={
-          searching || (library && !fresh) ? null : (
+          searching || (library && !fresh) ? (
+            warning
+          ) : (
             <>
               {lead}
               {!fresh && <Today data={data} />}

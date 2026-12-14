@@ -30,6 +30,7 @@ export function LibrarySplit({
   pick,
   busy,
   lead,
+  warning,
   sample,
   selection,
   select,
@@ -46,6 +47,7 @@ export function LibrarySplit({
   pick: () => void;
   busy: boolean;
   lead: ReactNode;
+  warning: ReactNode;
   sample: ReactNode;
 }) {
   const [expanded, expand] = useState(true);
@@ -191,7 +193,7 @@ export function LibrarySplit({
         }
       >
         {selected ? (
-          <DeckBody key={selected.deckId} deck={selected} />
+          <DeckBody key={selected.deckId} deck={selected} warning={warning} />
         ) : (
           <LibraryOverview data={data} lead={lead} sample={sample} select={select} />
         )}

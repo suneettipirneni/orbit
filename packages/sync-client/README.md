@@ -55,8 +55,14 @@ client.dispose();
   available snapshot. Subscribe after `ready` and treat returned data as immutable.
 - `client.invalidate(["decks"])` coalesces affected reads. `await deck.refresh()` waits
   for a local read. During refresh, the previous value remains readable. Check
-  `deck.getError()` for a background failure. For a failed cold read, call
-  `await client.retry(query)` and get the replacement handle with `preload`.
+  `deck.getError()` for a background failure. By default a failed cold read rejects `ready`.
+  Call `await client.retry(query)` and get the replacement handle with `preload`.
+- If a screen has its own retry UI, set `initialErrorValue: null` and include `null`
+  in the query's result type. The first failure now resolves `ready` with a readable
+  `null` snapshot. Read the reason with `getError()` or `useQueryError(handle)`.
+  Retry with `handle.refresh()` on the same handle. After a successful read,
+  a later failure preserves the last visible data and any pending optimistic edits.
+  The [library test](../../apps/sync/test/library-read.test.ts) exercises both paths in Chrome.
 - When a commit returns the new data, `deck.update(() => saved)` publishes it immediately.
   When the commit happened elsewhere, `await deck.invalidate()` discards a read started
   before the change and waits for the new local result.

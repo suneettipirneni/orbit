@@ -65,3 +65,50 @@ test("invalidations coalesce and disposal aborts the pending local read", async 
   await assert.rejects(deck.ready);
   assert.equal(deck.hasValue, false);
 });
+
+test("a discarded first read cannot take away the retry screen or replace a warm library on failure", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const first = Promise.withResolvers();
+  const cold = Error("Library unavailable");
+  const warm = Error("Refresh interrupted");
+  const saved = { due: 3 };
+  const updated = { due: 2 };
+  const results = [first.promise, cold, saved, warm, updated];
+  const query = {
+    key: "library",
+    initialErrorValue: null,
+    load() {
+      const result = results.shift();
+      if (result instanceof Error) throw result;
+      return result;
+    },
+  };
+  const library = client.preload(query);
+  const snapshots = [];
+  library.subscribe(() => snapshots.push(library.getSnapshot()));
+  // A grade arrives before the first successful result has been published.
+  // Its replacement read fails. No screen has ever seen a usable value.
+  const pending = library.invalidate();
+  first.resolve({ due: 4 });
+  await pending;
+  assert.equal(library.getSnapshot(), null);
+  assert.equal(library.getError(), cold);
+  await client.retry(query);
+  assert.equal(client.preload(query), library);
+  assert.equal(library.getSnapshot(), saved);
+  assert.equal(library.getError(), undefined);
+
+  // A failed refresh must not publish a fresh object or reapply edits.
+  const settle = library.optimistic((deck) => ({ due: deck.due - 1 }));
+  const visible = library.getSnapshot();
+  await library.invalidate();
+  assert.equal(library.getSnapshot(), visible);
+  assert.equal(library.getError(), warm);
+  settle();
+  assert.equal(library.getSnapshot(), saved);
+  await library.refresh();
+  assert.equal(library.getSnapshot(), updated);
+  assert.equal(library.getError(), undefined);
+  assert.deepEqual(snapshots, [null, saved, visible, visible, saved, updated]);
+});

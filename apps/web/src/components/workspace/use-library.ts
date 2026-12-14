@@ -5,10 +5,16 @@ import type { LibraryQuery } from "./library-query";
 import { useStudyDayRefresh } from "./use-study-day-refresh";
 
 export function useLibrary(library: LibraryQuery) {
-  const { data, error: initialError } = useLiveQuery(library);
+  const data = useLiveQuery(library) ?? undefined;
   const failure = useQueryError(library);
   const [actionError, setError] = useState("");
-  const error = actionError || (failure instanceof Error ? failure.message : initialError);
+  const error =
+    actionError ||
+    (failure instanceof Error
+      ? failure.message
+      : failure === undefined
+        ? ""
+        : "Unable to load collection.");
   async function refresh() {
     // Focus, study-day changes and host notifications all invalidate the
     // same handle. An in-flight read may predate the latest commit.
@@ -17,9 +23,7 @@ export function useLibrary(library: LibraryQuery) {
   }
   type Data = NonNullable<typeof data>;
   function setData(change: (value: Data) => Data) {
-    library.update((current) =>
-      current.data ? { ...current, data: change(current.data) } : current,
-    );
+    library.update((current) => (current ? change(current) : current));
   }
   const onRefresh = useEffectEvent(refresh);
   useStudyDayRefresh(data?.nextDayAt, refresh);

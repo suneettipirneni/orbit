@@ -25,6 +25,13 @@ export type LiveQuery<T> = {
   key: string;
   dependencies?: readonly string[];
   load: (signal: AbortSignal) => Promise<T> | T;
+  /**
+   * Optional value to show if the first local read fails. For example, a
+   * library screen can use null to render its own Retry button. The error
+   * stays available through getError(). Later failures preserve whatever
+   * the user was already reading. Omit this to reject ready on cold failure.
+   */
+  initialErrorValue?: T;
 };
 
 export interface Resource<T> extends Store<T> {
@@ -32,7 +39,7 @@ export interface Resource<T> extends Store<T> {
   /** Shared cold-read promise. Background refreshes never replace it. */
   readonly ready: Promise<void>;
   readonly hasValue: boolean;
-  /** A refresh failure leaves the last good value readable. A failed cold read rejects ready. */
+  /** The latest read error. A subsequent successful read clears it. */
   getError(): unknown;
   /** Join an in-flight read. Use invalidate if that read may predate a commit. */
   refresh(): Promise<void>;

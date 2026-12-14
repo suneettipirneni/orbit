@@ -681,7 +681,12 @@ function SyncIndicator() {
   snapshot synchronously. On a cold mount it calls [`use(resource.ready)`](https://react.dev/reference/react/use)
   before subscribing to the current selection. No network promise
   enters Suspense. Handle initial local read failures with a scoped Error Boundary and a retry
-  that creates a fresh handle. For mount-only reads use the existing
+  that creates a fresh handle. The [mobile](../apps/mobile/src/use-library.ts) and
+  [web](../apps/web/src/components/workspace/library-query.ts) libraries opt into a
+  different recovery path with `initialErrorValue: null`. This lets the screen offer
+  Retry on its original handle. A later failure updates only the error subscription,
+  leaving the deck list and search in place. The [Chrome regression test](../apps/sync/test/library-read.test.ts)
+  checks focus and input text through failure and recovery. For mount-only reads use the existing
   [`useAsyncRead`](../packages/react-hooks/src/use-async-read.ts) above the consuming boundary.
 - Keep ready resources ready. [`useSyncExternalStore`](https://react.dev/reference/react/useSyncExternalStore)
   supplies cached, immutable snapshots with structural sharing and selector equality. Never

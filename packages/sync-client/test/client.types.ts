@@ -18,6 +18,15 @@ export async function typeContract(adapter: SyncAdapter, store: RelayStore) {
       return { name: "Science", due: 4 };
     },
   };
+  // A retry screen may render before there is data. Selectors must handle
+  // that case even when the loader itself always returns a populated deck.
+  const library = client.preload<{ due: number } | null>({
+    key: "library",
+    initialErrorValue: null,
+    load: async () => ({ due: 4 }),
+  });
+  // @ts-expect-error The first failed read has no due count.
+  void library.getSnapshot().due;
   const deck = client.preload(query);
   await deck.ready;
   const due: number = selectSnapshot(deck, (state) => state.due)();

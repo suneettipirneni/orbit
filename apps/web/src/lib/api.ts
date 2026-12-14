@@ -29,15 +29,8 @@ export async function request<K extends keyof Commands>(
   return result;
 }
 export async function getLibrary(signal?: AbortSignal) {
-  try {
-    const library = (await request("library", {}, signal)) as Library & { desktop: boolean };
-    return { data: { ...library, fetchedAt: Date.now() }, error: "" };
-  } catch (error) {
-    return {
-      data: undefined,
-      error: error instanceof Error ? error.message : "Unable to load collection.",
-    };
-  }
+  const library = (await request("library", {}, signal)) as Library & { desktop: boolean };
+  return { ...library, fetchedAt: Date.now() };
 }
 
 export async function attachment(name: string, file?: File, signal?: AbortSignal) {

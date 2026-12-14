@@ -1,3 +1,4 @@
+import { RefreshNotice } from "../../../src/refresh-notice";
 import { useStudyLayout } from "../../../src/layout";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { DeckBody, useDeckActions } from "../../../src/deck-detail";
@@ -22,7 +23,7 @@ function DeckDetail() {
   const { data, error, refresh } = useDeckTree();
   const deck = flatten(data ?? []).find((d) => d.deckId === id);
   const { busy, share, confirmDelete } = useDeckActions(deck, router.back);
-  if (!deck || error)
+  if (!deck)
     return <LoadError error={error || (data ? "Deck no longer available." : "")} retry={refresh} />;
   const { path } = deck;
   return (
@@ -50,7 +51,7 @@ function DeckDetail() {
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
-      <DeckBody deck={deck} />
+      <DeckBody deck={deck} warning={error ? <RefreshNotice retry={refresh} /> : null} />
     </>
   );
 }

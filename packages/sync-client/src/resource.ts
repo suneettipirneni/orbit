@@ -61,6 +61,22 @@ export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
         if (signal.aborted) throw error;
         if (dirty) continue;
         failure = error;
+        // Only this point knows which reads actually reached the screen.
+        // A loader can finish successfully and still be discarded because
+        // an edit arrived mid-read. In that case the next failed read is
+        // still the first result, so the screen still needs its retry UI.
+        //
+        //   cold failure -> initialErrorValue + error -> retry on same handle
+        //   warm failure -> previous view     + error -> no blank screen
+        //
+        // Keep a successful snapshot's exact reference on failure. Readers
+        // subscribed only to data should not rerender for an error change.
+        if (!loaded && query.initialErrorValue !== undefined) {
+          base = query.initialErrorValue;
+          loaded = true;
+          publish();
+          continue;
+        }
         state.publish(state.getSnapshot() + 1);
         if (!loaded) throw error;
       }
