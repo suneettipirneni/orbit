@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { importDeck } from "./import-fixture.ts";
 import { fixture, grade } from "./fixture.ts";
+import { credential, manage, verifier } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 
@@ -20,10 +21,13 @@ test(
   "Mac and iOS exchange decks, edited content, review history, progress and media",
   { skip: !simulator },
   async (t) => {
-    const { mac, relay, config, startRelay, connect, cleanup } = fixture(t);
+    const { mac, relay, config, owner, startRelay, connect, cleanup } = fixture(t);
     config.url = (await startRelay()).url;
     writeFileSync(join(mac, "collection.media", "moon.png"), Buffer.alloc(1024 * 1024 + 42, 7));
-    const invitation = await publishSeed(mac, relay, config);
+    owner.url = config.url;
+    const invitation = await publishSeed(mac, relay, { ...config, token: credential() });
+    const hash = verifier(invitation.token);
+    await manage(owner, { action: "invite", verifier: hash });
     const directory = join(mac, "collection.media");
     const media = openOrbitMedia(directory, config);
     cleanup.push(() => media.close());
@@ -67,6 +71,15 @@ test(
     const route = "/" + randomUUID();
     let served = false;
     const seed = createServer((req, res) => {
+      if (served && req.url === route + "/revoke" && req.method === "POST") {
+        // Simulate an owner revoking the phone. The phone never gets
+        // the operator secret, even inside this disposable test host.
+        void manage(owner, { action: "revoke", id: hash.slice(0, 16) }).then(
+          () => res.writeHead(204).end(),
+          () => res.writeHead(500).end(),
+        );
+        return;
+      }
       if (served || req.url !== route) {
         res.writeHead(404).end();
         return;
@@ -108,6 +121,12 @@ test(
         .join("\n"),
     );
     assert.ok(served, "Simulator did not fetch the disposable collection");
+    const sessions = await manage(owner, { action: "list" });
+    assert(
+      sessions.some(
+        (s) => s.client === "ios" && s.status === "revoked" && s.invitation === hash.slice(0, 16),
+      ),
+    );
     let page = await peer.step(false, AbortSignal.timeout(5000));
     for (let i = 0; i < 8 && page.more; i++) {
       page = await peer.step(false, AbortSignal.timeout(5000));

@@ -25,7 +25,8 @@ actor OrbitPairing {
         if files.fileExists(atPath: stage.path) { try files.removeItem(at: stage) }
         try files.createDirectory(at: stage, withIntermediateDirectories: false)
         defer { try? files.removeItem(at: stage) }
-        let link = try await SnapshotDownload(invite: invite, cache: cache).restore(in: stage)
+        let (device, pending) = try await invite.claim(at: target)
+        let link = try await SnapshotDownload(invite: device, cache: cache).restore(in: stage)
         let id = UUID().uuidString
         try LinkKeychain.save(link, id: id)
         do {
@@ -37,6 +38,7 @@ actor OrbitPairing {
             LinkKeychain.remove(id)
             throw error
         }
+        if let pending { LinkKeychain.remove(pending) }
         try? files.removeItem(at: cache)
     }
 }

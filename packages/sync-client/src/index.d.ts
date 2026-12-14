@@ -27,6 +27,8 @@ export interface Resource<T> extends Store<T> {
   optimistic(project: (value: T) => T): (commit?: (value: T) => T) => void;
 }
 export interface SyncPage {
+  /** The server refused this credential. Pause until explicit retry. */
+  accessDenied?: boolean;
   receiving?: number;
   cursor: number;
   pending: number;
@@ -54,6 +56,7 @@ export interface MutationOptions<I, O> {
   optimistic?: (input: I) => (receipt?: O) => void;
 }
 export type SyncState = Readonly<{
+  accessDenied?: boolean;
   /** Local invalidations for the most recent media page. */
   keys?: readonly string[];
   /** Last page that changed local data. Idle polls and clean echoes keep this stable. */

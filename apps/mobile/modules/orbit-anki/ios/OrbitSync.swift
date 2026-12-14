@@ -19,7 +19,12 @@ extension Collection {
         var cursor = exchange.cursor
         if exchange.polling { idleRequest = exchange.task }
         defer { idleRequest = nil }
-        guard let page = try await exchange.page() else {
+        let response: RelayPage?
+        do { response = try await exchange.page() }
+        catch RelayError.accessDenied {
+            return try .denied(call("OrbitSync", ["action": "status"]))
+        }
+        guard let page = response else {
             let state = try call("OrbitSync", ["action":"status"])
             return OrbitProgress(cursor: cursor, changed: false, more: true,
                                  pending: try state.read("pending"), conflicts: try state.read("conflicts"))

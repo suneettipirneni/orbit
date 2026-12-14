@@ -104,6 +104,7 @@ export function openOrbitSync(
   if (!enrolled) throw Error("Pair with a seeded Orbit replica before syncing.");
   let closed = false,
     offline = false,
+    accessDenied = false,
     lastSync = 0;
   let active: ReturnType<typeof run> | undefined;
   let controller: AbortController | undefined;
@@ -139,8 +140,9 @@ export function openOrbitSync(
         waiting,
         AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
       );
-      lastSync = Date.now();
-      offline = false;
+      accessDenied = page.accessDenied === true;
+      offline = accessDenied;
+      if (!accessDenied) lastSync = Date.now();
       return page;
     } catch (error) {
       if (request.signal.aborted && !closed) return { ...client.status(), changed, more: true };
@@ -169,7 +171,12 @@ export function openOrbitSync(
       if (receipt.changed.length) notify("refresh");
       return receipt;
     },
-    status: () => ({ ...client.status(), offline, lastSync }),
+    status: () => ({
+      ...client.status(),
+      offline,
+      lastSync,
+      ...(accessDenied ? { accessDenied } : {}),
+    }),
     step(wait: boolean) {
       if (active) return active;
       active = run(wait).finally(() => {

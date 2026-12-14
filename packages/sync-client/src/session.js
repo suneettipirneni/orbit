@@ -3,12 +3,13 @@
 export function startSession(status, invalidate, adapter, scope = "collection") {
   let timer, request;
   let active = true,
+    denied = false,
     closed = false,
     dirty = false,
     waiting = false,
     failures = 0;
   function schedule(delay, wait = false) {
-    if (closed || !active) return;
+    if (closed || denied || !active) return;
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
   }
@@ -39,6 +40,24 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       }
       failures = 0;
       const { cursor, pending, conflicts } = page;
+      if (page.accessDenied) {
+        // Preserve the last confirmed time and the local outbox. Normal
+        // mutations still refresh counts without sending more credentials.
+        denied = true;
+        status.publish(
+          Object.freeze({
+            ...status.getSnapshot(),
+            cursor,
+            pending,
+            conflicts,
+            ...(scope === "media" ? { receiving: page.receiving ?? 0 } : {}),
+            offline: true,
+            accessDenied: true,
+          }),
+        );
+        void refreshLocal();
+        return;
+      }
       status.publish(
         Object.freeze({
           cursor,
@@ -112,6 +131,10 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
   schedule(0);
   return {
     wake,
+    retry() {
+      denied = false;
+      wake();
+    },
     setActive(value) {
       if (active === value) return;
       active = value;

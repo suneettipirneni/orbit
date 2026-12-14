@@ -15,7 +15,7 @@ import {
 
 export function validate(invite: Invite) {
   if (
-    invite.version !== 1 ||
+    (invite.version !== 1 && invite.version !== 2) ||
     typeof invite.token !== "string" ||
     typeof invite.manifest !== "string" ||
     typeof invite.secret !== "string" ||

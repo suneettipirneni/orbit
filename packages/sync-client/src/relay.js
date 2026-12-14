@@ -1,5 +1,7 @@
 import { applyDeltas, decodePage, deltaWindow, standardWindow } from "./delta.js";
 
+class AccessDenied extends Error {}
+
 // An adapter for any host that can supply an encrypted outbox and atomic
 // apply. The browser app proxies this through its private collection owner.
 export function createRelayAdapter({
@@ -66,6 +68,7 @@ export function createRelayAdapter({
         wait: wait && !packets.length && !pullThrough,
       }),
     });
+    if (response.status === 401) throw new AccessDenied("Sync relay returned 401");
     if (!response.ok) throw Error("Sync relay returned " + response.status);
     const responsePage = await response.json();
     const { head, changes, compact } = decodePage(responsePage, page.cursor, packets, collection);
@@ -75,7 +78,14 @@ export function createRelayAdapter({
   }
 
   async function step(wait, signal) {
-    const { head, changes, page, preview } = await exchange(signal, wait);
+    let result;
+    try {
+      result = await exchange(signal, wait);
+    } catch (error) {
+      if (!(error instanceof AccessDenied)) throw error;
+      return { ...(await store.status()), changed: false, more: false, accessDenied: true };
+    }
+    const { head, changes, page, preview } = result;
     if (channel === "collection" && page.packets.length) pullThrough = head;
     const keys = await applyDeltas(store, changes, collection, signal);
     // Ordered replay is authoritative. A corrupt or obsolete speculative

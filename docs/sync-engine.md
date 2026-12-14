@@ -10,8 +10,14 @@ the private invitation, installs a separate copy, then follows independent colle
 attachment chunks separately from note transactions. [Review prefetch](../apps/sync/test/media-priority.test.ts)
 prioritizes note attachments for the current card and up to two upcoming cards after
 pairing. Prioritizing the initial seed and atomically recording file intent alongside
-note changes remain open. Invitations are reusable and per-device
-revocation is still pending.
+note changes remain open. [Device sessions](../apps/sync/README.md#manage-device-access)
+follow [Linear’s session controls](https://linear.app/docs/security-and-access#sessions)
+for listing sessions, revoking one or all others and expiring inactive sessions after
+30 days. Orbit uses a separate owner credential, 24-hour single-use invitations
+and explicit owner confirmation for returning offline devices. The server keeps
+credential verifiers and never needs the private seed to make access decisions.
+[Recovery tests](../apps/sync/test/sessions.test.ts) exercise competing claims,
+revocation across restarts and replay of work saved during a long absence.
 The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes the current
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.

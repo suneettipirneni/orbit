@@ -22,7 +22,7 @@ function percentiles(times: number[]) {
 }
 
 test("reconnect after 10,000 offline changes while grading", async (t) => {
-  const { mac, phone, connect, config, startRelay } = fixture(t);
+  const { mac, phone, connect, config, configFor, startRelay } = fixture(t);
   config.url = (await startRelay()).url;
   if (reviews) studySeed(mac, phone, backlog);
   const authorSlices: number[] = [],
@@ -43,7 +43,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
       received = 0,
       first = 0;
     const relay = createRelayAdapter({
-      ...config,
+      ...configFor(peer === author ? mac : phone),
       store: { ...peer, apply: peer.applyCooperatively },
       // Model latency in both directions and charge serialized bytes on
       // each leg, including JSON framing. No HTTP or crypto mocks.
@@ -83,6 +83,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     try {
       while (peer.status().cursor < backlog) {
         const page = await relay.step(false, AbortSignal.timeout(15000));
+        assert(!page.accessDenied);
         assert.equal(page.conflicts, 0);
         if (++pages === 1) first = performance.now() - start;
         assert(pages < 1000);

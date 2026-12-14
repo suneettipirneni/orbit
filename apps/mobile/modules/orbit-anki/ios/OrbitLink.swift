@@ -49,8 +49,12 @@ enum LinkKeychain {
     }
 
     static func save(_ link: OrbitLink, id: String) throws {
+        try saveData(JSONEncoder().encode(link), id: id)
+    }
+
+    static func saveData(_ data: Data, id: String) throws {
         var query = item(id)
-        query[kSecValueData as String] = try JSONEncoder().encode(link)
+        query[kSecValueData as String] = data
         query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else {
@@ -59,10 +63,19 @@ enum LinkKeychain {
     }
 
     static func load(_ id: String) throws -> Data {
+        guard let data = try lookup(id) else {
+            throw OrbitError("The Orbit Sync keys for this profile are unavailable.")
+        }
+        return data
+    }
+
+    static func lookup(_ id: String) throws -> Data? {
         var query = item(id)
         query[kSecReturnData as String] = true
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess,
               let bytes = result as? Data else {
             throw OrbitError("The Orbit Sync keys for this profile are unavailable.")
         }

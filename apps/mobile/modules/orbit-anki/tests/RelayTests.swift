@@ -12,7 +12,14 @@ struct RelayTests {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let target = root.appending(path: "Replica")
+        let invite = try JSONDecoder().decode(OrbitInvite.self, from: bytes)
+        // Lose the claim response. The installer has to reuse the pending key.
+        let (claimed, pending) = try await invite.claim(at: target)
+        #expect(claimed.token != invite.token)
         try await OrbitPairing.shared.install(bytes, at: target)
+        let pendingID = try #require(pending)
+        #expect(try LinkKeychain.lookup(pendingID) == nil)
+        #expect(try OrbitLink.read(target)?.token == claimed.token)
         let id = try String(contentsOf: target.appending(path: "orbit-account"), encoding: .utf8)
         defer { LinkKeychain.remove(id) }
         #expect(!FileManager.default.fileExists(atPath: target.appending(path: "orbit-sync.json").path))
@@ -85,6 +92,16 @@ struct RelayTests {
         try Data("From iOS".utf8).write(to: target.appending(path: "collection.media/phone.txt"))
         let sent = try #require(try await resumed.step(wait: false))
         #expect(sent.cursor == 7 && sent.pending == 0)
+
+        var revoke = URLRequest(url: url.appending(path: "revoke"))
+        revoke.httpMethod = "POST"
+        let (_, response) = try await URLSession.shared.data(for: revoke)
+        #expect((response as? HTTPURLResponse)?.statusCode == 204)
+        _ = try await phone.saveDeck("Science::Local", id: optics.deckId)
+        let paused = try #require(try await phone.syncOrbit(wait: false))
+        #expect(paused.accessDenied == true && paused.pending == 1 && paused.cursor == receipt.cursor)
+        let pausedMedia = try #require(try await resumed.step(wait: false))
+        #expect(pausedMedia.accessDenied == true && pausedMedia.cursor == 7)
     }
 }
 

@@ -10,6 +10,8 @@ final class RelaySession: NSObject, URLSessionTaskDelegate {
     }
 }
 
+enum RelayError: Error { case accessDenied }
+
 struct OrbitProgress: Encodable, Sendable {
     let cursor: Int
     let changed: Bool
@@ -18,6 +20,13 @@ struct OrbitProgress: Encodable, Sendable {
     let conflicts: Int
     var receiving: Int? = nil
     var keys: [String]? = nil
+    var accessDenied: Bool? = nil
+
+    static func denied(_ state: Object) throws -> OrbitProgress {
+        try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
+                          pending: state.read("pending"), conflicts: state.read("conflicts"),
+                          receiving: state["receiving"] as? Int, accessDenied: true)
+    }
 }
 
 // Both streams use the same bounded page format and redirect policy. Keep
@@ -71,6 +80,7 @@ struct RelayExchange: Sendable {
         let result = await task.result
         if task.isCancelled { return nil }
         let (bytes, response) = try result.get()
+        if (response as? HTTPURLResponse)?.statusCode == 401 { throw RelayError.accessDenied }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw OrbitError("Sync unavailable.")
         }

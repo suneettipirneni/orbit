@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { manage, verifier } from "../pairing/grants.ts";
 import { fixture } from "./fixture.ts";
 import { join } from "node:path";
 
@@ -12,14 +13,14 @@ test(
       await import("../../../packages/collection/src/native/engine.ts");
     const { listen } = await import("../../api/src/server.ts");
     const { writeFileSync, readFileSync, existsSync } = await import("node:fs");
-    const { mac, phone, config, startRelay, cleanup } = fixture(t);
+    const { mac, phone, config, configFor, phoneConfig, owner, startRelay, cleanup } = fixture(t);
     const server = await startRelay();
     config.url = server.url;
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
     const errors: string[] = [];
     async function open(folder: string) {
-      writeFileSync(join(folder, "orbit-sync.json"), JSON.stringify(config));
+      writeFileSync(join(folder, "orbit-sync.json"), JSON.stringify(configFor(folder)));
       const engine = startWorkspaceEngine({
         databasePath: join(folder, "collection.anki2"),
         profile: "Replica",
@@ -134,6 +135,20 @@ test(
       }),
       [],
     );
+    // A revoked device gets a local status notice. The notice and any
+    // unsent edits stay scoped to that workspace.
+    owner.url = server.url;
+    await manage(owner, { action: "revoke", id: verifier(phoneConfig.token).slice(0, 16) });
+    const notice = b.page.getByText(/Sync access expired or revoked/);
+    await notice.waitFor();
+    assert(await input.evaluate((node) => node === document.activeElement));
+    await b.page.getByRole("button", { name: "New deck", exact: true }).first().click();
+    await b.page.getByPlaceholder("Deck name").fill("Saved here");
+    await b.page.getByRole("button", { name: "Create deck", exact: true }).click();
+    await b.page.locator('.queue button[aria-label="Saved here"]').first().waitFor();
+    await b.page.getByRole("button", { name: "Retry sync" }).click();
+    assert.equal((await b.engine.call("orbitLocalStatus", {}))?.pending, 1);
+    assert.equal(await a.page.getByText(/Sync access expired or revoked/).count(), 0);
     assert.deepEqual(errors, []);
   },
 );

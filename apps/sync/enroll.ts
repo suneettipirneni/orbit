@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { credential, provision } from "./pairing/grants.ts";
 import { endpoint } from "./pairing/format.ts";
 import { stageDatabase, stageMedia } from "./pairing/source.ts";
 import { publishSeed } from "./pairing/publish.ts";
@@ -33,9 +34,9 @@ export async function enroll(source: string, root: string, url: string) {
       join(dirname(source), "collection.media"),
       join(mac, "collection.media"),
     );
-    const invite = await publishSeed(mac, relay, config);
+    const invite = await publishSeed(mac, relay, { ...config, token: credential() });
     const options = { mode: 0o600, flag: "wx" };
-    await writeFile(join(relay, "token"), config.token, options);
+    provision(root, config.url, config.token, undefined, invite);
     await writeFile(join(mac, "orbit-sync.json"), JSON.stringify(config), options);
     const invitation = join(root, "join.orbit");
     await writeFile(invitation, JSON.stringify(invite), options);

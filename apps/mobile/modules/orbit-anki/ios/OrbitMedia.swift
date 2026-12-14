@@ -50,7 +50,10 @@ actor OrbitMedia {
         var cursor = exchange.cursor
         var changed = Set<String>()
         var more = true
-        if let page = try await exchange.page() {
+        let response: RelayPage?
+        do { response = try await exchange.page() }
+        catch RelayError.accessDenied { return try .denied(command(link, "status")) }
+        if let page = response {
             idle = nil
             for row in page.changes {
                 try Task.checkCancellation()

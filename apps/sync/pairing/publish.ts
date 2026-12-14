@@ -67,5 +67,5 @@ export async function publishSeed(
   const snapshot: Manifest = { version: 1, key: config.key, database, media };
   const manifest = await put(Buffer.from(JSON.stringify(snapshot)), "manifest");
   await recordMediaSeed(folder, media);
-  return { version: 1, url, token: config.token, manifest, secret: secret.toString("base64") };
+  return { version: 2, url, token: config.token, manifest, secret: secret.toString("base64") };
 }

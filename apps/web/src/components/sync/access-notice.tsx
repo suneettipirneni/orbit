@@ -1,0 +1,19 @@
+import { useMediaStatus, useSyncClient, useSyncStatus } from "@orbit/react-hooks";
+import { Button } from "@orbit/ui/button";
+
+// Browser-only workspaces have no desktop Sync settings screen. Keep
+// studying available and let the owner restore access out of band.
+export function AccessNotice() {
+  const client = useSyncClient();
+  const denied = useSyncStatus((s) => s.accessDenied);
+  const mediaDenied = useMediaStatus((s) => s.accessDenied);
+  if (!denied && !mediaDenied) return null;
+  return (
+    <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
+      <span role="status">Sync access expired or revoked. Changes are saved on this device.</span>
+      <Button size="sm" variant="outline" action={client.syncNow}>
+        Retry sync
+      </Button>
+    </div>
+  );
+}

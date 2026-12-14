@@ -24,6 +24,7 @@ export function validSyncSettings(value: unknown): value is SyncSettings {
 }
 
 export interface OrbitSyncStatus {
+  accessDenied?: boolean;
   cursor: number;
   pending: number;
   conflicts: number;

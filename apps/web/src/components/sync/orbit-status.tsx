@@ -18,13 +18,15 @@ function MediaStatus() {
   return (
     <>
       <p>
-        {media.offline
-          ? "Attachment sync unavailable"
-          : media.pending || media.receiving
-            ? "Syncing attachments…"
-            : media.lastSync
-              ? "Attachments up to date"
-              : "Checking attachments…"}
+        {media.accessDenied
+          ? "Attachment sync paused"
+          : media.offline
+            ? "Attachment sync unavailable"
+            : media.pending || media.receiving
+              ? "Syncing attachments…"
+              : media.lastSync
+                ? "Attachments up to date"
+                : "Checking attachments…"}
       </p>
       {media.conflicts > 0 && <p role="alert">{media.conflicts} attachment conflicts preserved</p>}
     </>
@@ -45,13 +47,15 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
       <CardHeader>
         <CardTitle>Orbit Sync</CardTitle>
         <CardDescription role="status">
-          {state.offline
-            ? "Offline · Saved on this Mac"
-            : state.pending
-              ? "Sending changes…"
-              : state.lastSync
-                ? "Connected"
-                : "Connecting…"}
+          {state.accessDenied
+            ? "Sync access expired or revoked · Saved on this device"
+            : state.offline
+              ? "Offline · Saved on this Mac"
+              : state.pending
+                ? "Sending changes…"
+                : state.lastSync
+                  ? "Connected"
+                  : "Connecting…"}
         </CardDescription>
         <CardAction>
           <Button disabled={retry.pending} action={() => retry.run().catch(() => null)}>

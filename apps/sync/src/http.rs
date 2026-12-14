@@ -1,6 +1,7 @@
 //! Authenticate before reading request bodies and bound in-flight work,
 //! including idle readers. Only health checks are public.
 use crate::{
+    access::{self, Access, Credential, Role},
     log::Log,
     protocol::{Exchange, Page, Window},
 };
@@ -14,22 +15,24 @@ use axum::{
 };
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
-use subtle::ConstantTimeEq;
 use tokio::sync::Semaphore;
 
 const MAX_BODY: usize = 8 * 1024 * 1024;
 
 #[derive(Clone)]
 struct Relay {
-    authorization: Arc<String>,
+    access: Arc<Access>,
     permits: Arc<Semaphore>,
+    management: Arc<Semaphore>,
 }
 
-pub fn router(log: Log, media: Log, token: &str, objects: PathBuf) -> Router {
+pub fn router(log: Log, media: Log, access: Arc<Access>, objects: PathBuf) -> Router {
     let relay = Relay {
-        authorization: Arc::new(format!("Bearer {token}")),
+        access,
         permits: Arc::new(Semaphore::new(32)),
+        management: Arc::new(Semaphore::new(4)),
     };
+    let auth = |role| middleware::from_fn_with_state((relay.clone(), role), authenticate);
     Router::new()
         // A media backlog never sits ahead of a grade in the reader's log.
         .route("/v1/changes", post(changes).with_state(log))
@@ -39,21 +42,40 @@ pub fn router(log: Log, media: Log, token: &str, objects: PathBuf) -> Router {
             get(crate::snapshot::download).layer(axum::Extension(objects)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY))
-        .route_layer(middleware::from_fn_with_state(relay.clone(), authenticate))
+        .route_layer(auth(Role::Device))
+        .route(
+            "/v1/pair",
+            post(access::claim)
+                .layer(DefaultBodyLimit::max(1024))
+                .layer(auth(Role::Invite)),
+        )
+        .route(
+            "/v1/sessions",
+            post(access::manage)
+                .layer(DefaultBodyLimit::max(1024))
+                .layer(auth(Role::Owner)),
+        )
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
 }
-async fn authenticate(State(relay): State<Relay>, req: Request, next: Next) -> Response {
-    let supplied = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .map(|v| v.as_bytes())
-        .unwrap_or_default();
-    if !bool::from(relay.authorization.as_bytes().ct_eq(supplied)) {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-    let Ok(_permit) = relay.permits.try_acquire() else {
+async fn authenticate(
+    State((relay, role)): State<(Relay, Role)>,
+    mut req: Request,
+    next: Next,
+) -> Response {
+    // Reserve capacity for revocation even if all device polls are busy.
+    let pool = if matches!(role, Role::Owner) {
+        &relay.management
+    } else {
+        &relay.permits
+    };
+    let Ok(_permit) = pool.try_acquire() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
+    let user = match relay.access.authenticate(req.headers(), role).await {
+        Ok(user) => user,
+        Err(status) => return status.into_response(),
+    };
+    req.extensions_mut().insert(user);
     let mut response = next.run(req).await;
     response.headers_mut().insert(
         header::CACHE_CONTROL,
@@ -64,6 +86,7 @@ async fn authenticate(State(relay): State<Relay>, req: Request, next: Next) -> R
 
 async fn changes(
     State(log): State<Log>,
+    axum::Extension(user): axum::Extension<Credential>,
     headers: HeaderMap,
     Json(input): Json<Exchange>,
 ) -> Result<Json<Page>, StatusCode> {
@@ -83,8 +106,13 @@ async fn changes(
     // Subscribe before checking the head. No SQLite lock is held while idle.
     if input.wait && input.packets.is_empty() {
         let mut rx = log.subscribe();
+        let mut access = user.subscribe();
         if *rx.borrow_and_update() == input.cursor {
-            let _ = tokio::time::timeout(Duration::from_secs(10), rx.changed()).await;
+            tokio::select! {
+                _ = rx.changed() => {},
+                _ = access.changed() => {},
+                _ = tokio::time::sleep(Duration::from_secs(10)) => {},
+            }
         }
     }
     let hints = if input.protocol.is_none() {
@@ -92,7 +120,7 @@ async fn changes(
     } else {
         Default::default()
     };
-    tokio::task::spawn_blocking(move || log.exchange(input, window, hints))
+    tokio::task::spawn_blocking(move || user.authorized(|| log.exchange(input, window, hints)))
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map(Json)

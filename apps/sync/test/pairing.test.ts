@@ -15,6 +15,7 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { openCollection } from "@orbit/anki-core";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
+import { devices } from "../devices.ts";
 import { enroll } from "../enroll.ts";
 import { joinReplica } from "../join.ts";
 import { digest } from "../pairing/format.ts";
@@ -107,7 +108,12 @@ test("enrollment forks a read-only source, authenticates chunks, and catches up 
   );
   using peer = openCollection(join(target, "collection.anki2"));
   assert.deepEqual(peer.query("SELECT key FROM config WHERE key='addon_private'"), []);
-  const b = replica(peer, JSON.parse(readFileSync(join(target, "orbit-sync.json"), "utf8")));
+  const device = JSON.parse(readFileSync(join(target, "orbit-sync.json"), "utf8"));
+  assert.equal(invite.version, 2);
+  assert.notEqual(device.token, invite.token);
+  assert.notEqual(device.token, config.token);
+  await assert.rejects(joinReplica(invite, join(root, "another")), /409/);
+  const b = replica(peer, device);
   assert.equal(b.status().cursor, 0);
   assert.deepEqual(peer.query("SELECT ease FROM revlog"), [[4]]);
   assert.deepEqual(peer.query("SELECT * FROM cards"), host.query("SELECT * FROM cards"));
@@ -128,4 +134,37 @@ test("refuse existing destinations, nonlocal cleartext and symlinked media", asy
   await assert.rejects(enroll(source, dest, local), /symlink/);
   assert.equal(existsSync(dest), false);
   assert.ok(existsSync(source));
+});
+
+test("the operator can invite a second installation, identify its session and revoke it without sharing owner access", async (t) => {
+  const { root, cleanup, source } = original(t);
+  const pair = join(root, "pair");
+  const { relay, mac } = await enroll(source, pair, local);
+  const ownerFile = join(pair, "owner.json");
+  const owner = JSON.parse(readFileSync(ownerFile, "utf8"));
+  assert.equal(statSync(ownerFile).mode & 0o777, 0o600);
+  assert.equal(statSync(join(relay, "access.sqlite")).mode & 0o777, 0o600);
+  assert(!existsSync(join(relay, "token")));
+  const desktop = JSON.parse(readFileSync(join(mac, "orbit-sync.json"), "utf8"));
+  const registry = readFileSync(join(relay, "access.sqlite"));
+  for (const secret of [owner.token, owner.seed.secret, desktop.key, desktop.token]) {
+    assert(!registry.includes(secret));
+  }
+  owner.url = (await startRelay(cleanup, relay)).url;
+  writeFileSync(ownerFile, JSON.stringify(owner));
+  const file = join(pair, "second.orbit");
+  const waiting = await devices(pair, "invite", file);
+  await assert.rejects(devices(pair, "invite", file), /EEXIST/);
+  const invite = JSON.parse(readFileSync(file, "utf8"));
+  const id = digest(Buffer.from(invite.token)).slice(0, 16);
+  assert(waiting.some((s) => s.id === id && s.status === "waiting"));
+  assert(!readFileSync(file).includes(owner.token));
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  const target = join(root, "second");
+  await joinReplica(invite, target);
+  const session = (await devices(pair, "list")).find((s) => s.invitation === id);
+  assert(session && session.status === "active");
+  const revoked = await devices(pair, "revoke", session.id);
+  assert.equal(revoked.find((s) => s.id === session.id)?.status, "revoked");
+  assert.equal(revoked.find((s) => s.id === owner.device)?.status, "active");
 });

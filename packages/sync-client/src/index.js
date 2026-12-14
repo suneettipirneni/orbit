@@ -78,8 +78,8 @@ export function createSyncClient({ capacity = 128, conflicts } = {}) {
     },
     disconnect,
     syncNow() {
-      session?.wake();
-      transfers?.wake();
+      session?.retry();
+      transfers?.retry();
     },
     setActive(active) {
       session?.setActive(active);

@@ -1,5 +1,5 @@
 import { useStudyLayout } from "./layout";
-import { useButtonAction, useSyncStatus, useMediaStatus } from "@orbit/react-hooks";
+import { useButtonAction, useSyncClient, useSyncStatus, useMediaStatus } from "@orbit/react-hooks";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
 import { router, Stack } from "expo-router";
@@ -17,6 +17,9 @@ import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
 
 function SyncNotice() {
+  const client = useSyncClient();
+  const denied = useSyncStatus((state) => state.accessDenied);
+  const mediaDenied = useMediaStatus((state) => state.accessDenied);
   const media = useMediaStatus((state) =>
     state.conflicts
       ? `${state.conflicts} attachment conflicts preserved`
@@ -35,19 +38,29 @@ function SyncNotice() {
         ? "Offline · One change saved on this device"
         : "Offline · " + state.pending + " changes saved on this device";
     }) || media;
-  if (count)
-    return (
-      <Button
-        secondary
-        label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
-        press={() => router.push("/conflicts")}
-      />
-    );
-  return notice ? (
-    <Text accessibilityLiveRegion="polite" style={s.sub}>
-      {notice}
-    </Text>
-  ) : null;
+  return (
+    <>
+      {(denied || mediaDenied) && (
+        <>
+          <Text accessibilityLiveRegion="polite" style={s.sub}>
+            Sync access expired or revoked · Saved on this device
+          </Text>
+          <Button secondary label="Retry sync" press={() => client.syncNow()} />
+        </>
+      )}
+      {count > 0 ? (
+        <Button
+          secondary
+          label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
+          press={() => router.push("/conflicts")}
+        />
+      ) : !denied && !mediaDenied && notice ? (
+        <Text accessibilityLiveRegion="polite" style={s.sub}>
+          {notice}
+        </Text>
+      ) : null}
+    </>
+  );
 }
 
 export function LibraryScreen({ library = false }: { library?: boolean }) {

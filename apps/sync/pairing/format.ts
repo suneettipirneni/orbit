@@ -8,7 +8,7 @@ export const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).
 export const objectId = /^[0-9a-f]{64}$/;
 
 export interface Invite {
-  version: 1;
+  version: 1 | 2;
   url: string;
   token: string;
   manifest: string;

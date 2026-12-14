@@ -12,6 +12,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { openCollection } from "@orbit/anki-core";
 import { downloadSeed, validate } from "./pairing/download.ts";
+import { claim } from "./pairing/claim.ts";
 import type { Invite } from "./pairing/format.ts";
 
 // A paired profile only becomes visible after the complete seed authenticates
@@ -29,7 +30,8 @@ export async function joinReplica(invite: Invite, target: string, signal?: Abort
   const stage = await mkdtemp(join(dirname(target), ".orbit-stage-"));
   try {
     await writeFile(join(stage, ".gitignore"), "*\n", { flag: "wx" });
-    const { config, downloaded } = await downloadSeed(invite, stage, cache, signal);
+    const device = await claim(invite, cache, target, signal);
+    const { config, downloaded } = await downloadSeed(device.invite, stage, cache, signal);
     {
       using db = openCollection(join(stage, "collection.anki2"));
       const stream = db.query("SELECT cursor FROM orbit_stream");
@@ -53,6 +55,7 @@ export async function joinReplica(invite: Invite, target: string, signal?: Abort
     await rename(stage, target);
     // The cache may predate this attempt. Only unlink objects verified
     // against this invite. Cleanup failures must not undo a successful join.
+    if (device.path) await unlink(device.path).catch(() => {});
     for (const id of downloaded) await unlink(join(cache, id)).catch(() => {});
     await rmdir(cache).catch(() => {});
   } finally {

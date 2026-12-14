@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { credential, provision } from "./pairing/grants.ts";
 import { openCollection } from "../../packages/anki-core/src/index.ts";
 
 // Never open or replace an existing profile. Both replicas must start from
@@ -14,7 +15,9 @@ export function setup(root: string, url = "http://127.0.0.1:4181/v1/changes") {
   const phone = join(root, "phone");
   for (const directory of [relay, mac, phone])
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-  writeFileSync(join(relay, "token"), token, { mode: 0o600 });
+  writeFileSync(join(root, ".gitignore"), "*\n");
+  const phoneConfig = { token: credential(), key, url };
+  const owner = provision(root, url, token, phoneConfig.token);
   const seed = join(mac, "collection.anki2");
   {
     using db = openCollection(seed, { create: true });
@@ -33,8 +36,12 @@ export function setup(root: string, url = "http://127.0.0.1:4181/v1/changes") {
   copyFileSync(seed, join(phone, "collection.anki2"));
   const config = { token, key, url };
   for (const directory of [mac, phone])
-    writeFileSync(join(directory, "orbit-sync.json"), JSON.stringify(config), { mode: 0o600 });
-  return { config, mac, phone, relay };
+    writeFileSync(
+      join(directory, "orbit-sync.json"),
+      JSON.stringify(directory === phone ? phoneConfig : config),
+      { mode: 0o600 },
+    );
+  return { config, phoneConfig, owner, mac, phone, relay };
 }
 
 if (import.meta.main) {

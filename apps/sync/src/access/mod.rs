@@ -1,0 +1,173 @@
+//! Data requests, one-use invitations and operator commands have disjoint
+//! credentials. Access checks never need the collection encryption key.
+mod store;
+use crate::{log::storage_error, protocol::valid_hex};
+use axum::{
+    http::{header, HeaderMap, StatusCode},
+    Extension, Json,
+};
+use rusqlite::Connection;
+use sha2::{Digest, Sha256};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, RwLock},
+};
+use subtle::ConstantTimeEq;
+use tokio::sync::watch;
+
+#[derive(Clone, Copy)]
+pub enum Role {
+    Device,
+    Invite,
+    Owner,
+}
+
+fn valid(s: &str) -> bool {
+    s.len() == 64 && valid_hex(s)
+}
+
+pub struct Access {
+    db: Option<Mutex<Connection>>,
+    legacy: Option<String>,
+    // Readers hold this lock only during a storage operation. Slow bodies
+    // and long polls must never keep an owner from revoking a session.
+    gate: RwLock<()>,
+    revision: watch::Sender<()>,
+}
+
+#[derive(Clone)]
+pub struct Credential {
+    access: Arc<Access>,
+    hash: String,
+    revision: watch::Receiver<()>,
+}
+
+impl Access {
+    pub fn open(root: &Path) -> Result<Arc<Self>, Box<dyn std::error::Error>> {
+        let path = root.join("access.sqlite");
+        let (db, legacy) = if path.try_exists()? {
+            let mut db = Connection::open(path)?;
+            store::initialize(&mut db)?;
+            (Some(Mutex::new(db)), None)
+        } else {
+            let raw = std::fs::read_to_string(root.join("token"))?;
+            if !valid(raw.trim()) {
+                return Err("Invalid legacy token file.".into());
+            }
+            (None, Some(verifier(raw.trim())))
+        };
+        Ok(Arc::new(Self {
+            db,
+            legacy,
+            gate: Default::default(),
+            revision: watch::channel(()).0,
+        }))
+    }
+
+    pub async fn authenticate(
+        self: &Arc<Self>,
+        headers: &HeaderMap,
+        role: Role,
+    ) -> Result<Credential, StatusCode> {
+        let token = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .filter(|t| valid(t))
+            .ok_or(StatusCode::UNAUTHORIZED)?;
+        let credential = Credential {
+            access: self.clone(),
+            hash: verifier(token),
+            // Subscribe before the first check so revocation during body parsing
+            // cannot leave a denied reader asleep until the idle timeout.
+            revision: self.revision.subscribe(),
+        };
+        tokio::task::spawn_blocking(move || {
+            credential.check(role)?;
+            Ok(credential)
+        })
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    }
+}
+
+fn verifier(token: &str) -> String {
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+impl Credential {
+    fn db(&self) -> Result<std::sync::MutexGuard<'_, Connection>, StatusCode> {
+        self.access
+            .db
+            .as_ref()
+            .ok_or(StatusCode::UNAUTHORIZED)?
+            .lock()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+    }
+    fn check(&self, role: Role) -> Result<(), StatusCode> {
+        let allowed = if let Some(token) = &self.access.legacy {
+            matches!(role, Role::Device) && bool::from(token.as_bytes().ct_eq(self.hash.as_bytes()))
+        } else {
+            store::allowed(&*self.db()?, &self.hash, role).map_err(storage_error)?
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(StatusCode::UNAUTHORIZED)
+        }
+    }
+    pub fn subscribe(&self) -> watch::Receiver<()> {
+        self.revision.clone()
+    }
+
+    // Recheck after the HTTP body or a long poll. A completed revocation
+    // fences both logs and seed reads, including requests already in flight.
+    pub fn authorized<T>(
+        &self,
+        operation: impl FnOnce() -> Result<T, StatusCode>,
+    ) -> Result<T, StatusCode> {
+        let _gate = self
+            .access
+            .gate
+            .read()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        self.check(Role::Device)?;
+        operation()
+    }
+}
+
+pub async fn claim(
+    Extension(user): Extension<Credential>,
+    Json(input): Json<store::Claim>,
+) -> Result<StatusCode, StatusCode> {
+    tokio::task::spawn_blocking(move || {
+        store::claim(&mut *user.db()?, &user.hash, input)?;
+        Ok(StatusCode::NO_CONTENT)
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+}
+
+pub async fn manage(
+    Extension(user): Extension<Credential>,
+    Json(input): Json<store::Command>,
+) -> Result<Json<Vec<store::Session>>, StatusCode> {
+    tokio::task::spawn_blocking(move || {
+        let revoke = matches!(
+            input,
+            store::Command::Revoke { .. } | store::Command::RevokeOthers { .. }
+        );
+        let _gate = user
+            .access
+            .gate
+            .write()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let sessions = store::manage(&mut *user.db()?, input)?;
+        if revoke {
+            user.access.revision.send_replace(());
+        }
+        Ok(Json(sessions))
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+}

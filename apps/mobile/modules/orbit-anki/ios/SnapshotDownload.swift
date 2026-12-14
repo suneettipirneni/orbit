@@ -10,7 +10,7 @@ struct OrbitInvite: Decodable, Sendable {
 
     func validate() throws {
         try OrbitLink.validate(url, token: token)
-        guard version == 1, secret.count == 32, OrbitLink.validID(manifest) else {
+        guard version == 1 || version == 2, secret.count == 32, OrbitLink.validID(manifest) else {
             throw OrbitError("Invalid Orbit invitation.")
         }
     }
@@ -30,7 +30,7 @@ struct OrbitInvite: Decodable, Sendable {
     }
 }
 
-private extension SHA256.Digest {
+extension SHA256.Digest {
     var hex: String { map { String(format: "%02x", $0) }.joined() }
 }
 

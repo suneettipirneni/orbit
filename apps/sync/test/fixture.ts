@@ -48,17 +48,23 @@ export function fixture(t: TestContext) {
     for (const close of cleanup.reverse()) await close();
     rmSync(root, { recursive: true, force: true });
   });
-  const { mac, phone, config, relay } = setup(join(root, "sandbox"));
+  const { mac, phone, config, relay, owner, phoneConfig } = setup(join(root, "sandbox"));
+  // Tests bind an ephemeral port after enrollment. Share that URL while
+  // retaining the separate credentials issued to each profile.
+  const configFor = (dir: string) => (dir === phone ? { ...phoneConfig, url: config.url } : config);
   const connect = (dir: string, schedule?: Parameters<typeof replica>[2]) => {
     const db = openCollection(join(dir, "collection.anki2"));
     cleanup.push(() => db.close());
-    return { db, ...replica(db, config, schedule) };
+    return { db, ...replica(db, configFor(dir), schedule) };
   };
   return {
     relay,
+    owner,
+    phoneConfig,
     mac,
     phone,
     config,
+    configFor,
     connect,
     cleanup,
     startRelay: (port?: number) => startRelay(cleanup, relay, port),

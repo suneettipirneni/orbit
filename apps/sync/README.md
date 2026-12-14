@@ -9,7 +9,7 @@ Clients send changes immediately and use a 10-second long poll while idle.
 Use **test copies**. Keep the original and a separate backup. The initial encrypted
 snapshot can include cards, review history and media. After pairing, attachments have
 their own transfer queue so a large file cannot hold up an answer.
-There is no account recovery or per-device revocation yet.
+New enrollments support [per-device access](#manage-device-access). Keep the owner file safe. There is no account recovery.
 
 **Upgrading an experimental replica** requires every linked device to finish
 uploading and downloading with the old builds first. Check for zero pending
@@ -40,11 +40,13 @@ outside the collection. All regular media files are included, even unreferenced 
 apart from Finder metadata and the media trash.
 
 - Keep `pair/mac` local. Open it with the [Mac or web commands below](#connect-the-apps).
-- Copy **only** `pair/relay` to the host. Include its token and entire `objects` folder.
+- Copy **only** `pair/relay` to the host. Include `access.sqlite` and the entire `objects` folder.
   Start the [Rust server](#run-the-rust-server) before pairing other devices.
-- Transfer `pair/join.orbit` privately to a device you trust. **Anyone with this reusable
-  invitation can read and change the collection.** Keep it out of source control, web
-  hosting and shared storage. A token alone cannot decrypt the seed.
+- Protect `pair/owner.json` separately. It contains the administrator credential and seed secret.
+  Keep a private backup off the host, separate from the enrolled Mac.
+- Transfer `pair/join.orbit` privately. **The first device to claim this file can read
+  and change the collection.** The first invitation lasts 24 hours from initial server
+  startup. Delete it after installation. Keep all invitations out of shared storage.
 
 ### Join from another device
 
@@ -66,6 +68,40 @@ If the transfer stops, retry with the same invitation and destination. Clients r
 cached ciphertext and fetch missing or corrupt objects. They verify the files and open
 the native database in staging before installing it. The first connection then replays
 all later changes. Pairing leaves existing profiles in place and does not merge them.
+
+## Manage device access
+
+Run these commands on a trusted computer with the original `owner.json`. You can move
+that file to its own private directory and pass the new directory as the first argument.
+
+```sh
+node apps/sync/devices.ts .orbit-data/pair list
+node apps/sync/devices.ts .orbit-data/pair invite .orbit-data/pair/second.orbit
+node apps/sync/devices.ts .orbit-data/pair revoke DEVICE_ID
+node apps/sync/devices.ts .orbit-data/pair revoke-others KEEP_DEVICE_ID
+node apps/sync/devices.ts .orbit-data/pair resume DEVICE_ID
+```
+
+Use the 16-character IDs from `list`. The client label is self-reported. Match a device
+using its invitation ID and pairing time. The list omits raw credentials. Each new
+invitation is good for one installation within 24 hours of issue. If registration
+times out, check that its ID is waiting before sharing the file. Use a new filename
+for each invitation. The three-card sample supports management but has no seed to share.
+
+- **Lost device or invite.** Revoke the device ID or its invitation ID. The server
+  checks access again after idle polls and before each log transaction or seed read.
+  Revoking an invitation after it was claimed also blocks the corresponding device.
+  `revoke-others` preserves one active device, defaulting to the original Mac,
+  and cancels all other sessions and waiting invites. Revocation is permanent.
+- **Returning after 30 days offline.** A device session expires after 30 days without
+  server activity. Confirm its identity, run `resume` for its expired ID, then choose
+  **Retry sync** in the library. A rejected credential pauses automatic network
+  requests. The local collection and pending work remain available. Restarting the
+  app also checks access again. `resume` cannot reactivate a revoked device.
+- **Limits.** Revocation cannot retract downloads, stop data already in transit,
+  rotate encryption keys or erase a lost device. Secure the owner file independently.
+  Anyone with that file can issue new invitations. If it was on a lost device, treat
+  the whole enrollment as compromised. Preserve private copies of all unsent changes.
 
 ## Start a sample pair instead
 
@@ -89,7 +125,7 @@ the same point so the original Anki IDs and scheduling state agree.
 ## Run the Rust server
 
 Copy `apps/sync` to the host, or build a binary for its OS and CPU. These commands assume a
-Rust toolchain, a C compiler for bundled SQLite, and a private directory containing `token`
+Rust toolchain, a C compiler for bundled SQLite, and a private directory containing `access.sqlite`
 from setup. Run as a dedicated user with read/write access to that directory.
 
 ```sh
@@ -110,9 +146,10 @@ sync.example.org {
 
 Forward the Authorization header. Allow at least 15 seconds per request. Keep the cleartext
 listener private. `ORBIT_BIND` changes the listen address. Run separate processes with distinct
-directories, ports and credentials for independent collections. A new relay can also be
-provisioned with a `token` file containing 32 random bytes as 64 lowercase hexadecimal
-characters. Use the same token in each device configuration.
+directories, ports and credentials for independent collections. Legacy directories containing
+only a `token` file for authentication retain shared data access and v1 pairing.
+They have no individual session controls. Never replace a live access registry
+with a fresh enrollment or a legacy token.
 
 ### Container option
 
@@ -128,7 +165,9 @@ docker run -d --name orbit-sync --restart unless-stopped \
 ```
 
 Stop the service before backing up the entire directory, including `stream.sqlite`,
-`media.sqlite`, their journal files, `token` and `objects/`. Keep the original seed
+`media.sqlite`, `access.sqlite`, their journal files, any legacy `token` and `objects/`.
+Restoring stale access records can undo revocations. Recheck grants before exposing
+any restored server to the network. Keep the original seed
 and key separately. The relay alone cannot reconstruct a collection. Restoring an older
 stream will cause devices ahead of its cursor to stop syncing. Preserve all device copies
 and recover the latest stream before resuming. Both logs currently grow without compaction.
@@ -316,6 +355,13 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
 
 ## Protocol and limits
 
+- `POST /v1/sessions` requires the owner credential. `POST /v1/pair` requires an
+  invitation. Both accept at most 1 KiB of JSON. A device generates its own random
+  credential, keeps it through interrupted pairing and submits only a verifier
+  when claiming an invitation. Only the original verifier can retry that claim
+  within the invitation window. The relay stores SHA-256 digests of random bearer
+  strings and records platform, issuance, approximate last activity and revocation.
+  The owner credential and invitation cannot access the data routes directly.
 - `GET /v1/objects/{digest}` requires the same bearer token as the log. Objects are
   addressed by SHA-256 of their sealed bytes. The encrypted manifest lists file names,
   byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
@@ -359,13 +405,14 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   of expanded ciphertext. Full-size fragments retain the 256 KiB target. After
   a failed request the client retries at the standard limit. Media stays on
   the original limits. The service limits request bodies to 8 MiB and accepts
-  up to 32 simultaneous authenticated requests.
+  up to 32 simultaneous data and pairing requests plus four operator requests.
 - In a negotiated response, `echo: true` replaces the body of a packet just
   submitted by this request. The relay checks duplicate bytes before returning
   a receipt. The caller restores the exact bytes from that request by ID and
   verifies them as usual. A later read or another device still gets the full
   ciphertext. Every entry retains its ordered cursor and server verdict.
-- The prototype trusts the relay's ordering and all paired devices. A shared bearer token has no per-device revocation. Key rotation, signed device
+- The prototype trusts the relay's ordering and all paired devices.
+  Key rotation, signed device
   membership, quotas, compaction and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting

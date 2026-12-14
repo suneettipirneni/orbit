@@ -12,7 +12,7 @@ test(
     const { writeFileSync } = await import("node:fs");
     const { startWorkspaceEngine } =
       await import("../../../packages/collection/src/native/engine.ts");
-    const { mac, config, startRelay, cleanup, phone } = fixture(t);
+    const { mac, config, configFor, startRelay, cleanup, phone } = fixture(t);
     const stalled = createServer(() => {});
     stalled.listen(0, "127.0.0.1");
     await once(stalled, "listening");
@@ -20,7 +20,7 @@ test(
     assert(address && typeof address === "object");
     config.url = "http://127.0.0.1:" + address.port + "/v1/changes";
     for (const directory of [mac, phone])
-      writeFileSync(join(directory, "orbit-sync.json"), JSON.stringify(config));
+      writeFileSync(join(directory, "orbit-sync.json"), JSON.stringify(configFor(directory)));
     const start = (directory: string) => {
       const engine = startWorkspaceEngine({
         databasePath: join(directory, "collection.anki2"),
@@ -83,9 +83,9 @@ test("the Mac and web scheduler asks for the next card's media while the current
   const { startWorkspaceEngine } =
     await import("../../../packages/collection/src/native/engine.ts");
   const { openOrbitMedia } = await import("../../../packages/collection/src/native/orbit-media.ts");
-  const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
+  const { mac, phone, connect, config, configFor, startRelay, cleanup } = fixture(t);
   config.url = (await startRelay()).url;
-  writeFileSync(join(phone, "orbit-sync.json"), JSON.stringify(config));
+  writeFileSync(join(phone, "orbit-sync.json"), JSON.stringify(configFor(phone)));
   const sender = connect(mac);
   const [[nid]] = sender.db.query("SELECT nid FROM cards ORDER BY due LIMIT 1 OFFSET 1");
   const note = sender.db.invoke<{ fields: string[] }>("GetNote", { nid });
