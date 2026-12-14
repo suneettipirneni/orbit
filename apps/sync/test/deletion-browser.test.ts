@@ -17,7 +17,11 @@ test(
     const peer = connect(phone);
     const local = connect(mac);
     const { id } = libraryCommands(peer.db, "Study").createDeck({ name: "Stars" });
-    const [[cid]] = peer.db.query("SELECT id FROM cards ORDER BY due LIMIT 1");
+    // Move the exact question we will reveal. A due position is a
+    // scheduling detail and cannot identify the card under test.
+    const [[cid]] = peer.db.query(
+      "SELECT c.id FROM cards c JOIN notes n ON n.id=c.nid WHERE n.flds LIKE 'Closest star to Earth?%'",
+    );
     peer.db.invoke("SetDeck", { cardIds: [cid], deckId: id });
     const push = () => peer.step(false, AbortSignal.timeout(5000));
     await push();
@@ -48,10 +52,13 @@ test(
     await page.goto(api.url);
     await page.locator(".queue button[aria-label=Stars]").first().click();
     await button("Study deck").click();
+    // Check the question, then its answer, before deleting on the
+    // other device. This separates initial rendering failures from
+    // failures to keep the already-revealed answer during replay.
+    const frame = page.frameLocator('iframe[title="Study card"]');
+    await frame.getByText("Closest star to Earth?", { exact: true }).waitFor();
     await button("Show answer").click();
-    const face = page
-      .frameLocator('iframe[title="Study card"]')
-      .getByText("The Sun", { exact: true });
+    const face = frame.getByText("The Sun", { exact: true });
     await face.waitFor();
     await button("Easy").waitFor();
     peer.db.invoke("RemoveDecks", { dids: [id] });
