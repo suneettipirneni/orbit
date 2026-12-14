@@ -15,6 +15,7 @@ let owner: ReturnType<typeof openOwner> | undefined = openOwner(
   source,
   source.create ?? false,
   notify,
+  queueBackground,
 );
 let restoredBackup = false;
 let closing = false;
@@ -39,20 +40,42 @@ async function dispatch(command: string, input: Record<string, unknown>) {
   if (closing) throw Error("The collection is closing.");
   if (command === "quitWorkspace") {
     preparingQuit = true;
-    await owner?.sync.prepareQuit();
+    if (!owner?.orbit) await owner?.sync.prepareQuit();
     return null;
   }
   if (preparingQuit && !controls.has(command)) throw Error("The collection is closing.");
   if (command === "resumeImportedCollection") {
     if (owner || input.profile !== source.profile)
       throw Error("The active collection changed during import.");
-    owner = openOwner(source, false, notify);
+    owner = openOwner(source, false, notify, queueBackground);
     restoredBackup = input.restoredBackup === true;
     notify("reload");
     return null;
   }
   const current = owner;
   if (!current) throw Error("The collection is being replaced.");
+  if (command === "orbitSyncStep") return current.orbit?.step(input.wait === true) ?? null;
+  if (current.orbit) {
+    if (command === "native" && input.action === "sync") {
+      current.orbit.wake();
+      return null;
+    }
+    if (command === "syncOverview")
+      return {
+        ...current.sync.routes.syncOverview(),
+        orbit: current.orbit.status(),
+        signedIn: false,
+        automatic: false,
+      };
+    if (command === "syncActivity")
+      return { ...current.sync.routes.syncActivity(), orbit: current.orbit.status() };
+    if (
+      Object.hasOwn(current.sync.routes, command) &&
+      command !== "workspacePrompt" &&
+      command !== "answerWorkspacePrompt"
+    )
+      throw Error("Anki sync is unavailable for an Orbit Sync replica.");
+  }
   if (Object.hasOwn(current.sync.routes, command)) {
     const result = await callRoute(current.sync.routes, command, input);
     if (
@@ -62,7 +85,7 @@ async function dispatch(command: string, input: Record<string, unknown>) {
       input.direction
     ) {
       await current.close(false);
-      owner = openOwner(source, false, notify);
+      owner = openOwner(source, false, notify, queueBackground);
       owner.sync.startMedia();
       notify("reload");
     }
@@ -100,8 +123,11 @@ async function dispatch(command: string, input: Record<string, unknown>) {
     return await callRoute(current.routes, command, input);
   } finally {
     if (current.released) owner = undefined;
-    else if (current.history.update()) notify("refresh");
-    if (command === "library" && startupSyncPending && owner === current) {
+    else if (current.history.update()) {
+      notify("refresh");
+      current.orbit?.wake();
+    }
+    if (!current.orbit && command === "library" && startupSyncPending && owner === current) {
       startupSyncPending = false;
       setTimeout(
         () => queueBackground(() => current === owner && current.sync.startAutomatic()),
@@ -121,7 +147,7 @@ if (source.automaticSync) {
   setInterval(
     () =>
       queueBackground(() => {
-        if (!owner || owner.sync.busy) return;
+        if (!owner || owner.orbit || owner.sync.busy) return;
         const settings = owner.sync.routes.syncOverview();
         if (!settings.signedIn || !settings.mediaEnabled || !settings.periodicMinutes) {
           nextMediaCheck = Date.now();
@@ -149,6 +175,11 @@ async function reply(message: { id: number; command: string; input: Record<strin
   }
 }
 port.onMessage((message) => {
+  if (message.command === "orbitSyncStep") {
+    // Begin at a command boundary, then release the queue before network I/O.
+    queueBackground(() => void reply(message));
+    return;
+  }
   if (message.command === "cancelPresetOptimization") {
     if (optimization && message.input?.job === optimization.job)
       optimization.controller.abort(
@@ -171,6 +202,7 @@ port.onMessage((message) => {
   if (message.close) {
     if (closing) return;
     closing = true;
+    owner?.orbit?.close();
     // An in-flight sign-in or full transfer may be waiting on the network.
     const stopped = owner?.sync.shutdown();
     tail = tail.then(async () => {

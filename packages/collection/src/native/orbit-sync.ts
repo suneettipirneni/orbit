@@ -1,0 +1,125 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { CoreCollection } from "@orbit/anki-core";
+import { setImmediate as yieldToOwner } from "node:timers/promises";
+
+import { createRelayAdapter, type Packet, type OutboxPage } from "@orbit/sync-client";
+interface Config {
+  key: string;
+  token: string;
+  url: string;
+}
+interface Status {
+  cursor: number;
+  pending: number;
+  conflicts: number;
+}
+
+export function replica(
+  core: CoreCollection,
+  config: Config,
+  schedule?: (work: () => { changed: string[] }) => Promise<{ changed: string[] }>,
+) {
+  const { key, token, url } = config;
+  if (!/^[0-9a-f]{64}$/.test(key) || key === token) throw Error("Invalid Orbit Sync key.");
+  const rpc = <T>(action: string, input: object = {}) =>
+    core.invoke<T>("OrbitSync", { action, ...input });
+  rpc("enable", { key });
+  const pending = () => rpc<OutboxPage>("pending");
+  const status = () => rpc<Status>("status");
+  function apply(cursor: number, packet: Packet) {
+    return rpc<{ changed: string[]; conflict?: boolean }>("apply", { cursor, packet });
+  }
+  const adapter = createRelayAdapter({
+    url,
+    token,
+    store: {
+      pending,
+      status,
+      apply: (cursor, packet) =>
+        schedule ? schedule(() => apply(cursor, packet)) : apply(cursor, packet),
+    },
+  });
+  return { apply, ...adapter, pending, status };
+}
+
+// Network waits are never part of the collection's serial command queue.
+// Multiple renderer requests share the active page for this profile.
+export function openOrbitSync(
+  core: CoreCollection,
+  notify: (event: string) => void,
+  enqueue: (work: () => void) => void,
+) {
+  const file = join(dirname(core.databasePath), "orbit-sync.json");
+  const enrolled = !!core.query("SELECT 1 FROM sqlite_master WHERE name='orbit_stream'").length;
+  if (!existsSync(file)) {
+    if (enrolled) throw Error("Restore this replica’s orbit-sync.json before opening.");
+    return;
+  }
+  if (!enrolled) throw Error("Pair with a seeded Orbit replica before syncing.");
+  let closed = false,
+    offline = false,
+    lastSync = 0;
+  let active: ReturnType<typeof run> | undefined;
+  let controller: AbortController | undefined;
+  let waiting = false;
+  function local<T>(fn: () => T) {
+    return new Promise<T>((resolve, reject) =>
+      enqueue(() => {
+        if (closed) return reject(Error("Profile closed"));
+        try {
+          resolve(fn());
+        } catch (error) {
+          reject(error);
+        }
+      }),
+    );
+  }
+  let changed = false;
+  const client = replica(core, JSON.parse(readFileSync(file, "utf8")), async (work) => {
+    const result = await local(work);
+    changed ||= result.changed.length > 0;
+    await yieldToOwner();
+    return result;
+  });
+  async function run(wait: boolean) {
+    const request = new AbortController();
+    controller = request;
+    waiting = wait && client.status().pending === 0;
+    changed = false;
+    try {
+      const page = await client.step(
+        waiting,
+        AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
+      );
+      lastSync = Date.now();
+      offline = false;
+      return page;
+    } catch (error) {
+      if (request.signal.aborted && !closed) return { ...client.status(), changed, more: true };
+      offline = true;
+      throw error;
+    } finally {
+      waiting = false;
+      if (changed && !closed) notify("refresh");
+    }
+  }
+  return {
+    status: () => ({ ...client.status(), offline, lastSync }),
+    step(wait: boolean) {
+      if (active) return active;
+      active = run(wait).finally(() => {
+        active = undefined;
+      });
+      return active;
+    },
+    wake() {
+      if (waiting) controller?.abort();
+      notify("syncActivity");
+    },
+    close() {
+      closed = true;
+      controller?.abort();
+    },
+  };
+}

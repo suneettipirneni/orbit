@@ -1,0 +1,99 @@
+//! One sync stream per collection. The backend owns the SQLite connection
+//! and serializes these commands with scheduler operations.
+mod apply;
+mod journal;
+mod merge;
+mod packet;
+mod rows;
+
+use anki::backend::Backend;
+use apply::{apply, conflicts};
+use journal::{capture, pending};
+use packet::Packet;
+use ring::digest;
+use rows::TABLES;
+use rusqlite::{Connection, Error::InvalidQuery, Result};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+enum Request {
+    Enable { key: String },
+    Pending,
+    Status,
+    Conflicts,
+    Apply { cursor: i64, packet: Packet },
+}
+
+// Store a key fingerprint on disk. The key itself and capture triggers are
+// connection-local and must be installed again after each open.
+fn enable(db: &Connection, secret: &str) -> Result<Value> {
+    let key = hex::decode(secret).map_err(|_| InvalidQuery)?;
+    if key.len() != 32 || db.query_row("SELECT ver FROM col", [], |r| r.get::<_, i64>(0))? != 18 {
+        return Err(InvalidQuery);
+    }
+    let identity = hex::encode(digest::digest(&digest::SHA256, &key));
+    let tx = db.unchecked_transaction()?;
+    tx.execute_batch("
+        CREATE TABLE IF NOT EXISTS orbit_stream(singleton INTEGER PRIMARY KEY CHECK(singleton=1), identity TEXT NOT NULL, cursor INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_shadow(kind TEXT,k TEXT,confirmed TEXT NOT NULL, pending INTEGER NOT NULL, PRIMARY KEY(kind,k)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS orbit_conflicts(cursor INTEGER PRIMARY KEY,id TEXT NOT NULL,body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_received(id TEXT PRIMARY KEY,cursor INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TEMP TABLE IF NOT EXISTS orbit_local(enabled INTEGER,secret BLOB);
+        CREATE TEMP TABLE IF NOT EXISTS orbit_touched(kind TEXT,k TEXT,prior TEXT,PRIMARY KEY(kind,k));")?;
+    tx.execute(
+        "INSERT OR IGNORE INTO orbit_stream VALUES(1,?1,0)",
+        [&identity],
+    )?;
+    if tx.query_row("SELECT identity FROM orbit_stream", [], |r| {
+        r.get::<_, String>(0)
+    })? != identity
+    {
+        return Err(InvalidQuery);
+    }
+    tx.execute("DELETE FROM orbit_local", [])?;
+    tx.execute("INSERT INTO orbit_local VALUES(1,?1)", [key])?;
+    for table in TABLES {
+        table.install(&tx)?
+    }
+    tx.commit()?;
+    status(db)
+}
+
+fn status(db: &Connection) -> Result<Value> {
+    db.query_row(
+        "SELECT cursor, (SELECT count(*) FROM orbit_outbox),
+         (SELECT count(*) FROM orbit_conflicts) FROM orbit_stream",
+        [],
+        |r| {
+            Ok(json!({
+                "cursor":r.get::<_,i64>(0)?,
+                "pending":r.get::<_,i64>(1)?,
+                "conflicts":r.get::<_,i64>(2)?
+            }))
+        },
+    )
+}
+
+pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
+    let req: Request = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let hook = if matches!(req, Request::Enable { .. }) {
+        Some(capture as fn(&Connection) -> Result<()>)
+    } else {
+        None
+    };
+    backend.orbit_access(hook, |db| {
+        let result = match req {
+            Request::Enable { key } => enable(db, &key).map(|s| (s, false)),
+            Request::Pending => pending(db).map(|s| (s, false)),
+            Request::Status => status(db).map(|s| (s, false)),
+            Request::Conflicts => conflicts(db).map(|s| (s, false)),
+            Request::Apply { cursor, packet } => apply(db, cursor, packet),
+        };
+        result
+            .map(|(s, refresh)| (s.to_string(), refresh))
+            .map_err(|e| format!("Orbit Sync: {e}"))
+    })
+}

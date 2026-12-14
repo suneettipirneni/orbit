@@ -29,7 +29,8 @@ import {
 } from "react";
 import type { ExportSelection, NativeAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
-import { request, type getLibrary } from "../../lib/api";
+import type { LibraryQuery } from "./library-query";
+import { request } from "../../lib/api";
 import { deckQuery } from "../deck-library/deck-query";
 import { useImportFile } from "../text-import/use-import-file";
 import { DeckCovers } from "../deck-library/deck-mark";
@@ -120,7 +121,7 @@ function CollectionLoading() {
   );
 }
 
-export function Workspace({ initial }: { initial: ReturnType<typeof getLibrary> }) {
+export function Workspace({ initial }: { initial: LibraryQuery }) {
   return (
     <>
       <DesktopExit />
@@ -131,7 +132,7 @@ export function Workspace({ initial }: { initial: ReturnType<typeof getLibrary> 
   );
 }
 
-function OpenWorkspace({ initial }: { initial: ReturnType<typeof getLibrary> }) {
+function OpenWorkspace({ initial }: { initial: LibraryQuery }) {
   const library = useLibrary(initial);
   useEffect(() => {
     performance.mark("orbit:library-ready");

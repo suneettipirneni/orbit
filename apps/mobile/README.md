@@ -40,7 +40,9 @@ Start with a note, import an Anki deck package from Files, or choose the optiona
 
 The filter menu includes due, new, learning, review, marked, suspended and buried cards. Choose **Note types & templates** to preview a saved example or browse matching cards. Open a card to switch between Front, Back and Fields. Editing an existing note exposes its Anki HTML.
 
-Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export are for transferring copies. There is no automatic synchronization or reconciliation of review histories.
+Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export transfer copies and do not reconcile review histories.
+
+On `next`, a Debug build can connect a separate disposable collection to [Orbit Sync](../sync/README.md). Your regular collection stays local.
 
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 

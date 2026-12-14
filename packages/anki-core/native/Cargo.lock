@@ -1988,11 +1988,15 @@ dependencies = [
  "anki",
  "anki_proto",
  "anki_proto_gen",
+ "hex",
  "napi",
  "napi-build",
  "napi-derive",
  "prost",
  "prost-reflect",
+ "ring",
+ "rusqlite",
+ "serde",
  "serde_json",
 ]
 

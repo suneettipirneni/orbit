@@ -41,6 +41,7 @@
   "dependencies": {
     "@orbit/anki-core": "workspace:*",
     "@orbit/anki-renderer": "workspace:*",
-    "@orbit/contracts": "workspace:*"
+    "@orbit/contracts": "workspace:*",
+    "@orbit/sync-client": "workspace:*"
   }
 }

@@ -10,15 +10,27 @@ import { writePackageArchive, type ArchiveOptions } from "./write-archive.ts";
 export type WriteCollectionPackageOptions = ExportSource & ArchiveOptions;
 
 async function archiveDatabase(snapshot: string, legacy = false) {
-  if (!legacy) return compactSnapshot(snapshot);
-  const db = new DatabaseSync(snapshot, { readOnly: true, allowExtension: false });
+  const db = new DatabaseSync(snapshot, { allowExtension: false });
   let version;
   try {
+    db.exec("PRAGMA trusted_schema=OFF");
+    // The private copy may contain encrypted changes and plaintext pre-images
+    // for unacknowledged edits. Never ship these in a portable collection.
+    if (
+      db.prepare("SELECT 1 FROM sqlite_schema WHERE name='orbit_stream' AND type='table'").get()
+    ) {
+      db.exec(`PRAGMA secure_delete=ON;
+        DROP TABLE IF EXISTS orbit_stream;
+        DROP TABLE IF EXISTS orbit_outbox;
+        DROP TABLE IF EXISTS orbit_shadow;
+        DROP TABLE IF EXISTS orbit_conflicts;
+        DROP TABLE IF EXISTS orbit_received;`);
+    }
     version = db.prepare("SELECT ver FROM col").get()?.ver;
   } finally {
     db.close();
   }
-  if (version === 11) return compactSnapshot(snapshot);
+  if (!legacy || version === 11) return compactSnapshot(snapshot);
   if (version !== 18) throw Error("Legacy export requires Anki collection schema 11 or 18.");
   downgradeSnapshot(snapshot);
   return snapshot;

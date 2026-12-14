@@ -39,6 +39,9 @@ actor Collection {
     let folder: URL
     private var media: URL { folder.appending(path: "collection.media") }
     private var backend: Backend?
+    var orbitLink: OrbitLink?
+    var exchanging = false
+    var idleRequest: Task<(Data, URLResponse), Error>?
     var issued: Turn?
     var inverses: [Int: [HistoryEvent]] = [:]
     private enum Matches {
@@ -57,6 +60,19 @@ actor Collection {
         self.folder = folder
     }
 
+    func openIfNeeded() throws { _ = try engine() }
+
+    func invalidateRemoteChanges(_ keys: [String]) {
+        searches.removeAll()
+        inverses.removeAll()
+        guard let turn = issued else { return }
+        let note = try? rows("SELECT CAST(nid AS TEXT) FROM cards WHERE id=?", [turn.cardID]).first?.first as? String
+        if keys.contains("cards:[\(turn.cardID)]") || keys.contains("notes:[\(note ?? "")]") ||
+            keys.contains(where: { $0.hasPrefix("templates:") || $0.hasPrefix("notetypes:") || $0.hasPrefix("deck_config:") }) {
+            issued = nil
+        }
+    }
+
     private func engine() throws -> Backend {
         if let backend { return backend }
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
@@ -65,6 +81,10 @@ actor Collection {
             "collectionPath": folder.appending(path: "collection.anki2").path,
             "mediaFolderPath": media.path, "mediaDbPath": media.path + ".db2"
         ])
+        if let link = try OrbitLink.read(folder) {
+            _ = try handle.data("OrbitSync", ["action": "enable", "key": link.key])
+            orbitLink = link
+        }
         backend = handle
         return handle
     }
@@ -72,6 +92,10 @@ actor Collection {
     @discardableResult
     func call(_ method: String, _ input: Object = [:]) throws -> Object {
         let data = try engine().data(method, input)
+        if let idleRequest, method != "OrbitSync",
+           (try? rows("SELECT 1 FROM orbit_outbox LIMIT 1", []).isEmpty) == false {
+            idleRequest.cancel()
+        }
         guard let object = try JSONSerialization.jsonObject(with: data) as? Object else {
             throw OrbitError("Invalid response to \(method).")
         }

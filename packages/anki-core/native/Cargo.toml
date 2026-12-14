@@ -15,6 +15,10 @@ anki_proto_gen = { path = "../.cache/anki-26.09.4/rslib/proto_gen" }
 prost = "0.13"
 prost-reflect = { version = "0.14.7", features = ["serde"] }
 serde_json = "1"
+rusqlite = "0.36"
+ring = "0.17"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 napi = { version = "=3.14.2", default-features = false, features = ["napi8"] }

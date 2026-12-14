@@ -1,6 +1,6 @@
 import { ratingFeedbackMs } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
-import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction, useMutation, type ReadResult } from "@orbit/react-hooks";
 import {
   Suspense,
   use,
@@ -67,6 +67,10 @@ function StartReview({ deck, session, name }: { deck: string; session?: string; 
 function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initial: InitialTurn }) {
   const ready = use(initial);
   const [turn, set] = useState(ready.data ?? null);
+  const answer = useMutation(({ id, grade }: { id: string; grade: Grade }) => db.grade(id, grade), {
+    id: turn?.id,
+    lane: "review",
+  });
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
   const [error, fail] = useState(ready.error ?? "");
@@ -111,7 +115,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           // Save immediately, but let the native button finish before nextTurn
           // issues another card and starts its timer.
           await Promise.all([
-            db.grade(turn.id, grade),
+            answer.run({ id: turn.id, grade }),
             reduceMotion
               ? undefined
               : new Promise<void>((resolve) => setTimeout(resolve, ratingFeedbackMs)),

@@ -20,10 +20,16 @@ import { readLegacyProfile } from "./legacy-profile/index.ts";
 import { libraryCommands, studyTiming } from "./library.ts";
 import { maintenanceCommands } from "./maintenance/index.ts";
 import { createSyncController } from "./sync/index.ts";
+import { openOrbitSync } from "./orbit-sync.ts";
 import { backupFolder } from "./transfers/backups.ts";
 import { transferCommands } from "./transfers/index.ts";
 
-export function openOwner(source: ProfileSource, create: boolean, notify: (event: string) => void) {
+export function openOwner(
+  source: ProfileSource,
+  create: boolean,
+  notify: (event: string) => void,
+  enqueue: (work: () => void) => void,
+) {
   const core = openCollection(source.databasePath, {
     create,
     language: source.language,
@@ -40,6 +46,14 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
     if (event === "reopenAfterFullSync") replaced = true;
     else notify(event);
   });
+  const orbit = openOrbitSync(
+    core,
+    (event) => {
+      if (event === "refresh") history.update();
+      notify(event);
+    },
+    enqueue,
+  );
   function revision() {
     return Number(core.query("SELECT total_changes()")[0][0]);
   }
@@ -63,6 +77,7 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
       collectionId,
       language: source.language,
       async release() {
+        if (orbit) throw Error("Use a separate local profile for collection replacement.");
         await sync.shutdown();
         sets.close();
         core.close();
@@ -102,6 +117,7 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
     routes,
     history,
     sync,
+    orbit,
     get released() {
       return released;
     },
@@ -109,6 +125,7 @@ export function openOwner(source: ProfileSource, create: boolean, notify: (event
       return replaced;
     },
     async close(backup: boolean) {
+      orbit?.close();
       await sync.shutdown();
       try {
         if (backup)

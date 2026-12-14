@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { type TestContext } from "node:test";
+import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
+import { setup } from "../setup.ts";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { createInterface } from "node:readline";
+
+type Cleanup = (() => void | Promise<void>)[];
+async function startRelay(cleanup: Cleanup, directory: string, port = 0) {
+  const binary =
+    process.env.ORBIT_SYNC_BINARY ??
+    fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
+  const server = spawn(binary, [directory], {
+    env: { ...process.env, ORBIT_BIND: "127.0.0.1:" + port },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const close = async () => {
+    if (server.exitCode !== null || server.signalCode) return;
+    const end = once(server, "exit");
+    server.kill("SIGTERM");
+    await end;
+  };
+  cleanup.push(close);
+  const lines = createInterface({ input: server.stdout });
+  const line = await Promise.race([
+    once(lines, "line").then(([s]) => String(s)),
+    once(server, "exit").then(() => {
+      throw Error("Rust relay failed to start");
+    }),
+  ]);
+  const match = /listening on 127.0.0.1:(\d+)/.exec(line);
+  assert(match);
+  return { close, url: "http://127.0.0.1:" + match[1] + "/v1/changes" };
+}
+
+// Register cleanup in acquisition order so the browser and database owners
+// shut down before the relay and its temporary directory disappear.
+export function fixture(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "orbit-replica-"));
+  const cleanup: Cleanup = [];
+  t.after(async () => {
+    for (const close of cleanup.reverse()) await close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { mac, phone, config, relay } = setup(join(root, "sandbox"));
+  const connect = (dir: string) => {
+    const db = openCollection(join(dir, "collection.anki2"));
+    cleanup.push(() => db.close());
+    return { db, ...replica(db, config) };
+  };
+  return {
+    mac,
+    phone,
+    config,
+    connect,
+    cleanup,
+    startRelay: (port?: number) => startRelay(cleanup, relay, port),
+  };
+}

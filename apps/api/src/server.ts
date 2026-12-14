@@ -399,6 +399,8 @@ export async function listen(
         result = await imports.commit(input.token, input.options);
       else if (desktop && command === "exportFile" && validExport(input))
         result = await saveExport(input);
+      else if (command === "orbitSyncStep" && typeof input?.wait === "boolean")
+        result = await call(command, { wait: input.wait });
       else if (
         desktop &&
         (command === "checkSyncStatus" ||

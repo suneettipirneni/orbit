@@ -1,0 +1,102 @@
+export function selectSnapshot<T, S>(source: Store<T>, select: (value: T) => S): () => S;
+export interface Store<T> {
+  /** Notifications carry no data. Read the current snapshot synchronously. */
+  subscribe(listener: () => void): () => void;
+  /** Stable by reference until a change. For resources await ready first. */
+  getSnapshot(): T;
+}
+export type LiveQuery<T> = {
+  key: string;
+  dependencies?: readonly string[];
+  load: (signal: AbortSignal) => Promise<T> | T;
+};
+export interface Resource<T> extends Store<T> {
+  readonly key: string;
+  /** Shared cold-read promise. Background refreshes never replace it. */
+  readonly ready: Promise<void>;
+  readonly hasValue: boolean;
+  getError(): unknown;
+  refresh(): Promise<void>;
+  /** Discard an older read in flight and wait for fresh local data. */
+  invalidate(): Promise<void>;
+  /** Publish a committed local change underneath any outstanding edits. */
+  update(project: (value: T) => T): void;
+  /** Return a one-shot settlement function. Call without an argument to roll back. */
+  optimistic(project: (value: T) => T): (commit?: (value: T) => T) => void;
+}
+export interface SyncPage {
+  cursor: number;
+  pending: number;
+  conflicts: number;
+  more: boolean;
+  changed: boolean;
+  keys?: readonly string[];
+}
+export interface SyncAdapter {
+  /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
+  step(wait: boolean, signal: AbortSignal): Promise<SyncPage | null>;
+  subscribe?(wake: () => void): () => void;
+  changed?(): void;
+}
+export interface MutationOptions<I, O> {
+  /** Repeated calls with this action ID share the same in-flight promise. */
+  id?: string;
+  /** Commands in the same lane run sequentially, even after a failure. */
+  lane?: string;
+  affects?: readonly string[];
+  optimistic?: (input: I) => (receipt?: O) => void;
+}
+export type SyncState = Readonly<{
+  cursor: number;
+  pending: number;
+  conflicts: number;
+  offline: boolean;
+  lastSync: number;
+}>;
+export interface SyncClient extends Store<SyncState> {
+  read<T>(query: LiveQuery<T>): Promise<T>;
+  preload<T>(query: LiveQuery<T>): Resource<T>;
+  prefetch<T>(query: LiveQuery<T>): void;
+  retry<T>(query: LiveQuery<T>): Promise<void>;
+  invalidate(keys: readonly string[]): void;
+  mutate<I, O>(
+    command: (input: I) => Promise<O>,
+    input: I,
+    options?: MutationOptions<I, O>,
+  ): Promise<O>;
+  connect(adapter: SyncAdapter): () => void;
+  disconnect(): void;
+  setActive(active: boolean): void;
+  syncNow(): void;
+  dispose(): void;
+}
+export function createSyncClient(options?: { capacity?: number }): SyncClient;
+
+export interface Packet {
+  id: string;
+  body: string;
+}
+export interface OutboxPage {
+  cursor: number;
+  packets: Packet[];
+}
+type AsyncValue<T> = T | Promise<T>;
+export interface RelayStore {
+  /** Read the durable cursor and a bounded prefix of the sealed outbox in commit order. */
+  pending(): AsyncValue<OutboxPage>;
+  /** Authenticate and apply the packet, advancing the cursor atomically. */
+  apply(cursor: number, packet: Packet): AsyncValue<{ changed: string[] }>;
+  status(): AsyncValue<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
+}
+export function createRelayAdapter(options: {
+  url: string;
+  token: string;
+  store: RelayStore;
+  fetch?: typeof fetch;
+}): {
+  step(wait: boolean, signal: AbortSignal): Promise<SyncPage>;
+  exchange(
+    signal: AbortSignal,
+    wait?: boolean,
+  ): Promise<{ page: OutboxPage; head: number; changes: (Packet & { cursor: number })[] }>;
+};

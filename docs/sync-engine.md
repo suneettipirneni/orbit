@@ -2,6 +2,10 @@
 
 **Milestone proposal for `next` · Mac, iPhone and iPad · baseline `cd3efc1`**
 
+The current experiment includes a [vanilla JS client and React bindings](../packages/sync-client/README.md)
+and a [self-hosted Rust relay](../apps/sync/README.md) for replicas created from a common seed.
+The relay guide lists coverage and known limitations. The goals below describe the full milestone.
+
 A student grades a card on the train, edits the next one, and quits in a tunnel. On reopening,
 the grade, edit and next due card are already correct. Once the phone uploads, the Mac catches
 up on its next connection. If the Mac was grading the same card, the student can see what happened to

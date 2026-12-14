@@ -102,9 +102,12 @@ export function SettingsScreen({
                 label="Sync"
                 value={
                   info &&
-                  [info.server, info.automatic ? "Automatic sync on" : "Automatic sync off"].join(
-                    " · ",
-                  )
+                  (info.orbit
+                    ? "Orbit Sync"
+                    : [
+                        info.server,
+                        info.automatic ? "Automatic sync on" : "Automatic sync off",
+                      ].join(" · "))
                 }
               >
                 <Read
@@ -117,18 +120,20 @@ export function SettingsScreen({
                     />
                   }
                 >
-                  {(info) => (
-                    <SyncSettingsDialog
-                      profile={profile}
-                      info={info}
-                      disabled={
-                        !activity.data ||
-                        activity.data.collectionActive ||
-                        activity.data.mediaActive
-                      }
-                      refresh={refresh}
-                    />
-                  )}
+                  {(info) =>
+                    info.orbit ? null : (
+                      <SyncSettingsDialog
+                        profile={profile}
+                        info={info}
+                        disabled={
+                          !activity.data ||
+                          activity.data.collectionActive ||
+                          activity.data.mediaActive
+                        }
+                        refresh={refresh}
+                      />
+                    )
+                  }
                 </Read>
               </SettingsRow>
               <SettingsRow

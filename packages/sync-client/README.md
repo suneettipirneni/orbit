@@ -1,0 +1,129 @@
+# Orbit Sync client
+
+`@orbit/sync-client` is dependency-free JavaScript with [TypeScript declarations](src/index.d.ts).
+Use the ESM entry point from a browser, Node, React Native or a framework adapter. Each
+client owns one collection's in-memory views and one optional background sync session.
+
+## Imperative JavaScript
+
+Run this as an ES module from the repository root. The example uses memory in place of a
+local database so it needs no server or build step. Inside the workspace, dependent packages
+can import from `"@orbit/sync-client"`.
+
+```js
+import { createSyncClient } from "./packages/sync-client/src/index.js";
+
+const client = createSyncClient();
+let saved = { id: 1, title: "Space" };
+const query = { key: "deck/1", dependencies: ["decks"], load: () => saved };
+const deck = client.preload(query);
+await deck.ready;
+
+const render = () => console.log(deck.getSnapshot().title);
+const unsubscribe = deck.subscribe(render);
+render();
+
+await client.mutate(
+  async (title) => {
+    saved = { ...saved, title };
+    return saved;
+  },
+  "Astronomy",
+  {
+    lane: "deck/1",
+    affects: ["decks"],
+    optimistic(title) {
+      const settle = deck.optimistic((old) => ({ ...old, title }));
+      return (receipt) => settle(receipt ? () => receipt : undefined);
+    },
+  },
+);
+
+unsubscribe();
+client.dispose();
+```
+
+- Give each distinct local read a stable key including its inputs. `preload` shares the
+  in-flight read. `prefetch` warms it and `await client.read(query)` returns the latest
+  available snapshot. Subscribe after `ready` and treat returned data as immutable.
+- `client.invalidate(["decks"])` coalesces affected reads. `await deck.refresh()` waits
+  for a local read. During refresh, the previous value remains readable. Check
+  `deck.getError()` for a background failure. For a failed cold read, call
+  `await client.retry(query)` and get the replacement handle with `preload`.
+- When a commit returns the new data, `deck.update(() => saved)` publishes it immediately.
+  When the commit happened elsewhere, `await deck.invalidate()` discards a read started
+  before the change and waits for the new local result.
+- `mutate` resolves on local completion. Use a lane to serialize dependent writes and
+  an optional unique `id` per user action to share concurrent submissions. The optimistic
+  callback returns a settlement function. Failure calls it without a receipt. For a command
+  that returns `void`, return an explicit receipt instead if settlement needs to distinguish
+  success. Use pure projections. The client replays them after any earlier edit settles.
+- The default cache target is 128 queries. Observed, loading and optimistic entries are
+  retained. Reacquire idle handles by key after navigation. Dispose on profile change.
+
+## Background replication
+
+```js
+import { createRelayAdapter, createSyncClient } from "@orbit/sync-client";
+
+export function openReplica({ url, token, store }) {
+  const client = createSyncClient();
+  client.connect(createRelayAdapter({ url, token, store }));
+  return client;
+}
+```
+
+The host owns durability, encryption and merge rules. Commit the local edit and sealed
+outbox entry in **one transaction**. `store.pending()` returns `{ cursor, packets }` in
+commit order. `store.apply(cursor, packet)` authenticates and applies one entry, commits
+the cursor with it, and returns `{ changed: ["decks"] }` with affected keys. Acknowledge
+local packets when their echoes apply. `store.status()` returns `{ cursor, pending, conflicts }`.
+The [native implementation](../anki-core/native/src/sync/mod.rs) and
+[collection adapter](../collection/src/native/orbit-sync.ts) implement this contract.
+
+Call `client.syncNow()` after changes outside `mutate`. Subscribe to the client itself
+for sync status. `setActive(false)` pauses requests. `disconnect()` detaches the adapter
+and leaves local queries usable. `dispose()` ends the client lifetime.
+
+Orbit web keeps secrets in its private collection process. Web and iOS use an adapter
+implementing `step(wait, signal)` to delegate one page to the host. Return `null` for
+a local-only profile. See the [self-hosting guide](../../apps/sync/README.md) for limits.
+
+## React 19
+
+Create the client, adapter and local query handle once per collection, outside render.
+Mount one `SyncProvider` to manage the connection. Pass `active` to follow app foreground
+state. The provider detaches on unmount and leaves client disposal to the host.
+
+```jsx
+import { Suspense } from "react";
+import { SyncProvider, useLiveQuery, useSyncStatus } from "@orbit/react-hooks";
+
+function Deck({ handle }) {
+  const title = useLiveQuery(handle, (deck) => deck.title);
+  const offline = useSyncStatus((state) => state.offline);
+  return (
+    <h1>
+      {title}
+      {offline && " · Offline"}
+    </h1>
+  );
+}
+
+export function Workspace({ client, adapter, handle }) {
+  return (
+    <SyncProvider client={client} adapter={adapter}>
+      <Suspense fallback="Opening local deck…">
+        <Deck handle={handle} />
+      </Suspense>
+    </SyncProvider>
+  );
+}
+```
+
+`useLiveQuery` uses React's `use` for the initial local promise and `useSyncExternalStore`
+for subsequent snapshots. Place an error boundary above the cold read. `useQueryError`
+observes background failures. `useMutation(command, options)` exposes `run(input)`, `pending`
+and `error` for a local React Action. The returned promise retains the command result.
+See [mobile library reads](../../apps/mobile/src/use-library.ts) and
+[review actions](../../apps/mobile/app/review.tsx).

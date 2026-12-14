@@ -471,6 +471,16 @@ export interface Commands
   };
   syncOverview: { input: Record<string, never>; output: SyncOverview };
   syncActivity: { input: Record<string, never>; output: SyncActivity };
+  orbitSyncStep: {
+    input: { wait: boolean };
+    output: {
+      cursor: number;
+      pending: number;
+      conflicts: number;
+      changed: boolean;
+      more: boolean;
+    } | null;
+  };
   stopMediaSync: { input: { ticket: string }; output: void };
   signInToSync: {
     input: { profile: string; version: string; ticket: string; username: string; password: string };

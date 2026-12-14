@@ -7,6 +7,9 @@
   "scripts": {
     "check": "tsc -p tsconfig.json"
   },
+  "dependencies": {
+    "@orbit/sync-client": "workspace:*"
+  },
   "devDependencies": {
     "@types/react": "^19.2.0",
     "react": "19.3.0"

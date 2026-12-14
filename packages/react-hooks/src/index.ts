@@ -2,3 +2,8 @@ export * from "./use-value-action";
 export * from "./use-button-action";
 export * from "./read-result";
 export * from "./use-async-read";
+
+export * from "@orbit/sync-client";
+export * from "./use-live-query";
+export * from "./sync-provider";
+export * from "./use-mutation";

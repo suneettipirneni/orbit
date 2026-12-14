@@ -23,7 +23,16 @@ export function validSyncSettings(value: unknown): value is SyncSettings {
   );
 }
 
+export interface OrbitSyncStatus {
+  cursor: number;
+  pending: number;
+  conflicts: number;
+  offline: boolean;
+  lastSync: number;
+}
+
 export interface SyncOverview extends SyncSettings {
+  orbit?: OrbitSyncStatus;
   signedIn: boolean;
   account: string;
   server: string;
@@ -35,6 +44,7 @@ export interface SyncOverview extends SyncSettings {
 }
 
 export interface SyncActivity {
+  orbit?: OrbitSyncStatus;
   collectionActive: boolean;
   mediaActive: boolean;
   mediaTicket: string | null;

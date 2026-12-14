@@ -3,7 +3,8 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { DeckBody, useDeckActions } from "../../../src/deck-detail";
 import { View } from "react-native";
 import { Suspense } from "react";
-import { flatten, useDeckTree } from "../../../src/collection";
+import { flatten } from "../../../src/collection";
+import { useDeckTree } from "../../../src/use-library";
 
 import { LoadError, Skeleton, s } from "../../../src/ui";
 

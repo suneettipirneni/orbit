@@ -34,6 +34,8 @@ export async function installRuntime(app: string, version: string) {
     "packages/contracts/package.json",
     "packages/collection/src",
     "packages/collection/package.json",
+    "packages/sync-client/src",
+    "packages/sync-client/package.json",
     "packages/anki-core/package.json",
     "packages/anki-core/src",
     "packages/anki-core/dist",
@@ -69,7 +71,14 @@ export async function installRuntime(app: string, version: string) {
   );
   const scope = join(app, "node_modules/@orbit");
   await mkdir(scope, { recursive: true });
-  for (const name of ["api", "collection", "contracts", "anki-core", "anki-renderer"]) {
+  for (const name of [
+    "api",
+    "collection",
+    "contracts",
+    "anki-core",
+    "anki-renderer",
+    "sync-client",
+  ]) {
     await symlink("../../" + (name === "api" ? "apps/" : "packages/") + name, join(scope, name));
   }
 }

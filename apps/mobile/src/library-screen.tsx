@@ -1,5 +1,5 @@
 import { useStudyLayout } from "./layout";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, useSyncStatus } from "@orbit/react-hooks";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
 import { router, Stack } from "expo-router";
@@ -9,10 +9,26 @@ import { Suspense, useDeferredValue, useState } from "react";
 import { useCompactSearch } from "./split";
 import { LibrarySplit, LibraryOverview } from "./library";
 import { Alert, Text, View } from "react-native";
-import { db, due, report, useLibrary } from "./collection";
+import { db, due, report } from "./collection";
+import { useLibrary } from "./use-library";
 import { Queue, PlanetPair, Session, Today } from "./decks";
 import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
+
+function SyncNotice() {
+  const notice = useSyncStatus((state) =>
+    state.conflicts
+      ? `${state.conflicts} sync conflicts preserved`
+      : state.offline
+        ? "Offline · Saved on this device"
+        : "",
+  );
+  return notice ? (
+    <Text accessibilityLiveRegion="polite" style={s.sub}>
+      {notice}
+    </Text>
+  ) : null;
+}
 
 export function LibraryScreen({ library = false }: { library?: boolean }) {
   return (
@@ -140,40 +156,45 @@ function Decks({ library }: { library: boolean }) {
   const searching = !!query.trim() || available;
   const next = decks.find((d) => due(d) > 0);
   const fresh = !decks.some((d) => d.totalIncludingChildren);
-  const lead = fresh ? (
-    <View style={{ gap: 18, paddingTop: 14 }}>
-      <PlanetPair />
-      <View style={{ gap: 6, alignItems: "center" }}>
-        <Text maxFontSizeMultiplier={1.8} style={[s.title, { textAlign: "center" }]}>
-          Start your collection
-        </Text>
-        <Text style={[s.sub, { textAlign: "center", maxWidth: 285 }]}>
-          Write your first note or bring in a deck you already study.
-        </Text>
-      </View>
-      <View style={{ gap: 10 }}>
-        <Button icon="plus" label="Create first note" press={() => router.push("/editor")} />
-        <Button
-          icon="tray.and.arrow.down"
-          secondary
-          label="Import deck"
-          disabled={busy}
-          action={() => start(() => pick().catch(report))}
-        />
-      </View>
-    </View>
-  ) : next ? (
-    <Session deck={next} />
-  ) : (
-    <View
-      style={[
-        { alignItems: "center", justifyContent: "center", gap: 6 },
-        pad && [s.panel, s.pad, { flexGrow: 1 }],
-      ]}
-    >
-      <OrbitPlanet celebrate />
-      <Text style={s.title}>All caught up</Text>
-    </View>
+  const lead = (
+    <>
+      <SyncNotice />
+      {fresh ? (
+        <View style={{ gap: 18, paddingTop: 14 }}>
+          <PlanetPair />
+          <View style={{ gap: 6, alignItems: "center" }}>
+            <Text maxFontSizeMultiplier={1.8} style={[s.title, { textAlign: "center" }]}>
+              Start your collection
+            </Text>
+            <Text style={[s.sub, { textAlign: "center", maxWidth: 285 }]}>
+              Write your first note or bring in a deck you already study.
+            </Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            <Button icon="plus" label="Create first note" press={() => router.push("/editor")} />
+            <Button
+              icon="tray.and.arrow.down"
+              secondary
+              label="Import deck"
+              disabled={busy}
+              action={() => start(() => pick().catch(report))}
+            />
+          </View>
+        </View>
+      ) : next ? (
+        <Session deck={next} />
+      ) : (
+        <View
+          style={[
+            { alignItems: "center", justifyContent: "center", gap: 6 },
+            pad && [s.panel, s.pad, { flexGrow: 1 }],
+          ]}
+        >
+          <OrbitPlanet celebrate />
+          <Text style={s.title}>All caught up</Text>
+        </View>
+      )}
+    </>
   );
   const sample = fresh && !decks.some((d) => d.name === "Astronomy") && (
     <Button

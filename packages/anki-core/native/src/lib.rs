@@ -2,6 +2,7 @@
 mod async_rpc;
 #[cfg(target_os = "ios")]
 mod ios;
+mod sync;
 #[cfg(target_os = "ios")]
 use ios::{Error, Result};
 
@@ -71,6 +72,9 @@ fn rpc(method: &str) -> Result<&'static Rpc, String> {
 }
 
 fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    if method == "OrbitSync" {
+        return sync::invoke(backend, json).map_err(error);
+    }
     let rpc = rpc(method)?;
     let mut reader = serde_json::Deserializer::from_str(json);
     let input = DynamicMessage::deserialize(rpc.descriptor.input(), &mut reader).map_err(error)?;

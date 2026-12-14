@@ -9,6 +9,8 @@ process.on("disconnect", () => {
 
 export const port = {
   postMessage(value: object) {
+    // A cancelled background exchange can settle after the owner disconnects.
+    if (closing) return;
     if (parent) parent.postMessage(value);
     else process.send!(value);
   },

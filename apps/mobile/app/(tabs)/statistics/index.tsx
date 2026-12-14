@@ -2,7 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Suspense } from "react";
 import { StatisticsBody } from "../../../src/statistics";
 import { View } from "react-native";
-import { useLibrary } from "../../../src/collection";
+import { useLibrary } from "../../../src/use-library";
 import { LoadError, Skeleton, s } from "../../../src/ui";
 
 export default function StatisticsScreen() {

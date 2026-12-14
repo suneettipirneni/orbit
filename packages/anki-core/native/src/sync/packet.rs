@@ -1,0 +1,56 @@
+//! The relay and retries only see sealed bytes. The AAD binds each packet to
+//! this protocol and collection schema. Each replica set has its own key.
+use super::rows::Change;
+use ring::{
+    aead,
+    rand::{SecureRandom, SystemRandom},
+};
+use rusqlite::{Connection, Error::InvalidQuery, Result};
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize, Serialize)]
+pub(super) struct Packet {
+    pub(super) id: String,
+    pub(super) body: String,
+}
+
+fn key(db: &Connection) -> Result<aead::LessSafeKey> {
+    let bytes: Vec<u8> = db.query_row("SELECT secret FROM orbit_local", [], |r| r.get(0))?;
+    Ok(aead::LessSafeKey::new(
+        aead::UnboundKey::new(&aead::AES_256_GCM, &bytes).map_err(|_| InvalidQuery)?,
+    ))
+}
+
+fn aad() -> aead::Aad<&'static [u8]> {
+    aead::Aad::from(&b"Orbit/changes/v1/anki18"[..])
+}
+
+// A fresh random 96-bit nonce identifies each immutable operation. Retries
+// always resend the already sealed bytes, even after process death.
+pub(super) fn seal(db: &Connection, changed: &[Change]) -> Result<Packet> {
+    let mut bytes = serde_json::to_vec(changed).map_err(|_| InvalidQuery)?;
+    let mut id = [0; 12];
+    SystemRandom::new()
+        .fill(&mut id)
+        .map_err(|_| InvalidQuery)?;
+    key(db)?
+        .seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(id), aad(), &mut bytes)
+        .map_err(|_| InvalidQuery)?;
+    Ok(Packet {
+        id: hex::encode(id),
+        body: hex::encode(bytes),
+    })
+}
+
+pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
+    let id = hex::decode(&packet.id).map_err(|_| InvalidQuery)?;
+    if packet.id != hex::encode(&id) {
+        return Err(InvalidQuery);
+    }
+    let mut bytes = hex::decode(&packet.body).map_err(|_| InvalidQuery)?;
+    let nonce = aead::Nonce::try_assume_unique_for_key(&id).map_err(|_| InvalidQuery)?;
+    let data = key(db)?
+        .open_in_place(nonce, aad(), &mut bytes)
+        .map_err(|_| InvalidQuery)?;
+    serde_json::from_slice(data).map_err(|_| InvalidQuery)
+}

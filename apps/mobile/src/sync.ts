@@ -1,0 +1,20 @@
+import { createSyncClient, type SyncAdapter } from "@orbit/react-hooks";
+import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import { db } from "./collection";
+
+// The native actor keeps keys and ciphertext out of the UI. The shared JS
+// client controls when to send the next page, including foreground resume.
+export const syncClient = createSyncClient();
+export const mobileAdapter: SyncAdapter = {
+  async step(wait: boolean) {
+    return JSON.parse(await db.syncOrbit(wait));
+  },
+};
+function subscribeToAppState(listener: () => void) {
+  const subscription = AppState.addEventListener("change", listener);
+  return () => subscription.remove();
+}
+export function useAppActive() {
+  return useSyncExternalStore(subscribeToAppState, () => AppState.currentState !== "background");
+}

@@ -1,8 +1,5 @@
 import { requireNativeModule } from "expo";
-import { Alert, AppState } from "react-native";
-import { use, useCallback, useRef, useState } from "react";
-import { useFocusEffect } from "expo-router";
-
+import { Alert } from "react-native";
 export interface Deck {
   deckId: string;
   name: string;
@@ -49,6 +46,7 @@ export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
 export const db = requireNativeModule<{
+  syncOrbit(wait: boolean): Promise<string>;
   timeMachine(): Promise<string>;
   clearTimeMachine(): Promise<void>;
   studySets(): Promise<string>;
@@ -100,74 +98,8 @@ export function report(error: unknown) {
   Alert.alert("Couldn’t finish", message(error));
 }
 
-// These are display snapshots only. Every focus still reads from the actor.
-let latestLibrary: Library | undefined;
-let latestDecks: Deck[] | undefined;
-async function readLibrary(): Promise<Library> {
-  const result: Library = JSON.parse(await db.library());
-  latestLibrary = result;
-  latestDecks = result.decks;
-  return result;
-}
-
-// Begin opening the local collection while Expo constructs its navigation stacks.
-const opened = readLibrary().then(() => "", message);
-let firstFocus = true;
-async function library() {
-  if (firstFocus) {
-    firstFocus = false;
-    if (latestLibrary) return latestLibrary;
-  }
-  return readLibrary();
-}
-
 export async function deckTree(): Promise<Deck[]> {
-  const result: Deck[] = JSON.parse(await db.decks());
-  latestDecks = result;
-  return result;
-}
-
-export function useLibrary() {
-  const error = use(opened);
-  return useFocusedData(library, latestLibrary, error);
-}
-
-export function useDeckTree() {
-  const error = use(opened);
-  return useFocusedData(deckTree, latestDecks, error);
-}
-
-function useFocusedData<T>(load: () => Promise<T>, snapshot: T | undefined, initialError: string) {
-  const [data, set] = useState<T | undefined>(snapshot);
-  const [error, fail] = useState(snapshot ? "" : initialError);
-  const request = useRef(0);
-  const refresh = useCallback(async () => {
-    const id = ++request.current;
-    try {
-      const result = await load();
-      if (request.current === id) {
-        set(result);
-        fail("");
-      }
-    } catch (e) {
-      if (request.current === id) fail(message(e));
-    }
-  }, [load]);
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-      const timer = setInterval(refresh, 60000);
-      const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") void refresh();
-      });
-      return () => {
-        ++request.current;
-        clearInterval(timer);
-        subscription.remove();
-      };
-    }, [refresh]),
-  );
-  return { data, error, refresh };
+  return JSON.parse(await db.decks());
 }
 
 // Start scheduling only on explicit study intent. A presentation belongs to one

@@ -1,3 +1,4 @@
+import { prepareOrbitSync } from "./prepare-orbit-sync.ts";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -83,6 +84,7 @@ const release = !process.argv.includes("--debug");
 prepareFsrs(cache);
 prepareBatchOptimization(source);
 preparePresetRemoval(source);
+prepareOrbitSync(source);
 // The source archive identifies this commit in its Git pax header. Upstream's
 // build runner normally writes it here for version reporting and sync.
 const buildHashFile = join(source, "out/buildhash");
