@@ -44,6 +44,7 @@ actor Collection {
     var checkedLegacyHistory = false
     var exchanging = false
     var orbitPullThrough = 0
+    var orbitReadAhead = RelayReadAhead()
     var orbitWindow = 64
     var orbitEncoded = false
     var idleRequest: Task<(Data, URLResponse), Error>?

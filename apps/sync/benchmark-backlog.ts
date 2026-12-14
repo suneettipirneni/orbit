@@ -8,6 +8,7 @@ import { studySeed, answer, reviewBacklog, editBacklog } from "./test/backlog-fi
 import { timeSlices } from "./test/owner-timing.ts";
 import { fixture } from "./test/fixture.ts";
 
+const readAhead = process.env.ORBIT_SYNC_SERIAL !== "1";
 const baseline = process.env.ORBIT_SYNC_BASELINE === "1";
 const hexOnly = baseline || process.env.ORBIT_SYNC_HEX === "1";
 const reviews = process.env.ORBIT_SYNC_REVIEWS === "1";
@@ -55,6 +56,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
       first = 0;
     const relay = createRelayAdapter({
       ...configFor(peer === author ? mac : phone),
+      readAhead,
       store: { ...peer, apply: peer.applyCooperatively },
       // Model latency in both directions and charge serialized bytes on
       // each leg, including JSON framing. No HTTP or crypto mocks.
@@ -124,6 +126,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
   console.log({
     baseline,
     hexOnly,
+    readAhead,
     checkpointPages,
     backlog,
     workload: reviews ? "reviews" : "edits",

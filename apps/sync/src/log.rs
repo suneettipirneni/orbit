@@ -1,9 +1,10 @@
 //! Durable log and long-poll notifications for one collection.
 //! Serialize SQLite access on a blocking thread. Keep the lock through the
 //! head notification so observers never see a newer head followed by an older one.
+mod page;
 use crate::{
     authority, fragments,
-    protocol::{Entry, Exchange, Page, Window},
+    protocol::{Exchange, Page, Window},
 };
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
@@ -11,7 +12,6 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 
-const PAGE: usize = 256 * 1024;
 #[derive(Clone)]
 pub struct Log {
     db: Arc<Mutex<Connection>>,
@@ -101,15 +101,17 @@ impl Log {
             if compact {
                 submitted.insert(packet.id.as_str());
             }
-            let prior: Option<String> = tx
-                .query_row("SELECT body FROM changes WHERE id=?1", [&packet.id], |r| {
-                    r.get(0)
-                })
+            // Compare retries in SQLite without copying the ciphertext
+            // back into the request handler.
+            let prior: Option<bool> = tx
+                .prepare_cached("SELECT body=?2 FROM changes WHERE id=?1")
+                .map_err(storage_error)?
+                .query_row(params![packet.id, packet.body], |r| r.get(0))
                 .optional()
                 .map_err(storage_error)?;
             match prior {
-                Some(bytes) if bytes != packet.body => return Err(StatusCode::CONFLICT),
-                Some(_) => continue,
+                Some(false) => return Err(StatusCode::CONFLICT),
+                Some(true) => continue,
                 None => {}
             }
             let verdict = if self.collection {
@@ -149,47 +151,17 @@ impl Log {
         if through > old {
             self.head.send_replace(through);
         }
-        let mut stmt = db
-            .prepare_cached(
-                "SELECT cursor,id,body,verdict FROM changes LEFT JOIN decisions USING(cursor)
-                 WHERE cursor>?1 ORDER BY cursor LIMIT ?2",
-            )
-            .map_err(storage_error)?;
-        let mut rows = stmt
-            .query(params![request.cursor, window.limit()])
-            .map_err(storage_error)?;
-        // The bound counts the expanded ciphertext, including echoes.
-        // Large fragment transfers keep their existing one-piece cadence.
-        let mut budget = if compact { PAGE * 2 } else { PAGE };
-        let mut bytes = 0;
-        let mut changes = vec![];
-        while let Some(row) = rows.next().map_err(storage_error)? {
-            let body: String = row.get(2).map_err(storage_error)?;
-            if body.len() > 240 * 1024 {
-                budget = PAGE;
-            }
-            if !changes.is_empty() && bytes + body.len() > budget {
-                break;
-            }
-            bytes += body.len();
-            let id: String = row.get(1).map_err(storage_error)?;
-            let echo = submitted.contains(id.as_str());
-            changes.push(Entry {
-                cursor: row.get(0).map_err(storage_error)?,
-                id,
-                echo: echo.then_some(true),
-                body: (!echo).then_some(body),
-                verdict: if self.collection {
-                    Some(
-                        row.get::<_, Option<String>>(3)
-                            .map_err(storage_error)?
-                            .unwrap_or_else(|| "legacy".into()),
-                    )
-                } else {
-                    None
-                },
-            });
-        }
+        let changes = page::read(
+            &db,
+            request.cursor,
+            through,
+            window,
+            self.collection,
+            page::Echoes {
+                previous_head: old,
+                submitted,
+            },
+        )?;
         let preview = match changes.last() {
             Some(last) if last.cursor < through => hints.preview(&db, last.cursor)?,
             _ => Vec::new(),

@@ -3,6 +3,21 @@ import Testing
 @testable import OrbitAnki
 
 struct RelayTests {
+    private func checkBufferedReads(_ link: OrbitLink) throws {
+        var ahead = RelayReadAhead()
+        ahead.start(link: link, after: 1)
+        let partial = try ahead.take(for: ["cursor": 0, "packets": [Object]()])
+        #expect(partial == nil && ahead.cursor == nil)
+        ahead.start(link: link, after: 1)
+        let upload = try ahead.take(for: ["cursor": 1, "packets": [Object()]])
+        #expect(upload == nil && ahead.cursor == nil)
+        ahead.start(link: link, after: 1)
+        let buffered = try ahead.take(for: ["cursor": 1, "packets": [Object]()])
+        let next = try #require(buffered)
+        #expect(next.cursor == 1 && !next.polling && ahead.cursor == nil)
+        next.task.cancel()
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ORBIT_TEST_SEED"] != nil))
     func roundTripToMac() async throws {
         let endpoint = try #require(ProcessInfo.processInfo.environment["ORBIT_TEST_SEED"])
@@ -26,6 +41,10 @@ struct RelayTests {
         let moon = target.appending(path: "collection.media/moon.png")
         #expect(!FileManager.default.fileExists(atPath: moon.path))
         await #expect(throws: OrbitError.self) { try await OrbitPairing.shared.install(bytes, at: target) }
+        // A partial commit or a newly saved grade invalidates a read-only
+        // request. Use the real disposable relay, without applying its data.
+        let installed = try OrbitLink.read(target)
+        try checkBufferedReads(try #require(installed))
         let phone = Collection(folder: target)
         let arrival = target.appending(path: "collection.media/arrival.png")
         let partial = try #require(try await phone.transfers.step(wait: false, owner: phone))
@@ -37,11 +56,13 @@ struct RelayTests {
         // neither publish partial content nor invalidate a visible turn.
         var page = try #require(try await phone.syncOrbit(wait: false))
         #expect(!page.changed && page.more && page.conflicts == 0)
+        #expect(await phone.orbitReadAhead.cursor == page.cursor)
         #expect(try await phone.firstField()?.hasPrefix("Closest star") == true)
         for _ in 0..<20 where page.more {
             page = try #require(try await phone.syncOrbit(wait: false))
         }
         #expect(!page.more && page.changed && page.conflicts == 0)
+        #expect(await phone.orbitReadAhead.cursor == nil)
         #expect(try await phone.learnAheadSeconds() == 570)
         #expect(try await phone.importedPlanets() == 1024)
         let front = try await phone.firstField()

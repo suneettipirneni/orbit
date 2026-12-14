@@ -494,6 +494,12 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   A protocol mismatch returns HTTP 426. Repeated IDs with the same bytes are safe.
   A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
   cursors and wakes waiting readers after commit. Polling is optional.
+- A collection client can request the next page while committing the current
+  page. This read contains no packets and never waits for future writes.
+  The request cursor is a read offset. Only a device's local transaction
+  records what it has applied. The [server](src/log/page.rs) bounds the
+  response at the head of its transaction and counts the expanded bytes of
+  newly accepted echoes without loading those bodies again.
 - Collection and media clients can request smaller responses with
   `Orbit-Accept-Packets: base64`. A supporting server adds `"encoding":"base64"`
   to the JSON page and uses standard padded Base64 for every full body, including
@@ -650,6 +656,18 @@ checkpoint. Use `ORBIT_SYNC_REVIEWS=1` for 10,000 separate cards or leave
 it unset for 10,000 revisions to one note. Add `ORBIT_SYNC_HEX=1` to compare
 identical delta windows with hex transfer. `ORBIT_SYNC_BASELINE=1` disables
 both the delta and Base64 extensions while retaining the same native apply code.
+To isolate the effect of overlapping downloads with local writes, compare
+the following runs against the same release server.
+
+```sh
+export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_SERIAL=1 node apps/sync/benchmark-backlog.ts
+ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
+```
+
+Compare the reader's elapsed time, wire bytes and grading delays. The upload
+phase generally has no extra pages to prefetch. The benchmark verifies full
+convergence after both phases, including the grades made during catch-up.
 
 The native owner spaces automatic [SQLite WAL checkpoints](https://sqlite.org/wal.html)
 at 3,072 pages on linked collections using the default interval. At 4 KiB per page

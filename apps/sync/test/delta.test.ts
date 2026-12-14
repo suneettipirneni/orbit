@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fixture } from "./fixture.ts";
+import { fixture, grade } from "./fixture.ts";
 import { editBacklog } from "./backlog-fixture.ts";
 
 test("the relay bounds negotiated batches, elides only exact submissions and retains full history", async (t) => {
@@ -74,4 +74,36 @@ test("a failed local write publishes earlier commits then retries at exactly the
   b.db.query("DROP TRIGGER stop_sync");
   assert.equal((await step()).cursor, 100);
   verify(b.db);
+});
+
+test("a grade during catch-up stays local until its ordered decision, then counts only the winning review", async (t) => {
+  const { mac, phone, config, connect, startRelay } = fixture(t);
+  config.url = (await startRelay()).url;
+  const author = connect(mac);
+  const reader = connect(phone);
+  const step = (peer: typeof author) => peer.step(false, AbortSignal.timeout(5000));
+  const verify = editBacklog(author.db, 600);
+  grade(author.db, "easy", 1200);
+  while (author.status().pending) await step(author);
+  assert.equal((await step(reader)).cursor, 256);
+  // The next read has already started. Answer before the prior grade
+  // for this turn reaches this replica. No send or pull is required.
+  grade(reader.db, "good", 2400);
+  const history = () => reader.db.query("SELECT ease,time FROM revlog");
+  assert.deepEqual(history(), [[3, 2400]]);
+  assert.equal((await step(reader)).cursor, 512);
+  // The server has rejected our answer, but that decision is on the
+  // next page. Never retire its local copy on an HTTP acknowledgement.
+  assert.deepEqual(reader.status(), { cursor: 512, pending: 1, conflicts: 0 });
+  assert.deepEqual(history(), [[3, 2400]]);
+  await step(reader);
+  await step(author);
+  assert.deepEqual(reader.status(), { cursor: 602, pending: 0, conflicts: 1 });
+  assert.deepEqual(reader.status(), author.status());
+  assert.deepEqual(history(), [[4, 1200]]);
+  verify(reader.db);
+  for (const table of ["revlog", "decks", "cards", "orbit_versions"]) {
+    const sql = "SELECT * FROM " + table + " ORDER BY 1";
+    assert.deepEqual(reader.db.query(sql), author.db.query(sql), table);
+  }
 });

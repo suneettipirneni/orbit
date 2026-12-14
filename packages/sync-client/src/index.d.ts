@@ -147,6 +147,8 @@ export function createRelayAdapter(options: {
   token: string;
   store: RelayStore;
   fetch?: typeof fetch;
+  /** Overlap one read-only delta page with local replay. Defaults to true. */
+  readAhead?: boolean;
 }): {
   local(): Promise<
     Pick<SyncPage, "pending" | "cursor" | "conflicts" | "seedRemaining" | "receiving">

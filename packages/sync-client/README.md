@@ -90,6 +90,15 @@ local commands between groups. If an entry fails after earlier commits,
 the adapter reports those invalidations with `more: true`. It retries the
 failed entry first on the next step, where a persistent failure surfaces.
 
+When the relay negotiates compact deltas and there is more history to read,
+`step()` can [request one more page](src/read-ahead.js) while the host applies
+the current one. That request has no uploads, cannot long-poll and only uses
+the predicted offset to read the log. It cannot change the durable cursor,
+settle a mutation or invalidate a view. The next step checks the actual
+cursor and outbox again. An upload takes priority, and a failed or partial
+commit discards the lookahead. Pass `readAhead: false` to
+`createRelayAdapter` for sequential transfers.
+
 The cursor counts packets. Pending counts logical operations. A large operation
 may span many pages. Its intermediate packets return an empty `changed` list, so
 the visible review turn and cached queries stay intact. Only its final packet

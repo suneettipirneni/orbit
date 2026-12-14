@@ -1,3 +1,4 @@
+import { createReadAhead } from "./read-ahead.js";
 import { pack, supportsBase64, unpackPreview } from "./packet-encoding.js";
 import { fetchSeedObject } from "./seed.js";
 import { applyDeltas, decodePage, deltaWindow, standardWindow } from "./delta.js";
@@ -12,6 +13,7 @@ export function createRelayAdapter({
   store,
   channel = "collection",
   fetch: send = globalThis.fetch,
+  readAhead = true,
 }) {
   const endpoint = new URL(url);
   if (
@@ -31,6 +33,8 @@ export function createRelayAdapter({
   let packetLimit = standardWindow;
   let pullThrough = 0;
   let acceptedBase64 = false;
+  const ahead = createReadAhead(requestPage);
+
   async function exchange(signal, wait = false) {
     // A successful POST may return an earlier page than its own echo.
     // Pull through that checkpoint without resending the same batch.
@@ -42,6 +46,16 @@ export function createRelayAdapter({
     packetLimit = standardWindow;
     const encodedUpload = acceptedBase64 && page.packets.length > 0;
     acceptedBase64 = false;
+    const { compact, encoded, ...result } = await (ahead.take(page, signal) ??
+      requestPage(page, signal, wait, encodedUpload));
+    if (compact) packetLimit = deltaWindow;
+    acceptedBase64 = encoded;
+    return result;
+  }
+
+  // A speculative read cannot change the negotiated encoding, upload
+  // window or checkpoint. Publish those only when exchange consumes it.
+  async function requestPage(page, signal, wait, encodedUpload) {
     // Whitelist the wire fields. Host stores can attach local metadata
     // to an outbox record that must never be sent to the relay.
     const packets = page.packets.map(({ id, body }) => ({ id, body }));
@@ -89,11 +103,9 @@ export function createRelayAdapter({
       packets,
       collection,
     );
-    if (compact) packetLimit = deltaWindow;
-    acceptedBase64 = encoded;
     const rows = headers["Orbit-Media-Want"] && responsePage.preview;
     const preview = rows && encoded ? unpackPreview(rows) : rows;
-    return { page, head, changes, ...(preview ? { preview } : {}) };
+    return { page, head, changes, compact, encoded, ...(preview ? { preview } : {}) };
   }
 
   async function step(wait, signal) {
@@ -106,7 +118,19 @@ export function createRelayAdapter({
     }
     const { head, changes, page, preview } = result;
     if (channel === "collection" && page.packets.length) pullThrough = head;
-    const keys = await applyDeltas(store, changes, collection, signal);
+    const end = page.cursor + changes.length;
+    if (readAhead && collection && packetLimit === deltaWindow && end < head && !signal.aborted) {
+      // A grade saved during this request may already need the next
+      // exchange. While waiting for an earlier echo we can only pull.
+      if (end < pullThrough || !(await store.status()).pending) ahead.start(end, signal);
+    }
+    let keys;
+    try {
+      keys = await applyDeltas(store, changes, collection, signal);
+    } catch (error) {
+      ahead.discard();
+      throw error;
+    }
     // Ordered replay is authoritative. A corrupt or obsolete speculative
     // response never stalls catch-up or conceals a committed page.
     if (!signal.aborted && Array.isArray(preview) && preview.length > 0 && preview.length <= 8) {
@@ -146,6 +170,7 @@ export function createRelayAdapter({
       }
     }
     const status = await store.status();
+    if (status.cursor !== end) ahead.discard();
     if (status.cursor >= pullThrough) pullThrough = 0;
     return {
       ...status,

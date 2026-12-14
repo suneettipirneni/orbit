@@ -344,6 +344,14 @@ imports and changed templates. Never equate two local row IDs across installatio
    original backlog separately from grades made while it drains. Linear describes
    [ordered streaming and limiting payload work](https://linear.app/now/rebuilding-delta-sync-read-path).
    Orbit uses bounded pages and keeps the same sealed bytes in each local journal.
+   The [server read path](../apps/sync/src/log/page.rs) uses the stored byte
+   lengths for new echoes and reads through the transaction's exact head.
+   The [JS adapter](../packages/sync-client/src/read-ahead.js) and
+   [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
+   can fetch one additional page while applying the current one. Orbit chose
+   this bound to limit buffering. The request offset may be ahead of the
+   durable cursor. Never use a read offset as a delivery acknowledgement
+   or a retention floor.
    The [Rust server](../apps/sync/src/encoding.rs), [JS adapter](../packages/sync-client/src/packet-encoding.js)
    and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still

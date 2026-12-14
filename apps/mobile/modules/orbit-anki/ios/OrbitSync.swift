@@ -17,8 +17,8 @@ extension Collection {
         orbitWindow = 64
         let encoded = orbitEncoded
         orbitEncoded = false
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && orbitPullThrough == 0,
-                                         encoded: encoded)
+        let exchange = try orbitReadAhead.take(for: pending) ??
+            RelayExchange(link: link, pending: pending, wait: wait && orbitPullThrough == 0, encoded: encoded)
         var cursor = exchange.cursor
         if exchange.polling { idleRequest = exchange.task }
         defer { idleRequest = nil }
@@ -37,6 +37,18 @@ extension Collection {
         orbitEncoded = page.encoded
         if let packets = pending["packets"] as? [Object], !packets.isEmpty {
             orbitPullThrough = page.head
+        }
+        // Don't start a redundant pull when a grade entered the outbox
+        // during the request and the next step can already upload it.
+        let end = page.changes.last?.cursor ?? cursor
+        if page.compact, end < page.head, !Task.isCancelled {
+            let pulling = end < orbitPullThrough
+            if pulling || (try? call("OrbitSync", ["action": "status"])["pending"] as? Int) == 0 {
+                orbitReadAhead.start(link: link, after: end)
+            }
+        }
+        defer {
+            if cursor != end || Task.isCancelled { orbitReadAhead.discard() }
         }
         var changed = false
         var remaining = page.changes[...]
