@@ -15,6 +15,7 @@
 import type { OutboxPage, RelayOptions } from "./relay-types.ts";
 import type { Transfer } from "./read-ahead.ts";
 import { pack, supportsBase64, unpackPreview } from "./packet-encoding.ts";
+import { checkpointFields } from "./checkpoints.ts";
 import { decodePage } from "./delta.ts";
 
 const protocol = 3;
@@ -60,7 +61,7 @@ export function createTransport({
     signal: AbortSignal,
     wait: boolean,
     encodedUpload: boolean,
-    receipt?: { cursor: number; checkpoint: string },
+    receipt?: OutboxPage["receipt"],
   ): Promise<Transfer> {
     // Whitelist the wire fields. Host stores can attach local metadata
     // to an outbox record that must never be sent to the relay.
@@ -82,9 +83,8 @@ export function createTransport({
     if (seed && /^[a-f0-9]{64}$/.test(seed)) headers["Orbit-Seed"] = seed;
     // Use a JSON field so older strict relays reject this request before
     // writing. A header could be silently ignored by an older server.
-    const checkpoint = collection ? page.checkpoint : undefined;
-    if (checkpoint !== undefined && !/^[0-9a-f]{64}$/.test(checkpoint))
-      throw Error("Invalid local collection checkpoint.");
+    const fields = checkpointFields(page, receipt);
+    const { checkpoint } = fields;
     const response = await send(endpoint.href, {
       method: "POST",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
@@ -100,19 +100,18 @@ export function createTransport({
       body: JSON.stringify({
         protocol: collection ? protocol : undefined,
         cursor: page.cursor,
-        checkpoint,
-        receipt: checkpoint && receipt && receipt.cursor > page.cursor ? receipt : undefined,
+        ...fields,
         encoding: encodedUpload ? "base64" : undefined,
         packets: encodedUpload ? packets.map(pack) : packets,
         wait: wait && !packets.length && !seed,
       }),
     });
     if (checkpoint !== undefined && response.status === 412)
-      throw new HistoryMismatch("The server has a different collection history.");
-    // Protocol 3 before checkpoints rejected unknown JSON fields with 422.
+      throw new HistoryMismatch("The server has a different sync history.");
+    // Earlier strict relays rejected unknown JSON fields on both routes with 422.
     if (
-      collection &&
-      (response.status === 426 || (checkpoint !== undefined && response.status === 422))
+      (collection && response.status === 426) ||
+      (checkpoint !== undefined && response.status === 422)
     )
       throw new UpdateRequired(response);
     if (response.status === 401) throw new AccessDenied("Sync relay returned 401");

@@ -47,10 +47,19 @@ struct OrbitProgress: Encodable, Sendable {
     var interrupted: Bool? = nil
     var reviewChanged: Bool? = nil
 
-    static func denied(_ state: Object) throws -> OrbitProgress {
-        try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
-                          pending: state.read("pending"), conflicts: state.read("conflicts"),
-                          receiving: state["receiving"] as? Int, seedRemaining: state["seedRemaining"] as? Int, accessDenied: true)
+    // A failed precondition has no page to replay. Re-read local counts
+    // after the wait because the user could have saved more work while
+    // this request was in flight. Pause only the stream that failed.
+    static func paused(_ error: RelayError, _ state: Object) throws -> OrbitProgress {
+        var progress = try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
+                                         pending: state.read("pending"), conflicts: state.read("conflicts"),
+                                         receiving: state["receiving"] as? Int, seedRemaining: state["seedRemaining"] as? Int)
+        switch error {
+        case .accessDenied: progress.accessDenied = true
+        case .historyMismatch: progress.historyMismatch = true
+        case .updateRequired(let target): progress.updateRequired = target
+        }
+        return progress
     }
 }
 
@@ -70,8 +79,13 @@ struct RelayExchange: Sendable {
          receipt: RelayUpload.Receipt? = nil) throws {
         self.media = media
         cursor = try pending.read("cursor")
-        checkpoint = media ? nil : pending["checkpoint"] as? String
-        if let checkpoint, !OrbitLink.validID(checkpoint) { throw OrbitError("Invalid collection checkpoint.") }
+        checkpoint = pending["checkpoint"] as? String
+        if let checkpoint, !OrbitLink.validID(checkpoint) { throw OrbitError("Invalid sync checkpoint.") }
+        if let receipt {
+            guard checkpoint != nil, receipt.cursor > cursor, OrbitLink.validID(receipt.checkpoint) else {
+                throw OrbitError("Invalid sync receipt.")
+            }
+        }
         let packets: [Object] = try pending.read("packets")
         polling = wait && packets.isEmpty
         seed = media && packets.isEmpty && !polling ? pending["seed"] as? String : nil

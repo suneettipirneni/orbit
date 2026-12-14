@@ -60,6 +60,7 @@ enum Operation {
         review: Vec<String>,
         entries: Vec<preview::Entry>,
         head: i64,
+        checkpoint: Option<String>,
     },
     Apply {
         cursor: i64,
@@ -92,8 +93,9 @@ fn run(req: Request) -> Result<Value> {
             review,
             entries,
             head,
+            checkpoint,
         } => {
-            preview::stage(&store, review, entries, head)?;
+            preview::stage(&store, review, entries, head, checkpoint.as_deref())?;
             Ok(json!({"changed":install::recover(&store)?}))
         }
         Operation::Apply { cursor, packet } => {

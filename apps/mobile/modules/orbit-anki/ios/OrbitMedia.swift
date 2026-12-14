@@ -90,8 +90,18 @@ actor OrbitMedia {
         let seed = pending["seed"] as? String
         let accepted = encoded
         encoded = false
+        // The user might have seen a preview before quitting. Its receipt
+        // lives beside the file until ordered replay catches up, so even
+        // the first request after a restart must check both positions.
+        let receipt: RelayUpload.Receipt?
+        if pending["receipt"] != nil {
+            let proof: Object = try pending.read("receipt")
+            receipt = try RelayUpload.Receipt(cursor: proof.read("cursor"), checkpoint: proof.read("checkpoint"))
+        } else {
+            receipt = nil
+        }
         let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil && !moreJobs,
-                                         media: true, encoded: accepted)
+                                         media: true, encoded: accepted, receipt: receipt)
         if exchange.polling { idle = exchange.task }
         defer { idle = nil }
         var cursor = exchange.cursor
@@ -99,7 +109,7 @@ actor OrbitMedia {
         var more = true
         let response: RelayPage?
         do { response = try await exchange.page() }
-        catch RelayError.accessDenied { return try await .denied(status(link, owner: owner)) }
+        catch let error as RelayError { return try await .paused(error, status(link, owner: owner)) }
         if let page = response {
             encoded = page.encoded
             idle = nil
@@ -112,10 +122,10 @@ actor OrbitMedia {
                 cursor = row.cursor
                 await Task.yield()
             }
-            if !page.preview.isEmpty {
+            if !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
                 let entries: [Object] = page.preview.map { ["cursor": $0.cursor, "id": $0.id, "body": $0.body] }
                 if let early = try? command(link, "preview", [
-                    "head": page.head, "entries": entries, "review": review.withLock { $0 }
+                    "head": page.head, "checkpoint": headCheckpoint, "entries": entries, "review": review.withLock { $0 }
                 ]), let keys = early["changed"] as? [String] {
                     changed.formUnion(keys)
                 }
@@ -130,7 +140,7 @@ actor OrbitMedia {
                     ]).read("changed")
                     changed.formUnion(keys)
                 } catch RelayError.accessDenied {
-                    return try await .denied(status(link, owner: owner))
+                    return try await .paused(.accessDenied, status(link, owner: owner))
                 } catch {
                     if !Task.isCancelled { _ = try? command(link, "seedFailed", ["id": id]) }
                     throw error

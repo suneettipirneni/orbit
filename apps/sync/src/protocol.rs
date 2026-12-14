@@ -41,8 +41,9 @@ impl Window {
     }
 }
 
-/// Reminds the relay which earlier upload the caller is counting on.
-/// If a backup restore removed the upload, stop before storing its children.
+/// The client relies on more history than it has saved in order. This
+/// can be an upload awaiting its echo or a picture shown early on a card.
+/// A backup restore must not silently invalidate either promise.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
@@ -109,9 +110,10 @@ pub fn valid_hex(value: &str) -> bool {
 impl Exchange {
     pub fn valid(&self, window: Window) -> bool {
         self.cursor >= 0
-            && self.checkpoint.as_ref().is_none_or(|value| {
-                self.protocol.is_some() && value.len() == 64 && valid_hex(value)
-            })
+            && self
+                .checkpoint
+                .as_ref()
+                .is_none_or(|value| value.len() == 64 && valid_hex(value))
             && self.receipt.as_ref().is_none_or(|receipt| {
                 self.checkpoint.is_some()
                     && receipt.cursor > self.cursor

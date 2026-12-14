@@ -15,6 +15,7 @@ use super::{
     crypto::{self, Packet},
     directory, Result,
 };
+use crate::checkpoint::Stream::Media;
 use ring::aead;
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -53,6 +54,7 @@ impl Store {
         CREATE TABLE IF NOT EXISTS received(id TEXT PRIMARY KEY,cursor INTEGER UNIQUE);
         CREATE TABLE IF NOT EXISTS partial(transfer TEXT PRIMARY KEY, name TEXT,base TEXT,hash TEXT,size INTEGER,offset INTEGER);
         CREATE TABLE IF NOT EXISTS install(name TEXT PRIMARY KEY,hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS preview_receipt(singleton INTEGER PRIMARY KEY CHECK(singleton=1), cursor INTEGER NOT NULL, digest TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS previews(name TEXT PRIMARY KEY, through INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS conflicts(cursor INTEGER PRIMARY KEY,name TEXT,previous TEXT,incoming TEXT);")?;
         let identity = crypto::digest(secret.as_bytes());
@@ -63,6 +65,7 @@ impl Store {
         if tx.query_row("SELECT identity FROM stream", [], |r| r.get::<_, String>(0))? != identity {
             return Err("Media belongs to a different collection.".into());
         }
+        Media.install(&tx)?;
         tx.commit()?;
         Ok(Self {
             db,
@@ -112,7 +115,10 @@ impl Store {
                 body,
             });
         }
-        Ok(json!({"cursor":self.cursor()?,"packets":packets}))
+        let (cursor, checkpoint) = Media.current(&self.db)?;
+        let mut page = json!({"cursor":cursor,"checkpoint":checkpoint,"packets":packets});
+        super::preview::attach_receipt(self, &mut page)?;
+        Ok(page)
     }
 
     pub fn status(&self) -> Result<Value> {

@@ -149,16 +149,17 @@ Node's Buffer. A failed exchange retries with the original format. Hosts with
 neither API can use the same adapter without adding a polyfill. See the
 [wire format](../../apps/sync/README.md#protocol-and-limits) for details.
 
-A collection store can return `checkpoint` together with `cursor` from both
-`pending` and `pendingAfter`. Orbit's native store always supplies the
+Collection and media stores can return `checkpoint` with `cursor` from
+`pending` and, where implemented, `pendingAfter`. Orbit's native store always supplies the
 [fingerprint of the ordered IDs](../../apps/sync/README.md#protocol-and-limits).
 Compute it as part of each local apply transaction. A server response can
 start the next download early but cannot supply a durable checkpoint.
 Stores that omit the field have only the older numeric cursor check.
 
-HTTP 412 sets `historyMismatch` and pauses collection sync. Existing
-`useSyncStatus(describeSyncUpdate)` subscribers see the reason and the live
-pending count. Editing still works. Once the server owner
+HTTP 412 sets `historyMismatch` and pauses the affected stream.
+`useSyncStatus(describeSyncUpdate)` shows a collection warning and its live
+pending count. `useMediaStatus(describeMediaRecovery)` gives the separate
+attachment recovery action. Editing still works. Once the server owner
 [restores the matching log](../../apps/sync/README.md#recover-from-a-history-mismatch),
 call `client.syncNow()`. A checked request rejected with HTTP 422 produces
 the server update notice. The adapter never retries without the fingerprint.
@@ -275,6 +276,14 @@ and checkpoint the object. Only return changed keys when a complete verified
 file becomes visible. `seedFailed(id)` lets the store reschedule a bad object.
 Initial downloads can advance the media revision while the log cursor stays at
 zero. Use the revision for rendering and the cursor for ordered replay.
+
+An optional `preview(head, entries, headCheckpoint)` handler can show a
+verified image before its place in the ordered download. Store a separate
+`receipt: { cursor: head, checkpoint: headCheckpoint }` with the installation.
+Return it on pending pages until replay reaches that position. Continue to
+derive the local `checkpoint` from the chunks actually saved in order. The
+[worked example](../../docs/sync-walkthrough.md#6-why-can-i-see-a-picture-before-all-the-files-arrive)
+shows why a restart needs both positions.
 
 For a single rendered card, `useMediaRevision(html)` subscribes only to the image
 and audio references on that face. The imperative equivalent is

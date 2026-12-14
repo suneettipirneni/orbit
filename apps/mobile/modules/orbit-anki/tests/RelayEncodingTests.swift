@@ -41,6 +41,21 @@ struct RelayEncodingTests {
         }
     }
 
+    @Test func mediaHistoryGuardsStaySeparateFromCollectionProtocol() throws {
+        let saved = String(repeating: "a", count: 64)
+        let preview = String(repeating: "b", count: 64)
+        let upload = RelayUpload(cursor: 1, packets: [], wait: false, media: true, encoded: false,
+                                 checkpoint: saved, receipt: .init(cursor: 8, checkpoint: preview))
+        let raw = try #require(try JSONSerialization.jsonObject(with: upload.data()) as? Object)
+        #expect(raw["protocol"] == nil && raw["checkpoint"] as? String == saved)
+        let proof = try #require(raw["receipt"] as? Object)
+        #expect(proof["cursor"] as? Int == 8 && proof["checkpoint"] as? String == preview)
+        let state: Object = ["cursor": 1, "pending": 3, "receiving": 1, "seedRemaining": 2, "conflicts": 0]
+        let paused = try OrbitProgress.paused(.historyMismatch, state)
+        #expect(paused.historyMismatch == true && paused.cursor == 1 && paused.pending == 3)
+        #expect(paused.receiving == 1 && paused.seedRemaining == 2 && !paused.changed && !paused.more)
+    }
+
     @Test func protocolMismatchPreservesLocalStatus() throws {
         #expect(RelayUpdate.target(serverVersion: nil) == .server)
         #expect(RelayUpdate.target(serverVersion: "2") == .server)

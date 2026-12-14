@@ -66,7 +66,8 @@ export function openOrbitMedia(
         return rpc<{ changed: string[] }>("seedChunk", { id, secret: config.seedKey });
       },
       seedFailed: (id) => rpc<void>("seedFailed", { id }),
-      preview: (head, entries) => rpc<{ changed: string[] }>("preview", { head, entries, review }),
+      preview: (head, entries, checkpoint) =>
+        rpc<{ changed: string[] }>("preview", { head, entries, review, checkpoint }),
       apply: (cursor, packet) => {
         idle = false;
         return apply(cursor, packet);

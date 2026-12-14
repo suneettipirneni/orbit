@@ -341,13 +341,16 @@ Orbit chose a collection-wide boundary because the server cannot know which
 sealed operation first needs a newer reader. A [browser test](../apps/sync/test/update-browser.test.ts)
 covers a grade and reload while the server is outdated, then recovery on retry.
 
-The [collection checkpoint](sync-walkthrough.md#5-what-if-the-server-lost-a-change-while-i-was-away)
+The [history checkpoint](sync-walkthrough.md#5-what-if-the-server-lost-a-change-while-i-was-away)
 adds an ordered fingerprint to a position. A restored server may have the same
 number of entries as the phone and still have different history. Both sides
 compute the fingerprint from the IDs they store. A mismatch pauses the
-collection before the server accepts dependent uploads. This is an Orbit
-extension for self-hosted backups. It covers collection packets, including
-staged fragments. Media keeps its independent numeric cursor.
+affected stream before the server accepts dependent uploads. This is an Orbit
+extension for self-hosted backups. Collection and media each have a separate
+fingerprint. A [media preview](../packages/anki-core/native/src/media/preview.rs)
+stores the observed server head separately from the last applied chunk.
+The [restore tests](../apps/sync/test/media-checkpoint.test.ts) cover a restart
+while the preview is visible and older files are still arriving.
 
 Use a complete local replica of structured data. Keep only the working set in JS memory.
 The server sequences changes and owns the accepted version of each opaque resource.

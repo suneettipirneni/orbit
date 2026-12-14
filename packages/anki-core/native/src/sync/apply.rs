@@ -16,12 +16,13 @@
 //! the owner returns to publish the decoded operation successfully.
 
 use super::{
-    bulk, checkpoint, fragments,
+    bulk, fragments,
     packet::{self, Packet},
     reconcile::reconcile,
     rows::Change,
     versions, Preparation,
 };
+use crate::checkpoint::Stream::Collection;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result, Transaction};
 use serde_json::{json, Value};
 
@@ -58,7 +59,7 @@ pub(super) fn apply(
         }
         tx.prepare_cached("INSERT INTO orbit_received VALUES(?1,?2)")?
             .execute(params![wire_id, cursor])?;
-        checkpoint::advance(&tx, cursor, &wire_id, &wire_id)?;
+        Collection.advance(&tx, cursor, &wire_id, &wire_id)?;
         tx.commit()?;
         return Ok((json!({"changed":[]}), false));
     };
@@ -187,6 +188,6 @@ pub(super) fn write(
     }
     tx.prepare_cached("UPDATE orbit_local SET enabled=1")?
         .execute([])?;
-    checkpoint::advance(tx, cursor, wire_id, &packet.id)?;
+    Collection.advance(tx, cursor, wire_id, &packet.id)?;
     Ok((changed, conflict))
 }

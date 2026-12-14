@@ -6,6 +6,7 @@
 
 import {
   describeInitialMedia,
+  describeMediaRecovery,
   describeSyncUpdate,
   useMediaStatus,
   usePendingNotice,
@@ -20,6 +21,8 @@ import { Button, s } from "./ui";
 export function SyncNotice() {
   const client = useSyncClient();
   const update = useSyncStatus(describeSyncUpdate);
+  const mediaRecovery = useMediaStatus(describeMediaRecovery);
+  const recovery = update || mediaRecovery;
   const denied = useSyncStatus((state) => state.accessDenied);
   const mediaDenied = useMediaStatus((state) => state.accessDenied);
   const progress = useMediaStatus(describeInitialMedia);
@@ -33,15 +36,15 @@ export function SyncNotice() {
   const notice = usePendingNotice();
   return (
     <>
-      {(update || denied || mediaDenied) && (
+      {(recovery || denied || mediaDenied) && (
         <>
           <Text accessibilityLiveRegion="polite" style={s.sub}>
-            {update || "Sync access expired or revoked · Saved on this device"}
+            {recovery || "Sync access expired or revoked · Saved on this device"}
           </Text>
           <Button secondary label="Retry sync" press={() => client.syncNow()} />
         </>
       )}
-      {!!progress && !update && !denied && <Text style={s.sub}>{progress}</Text>}
+      {!!progress && !recovery && !denied && <Text style={s.sub}>{progress}</Text>}
       {!!notice && !denied && !mediaDenied && (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {notice}
@@ -53,7 +56,7 @@ export function SyncNotice() {
           label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
           press={() => router.push("/conflicts")}
         />
-      ) : !update && !denied && !mediaDenied && !notice && media ? (
+      ) : !recovery && !denied && !mediaDenied && !notice && media ? (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {media}
         </Text>

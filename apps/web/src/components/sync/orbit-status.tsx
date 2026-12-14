@@ -19,6 +19,7 @@ import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 import {
   describeInitialMedia,
+  describeMediaRecovery,
   describeSyncUpdate,
   useMutation,
   useSyncStatus,
@@ -32,7 +33,8 @@ function MediaStatus() {
   return (
     <>
       <p>
-        {describeInitialMedia(media) ||
+        {describeMediaRecovery(media) ||
+          describeInitialMedia(media) ||
           (media.accessDenied
             ? "Attachment sync paused"
             : media.offline

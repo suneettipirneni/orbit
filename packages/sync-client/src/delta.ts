@@ -14,6 +14,7 @@
 // The second case must still notify readers of the committed prefix.
 
 import type { Packet, LogEntry, ReceivedPacket, RelayStore } from "./relay-types.ts";
+import { readCheckpoints } from "./checkpoints.ts";
 import { supportsBase64, unpack } from "./packet-encoding.ts";
 
 // A server without delta support ignores the request header. Keep its
@@ -96,25 +97,7 @@ export function decodePage(
     }
     changes.push(row);
   }
-  // Imagine the server has 90 rows and this page ends at 56. The two
-  // fingerprints may differ. Once the page reaches 90, they describe the
-  // same list of IDs and must match. An idle poll adds another constraint.
-  // The digest for an empty response must equal the one we just sent.
-  let checkpoints;
-  if (checkpoint !== undefined) {
-    const pair = page.checkpoints;
-    if (
-      !record(pair) ||
-      typeof pair.end !== "string" ||
-      typeof pair.head !== "string" ||
-      !/^[0-9a-f]{64}$/.test(pair.end) ||
-      !/^[0-9a-f]{64}$/.test(pair.head) ||
-      (head === cursor && pair.end !== pair.head) ||
-      (!changes.length && pair.end !== checkpoint)
-    )
-      throw Error("Invalid sync checkpoints.");
-    checkpoints = { end: pair.end, head: pair.head };
-  }
+  const checkpoints = readCheckpoints(page.checkpoints, checkpoint, cursor, head, !changes.length);
   return { head, changes, compact, encoded, preview: page.preview, checkpoints };
 }
 

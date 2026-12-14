@@ -105,7 +105,7 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
     )?;
     if tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM outbox WHERE id=?1)",
-        [packet.id],
+        [&packet.id],
         |r| r.get::<_, bool>(0),
     )? {
         return Err("Unexpected media acknowledgement.".into());
@@ -139,7 +139,11 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<()> {
             params![h.name,h.hash],
         )?;
     }
-    tx.execute("UPDATE stream SET cursor=?1", [cursor])?;
+    // One media chunk has just one ID. The final chunk may publish the
+    // whole recording but still advances by exactly one position. Forget
+    // the early read's promise once replay has covered its entire prefix.
+    crate::checkpoint::Stream::Media.advance(&tx, cursor, &packet.id, &packet.id)?;
+    tx.execute("DELETE FROM preview_receipt WHERE cursor<=?1", [cursor])?;
     tx.commit()?;
     Ok(())
 }

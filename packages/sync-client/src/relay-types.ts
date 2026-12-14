@@ -42,10 +42,16 @@ export interface OutboxPage {
    * A fingerprint of the IDs saved so far. For example, two collections
    * can both have 40 rows but different edits at row 35. The relay checks
    * the fingerprint before accepting row 41. Native stores update it in
-   * the same transaction as cursor. Omit only for media or a legacy store
-   * without receipts. See the SHA-256 format in apps/sync/README.md.
+   * the same transaction as cursor. Only legacy stores without receipts
+   * omit this field. See the SHA-256 format in apps/sync/README.md.
    */
   checkpoint?: string;
+  /**
+   * A preview can show an image from position 900 even while downloading
+   * row 301. Verify that future history again on restart. Keep the actual
+   * saved cursor at 300 until all the intervening pieces have arrived.
+   */
+  receipt?: { cursor: number; checkpoint: string };
   packets: Packet[];
   /** Optional fixed-width opaque media labels. Never include raw filenames. */
   index?: string;
@@ -70,6 +76,7 @@ export interface RelayStore {
   preview?(
     head: number,
     entries: (Packet & { cursor: number })[],
+    headCheckpoint?: string,
   ): AsyncValue<{ changed: string[] }>;
   /** Verify and checkpoint initial bytes outside the ordered incremental log. */
   seedChunk?(id: string, bytes: Uint8Array): AsyncValue<{ changed: string[] }>;
@@ -97,7 +104,7 @@ export interface RelayOptions {
 
 export type LogEntry = ReceivedPacket & { cursor: number };
 export interface ExchangeResult {
-  /** Only for starting speculative requests. Commit your own digest locally. */
+  /** Used by read-ahead and preview receipts. Compute the saved cursor’s digest locally. */
   checkpoints?: { end: string; head: string };
   page: OutboxPage;
   head: number;

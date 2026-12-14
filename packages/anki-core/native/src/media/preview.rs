@@ -13,8 +13,9 @@ use super::{
     state::Store,
     Result,
 };
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
+use serde_json::{json, Value};
 use std::{
     fs::{self, File},
     io::Write,
@@ -27,7 +28,38 @@ pub struct Entry {
     packet: Packet,
 }
 
-pub fn stage(store: &Store, review: Vec<String>, entries: Vec<Entry>, head: i64) -> Result<()> {
+// A receipt is the server's promise that a certain list of changes
+// exists. It is a second check on the next request, never an instruction
+// to jump over files. Consider a restart just after showing a preview.
+//
+//   saved locally          previewed clip       server head at download
+//      300 ------------------- 900 ----------------- 950
+//       |                                             |
+//   pull from 301                         check history through 950
+//
+// Checking 300 alone would miss a backup restore that removed the clip
+// at 900. One receipt for the latest head also covers earlier previews.
+// The server verifies it before accepting uploads or returning new rows.
+pub(super) fn attach_receipt(store: &Store, page: &mut Value) -> Result<()> {
+    if let Some(receipt) = store
+        .db
+        .query_row("SELECT cursor,digest FROM preview_receipt", [], |row| {
+            Ok(json!({"cursor":row.get::<_, i64>(0)?, "checkpoint":row.get::<_, String>(1)?}))
+        })
+        .optional()?
+    {
+        page["receipt"] = receipt;
+    }
+    Ok(())
+}
+
+pub fn stage(
+    store: &Store,
+    review: Vec<String>,
+    entries: Vec<Entry>,
+    head: i64,
+    checkpoint: Option<&str>,
+) -> Result<()> {
     if entries.is_empty() || entries.len() > 8 {
         return Err("Invalid media preview.".into());
     }
@@ -85,6 +117,15 @@ pub fn stage(store: &Store, review: Vec<String>, entries: Vec<Entry>, head: i64)
     {
         return Ok(());
     }
+    // Commit the receipt with the install intent. A crash cannot leave a
+    // visible preview whose source will go unchecked on the next request.
+    let digest = checkpoint
+        .filter(|value| crypto::valid_digest(value))
+        .ok_or("Missing preview checkpoint.")?;
+    tx.execute(
+        "INSERT OR REPLACE INTO preview_receipt VALUES(1,?1,?2)",
+        params![head, digest],
+    )?;
     super::seed::discard(store, &h.name)?;
     let staging = store.private.join("preview.tmp");
     let mut output = File::create(&staging)?;

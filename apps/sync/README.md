@@ -27,7 +27,7 @@ the upgraded server in place. Older servers cannot enforce this minimum.
 Attachment transfers keep their own protocol.
 
 Upgrade the relay first even if it already supports protocol 3. Current clients
-send a collection checkpoint with every request. Earlier strict relays reject
+send a checkpoint with each collection and media exchange. Earlier strict relays reject
 that JSON field with HTTP 422. Orbit asks for a server update and keeps the
 queue. The first launch builds fingerprints from existing receipts on each
 device and from the ordered log on the server. Older clients can still use
@@ -246,10 +246,14 @@ currently grow without compaction.
 
 ### Recover from a history mismatch
 
-Orbit pauses collection sync if a server is missing a previously saved change
-or if the order of IDs differs through a checked position. A server can have
+Orbit checks collection and attachment history independently. If a server
+is missing a previously saved change or the order of IDs differs through a
+checked position, Orbit pauses that stream. A server can have
 the same number of rows and the same last ID after a restore and still fail
-this check. Study and editing continue locally.
+this check. Study and editing continue locally. A warning about attachment
+history alone leaves grade and deck sync running. Preserve the entire
+`orbit-media` folder alongside `collection.media` on each device. It includes
+partial downloads, saved edits and receipts for files shown early.
 
 1. Stop the relay. Keep every device profile and a separate copy of each server
    directory, including any changes made since the restore. Avoid re-pairing,
@@ -264,8 +268,10 @@ this check. Study and editing continue locally.
 If multiple copies have diverged, preserve them for manual recovery. Orbit
 cannot automatically reconstruct lost rows or combine two unrelated histories.
 The [restore tests](test/checkpoint.test.ts) show how the check protects grades.
-This check covers collection IDs. It cannot detect damage to the separate
-media log or prove that a server is trustworthy.
+The [attachment tests](test/media-checkpoint.test.ts) cover files shown early,
+partial downloads and restoring the wrong log. These checks compare the
+ordered packet IDs. They cannot establish that the server is trustworthy or
+recover damaged bytes. Clients still authenticate the encrypted payloads.
 
 ## Connect the apps
 
@@ -622,10 +628,11 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   procedure](#upgrade-a-linked-collection). Repeated IDs with the same bytes are safe.
   A conflicting ID yields HTTP 409. A transaction assigns contiguous cursors and
   wakes waiting readers after commit. Polling is optional.
-- The collection `checkpoint` is the lowercase hex SHA-256 chain through
+- Each stream’s `checkpoint` is the lowercase hex SHA-256 chain through
   `cursor`. Start with 32 zero bytes. Hash the previous 32 raw bytes followed
-  by the packet's 24 ASCII hex ID characters. For the final piece of a split
-  operation append both IDs in lexical order instead, with no separator.
+  by the packet's 24 ASCII hex ID characters. Only the final piece of a split
+  collection operation contributes two IDs. Append those IDs in lexical order
+  with no separator. Every media chunk contributes a single ID.
   Each response to a checked request includes `checkpoints: {end, head}` for
   the last row in this page and the tip of the log. A request relying on an
   earlier upload ahead of its read cursor also sends `receipt: {cursor, checkpoint}`.
@@ -687,8 +694,8 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   header and range. Its first 96 bits form a stable packet ID for retries. The
   relay can associate pieces of an operation. Each piece advances the cursor.
   The final piece determines the operation's order relative to concurrent edits.
-- `POST /v1/media` uses the original page format without `protocol` or `verdict`, with a separate
-  SQLite log and cursor. Each packet seals a file header and up to 120 KiB of bytes
+- `POST /v1/media` uses the page format without `protocol` or `verdict`, with a separate
+  SQLite log, cursor and checkpoint. Each packet seals a file header and up to 120 KiB of bytes
   with AES-256-GCM. Both key derivation and authenticated data use the domain
   `Orbit/media/v1`. The host can observe packet sizes and timing.
 - With an empty, non-waiting media pull, `Orbit-Seed` can request the next
@@ -707,7 +714,11 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   read filenames, plaintext hashes, card fields or file bytes. Keep these headers
   out of access logs. An unindexed upload suppresses previews of older files.
   The optional `preview` array carries one transfer of up to eight packets and never
-  changes a cursor or counts as an acknowledgement. Older relays ignore the headers.
+  changes a cursor or counts as an acknowledgement. A device that shows a
+  preview saves the head and its fingerprint with the local install intent.
+  The next request includes that `receipt` until ordered replay reaches the
+  saved head. This catches a restore that loses a file shown ahead of its
+  turn. Previews shown before upgrading have no such receipt.
 - Standard requests accept 64 packets and pages target 256 KiB. Collection clients
   advertise `Orbit-Delta: 1`. A relay that supports this extension replies with
   `delta: 1`, can return up to 256 entries immediately, and accepts subsequent

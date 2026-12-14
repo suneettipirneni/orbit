@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { createRelayAdapter, createSyncClient, describeSyncUpdate } from "../src/index.ts";
+import {
+  createRelayAdapter,
+  createSyncClient,
+  describeSyncUpdate,
+  describeMediaRecovery,
+  describeInitialMedia,
+} from "../src/index.ts";
 
 const url = "https://example.test/v1/changes";
 const token = "1".repeat(64);
@@ -90,3 +96,59 @@ test("a buffered pull must agree with the actual committed digest before replay"
   assert.equal(blocked.historyMismatch, true);
   assert.equal(cursor, 1);
 });
+
+test(
+  "attachment recovery does not stop grades or send a preview filename",
+  { timeout: 4000 },
+  async (t) => {
+    const client = createSyncClient();
+    t.after(() => client.dispose());
+    const receipt = { cursor: 90, checkpoint: "c".repeat(64) };
+    const media = { cursor: 40, pending: 3, receiving: 1, conflicts: 0, seedRemaining: 6 };
+    let attempts = 0;
+    let grades = 0;
+    client.connect({
+      async step() {
+        return { cursor: grades, pending: 0, conflicts: 0, changed: false, more: false };
+      },
+      media: createRelayAdapter({
+        url,
+        token,
+        channel: "media",
+        store: {
+          status: () => media,
+          pending: () => ({
+            cursor: media.cursor,
+            checkpoint,
+            receipt: { ...receipt, filename: "private-preview.mp3" },
+            packets: [packet],
+          }),
+        },
+        fetch: async (target, request) => {
+          assert.equal(new URL(target).pathname, "/v1/media");
+          const body = JSON.parse(request.body);
+          assert.equal(body.protocol, undefined);
+          assert.equal(body.checkpoint, checkpoint);
+          assert.deepEqual(body.receipt, receipt);
+          attempts++;
+          return new Response(null, { status: attempts === 1 ? 412 : 422 });
+        },
+      }),
+    });
+    while (!client.media.getSnapshot().historyMismatch) await delay(2);
+    const paused = client.media.getSnapshot();
+    assert.match(describeMediaRecovery(paused), /restore the matching attachment history/);
+    assert.equal(describeInitialMedia(paused), "");
+    assert.equal(paused.receiving, 1);
+    assert.equal(paused.pending, 3);
+    assert.equal(paused.seedRemaining, 6);
+    await client.mutate(() => ++grades);
+    while (client.getSnapshot().cursor !== 1) await delay(2);
+    assert.equal(client.getSnapshot().offline, false);
+    assert.equal(attempts, 1);
+    client.syncNow();
+    while (!client.media.getSnapshot().updateRequired) await delay(2);
+    assert.match(describeMediaRecovery(client.media.getSnapshot()), /Update the Orbit Sync server/);
+    assert.equal(attempts, 2);
+  },
+);

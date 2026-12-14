@@ -77,7 +77,9 @@ test("sealed media survives lost replies, interrupted writes and reopening on bo
     assert.deepEqual(page.keys, i === 4 ? ["media", "media:" + file] : []);
   }
   assert.deepEqual(readFileSync(receiver.path(file)), content);
-  assert.deepEqual(await receiver.pending(), { cursor: 4, packets: [] });
+  const checkpoint = (await resumed.pending()).checkpoint;
+  assert.match(checkpoint ?? "", /^[a-f0-9]{64}$/);
+  assert.deepEqual(await receiver.pending(), { cursor: 4, checkpoint, packets: [] });
   assert.equal((await receiver.status()).receiving, 0);
 });
 

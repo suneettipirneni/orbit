@@ -1,4 +1,4 @@
-//! Two copies of a collection can have the same number of changes and
+//! Two copies of a log can have the same number of changes and
 //! still disagree about the past. This matters after a backup restore,
 //! or if a proxy accidentally sends traffic to two independent servers.
 //!
@@ -27,7 +27,7 @@ use axum::http::StatusCode;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use sha2::{Digest, Sha256};
 
-pub(super) fn install(db: &Connection) -> Result<()> {
+pub(super) fn install(db: &Connection, collection: bool) -> Result<()> {
     let tx = db.unchecked_transaction()?;
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS checkpoints(
@@ -44,7 +44,9 @@ pub(super) fn install(db: &Connection) -> Result<()> {
              LEFT JOIN decisions USING(cursor)
              WHERE cursor>(SELECT max(cursor) FROM checkpoints) ORDER BY cursor",
         )?;
-        let mut rows = stmt.query([fragments::ID])?;
+        // Unlike a collection import, each media piece has just one
+        // receipt. Never interpret encrypted media bytes as a header.
+        let mut rows = stmt.query([if collection { fragments::ID } else { 0 }])?;
         while let Some(row) = rows.next()? {
             let prefix: String = row.get(2)?;
             let verdict: Option<String> = row.get(3)?;
@@ -103,7 +105,7 @@ pub(super) fn verify(
             return Err(StatusCode::PRECONDITION_FAILED);
         }
     } else if cursor > head {
-        // Keep the previous behavior for media and older collection clients.
+        // Older clients on either stream only know the numeric position.
         return Err(StatusCode::CONFLICT);
     }
     Ok(())

@@ -66,14 +66,37 @@ export function mediaView(media: Store<SyncState>, html: string): Store<number> 
   };
 }
 
+// File counts include chunks, complete jobs and partial transfers. A
+// single recording might account for ten pending packets. Avoid calling
+// that ten lost recordings. A media pause leaves grade sync running.
+export function describeMediaRecovery({
+  historyMismatch,
+  updateRequired,
+}: Pick<SyncState, "historyMismatch" | "updateRequired">) {
+  if (historyMismatch)
+    return "Attachment sync paused. Ask the server owner to restore the matching attachment history before retrying.";
+  if (updateRequired)
+    return (
+      "Update " +
+      (updateRequired === "app" ? "Orbit" : "the Orbit Sync server") +
+      " to resume attachment sync."
+    );
+  return "";
+}
+
 // A local progress snapshot can arrive before the first network response.
 // Use a primitive selector so partial chunks don't re-render library rows.
 export function describeInitialMedia({
   seedRemaining,
   offline,
   accessDenied,
-}: Pick<SyncState, "seedRemaining" | "offline" | "accessDenied">) {
-  if (!seedRemaining || accessDenied) return "";
+  historyMismatch,
+  updateRequired,
+}: Pick<
+  SyncState,
+  "seedRemaining" | "offline" | "accessDenied" | "historyMismatch" | "updateRequired"
+>) {
+  if (!seedRemaining || accessDenied || historyMismatch || updateRequired) return "";
   const label = seedRemaining === 1 ? "One attachment" : seedRemaining + " attachments";
   return (offline ? "Download paused · " : "") + label + " left to download";
 }

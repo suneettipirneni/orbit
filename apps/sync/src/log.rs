@@ -75,10 +75,10 @@ impl Log {
             compatibility::install(&db)?;
             fragments::install(&db)?;
             authority::install(&db)?;
-            checkpoint::install(&db)?;
         } else {
             crate::media::install(&db)?;
         }
+        checkpoint::install(&db, collection)?;
         let (head, _) = watch::channel(Head {
             cursor: head(&db)?,
             minimum: collection
@@ -175,19 +175,24 @@ impl Log {
                 params![packet.id, packet.body],
             )
             .map_err(storage_error)?;
+            // Capture the position before inserting the digest. SQLite's
+            // last_insert_rowid belongs to the most recent INSERT, which
+            // could otherwise be a row in a completely different table.
+            let cursor = tx.last_insert_rowid();
+            let prefix = if self.collection {
+                packet.body.as_str()
+            } else {
+                ""
+            };
+            checkpoint::append(&tx, cursor, &packet.id, prefix, verdict).map_err(storage_error)?;
             if let Some(value) = verdict {
-                let cursor = tx.last_insert_rowid();
-                checkpoint::append(&tx, cursor, &packet.id, &packet.body, verdict)
-                    .map_err(storage_error)?;
                 tx.execute(
                     "INSERT INTO decisions VALUES(?1,?2)",
                     params![cursor, value],
                 )
                 .map_err(storage_error)?;
             } else {
-                hints
-                    .record(&tx, i, tx.last_insert_rowid())
-                    .map_err(storage_error)?;
+                hints.record(&tx, i, cursor).map_err(storage_error)?;
             }
         }
         let through = head(&tx).map_err(storage_error)?;

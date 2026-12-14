@@ -41,15 +41,7 @@ extension Collection {
             // restored, retry from the local transaction that last committed.
             orbitReadAhead.discard()
             orbitUploads = RelayUploadWindow()
-            let state = try call("OrbitSync", ["action": "status"])
-            var progress = try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
-                                             pending: state.read("pending"), conflicts: state.read("conflicts"))
-            switch error {
-            case .accessDenied: progress.accessDenied = true
-            case .historyMismatch: progress.historyMismatch = true
-            case .updateRequired(let target): progress.updateRequired = target
-            }
-            return progress
+            return try .paused(error, call("OrbitSync", ["action": "status"]))
         }
         guard let page = response else {
             let state = try call("OrbitSync", ["action":"status"])

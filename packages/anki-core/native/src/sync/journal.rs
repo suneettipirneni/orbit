@@ -15,7 +15,7 @@
 //! peer operation that the server ordered before either local edit.
 
 use super::{
-    checkpoint, fragments, library,
+    fragments, library,
     packet::{seal, Packet},
     rows::{Change, TABLES},
 };
@@ -166,6 +166,6 @@ pub(super) fn pending(db: &Connection, limit: usize, after: Option<&str>) -> Res
             body: row.get(3)?,
         });
     }
-    let (cursor, checkpoint) = checkpoint::current(db)?;
+    let (cursor, checkpoint) = crate::checkpoint::Stream::Collection.current(db)?;
     Ok(json!({"packets":batch,"cursor":cursor,"checkpoint":checkpoint}))
 }

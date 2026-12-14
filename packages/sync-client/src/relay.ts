@@ -38,10 +38,13 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
   let packetLimit = standardWindow;
   const uploads = createUploadWindow(store);
   let acceptedBase64 = false;
-  // Include the prior receipt on ordinary reads as well as speculative
-  // ones. Closing the app discards this shortcut and retries the outbox.
+  // A collection receipt is a temporary shortcut. On restart we can
+  // resend the original edits. A preview already put a file on disk, so
+  // its receipt survives restart and comes from the media store instead.
+  // An upload starting at the previous head already checks that position.
   function requestPage(page: OutboxPage, signal: AbortSignal, wait: boolean, encoded: boolean) {
-    return sendPage(page, signal, wait, encoded, uploads.receipt);
+    const previousUpload = uploads.head > page.cursor ? uploads.receipt : undefined;
+    return sendPage(page, signal, wait, encoded, collection ? previousUpload : page.receipt);
   }
   const ahead = createReadAhead(requestPage);
 
@@ -130,8 +133,8 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
       preview.length <= 8
     ) {
       try {
-        const result = await store.preview(head, preview);
-        for (const key of result.changed) keys.add(key);
+        const installed = await store.preview(head, preview, result.checkpoints?.head);
+        for (const key of installed.changed) keys.add(key);
       } catch {
         // A changed turn or a failed early read falls back to regular replay.
       }

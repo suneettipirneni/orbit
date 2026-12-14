@@ -1,5 +1,6 @@
 #[cfg(not(target_os = "ios"))]
 mod async_rpc;
+mod checkpoint;
 #[cfg(target_os = "ios")]
 mod ios;
 mod media;

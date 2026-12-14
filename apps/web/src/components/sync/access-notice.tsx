@@ -1,5 +1,6 @@
 import {
   describeInitialMedia,
+  describeMediaRecovery,
   describeSyncUpdate,
   useMediaStatus,
   usePendingNotice,
@@ -13,11 +14,13 @@ import { Button } from "@orbit/ui/button";
 export function AccessNotice() {
   const client = useSyncClient();
   const update = useSyncStatus(describeSyncUpdate);
+  const mediaRecovery = useMediaStatus(describeMediaRecovery);
+  const recovery = update || mediaRecovery;
   const denied = useSyncStatus((s) => s.accessDenied);
   const mediaDenied = useMediaStatus((s) => s.accessDenied);
   const notice = usePendingNotice();
   const progress = useMediaStatus(describeInitialMedia);
-  if (!update && !denied && !mediaDenied)
+  if (!recovery && !denied && !mediaDenied)
     return (
       <>
         {notice && (
@@ -31,7 +34,7 @@ export function AccessNotice() {
   return (
     <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
       <span role="status">
-        {update || "Sync access expired or revoked. Changes are saved on this device."}
+        {recovery || "Sync access expired or revoked. Changes are saved on this device."}
       </span>
       <Button size="sm" variant="outline" action={client.syncNow}>
         Retry sync
