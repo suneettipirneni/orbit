@@ -772,8 +772,11 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
 
 ### Continuous verification
 
-- Build a deterministic reference reducer and seeded multi-device simulator. Inject disconnects,
-  duplicates, out-of-order pages, stale epochs, concurrent offline chains, partial downloads,
+- The [seeded three-device test](../apps/sync/test/offline-scenario.test.ts) checks grades,
+  deck titles and note fields against a [small independent model](../apps/sync/test/offline-scenario.ts).
+  It injects lost replies, duplicates, partial replay and a phone restart. Reproduce
+  failures with [the seed from the test name](../apps/sync/README.md#replay-an-offline-failure).
+  Extend the model to cover out-of-order pages, stale epochs, concurrent offline chains, partial downloads,
   corrupt chunks, clock skew, disk-full errors and crashes at each durable boundary.
   Compare normalized domain hashes including schedules, review IDs, tombstones, counters,
   conflicts and media references. Exclude device-local IDs and caches. Save failing seeds.

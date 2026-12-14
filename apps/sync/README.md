@@ -802,6 +802,29 @@ pnpm --filter @orbit/web build
 node --test apps/sync/benchmark-review.ts
 ```
 
+### Replay an offline failure
+
+The [three-device test](test/offline-scenario.test.ts) uses real native collections
+and a local Rust server. A seed chooses the order of offline actions, uploads,
+partial replies and final downloads. The [reference model](test/offline-scenario.ts)
+predicts a winning grade, the merged note fields and the deck title before
+reading any server decision. Every round also checks the retained alternatives
+and compares schedules and daily counters across all three devices.
+
+The normal test suite runs three seeds. If a failure reports seed 4083,
+repeat that ordering with the following command after building the server.
+
+```sh
+ORBIT_SYNC_SEEDS=4083 node --test apps/sync/test/offline-scenario.test.ts
+```
+
+Use comma-separated unsigned 32-bit numbers for a longer run. Explicit seeds
+print each round's actions. The seed controls the simulation and leaves real
+keys, timestamps and database IDs fresh. The test simulates lost responses by
+choosing where to stop replay. It doesn't require an unreliable network.
+
+### Benchmark coverage
+
 The attachment benchmark measures native note saves with changed files and repeat
 text edits against the same assets. It excludes fixture writes, encryption on the
 media worker and network time.
