@@ -74,7 +74,11 @@ test(
     await search.fill("Orbit");
     await writer.bringToFront();
     await button(writer, "New deck").click();
-    await writer.getByPlaceholder("Deck name").fill("Orbital mechanics");
+    // Wait for the dialog to take keyboard focus after switching tabs.
+    // Assert the draft separately from the cross-tab commit that follows.
+    await writer.locator("#new-deck-name:focus").waitFor();
+    await writer.keyboard.insertText("Orbital mechanics");
+    assert.equal(await writer.getByPlaceholder("Deck name").inputValue(), "Orbital mechanics");
     await button(writer, "Create deck").click();
     const selector = '.queue button[aria-label="Orbital mechanics"]';
     await writer.locator(selector).first().waitFor();
