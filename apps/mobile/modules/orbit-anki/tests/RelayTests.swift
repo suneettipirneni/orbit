@@ -54,6 +54,7 @@ struct RelayTests {
         #expect(next.cardID != open.cardID && next.remaining == 2)
         await #expect(throws: OrbitError.self) { try await phone.grade(open.id, .again) }
         let previous = try await phone.detail(open.cardID)
+        #expect(previous.draft.tags == "astronomy")
         #expect(previous.reviews == 1 && previous.interval > 0)
         #expect(previous.history.first?.rating == 4 && previous.history.first?.milliseconds == 1200)
         let library = try await phone.library()
@@ -84,6 +85,7 @@ struct RelayTests {
         #expect(!FileManager.default.fileExists(atPath: arrival.path))
         try await phone.grade(turn.id, .easy)
         draft.fields[1] = "Refraction"
+        draft.tags = "physics rainbow"
         try await phone.save(draft)
         _ = try await phone.saveDeck("Science::Light", id: optics.deckId)
         try await phone.save(NoteDraft(deckID: optics.deckId, fields: [
@@ -96,6 +98,7 @@ struct RelayTests {
         }
         #expect(receipt.cursor > page.cursor && receipt.pending == 0 && receipt.conflicts == 0)
         #expect(try await phone.library().days.last?.count == 2)
+        #expect(try await phone.detail(turn.cardID).draft.tags == "physics rainbow")
         // Recreate the transfer actor during an image download. Grading and
         // syncing the answer already finished while the file was incomplete.
         let resumed = OrbitMedia(folder: target)

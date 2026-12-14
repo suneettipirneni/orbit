@@ -7,6 +7,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 const MAGIC: &str = "4f726269742f7772697465732f763100";
 const ASSIGN: &str = "4f726269742f7772697465732f763101";
+// Version two addresses individual note memberships. Only additive
+// transactions can advance multiple stale heads together.
+const DELTA: &str = "4f726269742f7772697465732f763200";
+const ADD: &str = "4f726269742f7772697465732f763201";
 const START: usize = MAGIC.len() + 8;
 const WIDTH: usize = 32 + 24;
 const SEED: &str = "000000000000000000000000";
@@ -22,7 +26,8 @@ pub fn install(db: &Connection) -> rusqlite::Result<()> {
 // Lowercase hex and packet length were validated by the HTTP boundary.
 // Reject unversioned writes. Pre-upgrade log entries remain readable.
 pub fn header_size(body: &str, total: usize) -> Result<usize, StatusCode> {
-    if (!body.starts_with(MAGIC) && !body.starts_with(ASSIGN)) || body.len() < START {
+    let delta = body.starts_with(DELTA) || body.starts_with(ADD);
+    if (!body.starts_with(MAGIC) && !body.starts_with(ASSIGN) && !delta) || body.len() < START {
         return Err(StatusCode::BAD_REQUEST);
     }
     let count = usize::from_str_radix(&body[MAGIC.len()..START], 16)
@@ -30,6 +35,7 @@ pub fn header_size(body: &str, total: usize) -> Result<usize, StatusCode> {
     if total < START + 32
         || count > (total - START - 32) / WIDTH
         || (body.starts_with(ASSIGN) && count != 1)
+        || (delta && count == 0)
     {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -63,9 +69,9 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
     // A stale parent is a durable conflict, not a failed HTTP request.
     // Keep its bytes for comparison. Dependent offline edits cannot build
     // on this rejected ID, even if they arrived in the same batch.
-    // Scalar assignments are replayed in server order. A conditional
+    // Scalar assignments and additions are replayed in server order. A conditional
     // transaction instead retains its stale alternative for comparison.
-    if stale && !header.starts_with(ASSIGN) {
+    if stale && !header.starts_with(ASSIGN) && !header.starts_with(ADD) {
         return Ok("conflict");
     }
     let mut put = db
@@ -76,4 +82,55 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
             .map_err(storage_error)?;
     }
     Ok(if stale { "rebased" } else { "accepted" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_additive_or_conditional_headers_can_have_multiple_claims() {
+        for (marker, count, valid) in [
+            (ASSIGN, 2, false),
+            (ADD, 0, false),
+            (DELTA, 0, false),
+            (ADD, 2, true),
+            (DELTA, 2, true),
+        ] {
+            let prefix = format!("{marker}{count:08x}");
+            let size = START + count * WIDTH;
+            assert_eq!(header_size(&prefix, size + 32).is_ok(), valid);
+        }
+    }
+
+    #[test]
+    fn a_conditional_batch_cannot_partially_advance_a_fresh_head() {
+        let db = Connection::open_in_memory().unwrap();
+        install(&db).unwrap();
+        let first = "1".repeat(24);
+        let second = "2".repeat(24);
+        let fresh = format!("{:032x}{SEED}", 1);
+        let stale = format!("{:032x}{SEED}", 2);
+        let one = format!("{ADD}00000001{stale}");
+        assert_eq!(decide(&db, &first, &one).unwrap(), "accepted");
+        let both = format!("00000002{fresh}{stale}");
+        assert_eq!(
+            decide(&db, &second, &format!("{DELTA}{both}")).unwrap(),
+            "conflict"
+        );
+        let count = || {
+            db.query_row(
+                "SELECT count(*) FROM versions WHERE op=?1",
+                [&second],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(count(), 0);
+        assert_eq!(
+            decide(&db, &second, &format!("{ADD}{both}")).unwrap(),
+            "rebased"
+        );
+        assert_eq!(count(), 2);
+    }
 }

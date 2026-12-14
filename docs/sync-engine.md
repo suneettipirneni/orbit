@@ -27,6 +27,7 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[offline note tags](../apps/sync/test/note-tags.test.ts),
 [deck artwork, saved search conflicts and flag labels](../apps/sync/test/library.test.ts),
 [offline scheduling preferences and atomic preset updates](../apps/sync/test/settings.test.ts),
 [offline review and catch-up in the browser](../apps/sync/test/web-review.test.ts),
@@ -84,6 +85,19 @@ The same-turn review policy and the rules for retaining review undo are specific
 The scheduler keeps valid local steps as remote changes arrive. An undo enters the same
 encrypted queue as a grade, so the server can reject it if another review has advanced
 that card's version.
+
+[Linear's issue update API](https://github.com/linear/linear/blob/master/packages/sdk/src/schema.graphql#L17704-L17776)
+supports explicit label additions and removals. Orbit takes that approach to
+[note tags](../packages/anki-core/native/src/sync/tags.rs). Anki saves a full
+tag list, so the native owner compares the old and new memberships. The server
+gets a keyed ID for each changed note and tag pair. This lets an offline
+device remove one tag without undoing a different addition made on the Mac.
+
+Orbit's conflict rule allows a pure batch of additions to replay on newer
+versions. It preserves the first confirmed spelling for a duplicate membership.
+Removals, spelling changes and transactions that also modify text or review
+state stay conditional. If any predecessor is stale, the whole transaction
+remains available in the encrypted conflict journal.
 
 [Linear's custom views](https://linear.app/docs/custom-views) provide the model for
 saving a query and evaluating it against current data. Orbit keeps saved searches

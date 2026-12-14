@@ -1,6 +1,6 @@
 //! Clients describe *which* values they changed and which operation they
 //! observed. Only the server advances the accepted version of each resource.
-use super::{review, rows::Change};
+use super::{review, rows::Change, tags};
 use ring::hmac;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
@@ -10,6 +10,10 @@ use std::collections::BTreeSet;
 // predecessor operation) pairs in lexical order. Zero denotes the seed.
 const MAGIC: &str = "4f726269742f7772697465732f763100";
 const ASSIGN: &str = "4f726269742f7772697465732f763101";
+// Version two addresses individual note memberships. Only additive
+// transactions can advance multiple stale heads together.
+const DELTA: &str = "4f726269742f7772697465732f763200";
+const ADD: &str = "4f726269742f7772697465732f763201";
 const START: usize = MAGIC.len() + 8;
 const WIDTH: usize = 32 + 24;
 const SEED: &str = "000000000000000000000000";
@@ -24,8 +28,26 @@ pub enum Verdict {
     Legacy,
 }
 
+pub(super) fn tag_delta(body: &str) -> bool {
+    body.starts_with(ADD) || body.starts_with(DELTA)
+}
+
+fn marker(changes: &[Change], allow_delta: bool) -> &'static str {
+    if allow_delta && changes.iter().any(tags::edited) {
+        if tags::additions_only(changes) {
+            ADD
+        } else {
+            DELTA
+        }
+    } else if scalar(changes) {
+        ASSIGN
+    } else {
+        MAGIC
+    }
+}
+
 pub(super) fn split(body: &str) -> Result<(&str, &str)> {
-    if !body.starts_with(MAGIC) && !body.starts_with(ASSIGN) {
+    if !body.starts_with(MAGIC) && !body.starts_with(ASSIGN) && !tag_delta(body) {
         return Ok(("", body));
     }
     let count = usize::from_str_radix(body.get(MAGIC.len()..START).ok_or(InvalidQuery)?, 16)
@@ -98,7 +120,7 @@ fn scalar(changes: &[Change]) -> bool {
 
 // A change to deck statistics must never reserve the deck name or a
 // different card's schedule. Use one resource per editable note field.
-fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
+fn resources(secret: &[u8], changes: &[Change], delta: bool) -> Result<BTreeSet<String>> {
     let derived = hmac::sign(
         &hmac::Key::new(hmac::HMAC_SHA256, secret),
         b"Orbit/versions/v1",
@@ -150,7 +172,19 @@ fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
                         reserve("field", i);
                     }
                 }
-                if old[5] != new[5] {
+                if delta && tags::edited(change) {
+                    let edits = tags::changes(
+                        old[5].as_str().ok_or(InvalidQuery)?,
+                        new[5].as_str().ok_or(InvalidQuery)?,
+                    );
+                    if edits.is_empty() {
+                        // A formatting-only rewrite still needs a predecessor.
+                        reserve("tags", 0);
+                    }
+                    for name in edits.into_keys() {
+                        reserve(&format!("note-tag/{}", hex::encode(name)), 0);
+                    }
+                } else if old[5] != new[5] {
                     reserve("tags", 0);
                 }
             }
@@ -173,8 +207,8 @@ fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
 }
 
 pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<String> {
-    let keys = resources(&super::packet::secret(db)?, changes)?;
-    let marker = if scalar(changes) { ASSIGN } else { MAGIC };
+    let marker = marker(changes, true);
+    let keys = resources(&super::packet::secret(db)?, changes, tag_delta(marker))?;
     let mut header = format!("{marker}{:08x}", keys.len());
     let mut previous = db.prepare_cached(
         "SELECT coalesce(
@@ -224,15 +258,17 @@ pub(super) fn verify(
             verdict,
         });
     }
-    let assignment = scalar(changes);
-    if header.is_empty()
-        || header.starts_with(ASSIGN) != assignment
+    // Replaying a v1 log must reproduce its original whole-column claims.
+    let delta = tag_delta(header);
+    let expected = marker(changes, delta);
+    let assignment = matches!(expected, ASSIGN | ADD);
+    if !header.starts_with(expected)
         || matches!(verdict, Verdict::Staged | Verdict::Legacy)
         || (verdict == Verdict::Rebased && !assignment)
     {
         return Err(InvalidQuery);
     }
-    let keys: Vec<_> = resources(secret, changes)?.into_iter().collect();
+    let keys: Vec<_> = resources(secret, changes, delta)?.into_iter().collect();
     if keys.len() * WIDTH + START != header.len() {
         return Err(InvalidQuery);
     }

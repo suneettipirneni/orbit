@@ -17,6 +17,8 @@ operations on every device and back up their profiles and the server. Then updat
 the server and all devices together. Protocol 2 can read the old log. It rejects
 new submissions without version information. Keep any unsent older profile
 intact and use its matching builds to finish syncing before upgrading.
+This applies to the new note tag format too. Current builds replay old tag
+history. Older clients cannot read per-tag writes, and older servers reject them.
 
 ## Start from an existing collection
 
@@ -300,6 +302,11 @@ space on both devices and the relay.
 - A deck rename keeps cards attached by deck ID. If separate deck IDs take the same
   case-insensitive name, the later one gets its ID in parentheses. Rename it normally
   on either device after catch-up.
+- Adding a tag on the phone and removing a different tag on the Mac preserves
+  both changes. Overlapping bulk additions keep one copy of each tag. If a
+  removal missed a concurrent addition of the same tag, Orbit keeps the tag
+  and saves the removal as a conflict. Remove it again after catching up to
+  confirm that choice.
 - Edits to separate fields on one note can merge. Conflicting edits to the same field
   retain an alternative for inspection. Keep backups during testing. The prototype
   still uses Anki's numeric identifiers, so independently generated IDs that collide
@@ -437,6 +444,9 @@ through the returned checkpoint without repeatedly uploading the batch.
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Two answers to the same scheduled turn                | Accept the first proposal matching the schedule version. Return the other as a conflict for comparison.          |
 | Edits to different fields of one note                 | Advance each field independently.                                                                                |
+| Different tags on one note                            | Advance each changed membership independently.                                                                   |
+| Only adding tags, including across several notes      | Apply additions in server order. Rebase the whole batch if any predecessor is stale.                             |
+| Removing tags or editing tags together with content   | Check all declared versions. Reject the whole edit if any predecessor is stale.                                  |
 | Competing edits to the same rich-text field           | Retain the stale transaction as a conflict. A later local edit based on the rejected version also conflicts.     |
 | Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.      |
 | A save that only changes scheduling preferences       | Order each changed preference independently. The last assignment in server order wins for that key.              |
@@ -451,9 +461,10 @@ The [server](src/authority.rs) checks all declared versions before advancing any
 them. A rejected proposal advances the log cursor while leaving the accepted resource
 versions intact. The [native core](../../packages/anki-core/native/src/sync/versions.rs)
 derives each resource ID from a keyed digest. The server sees operation IDs, equality
-of resource IDs, predecessor links, assignment versus conditional writes, sizes and
-timing. It can correlate repeated changes. It does not receive the collection key,
-note text, ratings or the actual schedule.
+of resource IDs, predecessor links, write type, sizes and timing. It can recognize
+transactions involving tag edits, distinguish pure additions and correlate repeated
+changes. It does not receive the collection key, tag names, note text, ratings
+or the actual schedule.
 
 Each device verifies the authenticated write set before applying the decision.
 Local checks still protect Anki schema constraints, deletion cases, deck name

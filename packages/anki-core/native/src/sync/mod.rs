@@ -16,6 +16,7 @@ mod review;
 mod rows;
 mod sets;
 mod settings;
+mod tags;
 mod versions;
 
 use crate::Backend;
@@ -112,6 +113,7 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
         CREATE INDEX IF NOT EXISTS orbit_parent ON orbit_proposals(resource,seq);
         CREATE INDEX IF NOT EXISTS orbit_by_op ON orbit_proposals(op);
         CREATE TABLE IF NOT EXISTS orbit_shadow(kind TEXT,k TEXT,confirmed TEXT NOT NULL, pending INTEGER NOT NULL, PRIMARY KEY(kind,k)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS orbit_tag_shadow ON orbit_shadow(k COLLATE unicase) WHERE kind='tags';
         CREATE TABLE IF NOT EXISTS orbit_conflicts(cursor INTEGER PRIMARY KEY,id TEXT NOT NULL,body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_resolutions(id TEXT PRIMARY KEY, choice TEXT NOT NULL, version TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_review_heads(cid INTEGER PRIMARY KEY, id TEXT NOT NULL, body TEXT NOT NULL);

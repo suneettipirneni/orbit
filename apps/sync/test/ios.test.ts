@@ -44,8 +44,9 @@ test(
     assert.deepEqual(await media.status(), { cursor: 6, pending: 0, receiving: 0, conflicts: 0 });
     const peer = connect(mac);
     const nid = peer.db.query("SELECT min(id) FROM notes")[0][0];
-    const note = peer.db.invoke<{ fields: string[] }>("GetNote", { nid });
+    const note = peer.db.invoke<{ fields: string[]; tags: string[] }>("GetNote", { nid });
     note.fields[0] = "From the Mac";
+    note.tags = ["astronomy"];
     note.fields[1] = "Answer.".repeat(40000);
     peer.db.invoke("UpdateNotes", { notes: [note] });
     grade(peer.db, "easy");
@@ -68,7 +69,7 @@ test(
     added.fields = ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"];
     added.tags = ["physics"];
     peer.db.invoke("AddNote", { note: added, deckId: id });
-    const [[card]] = peer.db.query("SELECT id FROM cards WHERE did=?", [id]);
+    const [[card, prism]] = peer.db.query("SELECT id,nid FROM cards WHERE did=?", [id]);
     const shelf = studySetStore(peer.db, "Mac", "paired");
     cleanup.push(() => shelf.close());
     const practice = shelf.routes.editStudySet({
@@ -99,6 +100,9 @@ test(
     assert.equal(sent.pending, 0);
     assert.equal(library.library().reviewed, 1);
 
+    // Leave this addition offline until the phone has edited and graded
+    // the same card. Its later answer edit must preserve both memberships.
+    peer.db.invoke("AddNoteTags", { noteIds: [prism], tags: "spectrum" });
     const route = "/" + randomUUID();
     let served = false;
     const seed = createServer((req, res) => {
@@ -167,10 +171,17 @@ test(
     assert.equal(page.conflicts, 0);
     assert.deepEqual(peer.db.query("SELECT ease FROM revlog ORDER BY id"), [[4], [4]]);
     assert.deepEqual(
-      peer.db.query("SELECT c.reps,n.flds FROM cards c JOIN notes n ON n.id=c.nid WHERE c.id=?", [
-        card,
-      ]),
-      [[1, "<b>Prism</b>[sound:prism.mp3]\x1fRefraction[sound:message.m4a]"]],
+      peer.db.query(
+        "SELECT c.reps,n.flds,n.tags FROM cards c JOIN notes n ON n.id=c.nid WHERE c.id=?",
+        [card],
+      ),
+      [
+        [
+          1,
+          "<b>Prism</b>[sound:prism.mp3]\x1fRefraction[sound:message.m4a]",
+          " physics rainbow spectrum ",
+        ],
+      ],
     );
     const updated = shelf.routes.studySetCards({ collectionId: "paired", id: practice });
     assert.equal(updated.missing, 0);

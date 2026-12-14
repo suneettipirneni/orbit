@@ -24,7 +24,20 @@ pub(super) fn reconcile(
             continue;
         }
         let spec = change.spec()?;
-        let k = change.key.to_string();
+        let mut k = change.key.to_string();
+        // A pending registration may have used another spelling of the
+        // same catalog key. Fold both operations against one confirmed base.
+        if spec.name == "tags" {
+            let local: Option<String> = tx
+                .prepare_cached(
+                    "SELECT k FROM orbit_shadow WHERE kind='tags' AND k=?1 COLLATE unicase",
+                )?
+                .query_row([&k], |row| row.get(0))
+                .optional()?;
+            if let Some(key) = local {
+                k = key;
+            }
+        }
         let live = spec.read(tx, &k)?;
         let shadow: Option<(String, i64)> = tx
             .prepare_cached("SELECT confirmed,pending FROM orbit_shadow WHERE kind=?1 AND k=?2")?
@@ -50,7 +63,12 @@ pub(super) fn reconcile(
         } else if decision {
             (base == change.before).then(|| change.after.clone())
         } else {
-            merge::merge(change, &base, verdict == versions::Verdict::Rebased)
+            merge::merge(
+                change,
+                &base,
+                verdict == versions::Verdict::Rebased,
+                versions::tag_delta(&packet.body),
+            )
         };
         conflict |= merged.is_none();
         plan.push((spec, k, live, base, merged, count));

@@ -3,7 +3,7 @@ use serde_json::Value;
 
 // None means retain the entire operation as a conflict. In particular, never
 // install the revlog or deck counts of a rejected schedule transition.
-pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
+pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -> Option<Value> {
     if matches!(change.table.as_str(), "orbit_sets" | "orbit_set_cards") {
         return super::sets::merge(change, current);
     }
@@ -18,6 +18,11 @@ pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
         || current == next && !matches!(change.table.as_str(), "revlog" | "decks" | "cards")
     {
         return Some(next.clone());
+    }
+    // A duplicate registration must preserve the first spelling and any
+    // catalog preferences already changed on another device.
+    if tag_delta && change.table == "tags" && base.is_null() && current.is_array() {
+        return Some(current.clone());
     }
     if !base.is_array() || !current.is_array() {
         return None;
@@ -44,7 +49,14 @@ pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
                 }
             }
             result[6] = fields.join("\u{1f}").into();
-            &[3, 4, 6]
+            if tag_delta {
+                result[5] =
+                    super::tags::merge(base[5].as_str()?, next[5].as_str()?, current[5].as_str()?)
+                        .into();
+                &[3, 4, 5, 6]
+            } else {
+                &[3, 4, 6]
+            }
         }
         "decks" => {
             if next[4] != base[4] {

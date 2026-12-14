@@ -249,7 +249,10 @@ impl Table {
         }
         let cells = self.cells(value)?;
         let names = self.columns.split(',').collect::<Vec<_>>();
-        let updates = names[self.keys..]
+        // The tag primary key uses Anki's unicase collation. Install the
+        // confirmed spelling even if a provisional registration exists.
+        let first = if self.name == "tags" { 0 } else { self.keys };
+        let updates = names[first..]
             .iter()
             .map(|c| format!("{c}=excluded.{c}"))
             .collect::<Vec<_>>()
