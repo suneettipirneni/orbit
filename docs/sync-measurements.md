@@ -148,6 +148,33 @@ percentile includes those still waiting at that point. Local interaction
 timing excludes React and painting. The longer timer delay with overlap
 warrants checking on mobile hardware.
 
+### Packed reviews
+
+Two runs on the same Mac used `ORBIT_SYNC_REVIEW_CACHE=1` with 10,000
+offline answers, 50 ms round trips, 20 Mbps per request and the default
+upload overlap. Each receiving card had a timestamp cached by an earlier
+statistics read. Both replicas converged with zero conflicts. These are
+individual runs on disposable profiles. Timing varies with local load.
+
+| Measurement                                      | JSON rows (`effe183`) | Packed reviews |
+| ------------------------------------------------ | --------------------: | -------------: |
+| Author upload through original checkpoint        |              12.78 MB |        5.12 MB |
+| Peer download through original checkpoint        |              13.25 MB |        5.50 MB |
+| Author catch-up                                  |                8.48 s |         4.96 s |
+| Peer catch-up                                    |                8.10 s |         4.67 s |
+| New grade save to server response on author, p95 |                7.90 s |         4.61 s |
+| Native save p95, author / peer                   |        0.90 / 1.09 ms | 0.64 / 0.58 ms |
+| Timer deadline through save p95, author / peer   |        7.96 / 3.96 ms | 2.98 / 5.65 ms |
+
+Both runs took 40 steps per replica. The author made 82 additional grades
+during the JSON run and 48 in the shorter packed run. Upload volume includes
+the extra work sent by the original checkpoint. The [format comparison](../apps/sync/test/review-format.test.ts)
+uses identical scheduler rows for both formats. A nested-deck grade used
+642 bytes of hex in the outbox, down from 1,728. An undo used 646.
+A new grade still waits behind older work for its server response.
+Local study continues throughout. The receiving timer delay increased in
+this sample despite faster native saves. These timings exclude rendering.
+
 ## Cost of a grade
 
 The [local benchmark](../apps/sync/benchmark.ts) ran 1,000 grade and undo cycles
@@ -174,6 +201,7 @@ export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
 ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_HEX=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
+ORBIT_SYNC_REVIEW_CACHE=1 node apps/sync/benchmark-backlog.ts
 node apps/sync/benchmark.ts
 # Requires Google Chrome
 pnpm --filter @orbit/web build

@@ -19,6 +19,7 @@ mod review;
 mod review_cache;
 mod review_contribution;
 mod review_decks;
+mod review_packet;
 mod review_receipts;
 mod review_time;
 mod rows;

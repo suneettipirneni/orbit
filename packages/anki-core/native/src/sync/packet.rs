@@ -1,6 +1,6 @@
 //! The server sees an opaque write set and the sealed changes. The AAD
 //! binds the write set, protocol and schema to the encrypted payload.
-use super::{review_decks, review_time, rows::Change, versions};
+use super::{review_decks, review_packet, review_time, rows::Change, versions};
 use ring::{
     aead,
     rand::{SecureRandom, SystemRandom},
@@ -43,10 +43,21 @@ pub(super) fn seal(db: &Connection, changed: &mut [Change]) -> Result<Packet> {
     if projected {
         bytes.push(b'R');
     }
-    if review_decks::compact(changed, projected) {
-        bytes.push(b'D');
+    let compact = review_decks::compact(changed, projected);
+    let packed = if projected && !compact {
+        review_packet::encode(changed)
+    } else {
+        None
+    };
+    if let Some(payload) = packed {
+        bytes.push(b'P');
+        bytes.extend_from_slice(&payload);
+    } else {
+        if compact {
+            bytes.push(b'D');
+        }
+        serde_json::to_writer(&mut bytes, changed).map_err(|_| InvalidQuery)?;
     }
-    serde_json::to_writer(&mut bytes, changed).map_err(|_| InvalidQuery)?;
     let mut id = [0; 12];
     SystemRandom::new()
         .fill(&mut id)
@@ -93,7 +104,14 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Payload> {
     let data = data.strip_prefix(b"R").unwrap_or(data);
     let compact = data.starts_with(b"D");
     let payload = data.strip_prefix(b"D").unwrap_or(data);
-    let changes: Vec<Change> = serde_json::from_slice(payload).map_err(|_| InvalidQuery)?;
+    let changes: Vec<Change> = if let Some(packed) = payload.strip_prefix(b"P") {
+        if !projected || compact || tracks_guids || header.is_empty() {
+            return Err(InvalidQuery);
+        }
+        review_packet::decode(packed)?
+    } else {
+        serde_json::from_slice(payload).map_err(|_| InvalidQuery)?
+    };
     review_decks::validate(&changes, projected, compact)?;
     if projected && !review_time::eligible(&changes) {
         return Err(InvalidQuery);

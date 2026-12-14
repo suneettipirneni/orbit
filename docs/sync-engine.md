@@ -394,6 +394,12 @@ imports and changed templates. Never equate two local row IDs across installatio
    original backlog separately from grades made while it drains. Linear describes
    [ordered streaming and limiting payload work](https://linear.app/now/rebuilding-delta-sync-read-path).
    Orbit uses bounded pages and keeps the same sealed bytes in each local journal.
+   For an [ordinary grade or undo](../apps/sync/test/review-format.test.ts),
+   Orbit packs the signed integers and deck blobs before encryption. Each operation
+   remains self-contained. No packet needs the previous packet to decode, and
+   the server can still decide each grade in sequence. This encoding is specific
+   to Orbit. [Reconnect measurements](sync-measurements.md#packed-reviews)
+   compare it with the earlier JSON format.
    The [server read path](../apps/sync/src/log/page.rs) uses the stored byte
    lengths for new echoes and reads through the transaction's exact head.
    The [JS adapter](../packages/sync-client/src/read-ahead.js) and

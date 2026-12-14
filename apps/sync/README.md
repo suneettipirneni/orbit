@@ -21,8 +21,10 @@ This applies to the new note tag format too. Current builds replay old tag
 history. Older clients cannot read per-tag writes, and older servers reject them.
 New grades and their undos carry an encrypted replay marker. Grades, undos
 and restores can also [omit unchanged deck descriptions](test/compact-review.test.ts).
+Ordinary grades and undos now use the smaller [packed review format](test/review-format.test.ts).
 Older clients stop at the first packet with an unfamiliar marker. Upgrade all
-clients together. Current builds can replay both formats. Existing recorded
+clients together before grading. Current builds can replay the earlier JSON
+formats and keep their existing outbox bytes on retry. Existing recorded
 conflicts retain their original decisions. Deck creation, removal and moves into
 a deck now use version 3 write headers on protocol 2. Update the server and
 all linked clients before making these changes. Old readers cannot apply
@@ -588,6 +590,13 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   a server downgrade preserves IDs, ciphertext, versions and fragment boundaries.
   The relay checks the 8 MiB limit on the request and on expanded packet bodies
   before making any decisions. It stores the same hex log for all clients.
+- An encrypted `RP` identifies a [Protocol Buffers review](../../packages/anki-core/native/src/sync/review_packet.rs).
+  It carries a single history row, both card schedules and the counter changes
+  for up to 32 decks. The reader checks the canonical encoding, expands rows
+  in the original journal order and verifies the ordinary schedule claims.
+  Larger payloads over 4 KiB, deck description references and compound edits
+  such as sibling burials keep the JSON path. The relay sees the same opaque
+  version claims and ciphertext envelope in either case.
 - An encrypted `G` before the optional review marker identifies writes that
   claim each nonempty note GUID introduced or released. The client derives
   an ordinary resource key from the GUID using the collection key. The
