@@ -71,6 +71,7 @@ export const db = requireNativeModule<{
   more(cursor: string): Promise<string>;
   endSearch(cursor: string): Promise<void>;
   detail(id: string): Promise<string>;
+  reviewActivity(id: string, reviewed: number, remaining: number): void;
   next(deck: string): Promise<string>;
   grade(token: string, grade: Grade): Promise<void>;
   undo(): Promise<void>;

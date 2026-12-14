@@ -48,7 +48,12 @@ actor Collection {
     private var searches: [String: (Matches, Int)] = [:]
     private let pageSize = 60
 
-    init(folder: URL = .applicationSupportDirectory) {
+    let widgetFile: URL?
+    var widgetRefresh: Task<Void, Never>?
+    var lastSnapshot: WidgetSnapshot?
+
+    init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil) {
+        self.widgetFile = widgetFile
         self.folder = folder
     }
 
@@ -133,7 +138,9 @@ actor Collection {
         for row in schedule {
             if let day = row[0] as? Int, let n = row[1] as? Int { forecast[day] = n }
         }
-        return Library(decks: tree, days: days, forecast: forecast)
+        let library = Library(decks: tree, days: days, forecast: forecast)
+        publishWidgets(library, nextDay: end)
+        return library
     }
 
     @discardableResult
@@ -157,10 +164,12 @@ actor Collection {
 
     func deleteDeck(_ id: String) throws {
         try call("RemoveDecks", ["dids": [id]])
+        widgetsChanged()
     }
 
     func deleteNote(_ id: String) throws {
         try call("RemoveNotes", ["noteIds": [id]])
+        widgetsChanged()
     }
 
     func save(_ draft: NoteDraft) throws {
@@ -186,6 +195,7 @@ actor Collection {
         } else {
             try call("UpdateNotes", ["notes": [note]])
         }
+        widgetsChanged()
     }
 
     func sampleDeck() throws {
@@ -214,6 +224,7 @@ actor Collection {
             "options": ["withScheduling": keepScheduling, "withDeckConfigs": true,
                         "updateNotes": 2, "updateNotetypes": 2]
         ]).read("log")
+        widgetsChanged()
         let added: [Any] = try log.read("new")
         let skipped = ["duplicate", "conflicting", "firstFieldMatch"].reduce(0) {
             $0 + ((log[$1] as? [Any])?.count ?? 0)
@@ -428,12 +439,14 @@ extension Collection {
                                       after: String(previous + 1), source: grade.rawValue.capitalized)], step: step)
         }
         issued = nil
+        widgetsChanged()
     }
 
     func undo() throws {
         let result = try call("Undo")
         if let step = result["counter"] as? Int { recordUndo(step) }
         issued = nil
+        widgetsChanged()
     }
 }
 

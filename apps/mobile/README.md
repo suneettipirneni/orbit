@@ -16,6 +16,24 @@ pnpm --filter @orbit/mobile ios
 
 The first build generates the iOS project, installs pods and compiles the pinned Anki engine. Use a local native build because Expo Go lacks the OrbitAnki module. For an installed debug build, restart Metro with `pnpm --filter @orbit/mobile start`. Use `pnpm --filter @orbit/mobile ios --device` with a configured Apple development team for physical devices.
 
+## Widgets and Live Activities
+
+Open Orbit once after installation. In the Home Screen widget gallery, search for **Orbit** and choose a layout.
+
+| Widget           | Home Screen                | Lock Screen                   |
+| ---------------- | -------------------------- | ----------------------------- |
+| Study Queue      | Small, medium              | Circular, rectangular, inline |
+| Review Activity  | Small, medium              | Rectangular, inline           |
+| Upcoming Reviews | Small, medium              | Rectangular                   |
+| Study Overview   | Large, extra large on iPad | —                             |
+| Quick Actions    | Small, medium              | —                             |
+
+Tap the queue to open Today or Decks. Activity and Forecast open the corresponding chart in Statistics. Quick Actions also links to the note editor and Browse. The widgets read local totals from the last collection refresh. At Anki’s next study day, open Orbit to recalculate the schedule. The shared file contains counts, study time and day boundaries. Deck names, notes and the collection database stay in the app.
+
+Starting a review with cards available starts a Live Activity when enabled in iOS. The Lock Screen and Dynamic Island show session progress. Grading and undo update the counts. Finishing the queue or leaving the review ends the activity.
+
+The Expo plugin in `widgets/with-widgets.js` adds the SwiftUI extension at prebuild. For an existing generated project, run `pnpm exec expo prebuild --platform ios --no-clean` from `apps/mobile`, then rebuild the native app. For device builds, sign both `app.orbitflashcards.mobile` and `app.orbitflashcards.mobile.widgets` with the same team and enable the App Group `group.app.orbitflashcards.mobile` for both targets.
+
 ## Study and transfer
 
 Start with a note, import an Anki deck package from Files, or choose the optional six-card Astronomy deck. Use the plus button in Decks to add a note or deck. Enter `Languages::Italian` for a nested deck. Search accepts Anki search syntax, including `tag:marked`. Tap a suggestion to complete a search using deck names, tags, note types or card templates from your collection. Tap a token in the iOS search field to edit or remove the filter. Backspace also removes selected tokens. Orbit keeps up to 12 recent searches on the device. Focus an empty search and tap the trash icon to clear them.

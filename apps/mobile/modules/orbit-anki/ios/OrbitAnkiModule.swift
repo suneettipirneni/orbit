@@ -8,7 +8,7 @@ private func json<T: Encodable>(_ value: T) throws -> String {
 }
 
 public final class OrbitAnkiModule: Module {
-    private let collection = Collection()
+    private let collection = Collection(widgetFile: WidgetSnapshot.file)
 
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
@@ -18,7 +18,16 @@ public final class OrbitAnkiModule: Module {
                 view.apply(value)
             }
         }
+        OnCreate { DispatchQueue.main.async { ReviewActivity.reset() } }
+        Function("reviewActivity") { (id: String, reviewed: Int, remaining: Int) in
+            DispatchQueue.main.async {
+                ReviewActivity.set(id: id, reviewed: reviewed, remaining: remaining)
+            }
+        }
+
         let db = collection
+        OnAppEntersBackground { Task { await db.flushWidgets() } }
+        OnAppEntersForeground { Task { await db.flushWidgets() } }
 
         AsyncFunction("timeMachine") { () async throws -> String in
             try await json(db.history())

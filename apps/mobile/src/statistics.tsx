@@ -111,7 +111,7 @@ function Ratings({ days, day }: { days: Day[]; day?: Day }) {
   );
 }
 
-export function StatisticsBody({ data }: { data: Library }) {
+export function StatisticsBody({ data, forecast }: { data: Library; forecast?: boolean }) {
   const { fontScale } = useWindowDimensions();
 
   const [width, measure] = useState(0);
@@ -143,7 +143,7 @@ export function StatisticsBody({ data }: { data: Library }) {
         style={{ flexDirection: columns ? "row" : "column", gap: 20 }}
       >
         <View style={{ width: plotWidth }}>
-          <Outlook data={data} activity onActivityDay={select}>
+          <Outlook data={data} activity={!forecast} onActivityDay={select}>
             <View style={s.line} />
             <View style={[s.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
               {[

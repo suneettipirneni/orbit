@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import { Suspense } from "react";
 import { StatisticsBody } from "../../../src/statistics";
 import { View } from "react-native";
@@ -13,11 +14,12 @@ export default function StatisticsScreen() {
 }
 
 function Statistics() {
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const { data, error, refresh } = useLibrary();
   return error || !data ? (
     <LoadError error={error} retry={refresh} />
   ) : (
-    <StatisticsBody data={data} />
+    <StatisticsBody key={view} data={data} forecast={view === "forecast"} />
   );
 }
 

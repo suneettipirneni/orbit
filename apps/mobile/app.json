@@ -8,12 +8,17 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.orbitflashcards.mobile",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": { "NSSupportsLiveActivities": true },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.app.orbitflashcards.mobile"]
+      }
     },
     "userInterfaceStyle": "automatic",
     "experiments": { "reactCompiler": true },
     "plugins": [
       "expo-router",
+      "./widgets/with-widgets.js",
       [
         "expo-build-properties",
         {
