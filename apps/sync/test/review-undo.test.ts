@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
 import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
+import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { fixture, grade } from "./fixture.ts";
 
 function steps(db: CoreCollection) {
@@ -150,4 +151,16 @@ test("a delayed offline undo cannot erase a later accepted review of the same ca
   assert.deepEqual(snapshot(a.db), snapshot(b.db));
   assert.equal(snapshot(a.db).history.length, 2);
   assert.throws(() => a.db.invoke("Redo"));
+});
+
+test("a remote scheduling policy expires grade undo without erasing the review", async (t) => {
+  const { mac, phone, upload, download } = await pair(t);
+  grade(mac, "good");
+  await upload();
+  assert.equal(steps(mac).length, 1);
+  const before = snapshot(mac);
+  setConfig(phone, "collapseTime", 600, true);
+  await download();
+  assert.deepEqual(steps(mac), []);
+  assert.deepEqual(snapshot(mac), before);
 });

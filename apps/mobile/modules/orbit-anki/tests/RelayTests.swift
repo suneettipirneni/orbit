@@ -42,6 +42,7 @@ struct RelayTests {
             page = try #require(try await phone.syncOrbit(wait: false))
         }
         #expect(!page.more && page.changed && page.conflicts == 0)
+        #expect(try await phone.learnAheadSeconds() == 570)
         #expect(try await phone.importedPlanets() == 1024)
         let front = try await phone.firstField()
         #expect(front == "From the Mac\u{1f}" + String(repeating: "Answer.", count: 40000))
@@ -145,6 +146,11 @@ struct RelayTests {
 }
 
 extension Collection {
+    fileprivate func learnAheadSeconds() throws -> Int {
+        let settings: Object = try call("GetPreferences").read("scheduling")
+        return try settings.read("learnAheadSecs")
+    }
+
     fileprivate func flagValue(_ cid: String) throws -> Int? {
         try rows("SELECT flags FROM cards WHERE id=?", [cid]).first?.first as? Int
     }

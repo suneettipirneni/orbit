@@ -45,6 +45,7 @@ struct OrbitSyncTests {
         #expect(records.affected(by: ["templates:[\(records.typeID),0]"]))
         #expect(records.affected(by: ["fields:[\(records.typeID),1]"]))
         #expect(records.affected(by: ["deck_config:[\(records.presetID)]"]))
+        #expect(records.affected(by: ["config:[\"collapseTime\"]"]))
         var draft = try await mac.detail(open.cardID).draft
         draft.fields[1] = "A corrected answer"
         try await mac.save(draft)

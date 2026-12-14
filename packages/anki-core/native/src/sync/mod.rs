@@ -13,6 +13,7 @@ mod preparation;
 mod reconcile;
 mod review;
 mod rows;
+mod settings;
 mod versions;
 
 use crate::Backend;

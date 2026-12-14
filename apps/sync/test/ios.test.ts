@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
+import { studyPreferenceCommands } from "../../../packages/collection/src/native/study-preferences.ts";
 import { importDeck } from "./import-fixture.ts";
 import { fixture, grade } from "./fixture.ts";
 import { credential, manage, verifier } from "../pairing/grants.ts";
@@ -61,6 +62,13 @@ test(
     // Exercise the same cooperative bulk path in the Swift actor while
     // keeping the existing review and deck edits on separate cards.
     importDeck(peer.db, mac, 1024, 2);
+    const prefs = studyPreferenceCommands(peer.db, mac);
+    const previous = prefs.studyPreferences();
+    prefs.saveStudyPreferences({
+      profile: mac,
+      previous,
+      settings: { ...previous, learnAheadSecs: 570 },
+    });
     let sent = await peer.step(false, AbortSignal.timeout(5000));
     assert(sent.pending > 0);
     for (let i = 0; i < 20 && sent.pending; i++) {

@@ -7,7 +7,7 @@ struct ReviewDependencies: Sendable {
 
     func affected(by keys: [String]) -> Bool {
         keys.contains { key in
-            key == "cards:[\(cardID)]" || key == "notes:[\(noteID)]" ||
+            key.hasPrefix("config:") || key == "cards:[\(cardID)]" || key == "notes:[\(noteID)]" ||
             key == "notetypes:[\(typeID)]" || key == "deck_config:[\(presetID)]" ||
             key.hasPrefix("templates:[\(typeID),") || key.hasPrefix("fields:[\(typeID),")
         }

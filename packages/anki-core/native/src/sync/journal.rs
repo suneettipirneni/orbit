@@ -36,6 +36,9 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
             }
         }
         let key: Value = serde_json::from_str(&k).map_err(|_| InvalidQuery)?;
+        if table == "config" && !super::settings::changed(&key, &before, &after)? {
+            continue;
+        }
         db.prepare_cached(
             "INSERT INTO orbit_shadow VALUES(?1,?2,?3,1)
             ON CONFLICT(kind,k) DO UPDATE SET pending=pending+1",
@@ -53,12 +56,25 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
     if changed.is_empty() {
         return Ok(());
     }
-    let packet = seal(db, &changed)?;
+    // Let independent preferences rebase separately. If a preset or card
+    // changed too, retain the original all-or-nothing scheduling operation.
+    if changed.iter().all(|c| c.table == "config") {
+        for setting in &changed {
+            enqueue(db, std::slice::from_ref(setting))?;
+        }
+    } else {
+        enqueue(db, &changed)?;
+    }
+    crate::media::snapshot::save(db, attachments)
+}
+
+fn enqueue(db: &Connection, changes: &[Change]) -> Result<()> {
+    let packet = seal(db, changes)?;
     db.execute(
         "INSERT INTO orbit_outbox(id,body) VALUES(?1,?2)",
         params![packet.id, packet.body],
     )?;
-    crate::media::snapshot::save(db, attachments)
+    Ok(())
 }
 
 // Bound reads as well as requests. A large import stays one outbox entry

@@ -45,6 +45,7 @@ pub const TABLES: &[Table] = &[
         &[],
     ),
     table("decks", "id,name,mtime_secs,usn,common,kind", 1, &[4, 5]),
+    table("config", "key,usn,mtime_secs,val", 1, &[3]),
     table("deck_config", "id,name,mtime_secs,usn,config", 1, &[4]),
     table("notetypes", "id,name,mtime_secs,usn,config", 1, &[4]),
     table("fields", "ntid,ord,name,config", 2, &[3]),
@@ -88,6 +89,11 @@ impl Change {
                     return Err(rusqlite::Error::InvalidQuery);
                 }
             }
+        }
+        if self.table == "config"
+            && !super::settings::changed(&self.key, &self.before, &self.after)?
+        {
+            return Err(rusqlite::Error::InvalidQuery);
         }
         Ok(spec)
     }
@@ -139,11 +145,16 @@ impl Table {
                 .map(|c| format!("{alias}.{c}"))
                 .collect::<Vec<_>>()
                 .join(",");
+            let filter = if name == "config" {
+                super::settings::trigger_condition(alias)
+            } else {
+                String::new()
+            };
             let before = self.projection();
             let where_key = self.predicate(alias);
             db.execute_batch(&format!(
                 "CREATE TEMP TRIGGER IF NOT EXISTS orbit_{name}_{event} BEFORE {event} ON main.{name}
-                 WHEN (SELECT enabled FROM orbit_local)
+                 WHEN (SELECT enabled FROM orbit_local){filter}
                  BEGIN
                     INSERT INTO orbit_touched(kind,k,prior)
                     SELECT '{name}',json_array({key}),(SELECT {before} FROM {name} WHERE {where_key})

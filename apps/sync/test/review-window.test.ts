@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { waitForReviewer } from "../../desktop/test/wait-for-reviewer.ts";
 import { fixture, grade } from "./fixture.ts";
 
@@ -94,6 +95,15 @@ test(
     } finally {
       release();
     }
+    await button("Show answer").click();
+    await frame.getByText("Our Sun", { exact: true }).waitFor();
+    // The queue can still point to the same card after a policy change.
+    // Preserve the answer but require a fresh set of grading choices.
+    setConfig(peer.db, "collapseTime", 600, true);
+    await push();
+    await button("Show updated card").waitFor();
+    await frame.getByText("Our Sun", { exact: true }).waitFor();
+    await button("Show updated card").click();
     await button("Show answer").click();
     await frame.getByText("Our Sun", { exact: true }).waitFor();
     const { ntid } = peer.db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });

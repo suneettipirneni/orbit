@@ -6,7 +6,9 @@ use serde_json::Value;
 pub fn merge(change: &Change, current: &Value, rebased: bool) -> Option<Value> {
     let base = &change.before;
     let next = &change.after;
-    if current == base {
+    // A confirmed preference replaces the effective value even when a
+    // device has materialized Anki's default with different local metadata.
+    if current == base || change.table == "config" {
         return Some(next.clone());
     }
     if next.is_null()

@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
+import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { fixture, grade } from "./fixture.ts";
 
 test(
@@ -142,7 +143,7 @@ test(
       await text("Largest planet?").waitFor();
       await button("Show answer").click();
       await text("Jupiter").waitFor();
-      const answer = await text("Jupiter").elementHandle();
+      let answer = await text("Jupiter").elementHandle();
       assert.equal(
         await frame.locator("html").evaluate((el) => getComputedStyle(el).colorScheme),
         "light",
@@ -166,6 +167,19 @@ test(
       await catchUp();
       assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
       assert(await answer?.evaluate((el) => el.isConnected));
+      // A background tab receives a new scheduling policy while this one
+      // is showing an answer. The same card now needs a fresh grade ticket.
+      setConfig(peer.db, "collapseTime", 420, true);
+      await peer.step(false, AbortSignal.timeout(5000));
+      await button("Show updated card").waitFor();
+      assert(await answer?.evaluate((el) => el.isConnected));
+      assert.equal(await button("Easy").count(), 0);
+      await button("Show updated card").click();
+      await text("Largest planet?").waitFor();
+      await button("Show answer").click();
+      await text("Jupiter").waitFor();
+      answer = await text("Jupiter").elementHandle();
+      await button("Easy").waitFor();
       grade(peer.db, "easy");
       await peer.step(false, AbortSignal.timeout(5000));
       await button("Continue review").waitFor();

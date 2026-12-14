@@ -27,6 +27,7 @@ The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.
 Tests cover [review and content](../apps/sync/test/study.test.ts),
+[offline scheduling preferences and atomic preset updates](../apps/sync/test/settings.test.ts),
 [offline review and catch-up in the browser](../apps/sync/test/web-review.test.ts),
 [duplicate submissions and failed preloads](../apps/sync/test/web-session.test.ts),
 [live changes to an open review in Electron](../apps/sync/test/review-window.test.ts),
@@ -69,7 +70,13 @@ separates instant local interaction from backend acceptance. [Jori Lallo's accou
 describes last-update-wins behavior. Linear later introduced
 [collaborative editing](https://linear.app/changelog/2023-12-06-editor-improvements)
 for documents and issue descriptions. Orbit applies server order to simple
-property assignments. Rich-text fields still use safe field-level comparison.
+property assignments. The native owner gives each [scheduling preference](../packages/anki-core/native/src/sync/settings.rs)
+an independent opaque version. Saving two preferences in one dialog creates two
+assignments in a single local transaction. If the same save changes a preset or
+reschedules cards, Orbit keeps it together as one conditional operation. Devices
+validate the encrypted keys and values and rebuild their local queues. The server
+can arbitrate the declared versions without reading the settings.
+Rich-text fields still use safe field-level comparison.
 The same-turn review policy and the rules for retaining review undo are specific to Orbit.
 The scheduler keeps valid local steps as remote changes arrive. An undo enters the same
 encrypted queue as a grade, so the server can reject it if another review has advanced

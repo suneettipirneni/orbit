@@ -42,6 +42,10 @@ pub(super) fn split(body: &str) -> Result<(&str, &str)> {
 fn scalar(changes: &[Change]) -> bool {
     let [change] = changes else { return false };
     let (old, new) = (&change.before, &change.after);
+    // Writing a default can delete the row. It is still an assignment.
+    if change.table == "config" {
+        return true;
+    }
     if !old.is_array() || !new.is_array() {
         return false;
     }
@@ -117,6 +121,7 @@ fn resources(secret: &[u8], changes: &[Change]) -> Result<BTreeSet<String>> {
                 }
             }
             "decks" if old[1] != new[1] => reserve("deck-name", 0),
+            "config" => reserve("scheduling", 0),
             "orbit_resolutions" => reserve("resolution", 0),
             _ => {}
         }
@@ -161,7 +166,10 @@ pub(super) fn verify(
 ) -> Result<Claims> {
     let verdict = verdict.ok_or(InvalidQuery)?;
     let (header, _) = split(body)?;
-    if header.is_empty() && verdict == Verdict::Legacy {
+    if header.is_empty()
+        && verdict == Verdict::Legacy
+        && !changes.iter().any(|c| c.table == "config")
+    {
         return Ok(Claims {
             keys: vec![],
             initial: false,

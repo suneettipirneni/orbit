@@ -67,7 +67,7 @@ impl Collection {
         if changed.iter().any(|key| {
             matches!(
                 key.split(':').next(),
-                Some("deck_config" | "notetypes" | "fields" | "templates")
+                Some("config" | "deck_config" | "notetypes" | "fields" | "templates")
             )
         }) {
             return self.discard_undo_and_study_queues();

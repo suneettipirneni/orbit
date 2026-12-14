@@ -27,7 +27,15 @@ export function reviewDependencies(core: CoreCollection, card: ReviewTarget) {
   const templates = "templates:[" + type + ",";
   const deck = "decks:[" + did + "]";
   return (keys: string[]) => {
-    if (keys.some((key) => direct.has(key) || key.startsWith(fields) || key.startsWith(templates)))
+    if (
+      keys.some(
+        (key) =>
+          key.startsWith("config:") ||
+          direct.has(key) ||
+          key.startsWith(fields) ||
+          key.startsWith(templates),
+      )
+    )
       return true;
     // Deck counts and renames alone do not invalidate an answer.
     if (!keys.includes(deck)) return false;

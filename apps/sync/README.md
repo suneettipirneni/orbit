@@ -252,6 +252,15 @@ a queued operation. Keep the local profile and its credentials until changes rea
 the other device. Unsynced work has no remote copy yet. Long backlogs require disk
 space on both devices and the relay.
 
+- Changes to the study-day start, learn-ahead window, new card order, day learning
+  priority, FSRS, FSRS short-term steps, load balancing and both collection-wide
+  daily limit rules sync through the encrypted log. Credentials, editor preferences,
+  scripts, backup settings, time zone and current deck stay local. A remote change
+  refreshes the scheduler before the next grade. Reviews already committed offline
+  keep their recorded outcomes.
+- Upgrade every replica before editing these settings. Older clients cannot apply the
+  new encrypted rows. Existing paired devices publish subsequent changes only. A
+  fresh pairing starts with the owner's scheduling preferences.
 - Reviews of different cards count independently. A late answer from an earlier study
   day updates history and the card without consuming today's quota. Check the deck's
   available count, today's review count and study time, and the individual card history.
@@ -260,8 +269,8 @@ space on both devices and the relay.
   question, **Continue review** opens the current queue, and **Finish review**
   closes a completed queue. Orbit checks the queue again when you choose the
   action. Waiting here adds no time to the next answer. This applies to a change
-  in the note, card, note type, template or scheduling preset. Unrelated updates
-  preserve the answer and timer.
+  in the note, card, note type, template, scheduling preset or collection-wide
+  scheduling rules. Unrelated updates preserve the answer and timer.
 - If two devices answer the same scheduled turn offline, the first valid answer in relay
   order counts. The competing transaction stays in the encrypted conflict journal.
 - An unrelated edit or another card's review can arrive while you study. If the same
@@ -398,6 +407,8 @@ through the returned checkpoint without repeatedly uploading the batch.
 | Edits to different fields of one note                 | Advance each field independently.                                                                            |
 | Competing edits to the same rich-text field           | Retain the stale transaction as a conflict. A later local edit based on the rejected version also conflicts. |
 | Rename within the same parent or change one card flag | Rebase a single assignment onto the latest version in server order. Device clocks do not choose the winner.  |
+| A save that only changes scheduling preferences       | Order each changed preference independently. The last assignment in server order wins for that key.          |
+| A policy change saved with a preset or card update    | Check all declared versions together and keep a stale operation as one conflict.                             |
 | Two decisions about one conflict                      | Only the first matching decision advances its version.                                                       |
 | Incomplete import                                     | Store the validated packet sequence. Decide the whole operation when its last piece arrives.                 |
 
@@ -492,10 +503,9 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
 - Undo and redo are session-local. After a visible remote change, the native core keeps
   consecutive safe review steps at the top of each stack. It stops at a changed card,
   note or history row, an incompatible deck change, or a more complex operation such as
-  leech tagging. Template and preset changes clear the stack. A clean upload receipt
+  leech tagging. Template, preset and scheduling preference changes clear the stack. A clean upload receipt
   leaves it untouched. An undo is a new encrypted write subject to server version checks.
-- Later changes to scheduling preferences, study sets, Time Machine and edits outside
-  native Anki transactions are outside coverage.
+- Study sets, Time Machine and edits outside native Anki transactions are outside coverage.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and
   foreground lifecycle run in the [JavaScript client](../../packages/sync-client/README.md).
   The relay sees sizes, timing, opaque operation IDs and order. Local profile files remain
