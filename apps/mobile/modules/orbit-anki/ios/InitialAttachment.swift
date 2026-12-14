@@ -29,7 +29,7 @@ enum InitialAttachment {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("Bearer " + link.token, forHTTPHeaderField: "Authorization")
         let (bytes, response) = try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
-        if (response as? HTTPURLResponse)?.statusCode == 401 { throw RelayError.accessDenied }
+        try RelayError.checkAccess(response)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw OrbitError("Initial attachment download failed.")
         }

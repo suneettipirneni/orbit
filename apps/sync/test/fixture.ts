@@ -12,12 +12,23 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 type Cleanup = (() => void | Promise<void>)[];
-export async function startRelay(cleanup: Cleanup, directory: string, port = 0) {
+export async function startRelay(
+  cleanup: Cleanup,
+  directory: string,
+  port = 0,
+  limits: { collection?: number; media?: number } = {},
+) {
   const binary =
     process.env.ORBIT_SYNC_BINARY ??
     fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
   const server = spawn(binary, [directory], {
-    env: { ...process.env, ORBIT_BIND: "127.0.0.1:" + port },
+    // Host settings must never leak into an unrelated disposable test.
+    env: {
+      ...process.env,
+      ORBIT_BIND: "127.0.0.1:" + port,
+      ORBIT_COLLECTION_MAX_BYTES: limits.collection?.toString(),
+      ORBIT_MEDIA_MAX_BYTES: limits.media?.toString(),
+    },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const close = async () => {

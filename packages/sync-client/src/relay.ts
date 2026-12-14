@@ -14,7 +14,8 @@
 
 import { createUploadWindow, combineUpload } from "./upload-window.ts";
 import { createReadAhead } from "./read-ahead.ts";
-import { createTransport, AccessDenied, HistoryMismatch, UpdateRequired } from "./transport.ts";
+import { createTransport } from "./transport.ts";
+import { RelayPause } from "./relay-response.ts";
 import { fetchSeedObject } from "./seed.ts";
 import { applyDeltas, deltaWindow, standardWindow } from "./delta.ts";
 
@@ -86,22 +87,12 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
     try {
       result = await exchange(signal, wait);
     } catch (error) {
-      if (error instanceof HistoryMismatch || error instanceof UpdateRequired) {
-        // A retry must return to the durable queue. A receipt remembered
-        // from a replaced server is no longer safe to seek past.
-        ahead.discard();
-        uploads.reset();
-        return {
-          ...(await store.status()),
-          changed: false,
-          more: false,
-          ...(error instanceof HistoryMismatch
-            ? { historyMismatch: true }
-            : { updateRequired: error.target }),
-        };
-      }
-      if (!(error instanceof AccessDenied)) throw error;
-      return { ...(await store.status()), changed: false, more: false, accessDenied: true };
+      if (!(error instanceof RelayPause)) throw error;
+      // A receipt or speculative page may refer to a server that was
+      // repaired or replaced during the pause. Seek from durable state.
+      ahead.discard();
+      uploads.reset();
+      return { ...(await store.status()), changed: false, more: false, ...error.reason };
     }
     const { head, changes, page, preview } = result;
     if (collection) uploads.stored(page.packets, head, result.checkpoints?.head);
@@ -173,11 +164,11 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
           signal,
           result.inline,
         );
-        if (!bytes)
-          return { ...(await store.status()), changed: false, more: false, accessDenied: true };
         const installed = await store.seedChunk(page.seed, bytes);
         for (const key of installed.changed) keys.add(key);
       } catch (error) {
+        if (error instanceof RelayPause)
+          return { ...(await store.status()), changed: false, more: false, ...error.reason };
         if (!signal.aborted) await store.seedFailed?.(page.seed);
         throw error;
       }

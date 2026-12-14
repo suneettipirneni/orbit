@@ -9,7 +9,7 @@ import { listen } from "../../api/src/server.ts";
 import { fixture } from "./fixture.ts";
 
 test(
-  "a server update notice survives reload and allows grading before the server returns",
+  "a grade survives reload, server upgrade, history mismatch and storage recovery",
   {
     skip: !process.env.ORBIT_SYNC_BROWSER,
     timeout: 35000,
@@ -89,10 +89,21 @@ test(
     assert.equal(paused?.historyMismatch, true);
     assert.equal(paused?.updateRequired, undefined);
     assert.equal(paused?.lastSync, 0);
+    // Changing the reason for the pause must replace the previous
+    // instructions without hiding the grade or claiming sync succeeded.
+    responseCode = 507;
+    await button("Retry sync").click();
+    const storage = page.getByRole("status").filter({ hasText: "server is out of storage" });
+    await storage.filter({ hasText: "One change saved on this device." }).waitFor();
+    const full = await engine.call("orbitLocalStatus", {});
+    assert.equal(full?.serverStorageFull, true);
+    assert.equal(full?.historyMismatch, undefined);
+    assert.equal(full?.lastSync, 0);
     await stop();
     await startRelay(address.port);
     await button("Retry sync").click();
-    await mismatch.waitFor({ state: "detached" });
+    await storage.waitFor({ state: "detached" });
+    assert.equal((await engine.call("orbitLocalStatus", {}))?.serverStorageFull, undefined);
     assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 0);
     await peer.step(false, AbortSignal.timeout(5000));
     assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);

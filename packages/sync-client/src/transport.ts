@@ -18,17 +18,9 @@ import { pack, supportsBase64, unpackPreview } from "./packet-encoding.ts";
 import { checkpointFields } from "./checkpoints.ts";
 import { decodePage } from "./delta.ts";
 
+import { checkExchange } from "./relay-response.ts";
+
 const protocol = 3;
-export class AccessDenied extends Error {}
-export class HistoryMismatch extends Error {}
-export class UpdateRequired extends Error {
-  readonly target: "app" | "server";
-  constructor(response: Response) {
-    super("Incompatible Orbit Sync protocol.");
-    // Protocol 2 servers return 426 without a version header.
-    this.target = Number(response.headers.get("Orbit-Protocol")) > protocol ? "app" : "server";
-  }
-}
 
 // Only this boundary serializes packets for the network. It has no
 // authority to advance a checkpoint or delete a local outbox entry.
@@ -106,16 +98,7 @@ export function createTransport({
         wait: wait && !packets.length && !seed,
       }),
     });
-    if (checkpoint !== undefined && response.status === 412)
-      throw new HistoryMismatch("The server has a different sync history.");
-    // Earlier strict relays rejected unknown JSON fields on both routes with 422.
-    if (
-      (collection && response.status === 426) ||
-      (checkpoint !== undefined && response.status === 422)
-    )
-      throw new UpdateRequired(response);
-    if (response.status === 401) throw new AccessDenied("Sync relay returned 401");
-    if (!response.ok) throw Error("Sync relay returned " + response.status);
+    checkExchange(response, checkpoint !== undefined, collection ? protocol : undefined);
     if (seed && response.headers.get("Orbit-Seed") === seed)
       return {
         page,

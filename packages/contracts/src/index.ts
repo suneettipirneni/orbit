@@ -1,4 +1,4 @@
-import type { ConflictPage, ConflictDecision, ConflictReceipt } from "@orbit/sync-client";
+import type { ConflictPage, ConflictDecision, ConflictReceipt, SyncPage } from "@orbit/sync-client";
 import type { DeckArt } from "./deck-art.ts";
 export * from "./deck-art.ts";
 import type { BrowserToggle } from "./browser-toggle.ts";
@@ -499,21 +499,9 @@ export interface Commands
   orbitMediaStep: Commands["orbitSyncStep"];
   orbitSyncStep: {
     input: { wait: boolean };
-    output: {
-      interrupted?: boolean;
-      reviewChanged?: boolean;
-      accessDenied?: boolean;
-      updateRequired?: "app" | "server";
-      historyMismatch?: boolean;
-      invalidPacket?: number;
-      seedRemaining?: number;
-      cursor: number;
-      pending: number;
-      conflicts: number;
-      changed: boolean;
-      receiving?: number;
-      more: boolean;
-    } | null;
+    // Both channels return the same page that the client scheduler consumes.
+    // Keeping a second list of fields here can hide a new pause reason.
+    output: SyncPage | null;
   };
   stopMediaSync: { input: { ticket: string }; output: void };
   signInToSync: {

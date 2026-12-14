@@ -1,3 +1,5 @@
+import type { SyncRecovery } from "@orbit/sync-client";
+
 export interface SyncSettings {
   automatic: boolean;
   mediaEnabled: boolean;
@@ -23,11 +25,7 @@ export function validSyncSettings(value: unknown): value is SyncSettings {
   );
 }
 
-export interface OrbitSyncStatus {
-  accessDenied?: boolean;
-  updateRequired?: "app" | "server";
-  historyMismatch?: boolean;
-  invalidPacket?: number;
+export interface OrbitSyncStatus extends SyncRecovery {
   cursor: number;
   pending: number;
   conflicts: number;

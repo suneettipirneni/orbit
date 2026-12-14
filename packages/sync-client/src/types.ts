@@ -62,6 +62,8 @@ export interface SyncRecovery {
   accessDenied?: boolean;
   /** The server and this device disagree on previously saved history. */
   historyMismatch?: boolean;
+  /** A server storage failure (HTTP 507). Local saves still use device storage. */
+  serverStorageFull?: boolean;
   /** First encrypted change this device could not verify. Cursor stays before it. */
   invalidPacket?: number;
   /** Relay protocol mismatch. No new local cursor has been acknowledged. */

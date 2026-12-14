@@ -17,12 +17,12 @@
 // ordinary upload it sets dirty and lets the step finish. Cancellation
 // cannot tell us whether a server committed a write, so the local queue
 // always survives until replay. Backgrounding suspends work. Revocation,
-// an old app, different server history or an unreadable change requires
-// an explicit retry.
+// a full server, an old app, different history or an unreadable change
+// require an explicit retry.
 // If only the server needs an update, check again in a minute. Closing
 // ends this session.
 
-import { needsRecovery } from "./recovery.ts";
+import { syncRecovery } from "./recovery.ts";
 import { localProgress } from "./local-progress.ts";
 
 import type { SyncAdapter, SyncClient, SyncState } from "./types.ts";
@@ -85,7 +85,7 @@ export function startSession(
       const { cursor } = page;
       // Missing hints from older owners always take the safe path.
       const reviewChanged = scope === "collection" && page.reviewChanged !== false;
-      const recovery = needsRecovery(page);
+      const recovery = syncRecovery(page);
       if (recovery) {
         // Preserve the last confirmed time and the local outbox. Normal
         // mutations still refresh counts without sending more credentials.
@@ -117,13 +117,8 @@ export function startSession(
           ...(scope === "media" && page.changed && page.keys
             ? { keys: Object.freeze([...page.keys]) }
             : {}),
-          ...(recovery && {
-            accessDenied: page.accessDenied,
-            updateRequired: page.updateRequired,
-            historyMismatch: page.historyMismatch,
-            invalidPacket: page.invalidPacket,
-          }),
-          offline: recovery || (page.interrupted ? prior.offline : false),
+          ...recovery,
+          offline: !!recovery || (page.interrupted ? prior.offline : false),
           lastSync: recovery || page.interrupted ? prior.lastSync : Date.now(),
         }),
       );

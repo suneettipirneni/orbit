@@ -40,6 +40,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let access = access::Access::open(root)?;
     let log = log::Log::new(Connection::open(root.join("stream.sqlite"))?)?;
     let media = log::Log::media(Connection::open(root.join("media.sqlite"))?)?;
+    log.configure_capacity()?;
+    media.configure_capacity()?;
     let router = http::router(log, media, access, root.join("objects"));
     let bind = env::var("ORBIT_BIND").unwrap_or_else(|_| "127.0.0.1:4181".into());
     let listener = tokio::net::TcpListener::bind(bind).await?;

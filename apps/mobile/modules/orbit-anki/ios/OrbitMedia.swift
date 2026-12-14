@@ -139,8 +139,8 @@ actor OrbitMedia {
                         "id": id, "secret": link.seedKey ?? ""
                     ]).read("changed")
                     changed.formUnion(keys)
-                } catch RelayError.accessDenied {
-                    return try await .paused(.accessDenied, status(link, owner: owner))
+                } catch let error as RelayError {
+                    return try await .paused(error, status(link, owner: owner))
                 } catch {
                     if !Task.isCancelled { _ = try? command(link, "seedFailed", ["id": id]) }
                     throw error

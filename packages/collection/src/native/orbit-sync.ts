@@ -21,6 +21,8 @@ import { setImmediate as yieldToOwner } from "node:timers/promises";
 
 import {
   createRelayAdapter,
+  syncRecovery,
+  type SyncRecovery,
   InvalidSyncPacket,
   type ReceivedPacket,
   type OutboxPage,
@@ -153,11 +155,8 @@ export function openOrbitSync(
   if (!enrolled) throw Error("Pair with a seeded Orbit replica before syncing.");
   let closed = false,
     offline = false,
-    accessDenied = false,
-    historyMismatch = false,
     lastSync = 0;
-  let invalidPacket: number | undefined;
-  let updateRequired: "app" | "server" | undefined;
+  let recovery: SyncRecovery | undefined;
   let active: ReturnType<typeof run> | undefined;
   let controller: AbortController | undefined;
   let waiting = false;
@@ -209,11 +208,10 @@ export function openOrbitSync(
         waiting,
         AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
       );
-      accessDenied = page.accessDenied === true;
-      updateRequired = page.updateRequired;
-      historyMismatch = page.historyMismatch === true;
-      invalidPacket = page.invalidPacket;
-      offline = accessDenied || !!updateRequired || historyMismatch || !!invalidPacket;
+      // An inspector can open after this exchange. Keep the reason for
+      // pausing, then read fresh counts when that window asks for status.
+      recovery = syncRecovery(page);
+      offline = !!recovery;
       if (!offline) lastSync = Date.now();
       // Detached inspectors do not own a sync session. A second rejected
       // learning step advances the cursor without increasing the number
@@ -267,10 +265,7 @@ export function openOrbitSync(
       ...client.status(),
       offline,
       lastSync,
-      ...(accessDenied ? { accessDenied } : {}),
-      ...(updateRequired ? { updateRequired } : {}),
-      ...(historyMismatch ? { historyMismatch } : {}),
-      ...(invalidPacket ? { invalidPacket } : {}),
+      ...recovery,
     }),
     step(wait: boolean) {
       if (active) return active;

@@ -72,6 +72,31 @@ In the first example the relay may store A at 42 and the connection may break be
 
 If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
 
+### What happens if the server runs out of space?
+
+Imagine the phone sends an answer and a long note together. SQLite can fit
+the answer but needs another page for the note. Orbit puts both writes in
+a **transaction**, which means SQLite saves all the writes together or
+undoes them together. The server can undo its own writes without touching
+the copy on the phone.
+
+```text
+Phone queue         Server collection log        Other device
+A, note       --->  try A, then note
+                    no room, undo both          sees neither
+A, note       <---  507 (storage full)
+A, note, B          user studies another card
+                    owner makes room
+Retry sync    --->  commit A, note, B     --->  sees all three in order
+empty         <---  phone applies those three decisions
+```
+
+The [client](../packages/sync-client/src/session.ts) waits for an explicit
+retry or a new session. A Wi-Fi reconnect can't free up space on the server.
+If only the recording database reaches its limit, the phone can keep
+sending grades through the separate collection log.
+[Try both cases](../apps/sync/test/capacity.test.ts).
+
 ## 5. What if the server lost a change while I was away?
 
 Imagine you graded a card on your Mac, then renamed a deck. Your phone downloaded both changes before going offline. Someone restored the server from a backup. A different edit filled the missing spot, then the Mac retried the rename. Both lists end with the same rename.

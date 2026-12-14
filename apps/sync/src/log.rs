@@ -18,6 +18,8 @@
 //! Retry the same IDs and bytes. A duplicate reuses its first decision
 //! even when intervening edits have changed the resource heads.
 
+mod capacity;
+pub(crate) use capacity::storage_error;
 mod checkpoint;
 mod compatibility;
 pub use compatibility::{Head, CURRENT};
@@ -45,12 +47,17 @@ fn head(db: &Connection) -> rusqlite::Result<i64> {
     })
 }
 
-pub(super) fn storage_error(e: rusqlite::Error) -> StatusCode {
-    eprintln!("SQLite operation failed: {:?}", e.sqlite_error_code());
-    StatusCode::SERVICE_UNAVAILABLE
-}
-
 impl Log {
+    // Set the page limit on the connection that owns every append.
+    // Initialization and migrations must finish before we measure size.
+    pub fn configure_capacity(&self) -> Result<(), Box<dyn std::error::Error>> {
+        let db = self
+            .db
+            .lock()
+            .map_err(|_| "Cannot configure sync storage.")?;
+        capacity::configure(&db, self.collection)
+    }
+
     pub fn new(db: Connection) -> rusqlite::Result<Self> {
         Self::open(db, true)
     }

@@ -20,7 +20,19 @@ final class RelaySession: NSObject, URLSessionTaskDelegate {
 enum RelayError: Error {
     case accessDenied
     case historyMismatch
+    case serverStorageFull
     case updateRequired(RelayUpdate)
+
+    // Even an empty pull checks device access. Recording that activity
+    // can run out of space on the relay. The phone can still save grades,
+    // so pause the affected channel without reporting a local save error.
+    static func checkAccess(_ response: URLResponse) throws {
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 401: throw RelayError.accessDenied
+        case 507: throw RelayError.serverStorageFull
+        default: break
+        }
+    }
 }
 
 enum RelayUpdate: String, Encodable, Sendable {
@@ -44,13 +56,22 @@ struct OrbitProgress: Encodable, Sendable {
     var accessDenied: Bool? = nil
     var updateRequired: RelayUpdate? = nil
     var historyMismatch: Bool? = nil
+    var serverStorageFull: Bool? = nil
     var invalidPacket: Int? = nil
     var interrupted: Bool? = nil
     var reviewChanged: Bool? = nil
 
-    // A failed precondition has no page to replay. Re-read local counts
-    // after the wait because the user could have saved more work while
-    // this request was in flight. Pause only the stream that failed.
+    // The relay couldn't supply an ordered page. There is nothing to
+    // apply, but the user may have studied while we waited. Pass fresh
+    // local counts across the Swift -> TypeScript bridge with the reason.
+    //
+    //   phone sends A        local queue [A]       cursor 41
+    //   user answers B       local queue [A, B]    cursor 41
+    //   relay replies 507    report pending = 2    cursor 41
+    //
+    // "more" asks the scheduler to send another request immediately.
+    // Set it to false even when pending > 0. A second request can't
+    // repair a full server. The other stream has its own scheduler.
     static func paused(_ error: RelayError, _ state: Object) throws -> OrbitProgress {
         var progress = try OrbitProgress(cursor: state.read("cursor"), changed: false, more: false,
                                          pending: state.read("pending"), conflicts: state.read("conflicts"),
@@ -58,6 +79,7 @@ struct OrbitProgress: Encodable, Sendable {
         switch error {
         case .accessDenied: progress.accessDenied = true
         case .historyMismatch: progress.historyMismatch = true
+        case .serverStorageFull: progress.serverStorageFull = true
         case .updateRequired(let target): progress.updateRequired = target
         }
         return progress
@@ -127,7 +149,7 @@ struct RelayExchange: Sendable {
         let result = await task.result
         if task.isCancelled { return nil }
         let (bytes, response) = try result.get()
-        if (response as? HTTPURLResponse)?.statusCode == 401 { throw RelayError.accessDenied }
+        try RelayError.checkAccess(response)
         // An old relay rejects the new JSON field with 422. Dropping the
         // field on retry would silently turn off history checks. A modern
         // relay returns 412 when the saved sequence actually differs.

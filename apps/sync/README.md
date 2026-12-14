@@ -255,6 +255,40 @@ docker exec orbit-sync orbit-sync --backup /data /backups/before-upgrade
 docker exec orbit-sync orbit-sync --verify /backups/before-upgrade
 ```
 
+### Limit database growth
+
+The server adds no limits by default. To give recordings and pictures a
+separate budget, set either or both environment variables before starting
+the service. This example allows 1 GiB for the collection and 8 GiB for
+attachments. With Docker, pass each setting with `-e` before the image name.
+
+```sh
+ORBIT_COLLECTION_MAX_BYTES=1073741824 ORBIT_MEDIA_MAX_BYTES=8589934592 \
+  orbit-sync /absolute/path/to/pair/relay
+```
+
+Use positive whole byte counts. A zero or malformed value stops startup.
+The server reports each effective limit after it initializes the schema.
+[SQLite allocates whole pages](https://sqlite.org/pragma.html#pragma_max_page_count).
+Orbit rounds down to a page boundary, with a minimum of one page. If the file
+is already larger, SQLite keeps the allocated pages and blocks further growth.
+Room inside those pages can still hold new changes.
+
+These limits cover `stream.sqlite` and `media.sqlite`, including indexes.
+Leave additional disk space for the access registry, pairing objects,
+write-ahead logs, temporary files, migrations and backups. Neither limit
+reserves space. An exhausted volume can still affect both streams.
+
+When SQLite reports a full database, the relay returns
+[HTTP 507](https://www.rfc-editor.org/rfc/rfc4918#section-11.5).
+Current clients pause that stream and retain the original changes. Older
+clients may report an ordinary connection failure and keep retrying.
+Check free disk space and the effective limits in the startup log. Expand
+the volume or raise the relevant limit and restart with the **same data
+directory**. Never delete the database, its sidecar files or the device's
+profile to make room. Choose **Retry sync** on the affected devices.
+The [recovery tests](test/capacity.test.ts) cover both streams.
+
 ### Back up a running server
 
 Run the current relay once to initialize its databases. From the host, run
@@ -843,7 +877,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   ciphertext. Every entry retains its ordered cursor and server verdict.
 - The prototype trusts the relay's ordering and all paired devices.
   Key rotation, signed device
-  membership, quotas, compaction and independent security review remain outstanding.
+  membership, whole-directory quotas, compaction and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
   operations are retained as encrypted alternatives. The native `OrbitSync` action

@@ -9,6 +9,8 @@
 // HTTP length checks detect truncation. They cannot establish identity
 // or authorize a file write. Both download paths go through seedChunk.
 
+import { checkRelayAccess } from "./relay-response.ts";
+
 // The private journal supplies a digest from the verified seed manifest.
 // A relay response may never choose a download URL or a destination file.
 export async function fetchSeedObject(
@@ -29,7 +31,7 @@ export async function fetchSeedObject(
       cache: "no-store",
       headers: { Authorization: "Bearer " + token },
     }));
-  if (response.status === 401) return null;
+  checkRelayAccess(response);
   const length = Number(response.headers.get("content-length"));
   if (!response.ok || !Number.isInteger(length) || length < 29 || length > 8 * 1024 * 1024)
     throw Error("Initial attachment download failed.");

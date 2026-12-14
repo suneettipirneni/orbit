@@ -459,8 +459,10 @@ imports and changed templates. Never equate two local row IDs across installatio
    retry hints. The client pauses on revoked access, incompatible protocol, a history
    mismatch or an [unverifiable encrypted collection operation](sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
    An unreadable operation leaves earlier commits visible and the local queue intact.
-   This check runs after page validation and excludes media. Quota and general
-   schema recovery still need separate handling.
+   This check runs after page validation and excludes media. A full server
+   [pauses the affected stream](../apps/sync/README.md#limit-database-growth)
+   until explicit retry or restart. Whole-directory quotas and general schema
+   recovery still need separate handling.
    Preserve local work and offer repair or export. On iOS persist progress before suspension,
    resume on foreground and treat [background execution](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app)
    as an optimization. Flush local transactions on quit. Upload can resume next launch.

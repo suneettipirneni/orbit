@@ -6,7 +6,7 @@
 // recovery message. A second “Offline” warning would suggest waiting for
 // a connection could fix missing server history.
 
-import { needsRecovery } from "./recovery.ts";
+import { syncRecovery } from "./recovery.ts";
 import { store } from "./store.ts";
 
 import type { Store, SyncState } from "./types.ts";
@@ -26,13 +26,13 @@ export function createPendingNotice(status: Store<SyncState>) {
     stop();
     const state = status.getSnapshot();
     const { pending, offline } = state;
-    if (!pending || needsRecovery(state)) return notice.publish("");
+    if (!pending || syncRecovery(state)) return notice.publish("");
     const count = pending === 1 ? "One change" : pending.toLocaleString() + " changes";
     notice.publish((offline ? "Offline" : "Syncing") + " · " + count + " saved on this device");
   }
   const detach = status.subscribe(() => {
     const state = status.getSnapshot();
-    if (!state.pending || needsRecovery(state) || state.pending >= burst || notice.getSnapshot())
+    if (!state.pending || syncRecovery(state) || state.pending >= burst || notice.getSnapshot())
       show();
     else timer ??= setTimeout(show, delay);
   });

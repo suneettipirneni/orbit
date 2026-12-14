@@ -53,8 +53,11 @@ export function mediaView(media: Store<SyncState>, html: string): Store<number> 
 // that ten lost recordings. A media pause leaves grade sync running.
 export function describeMediaRecovery({
   historyMismatch,
+  serverStorageFull,
   updateRequired,
-}: Pick<SyncState, "historyMismatch" | "updateRequired">) {
+}: Pick<SyncState, "historyMismatch" | "updateRequired" | "serverStorageFull">) {
+  if (serverStorageFull)
+    return "Attachment sync paused. The server is out of storage. Ask the server owner to make space, then retry.";
   if (historyMismatch)
     return "Attachment sync paused. Ask the server owner to restore the matching attachment history before retrying.";
   if (updateRequired)
@@ -73,12 +76,19 @@ export function describeInitialMedia({
   offline,
   accessDenied,
   historyMismatch,
+  serverStorageFull,
   updateRequired,
 }: Pick<
   SyncState,
-  "seedRemaining" | "offline" | "accessDenied" | "historyMismatch" | "updateRequired"
+  | "seedRemaining"
+  | "offline"
+  | "accessDenied"
+  | "historyMismatch"
+  | "updateRequired"
+  | "serverStorageFull"
 >) {
-  if (!seedRemaining || accessDenied || historyMismatch || updateRequired) return "";
+  if (!seedRemaining || accessDenied || historyMismatch || serverStorageFull || updateRequired)
+    return "";
   const label = seedRemaining === 1 ? "One attachment" : seedRemaining + " attachments";
   return (offline ? "Download paused · " : "") + label + " left to download";
 }

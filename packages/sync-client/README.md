@@ -166,6 +166,14 @@ Compute it as part of each local apply transaction. A server response can
 start the next download early but cannot supply a durable checkpoint.
 Stores that omit the field have only the older numeric cursor check.
 
+HTTP 507 sets `serverStorageFull` on the affected stream. The collection and
+attachment hooks expose separate warnings via `useSyncStatus(describeSyncUpdate)`
+and `useMediaStatus(describeMediaRecovery)`. The client keeps updating local
+counts while paused. A foreground transition or a new grade won't trigger
+another upload. After the owner [makes room](../../apps/sync/README.md#limit-database-growth),
+call `client.syncNow()` or reopen the session. Return the original IDs and
+encrypted bytes from `pending` until ordered replay acknowledges them.
+
 HTTP 412 sets `historyMismatch` and pauses the affected stream.
 `useSyncStatus(describeSyncUpdate)` shows a collection warning and its live
 pending count. `useMediaStatus(describeMediaRecovery)` gives the separate
