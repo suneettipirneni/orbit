@@ -41,6 +41,8 @@ export function replica(
   rpc("enable", { key });
   migrateStudySets(core);
   const pending = (limit = 64) => rpc<OutboxPage>("pending", { limit });
+  const pendingAfter = (after: string, limit: number) =>
+    rpc<OutboxPage>("pending", { after, limit });
   const status = () => rpc<Status>("status");
   function apply(cursor: number, { id, body, verdict }: ReceivedPacket) {
     return rpc<{ changed: string[]; conflict?: boolean }>("apply", {
@@ -78,6 +80,7 @@ export function replica(
     token,
     store: {
       pending,
+      pendingAfter,
       status,
       apply: applyCooperatively,
       applyGroup,
@@ -89,7 +92,17 @@ export function replica(
   function resolve({ id, version, choice }: ConflictDecision) {
     return rpc<ConflictReceipt>("resolveConflict", { id, version, choice });
   }
-  return { apply, applyCooperatively, applyGroup, ...adapter, pending, status, inspect, resolve };
+  return {
+    apply,
+    applyCooperatively,
+    applyGroup,
+    ...adapter,
+    pending,
+    pendingAfter,
+    status,
+    inspect,
+    resolve,
+  };
 }
 
 // Network waits are never part of the collection's serial command queue.

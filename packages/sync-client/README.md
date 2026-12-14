@@ -106,10 +106,21 @@ can publish content or retire the local operation.
 
 The collection adapter uses [protocol 2](../../apps/sync/README.md#who-decides-what).
 The server supplies `verdict` on received packets. Outbound submissions contain
-only an ID and authenticated body. After a successful push, the client can
-request just the intervening deltas until it reaches the server checkpoint.
-The host keeps unconfirmed changes durable throughout. Treat the in-memory
-checkpoint as a bandwidth optimization. A restart can safely resend the same IDs.
+only an ID and authenticated body. A successful push lets the client remember
+the last stored packet ID and the server checkpoint. A restart can safely
+resend the same IDs.
+
+Implement `store.pendingAfter(id, limit)` to send new edits during long pulls.
+Return the same shape as `pending` with the actual durable cursor and the next
+contiguous batch **after** that ID in local commit order. Return no packets
+if the ID is missing or belongs to an incomplete operation. Stores without
+this method wait for the previous batch's checkpoint before sending again.
+
+The [upload window](src/upload-window.js) allows one follow-up upload
+alongside a buffered read. The upload asks for changes from the last known
+server head to avoid downloading the same history twice. Only the contiguous
+read reaches `apply`. Even if the upload already returned a conflict, the
+local version remains pending until replay reaches the server decision.
 
 The host always supplies lowercase hex and receives lowercase hex, including
 when using `exchange()` directly. The adapter negotiates Base64 transfer with

@@ -317,6 +317,14 @@ imports and changed templates. Never equate two local row IDs across installatio
    coalesce bursts for up to 20 ms and negotiate [page limits](../apps/sync/README.md#protocol-and-limits).
    The current protocol starts with 64 outgoing operations and permits up to 256 after
    negotiation. A compact receipt reuses only bytes from the corresponding upload.
+   [Linear retries locally stored changes as connectivity returns](https://linear.app/docs/get-the-app#real-time-sync-and-offline).
+   Orbit uses one [in-memory upload position](../packages/sync-client/src/upload-window.js)
+   per replica so another grade can reach the server during catch-up. The
+   [native journal](../packages/anki-core/native/src/sync/journal.rs) locates the
+   next unsent batch by the last stored ID. It retains every row until ordered
+   replay. The [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayUploadWindow.swift)
+   and JS adapter each allow one such upload alongside a buffered read.
+   A failed request retries from durable state. See the [multi-device tests](../apps/sync/test/live-writes.test.ts).
    Seal payloads off the owner thread and persist the exact wire bytes before sending.
    `POST /collections/{id}/changes` checks authorization, epoch, protocol, sizes and origin
    sequence. In one transaction lock the collection head, append new entries with contiguous

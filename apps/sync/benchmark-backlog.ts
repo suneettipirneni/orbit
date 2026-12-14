@@ -8,6 +8,7 @@ import { studySeed, answer, reviewBacklog, editBacklog } from "./test/backlog-fi
 import { timeSlices } from "./test/owner-timing.ts";
 import { fixture } from "./test/fixture.ts";
 
+const followWrites = process.env.ORBIT_SYNC_WAIT_FOR_ECHO !== "1";
 const readAhead = process.env.ORBIT_SYNC_SERIAL !== "1";
 const baseline = process.env.ORBIT_SYNC_BASELINE === "1";
 const hexOnly = baseline || process.env.ORBIT_SYNC_HEX === "1";
@@ -54,14 +55,24 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
       sent = 0,
       received = 0,
       first = 0;
+    // Identify live grades by their immutable outbox IDs. Time until
+    // the Rust server replies, independently of ordered local replay.
+    const started = new Map<string, number>();
+    const receipts: number[] = [];
     const relay = createRelayAdapter({
       ...configFor(peer === author ? mac : phone),
       readAhead,
-      store: { ...peer, apply: peer.applyCooperatively },
+      store: {
+        ...peer,
+        apply: peer.applyCooperatively,
+        ...(!followWrites && { pendingAfter: undefined }),
+      },
       // Model latency in both directions and charge serialized bytes on
       // each leg, including JSON framing. No HTTP or crypto mocks.
       async fetch(input, init) {
-        const upload = Buffer.byteLength(String(init?.body));
+        const payload = String(init?.body);
+        const submitted = JSON.parse(payload).packets as { id: string }[];
+        const upload = Buffer.byteLength(payload);
         sent += upload;
         await sleep(rtt / 2 + upload / bytesPerMs);
         const headers = new Headers(init?.headers);
@@ -71,6 +82,15 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
         const data = await response.arrayBuffer();
         received += data.byteLength;
         await sleep(rtt / 2 + data.byteLength / bytesPerMs);
+        if (response.ok) {
+          for (const { id } of submitted) {
+            const saved = started.get(id);
+            if (saved !== undefined) {
+              receipts.push(performance.now() - saved);
+              started.delete(id);
+            }
+          }
+        }
         return new Response(data, { status: response.status, headers: response.headers });
       },
     });
@@ -83,6 +103,9 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
       waits.push(performance.now() - due);
       saves.push(answer(peer.db, cardId, Date.now()));
       timings.push(performance.now() - due);
+      const saved = performance.now();
+      const [[id]] = peer.db.query("SELECT id FROM orbit_outbox ORDER BY seq DESC LIMIT 1");
+      started.set(String(id), saved);
       peer.db.invoke("Undo");
       due = performance.now() + 100;
     }
@@ -108,13 +131,15 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     const elapsed = performance.now() - start;
     verify(peer.db);
     const slices = peer === author ? authorSlices : readerSlices;
-    return {
+    const timed = {
       pages,
       sent,
       received,
       first,
       elapsed,
       reviews: timings.length,
+      liveGradesStored: receipts.length,
+      liveGradesWaiting: started.size,
       owner: percentiles(slices),
       ownerOver4ms: slices.filter((ms) => ms > 4).length,
       ownerCalls: slices.length,
@@ -122,11 +147,23 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
       wait: percentiles(waits),
       save: percentiles(saves),
     };
+    // Include the slowest grades even if they were still unsent at the
+    // original checkpoint. Keep the same transport and latency model.
+    for (let i = 0; i < 20 && peer.status().pending; i++) {
+      const page = await relay.step(false, AbortSignal.timeout(15000));
+      assert(!page.accessDenied);
+      assert.equal(page.conflicts, 0);
+    }
+    assert.equal(peer.status().pending, 0);
+    assert.equal(started.size, 0);
+    assert.equal(receipts.length, timings.length);
+    return { ...timed, receipt: percentiles(receipts), drained: performance.now() - start };
   }
   console.log({
     baseline,
     hexOnly,
     readAhead,
+    followWrites,
     checkpointPages,
     backlog,
     workload: reviews ? "reviews" : "edits",
@@ -136,7 +173,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     author: await reconnect(author),
     reader: await reconnect(reader),
   });
-  // Drain the grades made during the timed intervals too. The combined
+  // Pull the reader's new grades onto the author as well. The combined
   // stream must converge, with no residual history from the undone answers.
   for (let round = 0; round < 20; round++) {
     for (const peer of [author, reader]) await peer.step(false, AbortSignal.timeout(5000));

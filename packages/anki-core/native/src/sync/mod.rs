@@ -52,6 +52,7 @@ enum Request {
     },
     Pending {
         limit: Option<usize>,
+        after: Option<String>,
     },
     LibraryItems,
     Status,
@@ -194,7 +195,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     .cancel(db)
                     .and_then(|()| enable(db, &key, &seed))
                     .map(|s| (s, false)),
-                Request::Pending { limit } => pending(db, limit.unwrap_or(64)).map(|s| (s, false)),
+                Request::Pending { limit, after } => {
+                    pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
+                }
                 Request::MediaJobCount => {
                     db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |row| {
                         Ok((json!({"pending":row.get::<_, i64>(0)?}), false))

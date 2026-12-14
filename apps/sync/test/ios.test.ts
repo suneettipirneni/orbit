@@ -193,6 +193,7 @@ test(
     );
     const synced = library.library();
     assert.equal(synced.reviewed, 2);
+    assert(synced.decks.some((d) => d.name === "During catch-up"));
     assert.deepEqual(synced.deckCovers, [["Science::Light", art]]);
     const deck = synced.decks.find((d) => d.id === id);
     assert.equal(deck?.name, "Light");

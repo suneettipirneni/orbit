@@ -16,6 +16,16 @@ struct RelayPage: Sendable {
     let encoded: Bool
     var initial: Data? = nil
 
+    // Only ordered reads contribute data. The upload response can
+    // extend the known head and narrow negotiated capabilities.
+    init(prefix: RelayPage, receipt: RelayPage) {
+        head = max(prefix.head, receipt.head)
+        changes = prefix.changes
+        preview = []
+        compact = prefix.compact && receipt.compact
+        encoded = prefix.encoded && receipt.encoded
+    }
+
     // The relay can substitute one requested seed object only for an
     // empty media page. This response cannot acknowledge any log entry.
     init(initial: Data, cursor: Int) {

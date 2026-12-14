@@ -1,3 +1,4 @@
+import { createUploadWindow, combineUpload } from "./upload-window.js";
 import { createReadAhead } from "./read-ahead.js";
 import { pack, supportsBase64, unpackPreview } from "./packet-encoding.js";
 import { fetchSeedObject } from "./seed.js";
@@ -31,26 +32,32 @@ export function createRelayAdapter({
 
   const collection = channel === "collection";
   let packetLimit = standardWindow;
-  let pullThrough = 0;
+  const uploads = createUploadWindow(store);
   let acceptedBase64 = false;
   const ahead = createReadAhead(requestPage);
 
   async function exchange(signal, wait = false) {
-    // A successful POST may return an earlier page than its own echo.
-    // Pull through that checkpoint without resending the same batch.
-    // A process restart loses only this hint and reuses the original IDs.
-    const cursor = pullThrough ? (await store.status()).cursor : 0;
-    const page = cursor < pullThrough ? { cursor, packets: [] } : await store.pending(packetLimit);
+    const page = await uploads.pending(packetLimit);
     // On a failed exchange, retry at the standard bound. A relay may
     // have been replaced or rolled back while a client was offline.
     packetLimit = standardWindow;
     const encodedUpload = acceptedBase64 && page.packets.length > 0;
     acceptedBase64 = false;
-    const { compact, encoded, ...result } = await (ahead.take(page, signal) ??
-      requestPage(page, signal, wait, encodedUpload));
+    const { compact, encoded, ...result } = await transfer(page, signal, wait, encodedUpload);
     if (compact) packetLimit = deltaWindow;
     acceptedBase64 = encoded;
     return result;
+  }
+
+  function transfer(page, signal, wait, encodedUpload) {
+    // First uploads replace a speculative read. Later batches can use
+    // the previous receipt to upload alongside that read.
+    const following = uploads.head > 0 && page.packets.length > 0;
+    const read = ahead.take(following ? { cursor: page.cursor, packets: [] } : page, signal);
+    if (!read) return requestPage(page, signal, wait, encodedUpload);
+    if (!following) return read;
+    const next = { cursor: uploads.head, packets: page.packets };
+    return combineUpload(read, requestPage(next, signal, false, encodedUpload), page);
   }
 
   // A speculative read cannot change the negotiated encoding, upload
@@ -89,7 +96,7 @@ export function createRelayAdapter({
         cursor: page.cursor,
         encoding: encodedUpload ? "base64" : undefined,
         packets: encodedUpload ? packets.map(pack) : packets,
-        wait: wait && !packets.length && !pullThrough && !seed,
+        wait: wait && !packets.length && !uploads.head && !seed,
       }),
     });
     if (response.status === 401) throw new AccessDenied("Sync relay returned 401");
@@ -117,12 +124,12 @@ export function createRelayAdapter({
       return { ...(await store.status()), changed: false, more: false, accessDenied: true };
     }
     const { head, changes, page, preview } = result;
-    if (channel === "collection" && page.packets.length) pullThrough = head;
+    if (collection) uploads.stored(page.packets, head);
     const end = page.cursor + changes.length;
     if (readAhead && collection && packetLimit === deltaWindow && end < head && !signal.aborted) {
       // A grade saved during this request may already need the next
-      // exchange. While waiting for an earlier echo we can only pull.
-      if (end < pullThrough || !(await store.status()).pending) ahead.start(end, signal);
+      // exchange. Subsequent writes can accompany a buffered pull.
+      if (end < uploads.head || !(await store.status()).pending) ahead.start(end, signal);
     }
     let keys;
     try {
@@ -171,7 +178,7 @@ export function createRelayAdapter({
     }
     const status = await store.status();
     if (status.cursor !== end) ahead.discard();
-    if (status.cursor >= pullThrough) pullThrough = 0;
+    uploads.applied(status.cursor);
     return {
       ...status,
       changed: keys.size > 0,

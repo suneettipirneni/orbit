@@ -58,11 +58,22 @@ struct RelayTests {
         #expect(!page.changed && page.more && page.conflicts == 0)
         #expect(await phone.orbitReadAhead.cursor == page.cursor)
         #expect(try await phone.firstField()?.hasPrefix("Closest star") == true)
+        // While the import is still streaming, send two dependent writes.
+        // The second reaches the relay before either echo can retire locally.
+        let inbox = try await phone.saveDeck("Receiving")
+        page = try #require(try await phone.syncOrbit(wait: false))
+        let stored = await phone.orbitUploads.head
+        #expect(page.pending == 1 && stored > page.cursor)
+        _ = try await phone.saveDeck("During catch-up", id: inbox)
+        page = try #require(try await phone.syncOrbit(wait: false))
+        #expect(page.pending == 2)
+        #expect(await phone.orbitUploads.head == stored + 1)
         for _ in 0..<20 where page.more {
             page = try #require(try await phone.syncOrbit(wait: false))
         }
         #expect(!page.more && page.changed && page.conflicts == 0)
         #expect(await phone.orbitReadAhead.cursor == nil)
+        #expect(await phone.orbitUploads.head == 0)
         #expect(try await phone.learnAheadSeconds() == 570)
         #expect(try await phone.importedPlanets() == 1024)
         let front = try await phone.firstField()

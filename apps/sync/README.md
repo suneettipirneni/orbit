@@ -440,6 +440,13 @@ The device waits for the corresponding decision in the ordered log before
 removing its pending edit. If that decision is on a later page, the device pulls
 through the returned checkpoint without repeatedly uploading the batch.
 
+While downloading older changes, a phone can send another grade as soon as
+the server has stored its previous batch. The server still checks competing
+answers in log order. Each device sends its own unsent queue in order, so
+a large local upload or an incomplete import can still delay later grades.
+[Recovery tests](test/live-writes.test.ts) cover a lost response, a restart,
+a grade on an imported card and competing offline learning steps.
+
 | Situation                                             | Server rule                                                                                                      |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Two answers to the same scheduled turn                | Accept the first proposal matching the schedule version. Return the other as a conflict for comparison.          |
@@ -668,6 +675,16 @@ ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 Compare the reader's elapsed time, wire bytes and grading delays. The upload
 phase generally has no extra pages to prefetch. The benchmark verifies full
 convergence after both phases, including the grades made during catch-up.
+
+Set `ORBIT_SYNC_WAIT_FOR_ECHO=1` to compare a reader that waits for its
+earlier uploads to replay before sending new grades. `liveGradesStored` and
+`liveGradesWaiting` count HTTP storage receipts and outstanding grades when
+the original backlog clears. `receipt` measures time from local grade commit
+to the successful upload response across **all** timed grades, including
+those still waiting at that checkpoint. An upload can include multiple grades.
+`drained` includes the remaining time to replay this device's decisions.
+The simulated bandwidth limit applies per request. The reader may have
+one upload and one read in flight together.
 
 The native owner spaces automatic [SQLite WAL checkpoints](https://sqlite.org/wal.html)
 at 3,072 pages on linked collections using the default interval. At 4 KiB per page

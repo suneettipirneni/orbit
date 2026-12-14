@@ -92,18 +92,24 @@ fn enqueue(db: &Connection, changes: &[Change]) -> Result<()> {
 
 // Bound reads as well as requests. A large import stays one outbox entry
 // until the last authenticated fragment is echoed and applied.
-pub(super) fn pending(db: &Connection, limit: usize) -> Result<Value> {
+// A successful upload can be many pages ahead of its ordered echo.
+// Read past that exact row without removing it. If the anchor is missing
+// (in particular a fragment ID), wait for replay instead of guessing a
+// position. An incomplete import must never be overtaken by later writes.
+pub(super) fn pending(db: &Connection, limit: usize, after: Option<&str>) -> Result<Value> {
     if !(1..=256).contains(&limit) {
         return Err(InvalidQuery);
     }
     let mut stmt = db.prepare_cached(
         "SELECT seq,id,octet_length(body),CASE WHEN octet_length(body)<=?1 THEN body END
-         FROM orbit_outbox ORDER BY seq LIMIT ?2",
+         FROM orbit_outbox WHERE seq > CASE WHEN ?3 IS NULL THEN 0
+           ELSE (SELECT seq FROM orbit_outbox WHERE id=?3 AND octet_length(body)<=?1) END
+         ORDER BY seq LIMIT ?2",
     )?;
     let mut batch = vec![];
     let budget = if limit > 64 { 512 * 1024 } else { 256 * 1024 };
     let mut bytes = 0;
-    let mut rows = stmt.query([fragments::SIZE, limit])?;
+    let mut rows = stmt.query(params![fragments::SIZE, limit, after])?;
     while let Some(row) = rows.next()? {
         let size: usize = row.get(2)?;
         if size > fragments::SIZE {

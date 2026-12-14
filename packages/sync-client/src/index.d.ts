@@ -125,6 +125,9 @@ type AsyncValue<T> = T | Promise<T>;
 export interface RelayStore {
   /** Read the durable cursor and a bounded prefix of the sealed outbox in commit order. */
   pending(limit?: number): AsyncValue<OutboxPage>;
+  /** Read the ordered suffix after a stored packet. A missing anchor or
+   * incomplete fragment returns the current cursor and no packets. */
+  pendingAfter?(id: string, limit: number): AsyncValue<OutboxPage>;
   /** Authenticate and apply the packet, advancing the cursor atomically. */
   apply(cursor: number, packet: ReceivedPacket): AsyncValue<{ changed: string[] }>;
   /** Authenticate a complete review asset without advancing the log. */

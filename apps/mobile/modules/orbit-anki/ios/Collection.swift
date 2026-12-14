@@ -43,7 +43,7 @@ actor Collection {
     var orbitLink: OrbitLink?
     var checkedLegacyHistory = false
     var exchanging = false
-    var orbitPullThrough = 0
+    var orbitUploads = RelayUploadWindow()
     var orbitReadAhead = RelayReadAhead()
     var orbitWindow = 64
     var orbitEncoded = false

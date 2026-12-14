@@ -9,18 +9,16 @@ extension Collection {
         guard !exchanging else { throw OrbitError("Sync is in progress.") }
         exchanging = true
         defer { exchanging = false }
-        // The server may be many pages ahead of us. After it stores a
-        // batch, pull through that checkpoint before uploading again.
-        let pending = try nextOrbitPage()
+        let pending = try call("OrbitSync", orbitUploads.request(limit: orbitWindow))
         // Retry at the original bound after a failed exchange. A self-hosted
         // server may have been downgraded while this device was offline.
         orbitWindow = 64
         let encoded = orbitEncoded
         orbitEncoded = false
-        let exchange = try orbitReadAhead.take(for: pending) ??
-            RelayExchange(link: link, pending: pending, wait: wait && orbitPullThrough == 0, encoded: encoded)
-        var cursor = exchange.cursor
-        if exchange.polling { idleRequest = exchange.task }
+        let exchange = try CollectionExchange(link: link, pending: pending, wait: wait, encoded: encoded,
+                                              through: orbitUploads.head, ahead: &orbitReadAhead)
+        var cursor = exchange.read.cursor
+        if exchange.read.polling { idleRequest = exchange.read.task }
         defer { idleRequest = nil }
         let response: RelayPage?
         do { response = try await exchange.page() }
@@ -35,14 +33,12 @@ extension Collection {
         idleRequest = nil
         if page.compact { orbitWindow = 256 }
         orbitEncoded = page.encoded
-        if let packets = pending["packets"] as? [Object], !packets.isEmpty {
-            orbitPullThrough = page.head
-        }
+        orbitUploads.stored(exchange.lastID, through: page.head)
         // Don't start a redundant pull when a grade entered the outbox
         // during the request and the next step can already upload it.
         let end = page.changes.last?.cursor ?? cursor
         if page.compact, end < page.head, !Task.isCancelled {
-            let pulling = end < orbitPullThrough
+            let pulling = end < orbitUploads.head
             if pulling || (try? call("OrbitSync", ["action": "status"])["pending"] as? Int) == 0 {
                 orbitReadAhead.start(link: link, after: end)
             }
@@ -60,26 +56,17 @@ extension Collection {
                 remaining = remaining.dropFirst(applied.count)
                 cursor += applied.count
                 await Task.yield()
-            } catch where cursor > exchange.cursor {
+            } catch where cursor > exchange.read.cursor {
                 // Publish the committed prefix to React. The next page
                 // retries the failed entry first with the same cursor.
                 break
             }
         }
         let status = try call("OrbitSync", ["action": "status"])
-        if cursor >= orbitPullThrough { orbitPullThrough = 0 }
+        orbitUploads.applied(through: cursor)
         let count: Int = try status.read("pending")
         return OrbitProgress(cursor: cursor, changed: changed, more: cursor < page.head || count > 0,
                              pending: count, conflicts: try status.read("conflicts"))
-    }
-
-    private func nextOrbitPage() throws -> Object {
-        if orbitPullThrough > 0 {
-            let cursor: Int = try call("OrbitSync", ["action": "status"]).read("cursor")
-            if cursor < orbitPullThrough { return ["cursor": cursor, "packets": [Object]()] }
-            orbitPullThrough = 0
-        }
-        return try call("OrbitSync", ["action": "pending", "limit": orbitWindow])
     }
 
     // Rust may stop at a time boundary or just before a fragmented
