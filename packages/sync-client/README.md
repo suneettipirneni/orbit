@@ -159,8 +159,10 @@ const stop = client.media.subscribe(() => {
 ```
 
 Call `stop()` to detach the listener and `disconnect()` to stop both sessions. The
-[media adapter](../collection/src/native/orbit-media.ts) counts pending chunks and
-incomplete files separately. After publication, it invalidates `media` and
+[media adapter](../collection/src/native/orbit-media.ts) counts saved attachment jobs and
+queued encrypted chunks in `pending`. This is a work count, which can increase
+when a large job turns into several chunks. Incomplete incoming files have
+their own `receiving` count. After publication, it invalidates `media` and
 `media:<filename>` queries. A partial download leaves local query snapshots intact.
 In React, `useMediaStatus(state => state.revision ?? 0)` observes installations while
 ignoring transfer progress.

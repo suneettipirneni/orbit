@@ -1,6 +1,7 @@
 import { rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";
+import type { mediaJobs } from "./orbit-media-jobs.ts";
 import { openMediaJournal } from "@orbit/anki-core";
 import { createRelayAdapter, type OutboxPage, type Packet } from "@orbit/sync-client";
 
@@ -17,11 +18,17 @@ interface MediaState {
 export function openOrbitMedia(
   directory: string,
   config: { url: string; token: string; key: string; seedKey?: string },
+  jobs?: ReturnType<typeof mediaJobs>,
 ) {
   const rpc = openMediaJournal(directory, config.key);
-  const status = () => rpc<MediaState>("status");
+  async function status() {
+    const state = await rpc<MediaState>("status");
+    if (jobs) state.pending += await jobs.count();
+    return state;
+  }
   const pending = () => rpc<OutboxPage>("pending");
   let review: string[] = [];
+  let deferScan = false;
   const apply = (cursor: number, packet: Packet) =>
     rpc<{ changed: string[] }>("apply", { cursor, packet });
   let active: ReturnType<typeof run> | undefined;
@@ -34,7 +41,7 @@ export function openOrbitMedia(
     token: config.token,
     store: {
       pending: async () => {
-        const page = await rpc<OutboxPage>("plan", { review });
+        const page = await rpc<OutboxPage>("plan", { review, deferScan });
         if (page.packets.length || page.seed) idle = false;
         return page;
       },
@@ -70,7 +77,8 @@ export function openOrbitMedia(
     request = new AbortController();
     idle = wait;
     try {
-      return await relay.step(wait, request.signal);
+      deferScan = (await jobs?.stage(rpc, review)) ?? false;
+      return await relay.step(wait && !deferScan, request.signal);
     } catch (error) {
       if (!request.signal.aborted || closed) throw error;
       return { ...(await status()), changed: false, more: true };

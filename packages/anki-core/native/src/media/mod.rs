@@ -3,12 +3,15 @@
 //! needed for scanning, encrypting, or installing an attachment.
 mod capture;
 mod crypto;
+mod handoff;
 mod install;
+pub(crate) mod jobs;
 mod preview;
 mod priority;
 mod receive;
 mod seed;
 mod seed_chunk;
+pub(crate) mod snapshot;
 mod state;
 
 use crypto::Packet;
@@ -31,8 +34,13 @@ struct Request {
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Operation {
     Pending,
+    Stage {
+        jobs: Vec<jobs::Job>,
+    },
     Plan {
         review: Vec<String>,
+        #[serde(default, rename = "deferScan")]
+        defer_scan: bool,
     },
     Preview {
         review: Vec<String>,
@@ -56,14 +64,15 @@ enum Operation {
 fn run(req: Request) -> Result<Value> {
     let store = Store::open(req.directory, &req.key)?;
     match req.operation {
+        Operation::Stage { jobs } => handoff::stage(&store, jobs),
         Operation::Pending => {
             install::recover(&store)?;
             capture::scan(&store, false)?;
             store.pending(None)
         }
-        Operation::Plan { review } => {
+        Operation::Plan { review, defer_scan } => {
             install::recover(&store)?;
-            priority::plan(&store, &req.key, review)
+            priority::plan(&store, &req.key, review, defer_scan)
         }
         Operation::Preview {
             review,

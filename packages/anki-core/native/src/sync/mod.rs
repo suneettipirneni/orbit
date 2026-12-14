@@ -36,6 +36,14 @@ enum Request {
         limit: Option<usize>,
     },
     Status,
+    MediaJobCount,
+    MediaJobs {
+        #[serde(default)]
+        review: Vec<String>,
+    },
+    FinishMediaJobs {
+        ids: Vec<String>,
+    },
     Conflicts,
     InspectConflicts {
         before: Option<i64>,
@@ -76,6 +84,10 @@ fn enable(db: &Connection, secret: &str) -> Result<Value> {
     tx.execute_batch("
         CREATE TABLE IF NOT EXISTS orbit_stream(singleton INTEGER PRIMARY KEY CHECK(singleton=1), identity TEXT NOT NULL, cursor INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_media_jobs(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,name TEXT NOT NULL,hash TEXT NOT NULL,size INTEGER NOT NULL,pack TEXT NOT NULL,offset INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS orbit_media_by_pack ON orbit_media_jobs(pack);
+        CREATE TEMP TABLE IF NOT EXISTS orbit_saved_media(name TEXT PRIMARY KEY,stamp TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS orbit_media_by_name ON orbit_media_jobs(name,seq);
         CREATE TABLE IF NOT EXISTS orbit_fragments(id TEXT,part INTEGER,total INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(id,part)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS orbit_versions(resource TEXT PRIMARY KEY,op TEXT NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS orbit_proposals(seq INTEGER PRIMARY KEY,resource TEXT NOT NULL,op TEXT NOT NULL);
@@ -147,6 +159,17 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     .and_then(|()| enable(db, &key))
                     .map(|s| (s, false)),
                 Request::Pending { limit } => pending(db, limit.unwrap_or(64)).map(|s| (s, false)),
+                Request::MediaJobCount => {
+                    db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |row| {
+                        Ok((json!({"pending":row.get::<_, i64>(0)?}), false))
+                    })
+                }
+                Request::MediaJobs { review } => {
+                    crate::media::jobs::pending(db, review).map(|s| (s, false))
+                }
+                Request::FinishMediaJobs { ids } => {
+                    crate::media::jobs::finish(db, ids).map(|s| (s, false))
+                }
                 Request::Status => status(db).map(|s| (s, false)),
                 Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
                 Request::InspectConflicts { before } => {

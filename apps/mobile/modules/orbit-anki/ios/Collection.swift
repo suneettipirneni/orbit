@@ -222,6 +222,7 @@ actor Collection {
         } else {
             try call("UpdateNotes", ["notes": [note]])
         }
+        if orbitLink != nil { Task { await transfers.wake() } }
         widgetsChanged()
     }
 

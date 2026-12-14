@@ -34,6 +34,7 @@ impl Store {
             chunks TEXT NOT NULL,next TEXT UNIQUE NOT NULL,position INTEGER NOT NULL DEFAULT 0,
             offset INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS initial_order ON initial(failures);
+        CREATE TABLE IF NOT EXISTS staged(id TEXT PRIMARY KEY) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,body TEXT,name TEXT);
         CREATE INDEX IF NOT EXISTS pending_by_file ON outbox(name);
         CREATE TABLE IF NOT EXISTS received(id TEXT PRIMARY KEY,cursor INTEGER UNIQUE);

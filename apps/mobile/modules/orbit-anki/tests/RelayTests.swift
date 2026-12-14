@@ -28,7 +28,7 @@ struct RelayTests {
         await #expect(throws: OrbitError.self) { try await OrbitPairing.shared.install(bytes, at: target) }
         let phone = Collection(folder: target)
         let arrival = target.appending(path: "collection.media/arrival.png")
-        let partial = try #require(try await phone.transfers.step(wait: false))
+        let partial = try #require(try await phone.transfers.step(wait: false, owner: phone))
         #expect(partial.seedRemaining == 2)
         #expect(partial.cursor == 1 && partial.receiving == 1 && !partial.changed)
         #expect(!FileManager.default.fileExists(atPath: arrival.path))
@@ -65,7 +65,7 @@ struct RelayTests {
         #expect(draft.fields == ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"] && draft.tags == "physics")
         // The active review gets both audio chunks before the earlier image
         // finishes. The resumable stream still commits only its next chunk.
-        let early = try #require(try await phone.transfers.step(wait: false))
+        let early = try #require(try await phone.transfers.step(wait: false, owner: phone))
         #expect(early.cursor == 2 && early.receiving == 1 && early.keys == ["media", "media:prism.mp3"])
         let audio = target.appending(path: "collection.media/prism.mp3")
         #expect(try Data(contentsOf: audio) == Data(repeating: 37, count: 140000))
@@ -87,32 +87,50 @@ struct RelayTests {
         // Recreate the transfer actor during an image download. Grading and
         // syncing the answer already finished while the file was incomplete.
         let resumed = OrbitMedia(folder: target)
-        _ = try await resumed.step(wait: false)
-        let complete = try #require(try await resumed.step(wait: false))
+        _ = try await resumed.step(wait: false, owner: phone)
+        #expect(try await phone.attachmentCount() == 0)
+        let complete = try #require(try await resumed.step(wait: false, owner: phone))
         #expect(complete.cursor == 4 && complete.receiving == 0 && complete.changed)
         #expect(try Data(contentsOf: arrival) == Data(repeating: 19, count: 480000))
-        _ = try await resumed.step(wait: false)
-        let replay = try #require(try await resumed.step(wait: false))
+        _ = try await resumed.step(wait: false, owner: phone)
+        let replay = try #require(try await resumed.step(wait: false, owner: phone))
         #expect(replay.cursor == 6 && !replay.changed && replay.pending == 0)
         try Data("From iOS".utf8).write(to: target.appending(path: "collection.media/phone.txt"))
-        let sent = try #require(try await resumed.step(wait: false))
+        let sent = try #require(try await resumed.step(wait: false, owner: phone))
         #expect(sent.cursor == 7 && sent.pending == 0)
 
         // Restore the requested seed image before an unrelated file, even
         // after recreating the actor with one chunk already on disk.
         resumed.prioritize(["<img src='moon.png'>"])
-        let prefix = try #require(try await resumed.step(wait: true))
+        let prefix = try #require(try await resumed.step(wait: true, owner: phone))
         #expect(prefix.cursor == 7 && !prefix.changed && prefix.seedRemaining == 2)
         #expect(!FileManager.default.fileExists(atPath: moon.path))
         let restarted = OrbitMedia(folder: target)
         restarted.prioritize(["<img src='moon.png'>"])
-        let picture = try #require(try await restarted.step(wait: false))
+        let picture = try #require(try await restarted.step(wait: false, owner: phone))
         #expect(picture.cursor == 7 && picture.keys == ["media", "media:moon.png"])
         #expect(picture.seedRemaining == 1 && picture.more)
         #expect(try Data(contentsOf: moon) == Data(repeating: 7, count: 1024 * 1024 + 42))
-        let last = try #require(try await restarted.step(wait: false))
+        let last = try #require(try await restarted.step(wait: false, owner: phone))
         #expect(last.cursor == 7 && last.seedRemaining == nil && !last.more)
         #expect(last.pending == 0 && last.conflicts == 0)
+
+        // Change the source before the media actor gets any time. Both the
+        // saved note version and the replacement must reach the Mac.
+        let sound = target.appending(path: "collection.media/message.m4a")
+        try Data("at save".utf8).write(to: sound)
+        draft.fields[1] = "Refraction[sound:message.m4a]"
+        try await phone.save(draft)
+        #expect(try await phone.attachmentCount() == 1)
+        try Data("replacement".utf8).write(to: sound)
+        receipt = try #require(try await phone.syncOrbit(wait: false))
+        #expect(receipt.pending == 0)
+        let saved = try #require(try await restarted.step(wait: false, owner: phone))
+        #expect(saved.cursor == 8 && saved.pending == 1)
+        #expect(try await phone.attachmentCount() == 0)
+        let replacement = try #require(try await restarted.step(wait: false, owner: phone))
+        #expect(replacement.cursor == 9 && replacement.pending == 0)
+        #expect(try Data(contentsOf: sound) == Data("replacement".utf8))
 
         var revoke = URLRequest(url: url.appending(path: "revoke"))
         revoke.httpMethod = "POST"
@@ -121,8 +139,8 @@ struct RelayTests {
         _ = try await phone.saveDeck("Science::Local", id: optics.deckId)
         let paused = try #require(try await phone.syncOrbit(wait: false))
         #expect(paused.accessDenied == true && paused.pending == 1 && paused.cursor == receipt.cursor)
-        let pausedMedia = try #require(try await resumed.step(wait: false))
-        #expect(pausedMedia.accessDenied == true && pausedMedia.cursor == 7)
+        let pausedMedia = try #require(try await resumed.step(wait: false, owner: phone))
+        #expect(pausedMedia.accessDenied == true && pausedMedia.cursor == 9)
     }
 }
 

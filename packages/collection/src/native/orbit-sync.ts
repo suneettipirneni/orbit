@@ -5,6 +5,7 @@ import type { CoreCollection } from "@orbit/anki-core";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
 import { createRelayAdapter, type ReceivedPacket, type OutboxPage } from "@orbit/sync-client";
+import { mediaJobs } from "./orbit-media-jobs.ts";
 import { openOrbitMedia } from "./orbit-media.ts";
 interface Config {
   key: string;
@@ -137,7 +138,7 @@ export function openOrbitSync(
     await yieldToOwner();
     return result;
   });
-  const media = openOrbitMedia(core.mediaDirectory, config);
+  const media = openOrbitMedia(core.mediaDirectory, config, mediaJobs(core, local));
   async function run(wait: boolean) {
     const request = new AbortController();
     controller = request;

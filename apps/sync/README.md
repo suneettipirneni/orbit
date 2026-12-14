@@ -341,8 +341,25 @@ folder with its database and `collection.media/` during backup and restore.
   of `collection.media/`, including unreferenced files. It skips dotfiles, links and
   directories. Keep unrelated files outside this folder. Folder watches on Mac and
   import notifications on iOS interrupt an idle poll. Periodic scans cover missed events.
-- The local collection and the media queue commit independently. An attachment must
-  still be present when scanned. A remote note can arrive before its images.
+- When a note's fields change, Orbit captures regular files already present under
+  the local image, audio and video references Anki recognizes. It writes their bytes
+  to a private `orbit-media/save-*.pack` file and flushes it once per transaction.
+  Jobs in `orbit_media_jobs` commit with the note and its encrypted change. If saving
+  the bytes or recording the jobs fails, the note edit rolls back. Repeated references
+  share a copy. Within one open collection an unchanged file skips the copy.
+- The media worker checks each saved range against its SHA-256 digest as it encrypts
+  the chunks. A receipt in `state.sqlite` commits with the packets. Restarting between
+  that commit and removing the job reuses those packets. The worker can recover a
+  missing or damaged range from an identical working file. If neither matches, it
+  keeps the jobs pending until the original bytes are restored.
+- Keep staging files private, just like the local collection. They hold plaintext
+  until the last job in the file has transferred to the encrypted queue. A crash can
+  leave an unreferenced staging file. Orbit sends only encrypted packets to the relay.
+  A later replacement or deletion is a separate change. The original version remains
+  recoverable from the archive after replay.
+- A remote note can arrive before its images. Missing or deferred files do not block
+  an edit. References found only in templates, files written after the note commits
+  and external changes still rely on directory reconciliation.
 - During study, the scheduler prioritizes up to eight attachment references from the
   current note and the next two queued cards. Each filename retains its own order.
   Ordinary staging yields after 64 changed files or 2 MiB, finishing the current file
@@ -493,11 +510,16 @@ ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/*.test.ts
 ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" node --test apps/sync/test/ios.test.ts
 ORBIT_TEST_ELECTRON="$PWD/apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" node --test apps/sync/test/review-window.test.ts
 node apps/sync/benchmark.ts
+node apps/sync/benchmark-attachments.ts
 export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
 node apps/sync/benchmark-import.ts
 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ```
+
+The attachment benchmark measures native note saves with changed files and repeat
+text edits against the same assets. It excludes fixture writes, encryption on the
+media worker and network time.
 
 The optional browser tests need Chrome and the built web app. The standalone
 review test uses two tabs, grades offline, reloads and checks the other replica's
@@ -511,8 +533,11 @@ via Homebrew or make the `xcodeproj` gem available to Ruby. The test generates a
 simulator app under `.build` so the [mobile engine suite](../mobile/README.md) can exercise
 Keychain. A one-use loopback URL delivers a temporary invitation. The simulator downloads
 the encrypted database and media from the relay, grades during a partial transfer,
-resumes the file and sends another attachment back. The benchmark measures native
-grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
+resumes the file and sends another attachment back. It also saves a note with a
+new audio reference and overwrites the file before upload. The Mac verifies the
+saved version and the replacement.
+
+The review benchmark measures native grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
 local, offline capture and capture while staging 4,096 attachments. The overlap count
 shows how many grade calls began before the staging callback. This excludes UI and
 network latency.

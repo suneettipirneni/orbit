@@ -40,9 +40,10 @@ actor OrbitMedia {
 
     // Hydrate the attachment count from disk even when the first request
     // stalls or the device reopens in airplane mode.
-    func localStatus() throws -> String {
+    func localStatus(owner: Collection) async throws -> String {
         guard let link = try OrbitLink.read(folder) else { return "null" }
-        let bytes = try JSONSerialization.data(withJSONObject: command(link, "status"))
+        let state = try await status(link, owner: owner)
+        let bytes = try JSONSerialization.data(withJSONObject: state)
         return String(decoding: bytes, as: UTF8.self)
     }
 
@@ -53,14 +54,34 @@ actor OrbitMedia {
         }
     }
 
-    func step(wait: Bool) async throws -> OrbitProgress? {
+    private func status(_ link: OrbitLink, owner: Collection) async throws -> Object {
+        let saved = try await owner.attachmentCount()
+        var state = try command(link, "status")
+        let chunks: Int = try state.read("pending")
+        state["pending"] = saved + chunks
+        return state
+    }
+
+    private func stage(_ link: OrbitLink, owner: Collection) async throws -> Bool {
+        let saved = try await owner.savedAttachments(review: review.withLock { $0 })
+        guard saved.pending > 0 else { return false }
+        // The journal commits encrypted packets and receipts together.
+        // Replaying this batch on restart is safe if the second write fails.
+        let jobs = try JSONSerialization.jsonObject(with: saved.jobs)
+        let ids: [String] = try command(link, "stage", ["jobs": jobs]).read("ids")
+        try await owner.finishAttachments(ids)
+        return saved.pending > ids.count
+    }
+
+    func step(wait: Bool, owner: Collection) async throws -> OrbitProgress? {
         guard let link = try OrbitLink.read(folder) else { return nil }
         guard !running else { throw OrbitError("Media exchange in progress.") }
         running = true
         defer { running = false }
-        let pending = try command(link, "plan", ["review": review.withLock { $0 }])
+        let moreJobs = try await stage(link, owner: owner)
+        let pending = try command(link, "plan", ["review": review.withLock { $0 }, "deferScan": moreJobs])
         let seed = pending["seed"] as? String
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil, media: true)
+        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil && !moreJobs, media: true)
         if exchange.polling { idle = exchange.task }
         defer { idle = nil }
         var cursor = exchange.cursor
@@ -68,7 +89,7 @@ actor OrbitMedia {
         var more = true
         let response: RelayPage?
         do { response = try await exchange.page() }
-        catch RelayError.accessDenied { return try .denied(command(link, "status")) }
+        catch RelayError.accessDenied { return try await .denied(status(link, owner: owner)) }
         if let page = response {
             idle = nil
             for row in page.changes {
@@ -98,7 +119,7 @@ actor OrbitMedia {
                     ]).read("changed")
                     changed.formUnion(keys)
                 } catch RelayError.accessDenied {
-                    return try .denied(command(link, "status"))
+                    return try await .denied(status(link, owner: owner))
                 } catch {
                     if !Task.isCancelled { _ = try? command(link, "seedFailed", ["id": id]) }
                     throw error
@@ -106,7 +127,7 @@ actor OrbitMedia {
             }
             more = cursor < page.head || pending["scanning"] as? Bool == true
         }
-        let state = try command(link, "status")
+        let state = try await status(link, owner: owner)
         let remaining = state["seedRemaining"] as? Int
         return OrbitProgress(cursor: cursor, changed: !changed.isEmpty, more: more || (remaining ?? 0) > 0, pending: try state.read("pending"),
                              conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,

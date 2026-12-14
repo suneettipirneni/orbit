@@ -6,13 +6,16 @@ The current experiment includes a [vanilla JS client and React bindings](../pack
 and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now fork a schema-18
 collection and its media into an encrypted seed at cursor zero. The receiving device verifies
 the private invitation, installs a separate copy, then follows independent collection and
-[media logs](../apps/sync/README.md#attachment-sync). The native scanner journals encrypted
-attachment chunks separately from note transactions. [Review prefetch](../apps/sync/test/media-priority.test.ts)
+[media logs](../apps/sync/README.md#attachment-sync). The native owner [snapshots available attachments](../packages/anki-core/native/src/media/snapshot.rs)
+and records jobs in the note transaction. The [media worker](../packages/anki-core/native/src/media/handoff.rs)
+verifies and encrypts the saved bytes independently. [Review prefetch](../apps/sync/test/media-priority.test.ts)
 prioritizes note attachments for the current card and up to two upcoming cards.
 [First open](../apps/sync/README.md#first-open-and-offline-media) now uses the same
 priority list when downloading a large initial library. The receiver installs the
 study database first, then resumes authenticated attachment chunks from disk.
-Atomically recording file intent alongside note changes remains open. [Device sessions](../apps/sync/README.md#manage-device-access)
+[Attachment tests](../apps/sync/test/attachment-jobs.test.ts) cover rollback, partial
+batches, retry after a lost receipt, damage and replacements before the first scan.
+External changes and files added after a save still depend on directory scans. [Device sessions](../apps/sync/README.md#manage-device-access)
 follow [Linear’s session controls](https://linear.app/docs/security-and-access#sessions)
 for listing sessions, revoking one or all others and expiring inactive sessions after
 30 days. Orbit uses a separate owner credential, 24-hour single-use invitations
@@ -89,6 +92,15 @@ latest explicit start owns the session across tabs. A same-origin broadcast
 asks other tabs to reread local state after a grade, undo or incoming change.
 No card content or credentials cross that channel. This local ownership is
 separate from the Rust server's authority over competing offline reviews.
+
+Orbit also applies Linear's [restart and retry behavior](https://linear.app/docs/get-the-app)
+to attachments. The local file layout and recovery rules are Orbit-specific.
+Anki's collection connection owns the note savepoint. Its jobs identify immutable
+ranges in a staging file, including the hash expected for each one. The background
+worker acknowledges those jobs only after committing the corresponding encrypted
+packets or identifying a duplicate. The latest working copy is checked independently
+so a later edit can follow a saved file. The collection and media cursors can advance
+at different rates.
 
 | Evidence                                                                                                                                                                                                                                                               | Decision for Orbit                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -24,7 +24,7 @@ fn label(key: &hmac::Key, name: &str) -> String {
     hex::encode(&hmac::sign(key, name.as_bytes()).as_ref()[..16])
 }
 
-pub fn plan(store: &Store, secret: &str, review: Vec<String>) -> Result<Value> {
+pub fn plan(store: &Store, secret: &str, review: Vec<String>, defer_scan: bool) -> Result<Value> {
     let derived = hmac::sign(
         &hmac::Key::new(hmac::HMAC_SHA256, &hex::decode(secret)?),
         b"Orbit/media/lookup/v1",
@@ -34,6 +34,14 @@ pub fn plan(store: &Store, secret: &str, review: Vec<String>) -> Result<Value> {
     let mut priority = None;
     let names = references(&review);
     for name in &names {
+        // Do not let a newer working copy overtake an older saved version.
+        if defer_scan {
+            if store.has_pending(name)? {
+                priority = Some(name.as_str());
+                break;
+            }
+            continue;
+        }
         // Stage a new review asset before walking an import. Never follow a
         // symlink, including one introduced after the scheduler issued a turn.
         match store.media.join(name).symlink_metadata() {
@@ -49,7 +57,7 @@ pub fn plan(store: &Store, secret: &str, review: Vec<String>) -> Result<Value> {
             _ => {}
         }
     }
-    let scanning = priority.is_some() || capture::scan(store, true)?;
+    let scanning = defer_scan || priority.is_some() || capture::scan(store, true)?;
     let mut page = store.pending(priority)?;
     let mut index = String::new();
     // Derive hints from the original sealed bytes, even for a journal

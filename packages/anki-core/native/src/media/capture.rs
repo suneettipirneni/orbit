@@ -84,37 +84,12 @@ pub fn record(store: &Store, name: &str) -> Result<()> {
     let (current, mut file) = inspect(&path)?;
     let tx = store.db.unchecked_transaction()?;
     if current != local {
-        super::seed::discard(store, name)?;
-        let size = match file.as_ref() {
-            Some(f) => f.metadata()?.len(),
-            None => 0,
-        };
-        let mut header = Header {
-            transfer: hex::encode(crypto::random()?),
-            name: name.into(),
-            base: local,
-            hash: current.clone(),
-            size,
-            offset: 0,
-        };
-        let mut buf = vec![0; CHUNK];
-        // A zero-byte attachment has the digest of empty content. Only a
-        // missing file produces an empty digest (a deletion tombstone).
-        loop {
-            let n = (size - header.offset).min(CHUNK as u64) as usize;
-            if let Some(f) = file.as_mut() {
-                f.read_exact(&mut buf[..n])?;
-            }
-            let packet = crypto::seal(&store.key, &header, &buf[..n])?;
-            tx.execute(
-                "INSERT INTO outbox(id,body,name) VALUES(?1,?2,?3)",
-                params![packet.id, packet.body, name],
-            )?;
-            header.offset += n as u64;
-            if header.offset == size {
-                break;
-            }
-        }
+        let size = file
+            .as_ref()
+            .map(|f| f.metadata().map(|m| m.len()))
+            .transpose()?
+            .unwrap_or(0);
+        queue(store, name, &local, &current, size, file.as_mut())?;
     }
     if let Some(f) = file {
         if Some(stamp(&f.metadata()?)) != observed
@@ -129,6 +104,53 @@ pub fn record(store: &Store, name: &str) -> Result<()> {
         params![name, current, observed],
     )?;
     tx.commit()?;
+    Ok(())
+}
+
+// Both the directory scanner and the collection handoff seal the same
+// packet format. The caller commits the packets and its checkpoint together.
+pub(super) fn queue(
+    store: &Store,
+    name: &str,
+    local: &str,
+    current: &str,
+    size: u64,
+    mut file: Option<&mut File>,
+) -> Result<()> {
+    super::seed::discard(store, name)?;
+    let mut digest = digest::Context::new(&digest::SHA256);
+    let mut header = Header {
+        transfer: hex::encode(crypto::random()?),
+        name: name.into(),
+        base: local.to_owned(),
+        hash: current.to_owned(),
+        size,
+        offset: 0,
+    };
+    let mut buf = vec![0; CHUNK];
+    // A zero-byte attachment has the digest of empty content. Only a
+    // missing file produces an empty digest (a deletion tombstone).
+    loop {
+        let n = (size - header.offset).min(CHUNK as u64) as usize;
+        if let Some(f) = file.as_mut() {
+            f.read_exact(&mut buf[..n])?;
+            digest.update(&buf[..n]);
+        }
+        let packet = crypto::seal(&store.key, &header, &buf[..n])?;
+        store.db.execute(
+            "INSERT INTO outbox(id,body,name) VALUES(?1,?2,?3)",
+            params![packet.id, packet.body, name],
+        )?;
+        header.offset += n as u64;
+        if header.offset == size {
+            break;
+        }
+    }
+    // A corrupt pack or a working file modified while sealing cannot
+    // publish even the first chunk of the transfer.
+    if !current.is_empty() && hex::encode(digest.finish()) != current {
+        return Err("Damaged saved attachment.".into());
+    }
     Ok(())
 }
 

@@ -34,7 +34,7 @@ public final class OrbitAnkiModule: Module {
             try await OrbitProfile.join(uri)
         }
         AsyncFunction("orbitMediaStatus") { () async throws -> String in
-            try await db.transfers.localStatus()
+            try await db.transfers.localStatus(owner: db)
         }
         AsyncFunction("orbitLocalStatus") { () async throws -> String in
             try await db.orbitLocalStatus()
@@ -49,7 +49,7 @@ public final class OrbitAnkiModule: Module {
             try await json(db.syncOrbit(wait: wait))
         }
         AsyncFunction("syncOrbitMedia") { (wait: Bool) async throws -> String in
-            try await json(db.transfers.step(wait: wait))
+            try await json(db.transfers.step(wait: wait, owner: db))
         }
         OnAppEntersBackground { Task { await db.flushWidgets() } }
         OnAppEntersForeground { Task { await db.flushWidgets() } }

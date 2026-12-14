@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 // only once at commit to coalesce repeated edits and discard no-ops.
 pub(super) fn capture(db: &Connection) -> Result<()> {
     let mut changed = vec![];
+    let mut attachments = std::collections::BTreeSet::new();
     let mut stmt = db.prepare_cached("SELECT kind,k,prior FROM orbit_touched ORDER BY rowid")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
@@ -28,6 +29,11 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
             .read(db, &k)?;
         if before == after {
             continue;
+        }
+        if table == "notes" && before[6] != after[6] {
+            if let Some(fields) = after[6].as_str() {
+                crate::media::snapshot::references(fields, &mut attachments);
+            }
         }
         let key: Value = serde_json::from_str(&k).map_err(|_| InvalidQuery)?;
         db.prepare_cached(
@@ -52,7 +58,7 @@ pub(super) fn capture(db: &Connection) -> Result<()> {
         "INSERT INTO orbit_outbox(id,body) VALUES(?1,?2)",
         params![packet.id, packet.body],
     )?;
-    Ok(())
+    crate::media::snapshot::save(db, attachments)
 }
 
 // Bound reads as well as requests. A large import stays one outbox entry

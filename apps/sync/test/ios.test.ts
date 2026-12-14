@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -140,7 +140,7 @@ test(
       peer.db.query("SELECT c.reps,n.flds FROM cards c JOIN notes n ON n.id=c.nid WHERE c.id=?", [
         card,
       ]),
-      [[1, "<b>Prism</b>[sound:prism.mp3]\x1fRefraction"]],
+      [[1, "<b>Prism</b>[sound:prism.mp3]\x1fRefraction[sound:message.m4a]"]],
     );
     const synced = library.library();
     assert.equal(synced.reviewed, 2);
@@ -153,6 +153,10 @@ test(
     assert(mirror[0] === "Mirror\x1f" + "Reflection".repeat(25000));
     await media.step(false);
     assert.equal(readFileSync(join(directory, "phone.txt"), "utf8"), "From iOS");
-    assert.equal((await media.status()).cursor, 7);
+    for (let i = 0; i < 2 && (await media.status()).cursor < 9; i++) await media.step(false);
+    assert.equal((await media.status()).cursor, 9);
+    const saved = createHash("sha256").update("at save").digest("hex");
+    assert.equal(readFileSync(join(mac, "orbit-media", saved), "utf8"), "at save");
+    assert.equal(readFileSync(join(directory, "message.m4a"), "utf8"), "replacement");
   },
 );
