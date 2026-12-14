@@ -13,6 +13,7 @@ struct RelayPage: Sendable {
     let changes: [Entry]
     let preview: [Entry]
     let compact: Bool
+    let encoded: Bool
     var initial: Data? = nil
 
     // The relay can substitute one requested seed object only for an
@@ -22,6 +23,7 @@ struct RelayPage: Sendable {
         changes = []
         preview = []
         compact = false
+        encoded = false
         self.initial = initial
     }
 
@@ -34,6 +36,7 @@ struct RelayPage: Sendable {
             let verdict: String?
         }
         let delta: Int?
+        let encoding: String?
         let head: Int
         let changes: [Row]
         let preview: [Row]?
@@ -42,8 +45,10 @@ struct RelayPage: Sendable {
     init(_ bytes: Data, cursor: Int, media: Bool, submitted: [String: String]) throws {
         let response = try JSONDecoder().decode(Response.self, from: bytes)
         compact = !media && response.delta == 1
+        let packed = response.encoding == "base64"
+        encoded = packed
         head = response.head
-        guard response.delta == nil || compact, head >= cursor,
+        guard response.encoding == nil || packed, response.delta == nil || compact, head >= cursor,
               response.changes.count <= (compact ? 256 : 64),
               !response.changes.isEmpty || head == cursor else {
             throw OrbitError("Invalid sync page.")
@@ -68,7 +73,7 @@ struct RelayPage: Sendable {
                 body = original
             } else {
                 guard let full = row.body else { throw OrbitError("Missing sync body.") }
-                body = full
+                body = packed ? try RelayEncoding.unpack(full) : full
             }
             guard row.id.utf8.count == 24, (32...8 * 1024 * 1024).contains(body.utf8.count),
                   body.utf8.count.isMultiple(of: 2), Self.isHex(row.id), Self.isHex(body) else {
@@ -82,7 +87,11 @@ struct RelayPage: Sendable {
         // authenticates their order, complete digest and requested filename.
         if media, let rows = response.preview, rows.count <= 8 {
             preview = rows.compactMap { row in
-                guard let body = row.body, body.utf8.count <= 256 * 1024 else { return nil }
+                guard var body = row.body, body.utf8.count <= 256 * 1024 else { return nil }
+                if packed {
+                    guard let decoded = try? RelayEncoding.unpack(body, limit: 256 * 1024) else { return nil }
+                    body = decoded
+                }
                 return Entry(cursor: row.cursor, id: row.id, body: body, verdict: nil)
             }
         } else { preview = [] }

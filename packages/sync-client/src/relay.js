@@ -1,3 +1,4 @@
+import { pack, supportsBase64, unpackPreview } from "./packet-encoding.js";
 import { fetchSeedObject } from "./seed.js";
 import { applyDeltas, decodePage, deltaWindow, standardWindow } from "./delta.js";
 
@@ -29,6 +30,7 @@ export function createRelayAdapter({
   const collection = channel === "collection";
   let packetLimit = standardWindow;
   let pullThrough = 0;
+  let acceptedBase64 = false;
   async function exchange(signal, wait = false) {
     // A successful POST may return an earlier page than its own echo.
     // Pull through that checkpoint without resending the same batch.
@@ -38,12 +40,14 @@ export function createRelayAdapter({
     // On a failed exchange, retry at the standard bound. A relay may
     // have been replaced or rolled back while a client was offline.
     packetLimit = standardWindow;
+    const encodedUpload = acceptedBase64 && page.packets.length > 0;
+    acceptedBase64 = false;
     // Whitelist the wire fields. Host stores can attach local metadata
     // to an outbox record that must never be sent to the relay.
     const packets = page.packets.map(({ id, body }) => ({ id, body }));
     // These optional headers are opaque routing hints. Keep filenames,
     // review HTML and all other local metadata off the wire.
-    const headers = {};
+    const headers = supportsBase64 ? { "Orbit-Accept-Packets": "base64" } : {};
     if (!collection && store.preview) {
       if (page.index && /^[0-9a-f]+$/.test(page.index) && page.index.length === packets.length * 57)
         headers["Orbit-Media-Index"] = page.index;
@@ -69,7 +73,8 @@ export function createRelayAdapter({
       body: JSON.stringify({
         protocol: channel === "collection" ? 2 : undefined,
         cursor: page.cursor,
-        packets,
+        encoding: encodedUpload ? "base64" : undefined,
+        packets: encodedUpload ? packets.map(pack) : packets,
         wait: wait && !packets.length && !pullThrough && !seed,
       }),
     });
@@ -78,9 +83,16 @@ export function createRelayAdapter({
     if (seed && response.headers.get("Orbit-Seed") === seed)
       return { page, head: page.cursor, changes: [], inline: response };
     const responsePage = await response.json();
-    const { head, changes, compact } = decodePage(responsePage, page.cursor, packets, collection);
+    const { head, changes, compact, encoded } = decodePage(
+      responsePage,
+      page.cursor,
+      packets,
+      collection,
+    );
     if (compact) packetLimit = deltaWindow;
-    const preview = headers["Orbit-Media-Want"] && responsePage.preview;
+    acceptedBase64 = encoded;
+    const rows = headers["Orbit-Media-Want"] && responsePage.preview;
+    const preview = rows && encoded ? unpackPreview(rows) : rows;
     return { page, head, changes, ...(preview ? { preview } : {}) };
   }
 

@@ -195,6 +195,7 @@ impl Log {
             _ => Vec::new(),
         };
         Ok(Page {
+            encoding: None,
             preview,
             delta: compact.then_some(1),
             head: through,
@@ -210,6 +211,7 @@ mod tests {
     fn send(r: &Log, items: &[(u64, u64)]) -> Result<Page, StatusCode> {
         r.exchange(
             Exchange {
+                encoding: None,
                 protocol: Some(2),
                 cursor: 0,
                 wait: false,

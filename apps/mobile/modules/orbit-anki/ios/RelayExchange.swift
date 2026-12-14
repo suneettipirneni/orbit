@@ -41,7 +41,7 @@ struct RelayExchange: Sendable {
     let polling: Bool
     let cursor: Int
 
-    init(link: OrbitLink, pending: Object, wait: Bool, media: Bool = false) throws {
+    init(link: OrbitLink, pending: Object, wait: Bool, media: Bool = false, encoded: Bool = false) throws {
         self.media = media
         cursor = try pending.read("cursor")
         let packets: [Object] = try pending.read("packets")
@@ -52,9 +52,10 @@ struct RelayExchange: Sendable {
         request.httpMethod = "POST"
         request.setValue("Bearer " + link.token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var payload: Object = [
-            "cursor": cursor, "packets": packets, "wait": polling
-        ]
+        request.setValue("base64", forHTTPHeaderField: "Orbit-Accept-Packets")
+        let rows = try packets.map {
+            RelayUpload.Packet(id: try $0.read("id"), body: try $0.read("body"))
+        }
         var bodies = [String: String]()
         if media {
             if let seed, OrbitLink.validID(seed) {
@@ -68,17 +69,15 @@ struct RelayExchange: Sendable {
             }
         } else {
             request.setValue("1", forHTTPHeaderField: "Orbit-Delta")
-            payload["protocol"] = 2
-            for packet in packets {
-                let id: String = try packet.read("id")
-                let body: String = try packet.read("body")
-                bodies[id] = body
-            }
+            for packet in rows { bodies[packet.id] = packet.body }
         }
         submitted = bodies
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        let upload = RelayUpload(cursor: cursor, packets: rows, wait: polling, media: media, encoded: encoded)
         task = Task { [request] in
-            try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
+            var request = request
+            request.httpBody = try upload.data()
+            try Task.checkCancellation()
+            return try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
         }
     }
 

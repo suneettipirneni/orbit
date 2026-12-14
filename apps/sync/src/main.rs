@@ -1,6 +1,7 @@
 //! One private, append-only encrypted collection per data directory.
 mod access;
 mod authority;
+mod encoding;
 mod fragments;
 mod http;
 mod log;

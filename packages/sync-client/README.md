@@ -102,6 +102,13 @@ request just the intervening deltas until it reaches the server checkpoint.
 The host keeps unconfirmed changes durable throughout. Treat the in-memory
 checkpoint as a bandwidth optimization. A restart can safely resend the same IDs.
 
+The host always supplies lowercase hex and receives lowercase hex, including
+when using `exchange()` directly. The adapter negotiates Base64 transfer with
+supporting servers when the JS runtime provides native typed-array codecs or
+Node's Buffer. A failed exchange retries with the original format. Hosts with
+neither API can use the same adapter without adding a polyfill. See the
+[wire format](../../apps/sync/README.md#protocol-and-limits) for details.
+
 A relay 401 sets `accessDenied` and `offline` on the affected channel. Background
 requests pause. Local writes still update the pending count and the last successful
 sync time stays intact. Once the owner confirms an expired session, call

@@ -466,12 +466,24 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
 - `POST /v1/changes` accepts a bearer token and JSON `{protocol: 2, cursor, packets, wait}`. Each packet has
-  a 96-bit hex ID and a hex body. The response contains `head` and ordered
+  a 96-bit hex ID and a body in lowercase hex by default. The response contains `head` and ordered
   `changes` with a cursor and server-issued `verdict` for each ID and body.
   The possible verdicts are `accepted`, `rebased`, `conflict`, `staged` and `legacy`.
   A protocol mismatch returns HTTP 426. Repeated IDs with the same bytes are safe.
   A conflicting ID or cursor beyond the head yields HTTP 409. A transaction assigns contiguous
   cursors and wakes waiting readers after commit. Polling is optional.
+- Collection and media clients can request smaller responses with
+  `Orbit-Accept-Packets: base64`. A supporting server adds `"encoding":"base64"`
+  to the JSON page and uses standard padded Base64 for every full body, including
+  preview entries. Echoes still refer to the exact bytes in this request. The
+  separate initial snapshot downloads are already binary.
+- Uploads start in hex. After the server confirms support, the next request may
+  include the same top-level `encoding` field and Base64 packet bodies. The
+  request field determines how to decode uploads even if a proxy strips the
+  response preference. A failed exchange resets negotiation. Retrying across
+  a server downgrade preserves IDs, ciphertext, versions and fragment boundaries.
+  The relay checks the 8 MiB limit on the request and on expanded packet bodies
+  before making any decisions. It stores the same hex log for all clients.
 - The operation header carries a sorted set of opaque 128-bit IDs and their expected
   96-bit parent IDs. All-zero parent means the seeded version. AES-GCM authenticates
   this header alongside the schema and encrypted changes. The core seals an
@@ -605,8 +617,9 @@ The backlog benchmark runs two sequential measurements against the release
 Rust server. It times a device uploading 10,000 offline operations through
 their ordered acknowledgements, then another device catching up to the same
 checkpoint. Use `ORBIT_SYNC_REVIEWS=1` for 10,000 separate cards or leave
-it unset for 10,000 revisions to one note. Add `ORBIT_SYNC_BASELINE=1` to
-disable the delta extension while retaining the same native apply code.
+it unset for 10,000 revisions to one note. Add `ORBIT_SYNC_HEX=1` to compare
+identical delta windows with hex transfer. `ORBIT_SYNC_BASELINE=1` disables
+both the delta and Base64 extensions while retaining the same native apply code.
 
 A fetch wrapper adds a 50 ms round trip plus 20 Mbps transfer time for the
 JSON bytes in each direction. The benchmark schedules a grade and undo every

@@ -1,4 +1,5 @@
 //! Wire types and bounds shared by the HTTP handler and SQLite log.
+use crate::encoding::Encoding;
 use serde::{Deserialize, Serialize};
 
 // Opt in over HTTP so an old server still accepts the exact protocol 2
@@ -20,6 +21,7 @@ impl Window {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exchange {
+    pub encoding: Option<Encoding>,
     #[serde(default)]
     pub protocol: Option<u8>,
     pub cursor: i64,
@@ -47,6 +49,8 @@ pub struct Entry {
 }
 #[derive(Serialize)]
 pub struct Page {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub encoding: Option<Encoding>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub preview: Vec<Entry>,
     #[serde(skip_serializing_if = "Option::is_none")]

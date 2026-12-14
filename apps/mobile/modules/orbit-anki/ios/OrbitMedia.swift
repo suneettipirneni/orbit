@@ -8,6 +8,7 @@ actor OrbitMedia {
     private var backend: Backend?
     private var idle: Task<(Data, URLResponse), Error>?
     private var running = false
+    private var encoded = false
     // Never wait for the media actor's directory scan from a study turn.
     private nonisolated let review = OSAllocatedUnfairLock(initialState: [String]())
 
@@ -81,7 +82,10 @@ actor OrbitMedia {
         let moreJobs = try await stage(link, owner: owner)
         let pending = try command(link, "plan", ["review": review.withLock { $0 }, "deferScan": moreJobs])
         let seed = pending["seed"] as? String
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil && !moreJobs, media: true)
+        let accepted = encoded
+        encoded = false
+        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil && !moreJobs,
+                                         media: true, encoded: accepted)
         if exchange.polling { idle = exchange.task }
         defer { idle = nil }
         var cursor = exchange.cursor
@@ -91,6 +95,7 @@ actor OrbitMedia {
         do { response = try await exchange.page() }
         catch RelayError.accessDenied { return try await .denied(status(link, owner: owner)) }
         if let page = response {
+            encoded = page.encoded
             idle = nil
             for row in page.changes {
                 try Task.checkCancellation()

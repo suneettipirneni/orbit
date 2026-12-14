@@ -2,6 +2,7 @@
 //! including idle readers. Only health checks are public.
 use crate::{
     access::{self, Access, Credential, Role},
+    encoding,
     log::Log,
     protocol::{Exchange, Window},
 };
@@ -87,7 +88,7 @@ async fn changes(
     axum::Extension(user): axum::Extension<Credential>,
     axum::Extension(objects): axum::Extension<PathBuf>,
     headers: HeaderMap,
-    Json(input): Json<Exchange>,
+    Json(mut input): Json<Exchange>,
 ) -> Result<Response, StatusCode> {
     let window =
         if input.protocol == Some(2) && headers.get("orbit-delta").is_some_and(|v| v == "1") {
@@ -95,7 +96,7 @@ async fn changes(
         } else {
             Window::Standard
         };
-    if !input.valid(window) {
+    if input.packets.len() > window.limit() || input.cursor < 0 {
         return Err(StatusCode::BAD_REQUEST);
     }
     // Never let an older client append writes that omit version claims.
@@ -127,9 +128,18 @@ async fn changes(
     } else {
         None
     };
+    let compact = headers
+        .get("orbit-accept-packets")
+        .is_some_and(|v| v == "base64");
     tokio::task::spawn_blocking(move || {
+        // Normalize outside the SQLite critical section. Decisions and
+        // duplicate checks always see the original sealed bytes.
+        encoding::unpack(&mut input, MAX_BODY)?;
+        if !input.valid(window) {
+            return Err(StatusCode::BAD_REQUEST);
+        }
         user.authorized(|| {
-            let page = log.exchange(input, window, hints)?;
+            let mut page = log.exchange(input, window, hints)?;
             if page.changes.is_empty() && page.preview.is_empty() {
                 if let Some(id) = seed {
                     if let Ok(bytes) =
@@ -138,6 +148,9 @@ async fn changes(
                         return Ok(([("orbit-seed", id)], bytes).into_response());
                     }
                 }
+            }
+            if compact {
+                encoding::pack(&mut page)?;
             }
             Ok(Json(page).into_response())
         })

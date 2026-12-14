@@ -1,3 +1,5 @@
+import { supportsBase64, unpack } from "./packet-encoding.js";
+
 // A standard protocol 2 server ignores the request header. Keep its
 // 64-entry bound until an actual response confirms the larger window.
 export const standardWindow = 64;
@@ -7,9 +9,11 @@ const verdicts = new Set(["accepted", "rebased", "conflict", "staged", "legacy"]
 
 // Expand only references to this request's sealed bytes. Validate the
 // complete sequence before giving the first entry to the local owner.
-export function decodePage({ head, changes, delta }, cursor, packets, collection) {
+export function decodePage({ head, changes, delta, encoding }, cursor, packets, collection) {
+  const encoded = encoding === "base64" && supportsBase64;
   const compact = collection && delta === 1;
   if (
+    (encoding !== undefined && !encoded) ||
     (delta !== undefined && !compact) ||
     !Number.isSafeInteger(head) ||
     head < cursor ||
@@ -39,7 +43,7 @@ export function decodePage({ head, changes, delta }, cursor, packets, collection
         throw Error("Invalid sync echo.");
       entry.body = submitted.get(entry.id);
       delete entry.echo;
-    }
+    } else if (encoded) entry.body = unpack(entry.body);
     if (
       typeof entry.body !== "string" ||
       entry.body.length > 8 * 1024 * 1024 ||
@@ -49,7 +53,7 @@ export function decodePage({ head, changes, delta }, cursor, packets, collection
     )
       throw Error("Missing or corrupt sync operation.");
   }
-  return { head, changes, compact };
+  return { head, changes, compact, encoded };
 }
 
 // The network page can be much larger than a safe collection transaction.

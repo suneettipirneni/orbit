@@ -15,7 +15,10 @@ extension Collection {
         // Retry at the original bound after a failed exchange. A self-hosted
         // server may have been downgraded while this device was offline.
         orbitWindow = 64
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && orbitPullThrough == 0)
+        let encoded = orbitEncoded
+        orbitEncoded = false
+        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && orbitPullThrough == 0,
+                                         encoded: encoded)
         var cursor = exchange.cursor
         if exchange.polling { idleRequest = exchange.task }
         defer { idleRequest = nil }
@@ -31,6 +34,7 @@ extension Collection {
         }
         idleRequest = nil
         if page.compact { orbitWindow = 256 }
+        orbitEncoded = page.encoded
         if let packets = pending["packets"] as? [Object], !packets.isEmpty {
             orbitPullThrough = page.head
         }

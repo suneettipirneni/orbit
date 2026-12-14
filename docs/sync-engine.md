@@ -313,7 +313,14 @@ imports and changed templates. Never equate two local row IDs across installatio
    or about 2 ms of processing. Each operation retains its own verdict, cursor and savepoint.
    When an entry fails, publish the durable prefix and resume at the failed entry.
    The [reconnect benchmark](../apps/sync/README.md#reconnect-benchmark) measures the
-   original backlog separately from grades made while it drains. The current core
+   original backlog separately from grades made while it drains. Linear describes
+   [ordered streaming and limiting payload work](https://linear.app/now/rebuilding-delta-sync-read-path).
+   Orbit uses bounded pages and keeps the same sealed bytes in each local journal.
+   The [Rust server](../apps/sync/src/encoding.rs), [JS adapter](../packages/sync-client/src/packet-encoding.js)
+   and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
+   negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
+   compare against the original bytes, including retries across a downgrade.
+   The current core
    [stages ciphertext incrementally](../apps/sync/README.md#large-deck-imports). Orbit uses
    [a per-collection decoder](../packages/anki-core/native/src/sync/preparation.rs) for oversized
    operations and [temporary SQLite tables](../packages/anki-core/native/src/sync/bulk.rs)

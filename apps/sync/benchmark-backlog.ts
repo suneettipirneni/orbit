@@ -9,6 +9,7 @@ import { timeSlices } from "./test/owner-timing.ts";
 import { fixture } from "./test/fixture.ts";
 
 const baseline = process.env.ORBIT_SYNC_BASELINE === "1";
+const hexOnly = baseline || process.env.ORBIT_SYNC_HEX === "1";
 const reviews = process.env.ORBIT_SYNC_REVIEWS === "1";
 const backlog = 10_000;
 const rtt = 50;
@@ -53,6 +54,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
         await sleep(rtt / 2 + upload / bytesPerMs);
         const headers = new Headers(init?.headers);
         if (baseline) headers.delete("Orbit-Delta");
+        if (hexOnly) headers.delete("Orbit-Accept-Packets");
         const response = await fetch(input, { ...init, headers });
         const data = await response.arrayBuffer();
         received += data.byteLength;
@@ -108,6 +110,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
   }
   console.log({
     baseline,
+    hexOnly,
     backlog,
     workload: reviews ? "reviews" : "edits",
     unit: "ms",
