@@ -786,6 +786,29 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
 
 ## Verify
 
+To repeat the [next branch checks](../../.github/workflows/sync.yml) locally,
+use an Apple silicon Mac with Node 24, the workspace dependencies, stable Rust,
+`protoc`, Xcode with an iPhone simulator, CocoaPods and Chrome in Applications.
+Run these commands from the repository root. Use a simulator you can dedicate
+to the temporary pairing test.
+
+```sh
+rustup target add aarch64-apple-ios-sim
+xcrun simctl list devices available
+pnpm check
+ORBIT_SYNC_SIMULATOR="<iPhone UDID from the list>" bash apps/sync/verify-mac.sh
+```
+
+The [script](verify-mac.sh) builds the release relay, native engine, client
+and web workspace. It runs the server tests, launches temporary loopback
+servers and opens disposable profiles in Chrome, Electron and the iOS test
+host. Keep the simulator available until the Mac verifies the returned
+review history and files. The separate Anki sync checks use a local test server.
+
+For a smaller run, choose the relevant commands below. The Node tests
+default to the debug relay built by the sync-server test script. To reuse
+the release relay, export `ORBIT_SYNC_BINARY` as shown below first.
+
 ```sh
 pnpm --filter @orbit/sync-client test
 pnpm --filter @orbit/sync-server test
@@ -815,7 +838,8 @@ The normal test suite runs three seeds. If a failure reports seed 4083,
 repeat that ordering with the following command after building the server.
 
 ```sh
-ORBIT_SYNC_SEEDS=4083 node --test apps/sync/test/offline-scenario.test.ts
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" \
+  ORBIT_SYNC_SEEDS=4083 node --test apps/sync/test/offline-scenario.test.ts
 ```
 
 Use comma-separated unsigned 32-bit numbers for a longer run. Explicit seeds

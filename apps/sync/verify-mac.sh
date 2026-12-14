@@ -1,0 +1,45 @@
+#!/bin/bash
+# Run the same native and UI checks as the next branch. Only disposable
+# profiles contact the loopback server. Never point this at a user's data.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+# The individual tests let developers opt into heavyweight hosts. Here
+# missing a host must fail the run. Otherwise a green check could mean
+# the phone never actually exchanged a single review with the Mac.
+: "${ORBIT_SYNC_SIMULATOR:?Set ORBIT_SYNC_SIMULATOR to an available iOS simulator UDID}"
+export ORBIT_SYNC_BROWSER=1
+export ORBIT_TEST_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+if [[ ! -x "$ORBIT_TEST_CHROME" ]]; then
+  echo "Install Google Chrome in /Applications before running browser tests." >&2
+  exit 1
+fi
+if [[ -z "${ORBIT_TEST_ELECTRON:-}" ]]; then
+  # Install first so Electron's download progress cannot enter the path.
+  node apps/desktop/node_modules/electron/install.js
+  ORBIT_TEST_ELECTRON="$(node -p "require('./apps/desktop/node_modules/electron')")"
+fi
+export ORBIT_TEST_ELECTRON
+test -x "$ORBIT_TEST_ELECTRON"
+
+# The relay decides order and versions. The native engine opens the
+# encrypted changes and updates the local collection. Build both from
+# this checkout before testing how they behave together.
+cargo test --release --locked --manifest-path apps/sync/Cargo.toml
+cargo build --release --locked --manifest-path apps/sync/Cargo.toml
+pnpm build
+
+# Keep a few spare cores for the simulator, Chrome and Electron. Local
+# deadlines in the tests should measure the behavior of the client
+# instead of how many browser instances can start at the same instant.
+node --test --test-concurrency=3 \
+  apps/sync/test/*.test.ts \
+  apps/api/test/{server,template-frame,browser-toggles,card-preview}.test.ts \
+  apps/mobile/test/*.test.ts \
+  packages/sync-client/test/*.test.js \
+  packages/anki-core/test/*.test.ts \
+  packages/anki-renderer/test/{study,browser,custom-study}.test.ts \
+  packages/collection/test/native-sync*.test.ts \
+  packages/collection/test/native-{answer-time,auto-advance,library}.test.ts \
+  packages/collection/test/{card-distributions,study-sets,time-machine}.test.ts

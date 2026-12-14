@@ -783,10 +783,12 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
 - Run native golden fixtures through Rust, Node and Swift. Compare no-conflict replay to a
   directly operated Anki collection, including FSRS, custom scheduling, rollover, undo and
   filtered decks. Include a third device joining from a compacted snapshot.
-- Add CI for changed sync paths on `next`. Run contract, simulator, React and native tests on
-  every change. Run packaged Electron and [iOS engine tests](../apps/mobile/README.md) plus
-  longer chaos and performance suites regularly. Keep [legacy sync tests](../packages/collection/test/native-sync.test.ts)
-  green while the provider exists. Require physical device traces before rollout.
+- The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes
+  to it that touch app, package or build paths. It runs the [Mac checks](../apps/sync/README.md#verify)
+  with the Rust relay, Chrome, Electron, an [iOS simulator](../apps/mobile/README.md)
+  and the [legacy sync tests](../packages/collection/test/native-sync.test.ts).
+  Packaged app checks, longer fault simulations, performance runs and physical device
+  traces remain separate rollout work.
 
 ### Transition off Anki Cloud
 
