@@ -21,9 +21,7 @@ extension Collection {
 }
 
 struct OrbitSyncTests {
-    @Test func gradeAndUndoAcrossReplicas() async throws {
-        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+    private func replicas(at root: URL) async throws -> (Collection, Collection) {
         let a = root.appending(path: "A"), b = root.appending(path: "B")
         try await Collection(folder: a).seedReplica()
         try FileManager.default.copyItem(at: a, to: b)
@@ -32,7 +30,13 @@ struct OrbitSyncTests {
         for folder in [a,b] {
             try JSONEncoder().encode(config).write(to: folder.appending(path: "orbit-sync.json"))
         }
-        let mac = Collection(folder: a), phone = Collection(folder: b)
+        return (Collection(folder: a), Collection(folder: b))
+    }
+
+    @Test func gradeAndUndoAcrossReplicas() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
         let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
         let first = try #require(try await phone.next(deck.deckId))
         let stale = try #require(try await mac.next(deck.deckId))
@@ -55,5 +59,44 @@ struct OrbitSyncTests {
         let restored = try #require(try await mac.next(deck.deckId, preserving: advanced.id))
         #expect(restored.remaining == first.remaining)
         #expect(try await mac.library().days.last?.count == 0)
+    }
+
+    @Test func compareOfflineGradesAndRestoreOnPhone() async throws {
+        struct Inbox: Decodable {
+            struct Row: Decodable {
+                let kind, id, version: String
+                let canRestore: Bool
+            }
+            let entries: [Row]
+            let total: Int
+        }
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let deck = try #require(try await mac.decks().first(where: { $0.due > 0 }))
+        let local = try #require(try await mac.next(deck.deckId))
+        let remote = try #require(try await phone.next(deck.deckId))
+        #expect(local.cardID == remote.cardID)
+        try await mac.grade(local.id, .easy)
+        try await phone.grade(remote.id, .good)
+        let first = try await mac.firstChange()
+        let second = try await phone.firstChange()
+        for device in [mac, phone] {
+            _ = try await device.applyOrbit(1, id: first.id, body: first.body)
+            _ = try await device.applyOrbit(2, id: second.id, body: second.body)
+        }
+        let raw = try await phone.orbitConflictPage(nil)
+        let entry = try #require(JSONDecoder().decode(Inbox.self, from: Data(raw.utf8)).entries.first)
+        #expect(entry.kind == "review" && entry.canRestore)
+        _ = try await phone.orbitResolveConflict(entry.id, entry.version, "restore")
+        let decision = try await phone.firstChange()
+        for device in [mac, phone] {
+            _ = try await device.applyOrbit(3, id: decision.id, body: decision.body)
+            let resolved = try await device.orbitConflictPage(nil)
+            #expect(try JSONDecoder().decode(Inbox.self, from: Data(resolved.utf8)).total == 0)
+            let detail = try await device.detail(local.cardID)
+            #expect(detail.reviews == 1 && detail.history.first?.rating == 3)
+            #expect(try await device.library().days.last?.ratings == [0, 0, 1, 0])
+        }
     }
 }

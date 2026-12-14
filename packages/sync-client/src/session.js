@@ -13,6 +13,8 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
     timer = setTimeout(() => void run(wait), delay);
   }
   function wake() {
+    if (closed) return;
+    if (status.getSnapshot().offline) void refreshLocal();
     // Interrupt an idle long poll on local writes. If an exchange is already
     // pushing changes, dirty schedules a second pass after that page settles.
     dirty = true;
@@ -63,7 +65,10 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
         // retries out. Intentional pauses and wake-ups never count as failures.
         failures++;
         const previous = status.getSnapshot();
-        if (!previous.offline) status.publish(Object.freeze({ ...previous, offline: true }));
+        if (!previous.offline) {
+          status.publish(Object.freeze({ ...previous, offline: true }));
+          void refreshLocal();
+        }
         delay = Math.min(60000, 500 * 2 ** Math.min(failures, 7)) * (0.75 + Math.random() / 2);
       }
     } finally {
@@ -72,6 +77,34 @@ export function startSession(status, invalidate, adapter, scope = "collection") 
       schedule(delay, nextWait);
     }
   }
+  // An offline write can finish while a retry is still waiting on the
+  // network. Only the latest local read can publish, and only until a
+  // commit receipt or a successful page supersedes its snapshot.
+  let generation = 0;
+  async function refreshLocal() {
+    if (!adapter.local) return;
+    const reading = ++generation;
+    const initial = status.getSnapshot();
+    try {
+      const local = await adapter.local();
+      if (closed || !local || reading !== generation || status.getSnapshot() !== initial) return;
+      const { cursor, pending, conflicts } = local;
+      // Only an ordered echo can retire pending packets. A bridge may
+      // still have a cached count from just before a local receipt.
+      if (cursor < initial.cursor || (cursor === initial.cursor && pending < initial.pending))
+        return;
+      if (
+        cursor === initial.cursor &&
+        pending === initial.pending &&
+        conflicts === initial.conflicts
+      )
+        return;
+      status.publish(Object.freeze({ ...initial, cursor, pending, conflicts }));
+    } catch {
+      // The transport loop owns error and retry reporting.
+    }
+  }
+  void refreshLocal();
   const unsubscribe = adapter.subscribe?.(wake);
   schedule(0);
   return {

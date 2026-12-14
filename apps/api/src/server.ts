@@ -399,6 +399,25 @@ export async function listen(
         result = await imports.commit(input.token, input.options);
       else if (desktop && command === "exportFile" && validExport(input))
         result = await saveExport(input);
+      else if (command === "orbitLocalStatus") result = await call(command, {});
+      else if (
+        command === "orbitConflictPage" &&
+        (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0))
+      )
+        result = await call(command, { before: input.before });
+      else if (
+        command === "orbitResolveConflict" &&
+        typeof input?.id === "string" &&
+        /^[a-f0-9]{24}$/.test(input.id) &&
+        typeof input.version === "string" &&
+        /^[a-f0-9]{64}$/.test(input.version) &&
+        (input.choice === "keep" || input.choice === "restore")
+      )
+        result = await call(command, {
+          id: input.id,
+          version: input.version,
+          choice: input.choice,
+        });
       else if (
         (command === "orbitSyncStep" || command === "orbitMediaStep") &&
         typeof input?.wait === "boolean"

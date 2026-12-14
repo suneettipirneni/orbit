@@ -50,6 +50,8 @@ pub const TABLES: &[Table] = &[
     table("fields", "ntid,ord,name,config", 2, &[3]),
     table("templates", "ntid,ord,name,mtime_secs,usn,config", 2, &[5]),
     table("tags", "tag,usn,collapsed,config", 1, &[3]),
+    // A decision travels in the same transaction as its compensating rows.
+    table("orbit_resolutions", "id,choice,version", 1, &[]),
     table("graves", "oid,type,usn", 2, &[]),
 ];
 

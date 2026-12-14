@@ -56,7 +56,16 @@ async function dispatch(command: string, input: Record<string, unknown>) {
   if (!current) throw Error("The collection is being replaced.");
   if (command === "orbitSyncStep") return current.orbit?.step(input.wait === true) ?? null;
   if (command === "orbitMediaStep") return current.orbit?.media.step(input.wait === true) ?? null;
+  if (command === "orbitLocalStatus") return current.orbit?.status() ?? null;
   if (current.orbit) {
+    if (command === "orbitConflictPage")
+      return current.orbit.inspect(input.before as number | null);
+    if (command === "orbitResolveConflict")
+      return current.orbit.resolve({
+        id: String(input.id),
+        version: String(input.version),
+        choice: input.choice as "keep" | "restore",
+      });
     if (command === "native" && input.action === "sync") {
       current.orbit.wake();
       current.orbit.media.wake();

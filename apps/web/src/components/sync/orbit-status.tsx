@@ -1,3 +1,4 @@
+import { ConflictNotice } from "./conflict-dialog";
 import {
   Card,
   CardHeader,
@@ -63,9 +64,7 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
         <p>
           {state.pending} pending · {state.cursor} changes received
         </p>
-        {state.conflicts > 0 && (
-          <p role="alert">Conflicting changes preserved for review ({state.conflicts})</p>
-        )}
+        <ConflictNotice initial={state.conflicts} />
         {retry.error !== undefined && <p role="alert">Couldn’t start sync. Try again.</p>}
         <MediaStatus />
         <p className="text-muted-foreground">

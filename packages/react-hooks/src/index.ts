@@ -7,3 +7,4 @@ export * from "@orbit/sync-client";
 export * from "./use-live-query";
 export * from "./sync-provider";
 export * from "./use-mutation";
+export * from "./use-conflicts";

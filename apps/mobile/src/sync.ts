@@ -5,8 +5,15 @@ import { db } from "./collection";
 
 // The native actor keeps keys and ciphertext out of the UI. The shared JS
 // client controls when to send the next page, including foreground resume.
-export const syncClient = createSyncClient();
+export const syncClient = createSyncClient({
+  conflicts: {
+    inspect: async (before) => JSON.parse(await db.orbitConflictPage(before)),
+    resolve: async ({ id, version, choice }) =>
+      JSON.parse(await db.orbitResolveConflict(id, version, choice)),
+  },
+});
 export const mobileAdapter: SyncAdapter = {
+  local: async () => JSON.parse(await db.orbitLocalStatus()),
   media: {
     async step(wait: boolean) {
       return JSON.parse(await db.syncOrbitMedia(wait));

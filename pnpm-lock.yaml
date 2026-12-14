@@ -505,6 +505,9 @@ importers:
       '@orbit/anki-renderer':
         specifier: workspace:*
         version: link:../anki-renderer
+      '@orbit/sync-client':
+        specifier: workspace:*
+        version: link:../sync-client
 
   packages/react-hooks:
     dependencies:

@@ -1,0 +1,159 @@
+//! Inspect encrypted alternatives locally. Decisions use the same atomic
+//! journal and ordered echo as an ordinary edit, including after restart.
+mod notes;
+mod reviews;
+use super::{
+    journal,
+    packet::{decrypt, Packet},
+    rows::Change,
+    status,
+};
+pub(super) use reviews::remember;
+use rusqlite::{params, Connection, Error::InvalidQuery, Result};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+pub(super) fn raw(db: &Connection) -> Result<Value> {
+    let mut stmt = db.prepare_cached(
+        "SELECT cursor,id,body FROM orbit_conflicts ORDER BY cursor DESC LIMIT 50",
+    )?;
+    let mut entries = vec![];
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let packet = Packet {
+            id: row.get(1)?,
+            body: row.get(2)?,
+        };
+        entries.push(
+            json!({"cursor":row.get::<_,i64>(0)?,"id":packet.id,"changes":decrypt(db,&packet)?}),
+        );
+    }
+    Ok(json!({"entries":entries}))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Choice {
+    Keep,
+    Restore,
+}
+
+struct Preview {
+    view: Value,
+    edits: Vec<Change>,
+}
+
+fn live(db: &Connection, change: &Change) -> Result<Value> {
+    change.spec()?.read(db, &change.key.to_string())
+}
+
+fn preview(db: &Connection, packet: &Packet, cursor: i64) -> Result<Preview> {
+    let changes = decrypt(db, packet)?;
+    for change in &changes {
+        change.spec()?;
+    }
+    let mut result = if let Some(review) = reviews::preview(db, &changes)? {
+        review
+    } else if let [change] = changes.as_slice() {
+        notes::preview(db, change)?
+    } else {
+        Preview {
+            view: json!({"kind":"other","fields":[]}),
+            edits: vec![],
+        }
+    };
+    let view = &mut result.view;
+    view["cursor"] = json!(cursor);
+    view["id"] = json!(packet.id);
+    view["tables"] = json!(changes
+        .iter()
+        .map(|c| &c.table)
+        .collect::<std::collections::BTreeSet<_>>());
+    view["canRestore"] = json!(!result.edits.is_empty());
+    // Bind the button to exactly what was compared, including hidden
+    // schedule and counter values. No client-supplied rows are accepted.
+    let bytes = serde_json::to_vec(&(&view, &result.edits)).map_err(|_| InvalidQuery)?;
+    view["version"] = json!(hex::encode(ring::digest::digest(
+        &ring::digest::SHA256,
+        &bytes
+    )));
+    Ok(result)
+}
+
+pub(super) fn page(db: &Connection, before: Option<i64>) -> Result<Value> {
+    let mut stmt = db.prepare_cached(
+        "SELECT cursor,id,body FROM orbit_conflicts c
+         WHERE cursor<?1 AND NOT EXISTS (SELECT 1 FROM orbit_resolutions r WHERE r.id=c.id)
+         ORDER BY cursor DESC LIMIT 11",
+    )?;
+    let mut rows = stmt.query([before.unwrap_or(i64::MAX)])?;
+    let mut entries = vec![];
+    let mut next = None;
+    while let Some(row) = rows.next()? {
+        if entries.len() == 10 {
+            next = entries.last().and_then(|v: &Value| v["cursor"].as_i64());
+            break;
+        }
+        let packet = Packet {
+            id: row.get(1)?,
+            body: row.get(2)?,
+        };
+        entries.push(preview(db, &packet, row.get(0)?)?.view);
+    }
+    Ok(json!({"entries":entries,"next":next,"total":status(db)?["conflicts"]}))
+}
+
+pub(super) fn resolve(
+    db: &Connection,
+    id: &str,
+    version: &str,
+    choice: Choice,
+) -> Result<(Value, bool)> {
+    let tx = db.unchecked_transaction()?;
+    let (cursor, packet) = tx.query_row(
+        "SELECT cursor,body FROM orbit_conflicts WHERE id=?1
+         AND NOT EXISTS(SELECT 1 FROM orbit_resolutions WHERE id=?1)",
+        [id],
+        |r| {
+            Ok((
+                r.get(0)?,
+                Packet {
+                    id: id.into(),
+                    body: r.get(1)?,
+                },
+            ))
+        },
+    )?;
+    let inspected = preview(&tx, &packet, cursor)?;
+    if inspected.view["version"] != version {
+        return Err(InvalidQuery);
+    }
+    let restore = matches!(choice, Choice::Restore);
+    if restore && inspected.edits.is_empty() {
+        return Err(InvalidQuery);
+    }
+    tx.execute(
+        "INSERT INTO orbit_resolutions VALUES(?1,?2,?3)",
+        params![id, if restore { "restore" } else { "keep" }, version],
+    )?;
+    let mut changed = vec![];
+    if restore {
+        for edit in inspected.edits {
+            let spec = edit.spec()?;
+            let key = edit.key.to_string();
+            spec.write(&tx, &key, &edit.after)?;
+            changed.push(format!("{}:{}", spec.name, key));
+        }
+        tx.execute(
+            "UPDATE col SET mod=max(mod+1,CAST(unixepoch('subsec')*1000 AS INTEGER))",
+            [],
+        )?;
+    }
+    journal::capture(&tx)?;
+    let counts = status(&tx)?;
+    tx.commit()?;
+    Ok((
+        json!({"changed":changed,"remaining":counts["conflicts"],"pending":counts["pending"]}),
+        restore,
+    ))
+}

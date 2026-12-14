@@ -3,8 +3,19 @@ import { request } from "../../lib/api";
 
 // Only the primary workspace starts a session. Auxiliary windows share
 // the collection owner and receive its invalidations through Electron.
-export const client = createSyncClient();
+export const client = createSyncClient({
+  conflicts: {
+    inspect: (before) => request("orbitConflictPage", { before }),
+    async resolve(decision) {
+      const receipt = await request("orbitResolveConflict", decision);
+      if (receipt.changed.length && !window.orbitQuit)
+        window.dispatchEvent(new Event("orbit:refresh"));
+      return receipt;
+    },
+  },
+});
 export const adapter: SyncAdapter = {
+  local: () => request("orbitLocalStatus", {}),
   media: {
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
     subscribe(wake) {

@@ -154,3 +154,43 @@ test(
     assert.deepEqual(revisions, [0, 2, 2, 2]);
   },
 );
+
+test(
+  "offline writes refresh local counts during a stalled retry and discard older reads",
+  { timeout: 3000 },
+  async (t) => {
+    const client = createSyncClient();
+    t.after(() => client.dispose());
+    const offline = Promise.withResolvers();
+    const stalled = Promise.withResolvers();
+    const firstRead = Promise.withResolvers();
+    let attempts = 0;
+    let pending = 0;
+    client.subscribe(() => {
+      if (client.getSnapshot().offline) offline.resolve();
+    });
+    client.connect({
+      async local() {
+        if (pending === 1) return firstRead.promise;
+        return { cursor: 3, pending, conflicts: 0 };
+      },
+      async step(_, signal) {
+        if (!attempts++) throw Error("offline");
+        stalled.resolve();
+        return new Promise((_, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        );
+      },
+    });
+    await offline.promise;
+    const grade = () => client.mutate(async () => ++pending);
+    await grade();
+    await stalled.promise;
+    await grade();
+    assert.equal(client.getSnapshot().pending, 2);
+    firstRead.resolve({ cursor: 3, pending: 1, conflicts: 0 });
+    await delay(0);
+    assert.equal(client.getSnapshot().pending, 2);
+    assert.equal(client.getSnapshot().offline, true);
+  },
+);

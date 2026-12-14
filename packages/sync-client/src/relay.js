@@ -82,5 +82,5 @@ export function createRelayAdapter({
       more: status.cursor < head,
     };
   }
-  return { step, exchange };
+  return { step, exchange, local: async () => store.status() };
 }

@@ -49,6 +49,9 @@ export const db = requireNativeModule<{
   hasOrbitProfile(): boolean;
   selectOrbitProfile(paired: boolean): void;
   pairOrbit(uri: string): Promise<void>;
+  orbitLocalStatus(): Promise<string>;
+  orbitConflictPage(before: number | null): Promise<string>;
+  orbitResolveConflict(id: string, version: string, choice: string): Promise<string>;
   syncOrbit(wait: boolean): Promise<string>;
   syncOrbitMedia(wait: boolean): Promise<string>;
   timeMachine(): Promise<string>;

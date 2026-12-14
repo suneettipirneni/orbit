@@ -26,14 +26,23 @@ function SyncNotice() {
           ? "Syncing attachments…"
           : "",
   );
+  const count = useSyncStatus((state) => state.conflicts);
   const notice =
-    useSyncStatus((state) =>
-      state.conflicts
-        ? `${state.conflicts} sync conflicts preserved`
-        : state.offline
-          ? "Offline · Saved on this device"
-          : "",
-    ) || media;
+    useSyncStatus((state) => {
+      if (!state.offline) return "";
+      if (!state.pending) return "Offline · Saved on this device";
+      return state.pending === 1
+        ? "Offline · One change saved on this device"
+        : "Offline · " + state.pending + " changes saved on this device";
+    }) || media;
+  if (count)
+    return (
+      <Button
+        secondary
+        label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
+        press={() => router.push("/conflicts")}
+      />
+    );
   return notice ? (
     <Text accessibilityLiveRegion="polite" style={s.sub}>
       {notice}

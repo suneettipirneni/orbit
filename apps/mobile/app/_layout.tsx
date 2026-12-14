@@ -26,6 +26,10 @@ export default function Root() {
             name="review"
             options={{ presentation: "fullScreenModal", title: "Study" }}
           />
+          <Stack.Screen
+            name="conflicts"
+            options={{ presentation: "modal", title: "Compare changes" }}
+          />
           <Stack.Screen name="editor" options={{ presentation: "modal", title: "Add note" }} />
           <Stack.Screen
             name="deck-name"

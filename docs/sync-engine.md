@@ -11,7 +11,11 @@ attachment chunks separately from note transactions. Prioritizing due media and 
 file intent alongside note changes remain open. Invitations are reusable and per-device
 revocation is still pending.
 The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes the current
-review, progress and deck merge behavior. Tests cover [review and content](../apps/sync/test/study.test.ts),
+review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
+and queue a conditional restore of a simple review or note edit while offline.
+Tests cover [review and content](../apps/sync/test/study.test.ts),
+[concurrent decisions](../apps/sync/test/conflicts.test.ts),
+[offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
 [interrupted catch-up](../apps/sync/test/offline.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
 and the [iOS simulator](../apps/sync/test/ios.test.ts). The remaining sections describe the
 full milestone, including targets that have yet to be measured.

@@ -1,3 +1,5 @@
+import { createInbox } from "./conflicts.js";
+export { describeRating, describeConflict } from "./conflicts.js";
 import { startSession } from "./session.js";
 import { createCache } from "./cache.js";
 import { createMutations } from "./mutations.js";
@@ -7,7 +9,7 @@ export { createRelayAdapter } from "./relay.js";
 
 // A client belongs to exactly one collection generation. All methods are
 // bound closures, so a vanilla JS caller can pass them directly to a view.
-export function createSyncClient({ capacity = 128 } = {}) {
+export function createSyncClient({ capacity = 128, conflicts } = {}) {
   const cache = createCache(capacity);
   const status = store(
     Object.freeze({ cursor: 0, pending: 0, conflicts: 0, offline: false, lastSync: 0 }),
@@ -41,6 +43,7 @@ export function createSyncClient({ capacity = 128 } = {}) {
     session = undefined;
   }
   return {
+    conflicts: createInbox(conflicts, submit, status, check),
     media: { subscribe: media.subscribe, getSnapshot: media.getSnapshot },
     preload,
     mutate(...args) {

@@ -179,7 +179,34 @@ space on both devices and the relay.
 - Edits to separate fields on one note can merge. Conflicting edits to the same field
   retain an alternative for inspection. Keep backups during testing. The prototype
   still uses Anki's numeric identifiers, so independently generated IDs that collide
-  can cause conflicts. There is no general-purpose merge UI yet.
+  can cause conflicts.
+
+### Compare saved changes
+
+Upgrade all replicas together before recording a choice. Older builds cannot replay
+the new resolution records. Open **Compare changes** in the deck library on Mac or
+web, or tap the saved changes notice in the iOS library. This works with the relay
+offline. The list shows ten unresolved changes at a time, newest first.
+
+**Keep current** archives the alternative. **Restore retained** applies the version
+shown in the comparison when Orbit can verify the replacement is safe.
+
+- For a single note, compare the original, current and retained fields. Formatting
+  appears as literal markup. A restore replaces the displayed fields together.
+- For a simple competing review, compare the grade, time, interval and duration.
+  A restore replaces the counted answer and adjusts the schedule and daily totals.
+  A later answer on the same card can prevent replacement.
+- Complex transactions, missing review history and incompatible note changes may
+  only offer **Keep current**. Check the affected items and edit manually as needed.
+  Attachment conflicts have a [separate recovery path](#attachment-sync).
+
+Orbit saves the choice locally and queues it for the other devices. If the local
+version changed while you were reading, refresh and compare again. If another
+device already resolved the same change, the first accepted choice in relay order
+stands. A restore that would overwrite a newer edit leaves the conflict open.
+The encrypted journal keeps the original alternative after a decision. The
+comparison screen only lists unresolved entries. Portable collection exports
+omit this history.
 
 ## Attachment sync
 
@@ -228,8 +255,9 @@ folder with its database and `collection.media/` during backup and restore.
   membership, quotas, compaction and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
-  operations are retained as encrypted alternatives. Use the native `OrbitSync` action
-  `conflicts` to inspect the latest 50. There is no interactive resolution flow yet.
+  operations are retained as encrypted alternatives. The native `OrbitSync` action
+  `inspectConflicts` pages through unresolved entries. The diagnostic `conflicts`
+  action includes archived changes among the latest 50.
   A remote apply clears the native undo stack. Later changes to scheduling preferences,
   study sets, Time Machine and edits outside native Anki transactions are outside coverage.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and

@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { fixture, grade } from "./fixture.ts";
+import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+
+function edit(db: CoreCollection, title: string) {
+  const [[nid]] = db.query("SELECT min(id) FROM notes");
+  const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
+  note.fields[0] = title;
+  db.invoke("UpdateNotes", { notes: [note] });
+}
+function comparison(t: TestContext, kind: "review" | "note") {
+  const { mac, phone, connect } = fixture(t);
+  const a = connect(mac),
+    b = connect(phone);
+  if (kind === "review") {
+    grade(a.db, "easy");
+    grade(b.db, "good");
+  } else {
+    edit(a.db, "Mac <b>change</b>");
+    edit(b.db, "Phone <img src=x onerror=bad()>");
+  }
+  const packets = [...a.pending().packets, ...b.pending().packets];
+  for (const peer of [a, b]) packets.forEach((packet, i) => peer.apply(i + 1, packet));
+  const [entry] = a.inspect(null).entries;
+  assert.equal(entry.kind, kind);
+  assert(entry.canRestore);
+  assert.deepEqual(b.inspect(null).entries, [entry]);
+  return { a, b, mac, phone, connect, entry };
+}
+
+test("recovering a competing grade replaces exactly one schedule and survives an offline restart", (t) => {
+  const { a, b, mac, connect, entry } = comparison(t, "review");
+  assert.equal(entry.current?.rating, 4);
+  assert.equal(entry.retained?.rating, 3);
+  const receipt = a.resolve({ ...entry, choice: "restore" });
+  assert.equal(receipt.remaining, 0);
+  assert.equal(a.status().pending, 1);
+  const [packet] = a.pending().packets;
+  a.db.close();
+  const reopened = connect(mac);
+  assert.deepEqual(reopened.pending().packets, [packet]);
+  for (const peer of [reopened, b]) {
+    peer.apply(3, packet);
+    peer.apply(3, packet);
+    assert.deepEqual(peer.db.query("SELECT ease,time FROM revlog"), [[3, 1200]]);
+    assert.deepEqual(peer.db.query("SELECT reps,type FROM cards WHERE reps>0"), [[1, 1]]);
+    assert.deepEqual(peer.status(), { cursor: 3, pending: 0, conflicts: 0 });
+    assert.equal(peer.inspect(null).total, 0);
+    assert.deepEqual(peer.db.query("SELECT count(*) FROM orbit_conflicts"), [[1]]);
+    assert.deepEqual(peer.db.query("SELECT count(*) FROM orbit_decisions"), [[1]]);
+  }
+  for (const table of ["cards", "revlog", "decks"]) {
+    const sql = "SELECT * FROM " + table + " ORDER BY id";
+    assert.deepEqual(reopened.db.query(sql), b.db.query(sql));
+  }
+});
+
+test("a stale comparison and a failed journal write leave both versions available", (t) => {
+  const { a, b, entry } = comparison(t, "note");
+  assert.equal(entry.fields[0].current, "Mac <b>change</b>");
+  assert.equal(entry.fields[0].retained, "Phone <img src=x onerror=bad()>");
+  edit(a.db, "Newer");
+  assert.throws(() => a.resolve({ ...entry, choice: "restore" }));
+  assert.equal(a.status().conflicts, 1);
+  b.db.query(
+    "CREATE TEMP TRIGGER fail_decision BEFORE INSERT ON orbit_outbox BEGIN SELECT RAISE(ABORT,'full disk'); END",
+  );
+  assert.throws(() => b.resolve({ ...entry, choice: "restore" }));
+  assert.deepEqual(b.inspect(null).entries, [entry]);
+  assert.equal(b.status().pending, 0);
+});
+
+test("simultaneous keep and restore converge in relay order without recursive conflicts", (t) => {
+  const { a, b, entry } = comparison(t, "note");
+  a.resolve({ ...entry, choice: "keep" });
+  b.resolve({ ...entry, choice: "restore" });
+  const packets = [...a.pending().packets, ...b.pending().packets];
+  for (const peer of [a, b]) {
+    packets.forEach((packet, i) => peer.apply(i + 3, packet));
+    assert.deepEqual(peer.status(), { pending: 0, conflicts: 0, cursor: 4 });
+    assert.equal(
+      peer.db.query("SELECT flds FROM notes ORDER BY id LIMIT 1")[0][0],
+      "Mac <b>change</b>\x1fThe Sun",
+    );
+    assert.throws(() => peer.resolve({ ...entry, choice: "restore" }));
+  }
+});
+
+test("an unseen newer edit wins over a stale offline restore, leaving the conflict open", (t) => {
+  const { a, b, entry } = comparison(t, "note");
+  edit(a.db, "Later revision");
+  b.resolve({ ...entry, choice: "restore" });
+  const packets = [...a.pending().packets, ...b.pending().packets];
+  for (const peer of [a, b]) {
+    packets.forEach((packet, i) => peer.apply(i + 3, packet));
+    assert.deepEqual(peer.status(), { pending: 0, conflicts: 1, cursor: 4 });
+    const [current] = peer.inspect(null).entries;
+    assert.equal(current.fields[0].current, "Later revision");
+    assert.equal(current.id, entry.id);
+    assert.notEqual(current.version, entry.version);
+  }
+});
+
+test("a subsequent answer prevents replacing the grade it depended on", (t) => {
+  const { a: original, mac, connect, entry } = comparison(t, "review");
+  // Reopen as a new scheduler session before requesting the next states.
+  original.db.close();
+  const a = connect(mac);
+  const states = a.db.invoke<{ current: object; good: object }>("GetSchedulingStates", {
+    cid: entry.subject,
+  });
+  a.db.invoke("AnswerCard", {
+    cardId: entry.subject,
+    currentState: states.current,
+    newState: states.good,
+    rating: "GOOD",
+    answeredAtMillis: String(Date.now() + 1000),
+    millisecondsTaken: 3200,
+  });
+  const live = a.inspect(null).entries[0];
+  assert(!live.canRestore);
+  assert.throws(() => a.resolve({ ...entry, choice: "restore" }));
+  assert.throws(() => a.resolve({ ...live, choice: "restore" }));
+  assert.equal(a.db.query("SELECT count(*) FROM revlog")[0][0], 2);
+});
+
+test("restoring a note preserves literal markup, sort fields and checksums on every peer", (t) => {
+  const { a, b, entry } = comparison(t, "note");
+  const decision = a.resolve({ ...entry, choice: "restore" });
+  assert.equal(decision.pending, 1);
+  const [packet] = a.pending().packets;
+  for (const peer of [a, b]) {
+    peer.apply(3, packet);
+    assert.equal(
+      peer.db.query("SELECT flds FROM notes ORDER BY id LIMIT 1")[0][0],
+      "Phone <img src=x onerror=bad()>\x1fThe Sun",
+    );
+    assert.equal(peer.status().conflicts, 0);
+  }
+  const sql = "SELECT flds,sfld,csum FROM notes ORDER BY id";
+  assert.deepEqual(a.db.query(sql), b.db.query(sql));
+});
+
+test("a long offline edit chain can be paged while newer entries are resolved", (t) => {
+  const { mac, phone, connect } = fixture(t);
+  const a = connect(mac);
+  const b = connect(phone);
+  edit(a.db, "Mac");
+  for (let i = 1; i <= 13; i++) edit(b.db, "Offline revision " + i);
+  const packets = [...a.pending().packets, ...b.pending().packets];
+  for (const peer of [a, b]) packets.forEach((packet, i) => peer.apply(i + 1, packet));
+  const first = a.inspect(null);
+  assert.equal(first.total, 13);
+  assert.equal(first.entries.length, 10);
+  assert.equal(first.next, 5);
+  a.resolve({ ...first.entries[0], choice: "keep" });
+  const older = a.inspect(first.next);
+  assert.equal(older.total, 12);
+  assert.deepEqual(
+    older.entries.map((entry) => entry.cursor),
+    [4, 3, 2],
+  );
+  assert.equal(older.next, null);
+  assert.equal(a.inspect(null).entries[0].cursor, 13);
+  const [packet] = a.pending().packets;
+  b.apply(packets.length + 1, packet);
+  assert.deepEqual(b.inspect(null), a.inspect(null));
+});

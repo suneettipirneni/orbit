@@ -89,6 +89,34 @@ Orbit web keeps secrets in its private collection process. Web and iOS use an ad
 implementing `step(wait, signal)` to delegate one page to the host. Return `null` for
 a local-only profile. See the [self-hosting guide](../../apps/sync/README.md) for limits.
 
+### Offline comparisons
+
+Pass an optional local host with `inspect(before)` and `resolve(decision)` to the
+client. The adapter can implement `local()` to hydrate the cursor, pending count
+and unresolved count before the first successful network exchange. The client
+reads them again on disconnect errors and offline writes, independently of
+network retries. `createRelayAdapter` provides this via `store.status()`.
+
+```js
+const client = createSyncClient({ conflicts: host });
+const page = await client.conflicts.inspect();
+if (page.next !== null) showOlder(() => client.conflicts.inspect(page.next));
+for (const entry of page.entries) {
+  const { id, version, canRestore } = entry;
+  const decide = (choice) => client.conflicts.resolve({ id, version, choice });
+  showComparison(entry, {
+    keep: () => decide("keep"),
+    restore: canRestore ? () => decide("restore") : undefined,
+  });
+}
+```
+
+The host checks the preview version and commits the decision locally. If the
+preview expired, read again before offering another choice. Never retry with
+a different version on the user's behalf. React hosts share `useConflicts()`
+for the page, actions and refresh behavior. Render the strings returned by
+`describeConflict(entry)` as text. They may contain user-authored HTML.
+
 ### Independent media transfers
 
 An optional `adapter.media` implements the same one-page interface. It has a separate

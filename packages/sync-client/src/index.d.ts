@@ -1,3 +1,5 @@
+import type { ConflictHost, ConflictInbox } from "./conflicts.js";
+export * from "./conflicts.js";
 export function selectSnapshot<T, S>(source: Store<T>, select: (value: T) => S): () => S;
 export interface Store<T> {
   /** Notifications carry no data. Read the current snapshot synchronously. */
@@ -34,6 +36,8 @@ export interface SyncPage {
   keys?: readonly string[];
 }
 export interface SyncAdapter {
+  /** Hydrate local backlog and conflict counts even when the relay is unreachable. */
+  local?(): Promise<Pick<SyncPage, "cursor" | "pending" | "conflicts"> | null>;
   /** Optional independent transfer channel. Its progress never invalidates collection views. */
   media?: Omit<SyncAdapter, "media">;
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
@@ -60,6 +64,7 @@ export type SyncState = Readonly<{
   lastSync: number;
 }>;
 export interface SyncClient extends Store<SyncState> {
+  readonly conflicts: ConflictInbox;
   readonly media: Store<SyncState>;
   read<T>(query: LiveQuery<T>): Promise<T>;
   preload<T>(query: LiveQuery<T>): Resource<T>;
@@ -77,7 +82,10 @@ export interface SyncClient extends Store<SyncState> {
   syncNow(): void;
   dispose(): void;
 }
-export function createSyncClient(options?: { capacity?: number }): SyncClient;
+export function createSyncClient(options?: {
+  capacity?: number;
+  conflicts?: ConflictHost;
+}): SyncClient;
 
 export interface Packet {
   id: string;
@@ -102,6 +110,7 @@ export function createRelayAdapter(options: {
   store: RelayStore;
   fetch?: typeof fetch;
 }): {
+  local(): Promise<Pick<SyncPage, "pending" | "cursor" | "conflicts">>;
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage>;
   exchange(
     signal: AbortSignal,

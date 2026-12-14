@@ -1,6 +1,7 @@
 //! One sync stream per collection. The backend owns the SQLite connection
 //! and serializes these commands with scheduler operations.
 mod apply;
+mod conflicts;
 mod decks;
 mod journal;
 mod merge;
@@ -9,7 +10,7 @@ mod review;
 mod rows;
 
 use anki::backend::Backend;
-use apply::{apply, conflicts};
+use apply::apply;
 use journal::{capture, pending};
 use packet::Packet;
 use ring::digest;
@@ -21,11 +22,24 @@ use serde_json::{json, Value};
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Request {
-    Enable { key: String },
+    Enable {
+        key: String,
+    },
     Pending,
     Status,
     Conflicts,
-    Apply { cursor: i64, packet: Packet },
+    InspectConflicts {
+        before: Option<i64>,
+    },
+    ResolveConflict {
+        id: String,
+        version: String,
+        choice: conflicts::Choice,
+    },
+    Apply {
+        cursor: i64,
+        packet: Packet,
+    },
 }
 
 // Store a key fingerprint on disk. The key itself and capture triggers are
@@ -42,6 +56,9 @@ fn enable(db: &Connection, secret: &str) -> Result<Value> {
         CREATE TABLE IF NOT EXISTS orbit_outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_shadow(kind TEXT,k TEXT,confirmed TEXT NOT NULL, pending INTEGER NOT NULL, PRIMARY KEY(kind,k)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS orbit_conflicts(cursor INTEGER PRIMARY KEY,id TEXT NOT NULL,body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_resolutions(id TEXT PRIMARY KEY, choice TEXT NOT NULL, version TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_review_heads(cid INTEGER PRIMARY KEY, id TEXT NOT NULL, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orbit_decisions(id TEXT PRIMARY KEY, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS orbit_received(id TEXT PRIMARY KEY,cursor INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TEMP TABLE IF NOT EXISTS orbit_local(enabled INTEGER,secret BLOB);
         CREATE TEMP TABLE IF NOT EXISTS orbit_touched(kind TEXT,k TEXT,prior TEXT,PRIMARY KEY(kind,k));")?;
@@ -67,7 +84,7 @@ fn enable(db: &Connection, secret: &str) -> Result<Value> {
 fn status(db: &Connection) -> Result<Value> {
     db.query_row(
         "SELECT cursor, (SELECT count(*) FROM orbit_outbox),
-         (SELECT count(*) FROM orbit_conflicts) FROM orbit_stream",
+         (SELECT count(*) FROM orbit_conflicts c WHERE NOT EXISTS(SELECT 1 FROM orbit_resolutions r WHERE r.id=c.id)) FROM orbit_stream",
         [],
         |r| {
             Ok(json!({
@@ -91,7 +108,13 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
             Request::Enable { key } => enable(db, &key).map(|s| (s, false)),
             Request::Pending => pending(db).map(|s| (s, false)),
             Request::Status => status(db).map(|s| (s, false)),
-            Request::Conflicts => conflicts(db).map(|s| (s, false)),
+            Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),
+            Request::InspectConflicts { before } => conflicts::page(db, before).map(|s| (s, false)),
+            Request::ResolveConflict {
+                id,
+                version,
+                choice,
+            } => conflicts::resolve(db, &id, &version, choice),
             Request::Apply { cursor, packet } => apply(db, cursor, packet),
         };
         result

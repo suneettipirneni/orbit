@@ -24,6 +24,9 @@ async function archiveDatabase(snapshot: string, legacy = false) {
         DROP TABLE IF EXISTS orbit_outbox;
         DROP TABLE IF EXISTS orbit_shadow;
         DROP TABLE IF EXISTS orbit_conflicts;
+        DROP TABLE IF EXISTS orbit_resolutions;
+        DROP TABLE IF EXISTS orbit_review_heads;
+        DROP TABLE IF EXISTS orbit_decisions;
         DROP TABLE IF EXISTS orbit_received;`);
     }
     version = db.prepare("SELECT ver FROM col").get()?.ver;

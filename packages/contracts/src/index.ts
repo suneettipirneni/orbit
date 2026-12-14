@@ -1,3 +1,4 @@
+import type { ConflictPage, ConflictDecision, ConflictReceipt } from "@orbit/sync-client";
 import type { DeckArt } from "./deck-art.ts";
 export * from "./deck-art.ts";
 import type { BrowserToggle } from "./browser-toggle.ts";
@@ -471,6 +472,12 @@ export interface Commands
   };
   syncOverview: { input: Record<string, never>; output: SyncOverview };
   syncActivity: { input: Record<string, never>; output: SyncActivity };
+  orbitConflictPage: { input: { before: number | null }; output: ConflictPage };
+  orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
+  orbitLocalStatus: {
+    input: Record<string, never>;
+    output: { cursor: number; pending: number; conflicts: number } | null;
+  };
   orbitMediaStep: Commands["orbitSyncStep"];
   orbitSyncStep: {
     input: { wait: boolean };

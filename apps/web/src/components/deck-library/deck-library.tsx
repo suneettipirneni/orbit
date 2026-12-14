@@ -1,3 +1,4 @@
+import { ConflictNotice } from "../sync/conflict-dialog";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { AsyncContent } from "../../lib/async-content";
 import { FirstSession } from "@orbit/ui/components/session-card";
@@ -125,6 +126,7 @@ export function DeckLibrary({
               newDeck={onCreate}
               addNote={() => native("addNote")}
             />
+            <ConflictNotice />
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>

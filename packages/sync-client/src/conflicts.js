@@ -1,0 +1,74 @@
+// The local owner authenticates the version and builds the compensating
+// changes. UI code never gets a generic write primitive or the replica key.
+export function createInbox(host, submit, status, check) {
+  return {
+    async inspect(before = null) {
+      check();
+      if (!host) return { entries: [], total: 0, next: null };
+      return host.inspect(before);
+    },
+    resolve({ id, version, choice }) {
+      check();
+      if (!host) throw Error("This profile has no conflict journal.");
+      return submit(
+        async (input) => {
+          const result = await host.resolve(input);
+          const prior = status.getSnapshot();
+          status.publish(
+            Object.freeze({ ...prior, conflicts: result.remaining, pending: result.pending }),
+          );
+          return result;
+        },
+        { id, version, choice },
+        {
+          lane: "conflicts",
+          id: "resolve/" + id,
+          affects: choice === "restore" ? ["collection"] : [],
+        },
+      );
+    },
+  };
+}
+
+export function describeRating(review) {
+  if (!review) return "No active review";
+  const label = ["", "Again", "Hard", "Good", "Easy"][review.rating];
+  const interval = review.interval < 0 ? -review.interval + " s" : review.interval + " d";
+  return [
+    label,
+    new Date(review.timestamp).toLocaleString(),
+    "Interval " + interval,
+    (review.milliseconds / 1000).toFixed(1) + " s spent",
+  ].join(" · ");
+}
+
+// Render plain strings on every host. A note may contain arbitrary HTML
+// and should never run as markup inside a conflict comparison.
+export function describeConflict(entry) {
+  const title =
+    entry.kind === "review"
+      ? entry.caption || "Card " + entry.subject
+      : entry.kind === "note"
+        ? "Note " + entry.subject
+        : "Collection change " + entry.cursor;
+  const fields =
+    entry.kind === "review"
+      ? [
+          {
+            name: "Rating",
+            current: describeRating(entry.current),
+            retained: describeRating(entry.retained),
+            base: null,
+          },
+        ]
+      : entry.fields;
+  const explanation =
+    entry.kind === "review"
+      ? entry.canRestore
+        ? "Restoring replaces the current rating, interval and schedule. Only one answer will count."
+        : "The current schedule can’t safely be replaced. The retained rating stays in the archive."
+      : entry.canRestore
+        ? "Restoring replaces the shown fields, including formatting."
+        : "This change needs manual editing. The archived version will be kept.";
+  return { title, fields, explanation };
+}

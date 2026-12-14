@@ -1,3 +1,4 @@
+import type { ConflictDecision, ConflictPage, ConflictReceipt } from "@orbit/sync-client";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CoreCollection } from "@orbit/anki-core";
@@ -41,7 +42,13 @@ export function replica(
         schedule ? schedule(() => apply(cursor, packet)) : apply(cursor, packet),
     },
   });
-  return { apply, ...adapter, pending, status };
+  function inspect(before: number | null) {
+    return rpc<ConflictPage>("inspectConflicts", { before });
+  }
+  function resolve({ id, version, choice }: ConflictDecision) {
+    return rpc<ConflictReceipt>("resolveConflict", { id, version, choice });
+  }
+  return { apply, ...adapter, pending, status, inspect, resolve };
 }
 
 // Network waits are never part of the collection's serial command queue.
@@ -109,6 +116,14 @@ export function openOrbitSync(
   }
   return {
     media,
+    inspect: client.inspect,
+    resolve(input: ConflictDecision) {
+      const receipt = client.resolve(input);
+      if (waiting) controller?.abort();
+      notify("syncActivity");
+      if (receipt.changed.length) notify("refresh");
+      return receipt;
+    },
     status: () => ({ ...client.status(), offline, lastSync }),
     step(wait: boolean) {
       if (active) return active;

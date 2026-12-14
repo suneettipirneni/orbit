@@ -1,29 +1,11 @@
 //! Inbound operations and the cursor commit together. A crash can leave
 //! either side of a packet boundary durable, never half a review.
 use super::{
-    decks, merge,
+    conflicts, decks, merge,
     packet::{decrypt, Packet},
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::{json, Value};
-
-pub(super) fn conflicts(db: &Connection) -> Result<Value> {
-    let mut stmt = db.prepare_cached(
-        "SELECT cursor,id,body FROM orbit_conflicts ORDER BY cursor DESC LIMIT 50",
-    )?;
-    let mut entries = vec![];
-    let mut rows = stmt.query([])?;
-    while let Some(row) = rows.next()? {
-        let packet = Packet {
-            id: row.get(1)?,
-            body: row.get(2)?,
-        };
-        entries.push(
-            json!({"cursor":row.get::<_,i64>(0)?,"id":packet.id,"changes":decrypt(db,&packet)?}),
-        );
-    }
-    Ok(json!({"entries":entries}))
-}
 
 // Each dirty key has a confirmed base and a count of outstanding local writes.
 // Fold the server prefix against this base. Retain the user's working copy
@@ -66,6 +48,9 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
     {
         return Err(InvalidQuery);
     }
+    let decision = changes
+        .iter()
+        .any(|change| change.table == "orbit_resolutions");
     let mut plan = vec![];
     let mut conflict = false;
     for change in &changes {
@@ -87,17 +72,35 @@ pub(super) fn apply(db: &Connection, cursor: i64, packet: Packet) -> Result<(Val
             None if own => return Err(InvalidQuery),
             None => (live.clone(), 0),
         };
-        let merged = merge::merge(change, &base);
+        // Decisions compare every pre-image. A later answer, edit or other
+        // decision invalidates the entire attempt, never just one row.
+        let merged = if decision {
+            (base == change.before).then(|| change.after.clone())
+        } else {
+            merge::merge(change, &base)
+        };
         conflict |= merged.is_none();
         plan.push((spec, k, live, base, merged, count));
     }
     // A conflict in one row preserves the entire operation as an alternative.
     // Applying just the revlog or just the schedule would corrupt review history.
-    if conflict {
+    if conflict && !decision {
         tx.execute(
             "INSERT INTO orbit_conflicts VALUES(?1,?2,?3)",
             params![cursor, packet.id, packet.body],
         )?;
+    }
+    // A rejected decision leaves the original alternative open unless
+    // another device resolved it first. Avoid recursive conflict records.
+    if !conflict {
+        if decision {
+            tx.execute(
+                "INSERT INTO orbit_decisions VALUES(?1,?2)",
+                params![packet.id, packet.body],
+            )?;
+        } else {
+            conflicts::remember(&tx, &changes, &packet)?;
+        }
     }
     let mut changed = vec![];
     tx.execute("UPDATE orbit_local SET enabled=0", [])?;
