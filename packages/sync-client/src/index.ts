@@ -111,8 +111,16 @@ export function createSyncClient({
     invalidate: cache.invalidate,
     async read(query) {
       const entry = preload(query);
-      if (!entry.hasValue) await entry.ready;
-      return entry.getSnapshot();
+      if (entry.hasValue) return entry.getSnapshot();
+      // A one-shot read is a real consumer too. Another navigation can
+      // evict this key while the caller is waiting on local storage.
+      const detach = entry.subscribe(() => {});
+      try {
+        await entry.ready;
+        return entry.getSnapshot();
+      } finally {
+        detach();
+      }
     },
     prefetch(query) {
       preload(query);

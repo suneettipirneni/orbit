@@ -6,9 +6,17 @@
 //             \-> due decks <---- review
 //   invalidate(["collection", "review"]) runs each local loader once.
 //
-// The Map's insertion order doubles as recency order. Move hits to the
-// tail. Evicting an observed or pending handle would split one key into
-// two independent views, so temporary overflow is safer than a hard cap.
+// Imagine the search box starts three local reads, then the user stops
+// typing. With room for two recent pages, only the first should expire.
+//
+//   request order      A       AB      ABC
+//   recent pages               AB      ABC
+//   finish order       ABC     AB      A    <- release A here
+//
+// A slow result must not evict a newer search. A screen with a subscriber,
+// pending read or optimistic update still needs its handle even after
+// leaving the recent set. Recheck it as soon as the last user lets go.
+// Waiting for another call to preload would keep the entire burst alive.
 
 import type { LiveQuery } from "./types.ts";
 import { resource, type CachedResource } from "./resource.ts";
@@ -21,9 +29,14 @@ type Entry = Pick<
 >;
 
 export function createCache(capacity: number) {
+  if (!Number.isSafeInteger(capacity) || capacity < 1)
+    throw new RangeError("Query capacity must be a positive integer.");
+  let closed = false;
   const cache = new Map<string, Entry>();
+  const recent = new Set<Entry>();
   const index = new Map<string, Set<Entry>>();
   function forget(entry: Entry) {
+    recent.delete(entry);
     cache.delete(entry.key);
     for (const key of entry.dependencies) {
       const group = index.get(key);
@@ -33,20 +46,43 @@ export function createCache(capacity: number) {
     }
     entry.dispose();
   }
+  // Set iteration follows insertion order. Removing and adding a hit
+  // puts it at the newest end without scanning active reads on a miss.
+  function touch(entry: Entry) {
+    recent.delete(entry);
+    recent.add(entry);
+    if (recent.size <= capacity) return;
+    const oldest = recent.values().next().value!;
+    recent.delete(oldest);
+    if (!oldest.active) forget(oldest);
+  }
+
+  function released(entry: Entry) {
+    if (recent.has(entry) || entry.active) return;
+    // A React effect may tear down and immediately reattach a listener.
+    // Give that pair one turn. Also check identity in case retry replaced
+    // a failed read with another handle for the same key in the meantime.
+    queueMicrotask(() => {
+      if (cache.get(entry.key) === entry && !recent.has(entry) && !entry.active) forget(entry);
+    });
+  }
+
   function preload<T>(query: LiveQuery<T>): CachedResource<T> {
+    if (closed) throw Error("The sync client is closed.");
     const prior = cache.get(query.key);
     if (prior) {
-      cache.delete(query.key);
-      cache.set(query.key, prior);
+      touch(prior);
       // All readers of the same key must share the query result type.
       // This is the only point that recovers it from the mixed cache.
       return prior as CachedResource<T>;
     }
-    for (const entry of cache.values()) {
-      if (cache.size < capacity) break;
-      if (!entry.active) forget(entry);
-    }
-    const handle = resource(query);
+    const handle: CachedResource<T> = resource(
+      query,
+      () => released(handle),
+      // Returning to an evicted route must join the current reader for
+      // that key. Never reopen a disposed profile through an old route.
+      () => (cache.get(query.key) === handle ? handle : preload(query)),
+    );
     cache.set(query.key, handle);
     for (const key of handle.dependencies) {
       let group = index.get(key);
@@ -56,6 +92,7 @@ export function createCache(capacity: number) {
       }
       group.add(handle);
     }
+    touch(handle);
     return handle;
   }
   function invalidate(keys: readonly string[]) {
@@ -76,6 +113,7 @@ export function createCache(capacity: number) {
       return handle.hasValue ? handle.refresh() : handle.ready;
     },
     clear() {
+      closed = true;
       for (const entry of cache.values()) forget(entry);
     },
   };

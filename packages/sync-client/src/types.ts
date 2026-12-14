@@ -36,6 +36,8 @@ export type LiveQuery<T> = {
 
 export interface Resource<T> extends Store<T> {
   readonly key: string;
+  /** Resolve a retained route handle after eviction. A closed profile stays closed. */
+  current(): Resource<T>;
   /** Shared cold-read promise. Background refreshes never replace it. */
   readonly ready: Promise<void>;
   readonly hasValue: boolean;

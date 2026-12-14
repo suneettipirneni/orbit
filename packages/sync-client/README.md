@@ -71,8 +71,17 @@ client.dispose();
   callback returns a settlement function. Failure calls it without a receipt. For a command
   that returns `void`, return an explicit receipt instead if settlement needs to distinguish
   success. Use pure projections. The client replays them after any earlier edit settles.
-- The default cache target is 128 queries. Observed, loading and optimistic entries are
-  retained. Reacquire idle handles by key after navigation. Dispose on profile change.
+- The cache keeps the 128 most recently requested queries by default. Set `capacity`
+  to a positive integer to tune this. Older pages stay live while observed, loading
+  or carrying an optimistic edit. They expire when the last of those reasons ends,
+  even if the user stops navigating. The limit counts queries. A large result
+  still needs pagination.
+- A route can outlive its page. React's `useLiveQuery` and `useQueryError` resolve
+  the current handle automatically. In imperative code, use `await client.read(query)`
+  for a single value. For a subscription, call `const page = oldHandle.current()`,
+  subscribe immediately and await `page.ready` before the first read. Unsubscribe
+  on exit. Dispose the client on profile replacement. An old handle cannot open
+  the closed profile again.
 
 ## Recovering a lost local reply
 

@@ -2,14 +2,14 @@
 
 <!-- sync:summary -->
 
-**59.2% verified · 40.8% remaining**
+**60.5% verified · 39.5% remaining**
 
-45 of 76 checks verified. Of the 31 remaining, 12 are partial and 19 are open.
+46 of 76 checks verified. Of the 30 remaining, 12 are partial and 18 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 6/8      | 2       | 0    | 75.0%    |
-| 1. Local client and React    | 9/12     | 2       | 1    | 75.0%    |
+| 1. Local client and React    | 10/12    | 2       | 0    | 83.3%    |
 | 2. Two replicas              | 11/13    | 1       | 1    | 84.6%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 6/19     | 6       | 7    | 31.6%    |
@@ -54,7 +54,7 @@ It never awards credit based on a test count.
 - [x] Protect drafts from [incoming field and deck edits on iOS](../apps/mobile/modules/orbit-anki/tests/EditorSyncTests.swift).
 - [ ] **Partial** Verify shared review and rename hooks end to end in the packaged mobile UI. [Swift tests](../apps/mobile/modules/orbit-anki/tests/RelayTests.swift) cover the native bridge.
 - [ ] **Partial** Run the complete browse, save, grade, undo and restart flow with a never-settling network on every host. [Worker tests](../apps/sync/test/worker.test.ts) cover a subset.
-- [ ] Demonstrate bounded cache memory under rapid navigation and repeated profile changes with active React transitions.
+- [x] Demonstrate bounded cache memory under rapid navigation and repeated profile changes with active React transitions. [Chrome measurements](sync-measurements.md#cache-retention-during-react-transitions) track live snapshots across [12 profiles](../apps/sync/test/cache-transition.test.ts).
 
 ## 2. Two replicas
 

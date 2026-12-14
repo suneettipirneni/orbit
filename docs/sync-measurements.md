@@ -7,6 +7,39 @@ storage, encrypted relay and production web reviewer. Physical mobile devices,
 display scanout and actual WAN variability are unmeasured. Power mode was unrecorded. Each row
 is one run. The figures below cannot establish the full [interaction budgets](sync-engine.md#budgets-to-test).
 
+## Cache retention during React transitions
+
+The [Chrome test](../apps/sync/test/cache-transition.test.ts) uses a
+[test-only React workspace](../apps/web/test/cache-transition.tsx) with the
+real sync client, provider and live query hook. Each of 12 profiles starts on
+page 0, then requests 128 pages in a burst. The most recent read pauses while
+the original page stays visible. Every other profile closes during that pause.
+Its final read resolves after another profile opens with the same keys.
+
+```text
+16 recent keys             15 ready + 1 waiting
+visible page outside cache  1 ready, still subscribed
+                            -------------------------
+while waiting              16 snapshots, 17 live handles
+after navigation           16 cached + up to 1 previous React snapshot
+after closing               0 snapshots, 0 live handles
+```
+
+Each snapshot has a 64 KiB payload. A weak reference allows the test to count
+which snapshots survive a forced Chrome garbage collection without keeping
+them alive itself. Before clearing the snapshot on eviction, 129 snapshots
+survived the first completed transition. After the fix, each completed
+transition retained 17 at most, or 1,088 KiB of test payloads. Returning to
+the first page performed one fresh read. All 1,549 snapshots were collectible
+after closing. The [client tests](../packages/sync-client/test/cache.test.js)
+also exercise reverse completion order, live subscriptions and optimistic edits.
+
+This measures retained query payloads for fixed-size pages. Browser process
+memory, other application state, the size of individual results and the
+number of simultaneously active consumers have separate costs. Run with
+`ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/cache-transition.test.ts`
+on a machine with Chrome installed.
+
 ## Keyboard grading in Chrome
 
 The [keyboard benchmark](../apps/sync/benchmark-review.ts) opened Default in

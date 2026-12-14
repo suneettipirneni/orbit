@@ -30,18 +30,27 @@ export interface CachedResource<T> extends Resource<T> {
 
 // A resource owns one local read. Optimistic projections are replayed over
 // the latest committed base, so rolling back one edit preserves newer edits.
-export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
+// Every reason to keep a page alive has a matching release point.
+// We notify the cache when a read settles, a listener detaches or a
+// prediction is removed. Other readers can still be using that page,
+// so the cache checks active before it disposes anything.
+export function resource<T>(
+  query: LiveQuery<T>,
+  released: () => void,
+  current: () => Resource<T>,
+): CachedResource<T> {
   const state = store(0);
   const layers = new Map<symbol, Projection<T>>();
   const controller = new AbortController();
   const { signal } = controller;
-  let base: T, view: T, failure: unknown, inflight: Promise<void> | undefined;
-  let dirty = false,
-    loaded = false;
+  let snapshot: { base: T; view: T } | undefined;
+  let failure: unknown, inflight: Promise<void> | undefined;
+  let dirty = false;
   function publish() {
-    let next = base;
+    if (!snapshot) return;
+    let next = snapshot.base;
     for (const project of layers.values()) next = project(next);
-    view = next;
+    snapshot.view = next;
     state.publish(state.getSnapshot() + 1);
   }
   async function load() {
@@ -53,8 +62,7 @@ export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
         const result = await query.load(signal);
         if (signal.aborted) throw signal.reason;
         if (dirty) continue;
-        base = result;
-        loaded = true;
+        snapshot = { base: result, view: result };
         failure = undefined;
         publish();
       } catch (error) {
@@ -71,14 +79,13 @@ export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
         //
         // Keep a successful snapshot's exact reference on failure. Readers
         // subscribed only to data should not rerender for an error change.
-        if (!loaded && query.initialErrorValue !== undefined) {
-          base = query.initialErrorValue;
-          loaded = true;
+        if (!snapshot && query.initialErrorValue !== undefined) {
+          snapshot = { base: query.initialErrorValue, view: query.initialErrorValue };
           publish();
           continue;
         }
         state.publish(state.getSnapshot() + 1);
-        if (!loaded) throw error;
+        if (!snapshot) throw error;
       }
     } while (dirty);
   }
@@ -91,6 +98,7 @@ export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
       inflight = load().finally(() => {
         inflight = undefined;
         if (dirty && !signal.aborted) void refresh().catch(() => {});
+        else if (!signal.aborted) released();
       });
     }
     return inflight;
@@ -99,8 +107,8 @@ export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
   // A command can return enough data to update the view without another
   // read. Any older read must be discarded before it can overwrite this.
   function update(project: Projection<T>) {
-    if (!loaded || signal.aborted) throw Error("Load a local snapshot before editing.");
-    base = project(base);
+    if (!snapshot || signal.aborted) throw Error("Load a local snapshot before editing.");
+    snapshot.base = project(snapshot.base);
     if (inflight) dirty = true;
     publish();
   }
@@ -108,45 +116,64 @@ export function resource<T>(query: LiveQuery<T>): CachedResource<T> {
   void ready.catch(() => {});
   return {
     key: query.key,
+    current,
     ready,
     refresh,
     update,
     dependencies: new Set(query.dependencies ?? []),
     get hasValue() {
-      return loaded;
+      return snapshot !== undefined;
     },
     get active() {
       return state.observed || layers.size > 0 || !!inflight;
     },
     getSnapshot() {
-      if (!loaded) throw Error("Await resource.ready before reading a local snapshot.");
-      return view;
+      if (signal.aborted) throw Error("This page expired. Reacquire it with resource.current().");
+      if (!snapshot) throw Error("Await resource.ready before reading a local snapshot.");
+      return snapshot.view;
     },
     getError: () => failure,
-    subscribe: state.subscribe,
+    subscribe(listener) {
+      const detach = state.subscribe(listener);
+      return () => {
+        detach();
+        released();
+      };
+    },
     invalidate() {
       dirty = true;
       return refresh();
     },
     dispose() {
+      // React may still hold handles in its transition queue after
+      // moving past those pages. Dropping the cache entry alone would
+      // leave the whole result reachable through each handle's closure.
+      // Keep only enough to reacquire a page if it is visited again.
+      snapshot = undefined;
+      failure = undefined;
       controller.abort();
       layers.clear();
       state.clear();
     },
     optimistic(project) {
-      if (!loaded || signal.aborted) throw Error("Load a local snapshot before editing.");
+      if (!snapshot || signal.aborted) throw Error("Load a local snapshot before editing.");
       const id = Symbol();
       layers.set(id, project);
       try {
         publish();
       } catch (error) {
         layers.delete(id);
+        released();
         throw error;
       }
       return (commit) => {
         if (!layers.delete(id)) return;
-        if (commit) update(commit);
-        else publish();
+        try {
+          if (commit) update(commit);
+          else publish();
+        } finally {
+          released();
+        }
       };
     },
   };

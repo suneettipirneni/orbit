@@ -737,6 +737,13 @@ function SyncIndicator() {
   leaving the deck list and search in place. The [Chrome regression test](../apps/sync/test/library-read.test.ts)
   checks focus and input text through failure and recovery. For mount-only reads use the existing
   [`useAsyncRead`](../packages/react-hooks/src/use-async-read.ts) above the consuming boundary.
+- Cache by request order. The [TypeScript cache](../packages/sync-client/src/cache.ts)
+  holds a bounded set of recent keys and keeps older keys only during an active
+  read, subscription or optimistic edit. Releasing any of those can evict a page
+  without a later navigation. React can still hold the handle in a pending
+  transition, so eviction also releases the snapshot. On return, the hook calls
+  `current()` to acquire the live page before reading its promise. See the
+  [Chrome retention test](sync-measurements.md#cache-retention-during-react-transitions).
 - Keep ready resources ready. [`useSyncExternalStore`](https://react.dev/reference/react/useSyncExternalStore)
   supplies cached, immutable snapshots with structural sharing and selector equality. Never
   suspend on a changing external-store value. External-store updates can force blocking work.
