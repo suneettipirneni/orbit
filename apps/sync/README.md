@@ -100,6 +100,15 @@ Original collection** and reopen to return to your local data. Only one paired c
 is supported. The app stores the connection credentials in Keychain. Remove the invitation
 from Files when finished. The widget continues to reflect the original collection.
 
+If Orbit reports a missing database, link or media folder, keep the device's
+remaining files together. Restore the original profile with its matching key,
+database, SQLite sidecar files, `collection.media` and `orbit-media` from a
+consistent copy. Never create an empty folder to silence a warning. An empty
+folder can look like a request to delete every attachment. Reopen the same
+profile after repair. Starting from a new invitation cannot recover grades
+that only exist in this device's queue. On iOS the account reference still
+needs its matching Keychain entry on this device.
+
 For another Mac or browser workspace, install the verified seed into a new directory.
 
 ```sh

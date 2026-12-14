@@ -1,3 +1,17 @@
+// The bridge is the boundary between the shared TypeScript client and
+// the phone's private database. JS asks for one action at a time. Swift
+// returns a result or a progress report. The collection key stays here.
+//
+//   tap Good -> grade(token) -> local save -> next question
+//                                   |
+//                             encrypted queue
+//                                   |
+//   scheduler -> syncOrbit(wait) -> relay -> replay -> updated counts
+//
+// The grade promise finishes after the local save. Awaiting syncOrbit
+// inside grade would make each answer wait for the network. See the
+// adapter in apps/mobile/src/sync.ts for the two independent loops.
+
 import ExpoModulesCore
 import Foundation
 
@@ -26,13 +40,19 @@ public final class OrbitAnkiModule: Module {
         }
 
         let db = collection
-        Function("hasOrbitProfile") { OrbitProfile.installed }
+        // Keep the profile chooser available if the selected copy needs
+        // repair. The user can still switch explicitly to the original.
+        Function("hasOrbitProfile") { OrbitProfile.installed || OrbitProfile.selected }
         Function("selectOrbitProfile") { (paired: Bool) throws in
             try OrbitProfile.choose(paired)
         }
         AsyncFunction("pairOrbit") { (uri: String) async throws in
             try await OrbitProfile.join(uri)
         }
+        // Status reads use disk alone. The first library view can show
+        // "2 changes saved" in airplane mode after a cold start. The
+        // step calls below can wait for another device without blocking
+        // these reads. A null step means this profile has no such link.
         AsyncFunction("orbitMediaStatus") { () async throws -> String in
             try await db.transfers.localStatus(owner: db)
         }
@@ -85,6 +105,9 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("library") { () async throws -> String in
             try await json(db.library())
         }
+        // The editor may have opened before a remote rename arrived.
+        // Pass the name the user actually saw. Returning a comparison
+        // keeps their draft on screen so they can choose what to save.
         AsyncFunction("submitDeck") { (name: String, id: String?, expected: String?) async throws -> String in
             if id != nil && expected == nil { throw OrbitError("Reopen the deck to load its current name.") }
             do {
@@ -153,6 +176,9 @@ public final class OrbitAnkiModule: Module {
             guard let uuid = UUID(uuidString: token) else { throw OrbitError("Invalid review.") }
             try await db.buryReview(uuid)
         }
+        // A token names one showing of a question. Even if the same
+        // card appears again in a minute, a late tap from the previous
+        // showing must never count as the answer to that new turn.
         AsyncFunction("grade") { (token: String, rating: String, session: String) async throws -> [Int] in
             guard let uuid = UUID(uuidString: token), let grade = Grade(rawValue: rating) else {
                 throw OrbitError("Invalid rating.")

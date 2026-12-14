@@ -1,44 +1,19 @@
+// A Collection actor owns one open database for its lifetime. An actor
+// runs one synchronous piece of work at a time. While a sync request
+// awaits a reply, this same actor can read a card or save another answer.
+//
+//   network       send A -------- waiting -------- receive positions 41..52
+//   actor         read A    grade B    read card   apply 41..44    grade C
+//
+// The wait is outside the database transaction. When replay resumes,
+// inspect the current card again. An earlier answer can have changed it.
 import Foundation
-#if SWIFT_PACKAGE
-import COrbit
-#endif
-
-typealias Object = [String: Any]
-
-extension Dictionary where Key == String, Value == Any {
-    func read<T>(_ key: String) throws -> T {
-        guard let value = self[key] as? T else {
-            throw OrbitError("Anki returned an unexpected value for \(key).")
-        }
-        return value
-    }
-}
-
-// The handle never leaves Collection's actor. Only Sendable models reach SwiftUI.
-final class Backend {
-    let pointer: OpaquePointer
-
-    init() throws {
-        guard let handle = orbit_create() else { throw OrbitError("Couldn’t start Anki.") }
-        pointer = handle
-    }
-
-    deinit { orbit_destroy(pointer) }
-
-    func data(_ method: String, _ input: Object) throws -> Data {
-        let json = try JSONSerialization.data(withJSONObject: input)
-        var failed = false
-        let output = orbit_call(pointer, method, String(decoding: json, as: UTF8.self), &failed)
-        defer { orbit_free_string(output) }
-        if failed { throw OrbitError(String(cString: output)) }
-        return Data(bytes: output, count: strlen(output))
-    }
-}
 
 actor Collection {
     let folder: URL
     let transfers: OrbitMedia
     private var media: URL { folder.appending(path: "collection.media") }
+    private let requiresPairing: Bool
     private var backend: Backend?
     var orbitLink: OrbitLink?
     var checkedLegacyHistory = false
@@ -65,7 +40,8 @@ actor Collection {
     var widgetRefresh: Task<Void, Never>?
     var lastSnapshot: WidgetSnapshot?
 
-    init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil) {
+    init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil, requiresPairing: Bool = false) {
+        self.requiresPairing = requiresPairing
         self.widgetFile = widgetFile
         self.folder = folder
         transfers = OrbitMedia(folder: folder)
@@ -87,14 +63,10 @@ actor Collection {
 
     private func engine() throws -> Backend {
         if let backend { return backend }
-        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        // Publish the handle only after checking the profile and enabling
+        // the outbox. A retry after repair must start with a fresh handle.
         let handle = try Backend()
-        _ = try handle.data("OpenCollection", [
-            "collectionPath": folder.appending(path: "collection.anki2").path,
-            "mediaFolderPath": media.path, "mediaDbPath": media.path + ".db2"
-        ])
-        if let link = try OrbitLink.read(folder) {
-            _ = try handle.data("OrbitSync", ["action": "enable", "key": link.key])
+        if let link = try handle.openProfile(in: folder, requiresPairing: requiresPairing) {
             try importStudyShelf(handle)
             orbitLink = link
         }
@@ -105,6 +77,10 @@ actor Collection {
     @discardableResult
     func call(_ method: String, _ input: Object = [:]) throws -> Object {
         let data = try engine().data(method, input)
+        // The call above has already saved any new encrypted change. If
+        // the relay is waiting for another device to write, stop waiting
+        // and let the scheduler send this change now. A sync command's
+        // own outbox reads must never interrupt the request they serve.
         if let idleRequest, method != "OrbitSync",
            (try? rows("SELECT 1 FROM orbit_outbox LIMIT 1", []).isEmpty) == false {
             idleRequest.cancel()
@@ -116,13 +92,7 @@ actor Collection {
     }
 
     func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
-        let data = try engine().data("DBCommand", [
-            "kind": "query", "sql": sql, "args": args, "first_row_only": false
-        ])
-        guard let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]] else {
-            throw OrbitError("Couldn’t read the collection.")
-        }
-        return rows
+        try engine().rows(sql, args)
     }
 
     // Read the same sanitized dictionaries used by encrypted pairing. Join

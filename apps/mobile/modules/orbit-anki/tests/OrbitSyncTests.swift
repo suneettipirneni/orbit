@@ -30,8 +30,11 @@ extension Collection {
         try call("CloseCollection")
     }
 
-    fileprivate func seedReplica() throws {
+    fileprivate func seedReplica(key: String) throws {
         try sampleDeck()
+        // Mirror Mac enrollment. Both copies must already have the same
+        // stream identity before either phone tries to open its link.
+        try call("OrbitSync", ["action": "enable", "key": key])
         try call("CloseCollection")
     }
 }
@@ -39,9 +42,10 @@ extension Collection {
 struct OrbitSyncTests {
     func replicas(at root: URL) async throws -> (Collection, Collection) {
         let a = root.appending(path: "A"), b = root.appending(path: "B")
-        try await Collection(folder: a).seedReplica()
+        let key = String(repeating: "a", count: 64)
+        try await Collection(folder: a).seedReplica(key: key)
         try FileManager.default.copyItem(at: a, to: b)
-        let config = ["key": String(repeating: "a", count: 64), "token": String(repeating: "b", count: 64),
+        let config = ["key": key, "token": String(repeating: "b", count: 64),
                       "url": "http://127.0.0.1:4181/v1/changes"]
         for folder in [a,b] {
             try JSONEncoder().encode(config).write(to: folder.appending(path: "orbit-sync.json"))

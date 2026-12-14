@@ -19,6 +19,28 @@ cursor 41                          log ends at 41                cursor 41
 
 The arrows show one possible order. Either device can receive the decision first.
 
+## Before the first tap, which copy is open?
+
+Pairing gives each device a copy of the same starting collection. Think of
+a deck already present on both devices when you pair. If you rename it,
+the relay records the rename. It has no earlier “create deck” entry to send
+if a device loses its database. Even a perfect list of later changes needs
+the original starting point.
+
+```text
+Initial copy        Later changes             Result
+deck 17, "Plants" + rename 17 to "Botany" -> deck 17, "Botany"
+empty database    + rename 17 to "Botany" -> which deck is 17?
+```
+
+The [iOS opener](../apps/mobile/modules/orbit-anki/ios/OpenProfile.swift)
+and [desktop and web owner](../packages/collection/src/native/replica-files.ts)
+check the files before the database engine can create replacements. A missing
+media folder matters for the same reason. The scanner remembers which files
+were present. Recreating an empty folder could tell every other device that
+the user deleted all of them. See the [restore test](../apps/sync/test/profile-recovery.test.ts)
+for a grade saved just before the files go missing.
+
 ## 1. What did the tap save?
 
 A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../packages/anki-core/native/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. It also records an encrypted description of the change in a queue called the **outbox**. If saving that queue entry fails, the database rolls back the grade too.

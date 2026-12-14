@@ -15,15 +15,17 @@ enum OrbitProfile {
     }
 
     static var selected: Bool {
-        installed && UserDefaults.standard.bool(forKey: preference)
+        // A missing account file must not silently switch the next grade
+        // to the user's original library. Keep the explicit selection.
+        UserDefaults.standard.bool(forKey: preference)
     }
 
     static func open() -> Collection {
-        if selected { return Collection(folder: OrbitPairing.paired) }
+        if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true) }
         #if DEBUG
         let replica = URL.documentsDirectory.appending(path: "Orbit Replica")
         if FileManager.default.fileExists(atPath: replica.appending(path: "orbit-sync.json").path) {
-            return Collection(folder: replica)
+            return Collection(folder: replica, requiresPairing: true)
         }
         #endif
         return Collection(widgetFile: WidgetSnapshot.file)

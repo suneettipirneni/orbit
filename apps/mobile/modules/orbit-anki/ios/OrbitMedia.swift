@@ -48,7 +48,7 @@ actor OrbitMedia {
     // Hydrate the attachment count from disk even when the first request
     // stalls or the device reopens in airplane mode.
     func localStatus(owner: Collection) async throws -> String {
-        guard let link = try OrbitLink.read(folder) else { return "null" }
+        guard let link = try await owner.attachmentLink(for: folder) else { return "null" }
         let state = try await status(link, owner: owner)
         let bytes = try JSONSerialization.data(withJSONObject: state)
         return String(decoding: bytes, as: UTF8.self)
@@ -81,7 +81,7 @@ actor OrbitMedia {
     }
 
     func step(wait: Bool, owner: Collection) async throws -> OrbitProgress? {
-        guard let link = try OrbitLink.read(folder) else { return nil }
+        guard let link = try await owner.attachmentLink(for: folder) else { return nil }
         guard !running else { throw OrbitError("Media exchange in progress.") }
         running = true
         defer { running = false }

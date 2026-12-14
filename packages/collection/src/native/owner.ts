@@ -20,6 +20,7 @@ import { readLegacyProfile } from "./legacy-profile/index.ts";
 import { libraryCommands, studyTiming } from "./library.ts";
 import { maintenanceCommands } from "./maintenance/index.ts";
 import { createSyncController } from "./sync/index.ts";
+import { checkReplicaFiles } from "./replica-files.ts";
 import { openOrbitSync } from "./orbit-sync.ts";
 import { backupFolder } from "./transfers/backups.ts";
 import { transferCommands } from "./transfers/index.ts";
@@ -30,6 +31,7 @@ export function openOwner(
   notify: (event: string) => void,
   enqueue: (work: () => void) => void,
 ) {
+  checkReplicaFiles(source.databasePath);
   const core = openCollection(source.databasePath, {
     create,
     language: source.language,

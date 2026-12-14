@@ -1,0 +1,49 @@
+import Foundation
+#if SWIFT_PACKAGE
+import COrbit
+#endif
+
+typealias Object = [String: Any]
+
+extension Dictionary where Key == String, Value == Any {
+    func read<T>(_ key: String) throws -> T {
+        guard let value = self[key] as? T else {
+            throw OrbitError("Anki returned an unexpected value for \(key).")
+        }
+        return value
+    }
+}
+
+// This is the Swift end of the Rust bridge. Each actor owns its own
+// handle. Sharing one pointer between Collection and OrbitMedia would let
+// two tasks enter the same native state at once. Keep the handle private
+// and copy the reply into Swift Data before freeing the Rust string.
+final class Backend {
+    private let pointer: OpaquePointer
+
+    init() throws {
+        guard let handle = orbit_create() else { throw OrbitError("Couldn’t start Anki.") }
+        pointer = handle
+    }
+
+    deinit { orbit_destroy(pointer) }
+
+    func data(_ method: String, _ input: Object) throws -> Data {
+        let json = try JSONSerialization.data(withJSONObject: input)
+        var failed = false
+        let output = orbit_call(pointer, method, String(decoding: json, as: UTF8.self), &failed)
+        defer { orbit_free_string(output) }
+        if failed { throw OrbitError(String(cString: output)) }
+        return Data(bytes: output, count: strlen(output))
+    }
+
+    func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
+        let data = try self.data("DBCommand", [
+            "kind": "query", "sql": sql, "args": args, "first_row_only": false
+        ])
+        guard let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]] else {
+            throw OrbitError("Couldn’t read the collection.")
+        }
+        return rows
+    }
+}

@@ -1,0 +1,96 @@
+import Foundation
+import Testing
+@testable import OrbitAnki
+
+private extension Collection {
+    func closeProfile() throws { try call("CloseCollection") }
+
+    func reviewCount() throws -> Int {
+        try #require(rows("SELECT count(*) FROM revlog", []).first?.first as? Int)
+    }
+}
+
+struct ProfileRecoveryTests {
+    @Test func missingDatabaseOrLinkKeepsTheOfflineGradeRecoverable() async throws {
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (mac, phone) = try await OrbitSyncTests().replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let turn = try #require(try await phone.next(deck.deckId))
+        try await phone.grade(turn.id, .easy)
+        let packet = try await phone.firstChange()
+        try await phone.closeProfile()
+
+        let folder = root.appending(path: "B")
+        let database = folder.appending(path: "collection.anki2")
+        let backup = root.appending(path: "original.anki2")
+        let config = folder.appending(path: "orbit-sync.json")
+        let savedLink = root.appending(path: "original.json")
+        let reopened = Collection(folder: folder, requiresPairing: true)
+        try files.moveItem(at: database, to: backup)
+        await #expect(throws: OrbitError.self) { try await reopened.openIfNeeded() }
+        #expect(!files.fileExists(atPath: database.path))
+        try Data().write(to: database)
+        await #expect(throws: OrbitError.self) { try await reopened.openIfNeeded() }
+        #expect(try Data(contentsOf: database).isEmpty)
+        try files.removeItem(at: database)
+        try files.moveItem(at: backup, to: database)
+
+        // A database with no link might look local. Its enrollment row
+        // must protect it even if the caller doesn't know it was paired.
+        try files.moveItem(at: config, to: savedLink)
+        await #expect(throws: OrbitError.self) { try await Collection(folder: folder).openIfNeeded() }
+        try files.moveItem(at: savedLink, to: config)
+
+        // Retry on the same actor. A failed open cannot cache an empty
+        // database or create a second ID for the original answer.
+        let restored = try await reopened.firstChange()
+        #expect(restored.id == packet.id && restored.body == packet.body)
+        #expect(try await reopened.reviewCount() == 1)
+        #expect(try await mac.applyOrbit(1, id: restored.id, body: restored.body, verdict: "accepted"))
+        #expect(try await mac.reviewCount() == 1)
+    }
+
+    @Test func missingMediaRootDoesNotBecomeADeletionOfEveryFile() async throws {
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (mac, phone) = try await OrbitSyncTests().replicas(at: root)
+        let folder = root.appending(path: "B")
+        let media = folder.appending(path: "collection.media")
+        let original = root.appending(path: "saved")
+        _ = try await phone.transfers.localStatus(owner: phone)
+        try await phone.closeProfile()
+        try files.moveItem(at: media, to: original)
+        let reopened = Collection(folder: folder)
+        await #expect(throws: OrbitError.self) { _ = try await reopened.transfers.localStatus(owner: reopened) }
+        #expect(!files.fileExists(atPath: media.path))
+        try files.moveItem(at: original, to: media)
+        try await reopened.openIfNeeded()
+        await #expect(throws: OrbitError.self) { _ = try await reopened.transfers.localStatus(owner: mac) }
+        #expect(try await reopened.transfers.localStatus(owner: reopened) != "null")
+    }
+
+    @Test func aLinkAloneCannotEnrollAnUnrelatedLibrary() async throws {
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let folder = root.appending(path: "original")
+        let selected = Collection(folder: folder, requiresPairing: true)
+        await #expect(throws: OrbitError.self) { try await selected.openIfNeeded() }
+        #expect(!files.fileExists(atPath: folder.path))
+
+        let original = Collection(folder: folder)
+        try await original.sampleDeck()
+        try await original.closeProfile()
+        _ = try await OrbitSyncTests().replicas(at: root)
+        let link = folder.appending(path: "orbit-sync.json")
+        try files.copyItem(at: root.appending(path: "B/orbit-sync.json"), to: link)
+        await #expect(throws: OrbitError.self) { try await selected.openIfNeeded() }
+        try files.removeItem(at: link)
+        let local = Collection(folder: folder)
+        #expect(try await local.decks().contains(where: { $0.due > 0 }))
+        #expect(try await local.syncOrbit(wait: false) == nil)
+    }
+}
