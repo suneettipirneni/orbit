@@ -621,6 +621,17 @@ it unset for 10,000 revisions to one note. Add `ORBIT_SYNC_HEX=1` to compare
 identical delta windows with hex transfer. `ORBIT_SYNC_BASELINE=1` disables
 both the delta and Base64 extensions while retaining the same native apply code.
 
+The native owner spaces automatic [SQLite WAL checkpoints](https://sqlite.org/wal.html)
+at 3,072 pages on linked collections using the default interval. At 4 KiB per page
+this targets roughly 12 MiB of log growth between checkpoints. A large commit or
+active reader can allow more growth. Anki's synchronous setting stays unchanged.
+Set `ORBIT_SYNC_CHECKPOINT_PAGES=1000` to compare the SQLite default in disposable
+benchmark profiles. Compare the number of owner calls over 4 ms, p95, p99 and
+maximum times together. Less frequent checkpoints can make individual pauses longer.
+[Crash tests](test/crash-recovery.test.ts) stop a live writer after a local grade
+and again after a server commit with the receipt still outstanding. Both cases
+reopen and reconcile the original operation ID.
+
 A fetch wrapper adds a 50 ms round trip plus 20 Mbps transfer time for the
 JSON bytes in each direction. The benchmark schedules a grade and undo every
 100 ms on a separate card per device. The grade interval starts at the intended

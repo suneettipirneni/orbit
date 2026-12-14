@@ -1,0 +1,64 @@
+# Offline review measurements
+
+December 14, 2026 · Apple M1 · macOS 27.2.1 arm64 · Node 24.22.3 · release native engine and Rust server
+
+These are development measurements on one Mac. They cover the local scheduler,
+storage and encrypted relay. They exclude rendering, display refresh, physical
+mobile devices and actual WAN variability. Power mode was unrecorded. Each row
+is one run. The figures below cannot establish the full [interaction budgets](sync-engine.md#budgets-to-test).
+
+## Catch-up during study
+
+The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers
+to separate cards, then measured the author and a second device sequentially.
+Each leg paid a simulated 25 ms plus transfer time at 20 Mbps. Each client kept
+grading and undoing on a different card at approximately 100 ms intervals.
+The times below end at the original backlog's last cursor. The test then drained
+the extra grades and undos and checked all cards, notes, decks, review rows and
+resource versions for equality. All three runs passed with zero conflicts.
+
+| Transfer and SQLite checkpoint interval | Author upload | Author catch-up | Peer download | Peer catch-up | Native apply p95, author / peer |
+| --------------------------------------- | ------------: | --------------: | ------------: | ------------: | ------------------------------: |
+| Hex, 1,000 pages                        |      18.72 MB |         14.18 s |      19.08 MB |       13.34 s |                  8.99 / 4.12 ms |
+| Base64, 1,000 pages                     |      12.69 MB |         11.70 s |      13.00 MB |       11.00 s |                  8.96 / 4.36 ms |
+| Base64, 3,072 pages                     |      12.69 MB |         11.56 s |      13.00 MB |       10.87 s |                  3.43 / 3.24 ms |
+
+The first two runs use the same relay build and negotiated 256-entry window.
+The third changes the native checkpoint interval. MB counts serialized request
+or response bodies in the direction shown, including JSON framing. The author
+and peer processed their first pages in 143 and 277 ms in the third run.
+
+The larger interval reduces checkpoint frequency and allows more disk usage.
+In the third run 23 of 919 author calls and 17 of 1,049 peer calls exceeded
+4 ms. The longest were 16.36 and 14.55 ms. Native grade saves took 1.31 and
+1.48 ms at p95. Measured from the scheduled timer deadline through lookup
+and save, grade p95 was 7.80 and 9.54 ms. UI input to paint remains unmeasured.
+
+## Cost of a grade
+
+The [local benchmark](../apps/sync/benchmark.ts) ran 1,000 grade and undo cycles
+on each copy of a 100,000-card, 500-deck fixture. All 1,000 media-mode cycles
+began while the media worker was staging 4,096 attachments.
+
+| Mode                         | Grade p95 | Grade p99 | Undo p95 |
+| ---------------------------- | --------: | --------: | -------: |
+| Local only                   |  0.164 ms |  0.269 ms | 0.155 ms |
+| Offline capture              |  0.277 ms |  0.349 ms | 0.268 ms |
+| Capture during media staging |  0.321 ms |  1.013 ms | 0.307 ms |
+
+This timer covers the native answer call on an already queued card.
+It excludes scheduler lookup, UI and network time. Do not compare it directly
+with the timer-deadline numbers above.
+
+## Reproduce
+
+After the [native build](../apps/sync/README.md#verify), run from the repository root.
+
+```sh
+cargo build --manifest-path apps/sync/Cargo.toml --release --locked
+export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_HEX=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-backlog.ts
+ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-backlog.ts
+ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
+node apps/sync/benchmark.ts
+```

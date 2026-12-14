@@ -30,6 +30,16 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     readerSlices: number[] = [];
   const author = connect(mac, timeSlices(authorSlices));
   const reader = connect(phone, timeSlices(readerSlices));
+  // Only disposable benchmark profiles may override the native checkpoint interval.
+  if (process.env.ORBIT_SYNC_CHECKPOINT_PAGES !== undefined) {
+    const interval = Number(process.env.ORBIT_SYNC_CHECKPOINT_PAGES);
+    assert(
+      Number.isInteger(interval) && interval >= 128 && interval <= 8192,
+      "Use a checkpoint interval from 128 to 8192 pages.",
+    );
+    for (const peer of [author, reader]) peer.db.query("PRAGMA wal_autocheckpoint=" + interval);
+  }
+  const checkpointPages = author.db.query("PRAGMA wal_autocheckpoint")[0][0];
   const verify = (reviews ? reviewBacklog : editBacklog)(author.db, backlog);
   assert.equal(author.status().pending, backlog);
 
@@ -95,6 +105,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
     }
     const elapsed = performance.now() - start;
     verify(peer.db);
+    const slices = peer === author ? authorSlices : readerSlices;
     return {
       pages,
       sent,
@@ -102,7 +113,9 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
       first,
       elapsed,
       reviews: timings.length,
-      owner: percentiles(peer === author ? authorSlices : readerSlices),
+      owner: percentiles(slices),
+      ownerOver4ms: slices.filter((ms) => ms > 4).length,
+      ownerCalls: slices.length,
       grade: percentiles(timings),
       wait: percentiles(waits),
       save: percentiles(saves),
@@ -111,6 +124,7 @@ test("reconnect after 10,000 offline changes while grading", async (t) => {
   console.log({
     baseline,
     hexOnly,
+    checkpointPages,
     backlog,
     workload: reviews ? "reviews" : "edits",
     unit: "ms",

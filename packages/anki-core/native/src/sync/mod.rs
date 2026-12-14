@@ -143,6 +143,12 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     for table in TABLES {
         table.install(&tx)?
     }
+    // The paired owner writes several indexes per grade and per echo.
+    // Spread automatic checkpoints over about 12 MiB at Anki's 4 KiB
+    // page size. Leave commit durability and custom host settings intact.
+    if tx.pragma_query_value(None, "wal_autocheckpoint", |r| r.get::<_, i64>(0))? == 1000 {
+        tx.pragma_update_and_check(None, "wal_autocheckpoint", 3072, |_| Ok(()))?;
+    }
     tx.commit()?;
     status(db)
 }

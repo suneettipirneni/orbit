@@ -41,6 +41,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
 [offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
 [interrupted catch-up](../apps/sync/test/offline.test.ts),
+[abrupt termination with a pending grade](../apps/sync/test/crash-recovery.test.ts),
 [compact acknowledgements and failed local writes](../apps/sync/test/delta.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
 and the [iOS simulator](../apps/sync/test/ios.test.ts). The remaining sections describe the
 full milestone, including targets that have yet to be measured.
@@ -171,6 +172,8 @@ comparative measurements of Linear.
   grading it. Show when a deck is fully available offline.
 
 ### Budgets to test
+
+[Mac measurements and reproduction commands](sync-measurements.md) cover offline capture, media staging and a 10,000-review reconnect.
 
 Measure release builds on a reference Apple silicon Mac and physical iPhone and iPad. Record
 device, OS, refresh rate and power mode. Establish today's local-only baseline first.
