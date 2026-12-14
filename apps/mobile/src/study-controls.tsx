@@ -26,6 +26,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { useWindowDimensions, View, Text as Caption } from "react-native";
 
+import { ratingPressMs } from "@orbit/contracts/study-review";
 import { grades, type Grade } from "./collection";
 import { color, glassAvailable, gradeColors, s } from "./ui";
 
@@ -91,7 +92,7 @@ export function StudyActions({
               disabled(busy),
               ...(chosen ? [tint(gradeColors[i])] : []),
               scaleEffect(chosen ? 0.95 : 1),
-              animation(Animation.easeOut({ duration: 0.14 }), chosen),
+              animation(Animation.easeOut({ duration: ratingPressMs / 1000 }), chosen),
               accessibilityLabel(name + ", " + intervals[i]),
             ]}
           >

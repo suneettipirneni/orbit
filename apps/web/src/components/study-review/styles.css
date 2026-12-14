@@ -159,10 +159,10 @@
       animation: study-grade-in var(--motion-swap) var(--ease-settle);
     }
     .study-grade[data-selected] button::before {
-      animation: study-grade-fill var(--motion-swap) ease-out;
+      animation: study-grade-fill var(--rating-press) ease-out;
     }
     .study-stage:has(.study-grade[data-selected]) .study-content {
-      animation: study-depart var(--motion-swap) ease-in 80ms forwards;
+      animation: study-depart var(--rating-press) ease-in 25ms forwards;
     }
   }
   @keyframes study-grade-fill {

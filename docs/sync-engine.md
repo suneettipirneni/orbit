@@ -159,9 +159,19 @@ comparative measurements of Linear.
   next face in parallel. Only reveal the next actionable turn after the local scheduler commits
   and validates it. On local failure restore the answer and focus, explain the error and allow
   retry. A lost upload acknowledgement never rewinds a review.
+  Mac and web [prepare both faces](../apps/api/src/study/actions.ts) after the grade.
+  When replication races preparation, reuse them only if the scheduler reissues
+  the same turn and card ID. An edit to that card can leave its ID unchanged.
+  The [React queue](../apps/web/src/components/study-review/use-study-queue.ts) groups
+  notifications during presentation into one follow-up read. The 120 ms rating
+  feedback window is an Orbit interaction choice. Reduced motion skips it.
 - **Receive a change.** Patch visible rows in place. Retain scroll, selection, keyboard focus
   and unsaved text. Keep a revealed card visually stable. If its content or schedule changed,
   invalidate its turn, reject stale grades and offer the updated card.
+- **Stay offline.** A local write updates the pending count without restarting
+  a failed network request. The [session loop](../packages/sync-client/src/session.js)
+  retries with jitter. Browser connectivity, app resume and manual retry can
+  shorten that wait. Only explicit retry can resume a denied session.
 - **Know when attention matters.** Show last successful sync, pending changes, media readiness
   and device progress on demand. After 10 seconds with unsent work show a quiet “Saved on this
   device” status. Surface conflicts, storage exhaustion and sign-in recovery with a specific
@@ -173,7 +183,7 @@ comparative measurements of Linear.
 
 ### Budgets to test
 
-[Mac measurements and reproduction commands](sync-measurements.md) cover offline capture, media staging and a 10,000-review reconnect.
+[Mac measurements and reproduction commands](sync-measurements.md) cover the web reviewer, offline capture, media staging and a 10,000-review reconnect.
 
 Measure release builds on a reference Apple silicon Mac and physical iPhone and iPad. Record
 device, OS, refresh rate and power mode. Establish today's local-only baseline first.

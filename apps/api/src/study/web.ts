@@ -40,18 +40,22 @@ export function webStudy(scheduler: Call, openFrame: () => Promise<string>) {
 
   async function present(s: StudySession, feedback?: Promise<void>): Promise<WebStudy> {
     const id = s.id;
-    const start = revision;
-    const valid = () => revision === start;
     // A failed preload must never turn a durable grade or undo into a
     // rejected mutation. The UI can retry the queue read separately.
-    const next = await turns.prepare(s, valid).catch(() => undefined);
-    if (feedback) await feedback;
-    if (!valid() || next === undefined) return { id };
+    const next = await turns
+      .prepare(
+        s,
+        () => revision,
+        () => session === s,
+        feedback,
+      )
+      .catch(() => undefined);
+    if (next === undefined) return { id };
     if (!next) {
       finish(s, false);
       return { id, next: null };
     }
-    return { id, next: { card: s.present(next.card), face: next.face } };
+    return { id, next };
   }
 
   async function route({ command, input }: Request) {

@@ -1,6 +1,6 @@
 import type { BrowserReview } from "./web-review";
 import type { WebStudy } from "@orbit/contracts/study-review";
-import { reviewChange } from "@orbit/contracts/study-review";
+import { ratingPressMs, reviewChange } from "@orbit/contracts/study-review";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 
@@ -98,22 +98,19 @@ function StudyTurn({
       if (advance && advance !== "bury") selectRating(advance);
       update({ error: "" });
       try {
-        const receipt =
-          web && advance ? await web.submit(() => operation(signal)) : await operation(signal);
-        if (advance && !signal.aborted) {
-          // A completed turn cannot be graded again while the next card is arriving.
-          update({ committed: advance });
-          // Electron delivers its prepared turn via IPC. In a browser
-          // the local command response carries the same presentation.
-          if (web) {
-            if (receipt?.next === null) web.finish();
-            else await next(receipt?.next);
-          }
-        }
+        // Electron delivers its prepared turn via IPC. In a browser
+        // the local command response carries the same presentation.
+        if (web && advance)
+          await next({
+            submit: () => web.submit(() => operation(signal)),
+            signal,
+            finish: web.finish,
+          });
+        else await operation(signal);
+        if (advance && !signal.aborted) update({ committed: advance });
       } catch (e) {
         if (signal.aborted) return;
         setAutoAdvance(false);
-        if (web) void next();
         update({
           error: e instanceof Error ? e.message : "The study action failed.",
         });
@@ -220,7 +217,12 @@ function StudyTurn({
         className="study-stage"
         data-grouped={!!height || undefined}
         data-rendered={state.renderedFace?.side}
-        style={{ "--study-height": height + "px" } as CSSProperties}
+        style={
+          {
+            "--study-height": height + "px",
+            "--rating-press": ratingPressMs + "ms",
+          } as CSSProperties
+        }
       >
         <div className="study-content">
           <Read source={source} fallback={<CardFaceLoading />} failure={() => null}>

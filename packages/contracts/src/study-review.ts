@@ -2,8 +2,10 @@ import type { StudyGrade, StudyLogEntry, StudyQueueCard } from "@orbit/anki-rend
 import type { LayoutCommands } from "./template-layout";
 export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
 
-// Leave enough time for the rating fill to settle before replacing the controls.
-export const ratingFeedbackMs = 240;
+// Both hosts save immediately. Keep a short press animation with two
+// frames of headroom at 60 Hz, then start the next question's timer.
+export const ratingPressMs = 70;
+export const ratingFeedbackMs = 120;
 
 // Only the reviewer receives the next presentation, after the previous
 // turn has been committed and Anki has selected its successor.

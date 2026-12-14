@@ -561,6 +561,8 @@ export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
 node apps/sync/benchmark-import.ts
 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
+pnpm --filter @orbit/web build
+node --test apps/sync/benchmark-review.ts
 ```
 
 The attachment benchmark measures native note saves with changed files and repeat
@@ -583,7 +585,13 @@ resumes the file and sends another attachment back. It also saves a note with a
 new audio reference and overwrites the file before upload. The Mac verifies the
 saved version and the replacement.
 
-The review benchmark measures native grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
+The [keyboard benchmark](benchmark-review.ts) uses installed Google Chrome, the
+production web bundle, a local native worker and disposable profiles. It runs
+16 grades per case, verifies the question and answer text, and checks that
+each keypress commits once. See [measurements](../../docs/sync-measurements.md)
+for the viewport, motion settings and timing boundaries.
+
+The native benchmark measures grade and undo calls using a temporary 500-deck, 100,000-card collection. It compares
 local, offline capture and capture while staging 4,096 attachments. The overlap count
 shows how many grade calls began before the staging callback. This excludes UI and
 network latency.

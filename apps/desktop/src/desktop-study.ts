@@ -33,6 +33,7 @@ export function desktopStudy({
   let session: StudySession | undefined;
   let advancing = false;
   let revision = 0;
+  let localRevision = 0;
   let opening: { id: string; read: Promise<Commands["schedulerQueue"]["output"]> } | undefined;
   let pending: Promise<unknown> = Promise.resolve();
   const viewer = studyReviewWindow(workspaceUrl, (id) => {
@@ -133,14 +134,20 @@ export function desktopStudy({
 
       // Read failures must never retry a committed rating. A refresh without
       // a payload uses the normal queue read and its existing retry UI.
-      const committed = revision;
+      // Only replicated writes pass through the scheduler's dependency
+      // check. A local editor or profile change still forces a fresh read.
+      const committed = localRevision;
       const next = await turns
-        .prepare(s, () => session === s && revision === committed)
+        .prepare(
+          s,
+          () => revision,
+          () => session === s && localRevision === committed,
+          feedback,
+        )
         .catch(() => undefined);
-      if (feedback) await feedback;
-      if (session === s && revision === committed) {
+      if (session === s && localRevision === committed) {
         if (next === null) await finish(s, false);
-        else if (next) prepared = { card: s.present(next.card), face: next.face };
+        else prepared = next;
       }
     } finally {
       advancing = false;
@@ -250,6 +257,7 @@ export function desktopStudy({
   };
   function refresh(fromSync = false) {
     if (fromSync) session?.synced();
+    else localRevision++;
     opening = undefined;
     revision++;
     // History notifications precede the mutation response. Rebuilding the

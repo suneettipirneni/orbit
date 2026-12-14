@@ -3,9 +3,50 @@
 December 14, 2026 · Apple M1 · macOS 27.2.1 arm64 · Node 24.22.3 · release native engine and Rust server
 
 These are development measurements on one Mac. They cover the local scheduler,
-storage and encrypted relay. They exclude rendering, display refresh, physical
-mobile devices and actual WAN variability. Power mode was unrecorded. Each row
+storage, encrypted relay and production web reviewer. Physical mobile devices,
+display scanout and actual WAN variability are unmeasured. Power mode was unrecorded. Each row
 is one run. The figures below cannot establish the full [interaction budgets](sync-engine.md#budgets-to-test).
+
+## Keyboard grading in Chrome
+
+The [keyboard benchmark](../apps/sync/benchmark-review.ts) opened Default in
+headless Chrome 159.0.8154.58, revealed each Basic card with Space and graded
+Easy with 4. Each condition used a fresh profile with the same 27 prompts.
+The local baseline had no replica. Offline runs stopped the server before
+launch. Catch-up started with 10,000 encrypted edits to an unrelated note.
+The fixture paced collection exchanges by 120 ms per call after the first
+answer. The cursor was partway through the backlog at 14 of 16 reduced-motion
+grades and 15 of 16 animated grades.
+
+[Timing](../apps/sync/test/grade-timing.ts) starts on keydown. Feedback is the
+first animation frame with the chosen button selected. Ready is the first
+frame where the new question reports rendered and Show answer is enabled.
+The final column samples once more after a paint opportunity. Times are in
+milliseconds. Each row has 16 grades, so nearest-rank p95 equals the maximum.
+Compare within a viewport. Normal motion includes a 120 ms press and release
+window. The narrow run uses Chrome's reduced-motion setting.
+
+| Viewport and motion | Replica    | Feedback p95 | Ready p50 | Ready p95 | Following frame p95 |
+| ------------------- | ---------- | -----------: | --------: | --------: | ------------------: |
+| 1100 × 740, normal  | Local only |         14.9 |     147.8 |     157.6 |               173.9 |
+| 1100 × 740, normal  | Offline    |         15.4 |     148.4 |     154.4 |               168.8 |
+| 1100 × 740, normal  | Catch-up   |         16.7 |     149.9 |     159.2 |               175.1 |
+| 390 × 790, reduced  | Local only |         17.4 |      21.3 |      36.2 |                52.3 |
+| 390 × 790, reduced  | Offline    |         15.9 |      22.1 |      33.0 |                47.9 |
+| 390 × 790, reduced  | Catch-up   |         18.6 |      22.0 |      35.7 |                51.9 |
+
+All 96 grades saved once. The harness checked each answer and the next question
+against the seed. No turn needed a second face request or sampled a frame with
+both the old answer gone and the new question unready. An earlier run sampled
+one such frame during reduced-motion catch-up. These samples cannot prove
+gap-free display or meet a one-frame feedback target on every device.
+
+Before scheduler ticket revalidation and the shorter feedback window, the
+animated catch-up run made 17 additional face requests in 16 grades and took
+275.3 ms at p95 to enable the next question. With retry backoff preserved
+through local writes, failed collection and media calls during the offline
+runs fell from 19 to 4 (reduced) and 20 to 6 (normal). Jitter varies the counts.
+The harness allows failed sync calls only in the deliberate outage.
 
 ## Catch-up during study
 
@@ -32,7 +73,7 @@ The larger interval reduces checkpoint frequency and allows more disk usage.
 In the third run 23 of 919 author calls and 17 of 1,049 peer calls exceeded
 4 ms. The longest were 16.36 and 14.55 ms. Native grade saves took 1.31 and
 1.48 ms at p95. Measured from the scheduled timer deadline through lookup
-and save, grade p95 was 7.80 and 9.54 ms. UI input to paint remains unmeasured.
+and save, grade p95 was 7.80 and 9.54 ms. These native timings exclude rendering.
 
 ## Cost of a grade
 
@@ -61,4 +102,7 @@ ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_HEX=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps
 ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 node apps/sync/benchmark.ts
+# Requires Google Chrome
+pnpm --filter @orbit/web build
+node --test apps/sync/benchmark-review.ts
 ```

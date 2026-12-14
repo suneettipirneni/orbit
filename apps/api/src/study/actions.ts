@@ -1,4 +1,4 @@
-import type { Call, Commands } from "@orbit/contracts";
+import type { Call, Commands, PreparedStudyTurn } from "@orbit/contracts";
 import type { StudySession } from "./session.ts";
 import { performance } from "node:perf_hooks";
 
@@ -42,20 +42,37 @@ export function studyActions(scheduler: Call, openFrame: () => Promise<string>) 
 
   // Never predict which card follows a grade. Prepare both faces after
   // local commit, then issue the presentation only once feedback settles.
-  async function prepare(s: StudySession, current: () => boolean) {
-    const card = await queue(s);
+  async function prepare(
+    s: StudySession,
+    revision: () => number,
+    current: () => boolean,
+    feedback?: Promise<void>,
+  ): Promise<PreparedStudyTurn | null | undefined> {
+    const start = revision();
+    const candidate = await queue(s);
     if (!current()) return;
+    const face = candidate
+      ? await Promise.all([
+          openFrame(),
+          scheduler("previewFace", {
+            cardId: candidate.cardId,
+            side: "question",
+            typedAnswer: "",
+            includeAnswer: true,
+          }),
+        ])
+      : undefined;
+    if (feedback) await feedback;
+    if (!current()) return;
+    // A sync page can land while the button fills. Ask the scheduler
+    // once for current counts and its ticket. A matching card ID alone
+    // cannot establish that its text, template and preset are unchanged.
+    const checkpoint = revision();
+    const card = checkpoint === start ? candidate : await queue(s);
+    if (!current() || checkpoint !== revision()) return;
     if (!card) return null;
-    const [frame, result] = await Promise.all([
-      openFrame(),
-      scheduler("previewFace", {
-        cardId: card.cardId,
-        side: "question",
-        typedAnswer: "",
-        includeAnswer: true,
-      }),
-    ]);
-    if (current()) return { card, face: { id: card.cardId, frame, card: result } };
+    if (!face || candidate?.turn !== card.turn || candidate.cardId !== card.cardId) return;
+    return { card: s.present(card), face: { id: card.cardId, frame: face[0], card: face[1] } };
   }
 
   async function summary(s: StudySession) {
