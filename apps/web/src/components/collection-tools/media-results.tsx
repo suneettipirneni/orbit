@@ -116,7 +116,7 @@ export function MediaResults({
         <p className="text-sm text-muted-foreground">
           {data.awaitingReplay
             ? "Cleanup is on hold until Orbit finishes receiving an edit. Run the check again after sync."
-            : `Orbit kept ${data.retained === 1 ? "one file" : data.retained + " files"} listed as unused in the Anki report for pending changes or recovery.`}
+            : `Orbit kept ${data.retained === 1 ? "one file" : data.retained + " files"} that Anki marked unused. Card templates, pending edits or recovery may still need them.`}
         </p>
       )}
       <Collapsible className="check-report">

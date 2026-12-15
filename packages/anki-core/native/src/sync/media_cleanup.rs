@@ -11,6 +11,8 @@
 //! the collection key across the bridge. Only explicit maintenance pays
 //! for this scan. No additional index must be kept in sync on each grade.
 
+mod templates;
+
 use super::{
     packet::{self, Packet},
     replica::{inspect, ReplicaState},
@@ -22,6 +24,8 @@ use std::collections::{BTreeSet, HashSet};
 use unicase::UniCase;
 use unicode_normalization::UnicodeNormalization;
 
+type Candidates = HashSet<UniCase<String>>;
+
 // A spelling difference is not proof that these are different files.
 // On a case-sensitive volume this may retain an extra copy. On a Mac
 // the two spellings can open the very same attachment.
@@ -30,26 +34,35 @@ fn identity(name: &str) -> UniCase<String> {
 }
 
 pub(super) fn eligible(db: &Connection, mut names: Vec<String>) -> Result<Value> {
+    let mut candidates = names.iter().map(|name| identity(name)).collect();
+    templates::live(db, &mut candidates)?;
     match inspect(db)? {
-        ReplicaState::Local => return Ok(json!({"names": names})),
+        ReplicaState::Local => {}
         ReplicaState::Incomplete => return Err(InvalidQuery),
-        ReplicaState::Paired { .. } => {}
+        ReplicaState::Paired { .. } => {
+            if db.prepare("SELECT 1 FROM orbit_fragments")?.exists([])? {
+                // An incomplete packet might reference any attachment.
+                return Ok(json!({"names": [], "incomplete": true}));
+            }
+            protect_history(db, &mut candidates)?;
+        }
     }
-    // Until all parts arrive we cannot authenticate the packet, let
-    // alone tell which attachments it references. Wait for replay.
-    if db.prepare("SELECT 1 FROM orbit_fragments")?.exists([])? {
-        return Ok(json!({"names": [], "incomplete": true}));
-    }
-    let mut candidates: HashSet<_> = names.iter().map(|name| identity(name)).collect();
+    names.retain(|name| candidates.contains(&identity(name)));
+    Ok(json!({"names": names}))
+}
+
+fn protect_history(db: &Connection, candidates: &mut Candidates) -> Result<()> {
     let mut jobs = db.prepare("SELECT DISTINCT name FROM orbit_media_jobs")?;
     for name in jobs.query_map([], |row| row.get::<_, String>(0))? {
         candidates.remove(&identity(&name?));
     }
 
-    let mut shadow = db.prepare("SELECT confirmed FROM orbit_shadow WHERE kind='notes'")?;
-    for confirmed in shadow.query_map([], |row| row.get::<_, String>(0))? {
-        let row = serde_json::from_str(&confirmed?).map_err(|_| InvalidQuery)?;
-        protect(&row, &mut candidates)?;
+    let mut shadow =
+        db.prepare("SELECT kind,confirmed FROM orbit_shadow WHERE kind IN ('notes','templates')")?;
+    let mut rows = shadow.query([])?;
+    while let Some(row) = rows.next()? {
+        let value = serde_json::from_str(&row.get::<_, String>(1)?).map_err(|_| InvalidQuery)?;
+        protect(&row.get::<_, String>(0)?, &value, candidates)?;
     }
 
     // Use the durable log, not the paginated inbox. A locally dismissed
@@ -67,24 +80,26 @@ pub(super) fn eligible(db: &Connection, mut names: Vec<String>) -> Result<Value>
             body: row.get(1)?,
         };
         for change in packet::open(&secret, &packet)?.changes {
-            if change.table == "notes" {
-                protect(&change.before, &mut candidates)?;
-                protect(&change.after, &mut candidates)?;
-            }
+            protect(&change.table, &change.before, candidates)?;
+            protect(&change.table, &change.after, candidates)?;
         }
     }
-    names.retain(|name| candidates.contains(&identity(name)));
-    Ok(json!({"names": names}))
+    Ok(())
 }
 
-fn protect(note: &Value, candidates: &mut HashSet<UniCase<String>>) -> Result<()> {
-    if note.is_null() {
+fn protect(table: &str, row: &Value, candidates: &mut Candidates) -> Result<()> {
+    if row.is_null() {
         return Ok(());
+    }
+    match table {
+        "templates" => return templates::saved(row, candidates),
+        "notes" => {}
+        _ => return Ok(()),
     }
     // The note row uses the same field slot and media parser as journal
     // capture. A malformed row must stop cleanup, never imply zero uses.
     let mut files = BTreeSet::new();
-    references(note[6].as_str().ok_or(InvalidQuery)?, &mut files);
+    references(row[6].as_str().ok_or(InvalidQuery)?, &mut files);
     for name in files {
         candidates.remove(&identity(&name));
     }

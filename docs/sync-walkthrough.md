@@ -614,6 +614,32 @@ attempt can reuse it. Orbit checks the bytes again before reuse.
 Recovery works with transfers paused. The saved note and media can reach
 the next device independently when transfers resume.
 
+### Why did cleanup keep a file marked unused?
+
+A field can hold just the word `Earth`. The card template supplies the rest
+of the filename when you study.
+
+```text
+template   <img src="map-{{text:Front}}.png">
+field                        Earth
+rendered   <img src="map-Earth.png">
+```
+
+[Cleanup](../packages/anki-core/native/src/sync/media_cleanup/templates.rs)
+checks both reviewer faces and both browser previews, including in
+local-only collections. It protects matching names even if no current
+note uses them. For instance, the template above protects `map-Mars.png`
+too. With `src="{{Front}}"` any file could be needed, so cleanup keeps
+all candidates. This check understands direct media tags. It cannot
+predict names assembled by arbitrary JavaScript.
+
+A paired collection also checks confirmed templates, queued edits and
+recoverable conflicts. A late download may belong to a template that
+exists only in one of those copies. Orbit checks again before moving
+files to trash. The [integration tests](../apps/sync/test/media-template-cleanup.test.ts)
+cover a stale selection, an intermediate offline edit and a competing
+template after restart.
+
 ### What if the picture is the question?
 
 Imagine the front says “Which planet is this?” and the picture hasn't arrived. Timing out and recording **Again** would count a memory failure even though you never saw the planet.

@@ -14,8 +14,8 @@ interface Checked {
 
 export function checkMedia(core: CoreCollection): MediaCheck {
   const report = core.invoke<Checked>("CheckMedia");
-  // A file can disappear from the current note and still be the only
-  // copy needed to restore an offline edit. Ask the native owner while
+  // A template can assemble a filename from fields. An offline edit
+  // can also need an older attachment. Ask the native owner while
   // this command holds the collection queue. trashUnused runs this check
   // again because a peer can change the recovery set after preview.
   const { names, incomplete } = report.unused.length
