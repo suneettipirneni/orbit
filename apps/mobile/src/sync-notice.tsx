@@ -39,7 +39,7 @@ export function SyncNotice() {
       {(recovery || denied || mediaDenied) && (
         <>
           <Text accessibilityLiveRegion="polite" style={s.sub}>
-            {recovery || "Sync access expired or revoked · Saved on this device"}
+            {recovery || "Sync paused. Changes are saved here. Check device approval."}
           </Text>
           <Button secondary label="Retry sync" press={() => client.syncNow()} />
         </>

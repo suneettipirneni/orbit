@@ -139,7 +139,7 @@ test(
     // unsent edits stay scoped to that workspace.
     owner.url = server.url;
     await manage(owner, { action: "revoke", id: verifier(phoneConfig.token).slice(0, 16) });
-    const notice = b.page.getByText(/Sync access expired or revoked/);
+    const notice = b.page.getByText(/Sync paused. Changes are saved here/);
     await notice.waitFor();
     assert(await input.evaluate((node) => node === document.activeElement));
     await b.page.getByRole("button", { name: "New deck", exact: true }).first().click();
@@ -148,7 +148,7 @@ test(
     await b.page.locator('.queue button[aria-label="Saved here"]').first().waitFor();
     await b.page.getByRole("button", { name: "Retry sync" }).click();
     assert.equal((await b.engine.call("orbitLocalStatus", {}))?.pending, 1);
-    assert.equal(await a.page.getByText(/Sync access expired or revoked/).count(), 0);
+    assert.equal(await a.page.getByText(/Sync paused. Changes are saved here/).count(), 0);
     assert.deepEqual(errors, []);
   },
 );

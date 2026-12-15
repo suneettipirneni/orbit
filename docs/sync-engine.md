@@ -33,6 +33,14 @@ and explicit owner confirmation for returning offline devices. The server keeps
 credential verifiers and never needs the private seed to make access decisions.
 [Recovery tests](../apps/sync/test/sessions.test.ts) exercise competing claims,
 revocation across restarts and replay of work saved during a long absence.
+[Account-bound relays](../apps/sync/accounts/README.md) add a Better Auth session
+check to each existing grant. One browser session can authorize several devices.
+A [user-scoped registry](../apps/sync/accounts/registry.ts) associates each encrypted
+collection with one account. The [relay](../apps/sync/src/access/account.rs) reads
+the live approval on the host, so grading never needs to call an identity service.
+[Account tests](../apps/sync/test/accounts.test.ts) cover sign-out, expiry, pairing,
+cross-user isolation and delivery of changes saved while access was paused.
+
 The [offline guide](../apps/sync/README.md#study-offline-and-catch-up) describes the current
 review, progress and deck merge behavior. The library can [compare saved changes](../apps/sync/README.md#compare-saved-changes)
 and queue a conditional restore of a simple review or note edit while offline.

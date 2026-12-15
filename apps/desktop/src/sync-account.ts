@@ -1,0 +1,209 @@
+import { ipcMain, safeStorage, shell, type BrowserWindow } from "electron";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { AccountAction, AccountPreferences, SyncAccount } from "@orbit/contracts";
+
+type Login = { origin: string; token: string };
+type Challenge = { origin: string; code: string; secret: string; expires: number };
+const clientId = "orbit-desktop";
+
+function accountOrigin(value: string) {
+  const url = new URL(value.trim());
+  if (
+    url.href !== url.origin + "/" ||
+    !(url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))
+  )
+    throw Error("Use the HTTPS address of your account server, or HTTP on localhost.");
+  return url.origin;
+}
+
+function request(origin: string, path: string, body?: object, token?: string) {
+  return fetch(origin + "/api/" + path, {
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+    headers: {
+      origin,
+      "x-orbit-desktop": "1",
+      "content-type": "application/json",
+      ...(token ? { authorization: "Bearer " + token } : {}),
+    },
+    method: body ? "POST" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+async function save(path: string, data: Buffer | string) {
+  const tmp = path + "." + randomUUID();
+  await writeFile(tmp, data, { flag: "wx", mode: 0o600 });
+  await rename(tmp, path);
+}
+
+// A profile rename should keep its preferences. Reusing a deleted profile's
+// name must never recover the previous user's signed-in session.
+export function installSyncAccount(
+  window: BrowserWindow,
+  workspace: string,
+  folder: string,
+  userData: string,
+) {
+  const stat = statSync(folder, { bigint: true });
+  const key = createHash("sha256")
+    .update([stat.dev, stat.ino, stat.birthtimeNs].join(":"))
+    .digest("hex");
+  const path = join(userData, "sync-" + key);
+  const pauseFile = path + ".paused";
+  let login: Login | undefined;
+  let challenge: Challenge | undefined;
+  let paused = existsSync(pauseFile);
+  let memoryOnly = false;
+  const config = join(folder, "orbit-sync.json");
+  let device: string | undefined;
+  if (existsSync(config)) {
+    const { token } = JSON.parse(readFileSync(config, "utf8"));
+    device = createHash("sha256").update(token).digest("hex").slice(0, 16);
+  }
+  const status = (): AccountPreferences => ({
+    paused,
+    device,
+    origin: login?.origin ?? challenge?.origin,
+    code: challenge?.code,
+    memoryOnly,
+  });
+  async function forget() {
+    if (existsSync(path)) await unlink(path);
+    login = undefined;
+    memoryOnly = false;
+  }
+  async function remember(session: Login) {
+    login = session;
+    memoryOnly = true;
+    try {
+      if (
+        !(await safeStorage.isAsyncEncryptionAvailable()) ||
+        (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text")
+      )
+        return;
+      await save(path, await safeStorage.encryptStringAsync(JSON.stringify({ ...session, key })));
+      memoryOnly = false;
+    } catch {
+      // Keep this session in memory if the OS key store is locked.
+    }
+  }
+  async function run(input: AccountAction): Promise<AccountPreferences> {
+    if (input.action === "pause") {
+      if (!device || typeof input.paused !== "boolean") throw Error("No replica.");
+      if (input.paused) await save(pauseFile, "paused");
+      else if (existsSync(pauseFile)) await unlink(pauseFile);
+      paused = input.paused;
+      return status();
+    }
+    if (!login && existsSync(path)) {
+      const saved = JSON.parse((await safeStorage.decryptStringAsync(await readFile(path))).result);
+      if (saved.key !== key || typeof saved.token !== "string") throw Error("Invalid session.");
+      login = { origin: accountOrigin(saved.origin), token: saved.token };
+    }
+    if (challenge && Date.now() >= challenge.expires) {
+      challenge = undefined;
+      if (input.action === "poll" || input.action === "verify")
+        return { ...status(), error: "That code expired. Start sign-in again." };
+    }
+    if (input.action === "begin" && !login) {
+      let origin;
+      try {
+        origin = accountOrigin(input.origin);
+      } catch {
+        return {
+          ...status(),
+          error: "Enter an HTTPS server address without a path, or use http://localhost:4182.",
+        };
+      }
+      const response = await request(origin, "auth/device/code", { client_id: clientId });
+      if (!response.ok) throw Error("Sign-in unavailable.");
+      const data = await response.json();
+      if (!/^[A-Z2-9]{8}$/.test(data.user_code) || typeof data.device_code !== "string")
+        throw Error("Invalid code.");
+      challenge = {
+        origin,
+        code: data.user_code,
+        secret: data.device_code,
+        expires: Date.now() + 300000,
+      };
+    }
+    if (input.action === "cancel") challenge = undefined;
+    if (input.action === "verify" && challenge)
+      await shell.openExternal(challenge.origin + "/#desktop");
+    if (input.action === "poll" && challenge) {
+      const { origin, secret } = challenge;
+      const response = await request(origin, "auth/device/token", {
+        client_id: clientId,
+        device_code: secret,
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      });
+      const data = await response.json();
+      if (["authorization_pending", "slow_down"].includes(data.error)) return status();
+      challenge = undefined;
+      if (!response.ok || typeof data.access_token !== "string")
+        return { ...status(), error: "Sign-in expired or declined. Try again." };
+      await remember({ origin, token: data.access_token });
+    }
+    if (!login) return status();
+    const { origin, token } = login;
+    if (input.action === "signOut") {
+      const response = await request(origin, "auth/sign-out", {}, token);
+      if (!response.ok && response.status !== 401) throw Error("Sign-out failed.");
+      await forget();
+      return status();
+    }
+    if (input.action === "passkeys") await shell.openExternal(origin + "/#security");
+    if (input.action === "change") {
+      const change = input.change;
+      const response = await request(
+        origin,
+        "name" in change ? "devices/rename" : "access",
+        change,
+        token,
+      );
+      if (!response.ok && response.status !== 401)
+        return { ...status(), error: "Access has changed. Refresh your devices and try again." };
+    }
+    const response = await request(origin, "account", undefined, token);
+    if (response.status === 401) {
+      await forget();
+      return { ...status(), error: "Your session ended. Sign in again to manage devices." };
+    }
+    if (!response.ok) throw Error("Unable to read account.");
+    const account: SyncAccount = await response.json();
+    if (
+      typeof account.name !== "string" ||
+      typeof account.email !== "string" ||
+      !Array.isArray(account.collections) ||
+      !Array.isArray(account.keys)
+    )
+      throw Error("Invalid account.");
+    return { ...status(), account };
+  }
+  // Keep redemption and sign-out ordered across settings remounts. Only the
+  // trusted workspace gets a narrow bridge, never a general HTTP client.
+  let queue = Promise.resolve();
+  window.once("closed", () => ipcMain.removeHandler("orbit:account"));
+  ipcMain.handle("orbit:account", (event, input: AccountAction | undefined) => {
+    if (
+      window.isDestroyed() ||
+      event.sender !== window.webContents ||
+      event.senderFrame !== window.webContents.mainFrame ||
+      new URL(event.senderFrame.url).origin !== workspace
+    )
+      throw Error("Only the workspace can manage sync.");
+    if (!input) return paused;
+    const result = queue
+      .then(() => run(input))
+      .catch(() => ({
+        ...status(),
+        error: "Couldn’t reach your account. Check your server and try again.",
+      }));
+    queue = result.then(() => {});
+    return result;
+  });
+}

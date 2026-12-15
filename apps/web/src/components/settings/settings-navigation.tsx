@@ -1,7 +1,7 @@
-import { Archive, PanelsTopLeft } from "lucide-react";
+import { Archive, PanelsTopLeft, CircleUserRound } from "lucide-react";
 import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { Button } from "@orbit/ui/button";
-export type SettingsSection = "workspace" | "collection";
+export type SettingsSection = "workspace" | "collection" | "account";
 
 export function SettingsNavigation({
   section,
@@ -20,6 +20,7 @@ export function SettingsNavigation({
       {(
         [
           { id: "workspace", label: "Workspace", icon: PanelsTopLeft },
+          { id: "account", label: "Account", icon: CircleUserRound },
           { id: "collection", label: "Collection", icon: Archive },
         ] as const
       ).map(({ id, label, icon: Icon }) => (

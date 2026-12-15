@@ -5,13 +5,31 @@
   "type": "module",
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "test": "cargo test --locked && cargo build --locked && node --test test/*.test.ts"
+    "test": "pnpm build && cargo test --locked && cargo build --locked && node --test test/*.test.ts",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.30",
+    "better-auth": "1.7.30",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
     "@orbit/anki-core": "workspace:*",
     "@orbit/anki-renderer": "workspace:*",
     "@orbit/api": "workspace:*",
     "@orbit/collection": "workspace:*",
-    "playwright-core": "1.64.1"
+    "@orbit/contracts": "workspace:*",
+    "@orbit/ui": "workspace:*",
+    "@simplewebauthn/browser": "^13.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "lucide-react": "^0.577.0",
+    "playwright-core": "1.64.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0"
   }
 }

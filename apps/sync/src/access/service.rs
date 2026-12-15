@@ -10,7 +10,7 @@
 //! pass the gate until an owner resumes. A restart reads the same decision.
 //! Device revocation remains available during maintenance.
 
-use super::Credential;
+use super::{Credential, Role};
 use crate::log::{storage_error, Log, Usage};
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use rusqlite::Connection;
@@ -87,6 +87,7 @@ pub async fn inspect(
             .gate
             .read()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        owner.check(Role::Owner)?;
         Ok(Json(Report {
             policy: *policy,
             collection: collection.usage()?,
@@ -111,6 +112,7 @@ pub async fn change(
             .gate
             .write()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        owner.check(Role::Owner)?;
         if input.revision != policy.revision {
             return Err(StatusCode::CONFLICT);
         }

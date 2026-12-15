@@ -12,7 +12,9 @@ import { studySetStore } from "../../../packages/collection/src/native/study-set
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { studyPreferenceCommands } from "../../../packages/collection/src/native/study-preferences.ts";
 import { importDeck } from "./import-fixture.ts";
-import { fixture, grade } from "./fixture.ts";
+import { bind } from "../accounts/registry.ts";
+import { accounts } from "./account-fixture.ts";
+import { grade } from "./fixture.ts";
 import { credential, manage, verifier } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
@@ -24,14 +26,23 @@ test(
   "Mac and iOS exchange decks, edited content, review history, progress and media",
   { skip: !simulator },
   async (t) => {
-    const { mac, relay, config, owner, startRelay, connect, cleanup } = fixture(t);
-    config.url = (await startRelay()).url;
+    const { mac, relay, config, owner, connect, cleanup, login, db, start, access } =
+      await accounts(t);
+    const user = await login("mobile");
+    const collection = String(bind(db, relay, user.id, "Mobile"));
+    await start();
+    // Approve from the account service. Only the device grant and the
+    // encrypted seed travel to iOS, even in the test harness.
+    const approve = async (token: string) =>
+      assert.equal((await access(user.cookie, collection, token)).status, 204);
+    await approve(owner.token);
+    await approve(config.token);
     writeFileSync(join(mac, "collection.media", "moon.png"), Buffer.alloc(1024 * 1024 + 42, 7));
     writeFileSync(join(mac, "collection.media", "earlier.bin"), Buffer.alloc(1024 * 1024, 9));
-    owner.url = config.url;
     const invitation = await publishSeed(mac, relay, { ...config, token: credential() });
     const hash = verifier(invitation.token);
     await manage(owner, { action: "invite", verifier: hash });
+    await approve(invitation.token);
     const directory = join(mac, "collection.media");
     const media = openOrbitMedia(directory, config);
     cleanup.push(() => media.close());

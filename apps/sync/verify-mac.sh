@@ -9,6 +9,7 @@ cd "$(dirname "$0")/../.."
 # the phone never actually exchanged a single review with the Mac.
 : "${ORBIT_SYNC_SIMULATOR:?Set ORBIT_SYNC_SIMULATOR to an available iOS simulator UDID}"
 export ORBIT_SYNC_BROWSER=1
+export ORBIT_SYNC_DESKTOP=1
 export ORBIT_TEST_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
 if [[ ! -x "$ORBIT_TEST_CHROME" ]]; then

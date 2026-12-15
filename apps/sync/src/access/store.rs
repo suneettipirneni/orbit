@@ -49,6 +49,9 @@ pub fn initialize(db: &mut Connection) -> rusqlite::Result<()> {
     {
         return Err(rusqlite::Error::InvalidQuery);
     }
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS grant_claim ON grants(claimed) WHERE role='invite'",
+    )?;
     tx.commit()
 }
 

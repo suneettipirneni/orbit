@@ -50,7 +50,9 @@ export async function claim(invite: Invite, cache: string, target: string, signa
   });
   if (response.status !== 204)
     throw Error(
-      "Pairing failed (" + response.status + "). Check for a used, expired or revoked invitation.",
+      "Pairing failed (" +
+        response.status +
+        "). Check account approval and whether the invitation is still valid.",
     );
   return { invite: { ...invite, token }, path };
 }

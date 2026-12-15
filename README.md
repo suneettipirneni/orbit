@@ -6,7 +6,9 @@ Orbit is a local-first Electron app for Anki collections. The workspace, editor 
 
 A fresh installation opens a local collection. Create decks, edit cards and study without
 an account or sync server. Grades, schedules, media and review history stay on that device.
-Keep a separate backup. Syncing between devices is [optional](apps/sync/README.md).
+Keep a separate backup. Syncing between devices is [optional](apps/sync/README.md). A self-hosted relay can also require
+[Better Auth sign-in and per-device approval](apps/sync/accounts/README.md).
+On desktop, open **Settings → Account** for optional passkey sign-in and Orbit Sync controls.
 
 On Mac, use **File → Switch Profile… → Manage profiles… → New profile** for an empty local
 collection alongside an existing linked one. The browser workspace uses Orbit's local

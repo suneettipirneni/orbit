@@ -13,6 +13,7 @@
 //! Check grants again at the point of use. A long poll may have started
 //! while the device was still authorized.
 
+mod account;
 pub mod service;
 mod store;
 use crate::{log::storage_error, protocol::valid_hex};
@@ -41,6 +42,7 @@ fn valid(s: &str) -> bool {
 }
 
 pub struct Access {
+    account: Option<account::Account>,
     db: Option<Mutex<Connection>>,
     legacy: Option<String>,
     // Readers hold this lock only during a storage operation. Slow bodies
@@ -63,7 +65,7 @@ impl Access {
             let mut db = Connection::open(path)?;
             store::initialize(&mut db)?;
             let policy = service::Policy::load(&db)?;
-            (Some(Mutex::new(db)), None, policy)
+            (Some(db), None, policy)
         } else {
             let raw = std::fs::read_to_string(root.join("token"))?;
             if !valid(raw.trim()) {
@@ -72,7 +74,8 @@ impl Access {
             (None, Some(verifier(raw.trim())), service::Policy::default())
         };
         Ok(Arc::new(Self {
-            db,
+            account: account::Account::open(db.as_ref())?,
+            db: db.map(Mutex::new),
             legacy,
             gate: RwLock::new(policy),
             revision: watch::channel(()).0,
@@ -126,7 +129,15 @@ impl Credential {
         let allowed = if let Some(token) = &self.access.legacy {
             matches!(role, Role::Device) && bool::from(token.as_bytes().ct_eq(self.hash.as_bytes()))
         } else {
-            store::allowed(&*self.db()?, &self.hash, role).map_err(storage_error)?
+            let db = self.db()?;
+            let approved = match &self.access.account {
+                Some(account) => account.approved(&db, &self.hash).map_err(storage_error)?,
+                // A new binding must lock even a relay left running during setup.
+                None => !db
+                    .table_exists(None, "orbit_binding")
+                    .map_err(storage_error)?,
+            };
+            approved && store::allowed(&db, &self.hash, role).map_err(storage_error)?
         };
         if allowed {
             Ok(())
@@ -167,6 +178,7 @@ pub async fn claim(
 ) -> Result<StatusCode, StatusCode> {
     tokio::task::spawn_blocking(move || {
         let _gate = user.admit()?;
+        user.check(Role::Invite)?;
         store::claim(&mut *user.db()?, &user.hash, input)?;
         Ok(StatusCode::NO_CONTENT)
     })
@@ -188,6 +200,7 @@ pub async fn manage(
             .gate
             .write()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        user.check(Role::Owner)?;
         let sessions = store::manage(&mut *user.db()?, input)?;
         if revoke {
             user.access.revision.send_replace(());

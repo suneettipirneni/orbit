@@ -33,17 +33,29 @@ export async function devices(root: string, action: string, arg?: string) {
 if (import.meta.main) {
   const [, , root, action, arg] = process.argv;
   if (!root || !action) throw Error("Usage: node apps/sync/devices.ts PAIR_DIRECTORY COMMAND");
-  const sessions = await devices(root, action, arg);
-  console.table(
-    sessions.map(({ created, lastSeen, ...session }) => ({
-      ...session,
-      created: new Date(created * 1000).toISOString(),
-      // Restore clears the activity timestamp until the owner confirms
-      // a device. Zero would otherwise appear as a visit in January 1970.
-      lastSeen:
-        !lastSeen || session.client === "invitation"
-          ? null
-          : new Date(lastSeen * 1000).toISOString(),
-    })),
-  );
+  if (action === "ids") {
+    // Confirm the owner and the original desktop before granting access.
+    // This works even when the relay is offline or all grants are paused.
+    const owner: Owner = JSON.parse(await readFile(join(root, "owner.json"), "utf8"));
+    console.log("Device management", verifier(owner.token).slice(0, 16));
+    console.log("Desktop", owner.device);
+    if (arg) {
+      const invite: Invite = JSON.parse(await readFile(arg, "utf8"));
+      console.log("Invitation", verifier(invite.token).slice(0, 16));
+    }
+  } else {
+    const sessions = await devices(root, action, arg);
+    console.table(
+      sessions.map(({ created, lastSeen, ...session }) => ({
+        ...session,
+        created: new Date(created * 1000).toISOString(),
+        // Restore clears the activity timestamp until the owner confirms
+        // a device. Zero would otherwise appear as a visit in January 1970.
+        lastSeen:
+          !lastSeen || session.client === "invitation"
+            ? null
+            : new Date(lastSeen * 1000).toISOString(),
+      })),
+    );
+  }
 }

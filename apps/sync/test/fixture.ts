@@ -16,7 +16,7 @@ export async function startRelay(
   cleanup: Cleanup,
   directory: string,
   port = 0,
-  limits: { collection?: number; media?: number } = {},
+  limits: { collection?: number; media?: number; accounts?: string } = {},
 ) {
   const binary =
     process.env.ORBIT_SYNC_BINARY ??
@@ -25,6 +25,7 @@ export async function startRelay(
     // Host settings must never leak into an unrelated disposable test.
     env: {
       ...process.env,
+      ORBIT_ACCOUNTS_DB: limits.accounts,
       ORBIT_BIND: "127.0.0.1:" + port,
       ORBIT_COLLECTION_MAX_BYTES: limits.collection?.toString(),
       ORBIT_MEDIA_MAX_BYTES: limits.media?.toString(),

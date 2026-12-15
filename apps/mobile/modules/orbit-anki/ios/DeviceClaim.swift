@@ -32,7 +32,7 @@ extension OrbitInvite {
         ])
         let (_, response) = try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
         guard (response as? HTTPURLResponse)?.statusCode == 204 else {
-            throw OrbitError("Couldn’t pair. Check for an expired or already used invitation.")
+            throw OrbitError("Couldn’t pair. Check account approval and whether the invitation is still valid.")
         }
         return (OrbitInvite(version: version, url: url, token: key, manifest: manifest, secret: secret), id)
     }

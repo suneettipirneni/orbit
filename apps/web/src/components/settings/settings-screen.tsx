@@ -1,5 +1,6 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
+import { AccountSettings } from "./account-settings";
 import { AppearanceControl } from "./appearance-control";
 import { CardNetworkControl } from "./card-network";
 import { CustomSchedulingControl } from "./custom-scheduling";
@@ -61,6 +62,9 @@ export function SettingsScreen({
       </header>
       <div className="settings-layout">
         <SettingsNavigation section={section} onChange={setSection} />
+        {section === "account" && (
+          <AccountSettings profile={profile} orbit={activity.data?.orbit ?? info?.orbit} />
+        )}
         {section === "workspace" && (
           <section aria-label="Workspace preferences" className="min-w-0 flex-1">
             <h2 className="text-object">Workspace</h2>
@@ -121,7 +125,11 @@ export function SettingsScreen({
                   }
                 >
                   {(info) =>
-                    info.orbit ? null : (
+                    info.orbit ? (
+                      <Button variant="secondary" onClick={() => setSection("account")}>
+                        Manage sync
+                      </Button>
+                    ) : (
                       <SyncSettingsDialog
                         profile={profile}
                         info={info}

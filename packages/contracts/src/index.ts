@@ -814,3 +814,4 @@ export interface BrowserSelection {
   cardIds: number[];
   firstCardIds: number[];
 }
+export * from "./sync-account.ts";

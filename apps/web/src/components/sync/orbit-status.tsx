@@ -24,6 +24,7 @@ import {
   useMutation,
   useSyncStatus,
   useMediaStatus,
+  useSyncPaused,
   useSyncClient,
 } from "@orbit/react-hooks";
 import type { SyncOverview } from "@orbit/contracts";
@@ -51,9 +52,12 @@ function MediaStatus() {
 }
 
 export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOverview["orbit"]> }) {
+  const paused = useSyncPaused();
   // Use the persisted outbox counts until the session reports its first page.
   const state = useSyncStatus((status) =>
-    status.offline || status.lastSync || status.cursor || status.pending ? status : initial,
+    status.accessDenied || status.offline || status.lastSync || status.cursor || status.pending
+      ? status
+      : initial,
   );
   const client = useSyncClient();
   const retry = useMutation<void, null>(() => {
@@ -66,19 +70,21 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
       <CardHeader>
         <CardTitle>Orbit Sync</CardTitle>
         <CardDescription role="status">
-          {describeSyncUpdate(state) ||
-            (state.accessDenied
-              ? "Sync access expired or revoked · Saved on this device"
-              : state.offline
-                ? "Offline · Saved on this Mac"
-                : state.pending
-                  ? "Sending changes…"
-                  : state.lastSync
-                    ? "Connected"
-                    : "Connecting…")}
+          {paused
+            ? "Paused on this Mac. Resume in Settings → Account."
+            : describeSyncUpdate(state) ||
+              (state.accessDenied
+                ? "Sync paused. Changes are saved here. Check device approval."
+                : state.offline
+                  ? "Offline · Saved on this Mac"
+                  : state.pending
+                    ? "Sending changes…"
+                    : state.lastSync
+                      ? "Connected"
+                      : "Connecting…")}
         </CardDescription>
         <CardAction>
-          <Button disabled={retry.pending} action={() => retry.run().catch(() => null)}>
+          <Button disabled={paused || retry.pending} action={() => retry.run().catch(() => null)}>
             <RefreshCw />
             Sync now
           </Button>
@@ -86,11 +92,12 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         <p>
-          {state.pending} pending · {state.cursor} changes received
+          {paused ? "Transfers paused" : state.pending + " pending"} · {state.cursor} changes
+          received
         </p>
         <ConflictNotice initial={state.conflicts} />
         {retry.error !== undefined && <p role="alert">Couldn’t start sync. Try again.</p>}
-        <MediaStatus />
+        {!paused && <MediaStatus />}
         {!!state.lastSync && (
           <p className="text-muted-foreground">
             Last successful sync{" "}

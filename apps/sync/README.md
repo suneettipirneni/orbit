@@ -15,6 +15,14 @@ snapshot can include cards, review history and media. After pairing, attachments
 their own transfer queue so a large file cannot hold up an answer.
 New enrollments support [per-device access](#manage-device-access). Keep the owner file safe. There is no account recovery.
 
+## Add user accounts
+
+For multiple users on a trusted host, [set up Orbit Sync accounts](accounts/README.md).
+Use **Settings → Account** on desktop or the account page in a browser to sign in with a passkey, rename devices and approve or pause access.
+The host binds each relay to one account ID. A bound relay requires both a live approval
+and the original grant. For this mode, bind before exposing the relay and start it with
+`ORBIT_ACCOUNTS_DB`. The standalone examples below use only device grants.
+
 ## Upgrade a linked collection
 
 Back up the profiles and the relay together. When possible, let every old device
@@ -1042,7 +1050,7 @@ the release relay, export `ORBIT_SYNC_BINARY` as shown below first.
 ```sh
 pnpm --filter @orbit/sync-client test
 pnpm --filter @orbit/sync-server test
-ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/*.test.ts
+ORBIT_SYNC_BROWSER=1 ORBIT_SYNC_DESKTOP=1 node --test apps/sync/test/*.test.ts
 ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" node --test apps/sync/test/ios.test.ts
 ORBIT_TEST_ELECTRON="$PWD/apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" node --test apps/sync/test/{review-window,stalled-study}.test.ts
 node apps/sync/benchmark.ts

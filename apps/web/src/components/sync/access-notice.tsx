@@ -4,6 +4,7 @@ import {
   describeSyncUpdate,
   useMediaStatus,
   usePendingNotice,
+  useSyncPaused,
   useSyncClient,
   useSyncStatus,
 } from "@orbit/react-hooks";
@@ -20,6 +21,13 @@ export function AccessNotice() {
   const mediaDenied = useMediaStatus((s) => s.accessDenied);
   const notice = usePendingNotice();
   const progress = useMediaStatus(describeInitialMedia);
+  const paused = useSyncPaused();
+  if (paused)
+    return (
+      <p role="status" className="my-3 text-sm text-muted-foreground">
+        Sync paused on this Mac. Resume in Settings → Account.
+      </p>
+    );
   if (!recovery && !denied && !mediaDenied)
     return (
       <>
@@ -34,7 +42,8 @@ export function AccessNotice() {
   return (
     <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
       <span role="status">
-        {recovery || "Sync access expired or revoked. Changes are saved on this device."}
+        {recovery ||
+          "Sync paused. Changes are saved here. Check device approval with your sync host or in your Orbit Sync account."}
       </span>
       <Button size="sm" variant="outline" action={client.syncNow}>
         Retry sync
