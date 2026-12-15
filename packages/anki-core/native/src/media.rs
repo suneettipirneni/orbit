@@ -140,8 +140,10 @@ fn run(req: Request) -> Result<Value> {
         Operation::SeedChunk { id, secret } => {
             let outcome = seed::complete(&store, &id, &secret);
             let _ = fs::remove_file(store.private.join("seed.chunk"));
-            outcome?;
-            Ok(json!({"changed":install::recover(&store)?}))
+            let history = outcome?;
+            let mut changed = install::recover(&store)?;
+            changed.extend(history);
+            Ok(json!({"changed":changed}))
         }
         Operation::SeedFailed { id } => {
             seed::failed(&store, &id)?;

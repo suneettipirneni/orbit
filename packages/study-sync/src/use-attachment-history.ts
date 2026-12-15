@@ -6,8 +6,8 @@ type Page = Commands["orbitMediaConflictPage"]["output"];
 type ReadPage = (before: number | null, signal: AbortSignal, name?: string) => Promise<Page>;
 
 // Each conflict records two immutable versions at a position in the log.
-// The first page moves as conflicts arrive. All pages below an explicit
-// position stay fixed, even when another device edits the same filename.
+// New log entries only move the first page. A late private download can
+// also fill a gap on an older field page without moving the log at all.
 //
 //    latest at count 21 -> [21 ... 2] -> before 2 -> [1]
 //    latest at count 22 -> [22 ... 3]                [1] stays valid
@@ -28,7 +28,12 @@ export function useAttachmentHistory(read: ReadPage, name?: string) {
   const [attempt, setAttempt] = useState(0);
   const page = useSyncQuery<Page | null>({
     key: "media:history:" + JSON.stringify([name, before ?? "latest-" + count, attempt]),
-    dependencies: [],
+    // An ordered deletion can arrive before the original recording.
+    // When verification finishes the native journal publishes this key.
+    // Refresh even a cached older page, keeping the previous result
+    // visible while the local read runs. The global inbox only contains
+    // conflicts and never includes these ordinary deletions.
+    dependencies: name === undefined ? [] : ["media-history:" + name],
     load: async (signal) => {
       const page = await read(before, signal, name);
       if (name !== undefined && page.entries.some((entry) => entry.name !== name))

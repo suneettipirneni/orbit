@@ -153,10 +153,10 @@ pub fn failed(store: &Store, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
+pub fn complete(store: &Store, id: &str, secret: &str) -> Result<Option<String>> {
     let tx = store.db.unchecked_transaction()?;
     let Some(queue) = Queue::lookup(&tx, id)? else {
-        return Ok(());
+        return Ok(None);
     };
     let table = queue.table();
     let row = tx
@@ -176,7 +176,7 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
         )
         .optional()?;
     let Some((name, hash, size, offset, position, list)) = row else {
-        return Ok(());
+        return Ok(None);
     };
     let ids: Vec<String> = serde_json::from_str(&list)?;
     if !valid_name(&name)
@@ -194,7 +194,7 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
     {
         discard(store, &name)?;
         tx.commit()?;
-        return Ok(());
+        return Ok(None);
     }
     let bytes = super::seed_chunk::open(store, id, secret)?;
     let end = offset
@@ -209,6 +209,7 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
         return Err("Missing initial media prefix.".into());
     }
     super::staging::append(&path, offset, &bytes)?;
+    let mut history = None;
     if let Some(next) = next {
         tx.execute(
             &format!(
@@ -223,7 +224,14 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
         }
         fs::rename(path, store.private.join(&hash))?;
         queue.finish(&tx, &name, &hash)?;
+        // The deletion already advanced the ordered cursor. Only now
+        // can an editor read its saved version, potentially many pages
+        // back. Use a separate key from "media:<name>" so a reviewer
+        // never mistakes private history for a newly installed file.
+        if queue == Queue::Archive {
+            history = Some(format!("media-history:{name}"));
+        }
     }
     tx.commit()?;
-    Ok(())
+    Ok(history)
 }
