@@ -8,6 +8,7 @@ import {
   validPresetWorkload,
   validPresetSimulation,
 } from "@orbit/contracts";
+import { automaticSync } from "./sync/automatic.ts";
 import { openOwner } from "./owner.ts";
 
 const source: ProfileSource = JSON.parse(process.argv.at(-1)!);
@@ -18,13 +19,11 @@ let owner: ReturnType<typeof openOwner> | undefined = openOwner(
   notify,
   queueBackground,
 );
-let restoredBackup = false;
 let closing = false;
 let preparingQuit = false;
 let tail = Promise.resolve();
 let optimization: { command: string; job: string; controller: AbortController } | undefined;
-let startupSyncPending = !!source.automaticSync;
-let nextMediaCheck = Date.now();
+const automatic = automaticSync(!!source.automaticSync, () => owner?.sync.anki, queueBackground);
 const controls = new Set([
   "workspacePrompt",
   "answerWorkspacePrompt",
@@ -45,7 +44,7 @@ async function dispatch(
   if (closing) throw Error("The collection is closing.");
   if (command === "quitWorkspace") {
     preparingQuit = true;
-    if (!owner?.orbit) await owner?.sync.prepareQuit();
+    await automatic.prepareQuit();
     return null;
   }
   if (preparingQuit && !controls.has(command)) throw Error("The collection is closing.");
@@ -53,64 +52,12 @@ async function dispatch(
     if (owner || input.profile !== source.profile)
       throw Error("The active collection changed during import.");
     owner = openOwner(source, false, notify, queueBackground);
-    restoredBackup = input.restoredBackup === true;
+    if (input.restoredBackup === true) automatic.backupRestored();
     notify("reload");
     return null;
   }
   const current = owner;
   if (!current) throw Error("The collection is being replaced.");
-  if (command === "orbitPause") {
-    if (!current.pause) return null;
-    return input.paused === undefined
-      ? current.pause.read()
-      : current.pause.write(input.paused as boolean);
-  }
-  // A suspended tab may have missed the latest preference change. Never
-  // rely on a renderer or on a BroadcastChannel message for enforcement.
-  if ((command === "orbitSyncStep" || command === "orbitMediaStep") && current.pause?.read())
-    throw Error("Transfers paused.");
-  if (command === "orbitSyncStep") return current.orbit?.step(input.wait === true) ?? null;
-  if (command === "orbitMediaStep") return current.orbit?.media.step(input.wait === true) ?? null;
-  if (command === "orbitMediaStatus") return current.orbit?.media.status() ?? null;
-  if (command === "orbitLocalStatus") return current.orbit?.status() ?? null;
-  // A detached card window has no session of its own. It can ask for
-  // alternatives even when this profile has never been paired.
-  if (command === "orbitConflictPage")
-    return (
-      current.orbit?.inspect(input.before as number | null, input.cardId as number | undefined) ?? {
-        entries: [],
-        next: null,
-        total: 0,
-      }
-    );
-  if (current.orbit) {
-    if (command === "orbitResolveConflict")
-      return current.orbit.resolve({
-        id: String(input.id),
-        version: String(input.version),
-        choice: input.choice as "keep" | "restore",
-      });
-    if (command === "native" && input.action === "sync") {
-      current.orbit.wake();
-      current.orbit.media.wake();
-      return null;
-    }
-    if (command === "syncOverview")
-      return {
-        ...current.sync.routes.syncOverview(),
-        orbit: current.orbit.status(),
-        signedIn: false,
-        automatic: false,
-      };
-    if (command === "syncActivity")
-      return { ...current.sync.routes.syncActivity(), orbit: current.orbit.status() };
-    if (
-      Object.hasOwn(current.sync.routes, command) &&
-      command !== "workspacePrompt" &&
-      command !== "answerWorkspacePrompt"
-    )
-      throw Error("Anki sync is unavailable for an Orbit Sync replica.");
-  }
   if (Object.hasOwn(current.sync.routes, command)) {
     const result = await callRoute(current.sync.routes, command, input);
     if (
@@ -119,15 +66,16 @@ async function dispatch(
       command === "answerWorkspacePrompt" &&
       input.direction
     ) {
+      owner = undefined;
       await current.close(false);
       owner = openOwner(source, false, notify, queueBackground);
-      owner.sync.startMedia();
+      automatic.afterDownload();
       notify("reload");
     }
     return result;
   }
   if (command === "native" && input.action === "sync") return current.sync.start();
-  if (current.sync.busy) throw Error("Wait for collection sync to finish.");
+  if (current.sync.anki?.busy) throw Error("Wait for collection sync to finish.");
   try {
     if (command === "optimizeAllPresets") {
       if (!validBatchOptimization(input) || optimization?.job !== input.job)
@@ -173,13 +121,7 @@ async function dispatch(
         current.orbit?.wake();
       }
     }
-    if (!current.orbit && command === "library" && startupSyncPending && owner === current) {
-      startupSyncPending = false;
-      setTimeout(
-        () => queueBackground(() => current === owner && current.sync.startAutomatic()),
-        1000,
-      ).unref();
-    }
+    if (command === "library" && owner === current) automatic.libraryReady();
   }
 }
 function queueBackground(work: () => unknown) {
@@ -188,24 +130,6 @@ function queueBackground(work: () => unknown) {
       if (!closing) work();
     })
     .catch((error) => console.error("Background collection task failed", error));
-}
-if (source.automaticSync) {
-  setInterval(
-    () =>
-      queueBackground(() => {
-        if (!owner || owner.orbit || owner.sync.busy) return;
-        const settings = owner.sync.routes.syncOverview();
-        if (!settings.signedIn || !settings.mediaEnabled || !settings.periodicMinutes) {
-          nextMediaCheck = Date.now();
-          return;
-        }
-        if (Date.now() - nextMediaCheck >= settings.periodicMinutes * 60_000) {
-          nextMediaCheck = Date.now();
-          owner.sync.startMedia();
-        }
-      }),
-    60_000,
-  ).unref();
 }
 async function reply(message: { id: number; command: string; input: Record<string, unknown> }) {
   // Tie a local edit to its own RPC. A sync page or concurrent read must
@@ -257,11 +181,11 @@ port.onMessage((message) => {
     closing = true;
     owner?.orbit?.close();
     // An in-flight sign-in or full transfer may be waiting on the network.
-    const stopped = owner?.sync.shutdown();
+    const stopped = owner?.sync.anki?.shutdown();
     tail = tail.then(async () => {
       try {
         await stopped;
-        await owner?.close(!restoredBackup);
+        await owner?.close(automatic.backupOnClose);
       } catch (error) {
         console.error("Could not close the collection", error);
         process.exitCode = 1;
@@ -292,7 +216,7 @@ port.onMessage((message) => {
         optimization = undefined;
       });
   } else if (
-    (owner?.sync.busy || preparingQuit) &&
+    (owner?.sync.anki?.busy || preparingQuit) &&
     (controls.has(message.command) || message.command === "quitWorkspace")
   ) {
     // Cancellation and progress must be reachable while the current RPC awaits the backend.

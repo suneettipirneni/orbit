@@ -5,7 +5,7 @@ import { hourlyReviews } from "./hourly-reviews.ts";
 import { cardDistributionCommands } from "./card-distributions.ts";
 import { studyPreferenceCommands } from "./study-preferences.ts";
 import { randomUUID } from "node:crypto";
-import { transferPause } from "./transfer-pause.ts";
+import { orbitCommands } from "./sync/orbit-commands.ts";
 import { dirname, join } from "node:path";
 import { openCollection } from "@orbit/anki-core";
 import { studyScheduler } from "@orbit/anki-renderer/node";
@@ -20,7 +20,7 @@ import { collectionHistory } from "./history.ts";
 import { readLegacyProfile } from "./legacy-profile/index.ts";
 import { libraryCommands, studyTiming } from "./library.ts";
 import { maintenanceCommands } from "./maintenance/index.ts";
-import { createSyncController } from "./sync/index.ts";
+import { profileSync } from "./sync/mode.ts";
 import { checkReplicaFiles } from "./replica-files.ts";
 import { outlookRevision } from "./outlook-revision.ts";
 import { openOrbitSync } from "./orbit-sync.ts";
@@ -46,10 +46,6 @@ export function openOwner(
   const history = collectionHistory(browser, notify);
   let replaced = false;
   let released = false;
-  const sync = createSyncController(core, profile, (event) => {
-    if (event === "reopenAfterFullSync") replaced = true;
-    else notify(event);
-  });
   const outlook = outlookRevision(collectionId);
   const orbit = openOrbitSync(
     core,
@@ -71,6 +67,10 @@ export function openOwner(
       return invalidated;
     },
   );
+  const sync = profileSync(core, profile, orbit, (event) => {
+    if (event === "reopenAfterFullSync") replaced = true;
+    else notify(event);
+  });
   const { invalidateReview, ...study } = studyScheduler(sets.tracked("Study"), orbit?.reviewMedia);
   function revision() {
     return Number(core.query("SELECT total_changes()")[0][0]);
@@ -94,13 +94,14 @@ export function openOwner(
       profile,
       collectionId,
       language: source.language,
-      async release() {
-        if (orbit) throw Error("Use a separate local profile for collection replacement.");
-        await sync.shutdown();
-        sets.close();
-        core.close();
-        released = true;
-      },
+      release: orbit
+        ? undefined
+        : async () => {
+            await sync.anki?.shutdown();
+            sets.close();
+            core.close();
+            released = true;
+          },
     }),
     ...libraryCommands(browser, profile, legacySidebar, orbit ? outlook.read : undefined),
     ...study,
@@ -135,14 +136,17 @@ export function openOwner(
     routes,
     outlook,
     history,
-    sync,
     orbit,
-    pause:
-      orbit &&
-      transferPause(
-        source.pauseFile ?? join(dirname(source.databasePath), "orbit-sync.paused"),
-        orbit.interrupt,
-      ),
+    sync: {
+      ...sync,
+      routes: {
+        ...sync.routes,
+        ...orbitCommands(
+          orbit,
+          source.pauseFile ?? join(dirname(source.databasePath), "orbit-sync.paused"),
+        ),
+      },
+    },
     get released() {
       return released;
     },
@@ -151,7 +155,7 @@ export function openOwner(
     },
     async close(backup: boolean) {
       orbit?.close();
-      await sync.shutdown();
+      await sync.anki?.shutdown();
       try {
         if (backup)
           core.invoke("CreateBackup", {

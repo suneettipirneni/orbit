@@ -30,7 +30,7 @@ export function quitSync(ctx: SyncContext, transfers: ReturnType<typeof collecti
       await delay(100);
     }
   }
-  async function prepare() {
+  async function prepare(allowAutomatic: boolean) {
     const running = jobs.active;
     const alreadySyncing = running && ["sync", "upload", "download"].includes(running.kind);
     // A previous full-sync choice requires a user decision next time the profile opens.
@@ -40,11 +40,11 @@ export function quitSync(ctx: SyncContext, transfers: ReturnType<typeof collecti
     if (running?.kind === "signin") jobs.stop();
     if (running) await running.done.catch(() => {});
     if (state.closing) return;
-    const preferences = store.read();
+    const preferences = allowAutomatic ? store.read() : undefined;
     if (
       !hadChoice &&
       !alreadySyncing &&
-      preferences.automatic &&
+      preferences?.automatic &&
       preferences.hkey &&
       !activity.pollMedia()
     ) {
@@ -54,5 +54,5 @@ export function quitSync(ctx: SyncContext, transfers: ReturnType<typeof collecti
     await waitForMedia();
     if (!state.closing) prompts.clear();
   }
-  return () => (pending ??= prepare());
+  return ({ allowAutomatic = true } = {}) => (pending ??= prepare(allowAutomatic));
 }

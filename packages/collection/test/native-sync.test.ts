@@ -137,6 +137,8 @@ test(
       core.close();
     });
     const info = routes.syncOverview();
+    assert.equal(info.mode, "local");
+    assert.throws(ctl.start, /Sign in/);
     const settings = {
       automatic: false,
       mediaEnabled: false,
@@ -172,6 +174,7 @@ test(
     await assert.rejects(routes.signInToSync(input), /incorrect/);
     rejectLogin = false;
     assert.equal(await routes.signInToSync(input), "signedIn");
+    assert.equal(routes.syncOverview().mode, "anki");
     await until(() => !!routes.workspacePrompt()?.fullSync);
     assert.equal(metas, 1);
     const creds = readFileSync(join(dir, "Test", ".orbit-sync.json"), "utf8");
@@ -266,5 +269,7 @@ test(
       version: routes.syncOverview().settingsVersion,
     });
     assert.equal(routes.syncOverview().signedIn, false);
+    assert.equal(routes.syncOverview().mode, "local");
+    assert.throws(ctl.start, /Sign in/);
   },
 );

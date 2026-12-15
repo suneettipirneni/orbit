@@ -39,6 +39,11 @@ test("opening an incomplete profile never replaces a queued grade or infers a ma
   assert(!existsSync(media));
   renameSync(saved, media);
 
+  const link = join(mac, "orbit-sync.json");
+  renameSync(link, saved);
+  assert.throws(open, /orbit-sync.json/);
+  renameSync(saved, link);
+
   const restored = connect(mac);
   assert.deepEqual(restored.pending(), before);
   assert.equal((await restored.step(false, AbortSignal.timeout(5000))).pending, 0);

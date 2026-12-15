@@ -34,6 +34,8 @@ export interface OrbitSyncStatus extends SyncRecovery {
 }
 
 export interface SyncOverview extends SyncSettings {
+  /** Which service can exchange this collection. Pausing keeps the same mode. */
+  mode: "local" | "anki" | "orbit";
   orbit?: OrbitSyncStatus;
   signedIn: boolean;
   account: string;

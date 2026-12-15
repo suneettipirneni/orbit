@@ -25,6 +25,9 @@ export function checkReplicaFiles(database: string) {
       "The paired database is missing or empty. Restore the original collection before studying.",
     );
   if (!journal) return;
+  // A partial restore can replace the database *and* lose its link. The
+  // surviving media journal still identifies this as a paired directory.
+  if (!link) throw Error("Restore this replica’s orbit-sync.json before opening.");
   const media = database.slice(0, database.length - extname(database).length) + ".media";
   if (!lstatSync(media, { throwIfNoEntry: false })?.isDirectory())
     throw Error("Restore the original collection.media folder before opening this profile.");
