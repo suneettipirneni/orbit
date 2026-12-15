@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { describeConflict, useConflicts } from "@orbit/study-sync/react";
-import { useSyncStatus } from "@orbit/react-hooks";
+import { useSyncStatus } from "@orbit/sync-client/react";
 import {
   Dialog,
   DialogContent,

@@ -18,6 +18,7 @@
     "@orbit/contracts": "workspace:*",
     "@orbit/react-hooks": "workspace:*",
     "@orbit/study-sync": "workspace:*",
+    "@orbit/sync-client": "workspace:*",
     "@orbit/ui": "workspace:*",
     "@tanstack/react-virtual": "^3.14.31",
     "@tiptap/core": "^3.35.1",

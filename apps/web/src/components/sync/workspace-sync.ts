@@ -9,7 +9,7 @@
 // being announced as a brand new edit. A workspace-only change can
 // refresh a deck list while leaving the question on screen untouched.
 
-import { createProfileAdapter, createSyncClient } from "@orbit/react-hooks";
+import { createProfileAdapter, createSyncClient } from "@orbit/sync-client";
 import { request } from "../../lib/api";
 import { publishMedia } from "./review-media";
 

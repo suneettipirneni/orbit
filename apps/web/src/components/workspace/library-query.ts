@@ -1,5 +1,5 @@
 import { reviewProgress } from "@orbit/study-sync";
-import type { SyncClient } from "@orbit/react-hooks";
+import type { SyncClient } from "@orbit/sync-client";
 import { getLibrary } from "../../lib/api";
 
 // Start before the workspace chunk loads. An initial error uses the existing

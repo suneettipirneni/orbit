@@ -181,7 +181,7 @@ exercise both kinds of edit after a newer change arrives.
 
 The [TypeScript client](../packages/sync-client/src/index.ts) separates local commands from the [background session](../packages/sync-client/src/session/channel.ts). On a failed connection the session waits progressively longer between attempts. Saving another grade does not restart that timer. [Swift on iOS](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) and the [desktop and web collection owner](../packages/collection/src/native/orbit-sync.ts) give local commands time between small batches of incoming changes.
 
-In React, [useLiveQuery](../packages/react-hooks/src/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/queries/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
+In React, [useLiveQuery](../packages/sync-client/src/react/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/queries/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
 
 ### When will an open library reflect the answer?
 
@@ -465,7 +465,7 @@ Show the card immediately
                             +-- answer manually -> ordinary grade
 ```
 
-The [shared hook](../packages/react-hooks/src/use-review-media.ts) asks only about files the student has reached. A sound on the back should stay hidden until reveal. At that point a missing picture on the front still matters, even if the back only displays text. The student decides whether the picture is necessary. **Bury until tomorrow** removes this card from today's queue on the paired devices. The [browser test](../apps/sync/test/review-media-browser.test.ts) verifies that the other device receives the queue change without a new review.
+The [shared hook](../packages/study-sync/src/use-review-media.ts) asks only about files the student has reached. A sound on the back should stay hidden until reveal. At that point a missing picture on the front still matters, even if the back only displays text. The student decides whether the picture is necessary. **Bury until tomorrow** removes this card from today's queue on the paired devices. The [browser test](../apps/sync/test/review-media-browser.test.ts) verifies that the other device receives the queue change without a new review.
 
 ### How can we tell if the copies agree?
 

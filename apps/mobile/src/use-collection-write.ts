@@ -1,5 +1,5 @@
 import { collection } from "@orbit/study-sync";
-import { useSyncClient } from "@orbit/react-hooks";
+import { useSyncClient } from "@orbit/sync-client/react";
 
 // These screens own their button transitions and navigation. The common
 // client owns invalidation and the outbox wake, even after navigation.

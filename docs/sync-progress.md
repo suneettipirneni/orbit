@@ -47,7 +47,7 @@ It never awards credit based on a test count.
 - [x] Share a [stable snapshot and one cold read](../packages/sync-client/test/client.test.js) across subscribers.
 - [x] Keep later optimistic changes when [an earlier action rolls back](../packages/sync-client/test/client.test.js).
 - [x] Recover a [failed first library read and retain visible results on refresh failure](../apps/sync/test/library-read.test.ts).
-- [x] Follow peer changes in [mounted React views](../apps/sync/test/browser.test.ts) through the [shared provider](../packages/react-hooks/src/sync-provider.ts). [Switching devices](../apps/sync/test/study-handoff.test.ts) checks the next card, edited content and daily review count after a failed pull. [Overlapping edits](../apps/sync/test/live-library.test.ts) exercise a slow library read.
+- [x] Follow peer changes in [mounted React views](../apps/sync/test/browser.test.ts) through the [shared provider](../packages/sync-client/src/react/sync-provider.ts). [Switching devices](../apps/sync/test/study-handoff.test.ts) checks the next card, edited content and daily review count after a failed pull. [Overlapping edits](../apps/sync/test/live-library.test.ts) exercise a slow library read.
 - [x] Keep [review and quit responsive during a stuck upload](../apps/sync/test/worker.test.ts).
 - [x] Grade and undo [offline in the web reviewer](../apps/sync/test/web-review.test.ts), then reconcile after reload.
 - [x] Protect a revealed question when a peer changes the queue in [Electron](../apps/sync/test/review-window.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).

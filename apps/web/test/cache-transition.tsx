@@ -1,10 +1,5 @@
-import {
-  createSyncClient,
-  SyncProvider,
-  useLiveQuery,
-  type Resource,
-  type SyncClient,
-} from "@orbit/react-hooks";
+import { createSyncClient, type Resource, type SyncClient } from "@orbit/sync-client";
+import { SyncProvider, useLiveQuery } from "@orbit/sync-client/react";
 import { Suspense, useLayoutEffect, useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";

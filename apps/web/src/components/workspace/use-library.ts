@@ -1,5 +1,6 @@
 import { useEffectEvent, useEffect, useState } from "react";
-import { useLiveQuery, useQueryError, useValueAction } from "@orbit/react-hooks";
+import { useLiveQuery, useQueryError } from "@orbit/sync-client/react";
+import { useValueAction } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 import type { LibraryQuery } from "./library-query";
 import { useStudyDayRefresh } from "./use-study-day-refresh";

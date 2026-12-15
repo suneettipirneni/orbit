@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { selectSnapshot, type Store } from "@orbit/sync-client";
+import { selectSnapshot, type Store } from "../index.ts";
 
 // The compiler retains this reader for the same store and selector.
 // Repeated getSnapshot calls must return a stable reference even for projections.

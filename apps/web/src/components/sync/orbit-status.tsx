@@ -21,12 +21,14 @@ import {
   describeInitialMedia,
   describeMediaRecovery,
   describeSyncUpdate,
+} from "@orbit/sync-client";
+import {
   useMutation,
   useSyncStatus,
   useMediaStatus,
   useSyncPaused,
   useSyncClient,
-} from "@orbit/react-hooks";
+} from "@orbit/sync-client/react";
 import type { SyncOverview } from "@orbit/contracts";
 
 function MediaStatus() {

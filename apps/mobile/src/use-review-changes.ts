@@ -1,5 +1,5 @@
 import { reviewChange, reviewChangeFor, type ReviewChange } from "@orbit/contracts/study-review";
-import { useSyncStatus } from "@orbit/react-hooks";
+import { useSyncStatus } from "@orbit/sync-client/react";
 import { useEffect, useRef, useState } from "react";
 import { db, message, type Turn } from "./collection";
 

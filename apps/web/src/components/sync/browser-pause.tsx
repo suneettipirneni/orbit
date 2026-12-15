@@ -1,4 +1,4 @@
-import { useProfilePause } from "@orbit/react-hooks";
+import { useProfilePause } from "@orbit/sync-client/react";
 import { Button } from "@orbit/ui/button";
 import { Pause, Play, RefreshCw } from "lucide-react";
 

@@ -6,7 +6,12 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { AccountId, Confirm } from "@orbit/ui/components/account-controls";
 import { CollectionCard } from "@orbit/ui/components/sync-devices";
 import type { AccountAction, AccountPreferences, SyncOverview } from "@orbit/contracts";
-import { useSyncClient, useSyncStatus, useSyncPaused, useProfilePause } from "@orbit/react-hooks";
+import {
+  useSyncClient,
+  useSyncStatus,
+  useSyncPaused,
+  useProfilePause,
+} from "@orbit/sync-client/react";
 import { SettingsRow } from "./settings-row";
 
 declare global {

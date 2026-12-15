@@ -1,4 +1,5 @@
-import { useButtonAction, useMediaStatus } from "@orbit/react-hooks";
+import { useButtonAction } from "@orbit/react-hooks";
+import { useMediaStatus } from "@orbit/sync-client/react";
 import { useReducer } from "react";
 import type { MediaCheck, MediaFile } from "@orbit/contracts";
 import { request } from "../../lib/api";

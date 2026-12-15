@@ -1,4 +1,4 @@
-import { useAttachmentRevision } from "@orbit/react-hooks";
+import { useAttachmentRevision } from "@orbit/sync-client/react";
 import { mediaKeys } from "./review-media.ts";
 export * from "./index.ts";
 export * from "./use-conflicts.ts";

@@ -2,7 +2,7 @@
 
 `@orbit/sync-client` is a [TypeScript client](src/index.ts) with no runtime dependencies.
 The implementation and [public types](src/types.ts) are checked together in strict mode.
-React bindings live in [a separate package](../react-hooks/src/index.ts).
+React bindings live in [the optional React entry](src/react/index.ts).
 Use the ESM entry point from a browser, Node, React Native or a framework adapter. Each
 client owns one collection's in-memory views and one optional background sync session.
 
@@ -57,18 +57,18 @@ Send and receive                         v
   waiting views <-- publication <-- saved page + counts
 ```
 
-| Question                                         | Start here                                                                                       | Responsibility                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Why did a screen suspend?                        | [React live query](../react-hooks/src/use-live-query.ts) and [resource](src/queries/resource.ts) | Share the first read and keep the previous value during refresh.       |
-| Why did a query reload?                          | [Query cache](src/queries/cache.ts)                                                              | Map changed keys to readers and evict unused entries.                  |
-| Could a second tap grade twice?                  | [Mutation lanes](src/commands/mutations.ts) and [receipt lookup](src/commands/receipt.ts)        | Share a running command and recover a lost local reply.                |
-| Who checks whether this device is paired?        | [Profile adapter](src/profile/adapter.ts)                                                        | Ask the local owner before either channel contacts the relay.          |
-| Which connection is still live?                  | [Connection](src/session/connection.ts)                                                          | Attach or replace both channels together.                              |
-| Why is the next request waiting?                 | [Channel](src/session/channel.ts) and [retry policy](src/session/schedule.ts)                    | Run one exchange at a time and decide when to try again.               |
-| Which count can I trust after a concurrent edit? | [Local progress](src/session/local-progress.ts)                                                  | Compare asynchronous local and remote observations.                    |
-| Should a renamed deck interrupt review?          | [Publication](src/session/publication.ts)                                                        | Notify readers and distinguish library changes from review changes.    |
-| What happens to the next page if replay fails?   | [Exchange](src/relay/exchange.ts) and [pipeline](src/relay/pipeline.ts)                          | Discard speculative reads and continue from a durable cursor.          |
-| Who can resolve a conflict?                      | [Inbox](src/conflicts/inbox.ts) and [descriptions](../study-sync/src/description.ts)             | Send a versioned choice to the owner and format the result separately. |
+| Question                                         | Start here                                                                                             | Responsibility                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Why did a screen suspend?                        | [React live query](../sync-client/src/react/use-live-query.ts) and [resource](src/queries/resource.ts) | Share the first read and keep the previous value during refresh.       |
+| Why did a query reload?                          | [Query cache](src/queries/cache.ts)                                                                    | Map changed keys to readers and evict unused entries.                  |
+| Could a second tap grade twice?                  | [Mutation lanes](src/commands/mutations.ts) and [receipt lookup](src/commands/receipt.ts)              | Share a running command and recover a lost local reply.                |
+| Who checks whether this device is paired?        | [Profile adapter](src/profile/adapter.ts)                                                              | Ask the local owner before either channel contacts the relay.          |
+| Which connection is still live?                  | [Connection](src/session/connection.ts)                                                                | Attach or replace both channels together.                              |
+| Why is the next request waiting?                 | [Channel](src/session/channel.ts) and [retry policy](src/session/schedule.ts)                          | Run one exchange at a time and decide when to try again.               |
+| Which count can I trust after a concurrent edit? | [Local progress](src/session/local-progress.ts)                                                        | Compare asynchronous local and remote observations.                    |
+| Should a renamed deck interrupt review?          | [Publication](src/session/publication.ts)                                                              | Notify readers and distinguish library changes from review changes.    |
+| What happens to the next page if replay fails?   | [Exchange](src/relay/exchange.ts) and [pipeline](src/relay/pipeline.ts)                                | Discard speculative reads and continue from a durable cursor.          |
+| Who can resolve a conflict?                      | [Inbox](src/conflicts/inbox.ts) and [descriptions](../study-sync/src/description.ts)                   | Send a versioned choice to the owner and format the result separately. |
 
 For storage changes, start at the [native command definitions](../anki-core/native/src/sync/request.rs),
 then [dispatch](../anki-core/native/src/sync/dispatch.rs). [Profile startup](../anki-core/native/src/sync/replica.rs)
@@ -598,7 +598,7 @@ of React. See [review prefetch and privacy](../../apps/sync/README.md#attachment
 
 Import `mediaKeys` and `reviewMediaNames` from `@orbit/study-sync`. Use `reviewMediaNames(html, audioFiles)` to get the local filenames to check.
 Pass literal filenames from any extracted audio playlist. Include the question
-after reveal, even if the back template hides it. The [shared hook](../react-hooks/src/use-review-media.ts)
+after reveal, even if the back template hides it. The [shared hook](../study-sync/src/use-review-media.ts)
 accepts a stable array of those names, a media revision and a stable async
 function that checks local disk. Its `ready` flag gates automatic actions.
 Use `warning` to offer deferral alongside the manual controls. The check
@@ -666,13 +666,31 @@ protects the face someone is already reading.
 
 ## React 19
 
-Create the client, adapter and local query handle once per collection, outside render.
+Import the hooks from `@orbit/sync-client/react` with React 19.2 or later.
+React is an optional peer. Workers and other imperative callers can import
+`@orbit/sync-client` without loading it.
+
+Create one client per open profile outside any boundary that can suspend.
+A route may call `client.preload(options)` before rendering. If it doesn't,
+`useSyncQuery(options, select)` starts the same local read on first render.
+The client caches the promise by key, including when React retries a render.
+
+```text
+first read       -> use(ready) -> nearest Suspense boundary -> local snapshot
+switch in Action -> old result remains visible             -> next snapshot
+peer update      -> local commit -> useSyncExternalStore   -> fresh snapshot
+```
+
+Use `startTransition` when changing a query key to keep the previous view
+during navigation. An error boundary handles a failed cold read. A refresh
+failure leaves the previous data available through the same resource.
+Status, connection retries and uploads never suspend a screen.
 Mount one `SyncProvider` to manage the connection. Pass `active` to follow app foreground
 state. The provider detaches on unmount and leaves client disposal to the host.
 
 ```jsx
 import { Suspense } from "react";
-import { SyncProvider, useLiveQuery, useSyncStatus } from "@orbit/react-hooks";
+import { SyncProvider, useLiveQuery, useSyncStatus } from "@orbit/sync-client/react";
 
 function Deck({ handle }) {
   const title = useLiveQuery(handle, (deck) => deck.title);

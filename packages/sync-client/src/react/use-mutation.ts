@@ -8,8 +8,8 @@
 // caller still receives its own task and can handle its own failure.
 
 import { useRef, useState, useTransition } from "react";
-import type { MutationOptions } from "@orbit/sync-client";
-import { useSyncClient } from "./sync-provider";
+import type { MutationOptions } from "../index.ts";
+import { useSyncClient } from "./sync-provider.ts";
 
 // The imperative client owns command ordering and deduplication. React only
 // tracks the Action and presents the latest submission's local error.

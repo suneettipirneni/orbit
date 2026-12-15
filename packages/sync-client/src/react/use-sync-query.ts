@@ -1,11 +1,19 @@
 import { useState, useSyncExternalStore } from "react";
-import type { LiveQuery } from "@orbit/sync-client";
-import { useLiveQuery } from "./use-live-query";
-import { useSyncClient } from "./sync-provider";
+import type { LiveQuery } from "../index.ts";
+import { useLiveQuery } from "./use-live-query.ts";
+import { useSyncClient } from "./sync-provider.ts";
 
-/** A route can prefetch these same options before this component renders. */
-export function useSyncQuery<T>(options: LiveQuery<T>) {
-  return useLiveQuery(useSyncClient().preload(options));
+const identity = <T>(value: T) => value;
+
+/**
+ * The client owns the first-read promise across Suspense retries. Calling
+ * preload during render is safe because repeated keys share one resource.
+ * A selector changes what gets rendered without starting another read.
+ */
+export function useSyncQuery<T>(options: LiveQuery<T>): T;
+export function useSyncQuery<T, S>(options: LiveQuery<T>, select: (data: T) => S): S;
+export function useSyncQuery<T, S>(options: LiveQuery<T>, select?: (data: T) => S) {
+  return useLiveQuery<T, T | S>(useSyncClient().preload(options), select ?? identity);
 }
 
 const idle = () => () => {};

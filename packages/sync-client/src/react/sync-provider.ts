@@ -19,7 +19,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { SyncClient, SyncAdapter, ProfilePause } from "@orbit/sync-client";
+import type { SyncClient, SyncAdapter, ProfilePause } from "../index.ts";
 
 const Context = createContext<SyncClient | null>(null);
 const PauseContext = createContext<ProfilePause | null>(null);

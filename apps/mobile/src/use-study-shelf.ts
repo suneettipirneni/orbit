@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLazyQuery, useSyncClient } from "@orbit/react-hooks";
+import { useLazyQuery, useSyncClient } from "@orbit/sync-client/react";
 import { studySets } from "@orbit/study-sync";
 import type { CardRef } from "@orbit/contracts/study-sets";
 import { db, report } from "./collection";

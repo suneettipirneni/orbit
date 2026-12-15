@@ -2,13 +2,15 @@ import {
   describeInitialMedia,
   describeMediaRecovery,
   describeSyncUpdate,
+} from "@orbit/sync-client";
+import {
   useMediaStatus,
   usePendingNotice,
   useSyncPaused,
   useProfilePause,
   useSyncClient,
   useSyncStatus,
-} from "@orbit/react-hooks";
+} from "@orbit/sync-client/react";
 import { Button } from "@orbit/ui/button";
 
 // Browser-only workspaces have no desktop Sync settings screen. Keep

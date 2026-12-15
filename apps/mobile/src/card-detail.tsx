@@ -1,7 +1,8 @@
 import { RetainedAnswers } from "./retained-answers";
 import { useDeletion } from "./use-deletion";
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
-import { useAsyncRead, useSyncStatus, type ReadResult } from "@orbit/react-hooks";
+import { useAsyncRead, type ReadResult } from "@orbit/react-hooks";
+import { useSyncStatus } from "@orbit/sync-client/react";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useState } from "react";
 import { Text, View, useWindowDimensions } from "react-native";

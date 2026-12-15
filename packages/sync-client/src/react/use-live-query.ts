@@ -11,8 +11,8 @@
 // even when React reads twice before committing the subscription.
 
 import { use, useSyncExternalStore } from "react";
-import type { Resource } from "@orbit/sync-client";
-import { useSelection } from "./use-selection";
+import type { Resource } from "../index.ts";
+import { useSelection } from "./use-selection.ts";
 
 const identity = <T>(value: T) => value;
 export function useLiveQuery<T>(handle: Resource<T>): T;

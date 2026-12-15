@@ -38,7 +38,7 @@ prioritizes note attachments for the current card and up to two upcoming cards.
 [First open](../apps/sync/README.md#first-open-and-offline-media) now uses the same
 priority list when downloading a large initial library. The receiver installs the
 study database first, then resumes authenticated attachment chunks from disk.
-The [reviewer](../packages/react-hooks/src/use-review-media.ts) checks the visible
+The [reviewer](../packages/study-sync/src/use-review-media.ts) checks the visible
 card's local files. A missing file pauses timed grades and offers a queue change
 without a grade. [Browser](../apps/sync/test/review-media-browser.test.ts) and
 [iOS](../apps/mobile/modules/orbit-anki/tests/ReviewMediaTests.swift) tests verify
@@ -274,7 +274,7 @@ comparative measurements of Linear.
   and device progress on demand. Following [Linear's backlog indicator](https://linear.app/docs/get-the-app),
   the shared [client notice](../packages/sync-client/src/session/pending-notice.ts) stays quiet
   for ordinary saves. Orbit's thresholds are ten operations or ten seconds with
-  unsent work. The [React hook](../packages/react-hooks/src/use-sync-status.ts)
+  unsent work. The [React hook](../packages/sync-client/src/react/use-sync-status.ts)
   subscribes only to the resulting message. A [browser test](../apps/sync/test/pending-browser.test.ts)
   holds the first upload open through a deck creation and a grade, then checks
   the count, focus and peer data on reconnect. Surface conflicts, storage
@@ -358,7 +358,7 @@ so quitting the app after a save cannot separate them.
          React DOM                       React Native
               +---------------+---------------+
                               |
-                   @orbit/react-hooks
+                   @orbit/sync-client/react
                  useLiveQuery / useMutation
                               |
                    @orbit/sync-client
@@ -376,7 +376,7 @@ so quitting the app after a save cannot separate them.
              scheduler, SQLite, encryption, replay
 ```
 
-[The provider](../packages/react-hooks/src/sync-provider.ts) attaches the adapter
+[The provider](../packages/sync-client/src/react/sync-provider.ts) attaches the adapter
 while the profile is mounted. [The shared adapter](../packages/sync-client/src/profile/adapter.ts)
 checks the owner's replies for both channels. The host provides a local status
 read and one exchange per channel. [The TypeScript session](../packages/sync-client/src/session/channel.ts) schedules
@@ -387,7 +387,7 @@ Consider a rename on the Mac while the phone is showing the library.
 After Rust has saved the edit, the client invalidates affected queries.
 For example, [the library](../apps/mobile/src/use-library.ts) reads the new
 deck name from local storage and publishes a new snapshot.
-[`useLiveQuery`](../packages/react-hooks/src/use-live-query.ts) subscribes
+[`useLiveQuery`](../packages/sync-client/src/react/use-live-query.ts) subscribes
 with `useSyncExternalStore`. It can suspend for the first local read.
 During a refresh, the existing deck list stays visible. A paused or
 offline device catches up when its connection resumes.

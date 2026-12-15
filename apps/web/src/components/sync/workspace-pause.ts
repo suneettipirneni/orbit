@@ -3,7 +3,7 @@
 // only a hint to read again. Two tabs can save in either order, and a
 // background tab can sleep through the entire exchange.
 
-import { createProfilePause } from "@orbit/react-hooks";
+import { createProfilePause } from "@orbit/sync-client";
 import { request } from "../../lib/api";
 
 let tabs: BroadcastChannel | undefined;

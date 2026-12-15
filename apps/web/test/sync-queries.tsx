@@ -3,14 +3,8 @@
 // from network delivery so tests can place a close or commit mid-read.
 import { Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  createSyncClient,
-  defineQueryGroup,
-  SyncProvider,
-  useLazyQuery,
-  useSyncQuery,
-  type SyncPage,
-} from "@orbit/react-hooks";
+import { createSyncClient, defineQueryGroup, type SyncPage } from "@orbit/sync-client";
+import { SyncProvider, useLazyQuery, useSyncQuery } from "@orbit/sync-client/react";
 import { useMediaRevision, useReviewMediaAvailability } from "@orbit/study-sync/react";
 
 const client = createSyncClient();

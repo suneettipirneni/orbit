@@ -1,6 +1,7 @@
 import { ratingFeedbackMs, retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
-import { useAsyncRead, useButtonAction, useMutation, type ReadResult } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
+import { useMutation } from "@orbit/sync-client/react";
 import {
   Suspense,
   use,

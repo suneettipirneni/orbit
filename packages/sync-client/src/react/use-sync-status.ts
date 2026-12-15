@@ -2,9 +2,9 @@
 // Subscribe separately so a pending-count update cannot suspend a card
 // or force every consumer of the provider to render again.
 import { useSyncExternalStore } from "react";
-import type { SyncState } from "@orbit/sync-client";
-import { useSyncClient } from "./sync-provider";
-import { useSelection } from "./use-selection";
+import type { SyncState } from "../index.ts";
+import { useSyncClient } from "./sync-provider.ts";
+import { useSelection } from "./use-selection.ts";
 
 export function useSyncStatus<S>(select: (status: SyncState) => S) {
   return useSelection(useSyncClient(), select);

@@ -11,7 +11,7 @@
 // owner reports the saved position again so the JavaScript view does
 // not have to reconstruct which operations finished in the background.
 
-import { createProfileAdapter, createProfilePause, createSyncClient } from "@orbit/react-hooks";
+import { createProfileAdapter, createProfilePause, createSyncClient } from "@orbit/sync-client";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { db } from "./collection";

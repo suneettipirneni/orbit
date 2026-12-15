@@ -8,7 +8,8 @@
 import { useState } from "react";
 import type { ConflictDecision } from "@orbit/sync-client";
 import type { ConflictEntry } from "@orbit/contracts/study-conflicts";
-import { useSyncClient, useSyncStatus, useAsyncRead, useButtonAction } from "@orbit/react-hooks";
+import { useSyncClient, useSyncStatus } from "@orbit/sync-client/react";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { inspectStudyConflicts } from "./inspect.ts";
 
 // Both native and web compare one local page at a time. Keep it visible

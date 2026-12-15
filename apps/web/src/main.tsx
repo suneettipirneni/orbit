@@ -2,7 +2,8 @@ import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 
 import { workspacePause } from "./components/sync/workspace-pause";
 import { client, adapter } from "./components/sync/workspace-sync";
-import { readResult, SyncProvider } from "@orbit/react-hooks";
+import { readResult } from "@orbit/react-hooks";
+import { SyncProvider } from "@orbit/sync-client/react";
 import { preload, waitForPreload } from "./lib/preload";
 import { AsyncContent } from "./lib/async-content";
 import { trackAppearance } from "./lib/appearance";

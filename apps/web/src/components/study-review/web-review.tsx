@@ -1,7 +1,8 @@
 import { reviewProgress } from "@orbit/study-sync";
 import type { Commands } from "@orbit/contracts";
 import type { WebStudy } from "@orbit/contracts/study-review";
-import { readResult, useMutation } from "@orbit/react-hooks";
+import { readResult } from "@orbit/react-hooks";
+import { useMutation } from "@orbit/sync-client/react";
 import { useEffect, useState } from "react";
 import { request } from "../../lib/api";
 import { preload } from "../../lib/preload";

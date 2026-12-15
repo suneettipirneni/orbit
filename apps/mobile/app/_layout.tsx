@@ -1,5 +1,5 @@
 import { syncClient, mobileAdapter, mobilePause, useAppActive } from "../src/sync";
-import { SyncProvider } from "@orbit/react-hooks";
+import { SyncProvider } from "@orbit/sync-client/react";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "react-native";

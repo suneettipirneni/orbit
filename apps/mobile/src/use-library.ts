@@ -1,7 +1,8 @@
 import { collection } from "@orbit/study-sync";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import { useLiveQuery, useQueryError, type Resource } from "@orbit/react-hooks";
+import { useLiveQuery, useQueryError } from "@orbit/sync-client/react";
+import { type Resource } from "@orbit/sync-client";
 import { useFocusEffect } from "expo-router";
 import { db, deckTree, message, type Library, type Deck } from "./collection";
 import { syncClient } from "./sync";

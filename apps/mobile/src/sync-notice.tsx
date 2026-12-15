@@ -8,12 +8,14 @@ import {
   describeInitialMedia,
   describeMediaRecovery,
   describeSyncUpdate,
+} from "@orbit/sync-client";
+import {
   useMediaStatus,
   usePendingNotice,
   useProfilePause,
   useSyncClient,
   useSyncStatus,
-} from "@orbit/react-hooks";
+} from "@orbit/sync-client/react";
 import { Text } from "react-native";
 import { router } from "expo-router";
 import { Button, s } from "./ui";
