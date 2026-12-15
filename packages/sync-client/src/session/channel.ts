@@ -137,6 +137,21 @@ export function startSession(options: ChannelOptions) {
     }
   }
   const resume = () => wake(true);
+
+  // Someone may finish a session on the phone, then return to a
+  // laptop whose last request failed. Wi-Fi can stay connected
+  // throughout, so the OS may never send an "online" event.
+  //
+  //   window visible --> sleeping after network failure --> pull now
+  //                  --> healthy, busy or awaiting repair --> no change
+  //
+  // A visible window is weaker evidence than a network change. Don't
+  // interrupt a healthy poll, count a local write or retry a rejection.
+  // schedule() still enforces suspension, user pause and local-only mode.
+  function visible() {
+    const state = status.getSnapshot();
+    if (!request && state.offline && !syncRecovery(state)) schedule(0);
+  }
   function suspend() {
     clearTimeout(timer);
     // A native owner might already have saved part of a page. Continue
@@ -148,7 +163,7 @@ export function startSession(options: ChannelOptions) {
   // rejects subscription, no timers or store listeners should survive.
   let unsubscribe: (() => void) | undefined;
   try {
-    unsubscribe = adapter.subscribe?.(() => wake(), resume);
+    unsubscribe = adapter.subscribe?.(() => wake(), resume, visible);
   } catch (error) {
     // Some hosts call wake synchronously as they subscribe. Invalidate
     // that callback and any timer it created if installation then fails.

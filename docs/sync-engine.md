@@ -7,6 +7,26 @@
 New to sync engines? [Follow one offline answer from the phone to the Mac](sync-walkthrough.md).
 The walkthrough links each step to the code and its regression tests.
 
+Design for one person studying on one device at a time. The ordinary switch
+between devices needs no overlap between sessions. Each opens its own local
+collection and requests changes since its last saved position.
+
+```text
+phone       study offline -> reconnect -> upload accepted -> close
+relay                                         | saved at 42
+Mac                                           +----> open later at 41
+                                                     apply 42 -> next card
+```
+
+If the phone closes before uploading, the Mac can only show its last known
+state. Keep the phone's changes queued across restarts. A person can answer
+the same card twice even without running both apps at once. The relay still
+needs to decide which grade counts and preserve the other for comparison.
+[The handoff test](../apps/sync/test/study-handoff.test.ts) closes the first
+replica after upload, makes the browser's first pull fail, then checks the
+edited question and progress after returning to the window. It also verifies
+the next grade on the original replica after the browser has closed.
+
 The current experiment includes a [framework-independent TypeScript client and React bindings](../packages/sync-client/README.md)
 and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now fork a schema-18
 collection and its media into an encrypted seed at cursor zero. The receiving device verifies

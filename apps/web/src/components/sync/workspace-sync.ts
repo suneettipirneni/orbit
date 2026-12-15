@@ -33,6 +33,22 @@ function changed(_keys?: readonly string[], reviewChanged = true) {
   tabs?.postMessage(reviewChanged ? "refresh" : "workspace");
 }
 
+// A window can return from sleep while the network still reports
+// "online". Let each channel decide if it needs a catch-up request.
+// Keep uploads running when hidden so switching away after a grade
+// still gives the next device a chance to see it.
+function observeConnection(online: () => void, visible: () => void) {
+  const onVisibility = () => {
+    if (!document.hidden) visible();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("online", online);
+  return () => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("online", online);
+  };
+}
+
 // Only the primary workspace starts a session. Auxiliary windows share
 // the collection owner and receive its invalidations through Electron.
 export const client = createSyncClient({
@@ -54,15 +70,14 @@ export const adapter = createProfileAdapter({
     local: () => request("orbitMediaStatus", {}),
     changed: publishMedia,
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
-    subscribe(_wake, online) {
-      window.addEventListener("online", online);
-      return () => window.removeEventListener("online", online);
+    subscribe(_wake, online, visible) {
+      return observeConnection(online, visible);
     },
   },
   collection: {
     local: () => request("orbitLocalStatus", {}),
     step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
-    subscribe(wake, online) {
+    subscribe(wake, online, visible) {
       if (!window.orbitQuit) {
         tabs = new BroadcastChannel("orbit:collection");
         window.addEventListener("orbit:localCommit", notifyLocalCommit);
@@ -74,13 +89,13 @@ export const adapter = createProfileAdapter({
         };
       }
       window.addEventListener("orbit:syncActivity", wake);
-      window.addEventListener("online", online);
+      const detach = observeConnection(online, visible);
       return () => {
         window.removeEventListener("orbit:localCommit", notifyLocalCommit);
         tabs?.close();
         tabs = undefined;
         window.removeEventListener("orbit:syncActivity", wake);
-        window.removeEventListener("online", online);
+        detach();
       };
     },
     changed,

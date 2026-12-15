@@ -17,8 +17,8 @@ test("an unlinked profile stays local through edits, foreground and reconnect", 
       reads++;
       return link.promise;
     },
-    subscribe(written, online) {
-      wake.push(written, online);
+    subscribe(written, online, visible) {
+      wake.push(written, online, visible);
       return () => {};
     },
     async step() {

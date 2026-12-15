@@ -69,8 +69,12 @@ export interface SyncAdapter {
   media?: Omit<SyncAdapter, "media">;
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage | null>;
-  /** Local writes respect backoff. A connectivity signal can retry early. */
-  subscribe?(wake: () => void, online: () => void): () => void;
+  /**
+   * Subscribe to host events. A save wakes an idle poll. A network
+   * change can replace a stale connection. Returning to a visible
+   * window only shortens a network retry, leaving healthy polls alone.
+   */
+  subscribe?(wake: () => void, online: () => void, visible: () => void): () => void;
   changed?(keys: readonly string[], reviewChanged: boolean): void;
 }
 
