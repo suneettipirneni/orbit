@@ -14,6 +14,7 @@ async function publish(folder: string, publisher: string, legacy: boolean) {
   const databasePath = join(folder, "source", "collection.anki2");
   const outputPath = join(folder, "maps.apkg");
   let mediaDirectory: string;
+  const ids: number[] = [];
   {
     using db = openCollection(databasePath, { create: true });
     mediaDirectory = db.mediaDirectory;
@@ -24,19 +25,35 @@ async function publish(folder: string, publisher: string, legacy: boolean) {
     // The shorter stem overlaps _map-. A literal link to the same
     // Earth image must agree with the expanded question on both devices.
     side.aFormat = '{{Back}}<img src="_map-Earth.png"><img src="_map{{text:Back}}.png">';
+    side.qFormatBrowser = '<img src="_preview-{{text:Front}}-{{Back}}-small.png">';
     side.aFormatBrowser = "[sound:_voice-{{text:Back}}.mp3]";
     db.invoke("UpdateNotetype", model);
     writeFileSync(join(mediaDirectory, "_map-{{Back}}.png"), "not a rendered filename");
+    // Both values occur, but never together on a single note. Combining
+    // independent lists of field values would leak this third picture.
+    writeFileSync(join(mediaDirectory, `_preview-${publisher}Earth-Mars-small.png`), "private");
     for (const planet of ["Earth", "Mars", "Private"]) {
       for (const name of ["_map-" + planet + ".png", "_voice-" + planet + ".mp3"])
         writeFileSync(join(mediaDirectory, name), publisher + name);
-      if (planet === "Private") continue;
+      const preview = `_preview-${publisher}${planet}-${planet}-small.png`;
+      writeFileSync(join(mediaDirectory, preview), publisher + preview);
       const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
       note.fields = [publisher + planet, planet];
       db.invoke("AddNote", { note, deckId: 1 });
     }
+    for (const [id] of db.query("SELECT id FROM notes WHERE sfld NOT LIKE '%Private'"))
+      ids.push(Number(id));
+    assert.equal(ids.length, 2);
   }
-  await writeDeckPackage({ databasePath, mediaDirectory, outputPath, legacy });
+  const result = await writeDeckPackage({
+    databasePath,
+    mediaDirectory,
+    outputPath,
+    legacy,
+    selection: { mode: "notes", ids },
+  });
+  // Count the archive entries before any importer can discard extras.
+  assert.equal(result.mediaFiles, 6, "two selected notes with three files each");
   return outputPath;
 }
 
@@ -45,6 +62,7 @@ function check(db: CoreCollection, publisher: string) {
   const { config } = db.invoke<Model>("GetNotetype", { ntid }).templates[0];
   const image = /src="([^"]+)"/.exec(config.qFormat)![1];
   const audio = /sound:([^\]]+)/.exec(config.aFormatBrowser!)![1];
+  const preview = /src="([^"]+)"/.exec(config.qFormatBrowser!)![1];
   const earth = image.replace("{{Back}}", "Earth");
   assert.equal(
     config.aFormat,
@@ -52,6 +70,10 @@ function check(db: CoreCollection, publisher: string) {
   );
   for (const planet of ["Earth", "Mars"]) {
     const read = (name: string) => readFileSync(join(db.mediaDirectory, name), "utf8");
+    const resolved = preview
+      .replace("{{text:Front}}", publisher + planet)
+      .replace("{{Back}}", planet);
+    assert.equal(read(resolved), publisher + `_preview-${publisher}${planet}-${planet}-small.png`);
     assert.equal(read(image.replace("{{Back}}", planet)), publisher + "_map-" + planet + ".png");
     assert.equal(
       read(audio.replace("{{text:Back}}", planet)),
@@ -59,9 +81,11 @@ function check(db: CoreCollection, publisher: string) {
     );
   }
   assert(
-    !readdirSync(db.mediaDirectory).some((name) => name.includes("Private") || name.includes("{{")),
+    !readdirSync(db.mediaDirectory).some(
+      (name) => name.includes("Earth-Mars") || name.includes("Private") || name.includes("{{"),
+    ),
   );
-  return [image, audio];
+  return [image, audio, preview];
 }
 
 test("two offline imports keep field-generated pictures and preview audio distinct", async (t) => {
@@ -73,7 +97,7 @@ test("two offline imports keep field-generated pictures and preview audio distin
     const packagePath = await publish(folder, publisher, folder === group.mac);
     const { db } = group.connect(folder);
     db.invoke("ImportAnkiPackage", { packagePath });
-    check(db, publisher);
+    assert.match(check(db, publisher)[2], /^_orbit-[a-f0-9]{32}_preview-/);
     db.close();
   }
   for (const { db } of await exchange(group))
@@ -85,7 +109,11 @@ test("re-export keeps generated names stable and local imports preserve the orig
   const packagePath = await publish(group.mac, "Atlas", false);
   using local = openCollection(join(group.mac, "local", "collection.anki2"), { create: true });
   local.invoke("ImportAnkiPackage", { packagePath });
-  assert.deepEqual(check(local, "Atlas"), ["_map-{{Back}}.png", "_voice-{{text:Back}}.mp3"]);
+  assert.deepEqual(check(local, "Atlas"), [
+    "_map-{{Back}}.png",
+    "_voice-{{text:Back}}.mp3",
+    "_preview-{{text:Front}}-{{Back}}-small.png",
+  ]);
   const { db } = group.connect(group.mac);
   db.invoke("ImportAnkiPackage", { packagePath });
   const names = check(db, "Atlas");

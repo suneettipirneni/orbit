@@ -16,24 +16,44 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-// Only an underscore path with a literal stem and extension qualifies.
-// Arbitrary quoted strings in a card script are not media attributes.
+// The shared prefix belongs before the first field. Keep every field
+// and separator intact so Anki can still substitute them at review time.
+//
+//   _map-{{Country}}-{{text:City}}-small.png
+//   ^^^^^                               ^^^^
+//   prefix                              extension
+//
+// Match the exporter's template-files.ts grammar. A custom filter or a
+// conditional can produce arbitrary markup, so leave that path alone.
 fn pattern(name: &str) -> Option<(&str, &str)> {
-    let (prefix, rest) = name.split_once("{{")?;
-    let (field, suffix) = rest.split_once("}}")?;
-    let key = field.trim().strip_prefix("text:").unwrap_or(field.trim());
-    (prefix.starts_with('_')
-        && prefix.len() > 1
-        && prefix
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
-        && !key.is_empty()
-        && !key.contains([':', '{', '}', '#', '^', '/'])
-        && suffix.starts_with('.')
-        && suffix.len() > 1
-        && suffix[1..].bytes().all(|b| b.is_ascii_alphanumeric())
-        && !suffix.eq_ignore_ascii_case(".css"))
-    .then_some((prefix, suffix))
+    use crate::template::{tokens, Token};
+
+    let (prefix, _) = name.split_once("{{")?;
+    let (_, extension) = name.rsplit_once('.')?;
+    if !prefix.starts_with('_')
+        || prefix.len() < 2
+        || extension.is_empty()
+        || extension.eq_ignore_ascii_case("css")
+        || !extension.bytes().all(|b| b.is_ascii_alphanumeric())
+    {
+        return None;
+    }
+    for token in tokens(name) {
+        match token.ok()? {
+            Token::Text(text)
+                if text
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)) => {}
+            Token::Replacement(field) => {
+                let key = field.strip_prefix("text:").unwrap_or(field);
+                if key.is_empty() || key.contains([':', '{', '}', '#', '^', '/']) {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some((prefix, &name[name.len() - extension.len() - 1..]))
 }
 
 // Re-exporting the same group must not append a new prefix each time.

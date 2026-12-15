@@ -613,9 +613,16 @@ _map-Earth.png               _orbit-781a_map-Earth.png
 _map-Mars.png                _orbit-781a_map-Mars.png
 ```
 
-This covers image and sound references with an underscore stem, a single
-plain or `text:` field and a fixed extension. The stem uses ASCII letters,
-digits, dots, dashes and underscores. Multiple substitutions, custom
+A filename can depend on several fields. For example,
+`_preview-{{text:Front}}-{{Back}}-small.png` uses both sides of one note.
+The exporter resolves those values together for each selected note.
+It never pairs the front of one note with the back of another. The
+[selection test](../apps/sync/test/dynamic-media.test.ts) includes an
+extra file for that combination and checks it stays out of the archive.
+
+This covers underscore-prefixed image and sound names with plain or
+`text:` fields and a fixed extension. Literal parts use ASCII letters,
+digits, dots, dashes and underscores. Conditional filenames, custom
 filters, CSS generation and arbitrary scripts remain outside this rule.
 
 ### Recovering a file changed outside Orbit
