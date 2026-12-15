@@ -81,3 +81,66 @@ test("a local note can run code from an attribute in a separate field", (t) => {
   assert.equal(report.scriptedMedia, true);
   assert.deepEqual(report.unused, []);
 });
+
+test("a script split across fields invalidates an earlier cleanup preview", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-script-fields-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using db = openCollection(join(dir, "collection.anki2"), { create: true });
+  const tools = maintenanceCommands(db);
+  const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+  const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
+  // Basic already displays Front. Append Back with no separator.
+  changePreview(db, "Basic", "{{Back}}");
+  writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");
+  const [{ id }] = tools.mediaCheck().unused;
+  // No field contains a complete start tag. The browser receives one
+  // only after expanding the two neighboring replacements.
+  note.fields = ["<ScR", 'iPt>new Audio("voice" + ".mp3").play()</script>'];
+  db.invoke("AddNote", { note, deckId: "1" });
+  assert.equal(tools.mediaCheck().scriptedMedia, true);
+  assert.throws(() => tools.trashUnused({ ids: [id] }), /now in use/);
+});
+
+test("templates can assemble script tags, events and URL schemes from plain fields", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-script-template-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using db = openCollection(join(dir, "collection.anki2"), { create: true });
+  const tools = maintenanceCommands(db);
+  writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");
+  for (const markup of [
+    "<scr{{text:Back}}>play()</script>",
+    "<{{Back}}>play()</script>",
+    '<button o{{Back}}="play()">Play</button>',
+    '<a href="jAvA{{Back}}:play()">Play</a>',
+    '<iframe src="{{Back}}"></iframe>',
+    '<a href="jAvA&#9;script:play()">Play</a>',
+  ]) {
+    changePreview(db, "Basic", markup);
+    assert.equal(tools.mediaCheck().scriptedMedia, true, markup);
+  }
+  changePreview(db, "Basic", '<span class="{{Back}}">2 < 3 &lt;script&gt;</span>');
+  assert.equal(tools.mediaCheck().unused.length, 1);
+});
+
+test("an unfinished tag in a queued note holds cleanup only until replay", async (t) => {
+  const { db, owner, peer } = await auditPair(fixture(t));
+  changePreview(db, "Basic", "{{Back}}");
+  const [[nid]] = db.query("SELECT min(id) FROM notes");
+  const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
+  const original = note.fields;
+  // The closing quote and tag end come from the next field. No literal
+  // filename exists in either field for the normal media check to find.
+  note.fields = ['<button title="play', '" onclick="play()">Listen</button>'];
+  db.invoke("UpdateNotes", { notes: [note] });
+  note.fields = original;
+  db.invoke("UpdateNotes", { notes: [note] });
+  writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");
+  const tools = maintenanceCommands(db);
+  assert.equal(tools.mediaCheck().scriptedMedia, true);
+  assert.deepEqual(tools.mediaCheck().unused, []);
+  await checkReplicas([owner, peer], 0);
+  assert.deepEqual(
+    tools.mediaCheck().unused.map((file) => file.name),
+    ["voice.mp3"],
+  );
+});

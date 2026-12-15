@@ -674,9 +674,26 @@ still scans the rest of the template.
 The [script tests](../apps/sync/test/media-script-cleanup.test.ts) show
 why a preview can become stale. A new script may have arrived since
 the check. A temporary offline edit can also hold cleanup until replay
-removes the last copy of that script. This protects direct script markup.
-It cannot discover every script assembled from multiple fields or
-rewrite filenames inside arbitrary programs during package imports.
+removes the last copy of that script.
+
+Even plain fields can become code when a template joins them.
+
+```text
+template       {{Front}}{{Back}}
+Front          <scr
+Back           ipt>play()</script>
+browser sees   <script>play()</script>
+```
+
+An HTML parser usually discards an unfinished tag at the end of a field.
+Orbit checks whether appending a letter, closing quotes and a closing
+angle bracket would complete a start tag. If so, it keeps the files.
+This can also hold cleanup for harmless unfinished markup. The template
+scan checks replacements inside tag names, attribute names and navigation
+URLs. A comparison like `2 < 3` still reads as plain text.
+
+These checks cannot predict every transformation a custom filter might
+apply or rewrite filenames inside arbitrary programs during package imports.
 
 A paired collection also checks confirmed templates, queued edits and
 recoverable conflicts. A late download may belong to a template that

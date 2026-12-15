@@ -42,11 +42,23 @@ fn protect(bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
         config.q_format_browser,
         config.a_format_browser,
     ] {
-        if scripts::template(&face) {
+        // A replacement can supply a tag name, event attribute or URL
+        // scheme. Mask spaces and filter syntax before tokenization.
+        // A literal '{' cannot start a tag, so give a leading replacement
+        // a letter. The marker remains visible to the script detector.
+        //
+        //   <{{text:Tag Name}}> -> <{{}}> -> <x{{}}>
+        //
+        // Scan the original too. A malformed replacement must never
+        // conceal an otherwise recognizable script.
+        let masked = mask_fields(&face);
+        if scripts::template(&face)
+            || (masked.contains("{{}}") && scripts::template(&masked.replace("<{{}}", "<x{{}}")))
+        {
             candidates.hold_for_script();
             return Ok(());
         }
-        anki::text::orbit_paths::visit(&mask_fields(&face), |name| {
+        anki::text::orbit_paths::visit(&masked, |name| {
             let Some((prefix, rest)) = name.split_once("{{") else {
                 candidates.files.remove(&identity(name));
                 return;
