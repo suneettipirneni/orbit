@@ -50,11 +50,11 @@ fn collect(db: &Connection, observe: bool) -> Result<()> {
         ON CONFLICT(kind,k) DO UPDATE SET pending=pending+1",
     )?;
     for change in &changed {
-        shadow.execute(params![
-            change.table,
-            change.key.to_string(),
-            change.before.to_string()
-        ])?;
+        let mut key = change.key.to_string();
+        if change.table == "tags" {
+            key = super::tags::shadow_key(db, key)?;
+        }
+        shadow.execute(params![change.table, key, change.before.to_string()])?;
     }
     outbox::save(db, &mut changed, intent)?;
     crate::media::snapshot::save(db, attachments)

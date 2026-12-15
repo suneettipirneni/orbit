@@ -115,3 +115,7 @@ CREATE TEMP TABLE IF NOT EXISTS orbit_touched (
     prior TEXT,
     PRIMARY KEY(kind,k)
 );
+
+-- Match the catalog's identity during capture without scanning every
+-- tag already registered by a large import.
+CREATE INDEX IF NOT EXISTS temp.orbit_tag_touched ON orbit_touched(k COLLATE unicase) WHERE kind='tags';

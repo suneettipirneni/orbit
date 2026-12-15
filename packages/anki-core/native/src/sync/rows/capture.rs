@@ -122,12 +122,19 @@ impl Table {
         } else {
             String::new()
         };
+        // Anki can delete and recreate a tag under another spelling
+        // in one command. Keep only the original image for that tag.
+        let collation = if name == "tags" {
+            " COLLATE unicase"
+        } else {
+            ""
+        };
         let before = self.projection();
         let where_key = self.predicate(alias);
         format!(
             "INSERT INTO orbit_touched(kind,k,prior)
              SELECT '{name}',json_array({key}),(SELECT {before} FROM {name} WHERE {where_key})
-             WHERE {condition}NOT EXISTS (SELECT 1 FROM orbit_touched WHERE kind='{name}' AND k=json_array({key})){filter};"
+             WHERE {condition}NOT EXISTS (SELECT 1 FROM orbit_touched WHERE kind='{name}' AND k=json_array({key}){collation}){filter};"
         )
     }
 }

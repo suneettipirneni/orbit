@@ -67,18 +67,8 @@ pub(super) fn reconcile(
         }
         let spec = change.spec()?;
         let mut k = change.key.to_string();
-        // A pending registration may have used another spelling of the
-        // same catalog key. Fold both operations against one confirmed base.
         if spec.name == "tags" {
-            let local: Option<String> = tx
-                .prepare_cached(
-                    "SELECT k FROM orbit_shadow WHERE kind='tags' AND k=?1 COLLATE unicase",
-                )?
-                .query_row([&k], |row| row.get(0))
-                .optional()?;
-            if let Some(key) = local {
-                k = key;
-            }
+            k = super::tags::shadow_key(tx, k)?;
         }
         let live = spec.read(tx, &k)?;
         let shadow: Option<(String, i64)> = tx

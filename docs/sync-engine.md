@@ -142,6 +142,18 @@ tag list, so the native owner compares the old and new memberships. The server
 gets a keyed ID for each changed note and tag pair. This lets an offline
 device remove one tag without undoing a different addition made on the Mac.
 
+The tag catalog stores one spelling for each case-insensitive name. When a
+user changes `Physics` to `PHYSICS` offline, the catalog and the affected
+notes travel together. The device tracks all pending spellings under one
+key so an early acknowledgement cannot undo a later rename on screen.
+[Replay tests](../apps/sync/test/note-tags.test.ts) cover restarts, Unicode
+names, rollback, undo and retry.
+
+Upgrade the native collection engine on every paired device before using
+case-only renames. Earlier builds require byte-identical catalog keys and
+reject a rename at that position in the log. Updating the reader lets it
+retry the same encrypted packet. The relay needs no schema change.
+
 Orbit's conflict rule allows a pure batch of additions to replay on newer
 versions. It preserves the first confirmed spelling for a duplicate membership.
 Removals, spelling changes and transactions that also modify text or review

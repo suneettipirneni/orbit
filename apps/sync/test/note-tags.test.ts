@@ -1,6 +1,7 @@
-import { createCipheriv, createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { sealFixture } from "./packet-fixture.ts";
 import { fixture } from "./fixture.ts";
 import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
 
@@ -198,16 +199,8 @@ test("whole-column tag history replays and new claims are checked against the pa
       "00000001" +
       claim(resource) +
       "0".repeat(24);
-    const nonce = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", secret, nonce);
-    cipher.setAAD(Buffer.from("Orbit/changes/v1/anki18" + header));
     const rows = JSON.stringify([{ table: "notes", key: [nid], before, after }]);
-    const body =
-      header +
-      cipher.update(rows, "utf8", "hex") +
-      cipher.final("hex") +
-      cipher.getAuthTag().toString("hex");
-    return { id: nonce.toString("hex"), body, verdict: "accepted" as const };
+    return sealFixture(config.key, header, rows);
   }
   // A valid AEAD with a mismatched membership token still fails verification.
   assert.throws(() => a.apply(1, packet("v2\x01", `tags/0/[${nid}]`)));
@@ -260,4 +253,89 @@ test("long offline tag histories survive partial catch-up and a restart on both 
     assert.deepEqual(read(peer.db, nid).tags, expected.slice().sort());
   }
   assert.deepEqual(snapshot(resumed[0].db), snapshot(resumed[1].db));
+});
+
+test("offline case-only tag renames keep the final spelling through partial replay", async (t) => {
+  const {
+    a,
+    b,
+    ids: [nid],
+    connect,
+    mac,
+  } = await pair(t);
+  edit(a.db, nid, ["Physics"]);
+  for (const [currentPrefix, newPrefix] of [
+    ["Physics", "physics"],
+    ["physics", "PHYSICS"],
+  ]) {
+    a.db.invoke("RenameTags", { currentPrefix, newPrefix });
+  }
+  const expected = snapshot(a.db);
+  assert.deepEqual(read(a.db, nid).tags, ["PHYSICS"]);
+  assert.equal(a.status().pending, 3);
+  const page = await a.exchange(signal());
+  a.db.close();
+  const resumed = connect(mac);
+  for (const [i, packet] of page.changes.entries()) {
+    resumed.apply(i + 1, packet);
+    assert.deepEqual(snapshot(resumed.db), expected);
+  }
+  await b.step(false, signal());
+  for (const peer of [resumed, b]) {
+    assert.deepEqual(peer.status(), { cursor: 3, pending: 0, conflicts: 0 });
+    assert.deepEqual(peer.db.query("SELECT * FROM orbit_shadow"), []);
+    assert.deepEqual(snapshot(peer.db), expected);
+  }
+});
+
+test("a failed Unicode tag rename rolls back the whole subtree and retries with undo", async (t) => {
+  const {
+    a,
+    b,
+    ids: [nid],
+  } = await pair(t);
+  edit(a.db, nid, ["Straße::eins", "Straße::zwei"]);
+  for (const peer of [a, b]) await peer.step(false, signal());
+  const before = snapshot(a.db);
+  const rename = () => a.db.invoke("RenameTags", { currentPrefix: "Straße", newPrefix: "STRASSE" });
+  a.db.query(
+    "CREATE TEMP TRIGGER fail_tag BEFORE INSERT ON orbit_outbox BEGIN SELECT RAISE(ABORT,'disk full'); END",
+  );
+  assert.throws(rename, /disk full/);
+  a.db.query("DROP TRIGGER fail_tag");
+  assert.deepEqual(snapshot(a.db), before);
+  assert.equal(a.status().pending, 0);
+  assert.deepEqual(a.db.query("SELECT * FROM orbit_shadow"), []);
+  rename();
+  const after = snapshot(a.db);
+  assert.deepEqual(read(a.db, nid).tags, ["STRASSE::eins", "STRASSE::zwei"]);
+  for (const [command, expected] of [
+    [null, after],
+    ["Undo", before],
+    ["Redo", after],
+  ] as const) {
+    if (command) a.db.invoke(command);
+    for (const peer of [a, b]) {
+      await peer.step(false, signal());
+      assert.equal(peer.status().conflicts, 0);
+      assert.deepEqual(snapshot(peer.db), expected);
+    }
+  }
+});
+
+test("a spelling change cannot replace an unrelated catalog key", async (t) => {
+  const { a, config } = await pair(t);
+  // Use the same authenticated envelope for both attempts so rejection
+  // cannot be explained by an unsupported header or a bad signature.
+  const header = Buffer.from("Orbit/writes/v1\x00").toString("hex") + "00000000";
+  function registration(name: string) {
+    const rows = [{ table: "tags", key: ["Physics"], before: null, after: [name, -1, 0, null] }];
+    return sealFixture(config.key, header, JSON.stringify(rows));
+  }
+  const before = snapshot(a.db);
+  assert.throws(() => a.apply(1, registration("Chemistry")));
+  assert.equal(a.status().cursor, 0);
+  assert.deepEqual(snapshot(a.db), before);
+  a.apply(1, registration("Physics"));
+  assert.deepEqual(a.db.query("SELECT tag FROM tags WHERE tag='Physics'"), [["Physics"]]);
 });

@@ -76,7 +76,8 @@ impl Change {
             if !value.is_null() {
                 let row = value.as_array().ok_or(rusqlite::Error::InvalidQuery)?;
                 if row.len() != spec.columns.split(',').count()
-                    || row[..spec.keys] != self.key.as_array().unwrap()[..]
+                    || (row[..spec.keys] != self.key.as_array().unwrap()[..]
+                        && !(spec.name == "tags" && super::tags::same_name(&self.key[0], &row[0])))
                 {
                     return Err(rusqlite::Error::InvalidQuery);
                 }

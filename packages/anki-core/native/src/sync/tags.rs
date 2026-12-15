@@ -8,6 +8,8 @@
 //! of the membership the editor actually saw.
 
 use super::rows::Change;
+use rusqlite::{Connection, OptionalExtension, Result};
+use serde_json::Value;
 use std::{
     collections::BTreeMap,
     hash::{Hash, Hasher},
@@ -102,4 +104,34 @@ pub(super) fn merge<'a>(before: &'a str, after: &'a str, current: &'a str) -> St
     } else {
         format!(" {} ", live.into_values().collect::<Vec<_>>().join(" "))
     }
+}
+
+// A tag's display spelling doubles as its primary key. SQLite compares
+// that column with Anki's unicase collation. Only this table may change
+// the spelling of its key in place. An unrelated name still needs its
+// own deletion and insertion, each validated against its own row.
+pub(super) fn same_name(left: &Value, right: &Value) -> bool {
+    match (left.as_str(), right.as_str()) {
+        (Some(a), Some(b)) => UniCase::new(a) == UniCase::new(b),
+        _ => false,
+    }
+}
+
+// Each queued command adds one pending reference to a single confirmed
+// row. Reuse its first key until *all* of the commands have echoed.
+//
+//   command            shadow key     pending     visible spelling
+//   add Physics        Physics           1        Physics
+//   rename physics     Physics           2        physics
+//   add echoed         Physics           1        physics
+//   rename echoed      (retired)         0        physics
+//
+// Using the latest spelling as a second key would let the first echo
+// publish over the user's newer edit and leave an orphaned shadow.
+pub(super) fn shadow_key(db: &Connection, key: String) -> Result<String> {
+    let local = db
+        .prepare_cached("SELECT k FROM orbit_shadow WHERE kind='tags' AND k=?1 COLLATE unicase")?
+        .query_row([&key], |row| row.get(0))
+        .optional()?;
+    Ok(local.unwrap_or(key))
 }
