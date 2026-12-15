@@ -448,6 +448,39 @@ and do not isolate the cost of hashing from variation between runs.
 
 ## Cost of a grade
 
+### Direct comparison with unmodified Anki
+
+On December 15, the [stock comparison](../apps/sync/benchmark-stock.ts)
+ran three times on the M1 with Node 24.22.3 and the unmodified Anki
+26.09.4 Python wheel. Each fresh process created one Basic card with FSRS
+enabled, copied the closed database and ran stock, local and paired offline
+in that order. After one warmup, each path graded Easy and undid the grade
+1,000 times. Ranges show the lowest and highest per-run percentiles in ms.
+
+| Native call path       |   Grade p95 |   Grade p99 |    Undo p95 |    Undo p99 |
+| ---------------------- | ----------: | ----------: | ----------: | ----------: |
+| Stock Anki via Python  | 0.128–0.140 | 0.142–0.190 | 0.131–0.141 | 0.192–0.219 |
+| Orbit local via Node   | 0.145–0.153 | 0.159–0.172 | 0.137–0.144 | 0.205–0.221 |
+| Orbit offline via Node | 0.275–0.284 | 0.304–0.314 | 0.254–0.266 | 0.285–0.310 |
+
+The timers cover the answer and undo calls, including each language's
+bridge. Queue lookup, answer preparation, result checks and rendering fall
+outside the timers. Comparing the two Node modes isolates the additional
+work of offline capture more closely than comparing across languages.
+The grade p95 difference between those modes was 0.122–0.139 ms per run.
+
+Each scheduler independently computed the next state using the same tap
+timestamp and 1,280 ms reading duration. Every grade and undo matched the
+[reference projection](../apps/sync/test/scheduling/comparison.ts) of card
+state, review log and deck totals. The offline copy retained 2,002 packets
+including warmup. This one-card loop measures command cost under a growing
+queue. See the larger workload below for command receipts and UI scheduling.
+
+The [Swift test](../apps/mobile/modules/orbit-anki/tests/SchedulingBenchmark.swift)
+uses the same timing boundaries on a fresh paired copy. Its host compares
+the repeated cycle with the wheel and prints both timing distributions.
+Simulator latency remains unmeasured in this run.
+
 ### Scheduler and durable command receipts
 
 The updated [local benchmark](../apps/sync/benchmark.ts) ran on the same M1
@@ -501,6 +534,8 @@ ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-b
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEW_CACHE=1 node apps/sync/benchmark-backlog.ts
 node apps/sync/benchmark.ts
+# Requires the locked Anki wheel in .venv or ORBIT_STOCK_ANKI_PYTHON
+for run in 1 2 3; do node apps/sync/benchmark-stock.ts; done
 # Requires Google Chrome
 pnpm --filter @orbit/web build
 node --test apps/sync/benchmark-review.ts

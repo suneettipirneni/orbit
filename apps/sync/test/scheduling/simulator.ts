@@ -4,10 +4,16 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { TestContext } from "node:test";
 import { compareWithAnki, type Cycle } from "./comparison.ts";
+import { reference, summarize } from "./baseline.ts";
 import { exercise } from "./exercise.ts";
 import { scenarios, type Scenario } from "./seed.ts";
 
-type Observation = { scenario: Scenario; replay: Cycle; direct?: Cycle };
+type Observation = {
+  scenario: Scenario;
+  replay: Cycle;
+  direct?: Cycle;
+  timing?: { grade: number[]; undo: number[]; cycle: Cycle };
+};
 
 // The existing integration test exercises pairing and network delivery.
 // Here we need to stop *between* the two relay entries, before undo
@@ -17,7 +23,15 @@ type Observation = { scenario: Scenario; replay: Cycle; direct?: Cycle };
 export async function schedulingSimulator(t: TestContext) {
   const cases: Awaited<ReturnType<typeof exercise>>[] = [];
   for (const scenario of scenarios) cases.push(await exercise(t, scenario));
-  const input = JSON.stringify(cases.map(({ sample }) => sample));
+  // The simulator and the independent wheel run on copies of the same
+  // seed. Send only tap inputs. The expected results stay on the host.
+  const benchmark = { stamp: Date.now(), iterations: 1000 };
+  const input = JSON.stringify(
+    cases.map(({ sample }) => ({
+      ...sample,
+      benchmark: sample.scenario === "fsrs" ? benchmark : undefined,
+    })),
+  );
   const route = "/" + randomUUID();
   let report: Observation[] | undefined;
   const server = createServer(async (request, response) => {
@@ -64,7 +78,7 @@ export async function schedulingSimulator(t: TestContext) {
         report.map((row) => row.scenario),
         scenarios,
       );
-      for (const [index, { scenario, replay, direct }] of report.entries()) {
+      for (const [index, { scenario, replay, direct, timing }] of report.entries()) {
         const { plain, cycle } = cases[index];
         assert.deepEqual(replay, cycle, scenario + " replay on iOS");
         // A tap on iOS gets its own timestamp and duration, so run a
@@ -73,6 +87,21 @@ export async function schedulingSimulator(t: TestContext) {
         else {
           assert(direct);
           compareWithAnki(scenario, plain, "ios", direct);
+        }
+        if (scenario === "fsrs") {
+          assert(timing, "Missing Swift native command measurements");
+          const { stamp, iterations } = benchmark;
+          const stock = reference(plain, stamp, iterations);
+          assert.deepEqual(timing.cycle, stock.cycle, "Swift benchmark differs from stock Anki");
+          console.log(
+            JSON.stringify({
+              iterations,
+              unit: "ms",
+              anki: stock.version,
+              stock: summarize(stock, iterations),
+              simulator: summarize(timing, iterations),
+            }),
+          );
         }
       }
       console.log(

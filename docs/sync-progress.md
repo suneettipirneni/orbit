@@ -38,7 +38,7 @@ It never awards credit based on a test count.
 - [x] Reopen after [abrupt termination before upload or after a lost reply](../apps/sync/test/crash-recovery.test.ts) with the same grade ID and one review.
 - [x] Exercise grade replay and undo through [Node](../apps/sync/test/review-undo.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
 - [x] Kill both native hosts immediately before and after the database commit and verify zero or one complete grade. [Node and Swift restart tests](../apps/sync/test/commit/restart.test.ts) stop inside [SQLite callbacks](../packages/anki-core/native/src/sync/grade_commands/commit_probe.rs), reopen and check the other replica.
-- [ ] **Partial** Compare native results and latency to an unmodified build on both bridges. [Mac timings](sync-measurements.md) compare runtime modes.
+- [ ] **Partial** Compare native results and latency to an unmodified build on both bridges. [Mac timings](sync-measurements.md#direct-comparison-with-unmodified-anki) compare 3,000 grade and undo cycles per mode with the stock wheel. [Swift timing checks](../apps/mobile/modules/orbit-anki/tests/SchedulingBenchmark.swift) still need a simulator run.
 - [x] Resolve uncertain local commands after a lost process reply by durable command ID across restart. [Grade](../apps/sync/test/grade-command.test.ts), [note edit and deck rename](../apps/sync/test/edit-command.test.ts) tests cover the owner. [Chrome](../apps/sync/test/tab-commits.test.ts) drops save replies and [iOS](../apps/mobile/modules/orbit-anki/tests/EditCommandTests.swift) reopens after newer edits.
 
 ## 1. Local client and React

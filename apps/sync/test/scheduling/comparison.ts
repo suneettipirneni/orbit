@@ -27,7 +27,7 @@ const cardFields = [
   "flags",
   "data",
 ] as const;
-const queries = {
+export const queries = {
   cards: "SELECT " + cardFields.join(",") + " FROM cards ORDER BY id",
   reviews: "SELECT id,cid,ease,ivl,lastIvl,factor,time,type FROM revlog ORDER BY id",
   decks: "SELECT id,hex(common) FROM decks ORDER BY id",

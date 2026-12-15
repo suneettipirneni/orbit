@@ -1740,6 +1740,13 @@ set `ORBIT_STOCK_ANKI_PYTHON` to a Python environment with the locked Anki wheel
 CI sets this path explicitly so a missing Anki installation fails the test.
 The app and relay run without Python.
 
+Run `node apps/sync/benchmark-stock.ts` from the repository root to compare
+1,000 direct FSRS grade and undo cycles across the unmodified wheel, local
+Node and paired offline Node. The simulator command below also compares
+paired Swift timings with a separate stock run. Both checks verify the
+card, review log and deck totals before reporting latencies in milliseconds.
+See [timing boundaries](../../docs/sync-measurements.md#direct-comparison-with-unmodified-anki).
+
 Each scheduling case starts with identical cards on every device. The
 [reference runner](test/scheduling/stock.py) grades its own copy using the
 same tap time and reading duration. The [Swift test](../mobile/modules/orbit-anki/tests/SchedulingParityTests.swift)

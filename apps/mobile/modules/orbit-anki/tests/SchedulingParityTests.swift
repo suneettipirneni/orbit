@@ -11,6 +11,7 @@ private struct SchedulingSample: Decodable {
     let scenario, deckId, key: String
     let database: Data
     let changes: [Change]
+    let benchmark: SchedulingBenchmark?
 
     // Use a new copy for each path. Undoing an answer restores the card
     // but leaves local sync history, so reusing one copy could hide bugs.
@@ -27,7 +28,7 @@ private struct SchedulingSample: Decodable {
     }
 }
 
-private extension Collection {
+extension Collection {
     // Match scheduling/comparison.ts. Keep SQL local to the test binary.
     // Return immutable bytes so a mutable SQLite result never crosses
     // the actor boundary and no sync work can interleave these reads.
@@ -41,7 +42,7 @@ private extension Collection {
                 """, []),
             "reviews": try rows("SELECT id,cid,ease,ivl,lastIvl,factor,time,type FROM revlog ORDER BY id", []),
             "decks": try rows("SELECT id,hex(common) FROM decks ORDER BY id", [])
-        ])
+        ], options: [.sortedKeys])
     }
 }
 
@@ -101,6 +102,12 @@ struct SchedulingParityTests {
             if sample.scenario != "custom" {
                 let authored = try await direct(sample, in: root)
                 row["direct"] = try authored.map { try JSONSerialization.jsonObject(with: $0) }
+            }
+            if let benchmark = sample.benchmark {
+                let phone = try sample.open(in: root)
+                let measurements = try await phone.measureScheduling(benchmark)
+                try await phone.closeShelfForRestart()
+                row["timing"] = try JSONSerialization.jsonObject(with: measurements)
             }
             results.append(row)
         }
