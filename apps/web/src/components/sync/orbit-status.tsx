@@ -5,6 +5,7 @@
 // work or a connection result. Collection and file progress are separate
 // because reaching the latest card can precede its attachments.
 
+import { AttachmentHistory } from "./attachment-history";
 import { ConflictNotice } from "./conflict-dialog";
 import {
   Card,
@@ -48,7 +49,6 @@ function MediaStatus() {
                   ? "Attachments up to date"
                   : "Checking attachments…")}
       </p>
-      {media.conflicts > 0 && <p role="alert">{media.conflicts} attachment conflicts preserved</p>}
     </>
   );
 }
@@ -100,6 +100,7 @@ export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOvervie
         <ConflictNotice initial={state.conflicts} />
         {retry.error !== undefined && <p role="alert">Couldn’t start sync. Try again.</p>}
         {!paused && <MediaStatus />}
+        <AttachmentHistory />
         {!!state.lastSync && (
           <p className="text-muted-foreground">
             Last successful sync{" "}

@@ -1,3 +1,4 @@
+import { AttachmentHistory } from "../sync/attachment-history";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { CollectionIntro } from "../workspace/collection-intro";
@@ -76,6 +77,7 @@ export function MediaLibrary({
             {(files.length > 0 || error) && addFile}
           </div>
         </WorkspacePath>
+        <AttachmentHistory />
         {(error || s.error) && (
           <Alert variant="destructive">
             <AlertDescription>{s.error || error}</AlertDescription>

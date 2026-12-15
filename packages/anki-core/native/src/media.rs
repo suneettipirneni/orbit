@@ -18,6 +18,7 @@
 mod capture;
 mod crypto;
 mod handoff;
+mod history;
 mod install;
 pub(crate) mod jobs;
 mod journal;
@@ -51,6 +52,9 @@ struct Request {
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Operation {
     Pending,
+    ConflictPage {
+        before: Option<i64>,
+    },
     Stage {
         jobs: Vec<jobs::Job>,
     },
@@ -82,6 +86,7 @@ enum Operation {
 fn run(req: Request) -> Result<Value> {
     let store = Store::open(req.directory, &req.key)?;
     match req.operation {
+        Operation::ConflictPage { before } => history::page(&store, before),
         Operation::Stage { jobs } => handoff::stage(&store, jobs),
         Operation::Pending => {
             install::recover(&store)?;

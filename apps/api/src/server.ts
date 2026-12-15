@@ -45,6 +45,7 @@ import { validExport } from "./export.ts";
 import { validFilteredDraft } from "./filtered-deck.ts";
 import { noteImage } from "./note-image.ts";
 import { reviewMediaReady } from "./collection-media.ts";
+import { serveRetainedAttachment } from "./retained-attachment.ts";
 import { serveNoteMedia } from "./note-media.ts";
 import { workspaceServer, reviewChanged } from "./commit-notices.ts";
 import { randomBytes } from "node:crypto";
@@ -428,7 +429,15 @@ export async function listen(
         /^[a-f0-9]{24}$/.test(input.operationId)
       )
         result = await call(command, { operationId: input.operationId });
-      else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
+      else if (
+        command === "orbitMediaConflictPage" &&
+        (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0))
+      )
+        result = await call(command, { before: input.before });
+      else if (command === "downloadRetainedAttachment") {
+        await serveRetainedAttachment(call, input, res);
+        return;
+      } else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
         result = await call(command, {});
       else if (
         command === "orbitConflictPage" &&

@@ -34,6 +34,8 @@ export function orbitCommands(
     },
     orbitSyncStep: ({ wait }) => step("collection", wait),
     orbitMediaStep: ({ wait }) => step("media", wait),
+    orbitMediaConflictPage: ({ before }) =>
+      orbit?.media.conflicts(before) ?? { entries: [], next: null },
     orbitMediaStatus: () => orbit?.media.status() ?? null,
     orbitUploadStatus: ({ operationId }) => orbit?.uploadStatus(operationId) ?? null,
     orbitLocalStatus: () => orbit?.status() ?? null,

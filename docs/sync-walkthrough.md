@@ -500,8 +500,25 @@ All devices derive the same names without sending those names to the server.
 
 Static assets such as `_logo.png` may be referenced literally in a template
 or CSS. They keep Anki's original handling because rewriting note fields
-alone would break those references. Replacing a file in place also changes
-every reference to that filename. Both cases still need collision handling.
+alone would break those references.
+
+### Recovering a file changed outside Orbit
+
+If two devices replace the same file while offline, the last complete
+version in relay order becomes visible. Every note that uses this name
+sees that version. Orbit cannot infer which notes should use the other one.
+
+Open **Saved attachment versions** in the web library or under **Collection
+media** on desktop. Each change lists the earlier and later versions.
+Download either copy without changing the collection. A deletion has no
+download button. Even after a later deletion, the [local history](../packages/anki-core/native/src/media/history.rs)
+keeps both original digests. A download verifies the selected copy against
+its digest before sending any bytes. If verification fails, try a device
+that received the same changes and still has its copy.
+
+This history covers competing changes, not every edit. It cannot recreate
+an attachment that was lost before any device recorded it. Downloading a
+copy leaves the original filename and all existing references unchanged.
 
 ### What if the picture is the question?
 

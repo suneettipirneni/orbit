@@ -51,3 +51,16 @@ export async function attachment(name: string, file?: File, signal?: AbortSignal
   if (!response.ok) throw new Error((await response.json()).error || "Could not load attachment.");
   return response;
 }
+
+// Attachment history is binary. Keep authorization in the request headers,
+// never in a link that could end up in history or a saved filename.
+export async function retainedAttachment(cursor: number, digest: string) {
+  const response = await fetch("/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ command: "downloadRetainedAttachment", input: { cursor, digest } }),
+  });
+  if (!response.ok || response.headers.get("Content-Type") !== "application/octet-stream")
+    throw Error("Could not read this saved copy.");
+  return response.blob();
+}

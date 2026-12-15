@@ -8,6 +8,7 @@
 //   directory changes --+--> media journal --> relay
 //   requested card -----+--> prioritize its missing files
 
+import type { Commands } from "@orbit/contracts";
 import { rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";
@@ -116,6 +117,9 @@ export function openOrbitMedia(
       if (review.length === texts.length && review.every((text, i) => text === texts[i])) return;
       review = texts;
       wake();
+    },
+    conflicts(before: number | null) {
+      return rpc<Commands["orbitMediaConflictPage"]["output"]>("conflictPage", { before });
     },
     status,
     pending,

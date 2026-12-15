@@ -1,3 +1,4 @@
+import { AttachmentHistory } from "../sync/attachment-history";
 import { AccessNotice } from "../sync/access-notice";
 import { ConflictNotice } from "../sync/conflict-dialog";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
@@ -131,6 +132,7 @@ export function DeckLibrary({
             />
             <AccessNotice />
             <ConflictNotice />
+            {!data.desktop && <AttachmentHistory />}
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>

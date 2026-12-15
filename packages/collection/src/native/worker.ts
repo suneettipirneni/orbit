@@ -151,6 +151,7 @@ port.onMessage((message) => {
   if (
     message.command === "orbitSyncStep" ||
     message.command === "orbitMediaStep" ||
+    message.command === "orbitMediaConflictPage" ||
     message.command === "orbitMediaStatus"
   ) {
     // Begin at a command boundary, then release the queue before network I/O.

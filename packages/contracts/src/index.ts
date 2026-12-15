@@ -496,6 +496,13 @@ export interface Commands
     output: OrbitSyncStatus | null;
   };
   reviewMediaReady: { input: { names: string[] }; output: boolean };
+  orbitMediaConflictPage: {
+    input: { before: number | null };
+    output: {
+      entries: { cursor: number; name: string; previous: string | null; incoming: string | null }[];
+      next: number | null;
+    };
+  };
   orbitMediaStatus: {
     input: Record<string, never>;
     output: {
