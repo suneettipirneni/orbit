@@ -11,6 +11,9 @@ crate-type = ["cdylib"]
 # Only the disposable process tests build with these callbacks. Keep
 # crash instrumentation out of the desktop and mobile app libraries.
 [features]
+# Exercise the same C entry points as iOS from SwiftPM on macOS. The
+# default Mac build remains the Node addon used by the desktop app.
+swift-host = []
 commit-probe = ["rusqlite/hooks", "dep:libc"]
 
 [dependencies]

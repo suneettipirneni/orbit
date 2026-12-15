@@ -20,10 +20,10 @@ type Observation = {
 // erases the evidence of an incorrect grade. Serve the exact ordered
 // entries and starting database to the test host, keeping expected rows
 // on the Mac. Only these disposable fixtures ever use this route.
-export async function schedulingSimulator(t: TestContext) {
+export async function schedulingBridge(t: TestContext, host: "simulator" | "macOS") {
   const cases: Awaited<ReturnType<typeof exercise>>[] = [];
   for (const scenario of scenarios) cases.push(await exercise(t, scenario));
-  // The simulator and the independent wheel run on copies of the same
+  // The Swift host and the independent wheel run on copies of the same
   // seed. Send only tap inputs. The expected results stay on the host.
   const benchmark = { stamp: Date.now(), iterations: 1000 };
   const input = JSON.stringify(
@@ -80,13 +80,13 @@ export async function schedulingSimulator(t: TestContext) {
       );
       for (const [index, { scenario, replay, direct, timing }] of report.entries()) {
         const { plain, cycle } = cases[index];
-        assert.deepEqual(replay, cycle, scenario + " replay on iOS");
-        // A tap on iOS gets its own timestamp and duration, so run a
+        assert.deepEqual(replay, cycle, scenario + " replay on " + host);
+        // A Swift grade gets its own timestamp and duration, so run a
         // fresh stock collection against that tap instead of the Mac's.
         if (scenario === "custom") assert.equal(direct, undefined);
         else {
           assert(direct);
-          compareWithAnki(scenario, plain, "ios", direct);
+          compareWithAnki(scenario, plain, host, direct);
         }
         if (scenario === "fsrs") {
           assert(timing, "Missing Swift native command measurements");
@@ -99,13 +99,13 @@ export async function schedulingSimulator(t: TestContext) {
               unit: "ms",
               anki: stock.version,
               stock: summarize(stock, iterations),
-              simulator: summarize(timing, iterations),
+              [host]: summarize(timing, iterations),
             }),
           );
         }
       }
       console.log(
-        "iOS replay and stock Anki scheduling comparisons passed for " + scenarios.join(", "),
+        host + " replay and stock Anki scheduling comparisons passed for " + scenarios.join(", "),
       );
     },
   };

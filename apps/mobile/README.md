@@ -100,6 +100,14 @@ xcrun simctl list devices available
 bash apps/mobile/test-engine.sh <simulator-udid>
 ```
 
+On a Mac, `bash apps/mobile/test-swift-host.sh` runs the Swift collection
+tests against the same Rust C entry points without starting a simulator.
+The host build uses the macOS SDK and excludes iOS Live Activities.
+Tests that need a pairing invitation or scheduling fixtures skip on a
+standalone run. Use the [stock scheduling comparison](../sync/README.md#verify)
+to supply the scheduling fixtures. Keep the simulator run for iOS runtime,
+Keychain and pairing coverage.
+
 The isolated Swift package runs collection tests on the simulator with temporary databases. It exercises nested decks, search, note changes, grading, stale ratings, undo and deck package transfer. Generated native projects are ignored. Keep native changes in the local Expo module and the Expo configuration.
 
 The isolated package excludes the Expo bridge. To check the bridge in an

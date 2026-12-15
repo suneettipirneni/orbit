@@ -46,7 +46,7 @@ export type Cycle = [ReturnType<typeof snapshot>, ReturnType<typeof snapshot>];
 export function compareWithAnki(
   scenario: Scenario,
   plain: string,
-  author: "node" | "ios",
+  author: "node" | "simulator" | "macOS",
   cycle: Cycle,
 ) {
   const [graded, undone] = cycle;

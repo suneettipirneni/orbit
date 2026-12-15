@@ -1,5 +1,7 @@
 fn main() {
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios")
+        || std::env::var_os("CARGO_FEATURE_SWIFT_HOST").is_some()
+    {
         return;
     }
     napi_build::setup();

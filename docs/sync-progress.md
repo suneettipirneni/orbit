@@ -2,13 +2,13 @@
 
 <!-- sync:summary -->
 
-**80.3% verified · 19.7% remaining**
+**81.6% verified · 18.4% remaining**
 
-61 of 76 checks verified. Of the 15 remaining, 11 are partial and 4 are open.
+62 of 76 checks verified. Of the 14 remaining, 10 are partial and 4 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
-| 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
+| 0. Baseline and feasibility  | 8/8      | 0       | 0    | 100.0%   |
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 14/15    | 0       | 1    | 93.3%    |
@@ -38,7 +38,7 @@ It never awards credit based on a test count.
 - [x] Reopen after [abrupt termination before upload or after a lost reply](../apps/sync/test/crash-recovery.test.ts) with the same grade ID and one review.
 - [x] Exercise grade replay and undo through [Node](../apps/sync/test/review-undo.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
 - [x] Kill both native hosts immediately before and after the database commit and verify zero or one complete grade. [Node and Swift restart tests](../apps/sync/test/commit/restart.test.ts) stop inside [SQLite callbacks](../packages/anki-core/native/src/sync/grade_commands/commit_probe.rs), reopen and check the other replica.
-- [ ] **Partial** Compare native results and latency to an unmodified build on both bridges. [Mac timings](sync-measurements.md#direct-comparison-with-unmodified-anki) compare 3,000 grade and undo cycles per mode with the stock wheel. [Swift timing checks](../apps/mobile/modules/orbit-anki/tests/SchedulingBenchmark.swift) still need a simulator run.
+- [x] Compare native results and latency to an unmodified build on both bridges. [Node](sync-measurements.md#direct-comparison-with-unmodified-anki) and [Swift](sync-measurements.md#swift-bridge-on-macos) each matched the stock Anki wheel over 3,000 grade and undo cycles on a Mac. Mobile device timings remain in slice 4.
 - [x] Resolve uncertain local commands after a lost process reply by durable command ID across restart. [Grade](../apps/sync/test/grade-command.test.ts), [note edit and deck rename](../apps/sync/test/edit-command.test.ts) tests cover the owner. [Chrome](../apps/sync/test/tab-commits.test.ts) drops save replies and [iOS](../apps/mobile/modules/orbit-anki/tests/EditCommandTests.swift) reopens after newer edits.
 
 ## 1. Local client and React

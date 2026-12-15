@@ -613,10 +613,34 @@ state, review log and deck totals. The offline copy retained 2,002 packets
 including warmup. This one-card loop measures command cost under a growing
 queue. See the larger workload below for command receipts and UI scheduling.
 
-The [Swift test](../apps/mobile/modules/orbit-anki/tests/SchedulingBenchmark.swift)
-uses the same timing boundaries on a fresh paired copy. Its host compares
-the repeated cycle with the wheel and prints both timing distributions.
-Simulator latency remains unmeasured in this run.
+#### Swift bridge on macOS
+
+On December 15, the [Swift host](../apps/sync/test/swift-host.test.ts)
+ran three times on an Apple M1 running macOS 27.2.1 with Swift 6.4.4.
+The release build used the mobile collection actor and its
+[Rust C entry points](../packages/anki-core/native/src/ios.rs). Each run
+started with fresh paired and stock copies of the same FSRS card.
+The [Swift benchmark](../apps/mobile/modules/orbit-anki/tests/SchedulingBenchmark.swift)
+measured one warmup followed by 1,000 grade and undo cycles using the same
+timing boundaries as Node. The stock Anki 26.09.4 wheel ran separately
+after Swift. Ranges show per-run percentiles in milliseconds.
+
+| Native call path        |     Grade p95 |     Grade p99 |      Undo p95 |      Undo p99 |
+| ----------------------- | ------------: | ------------: | ------------: | ------------: |
+| Stock Anki via Python   | 0.1175–0.1393 | 0.1420–0.1563 | 0.1313–0.1402 | 0.1949–0.2002 |
+| Orbit offline via Swift | 0.2795–0.3010 | 0.3050–0.3287 | 0.2555–0.2718 | 0.2720–0.3224 |
+
+Every cycle matched the stock schedule, review history and daily deck
+totals. Swift verified 2,002 queued packets per run including warmup.
+The [comparison](../apps/sync/test/scheduling/swift.ts) also checked
+ordered grade and undo replay for FSRS, filtered study, preview, day
+rollover and a custom scheduling rule. For the first four, it compared
+a direct Swift answer with a fresh stock run using that answer's own
+timestamp and duration. The custom rule ran only on the sender.
+
+These are native bridge timings on macOS. The run excluded pairing,
+Keychain operations, UI rendering and network latency. Simulator and
+physical iPhone and iPad performance remain separate checks.
 
 ### Scheduler and durable command receipts
 

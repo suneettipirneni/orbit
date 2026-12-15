@@ -1747,6 +1747,21 @@ paired Swift timings with a separate stock run. Both checks verify the
 card, review log and deck totals before reporting latencies in milliseconds.
 See [timing boundaries](../../docs/sync-measurements.md#direct-comparison-with-unmodified-anki).
 
+To exercise the Swift actor and Rust bridge on a Mac without a simulator,
+build the Node addon and Rust relay as above, then run
+
+```sh
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" \
+ORBIT_SYNC_SWIFT_HOST=1 node --test apps/sync/test/swift-host.test.ts
+```
+
+The [host runner](../mobile/test-swift-host.sh) compiles the native
+library for Swift and runs the Swift package in release mode. The Node
+test requires the stock wheel and a report for every scenario. It fails
+if Swift silently skips the comparison. The timing output identifies the
+host as `macOS` or `simulator`. Run the simulator suite below to exercise
+the iOS runtime and pairing with a test app identity.
+
 Each scheduling case starts with identical cards on every device. The
 [reference runner](test/scheduling/stock.py) grades its own copy using the
 same tap time and reading duration. The [Swift test](../mobile/modules/orbit-anki/tests/SchedulingParityTests.swift)

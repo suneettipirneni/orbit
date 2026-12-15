@@ -1,12 +1,12 @@
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", feature = "swift-host")))]
 mod async_rpc;
 mod checkpoint;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", feature = "swift-host"))]
 mod ios;
 mod media;
 mod queue_time;
 mod sync;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", feature = "swift-host"))]
 use ios::{Error, Result};
 
 use std::collections::HashMap;
@@ -16,7 +16,7 @@ use anki::backend::{init_backend, Backend as AnkiBackend};
 use anki_proto::backend::{BackendError, BackendInit};
 use prost::Message;
 use prost_reflect::{DescriptorPool, DynamicMessage, MethodDescriptor, SerializeOptions};
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", feature = "swift-host")))]
 use {
     async_rpc::BackgroundRpc,
     napi::{
@@ -137,13 +137,13 @@ fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, St
     String::from_utf8(json).map_err(error)
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", feature = "swift-host")))]
 #[napi]
 pub struct CollectionBackend {
     backend: Backend,
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", feature = "swift-host")))]
 #[napi]
 impl CollectionBackend {
     #[napi(constructor)]

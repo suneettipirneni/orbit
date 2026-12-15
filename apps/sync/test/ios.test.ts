@@ -18,7 +18,7 @@ import { iosSnapshot } from "./ios-snapshot.ts";
 import { iosRotation } from "./ios-rotation.ts";
 import { grade } from "./fixture.ts";
 import { skipStockAnki } from "./stock-anki.ts";
-import { schedulingSimulator } from "./scheduling/simulator.ts";
+import { schedulingBridge } from "./scheduling/swift.ts";
 import { credential, manage, verifier } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
@@ -193,7 +193,7 @@ test(
     const address = seed.address();
     assert(address && typeof address === "object");
     const endpoint = "http://127.0.0.1:" + address.port + route;
-    const scheduling = skipStockAnki ? undefined : await schedulingSimulator(t);
+    const scheduling = skipStockAnki ? undefined : await schedulingBridge(t, "simulator");
     const { stdout } = await promisify(execFile)(
       "bash",
       ["apps/mobile/test-engine.sh", simulator!],
