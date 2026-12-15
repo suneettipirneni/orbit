@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { desktopRoots } from "./writers/desktop-sites.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const core = "packages/anki-core";
@@ -43,7 +44,7 @@ function rpcNames() {
 function referenced(folders: string[], known: Set<string>) {
   const names = new Set<string>();
   for (const folder of folders) {
-    for (const source of sources(folder, /\.(ts|swift)$/)) {
+    for (const source of sources(folder, /\.(tsx?|swift)$/)) {
       for (const [, name] of source.matchAll(/["'`]([A-Z]\w+)["'`]/g)) {
         if (known.has(name)) names.add(name);
       }
@@ -72,7 +73,7 @@ function check(table: string, column: number, label: string, actual: Iterable<st
 test("each host's literal native commands have a review area", () => {
   const known = rpcNames();
   const desktop = referenced(
-    ["packages/collection/src", "packages/anki-renderer/src", core + "/src"],
+    desktopRoots.map((folder) => folder + "/src"),
     known,
   );
   const ios = referenced(["apps/mobile/modules/orbit-anki/ios"], known);

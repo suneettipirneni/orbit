@@ -5,6 +5,7 @@ import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { devices } from "./three-devices.ts";
 import { checkReplicas, step } from "./deck-fixture.ts";
 import { answer, fixture } from "./fixture.ts";
+import { snapshot } from "./writers/snapshot.ts";
 import { auditPair } from "./writers/audit.ts";
 import { filteredCommands } from "../../../packages/collection/src/native/decks/filtered.ts";
 import { config, setConfig } from "../../../packages/collection/src/native/config.ts";
@@ -25,6 +26,45 @@ test("building, emptying and rebuilding a filtered deck restores card membership
   await auditRetry(() => filters.manageFilter({ deckId, action: "empty" }));
   await auditRetry(() => filters.manageFilter({ deckId, action: "rebuild" }));
   assert.equal(db.query("SELECT id FROM cards WHERE did=?", [deckId]).length, 2);
+});
+
+test("a filtered deck draft cannot overwrite a peer rebuild after reconnect", async (t) => {
+  const { db, owner, peer, audit, auditRetry } = await auditPair(fixture(t));
+  const filters = filteredCommands(db);
+  const other = filteredCommands(peer.db);
+  let deckId = 0;
+  await audit(() => {
+    deckId = filters.buildFilter({
+      ...filters.filteredOptions({ deckId: 0 }).draft,
+      name: "Planets",
+      terms: [{ search: "deck:Default", limit: 2, order: 0 }],
+    }).id;
+  });
+
+  // Reading the editor uses both JSON and raw protobuf. A method named
+  // GetOrCreate could plausibly write defaults. Check the rows and the
+  // queue before using the returned revision as a concurrency guard.
+  const before = snapshot(db);
+  const stale = filters.filteredOptions({ deckId }).draft;
+  assert(stale.revision);
+  assert.deepEqual(snapshot(db), before);
+  assert.equal(owner.status().pending, 0);
+
+  const remote = other.filteredOptions({ deckId }).draft;
+  other.buildFilter({ ...remote, terms: [{ ...remote.terms[0], limit: 1 }] });
+  await checkReplicas([peer, owner], 0);
+  const rebuilt = snapshot(db);
+  assert.equal(db.query("SELECT id FROM cards WHERE did=?", [deckId]).length, 1);
+  assert.throws(() => filters.buildFilter({ ...stale, name: "Old draft" }), /filter changed/);
+  assert.deepEqual(snapshot(db), rebuilt);
+  assert.equal(owner.status().pending, 0);
+
+  // Reopening loads the peer's revision. A local failure after the deck
+  // write must still permit retrying that same draft with no card loss.
+  const fresh = filters.filteredOptions({ deckId }).draft;
+  assert.equal(fresh.terms[0].limit, 1);
+  await auditRetry(() => filters.buildFilter({ ...fresh, name: "New draft" }));
+  assert.equal(other.filteredOptions({ deckId }).draft.name, "New draft");
 });
 
 test("a new day restores buried cards without waiting for the next edit", async (t) => {

@@ -1,57 +1,24 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import ts from "typescript";
+import { desktopSites } from "./writers/desktop-sites.ts";
 
 const root = new URL("../../../", import.meta.url);
-
-// The literal RPC inventory cannot see a computed name. Walk call sites
-// instead, including calls split over several lines and generic invoke<T>.
-// This is a review prompt, not a SQL parser or a runtime access policy.
-// In particular, a SELECT may still call a function with side effects.
-function desktopSites() {
-  const sites: string[] = [];
-  for (const pkg of ["collection", "anki-renderer", "anki-core"]) {
-    const dir = new URL("packages/" + pkg + "/src/", root);
-    for (const path of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
-      if (!/\.tsx?$/.test(path)) continue;
-      const file = ts.createSourceFile(
-        path,
-        readFileSync(new URL(path, dir), "utf8"),
-        ts.ScriptTarget.Latest,
-      );
-      function visit(node: ts.Node) {
-        const record = (call: string) => sites.push(pkg + "/" + path + " " + call);
-        if (ts.isNewExpression(node) && node.expression.getText(file) === "DatabaseSync") {
-          // Include variable options. They may allow writes on some paths.
-          if (!/readOnly:\s*true\b/.test(node.arguments?.[1]?.getText(file) ?? ""))
-            record("open " + node.arguments?.[0]?.getText(file));
-        }
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-          const op = node.expression.name.text;
-          const arg = node.arguments[0];
-          if (arg && op === "query") {
-            const sql = arg
-              .getText(file)
-              .replace(/\s+/g, " ")
-              .replace(/^["'`]\s*/, "");
-            if (!/^select\b/i.test(sql)) record("query " + sql.split(/\W/)[0]);
-          }
-          if (arg && (op === "invoke" || op === "invokeAsync") && !ts.isStringLiteralLike(arg))
-            record(op + " " + arg.getText(file).replace(/\s+/g, " "));
-        }
-        ts.forEachChild(node, visit);
-      }
-      visit(file);
-    }
-  }
-  return sites.sort();
-}
 
 test("desktop indirect commands and database access stay within reviewed call sites", () => {
   const expected = [
     // Dispatch adapters, rendering and searches.
-    "anki-core/index.ts invoke method",
+    // Raw protobuf calls bypass the JSON dispatcher. Check the method
+    // even when the same name is already used elsewhere through invoke.
+    'collection/filtered-sample-config.ts invokeRaw "GetOrCreateFilteredDeck"',
+    'collection/native/transfers/import-results.ts invokeRaw "ImportAnkiPackage"',
+    'collection/native/transfers/import-results.ts invokeRaw "ImportJsonFile"',
+    "anki-core/index.ts invokeRaw method",
+    "anki-core/index.ts dbCommand",
+    ...Array(3).fill("anki-core/index.ts query PRAGMA"),
+    // One call reaches the native backend. The second redirects async
+    // open and close through the synchronous lifecycle check.
+    ...Array(2).fill("anki-core/index.ts invoke method"),
     "anki-core/index.ts invokeAsync method",
     "anki-renderer/node/collection.ts invoke key",
     "anki-renderer/node/collection/services.ts invoke method",

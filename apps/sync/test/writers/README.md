@@ -107,19 +107,33 @@ owner's temporary triggers and cannot safely edit this database.
 
 The [command table](commands.md) groups the app's native calls by host
 and review area. [The inventory test](../writer-inventory.test.ts) compares
-it with quoted RPC names in the collection, renderer, core and iOS sources,
+it with quoted RPC names in the collection, renderer, core, desktop, API and iOS sources,
 plus the two Rust request enums. When a command moves to a new host, check
 how that host opens the collection and records writes before updating the
 table. A label can match an RPC name. Computed names and direct SQL can
 escape this scan entirely.
 
 The [dispatch checks](../writer-dispatch.test.ts) follow the next layer.
-They flag changes to computed TypeScript calls, SQL other than ordinary
-SELECTs, and database handles without an explicit read-only option. On
-iOS the collection forwards RPC names and SQL through a single handle.
+The [desktop scan](desktop-sites.ts) asks TypeScript which declaration
+supplied each call's signature. That lets it recognize a renamed query
+or a raw protobuf call stored on another object. The [alias test](../writer-aliases.test.ts)
+also checks whether a spread can override SQLite's read-only option.
+
+```text
+const { query: run } = core
+run(sql) -> TypeScript signature -> CoreCollection.query -> review SQL
+```
+
+Review raw calls even if a JSON call already uses the same command name.
+The filtered deck editor hashes the raw reply to reject stale saves.
+The two import paths decode raw results after writing notes and cards.
+See [queue tests](../writer-queue.test.ts) and [import tests](../writer-transfer.test.ts).
+
+On iOS the collection forwards RPC names and SQL through a single handle.
 The other variable SQL argument in `filterValues` chooses one of four
-catalog SELECTs. These checks recognize the current call shapes. An alias
-or a changed expression inside an existing helper still needs review.
+catalog SELECTs. An erased TypeScript signature, a computed Swift call
+or a changed helper body can still escape static review. Even a SELECT
+can call a function with side effects. Compare committed rows with replay.
 
 When reviewing a new database handle, identify the file it can change.
 
