@@ -65,7 +65,7 @@ It never awards credit based on a test count.
 - [x] Sync [nested decks, cards, notes, grades, daily progress and deletion](../apps/sync/test/study.test.ts).
 - [x] Reconcile [clock collisions and late reviews](../apps/sync/test/review-time.test.ts) without double counting.
 - [x] Preserve unrelated [review undo and redo](../apps/sync/test/review-undo.test.ts) and invalidate stale actions.
-- [x] Resume [paged catch-up across repeated outages](../apps/sync/test/offline.test.ts) and [overlapping uploads](../apps/sync/test/upload-ahead.test.ts). A [reconnect during a lost reply](../apps/sync/test/reconnect-race.test.ts) retries both saved grades immediately and verifies each once on the peer.
+- [x] Resume [paged catch-up across repeated outages](../apps/sync/test/offline.test.ts) and [overlapping uploads](../apps/sync/test/upload-ahead.test.ts). A [reconnect during a lost reply](../apps/sync/test/reconnect-race.test.ts) retries both saved grades immediately and verifies each once on the peer. A second test closes the desktop owner after relay acceptance, grades the next card on a second profile and verifies both schedules and reviews after the original owner retries.
 - [x] Refuse uploads to a restored or rewritten [collection log](../apps/sync/test/checkpoint.test.ts) or [attachment log](../apps/sync/test/media-checkpoint.test.ts). [Parallel transfer checks](../packages/sync-client/test/parallel-history.test.js) also pause when overlapping reads and uploads disagree at the same log position.
 - [x] Pause incompatible clients and servers [without losing the queued grade](../apps/sync/test/update-browser.test.ts).
 - [x] Compare offline grades, note edits and renames with an [independent three-device model](../apps/sync/test/offline-scenario.test.ts).

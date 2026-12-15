@@ -25,6 +25,7 @@ export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply" 
   assert.equal(upstream.hostname, "127.0.0.1");
   let online = true;
   const latency = mode === "storm" ? 25 : 1000;
+  const accepted = Promise.withResolvers<void>();
   let attempts = 0;
   let dropped: string | undefined;
   let retried = false;
@@ -64,9 +65,15 @@ export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply" 
       const [reply] = await response;
       const body: Buffer[] = [];
       for await (const chunk of reply) body.push(chunk);
-      await sleep(latency, undefined, { signal });
-      if (mode === "lost-reply" && !dropped && ids.length && reply.statusCode === 200) {
+      // Record acceptance before simulating the return trip. A test can
+      // now close the client at this point without guessing a delay.
+      const lose = mode === "lost-reply" && !dropped && ids.length && reply.statusCode === 200;
+      if (lose) {
         dropped = ids[0];
+        accepted.resolve();
+      }
+      await sleep(latency, undefined, { signal });
+      if (lose) {
         output.destroy();
         return;
       }
@@ -81,6 +88,7 @@ export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply" 
   const address = proxy.address();
   assert(address && typeof address !== "string");
   return {
+    firstAccepted: accepted.promise,
     url: "http://127.0.0.1:" + address.port + upstream.pathname,
     setOnline(connected: boolean) {
       // Drop both long polls and in-flight uploads. Cutting Chromium's
