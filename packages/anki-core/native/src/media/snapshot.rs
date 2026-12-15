@@ -48,11 +48,9 @@ pub(crate) fn template_references(
 }
 
 pub(crate) fn css_references(css: &str, names: &mut BTreeSet<String>) {
-    for name in anki::text::orbit_paths::css_imports(css) {
-        if valid_name(name) {
-            names.insert(name.to_owned());
-        }
-    }
+    super::css::visit(css, |name| {
+        names.insert(name.to_owned());
+    });
 }
 
 // The caller still owns the savepoint. Until it commits, no job can

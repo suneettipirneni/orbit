@@ -50,8 +50,17 @@ test("template edits preserve the selected files before a later offline replacem
   face.qFormatBrowser = '<img src="_preview.png">';
   face.aFormatBrowser = "[sound:preview.wav]";
   model.config.css += "@font-face {font-family: Orbit; src: url('_font.woff')}";
-  const files = ["_font.woff", "_preview.png", "answer.wav", "map key.png", "preview.wav"];
-  for (const file of [...files, "{{Front}}.png"])
+  model.config.css += `.card { background: url(night%20sky.png?v=2) }
+    /* url(unused.png) */ .back { background: url(https://example.org/unused.png) }`;
+  const files = [
+    "_font.woff",
+    "_preview.png",
+    "answer.wav",
+    "map key.png",
+    "night sky.png",
+    "preview.wav",
+  ];
+  for (const file of [...files, "{{Front}}.png", "unused.png"])
     writeFileSync(join(db.mediaDirectory, file), file);
 
   // No note changed. The template save is the only opportunity to

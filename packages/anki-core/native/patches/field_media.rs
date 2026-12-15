@@ -19,6 +19,12 @@ pub(crate) fn path<'a>(item: &'a MediaRef<'_>) -> Option<Cow<'a, str>> {
     if !item.full_ref.starts_with('<') || !name.contains(['%', '?', '#']) {
         return None;
     }
+    url_path(name)
+}
+
+// CSS and HTML use the same flat directory. Keep percent decoding and
+// path validation in one place so cleanup agrees with the saved bytes.
+pub fn url_path(name: &str) -> Option<Cow<'_, str>> {
     let path = name.split(['?', '#']).next().unwrap_or_default();
     if path.is_empty() || path.starts_with('.') || path.contains(['/', '\\', ':', '\0']) {
         return None;
@@ -49,11 +55,6 @@ pub fn visit(text: &str, mut apply: impl FnMut(&str)) {
         let path = path(&item);
         apply(path.as_deref().unwrap_or(&item.fname_decoded));
     }
-}
-
-// Use Anki's own static asset rules for both deck imports and offline saves.
-pub fn css_imports(css: &str) -> Vec<&str> {
-    super::extract_underscored_css_imports(css)
 }
 
 pub(crate) fn rewrite(

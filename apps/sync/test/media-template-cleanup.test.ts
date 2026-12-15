@@ -19,6 +19,76 @@ function template(db: CoreCollection, question: string, preview = "{{Back}}") {
   db.invoke("UpdateNotetype", model);
 }
 
+function stylesheet(db: CoreCollection, css: string) {
+  const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+  const model = db.invoke<Model>("GetNotetype", { ntid });
+  model.config.css = css;
+  db.invoke("UpdateNotetype", model);
+}
+
+test("a local stylesheet invalidates cleanup previews for its images, fonts and imports", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-css-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using db = openCollection(join(dir, "collection.anki2"), { create: true });
+  const tools = maintenanceCommands(db);
+  const files = ["theme.css", "moon map.png", "type.woff", "unused.png"];
+  for (const name of files) writeFileSync(join(db.mediaDirectory, name), name);
+  const before = tools.mediaCheck();
+  assert.equal(before.unused.length, files.length);
+  stylesheet(
+    db,
+    `@import "theme.css";
+    /* url(unused.png) */
+    @font-face { src: url(type.woff) }
+    @media (min-width: 300px) { .card { background: URL('moon%20map.png?v=2#top') } }`,
+  );
+  assert.deepEqual(
+    tools.mediaCheck().unused.map((file) => file.name),
+    ["unused.png"],
+  );
+  assert.throws(
+    () => tools.trashUnused({ ids: before.unused.map((file) => file.id) }),
+    /now in use/,
+  );
+});
+
+test("an incomplete CSS scan cannot authorize an earlier cleanup selection", async (t) => {
+  const { db } = await auditPair(fixture(t));
+  writeFileSync(join(db.mediaDirectory, "pending.png"), "image");
+  const tools = maintenanceCommands(db);
+  const [{ id }] = tools.mediaCheck().unused;
+  const nested =
+    "@media all {".repeat(40) + ".card {background: url(pending.png)}" + "}".repeat(40);
+  stylesheet(db, nested);
+  assert.throws(() => tools.trashUnused({ ids: [id] }), /Orbit Sync/);
+});
+
+test("an offline stylesheet protects late files until both edits replay", async (t) => {
+  const { db, owner, peer } = await auditPair(fixture(t));
+  stylesheet(db, ".card { background: url(map.png) }");
+  stylesheet(db, ".card { color: red }");
+  writeFileSync(join(db.mediaDirectory, "map.png"), "image");
+  const tools = maintenanceCommands(db);
+  assert.equal(tools.mediaCheck().retained, 1);
+  await checkReplicas([owner, peer], 0);
+  assert.deepEqual(
+    tools.mediaCheck().unused.map((file) => file.name),
+    ["map.png"],
+  );
+});
+
+test("a losing stylesheet still protects its background after restart", async (t) => {
+  const group = fixture(t);
+  const { db, owner, peer } = await auditPair(group);
+  stylesheet(db, ".card { color: blue }");
+  stylesheet(peer.db, ".card { background: url(sky.png) }");
+  await checkReplicas([owner, peer], 1);
+  db.close();
+  const reopened = group.connect(group.mac);
+  writeFileSync(join(reopened.db.mediaDirectory, "sky.png"), "image");
+  assert.equal(maintenanceCommands(reopened.db).mediaCheck().retained, 1);
+});
+
 test("local cleanup protects templated pictures and browser audio even after preview", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "orbit-template-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

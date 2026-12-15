@@ -85,8 +85,9 @@ fn protect_history(db: &Connection, candidates: &mut Candidates) -> Result<()> {
         candidates.files.remove(&identity(&name?));
     }
 
-    let mut shadow =
-        db.prepare("SELECT kind,confirmed FROM orbit_shadow WHERE kind IN ('notes','templates')")?;
+    let mut shadow = db.prepare(
+        "SELECT kind,confirmed FROM orbit_shadow WHERE kind IN ('notes','templates','notetypes')",
+    )?;
     let mut rows = shadow.query([])?;
     while let Some(row) = rows.next()? {
         let value = serde_json::from_str(&row.get::<_, String>(1)?).map_err(|_| InvalidQuery)?;
@@ -120,7 +121,7 @@ fn protect(table: &str, row: &Value, candidates: &mut Candidates) -> Result<()> 
         return Ok(());
     }
     match table {
-        "templates" => return templates::saved(row, candidates),
+        "templates" | "notetypes" => return templates::saved(table, row, candidates),
         "notes" => {}
         _ => return Ok(()),
     }

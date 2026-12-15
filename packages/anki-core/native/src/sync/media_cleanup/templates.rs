@@ -10,32 +10,46 @@
 //! expansion, without executing card scripts or rendering the collection.
 
 use super::{filters, identity, scripts, Candidates};
-use anki_proto::notetypes::notetype::template::Config;
+use anki_proto::notetypes::notetype;
 use prost::Message;
 use rusqlite::{Connection, Error::InvalidQuery, Result};
 use serde_json::Value;
 
 pub(super) fn live(db: &Connection, candidates: &mut Candidates) -> Result<()> {
-    let mut query = db.prepare("SELECT config FROM templates")?;
+    let mut query = db.prepare(
+        "SELECT 'templates',config FROM templates UNION ALL SELECT 'notetypes',config FROM notetypes"
+    )?;
     let mut rows = query.query([])?;
     while let Some(row) = rows.next()? {
         protect(
-            row.get_ref(0)?.as_blob().map_err(|_| InvalidQuery)?,
+            row.get_ref(0)?.as_str().map_err(|_| InvalidQuery)?,
+            row.get_ref(1)?.as_blob().map_err(|_| InvalidQuery)?,
             candidates,
         )?;
     }
     Ok(())
 }
 
-pub(super) fn saved(row: &Value, candidates: &mut Candidates) -> Result<()> {
-    // The encrypted projection encodes the same protobuf as hexadecimal
-    // in slot 5. Missing or corrupt bytes cannot establish safe deletion.
-    let bytes = hex::decode(row[5].as_str().ok_or(InvalidQuery)?).map_err(|_| InvalidQuery)?;
-    protect(&bytes, candidates)
+pub(super) fn saved(table: &str, row: &Value, candidates: &mut Candidates) -> Result<()> {
+    // The encrypted projection stores the config protobuf as hex.
+    // Missing or corrupt bytes cannot establish safe deletion.
+    let slot = if table == "notetypes" { 4 } else { 5 };
+    let bytes = hex::decode(row[slot].as_str().ok_or(InvalidQuery)?).map_err(|_| InvalidQuery)?;
+    protect(table, &bytes, candidates)
 }
 
-fn protect(bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
-    let config = Config::decode(bytes).map_err(|_| InvalidQuery)?;
+fn protect(table: &str, bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
+    if table == "notetypes" {
+        let config = notetype::Config::decode(bytes).map_err(|_| InvalidQuery)?;
+        let complete = crate::media::css::visit(&config.css, |name| {
+            candidates.files.remove(&identity(name));
+        });
+        if !complete {
+            return Err(InvalidQuery);
+        }
+        return Ok(());
+    }
+    let config = notetype::template::Config::decode(bytes).map_err(|_| InvalidQuery)?;
     for face in [
         config.q_format,
         config.a_format,

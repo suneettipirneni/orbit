@@ -18,6 +18,7 @@
 pub(crate) mod archive;
 mod capture;
 mod crypto;
+pub(crate) mod css;
 mod handoff;
 mod history;
 mod install;
