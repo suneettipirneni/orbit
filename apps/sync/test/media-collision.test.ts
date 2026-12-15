@@ -100,6 +100,36 @@ async function exchange(group: ReturnType<typeof fixture>) {
   return peers;
 }
 
+interface Model {
+  config: { css: string };
+  templates: { config: { qFormat: string; aFormat: string; qFormatBrowser: string } }[];
+}
+
+// Use a different file for each syntax. Sharing a file between CSS and
+// the template could mask a missing import if only one side marked it used.
+function resources(label: string) {
+  return ["_Logo.PNG", "_Font.woff", "_Voice.mp3", "_Preview.jpg"].map((original) => {
+    const bytes = Buffer.from(original + " for " + label);
+    const name = contentMediaFilename(original, createHash("sha256").update(bytes).digest("hex"));
+    return { original, name, bytes };
+  });
+}
+
+function verifyTemplate(db: ReturnType<typeof openCollection>, label: string, linked: boolean) {
+  const [[ntid]] = db.query("SELECT mid FROM notes WHERE sfld=?", [label]);
+  const model = db.invoke<Model>("GetNotetype", { ntid });
+  const [logo, font, voice, preview] = resources(label).map((asset) => {
+    const file = linked ? asset.name : asset.original;
+    assert.deepEqual(readFileSync(join(db.mediaDirectory, file)), asset.bytes);
+    return file;
+  });
+  const side = model.templates[0].config;
+  assert.equal(side.qFormat, `{{Front}} _Logo.PNG <img src="${logo}">`);
+  assert.equal(side.aFormat, `{{Back}}[sound:${voice}]`);
+  assert.equal(side.qFormatBrowser, `{{Front}}<img src=${preview}>`);
+  assert.equal(model.config.css, `@font-face {font-family: Orbit; src: url('${font}')}`);
+}
+
 async function deck(folder: string, label: string, legacy: boolean) {
   const databasePath = join(folder, "source", "collection.anki2");
   const outputPath = join(folder, "example.apkg");
@@ -112,6 +142,15 @@ async function deck(folder: string, label: string, legacy: boolean) {
     mediaDirectory = db.mediaDirectory;
     writeFileSync(join(mediaDirectory, original), image);
     const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+    for (const asset of resources(label))
+      writeFileSync(join(mediaDirectory, asset.original), asset.bytes);
+    const model = db.invoke<Model>("GetNotetype", { ntid });
+    const side = model.templates[0].config;
+    side.qFormat = '{{Front}} _Logo.PNG <img src="_Logo.PNG">';
+    side.aFormat = "{{Back}}[sound:_Voice.mp3]";
+    side.qFormatBrowser = "{{Front}}<img src=_Preview.jpg>";
+    model.config.css = "@font-face {font-family: Orbit; src: url('_Font.woff')}";
+    db.invoke("UpdateNotetype", model);
     const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
     note.fields = [label, '<img src="' + original + '">'];
     db.invoke("AddNote", { note, deckId: 1 });
@@ -120,7 +159,7 @@ async function deck(folder: string, label: string, legacy: boolean) {
   return { label, name, image, original, packagePath: outputPath };
 }
 
-test("offline legacy and compressed deck imports keep each note's own chart after exchange", async (t) => {
+test("offline legacy and compressed deck imports preserve field and template assets after exchange", async (t) => {
   const group = fixture(t);
   const saved = [];
   for (const folder of [group.mac, group.phone]) {
@@ -152,6 +191,7 @@ test("offline legacy and compressed deck imports keep each note's own chart afte
       ],
     );
     for (const { label, name, image } of saved) {
+      verifyTemplate(db, label, true);
       assert.deepEqual(db.query("SELECT flds FROM notes WHERE sfld=?", [label]), [
         [label + '\x1f<img src="' + name + '">'],
       ]);
@@ -165,6 +205,7 @@ test("local imports keep original names and paired imports protect externally re
   const { packagePath, name, original, image, label } = await deck(group.mac, "altitude", false);
   using local = openCollection(join(group.mac, "local", "collection.anki2"), { create: true });
   local.invoke("ImportAnkiPackage", { packagePath });
+  verifyTemplate(local, label, false);
   assert.deepEqual(readFileSync(join(local.mediaDirectory, original)), image);
   const { db } = group.connect(group.mac);
   const target = join(db.mediaDirectory, name);
@@ -175,4 +216,22 @@ test("local imports keep original names and paired imports protect externally re
   );
   assert.equal(readFileSync(target, "utf8"), "replacement");
   assert.deepEqual(db.query("SELECT id FROM notes WHERE sfld=?", [label]), []);
+});
+
+test("re-exporting a linked deck keeps each template asset under one stable name", async (t) => {
+  const group = fixture(t);
+  const { packagePath, label } = await deck(group.mac, "humidity", true);
+  const { db } = group.connect(group.mac);
+  db.invoke("ImportAnkiPackage", { packagePath });
+  verifyTemplate(db, label, true);
+  const { databasePath, mediaDirectory } = db;
+  db.close();
+
+  // Import the exported archive directly on the second device. No relay
+  // should have a chance to fill in an asset the exporter left out.
+  const outputPath = join(group.mac, "repacked.apkg");
+  await writeDeckPackage({ databasePath, mediaDirectory, outputPath, legacy: false });
+  const { db: copy } = group.connect(group.phone);
+  copy.invoke("ImportAnkiPackage", { packagePath: outputPath });
+  verifyTemplate(copy, label, true);
 });

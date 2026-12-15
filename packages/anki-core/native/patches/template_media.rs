@@ -1,0 +1,74 @@
+//! Anki copies static files without looking for collisions. That works
+//! locally until two disconnected imports each choose "_logo.png".
+//!
+//!     collect template names -> hash matching archive entries once
+//!                                          |
+//!     save imported models   <- rewrite from the same map as note fields
+//!
+//! Keep generated LaTeX and unrecognized assets on Anki's ordinary path.
+//! Changing a filename without locating its consumer would break the card.
+
+use super::MediaUseMap;
+use crate::import_export::package::media::safe_normalized_file_name;
+use crate::prelude::Notetype;
+use crate::text::{extract_underscored_css_imports, extract_underscored_references};
+use std::collections::HashSet;
+
+// Both passes must visit the same slots. Browser-only formats can point
+// to the same resources as the reviewer, even if the card face differs.
+fn visit(models: &mut [Notetype], mut apply: impl FnMut(&mut String, fn(&str) -> Vec<&str>)) {
+    for model in models {
+        apply(&mut model.config.css, extract_underscored_css_imports);
+        for template in &mut model.templates {
+            let config = &mut template.config;
+            for side in [
+                &mut config.q_format,
+                &mut config.a_format,
+                &mut config.q_format_browser,
+                &mut config.a_format_browser,
+            ] {
+                apply(side, extract_underscored_references);
+            }
+        }
+    }
+}
+
+pub(super) fn collect(models: &mut [Notetype]) -> HashSet<String> {
+    let mut names = HashSet::new();
+    visit(models, |text, extract| {
+        for name in extract(text) {
+            if let Ok(normalized) = safe_normalized_file_name(name) {
+                names.insert(normalized.into_owned());
+            }
+        }
+    });
+    names
+}
+
+pub(super) fn rewrite(models: &mut [Notetype], media: &mut MediaUseMap) {
+    visit(models, |text, extract| {
+        let mut result = String::new();
+        let mut cursor = 0;
+        for name in extract(text) {
+            let Ok(key) = safe_normalized_file_name(name) else {
+                continue;
+            };
+            // Mark the entry used even when it already has a digest.
+            // Otherwise an export followed by reimport loses the file.
+            let Some(entry) = media.use_entry(&key) else {
+                continue;
+            };
+            // Anki returns ordered regex capture slices of this very
+            // string. Preserve every byte outside those ranges, including
+            // captions that happen to spell the same filename.
+            let start = name.as_ptr() as usize - text.as_ptr() as usize;
+            result.push_str(&text[cursor..start]);
+            result.push_str(&entry.name);
+            cursor = start + name.len();
+        }
+        if cursor > 0 {
+            result.push_str(&text[cursor..]);
+            *text = result;
+        }
+    });
+}

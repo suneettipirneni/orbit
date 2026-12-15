@@ -6,6 +6,8 @@ interface Template {
   name: string;
   qfmt: string;
   afmt: string;
+  bqfmt?: string;
+  bafmt?: string;
 }
 interface Model {
   name: string;
@@ -77,7 +79,13 @@ export function readSnapshotModels(db: DatabaseSync): Map<string, Model> {
     const model = models.get(String(row.ntid));
     if (model) {
       const c = config(row.config);
-      model.tmpls[Number(row.ord)] = { name: String(row.name), qfmt: c.str(1), afmt: c.str(2) };
+      model.tmpls[Number(row.ord)] = {
+        name: String(row.name),
+        qfmt: c.str(1),
+        afmt: c.str(2),
+        bqfmt: c.str(3),
+        bafmt: c.str(4),
+      };
     }
   }
   return models;

@@ -26,10 +26,15 @@ export function* staticMediaReferences(model: {
 
 export function modelMediaReferences(model: {
   css?: string;
-  tmpls: { qfmt: string; afmt: string }[];
+  tmpls: { qfmt: string; afmt: string; bqfmt?: string; bafmt?: string }[];
 }) {
   return staticMediaReferences({
     css: model.css ?? "",
-    templates: model.tmpls.map(({ qfmt, afmt }) => ({ front: qfmt, back: afmt })),
+    // A browser preview can use a smaller picture than the actual card.
+    // Include both formats in package exports and in the media usage index.
+    templates: model.tmpls.flatMap(({ qfmt, afmt, bqfmt, bafmt }) => [
+      { front: qfmt, back: afmt },
+      { front: bqfmt ?? "", back: bafmt ?? "" },
+    ]),
   });
 }

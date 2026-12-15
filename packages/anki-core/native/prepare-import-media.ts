@@ -1,6 +1,5 @@
-// Keep Anki's ordinary import path for local profiles and static assets.
-// Template CSS can refer to _files by literal name outside note fields,
-// so Anki's note reference rewriter cannot safely rename those files.
+// Unpaired profiles retain ordinary Anki imports. Paired profiles bind
+// note fields and template resources to the bytes shipped in the archive.
 export function prepareImportMedia(
   patch: (file: string, anchor: string, replacement: string) => void,
   copyModule: (domain: string, module: string, filename: string) => void,
@@ -32,6 +31,43 @@ export function prepareImportMedia(
     "    existing_sha1s: &Checksums,",
     `    existing_sha1s: &Checksums,
     orbit_target: Option<(&std::path::Path, bool)>,`,
+  );
+  // Separate anchors keep the migration idempotent on a previously
+  // prepared source tree as well as a fresh extraction.
+  copyModule(domain, "template_media", "orbit_templates.rs");
+  patch(
+    file,
+    "use std::fs::File;",
+    '#[path = "orbit_templates.rs"]\nmod orbit_templates;\nuse std::fs::File;',
+  );
+  patch(
+    file,
+    "            media_entries,",
+    "            media_entries,\n            &mut self.data.notetypes,",
+  );
+  patch(
+    file,
+    "    media_entries: Vec<SafeMediaEntry>,",
+    "    media_entries: Vec<SafeMediaEntry>,\n    models: &mut [Notetype],",
+  );
+  patch(
+    file,
+    "    for mut entry in media_entries {",
+    `    let templates = orbit_target.map(|_| orbit_templates::collect(models));
+    for mut entry in media_entries {`,
+  );
+  patch(
+    file,
+    "        if entry.is_static() {",
+    `        if entry.is_static() && !templates.as_ref().is_some_and(|names| names.contains(&entry.name)) {`,
+  );
+  patch(
+    file,
+    "    Ok(media_map)",
+    `    if templates.is_some() {
+        orbit_templates::rewrite(models, &mut media_map);
+    }
+    Ok(media_map)`,
   );
   const collision = "        } else if let Some(other_sha1) = existing_sha1s.get(&entry.name) {";
   patch(

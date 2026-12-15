@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { openCollection } from "@orbit/anki-core";
+import { contentMediaFilename } from "../../../packages/anki-renderer/src/node/media-filename.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
@@ -106,6 +108,12 @@ test("preview and import the unique deck from another profile without replacing 
       [["Science\x1fPlanets", 1]],
     );
   }
+  // The package keeps the original name. A linked import binds the
+  // reference to these bytes before either device exchanges media.
+  const filename = contentMediaFilename(
+    "moon.png",
+    createHash("sha256").update("satellite").digest("hex"),
+  );
   for (const [path, collection] of [
     [mac, host],
     [phone, db],
@@ -116,7 +124,10 @@ test("preview and import the unique deck from another profile without replacing 
         const page = await media.step(false);
         if (!page.more && !page.pending) break;
       }
-      assert.equal(readFileSync(join(collection.mediaDirectory, "moon.png"), "utf8"), "satellite");
+      assert.deepEqual(collection.query("SELECT flds FROM notes WHERE flds LIKE 'Mars%'"), [
+        [`Mars <img src="${filename}">\x1fAnswer`],
+      ]);
+      assert.equal(readFileSync(join(collection.mediaDirectory, filename), "utf8"), "satellite");
       assert(!existsSync(join(collection.mediaDirectory, "private.png")));
     } finally {
       media.close();
