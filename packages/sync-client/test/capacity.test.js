@@ -100,3 +100,9 @@ test("a full relay on the initial attachment GET leaves the file eligible for re
   await assert.rejects(adapter.step(false, AbortSignal.timeout(1000)), /download failed/);
   assert.equal(skipped, 1);
 });
+
+test("the capacity warning omits the saved-work count when the queue is empty", () => {
+  const warning = describeSyncUpdate({ pending: 0, serverStorageFull: true });
+  assert.match(warning, /out of storage/);
+  assert.doesNotMatch(warning, /saved on this device/);
+});

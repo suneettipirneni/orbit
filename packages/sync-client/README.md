@@ -468,8 +468,23 @@ sync time stays intact. Once the owner confirms an expired session, call
 `client.syncNow()` to retry both channels. Transient failures back off automatically.
 Use the adapter's `subscribe(wake, online, visible)` to call `wake()` after local writes
 outside `mutate`. Offline writes update local counts and keep the current retry
-deadline. Call `online()` when connectivity returns to try immediately. Call
-`visible()` when a window returns to the foreground while the session has
+deadline. Call `online()` when connectivity returns to try immediately.
+
+A network change can reach the app before the old upload reports its
+failure. The client lets that upload finish because the relay may already
+have committed it. Repeated reconnect signals during one upload cause a
+single follow-up. If the old request fails, the follow-up starts immediately
+without publishing a stale offline warning. If the new attempt also fails,
+normal backoff applies. A server refusal still takes effect.
+
+```text
+upload A ---- online ---- save B ---- old socket fails
+                                          |
+                                          +--> retry A and B
+                                               relay recognizes A by ID
+```
+
+Call `visible()` when a window returns to the foreground while the session has
 kept running. This shortens an offline retry without disturbing a healthy
 connection or the timer for a server upgrade. All three respect an access pause. Subscribe to the client itself
 for sync status. `setActive(false)` pauses requests. `disconnect()` detaches the adapter

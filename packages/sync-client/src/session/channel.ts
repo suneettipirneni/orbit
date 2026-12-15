@@ -42,6 +42,16 @@ export function startSession(options: ChannelOptions) {
   let request: AbortController | undefined;
   let closed = false;
   let dirty = false;
+  // A write and a reconnect both request another page, but only a
+  // reconnect makes a failure from the old connection obsolete.
+  //
+  //   old upload  ----------- rejects
+  //                  online      |---- retry once on the new link
+  //                  online -----^     (never two concurrent uploads)
+  //
+  // Each channel remembers this independently. A later write must not
+  // downgrade a reconnect to ordinary work that waits for backoff.
+  let reconnectPending = false;
   let waiting = false;
   const local = localProgress(status, adapter, scope);
   // Profile identity lasts for this connection. A missing link is a
@@ -88,6 +98,7 @@ export function startSession(options: ChannelOptions) {
       if (scope === "collection") local.written();
       return;
     }
+    if (reconnect && request) reconnectPending = true;
     if (!checkingLink) local.written();
     // Interrupt an idle long poll on local writes. If an exchange is already
     // pushing changes, dirty schedules a second pass after that page settles.
@@ -101,6 +112,7 @@ export function startSession(options: ChannelOptions) {
     request = new AbortController();
     waiting = wait;
     dirty = false;
+    reconnectPending = false;
     let next = { delay: 0, wait: false };
     try {
       if (checkingLink) {
@@ -121,15 +133,18 @@ export function startSession(options: ChannelOptions) {
       publishPage(options, page, counts, recovery);
       if (recovery) void local.refresh();
     } catch {
-      if (closed) return;
-      if (!request.signal.aborted) {
-        next = policy.failed();
-        const previous = status.getSnapshot();
-        if (!previous.offline) {
-          status.publish(Object.freeze({ ...previous, offline: true }));
-          if (!checkingLink) void local.refresh();
-        }
+      // Leave the immediate follow-up in place for an obsolete failure.
+      // Successful replies, including server refusals, always go through
+      // received() above. They may contain a durable decision.
+      if (closed || request.signal.aborted || reconnectPending) return;
+      const previous = status.getSnapshot();
+      if (!previous.offline) {
+        status.publish(Object.freeze({ ...previous, offline: true }));
+        if (!checkingLink) void local.refresh();
       }
+      // Publishing is synchronous. A listener may already have called
+      // syncNow() in response to the offline notice.
+      if (!reconnectPending) next = policy.failed();
     } finally {
       request = undefined;
       waiting = false;

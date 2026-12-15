@@ -68,3 +68,32 @@ test("an older local read cannot republish a resolved conflict after reconnect",
   assert.equal(client.getSnapshot().conflicts, 0);
   assert.equal(client.getSnapshot().cursor, 3);
 });
+
+test("a late local count cannot restore a conflict at the same cursor during a write", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const old = Promise.withResolvers();
+  const receipt = Promise.withResolvers();
+  let written;
+  client.connect({
+    local: () => old.promise,
+    step: () => receipt.promise,
+    subscribe(wake) {
+      written = wake;
+      return () => {};
+    },
+  });
+  t.mock.timers.tick(0);
+  // The write keeps local sampling alive even after the page arrives.
+  // Cursor and outbox size are identical on both samples, but the
+  // authoritative receipt already resolved the conflict.
+  written();
+  const counts = { cursor: 7, pending: 1 };
+  receipt.resolve({ ...counts, conflicts: 0, changed: true, more: false });
+  await Promise.resolve();
+  assert.equal(client.getSnapshot().cursor, 7);
+  old.resolve({ ...counts, conflicts: 1 });
+  await Promise.resolve();
+  assert.equal(client.getSnapshot().conflicts, 0);
+});
