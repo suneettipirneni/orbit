@@ -29,7 +29,14 @@ function cursor(db: DatabaseSync, table: "orbit_stream" | "stream") {
 
 function mediaSample(profile: string) {
   const path = join(profile, "orbit-media", "state.sqlite");
-  if (!statSync(path, { throwIfNoEntry: false })) return null;
+  if (!statSync(path, { throwIfNoEntry: false })) {
+    // A never-opened journal has no cursor yet. A missing previously
+    // initialized journal could have unsent chunks. Reporting the same
+    // null in that case would hide a recovery problem from the operator.
+    if (statSync(join(profile, "orbit-media", "journal.initialized"), { throwIfNoEntry: false }))
+      throw Error("Incomplete attachment journal. Restore the original orbit-media folder.");
+    return null;
+  }
   using db = open(path);
   return { cursor: cursor(db, "stream"), ...queue(db, "outbox") };
 }

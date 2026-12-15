@@ -375,7 +375,9 @@ node apps/sync/diagnose.ts ".orbit-data/pair/mac/User 1" .orbit-data/status.json
   server position for that stream. A negative number can mean an older report
   or a restored server. Check the collection and take another sample. Matching
   positions alone cannot verify history. A missing report leaves the gap unknown.
-- A null media sample means the local attachment journal is absent. The
+- A null media sample means there is no local attachment journal or record
+  of a previous open. If the initialization marker survives but the database
+  is missing, diagnostics fail instead of reporting an unused queue. The
   [shared TypeScript report](../../packages/sync-client/src/diagnostics.ts)
   omits names, content, credentials, identifiers and paths. Only share the
   report itself. It still reveals activity counts.
@@ -554,6 +556,28 @@ per-device access. A manual copy of a live SQLite directory can miss commits.
 
 The [restore tests](test/backup.test.ts) cover a lost upload reply, competing
 offline grades, revoked access, damaged files and an older backup missing a grade.
+
+### Recover a missing attachment journal
+
+Keep `collection.media` and `orbit-media` together when backing up a closed
+profile. The first directory contains the files you can see today. The second
+can also hold earlier versions waiting for the server to confirm them. A
+fresh scan of today's files cannot recreate those pending changes.
+
+After successfully opening the journal, Orbit leaves an empty
+`orbit-media/journal.initialized` file beside `state.sqlite`. If only that
+database disappears, attachment sync stops before creating a replacement.
+The [native opener](../../packages/anki-core/native/src/media/journal.rs)
+also checks the original journal tables and the last received position.
+Restore the complete matching folder from the same device with the app
+closed. Keep a separate copy of any newer local files. Never delete the
+marker to clear an error.
+
+If both the marker and database disappear, the folder can look like a new
+pairing. The same limitation applies to a backup made before the first
+marker was written. Keep the original profile until you verify pending
+uploads and the restored files on another device. See the
+[recovery tests](test/media-journal.test.ts).
 
 ### Recover from a history mismatch
 

@@ -20,6 +20,7 @@ mod crypto;
 mod handoff;
 mod install;
 pub(crate) mod jobs;
+mod journal;
 mod preview;
 mod priority;
 mod receive;

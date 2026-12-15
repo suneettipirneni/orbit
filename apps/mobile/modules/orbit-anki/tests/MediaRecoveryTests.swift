@@ -30,6 +30,39 @@ struct MediaRecoveryTests {
         return try RelayPage(data, cursor: cursor, media: true, submitted: [:])
     }
 
+    @Test func missingMediaJournalPreservesPendingFilesAndAllowsOfflineGrades() async throws {
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let folder = root.appending(path: "B")
+        let link = try #require(try OrbitLink.read(folder))
+        let queued = try packets(in: folder.appending(path: "collection.media"), link: link)
+        let journal = folder.appending(path: "orbit-media/state.sqlite")
+        let saved = root.appending(path: "saved.sqlite")
+        try files.moveItem(at: journal, to: saved)
+
+        await #expect(throws: OrbitError.self) {
+            _ = try await phone.transfers.localStatus(owner: phone)
+        }
+        #expect(!files.fileExists(atPath: journal.path))
+        // A missing attachment queue cannot block a text-only review.
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let turn = try #require(try await phone.next(deck.deckId))
+        try await phone.grade(turn.id, .easy)
+        #expect(try await phone.detail(turn.cardID).history.count == 1)
+
+        try files.moveItem(at: saved, to: journal)
+        let data = try Backend().data("OrbitMedia", [
+            "directory": folder.appending(path: "collection.media").path,
+            "key": link.key, "action": "pending"
+        ])
+        struct Page: Decodable { let packets: [Envelope] }
+        let resumed = try JSONDecoder().decode(Page.self, from: data).packets
+        #expect(resumed.map(\.id) == queued.map(\.id))
+        #expect(resumed.map(\.body) == queued.map(\.body))
+    }
+
     @Test func anUnreadableAttachmentPausesAfterTheLastInstalledPicture() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

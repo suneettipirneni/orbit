@@ -39,37 +39,7 @@ impl Store {
             .ok_or("Missing media parent.")?
             .join("orbit-media");
         directory(&private)?;
-        let db = Connection::open(private.join("state.sqlite"))?;
-        db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;
-        CREATE TABLE IF NOT EXISTS scans(singleton INTEGER PRIMARY KEY,stamp TEXT,checked INTEGER);
-        CREATE TABLE IF NOT EXISTS stream(singleton INTEGER PRIMARY KEY CHECK(singleton=1), identity TEXT, cursor INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS files(name TEXT PRIMARY KEY, local TEXT NOT NULL, stamp TEXT, confirmed TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS initial(name TEXT PRIMARY KEY,hash TEXT NOT NULL,size INTEGER NOT NULL,
-            chunks TEXT NOT NULL,next TEXT UNIQUE NOT NULL,position INTEGER NOT NULL DEFAULT 0,
-            offset INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0);
-        CREATE INDEX IF NOT EXISTS initial_order ON initial(failures);
-        CREATE TABLE IF NOT EXISTS staged(id TEXT PRIMARY KEY) WITHOUT ROWID;
-        CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,body TEXT,name TEXT);
-        CREATE INDEX IF NOT EXISTS pending_by_file ON outbox(name);
-        CREATE TABLE IF NOT EXISTS received(id TEXT PRIMARY KEY,cursor INTEGER UNIQUE);
-        CREATE TABLE IF NOT EXISTS partial(transfer TEXT PRIMARY KEY, name TEXT,base TEXT,hash TEXT,size INTEGER,offset INTEGER);
-        CREATE TABLE IF NOT EXISTS partial_seek(transfer TEXT, offset INTEGER, cursor INTEGER UNIQUE, digest BLOB NOT NULL, PRIMARY KEY(transfer,offset));
-        CREATE TABLE IF NOT EXISTS repair_scan(singleton INTEGER PRIMARY KEY CHECK(singleton=1), cursor INTEGER NOT NULL, digest BLOB NOT NULL);
-        CREATE TABLE IF NOT EXISTS install(name TEXT PRIMARY KEY,hash TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS preview_receipt(singleton INTEGER PRIMARY KEY CHECK(singleton=1), cursor INTEGER NOT NULL, digest TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS previews(name TEXT PRIMARY KEY, through INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS conflicts(cursor INTEGER PRIMARY KEY,name TEXT,previous TEXT,incoming TEXT);")?;
-        let identity = crypto::digest(secret.as_bytes());
-        let tx = db.unchecked_transaction()?;
-        if tx.execute("INSERT OR IGNORE INTO stream VALUES(1,?1,0)", [&identity])? == 1 {
-            super::seed::initialize(&tx, &private)?;
-        }
-        if tx.query_row("SELECT identity FROM stream", [], |r| r.get::<_, String>(0))? != identity {
-            return Err("Media belongs to a different collection.".into());
-        }
-        crate::queue_time::Queue::Media.install(&tx)?;
-        Media.install(&tx)?;
-        tx.commit()?;
+        let db = super::journal::open(&private, secret)?;
         Ok(Self {
             db,
             media,
