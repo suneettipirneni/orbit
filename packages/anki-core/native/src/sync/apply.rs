@@ -188,6 +188,8 @@ pub(super) fn write(
             tx.execute("DELETE FROM orbit_proposals", [])?;
         }
     }
+    // Snapshot the visible layout before confirm changes the generation.
+    let layouts = super::reconcile::layouts::Holds::prepare(tx, &decoded, own)?;
     versions::confirm(tx, &packet.id, &packet.body, claims, staged)?;
     if staged {
         // Staged claims all name the seed. A UNIQUE violation rejects a
@@ -200,8 +202,8 @@ pub(super) fn write(
             return Err(InvalidQuery);
         }
     }
-    let fast = staged && bulk::can_publish(tx, own)?;
-    let (mut changed, conflict) = reconcile(tx, cursor, &decoded, own, fast)?;
+    let fast = staged && layouts.is_empty() && bulk::can_publish(tx, own)?;
+    let (mut changed, conflict) = reconcile(tx, cursor, &decoded, own, fast, layouts)?;
     if fast {
         bulk::publish(tx, own, conflict, changes, &mut changed)?;
     }

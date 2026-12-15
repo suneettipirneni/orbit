@@ -112,6 +112,7 @@ pub(in crate::sync) fn link(
 pub(super) struct Step {
     pub packet: Packet,
     pub changes: Vec<Change>,
+    pub labels: crate::sync::field_labels::Labels,
 }
 
 // A concurrently resolved prefix can leave a new suffix for comparison.
@@ -128,7 +129,8 @@ pub(super) fn load(db: &Connection, packet: Packet) -> Result<Vec<Step>> {
         if steps.len() >= MAX_STEPS as usize {
             return Err(rusqlite::Error::InvalidQuery);
         }
-        let changes = decrypt(db, &packet)?;
+        let payload = crate::sync::packet::open(&crate::sync::packet::secret(db)?, &packet)?;
+        let changes = payload.changes;
         for change in &changes {
             change.spec()?;
         }
@@ -140,7 +142,11 @@ pub(super) fn load(db: &Connection, packet: Packet) -> Result<Vec<Step>> {
                 })
             })
             .optional()?;
-        steps.push(Step { packet, changes });
+        steps.push(Step {
+            packet,
+            changes,
+            labels: payload.labels,
+        });
     }
     steps.reverse();
     Ok(steps)

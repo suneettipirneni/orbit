@@ -20,7 +20,7 @@ import { decodePage } from "./delta.ts";
 
 import { checkExchange } from "./response.ts";
 
-const protocol = 4;
+const protocol = 5;
 
 // Only this boundary serializes packets for the network. It has no
 // authority to advance a checkpoint or delete a local outbox entry.

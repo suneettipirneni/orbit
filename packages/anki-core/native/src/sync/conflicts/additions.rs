@@ -29,7 +29,7 @@ pub(super) fn preview(db: &Connection, changes: &[Change]) -> Result<Option<Prev
     }
 
     let mut result = if let [note] = notes.as_slice() {
-        notes::preview(db, note)?
+        notes::preview(db, note, &[])?
     } else {
         let sample: Vec<_> = notes.iter().take(3).map(|n| excerpt(&n.after)).collect();
         Preview {

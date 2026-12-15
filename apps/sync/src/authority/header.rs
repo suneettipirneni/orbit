@@ -2,7 +2,7 @@
 //! Each byte is two ASCII hex characters. Lengths here count characters.
 //!
 //! ```text
-//! marker  count  optional deck guards  claim 0 ... claim N  ciphertext + tag
+//! marker  count  optional guards  claim 0 ... claim N  ciphertext + tag
 //!   32      8                           | key 32 | parent 24 |
 //! ```
 //!
@@ -30,7 +30,9 @@ pub(super) const WIDTH: usize = 32 + 24;
 // an old sender could introduce an unreadable entry without raising the
 // collection's minimum reader version.
 pub fn upload_header(body: &str, total: usize, protocol: u8) -> Result<usize, StatusCode> {
-    if protocol < 4 && body.starts_with(RESTORE_QUEUE) {
+    if (protocol < 4 && body.starts_with(RESTORE_QUEUE))
+        || (protocol < 5 && body.starts_with(containers::LAYOUT))
+    {
         return Err(StatusCode::UPGRADE_REQUIRED);
     }
     header_size(body, total)
@@ -42,7 +44,7 @@ pub(super) fn header_size(body: &str, total: usize) -> Result<usize, StatusCode>
         && !body.starts_with(ASSIGN)
         && !body.starts_with(RESTORE_QUEUE)
         && !delta
-        && !body.starts_with(containers::MARKER))
+        && !containers::guarded(body))
         || body.len() < START
     {
         return Err(StatusCode::BAD_REQUEST);
@@ -72,6 +74,15 @@ mod tests {
             Err(StatusCode::UPGRADE_REQUIRED)
         );
         assert_eq!(upload_header(&prefix, 500_000, 4), Ok(START + WIDTH));
+        let layout = format!("{}0000000100000001", containers::LAYOUT);
+        assert_eq!(
+            upload_header(&layout, 500_000, 4),
+            Err(StatusCode::UPGRADE_REQUIRED)
+        );
+        assert_eq!(
+            upload_header(&layout, 500_000, 5),
+            Ok(START + 8 + 58 + WIDTH)
+        );
     }
 
     #[test]

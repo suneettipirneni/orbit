@@ -53,7 +53,15 @@ pub(super) fn seal(
 ) -> Result<Packet> {
     // Keep the projection version inside the authenticated ciphertext.
     // Old builds must stop before applying a new review with old rules.
+    let mut id = [0; 12];
+    SystemRandom::new()
+        .fill(&mut id)
+        .map_err(|_| InvalidQuery)?;
+    let mut body = versions::propose(db, &hex::encode(id), changed, intent)?;
     let mut bytes = Vec::new();
+    if body.starts_with(versions::LAYOUT) {
+        super::field_labels::encode(db, changed, &mut bytes)?;
+    }
     // Historical note writes have no identity claim. Mark new ones so
     // replay always verifies the exact write set the server received.
     if versions::tracks_guids(changed) {
@@ -78,11 +86,6 @@ pub(super) fn seal(
         }
         serde_json::to_writer(&mut bytes, changed).map_err(|_| InvalidQuery)?;
     }
-    let mut id = [0; 12];
-    SystemRandom::new()
-        .fill(&mut id)
-        .map_err(|_| InvalidQuery)?;
-    let mut body = versions::propose(db, &hex::encode(id), changed, intent)?;
     key(&secret(db)?)?
         .seal_in_place_append_tag(
             aead::Nonce::assume_unique_for_key(id),
@@ -102,6 +105,7 @@ pub(super) fn decrypt(db: &Connection, packet: &Packet) -> Result<Vec<Change>> {
 }
 
 pub(super) struct Payload {
+    pub labels: super::field_labels::Labels,
     pub changes: Vec<Change>,
     pub projected: bool,
     pub tracks_guids: bool,
@@ -118,6 +122,7 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Payload> {
     let data = key(secret)?
         .open_in_place(nonce, aad(header), &mut bytes)
         .map_err(|_| InvalidQuery)?;
+    let (labels, data) = super::field_labels::decode(data, header.starts_with(versions::LAYOUT))?;
     let tracks_guids = data.starts_with(b"G");
     let data = data.strip_prefix(b"G").unwrap_or(data);
     let projected = data.starts_with(b"R");
@@ -140,6 +145,7 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Payload> {
         return Err(InvalidQuery);
     }
     Ok(Payload {
+        labels,
         changes,
         projected,
         tracks_guids,

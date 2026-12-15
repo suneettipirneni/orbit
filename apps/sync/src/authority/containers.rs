@@ -21,12 +21,18 @@ use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
 pub(super) const MARKER: &str = "4f726269742f7772697465732f763300";
+pub(super) const LAYOUT: &str = "4f726269742f7772697465732f763500";
+
+pub(super) fn guarded(body: &str) -> bool {
+    body.starts_with(MARKER) || body.starts_with(LAYOUT)
+}
+
 const WIDTH: usize = 2 + 32 + 24;
 
 // A large import can fragment inside the header. The first packet only
 // needs to contain the two counts. Validate entries once fully assembled.
 pub(super) fn end(body: &str) -> Result<usize, StatusCode> {
-    if !body.starts_with(MARKER) {
+    if !guarded(body) {
         return Ok(START);
     }
     let count = body
@@ -49,7 +55,7 @@ pub(super) fn check<'a>(
     prefix: &'a str,
 ) -> Result<Option<Vec<Advance<'a>>>, StatusCode> {
     let mut updates = Vec::new();
-    if !prefix.starts_with(MARKER) {
+    if !guarded(prefix) {
         return Ok(Some(updates));
     }
     let mut get = db
@@ -82,6 +88,13 @@ pub(super) fn check<'a>(
             }
             "01" => {
                 stale |= (!removed && life != SEED) || contents != expected;
+                Some(id.to_owned())
+            }
+            // A field layout can change in place. It has to account for
+            // every earlier edit, and replaces the generation in a single
+            // decision. The older deck format has no such operation.
+            "03" if prefix.starts_with(LAYOUT) => {
+                stale |= removed || contents != expected;
                 Some(id.to_owned())
             }
             "02" => {
@@ -145,6 +158,35 @@ mod tests {
             .unwrap()
             .exists([])
             .unwrap());
+    }
+
+    #[test]
+    fn only_the_new_format_can_replace_a_layout_and_stale_edits_cannot_advance_it() {
+        let db = Connection::open_in_memory().unwrap();
+        install(&db).unwrap();
+        let key = "f".repeat(32);
+        let swap = "1".repeat(24);
+        let guard = format!("000000000000000103{key}{SEED}");
+        assert_eq!(
+            decide(&db, &swap, &format!("{MARKER}{guard}")),
+            Err(StatusCode::BAD_REQUEST)
+        );
+        assert_eq!(
+            decide(&db, &swap, &format!("{LAYOUT}{guard}")),
+            Ok("accepted")
+        );
+        let edit = format!("{LAYOUT}000000000000000100{key}");
+        let stale = "2".repeat(24);
+        assert_eq!(
+            decide(&db, &stale, &format!("{edit}{SEED}")),
+            Ok("conflict")
+        );
+        // The rejected operation cannot become part of the digest. The
+        // next replacement must succeed using only the first swap.
+        let digest = Sha256::digest(format!("{SEED}{swap}").as_bytes());
+        let expected = hex::encode(&digest[..12]);
+        let next = format!("{LAYOUT}000000000000000103{key}{expected}");
+        assert_eq!(decide(&db, &"3".repeat(24), &next), Ok("accepted"));
     }
 
     #[test]

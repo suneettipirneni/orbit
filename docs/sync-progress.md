@@ -2,9 +2,9 @@
 
 <!-- sync:summary -->
 
-**71.1% verified · 28.9% remaining**
+**72.4% verified · 27.6% remaining**
 
-54 of 76 checks verified. Of the 22 remaining, 10 are partial and 12 are open.
+55 of 76 checks verified. Of the 21 remaining, 9 are partial and 12 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -12,7 +12,7 @@
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
-| 4. Coverage and scale        | 7/19     | 9       | 3    | 36.8%    |
+| 4. Coverage and scale        | 8/19     | 8       | 3    | 42.1%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
 <!-- /sync:summary -->
@@ -99,7 +99,7 @@ It never awards credit based on a test count.
 - [x] Resume [fragmented imports](../apps/sync/test/fragments.test.ts) and [recover a competing import atomically](../apps/sync/test/import-recovery.test.ts).
 - [x] Keep [portable exports free of replica state](../apps/sync/test/export.test.ts).
 - [ ] **Partial** Audit every writer against captured changes. The [writer inventory](../apps/sync/test/writers/README.md) covers direct SQL, database repair, schema conversion, bulk imports, [automatic unburying and filtered decks](../apps/sync/test/writer-queue.test.ts) and common study and editing commands. Expand the independent row checks to the remaining paths.
-- [ ] **Partial** Preserve field identity through note type changes, reordering and incompatible schema conversions. [Ordered field moves](../apps/sync/test/writer-audit.test.ts) and [template swap recovery](../apps/sync/test/writer-parts.test.ts) pass. [Basic to reversed conversion](../apps/sync/test/writer-conversion.test.ts) preserves a concurrent grade and retains a competing edit when the text changes at both positions. Reordering fields with equal text and incompatible changes still need identity checks.
+- [x] Preserve field identity through note type changes, reordering and incompatible schema conversions. [Equal text, removal, rollback and restart](../apps/sync/test/field-layout.test.ts), [iOS restart](../apps/mobile/modules/orbit-anki/tests/FieldLayoutTests.swift) and [incompatible field mappings](../apps/sync/test/field-conversion.test.ts) verify the protocol 5 guard. [Review history](../apps/sync/test/writer-conversion.test.ts) stays on the mapped card. [Older edits](../apps/sync/test/field-compatibility.test.ts) stay available for comparison after a guarded reorder. [In-place schema conversion](../apps/sync/test/writer-schema.test.ts) is blocked on linked profiles.
 - [x] Verify [backup privacy](../apps/sync/test/export.test.ts) and [stock Anki import, database check and reopen](../apps/sync/test/stock-archive.py) for native backups and modern and legacy collection exports.
 - [ ] Compact behind a verified snapshot and recover an expired cursor with pending edits and previously accepted uploads.
 - [ ] Preserve references during media collisions and garbage-collect only after checking all live and recoverable copies.

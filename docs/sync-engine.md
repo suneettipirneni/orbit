@@ -423,9 +423,9 @@ can serve as the replication log.
 
 ## Replication protocol
 
-[Protocol 4](../apps/sync/README.md#upgrade-a-linked-collection) lets the
+[Protocol 5](../apps/sync/README.md#upgrade-a-linked-collection) lets the
 relay enforce a minimum reader version without inspecting encrypted data.
-The first new entry submitted under protocol 4 and the version change commit
+The first new entry submitted under protocol 5 and the version change commit
 together. The server rechecks compatibility inside the write transaction,
 including requests that were already waiting when another device upgraded.
 Orbit chose a collection-wide boundary because the server cannot know which
@@ -587,6 +587,43 @@ imports and changed templates. Never equate two local row IDs across installatio
 | Delete versus edit                         | Tombstone wins visibility. Retain the competing edit for explicit recovery. A late edit cannot recreate the entity.                                                                                                                                                    |
 | Two answers to one scheduled turn          | Accept the first sequenced valid successor of the schedule version. Keep both attempts and their provenance. Only the accepted branch contributes to the active schedule, revlog, FSRS inputs and counts. Show the alternate in review history with a recovery action. |
 | Undo or redo                               | Append a compensating operation referencing the original and its affected versions. Apply only to still-valid effects. Invalidate stale undo tickets after remote overlap. Never rewind the whole database.                                                            |
+
+**Field identity.** A text position has meaning only under one field
+layout. The server can order two different field edits independently, but
+a layout change must account for every accepted field edit on that note
+type. The [layout rules](../packages/anki-core/native/src/sync/versions/layouts.rs)
+derive one keyed label per type. A font or pin change alone does not
+advance its layout. Moving a note between types claims every field position
+even when the mapping keeps identical text. This is deliberately conservative.
+An unseen change to a different note of the same type can require a fresh
+layout change.
+
+```text
+Start with Front = x and Back = x. The string is unchanged by a swap.
+
+                 first decision             second decision
+swap first       new order Back, Front      old answer kept for comparison
+edit first       old order Front, Back      swap kept as a conflict
+```
+
+An ordinary edit cites the layout generation. The relay folds the operation
+ID into a running digest of accepted edits. Replacing the layout checks
+that digest, then advances the generation. A rejected swap cannot become
+the parent of an accepted edit. These two clocks use the same [server
+transaction](../apps/sync/src/authority/containers.rs) as deck membership.
+Version 5 identifies their combined header. A reader reconstructs both sets
+of guards after decryption.
+
+A [persistent hold](../packages/anki-core/native/src/sync/reconcile/layouts.rs)
+keeps the visible labels, notes and newly added cards together if replay
+stops between the peer change and a local echo. A new offline edit still
+names the visible generation. The final echo releases the held rows and
+installs the winning names atomically. [Restart and arrival-order tests](../apps/sync/test/field-layout.test.ts)
+check this boundary. [Conversion tests](../apps/sync/test/field-conversion.test.ts)
+also verify the original label in the comparison. An encrypted single-note
+edit carries its field names and optional Anki IDs. A unique surviving ID
+can identify the current value across positions. If the layout changed,
+the old row stays available for inspection without an automatic overwrite.
 
 **Deck lifetime.** A deletion describes the exact cards that the user reviewed
 for removal. A new card on another device was never part of that choice. The

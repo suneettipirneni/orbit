@@ -131,7 +131,7 @@ test("a restore behind a receipt cannot accept the next batch out of order", asy
         "Content-Type": "application/json",
         "Orbit-Delta": "1",
       },
-      body: JSON.stringify({ protocol: 3, cursor: 0, packets }),
+      body: JSON.stringify({ protocol: 5, cursor: 0, packets }),
     });
   assert.equal((await submit(backlog)).status, 200);
   let target = config.url;

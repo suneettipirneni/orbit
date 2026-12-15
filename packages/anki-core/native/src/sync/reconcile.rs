@@ -26,6 +26,7 @@
 //! failed comparison must also protect the other rows in a compound edit,
 //! especially the history and daily counters of a rejected grade.
 
+pub(super) mod layouts;
 mod parts;
 
 use super::{apply::Decoded, conflicts, decks, merge, review_time, versions};
@@ -41,12 +42,14 @@ pub(super) fn reconcile(
     decoded: &Decoded,
     own: bool,
     fast: bool,
+    layouts: layouts::Holds,
 ) -> Result<(Vec<String>, bool)> {
     let packet = &decoded.packet;
     let changes = &decoded.changes;
     let verdict = decoded.claims.verdict;
     let mut placement = None;
-    let rejected = verdict == versions::Verdict::Conflict;
+    let rejected = verdict == versions::Verdict::Conflict
+        || versions::layouts::superseded(tx, &packet.body, changes)?;
     let decision = changes
         .iter()
         .any(|change| change.table == "orbit_resolutions");
@@ -169,6 +172,10 @@ pub(super) fn reconcile(
         // A peer's packet retires zero of our writes. Our own echo retires
         // one, even when the server rejected it. The working row can show
         // the confirmed value once no newer local edit still depends on it.
+        let mut count = count;
+        if !layouts.is_empty() && (own || !conflict) {
+            count += layouts.hold(tx, spec, &k, &base, &value)?;
+        }
         let publish = count <= i64::from(own);
         if spec.name == "decks" && (value[1] != base[1] || value[1] != live[1]) {
             decks::resolve(tx, &base, &mut value, publish, &mut changed)?;
@@ -223,6 +230,7 @@ pub(super) fn reconcile(
             }
         }
     }
+    layouts.finish(tx, &mut moves, &mut changed)?;
     moves.install(tx)?;
     for card in removed_cards {
         super::tombstones::retire_grades(tx, &card, &mut changed)?;

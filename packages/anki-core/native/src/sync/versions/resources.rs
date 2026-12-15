@@ -81,6 +81,7 @@ pub(super) fn keys(
     changes: &[Change],
     delta: bool,
     identities: bool,
+    scoped: bool,
 ) -> Result<BTreeSet<String>> {
     let key = version_key(secret);
     let mut result = BTreeSet::new();
@@ -134,8 +135,12 @@ pub(super) fn keys(
                     .unwrap_or("")
                     .split('\u{1f}')
                     .collect::<Vec<_>>();
+                // A conversion can keep identical strings and still
+                // change the meaning of every slot. Claim every position
+                // on both sides, including empty trailing fields.
+                let converted = scoped && old.is_array() && new.is_array() && old[2] != new[2];
                 for i in 0..before.len().max(after.len()) {
-                    if before.get(i) != after.get(i) {
+                    if converted || before.get(i) != after.get(i) {
                         reserve("field", i);
                     }
                 }

@@ -37,6 +37,7 @@ mod deck_overlay;
 mod decks;
 mod dispatch;
 pub(crate) mod edit_commands;
+mod field_labels;
 mod fragments;
 pub(crate) mod grade_commands;
 mod group;

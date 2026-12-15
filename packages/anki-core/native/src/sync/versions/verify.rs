@@ -62,9 +62,13 @@ pub(in crate::sync) fn verify(
     let expected = if restores_queue {
         super::rollover::validate(changes)?;
         header::RESTORE_QUEUE
-    } else if header.starts_with(header::GUARDED) {
+    } else if header::guarded(header) {
         decks = containers::verify(secret, changes, header)?;
-        header::GUARDED
+        if header.starts_with(header::LAYOUT) {
+            header::LAYOUT
+        } else {
+            header::GUARDED
+        }
     } else {
         policy::marker(changes, delta)
     };
@@ -74,9 +78,15 @@ pub(in crate::sync) fn verify(
     {
         return Err(InvalidQuery);
     }
-    let keys: Vec<_> = resources::keys(secret, changes, delta, payload.tracks_guids)?
-        .into_iter()
-        .collect();
+    let keys: Vec<_> = resources::keys(
+        secret,
+        changes,
+        delta,
+        payload.tracks_guids,
+        header.starts_with(header::LAYOUT),
+    )?
+    .into_iter()
+    .collect();
     let pairs = header::pairs(header)?;
     if keys.len() != pairs.len() {
         return Err(InvalidQuery);

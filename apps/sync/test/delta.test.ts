@@ -20,7 +20,7 @@ test("the relay bounds negotiated batches, elides only exact submissions and ret
         Authorization: "Bearer " + config.token,
         ...(delta ? { "Orbit-Delta": "1" } : {}),
       },
-      body: JSON.stringify({ protocol: 2, cursor: 0, packets: batch }),
+      body: JSON.stringify({ protocol: 5, cursor: 0, packets: batch }),
     });
   assert.equal((await send(packets, false)).status, 400);
   assert.equal((await send([...packets, packets[0]])).status, 400);

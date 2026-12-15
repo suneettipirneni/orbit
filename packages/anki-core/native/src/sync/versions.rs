@@ -26,6 +26,7 @@
 
 pub(super) mod containers;
 mod header;
+pub(super) mod layouts;
 mod policy;
 mod resources;
 mod verify;
@@ -35,7 +36,8 @@ use super::{
     rows::Change,
 };
 use header::SEED;
-pub(super) use header::{predecessor, single_claim, split, tag_delta};
+pub(super) use header::{predecessor, single_claim, split, tag_delta, LAYOUT};
+pub(super) use layouts::current as layout_current;
 pub(super) use resources::{schedule_resource, tracks_guids};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
@@ -61,16 +63,19 @@ pub(super) fn propose(
     intent: Intent,
 ) -> Result<String> {
     let secret = super::packet::secret(db)?;
-    let guards = containers::collect(&secret, changes)?;
+    let mut guards = containers::collect(&secret, changes)?;
+    let scoped = layouts::collect(&secret, changes, &mut guards)?;
     let marker = if intent == Intent::RestoreQueue {
         rollover::validate(changes)?;
         header::RESTORE_QUEUE
+    } else if scoped {
+        header::LAYOUT
     } else if guards.is_empty() {
         policy::marker(changes, true)
     } else {
         header::GUARDED
     };
-    let keys = resources::keys(&secret, changes, tag_delta(marker), true)?;
+    let keys = resources::keys(&secret, changes, tag_delta(marker), true, scoped)?;
     let mut header = header::prefix(marker, keys.len());
     containers::propose(db, id, guards, &mut header)?;
     let mut previous = db.prepare_cached(
@@ -106,7 +111,7 @@ pub(super) fn confirm(
         return Ok(());
     }
     let header = &body[..claims.header_len];
-    if header.starts_with(header::GUARDED) {
+    if header::guarded(header) {
         containers::confirm(db, id, header)?;
     }
     // The staged path advances the ordinary keys in a single INSERT.

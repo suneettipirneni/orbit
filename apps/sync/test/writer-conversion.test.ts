@@ -94,3 +94,35 @@ for (const first of ["edit", "conversion"]) {
     },
   );
 }
+
+test("converting a reviewed note to cloze creates the second deletion without copying its grade", async (t) => {
+  const { db, audit, peer } = await auditPair(fixture(t));
+  await audit(() => grade(db, "easy"));
+  const [[id, nid]] = db.query("SELECT id,nid FROM cards WHERE reps=1");
+  const history = db.query("SELECT * FROM revlog ORDER BY id");
+  const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
+  note.fields = ["{{c1::Earth}} orbits the {{c2::Sun}}.", "One year"];
+  await audit(() => db.invoke("UpdateNotes", { notes: [note] }));
+  const editor = conversionCommands(db);
+  const scope = editor.noteTypeChangeScope({ mode: "notes", ids: [Number(nid)] });
+  const cloze = scope.types.find((type) => type.name === "Cloze");
+  assert(cloze);
+  const mapping = editor.noteTypeMapping({ ticket: scope.ticket, targetId: cloze.id });
+  // Cloze positions come from the numbered deletions in the text.
+  // The normal template picker does not choose the new sibling.
+  assert(mapping.cloze);
+  await audit(() =>
+    editor.convertNoteType({ ticket: mapping.ticket, fields: [0, 1], cards: mapping.cardsMap }),
+  );
+  const cards = () =>
+    peer.db.query("SELECT id,ord,reps FROM cards WHERE nid=? ORDER BY ord", [nid]);
+  const converted = cards();
+  assert.equal(converted.length, 2);
+  assert.deepEqual(converted[0], [id, 0, 1]);
+  assert.deepEqual(converted[1].slice(1), [1, 0]);
+  assert.deepEqual(peer.db.query("SELECT * FROM revlog ORDER BY id"), history);
+  await audit(() => editor.undoTypeConversion(mapping));
+  assert.deepEqual(cards(), [[id, 0, 1]]);
+  assert.deepEqual(peer.db.invoke<{ fields: string[] }>("GetNote", { nid }).fields, note.fields);
+  assert.deepEqual(peer.db.query("SELECT * FROM revlog ORDER BY id"), history);
+});

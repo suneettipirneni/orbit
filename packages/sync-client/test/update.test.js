@@ -7,7 +7,8 @@ for (const [version, target] of [
   [undefined, "server"],
   ["2", "server"],
   ["3", "server"],
-  ["5", "app"],
+  ["4", "server"],
+  ["6", "app"],
 ]) {
   test(
     "protocol mismatch with " +
@@ -38,7 +39,7 @@ for (const [version, target] of [
         fetch: async (_, init) => {
           attempts++;
           const body = JSON.parse(init.body);
-          assert.equal(body.protocol, 4);
+          assert.equal(body.protocol, 5);
           if (!allowed)
             return new Response(null, {
               status: 426,

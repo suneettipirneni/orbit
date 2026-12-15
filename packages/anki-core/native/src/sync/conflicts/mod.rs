@@ -96,6 +96,8 @@ fn preview(db: &Connection, packet: Packet, cursor: i64) -> Result<(Preview, Vec
     let changes = &last.changes;
     let mut result = if let Some(review) = reviews::preview(db, &steps)? {
         review
+    } else if !crate::sync::versions::layout_current(db, &last.packet.body, changes)? {
+        notes::obsolete(db, last)?
     } else if let Some(addition) = additions::preview(db, changes)? {
         addition
     } else if !changes.is_empty()
@@ -105,7 +107,7 @@ fn preview(db: &Connection, packet: Packet, cursor: i64) -> Result<(Preview, Vec
     {
         searches::preview(db, changes)?
     } else if let [change] = changes.as_slice() {
-        notes::preview(db, change)?
+        notes::preview(db, change, &last.labels)?
     } else {
         Preview {
             view: json!({"kind":"other","fields":[]}),

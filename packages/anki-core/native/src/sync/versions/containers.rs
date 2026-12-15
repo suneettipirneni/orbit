@@ -21,10 +21,11 @@ use ring::{digest, hmac};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use std::collections::BTreeMap;
 
-const ENTER: &str = "00";
+pub(super) const ENTER: &str = "00";
 const CREATE: &str = "01";
 const REMOVE: &str = "02";
-type Guards = BTreeMap<String, (&'static str, i64)>;
+pub(in crate::sync) const REPLACE: &str = "03";
+pub(super) type Guards = BTreeMap<String, (&'static str, Option<i64>)>;
 
 pub(in crate::sync) fn resource(secret: &[u8], id: i64) -> String {
     let key = hmac::Key::new(hmac::HMAC_SHA256, secret);
@@ -65,11 +66,11 @@ pub(super) fn collect(secret: &[u8], changes: &[Change]) -> Result<Guards> {
     }
     Ok(decks
         .into_iter()
-        .map(|(id, kind)| (resource(secret, id), (kind, id)))
+        .map(|(id, kind)| (resource(secret, id), (kind, Some(id))))
         .collect())
 }
 
-fn version(db: &Connection, key: &str) -> Result<String> {
+pub(in crate::sync) fn version(db: &Connection, key: &str) -> Result<String> {
     Ok(db
         .prepare_cached("SELECT op FROM orbit_versions WHERE resource=?1")?
         .query_row([key], |r| r.get(0))
@@ -94,32 +95,39 @@ pub(super) fn propose(
     header.push_str(&format!("{:08x}", guards.len()));
     let mut enqueue =
         db.prepare_cached("INSERT INTO orbit_proposals(resource,op) VALUES(?1,?2)")?;
-    for (key, (kind, _)) in guards {
+    for (key, (kind, deck)) in guards {
         let life = format!("g:{key}");
         let members = format!("m:{key}");
-        let expected =
-            if kind == ENTER {
-                let pending = db.prepare_cached(
-                "SELECT op FROM orbit_proposals WHERE resource=?1 ORDER BY seq DESC LIMIT 1"
-            )?.query_row([&life], |r| r.get::<_,String>(0)).optional()?;
-                match pending {
-                    Some(op) => op,
-                    // A local write against a confirmed tombstone can only
-                    // be retained as a conflict, never resurrect that deck.
-                    None => version(db, &life)?.trim_start_matches('-').to_owned(),
-                }
-            } else {
-                let mut contents = version(db, &members)?;
-                let mut stmt = db.prepare_cached(
-                    "SELECT op FROM orbit_proposals WHERE resource=?1 ORDER BY seq",
-                )?;
-                let mut rows = stmt.query([&members])?;
-                while let Some(row) = rows.next()? {
-                    contents = advance(&contents, &row.get::<_, String>(0)?);
-                }
-                enqueue.execute(params![life, id])?;
-                contents
-            };
+        let expected = if kind == ENTER {
+            let pending = db
+                .prepare_cached(
+                    "SELECT op FROM orbit_proposals WHERE resource=?1 ORDER BY seq DESC LIMIT 1",
+                )?
+                .query_row([&life], |r| r.get::<_, String>(0))
+                .optional()?;
+            match pending {
+                Some(op) => op,
+                // A peer's reorder can arrive before the rejection of
+                // our last edit. A new edit still uses visible labels.
+                None if deck.is_none() => match super::layouts::visible(db, &key)? {
+                    Some(generation) => generation,
+                    None => version(db, &life)?,
+                },
+                // A local write against a confirmed tombstone can only
+                // be retained as a conflict, never resurrect that deck.
+                None => version(db, &life)?.trim_start_matches('-').to_owned(),
+            }
+        } else {
+            let mut contents = version(db, &members)?;
+            let mut stmt =
+                db.prepare_cached("SELECT op FROM orbit_proposals WHERE resource=?1 ORDER BY seq")?;
+            let mut rows = stmt.query([&members])?;
+            while let Some(row) = rows.next()? {
+                contents = advance(&contents, &row.get::<_, String>(0)?);
+            }
+            enqueue.execute(params![life, id])?;
+            contents
+        };
         enqueue.execute(params![members, id])?;
         header.push_str(kind);
         header.push_str(&key);
@@ -131,14 +139,18 @@ pub(super) fn propose(
 // Validate the complete encrypted operation against the clear routing
 // data before any write. The authentication tag covers this prefix too.
 pub(super) fn verify(secret: &[u8], changes: &[Change], header: &str) -> Result<Vec<i64>> {
-    let guards = collect(secret, changes)?;
+    let mut guards = collect(secret, changes)?;
+    if header.starts_with(header::LAYOUT) && !super::layouts::collect(secret, changes, &mut guards)?
+    {
+        return Err(InvalidQuery);
+    }
     let advertised = header::guards(header)?;
     if advertised.len() != guards.len() {
         return Err(InvalidQuery);
     }
     let mut decks = Vec::with_capacity(guards.len());
     for ((key, (kind, id)), guard) in guards.into_iter().zip(advertised) {
-        decks.push(id);
+        decks.extend(id);
         if guard.kind != kind || guard.key != key {
             return Err(InvalidQuery);
         }
@@ -163,6 +175,9 @@ pub(in crate::sync) fn confirm(db: &Connection, id: &str, body: &str) -> Result<
         let removed = current.starts_with('-');
         match kind {
             ENTER if !removed && current == expected => (),
+            REPLACE if !removed && contents == expected => {
+                put.execute(params![life, id])?;
+            }
             CREATE if (removed || current == SEED) && contents == expected => {
                 put.execute(params![life, id])?;
             }

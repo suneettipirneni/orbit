@@ -46,7 +46,7 @@ enum RelayEncoding {
 }
 
 struct RelayUpload: Sendable {
-    static let collectionProtocol = 4
+    static let collectionProtocol = 5
     struct Packet: Encodable, Sendable {
         let id: String
         let body: String

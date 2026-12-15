@@ -25,24 +25,34 @@ test("new notes authenticate opaque identity claims while historical writes repl
   const start = 48 + parseInt(packet.body.slice(40, 48), 16) * 58;
   const header = packet.body.slice(0, start + count * 56);
   const text = openFixture(key, packet, header);
-  assert(text.startsWith("G["));
+  assert(text.startsWith("L["));
+  const original = text.slice(text.indexOf("\n") + 1);
+  assert(original.startsWith("G["));
   const offset = header.indexOf(identity, start);
   assert(offset >= start);
   assert.equal((offset - start) % 56, 0);
 
-  // Simulate a pre-upgrade write by removing the identity and adjusting
-  // the claim count. Only unmarked payloads can use this older write set.
+  // Pre-layout imports named the deck alone. Build that historical
+  // header independently so replay never treats a layout as a deck.
+  const deck = createHmac("sha256", Buffer.from(key, "hex"))
+    .update("Orbit/deck-generation/v1/" + id)
+    .digest("hex")
+    .slice(0, 32);
+  const guard = header.indexOf(deck, 48) - 2;
+  assert(guard >= 48 && guard < start);
   const historical =
-    header.slice(0, 32) +
+    Buffer.from("Orbit/writes/v3\x00").toString("hex") +
     (count - 1).toString(16).padStart(8, "0") +
-    header.slice(40, offset) +
+    "00000001" +
+    header.slice(guard, guard + 58) +
+    header.slice(start, offset) +
     header.slice(offset + 56);
   const before = c.status();
   const cursor = before.cursor + 1;
-  assert.throws(() => c.apply(cursor, sealFixture(key, historical, text)));
-  assert.throws(() => c.apply(cursor, sealFixture(key, header, text.slice(1))));
+  assert.throws(() => c.apply(cursor, sealFixture(key, historical, original)));
+  assert.throws(() => c.apply(cursor, sealFixture(key, header, text.replace("\nG[", "\n["))));
   assert.deepEqual(c.status(), before);
-  c.apply(cursor, sealFixture(key, historical, text.slice(1)));
+  c.apply(cursor, sealFixture(key, historical, original.slice(1)));
   b.apply(cursor, { ...packet, verdict: "accepted" });
   const query = "SELECT * FROM notes ORDER BY id";
   assert.deepEqual(c.db.query(query), a.db.query(query));

@@ -5,12 +5,12 @@
 //! All offsets below count ASCII hex characters, two per byte.
 //!
 //! ```text
-//!   marker | count | optional deck guards | claim 0 | ... | ciphertext
+//!   marker | count | optional guards | claim 0 | ... | ciphertext
 //!                                         | key | parent |
 //!                                         | 32  |   24   |
 //! ```
 //!
-//! Count excludes deck guards, which have their own count and layout.
+//! Count excludes guards, which have their own count and layout.
 //! Keep this format in step with apps/sync/src/authority.rs. Old entries
 //! stay in the log, so a new reader must still find their exact boundary.
 
@@ -25,6 +25,7 @@ pub(super) const ASSIGN: &str = "4f726269742f7772697465732f763101";
 pub(super) const DELTA: &str = "4f726269742f7772697465732f763200";
 pub(super) const ADD: &str = "4f726269742f7772697465732f763201";
 pub(super) const GUARDED: &str = "4f726269742f7772697465732f763300";
+pub(in crate::sync) const LAYOUT: &str = "4f726269742f7772697465732f763500";
 pub(super) const RESTORE_QUEUE: &str = "4f726269742f7772697465732f763400";
 const GUARD_WIDTH: usize = 2 + WIDTH;
 const START: usize = MAGIC.len() + 8;
@@ -38,8 +39,12 @@ pub(super) fn prefix(marker: &str, count: usize) -> String {
     format!("{marker}{count:08x}")
 }
 
+pub(super) fn guarded(body: &str) -> bool {
+    body.starts_with(GUARDED) || body.starts_with(LAYOUT)
+}
+
 pub(in crate::sync) fn tag_delta(body: &str) -> bool {
-    body.starts_with(ADD) || body.starts_with(DELTA) || body.starts_with(GUARDED)
+    body.starts_with(ADD) || body.starts_with(DELTA) || guarded(body)
 }
 
 pub(in crate::sync) fn split(body: &str) -> Result<(&str, &str)> {
@@ -59,8 +64,8 @@ pub(in crate::sync) fn split(body: &str) -> Result<(&str, &str)> {
     Ok(body.split_at(end))
 }
 
-// A deck guard sits before the ordinary claims. It adds a one-byte
-// operation (enter, create or remove) to a key and a generation or
+// A guard sits before the ordinary claims. It adds a one-byte
+// operation (enter, create, remove or replace) to a key and a generation or
 // membership digest. Both verification and commit read the same slices.
 pub(super) struct Guard<'a> {
     pub kind: &'a str,
@@ -69,7 +74,7 @@ pub(super) struct Guard<'a> {
 }
 
 fn claims_start(body: &str) -> Result<usize> {
-    if !body.starts_with(GUARDED) {
+    if !guarded(body) {
         return Ok(START);
     }
     let count = body
