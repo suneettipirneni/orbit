@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { createSyncClient, createRelayAdapter, describeSyncUpdate } from "../src/index.ts";
+import {
+  createSyncClient,
+  createRelayAdapter,
+  describeMediaRecovery,
+  describeSyncUpdate,
+} from "../src/index.ts";
 
 for (const [version, target] of [
   [undefined, "server"],
@@ -65,7 +70,7 @@ for (const [version, target] of [
       assert.equal(
         describeSyncUpdate(state),
         "Update " +
-          (target === "app" ? "Orbit" : "the Orbit Sync server") +
+          (target === "app" ? "the app" : "the sync server") +
           " to resume syncing. One change saved on this device.",
       );
       assert.equal(attempts, 1);
@@ -112,4 +117,14 @@ test("an older server gets a timed retry while local saves keep the same deadlin
   assert.equal(client.getSnapshot().updateRequired, undefined);
   assert.equal(client.getSnapshot().pending, 0);
   assert.equal(client.getSnapshot().cursor, 8);
+});
+
+test("the repair message follows the session's pause reason for both streams", () => {
+  const state = { pending: 1, invalidPacket: 0 };
+  assert.match(describeSyncUpdate(state), /verify encrypted change 0/);
+  assert.match(describeMediaRecovery(state), /verify attachment change 0/);
+  for (const describe of [describeSyncUpdate, describeMediaRecovery]) {
+    assert.equal(describe({ ...state, accessDenied: true }), "");
+    assert.match(describe({ ...state, updateRequired: "app" }), /^Update the app/);
+  }
 });

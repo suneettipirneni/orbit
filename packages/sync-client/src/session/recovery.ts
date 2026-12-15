@@ -30,36 +30,44 @@ export function syncRecovery(state: SyncRecovery): SyncRecovery | undefined {
   if (state.invalidPacket !== undefined) return { invalidPacket: state.invalidPacket };
 }
 
-// Both native shells and the web workspace use the same status selector.
-// Access revocation has its own controls. Other pauses share this notice.
-// Keep the count live as the person studies while the server is repaired.
-export function describeSyncUpdate({
-  updateRequired,
-  historyMismatch,
-  invalidPacket,
-  serverStorageFull,
-  pending,
-}: Pick<
-  SyncState,
-  "historyMismatch" | "updateRequired" | "invalidPacket" | "serverStorageFull" | "pending"
->) {
-  let action: string;
-  if (serverStorageFull) {
-    action =
-      "Sync paused. The server is out of storage. Ask the server owner to make space, then retry.";
-  } else if (invalidPacket) {
-    action =
-      "Sync paused. Orbit couldn’t verify encrypted change " +
-      invalidPacket +
-      ". Update Orbit and retry. If it persists, ask the server owner to check the backup.";
-  } else if (historyMismatch) {
-    action =
-      "Sync paused. The server history differs or older changes have expired. Ask the owner for matching history or a recovery snapshot.";
-  } else if (updateRequired) {
-    const target = updateRequired === "app" ? "Orbit" : "the Orbit Sync server";
-    action = "Update " + target + " to resume syncing.";
-  } else return "";
-  if (!pending) return action;
+// The session pauses for one reason at a time. Use its priority order
+// here too so the suggested repair matches the condition blocking retries.
+// Access denial has a separate sign-in control in the host application.
+export function recoveryMessage(state: SyncRecovery, channel: "records" | "attachments") {
+  const reason = syncRecovery(state);
+  if (!reason || reason.accessDenied) return "";
+  const media = channel === "attachments";
+  const paused = media ? "Attachment sync paused. " : "Sync paused. ";
+  if (reason.updateRequired) {
+    const target = reason.updateRequired === "app" ? "the app" : "the sync server";
+    return "Update " + target + (media ? " to resume attachment sync." : " to resume syncing.");
+  }
+  if (reason.historyMismatch) {
+    return (
+      paused +
+      (media
+        ? "Ask the server owner to restore the matching attachment history before retrying."
+        : "The server history differs or older changes have expired. Ask the owner for matching history or a recovery snapshot.")
+    );
+  }
+  if (reason.serverStorageFull)
+    return paused + "The server is out of storage. Ask the server owner to make space, then retry.";
+  const change = media ? "attachment change" : "encrypted change";
+  return (
+    paused +
+    "This device couldn’t verify " +
+    change +
+    " " +
+    reason.invalidPacket +
+    ". Update the app and retry. If it persists, ask the server owner to check the backup."
+  );
+}
+
+// Count locally saved records even while the server is unavailable.
+export function describeSyncUpdate(state: SyncRecovery & Pick<SyncState, "pending">) {
+  const action = recoveryMessage(state, "records");
+  const { pending } = state;
+  if (!action || !pending) return action;
   return (
     action +
     " " +

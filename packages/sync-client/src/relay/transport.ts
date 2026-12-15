@@ -42,7 +42,7 @@ export function createTransport({
     endpoint.search ||
     endpoint.hash
   )
-    throw Error("Invalid Orbit Sync endpoint or token.");
+    throw Error("Invalid sync endpoint or token.");
   if (channel === "media") endpoint.pathname = "/v1/media";
 
   const collection = channel === "collection";

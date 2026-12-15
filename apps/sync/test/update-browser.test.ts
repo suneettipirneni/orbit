@@ -60,7 +60,7 @@ test(
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     const status = page
       .getByRole("status")
-      .filter({ hasText: "Update the Orbit Sync server to resume syncing." });
+      .filter({ hasText: "Update the sync server to resume syncing." });
     const queued = status.filter({ hasText: "One change saved on this device." });
     await page.goto(api.url);
     await status.waitFor();

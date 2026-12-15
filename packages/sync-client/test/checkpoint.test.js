@@ -151,7 +151,7 @@ test(
     assert.equal(attempts, 1);
     client.syncNow();
     while (!client.media.getSnapshot().updateRequired) await delay(2);
-    assert.match(describeMediaRecovery(client.media.getSnapshot()), /Update the Orbit Sync server/);
+    assert.match(describeMediaRecovery(client.media.getSnapshot()), /Update the sync server/);
     assert.equal(attempts, 2);
   },
 );

@@ -42,10 +42,22 @@ pub fn schema() -> Result<Schema, String> {
 // These are storage resources, separate from binary columns inside a
 // record. The same declarations govern live reads, publishing and backup.
 // Changing the names would require migrating existing relay directories.
+/// A new device starts from a snapshot, then follows the change logs.
+/// The pairing writer encrypts the manifest and each file chunk separately.
+/// The relay stores each under the SHA-256 digest of its encrypted bytes.
+///
+/// ```text
+/// objects/<digest>       one encrypted manifest or chunk
+/// blob-inventory.sha256  checksum + list of IDs published to the bucket
+/// ```
+///
+/// The inventory lets backup fetch missing objects without decrypting the
+/// manifest or listing unrelated files in the same bucket.
 pub const SEED: BlobFiles = BlobFiles {
     directory: "objects",
     inventory: "blob-inventory.sha256",
-    // Empty plaintext still has a 12-byte nonce and a 16-byte tag.
+    // apps/sync/pairing/objects.ts writes [12-byte nonce][ciphertext][16-byte tag].
+    // Shorter objects are impossible. The device still has to verify the tag.
     min_bytes: 28,
 };
 

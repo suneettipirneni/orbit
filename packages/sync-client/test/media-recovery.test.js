@@ -113,11 +113,11 @@ test("initial download counts distinguish temporary outages from required update
   );
   assert.equal(
     describeMediaRecovery({ updateRequired: "app" }),
-    "Update Orbit to resume attachment sync.",
+    "Update the app to resume attachment sync.",
   );
   assert.equal(
     describeMediaRecovery({ updateRequired: "server" }),
-    "Update the Orbit Sync server to resume attachment sync.",
+    "Update the sync server to resume attachment sync.",
   );
 });
 

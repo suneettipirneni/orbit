@@ -10,7 +10,7 @@
 // React batched both notifications. A new face gets its own view.
 
 import type { Store, SyncState, SyncRecovery } from "../types.ts";
-import { syncRecovery } from "../session/recovery.ts";
+import { recoveryMessage, syncRecovery } from "../session/recovery.ts";
 
 // Keep a per-face snapshot, including when unrelated pages commit before
 // React renders. Subscribers observe only completed files for this face.
@@ -45,29 +45,8 @@ export function mediaView(media: Store<SyncState>, keys: ReadonlySet<string>): S
 // File counts include chunks, complete jobs and partial transfers. A
 // single recording might account for ten pending packets. Avoid calling
 // that ten lost recordings. A media pause leaves grade sync running.
-export function describeMediaRecovery({
-  historyMismatch,
-  serverStorageFull,
-  updateRequired,
-  invalidPacket,
-}: Pick<SyncState, "historyMismatch" | "updateRequired" | "serverStorageFull" | "invalidPacket">) {
-  if (invalidPacket !== undefined)
-    return (
-      "Attachment sync paused. Orbit couldn’t verify attachment change " +
-      invalidPacket +
-      ". Update Orbit and retry. If it persists, ask the server owner to check the backup."
-    );
-  if (serverStorageFull)
-    return "Attachment sync paused. The server is out of storage. Ask the server owner to make space, then retry.";
-  if (historyMismatch)
-    return "Attachment sync paused. Ask the server owner to restore the matching attachment history before retrying.";
-  if (updateRequired)
-    return (
-      "Update " +
-      (updateRequired === "app" ? "Orbit" : "the Orbit Sync server") +
-      " to resume attachment sync."
-    );
-  return "";
+export function describeMediaRecovery(state: SyncRecovery) {
+  return recoveryMessage(state, "attachments");
 }
 
 // A local progress snapshot can arrive before the first network response.
