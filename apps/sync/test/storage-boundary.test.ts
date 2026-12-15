@@ -16,6 +16,7 @@ test("pairing and diagnostics use the collection API", () => {
     "diagnose.ts",
     "compare.ts",
     "enroll.ts",
+    "rollback.ts",
     ...files,
   ]) {
     const source = readFileSync(new URL(path, root), "utf8");

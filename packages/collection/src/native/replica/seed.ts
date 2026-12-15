@@ -11,7 +11,7 @@ import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
 import { readStudySeed } from "../study-set-storage.ts";
 import { reseedRotationCopy, type RotationSource } from "@orbit/anki-core/maintenance";
 
-const tables = new Set([
+export const collectionTables = new Set([
   "col",
   "notes",
   "cards",
@@ -32,6 +32,10 @@ const tables = new Set([
 export async function snapshotSource(source: string, scratch: string, rotation?: RotationSource) {
   if (!(await lstat(source)).isFile()) throw Error("Choose a regular collection file.");
   await snapshotAnkiDatabase(source, scratch);
+  checkSnapshotSchema(scratch, Boolean(rotation));
+}
+
+export function checkSnapshotSchema(scratch: string, paired: boolean) {
   using db = new DatabaseSync(scratch, { readOnly: true, allowExtension: false });
   db.exec("PRAGMA trusted_schema=OFF");
   if (db.prepare("SELECT ver FROM col").get()?.ver !== 18)
@@ -41,14 +45,15 @@ export async function snapshotSource(source: string, scratch: string, rotation?:
       "SELECT type,name FROM sqlite_schema WHERE type != 'index' AND name NOT GLOB 'sqlite_*'",
     )
     .all();
-  // Only rotation may encounter Orbit's private tables. Persistent
+  // Only a known paired source may contain Orbit's private tables. Persistent
   // triggers and views are rejected before opening the native engine.
-  const portable = rotation
+  const portable = paired
     ? objects.filter((row) => row.type !== "table" || !/^orbit_[a-z0-9_]+$/.test(String(row.name)))
     : objects;
-  if (portable.some((row) => row.type !== "table" || !tables.has(String(row.name))))
+  if (portable.some((row) => row.type !== "table" || !collectionTables.has(String(row.name))))
     throw Error("Choose an unlinked collection without extension tables, triggers or views.");
-  if (portable.length !== tables.size) throw Error("The collection is missing required tables.");
+  if (portable.length !== collectionTables.size)
+    throw Error("The collection is missing required tables.");
 }
 
 export async function stageDatabase(

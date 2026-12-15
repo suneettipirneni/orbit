@@ -1,4 +1,4 @@
-import { setStorage, studyPath } from "./study-set-storage.ts";
+import { setStorage, openLocalSets } from "./study-set-storage.ts";
 import { prepareTimeline, timeMachine } from "./time-machine.ts";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -93,9 +93,7 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   function storage() {
     if (!database) {
       const [[created]] = core.query("SELECT crt FROM col");
-      const db = new DatabaseSync(studyPath(core.databasePath, Number(created)));
-      db.exec(`CREATE TABLE IF NOT EXISTS sets(id TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,refs TEXT NOT NULL);
- `);
+      const db = openLocalSets(core.databasePath, Number(created));
       prepareTimeline(db);
       database = db;
     }

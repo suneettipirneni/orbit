@@ -16,6 +16,38 @@ export function studyPath(path: string, created: number) {
   return path + "." + created + ".study.sqlite";
 }
 
+export function openLocalSets(path: string, created: number) {
+  const db = new DatabaseSync(studyPath(path, created));
+  try {
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS sets(id TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,refs TEXT NOT NULL)",
+    );
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+// Read the titles shown by the paired library. Two devices can create sets
+// with identical names while offline. Rust gives each a distinct display
+// name so both can be restored into a local shelf with unique titles.
+export function forkActiveSets(core: CoreCollection, destination: string) {
+  const { sets } = core.invoke<{ sets: Entry[] }>("OrbitSync", { action: "studySets", refs: true });
+  const [[created]] = core.query("SELECT crt FROM col");
+  const active = sets.filter((set) => !set.deletedAt);
+  if (!active.length) return 0;
+  using db = openLocalSets(destination, Number(created));
+  db.exec("BEGIN");
+  const insert = db.prepare("INSERT INTO sets(id,name,refs) VALUES(?,?,?)");
+  for (const set of active) {
+    if (set.count !== set.refs.length) throw Error("Incomplete study set.");
+    insert.run(set.id, set.name, JSON.stringify(set.refs));
+  }
+  db.exec("COMMIT");
+  return active.length;
+}
+
 // Enrollment reads only portable membership, never timeline rows, from
 // the source profile. Never follow a sidecar link into a different profile.
 export function readStudySeed(path: string, created: number): Saved[] {

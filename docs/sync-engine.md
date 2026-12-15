@@ -1173,7 +1173,7 @@ place because that could disconnect pending grades from the history they refer t
    each step so a crash resumes safely. Verify counts, normalized checksums, sample reviews and
    media before cutover. Leave the old remote untouched.
 3. On failure keep the original profile. After cutover preserve subsequent work by exporting
-   or forking a current local copy before rollback. Resuming Anki requires a deliberate choice
+   or [forking a current local copy](../apps/sync/README.md#roll-back-to-a-local-copy-after-studying-in-orbit) before rollback. Resuming Anki requires a deliberate choice
    of copy and reconciliation. Never automatically upload an old backup over newer work.
 4. Once migration and recovery succeed at beta scale, default new links to Orbit, announce
    the hosted AnkiWeb sunset and stop new hosted sign-ins. Retire hosted jobs and credentials

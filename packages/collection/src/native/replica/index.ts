@@ -17,3 +17,4 @@ export {
   type RotationSource,
 } from "@orbit/anki-core/maintenance";
 export { recoverOutbox } from "./recover.ts";
+export { stageLocalFork } from "./local-fork.ts";

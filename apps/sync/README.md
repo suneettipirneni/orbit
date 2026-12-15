@@ -118,6 +118,46 @@ deck checks. New note creations, deletions and GUID changes also carry an
 encrypted identity marker. Older clients stop at this marker. Drain old
 outboxes first because earlier writes lack the extra identity check.
 
+## Roll back to a local copy after studying in Orbit
+
+If you decide to leave a paired desktop profile, preserve the reviews and
+edits you made since enrollment. Opening the original Anki profile alone
+would hide that newer work. This command makes a separate signed-out copy
+of what is visible on this device. It never contacts either server.
+
+1. Keep independent backups of the original Anki profile and the entire
+   paired profile. If other devices have changes you want to include, sync
+   those first. Finish receiving files and saving new attachments. Quit Orbit.
+2. Choose a new data root outside the paired profile. Allow room for several
+   temporary database copies and the attachment library. After building the
+   workspace, run the following from the checkout.
+
+   ```sh
+   node apps/sync/rollback.ts ".orbit-data/pair/mac/User 1" .orbit-data/rollback
+   ```
+
+3. Open the new `.orbit-data/rollback/User 1` profile locally. For example,
+   start the web workspace API with the new path.
+
+   ```sh
+   ORBIT_WEB_DATA_DIR="$PWD/.orbit-data/rollback/User 1" node apps/api/src/start.ts
+   ```
+
+4. Check the most recent grades, notes, decks, study sets and attachments.
+   Keep the paired copy. Only it retains the original queue, retry receipts,
+   conflict alternatives, deleted sets and private history. The printed
+   counts describe recorded work on this device. They cannot tell you about
+   changes still on other devices. If a check fails, keep both originals and
+   retry with a new destination after resolving the error.
+
+The local copy includes active study sets in a separate Orbit sidecar.
+Keep that file with the database. Neither the Orbit link nor Anki credentials
+travel with it. If you later want to resume Anki, download the old remote
+into a **separate** profile first. [Compare the copies](#compare-two-existing-libraries),
+reconcile differences and back up both before choosing which collection
+should replace the other. The fork requires a full sync decision. Uploading
+can overwrite remote changes and downloading can overwrite local work.
+
 ## Compare two existing libraries
 
 Use this once if you studied independently on two devices before pairing.
