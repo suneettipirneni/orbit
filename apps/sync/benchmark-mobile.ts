@@ -24,9 +24,9 @@ test("mobile grade and note receipts survive reopen with and without sync", (t) 
     stdio: ["ignore", "pipe", "inherit"],
   });
   // A valid Xcode destination can still run zero tests if a filter or
-  // bundled resource is wrong. Require both operations in both modes.
+  // bundled resource is wrong. Require every timing in both modes.
   for (const paired of [false, true]) {
-    for (const operation of ["grade", "note"]) {
+    for (const operation of ["grade", "next", "note"]) {
       const prefix = `Mobile receipts paired=${paired} ${operation} n=1000 `;
       const result = log.split("\n").find((line) => line.includes(prefix));
       assert(result, "Missing result for " + prefix);

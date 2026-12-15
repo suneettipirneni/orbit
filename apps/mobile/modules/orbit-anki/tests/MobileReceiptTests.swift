@@ -28,21 +28,33 @@ struct MobileReceiptTests {
 
             let owner = Collection(folder: folder, requiresPairing: paired)
             let session = UUID().uuidString
-            var grades = [Double](), edits = [Double]()
-            var answers = [String: String]()
-            for index in 0..<1000 {
-                let turn = try #require(try await owner.next("1"))
-                try #require(answers[turn.cardID] == nil)
+            var grades = [Double](), questions = [Double](), edits = [Double]()
+            var cards = [String]()
+            // Warm the first question before timing. Each measured turn
+            // supplies the question that the following iteration grades.
+            var turn = try #require(try await owner.next("1"))
+            for _ in 0..<1000 {
+                cards.append(turn.cardID)
                 let start = DispatchTime.now().uptimeNanoseconds
                 let steps = try await owner.grade(turn.id, .easy, session: session)
-                grades.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+                let saved = DispatchTime.now().uptimeNanoseconds
+                let next = try await owner.next("1")
+                let ready = DispatchTime.now().uptimeNanoseconds
+                grades.append(Double(saved - start) / 1_000_000)
+                questions.append(Double(ready - start) / 1_000_000)
                 try #require(!steps.isEmpty)
+                turn = try #require(next)
+                try #require(turn.face.front.contains("Specimen"))
+            }
+            try #require(Set(cards + [turn.cardID]).count == 1001)
 
-                // Edit the graded card so the next question stays independent.
-                // Keep draft lookup and ticket generation outside the timer.
-                var draft = try await owner.detail(turn.cardID).draft
+            // Saving a note can invalidate the review queue. Run the edits
+            // after study so each grade sees an uninterrupted warm queue.
+            var answers = [String: String]()
+            for (index, card) in cards.enumerated() {
+                var draft = try await owner.detail(card).draft
                 draft.fields[1] = "Mobile receipt \(index)"
-                answers[turn.cardID] = draft.fields[1]
+                answers[card] = draft.fields[1]
                 let ticket = UUID().gradeTicket
                 let edit = DispatchTime.now().uptimeNanoseconds
                 try await owner.save(draft, commandID: ticket)
@@ -52,7 +64,7 @@ struct MobileReceiptTests {
             let reader = Collection(folder: folder, requiresPairing: paired)
             try await reader.verifyOfflineStudy(answers, paired: paired)
             try await reader.closeShelfForRestart()
-            for (operation, samples) in [("grade", grades), ("note", edits)] {
+            for (operation, samples) in [("grade", grades), ("next", questions), ("note", edits)] {
                 let ms = samples.sorted()
                 print("Mobile receipts paired=\(paired) \(operation) n=\(ms.count) p95=\(ms[949])ms p99=\(ms[989])ms")
             }

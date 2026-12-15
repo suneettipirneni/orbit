@@ -777,14 +777,21 @@ physical iPhone and iPad performance remain separate checks.
 
 On December 15 the [release Swift host](../apps/sync/benchmark-mobile.ts)
 ran the mobile collection actor on an Apple M1 running macOS 27.2.1 on AC
-power. Both runs copied the same 500-deck, 100,000-card database with
-one million historical reviews. Each mode graded 1,000 distinct cards Easy
-and edited the answer on each graded card. Values are milliseconds.
+power. Each launch created a 500-deck, 100,000-card database with one
+million historical reviews and copied it for both modes. Each row covers
+1,000 Easy grades followed by 1,000 edits to the graded answers. This
+keeps note edits from interrupting the warm review queue. Values are milliseconds.
 
-| Profile        | Grade p95 | Grade p99 | Note save p95 | Note save p99 |
-| -------------- | --------: | --------: | ------------: | ------------: |
-| Local only     |      0.77 |      2.35 |          6.49 |          7.16 |
-| Paired offline |      0.94 |      1.44 |          6.67 |          7.21 |
+| Launch | Profile        | Grade p95 / p99 | Grade through next HTML p95 / p99 | Note save p95 / p99 |
+| ------ | -------------- | --------------: | --------------------------------: | ------------------: |
+| 1      | Local only     |    0.70 / 15.55 |                      1.01 / 15.85 |         6.36 / 7.13 |
+| 1      | Paired offline |     0.90 / 4.50 |                       1.32 / 4.93 |         6.74 / 7.48 |
+| 2      | Local only     |    0.73 / 12.12 |                      1.03 / 12.43 |         6.47 / 7.14 |
+| 2      | Paired offline |     0.88 / 1.08 |                       1.28 / 1.58 |         6.81 / 7.31 |
+
+The next-question interval includes the grade. It ends when Swift returns
+the next card with rendered question HTML. Both launches ran local first.
+The higher local p99 on both launches warrants caution when comparing tails.
 
 The [test](../apps/mobile/modules/orbit-anki/tests/MobileReceiptTests.swift)
 timed the Swift grade and save calls, including command receipts. After

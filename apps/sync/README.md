@@ -1987,12 +1987,17 @@ ORBIT_TEST_DEVICE="<device UDID>" DEVELOPMENT_TEAM="<team ID>" \
 The device command builds and installs a separate Release test host.
 It embeds only the generated fixture. The [Swift test](../mobile/modules/orbit-anki/tests/MobileReceiptTests.swift)
 copies it into two temporary profiles, first local and then paired offline.
-It grades 1,000 different cards and edits each answer. It reopens each
-profile, checks the answer against its graded card and verifies the queue.
-A missing result for either operation or profile fails the command.
+After loading the first question it grades 1,000 different cards, requesting
+the next question immediately after every grade. It checks that all 1,001
+card IDs are distinct and each new front contains the fixture text. It then
+edits each graded answer, reopens each profile, matches the saved answers
+to the graded cards and verifies the queue. A missing timing fails the run.
 
-These timings start at the Swift collection call and stop when it returns.
-They exclude the React Native bridge, rendering, input feedback and network.
+Both `grade` and `next` start when the Swift grade call begins. The first
+ends at the durable receipt and the second when the next card returns with
+its question HTML. Do not add them together. The `note` timer covers only
+the save call. Run the command twice per device for separate launches.
+These measurements exclude the React Native bridge, paint, input feedback and network.
 Use the [release workload matrix](../../docs/sync-engine.md#budgets-to-test)
 for those separate measurements.
 
