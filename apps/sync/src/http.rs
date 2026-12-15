@@ -187,15 +187,13 @@ async fn changes(
     let page = match page {
         Ok(page) => page,
         Err(pending) => {
-            let Objects::Cloud(store) = &objects else {
-                return Err(StatusCode::SERVICE_UNAVAILABLE);
-            };
-            let mut page = tokio::time::timeout(
-                Duration::from_secs(10),
-                pending.resolve(store, crate::schema::ATTACHMENTS.preview_budget),
-            )
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)??;
+            let mut page = objects
+                .resolve(
+                    &crate::schema::ATTACHMENTS,
+                    pending,
+                    crate::snapshot::CLOUD_TIMEOUT,
+                )
+                .await?;
             return tokio::task::spawn_blocking(move || {
                 if compact {
                     encoding::pack(&mut page)?;
@@ -209,7 +207,7 @@ async fn changes(
     if page.changes.is_empty() && page.preview.is_empty() {
         if let Some(id) = seed {
             let key = id.to_str().unwrap_or_default().to_owned();
-            match objects.read(user, key).await {
+            match crate::snapshot::read(objects, user, key).await {
                 Ok(bytes) => return Ok(([("orbit-seed", id)], bytes).into_response()),
                 // An optional inline read must not turn a completed
                 // poll into a failed exchange. The normal object GET

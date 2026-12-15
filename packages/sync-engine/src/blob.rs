@@ -1,15 +1,19 @@
 //! Immutable, content-addressed objects. The caller encrypts and chunks
 //! files first. The provider sees a digest of ciphertext, never a filename.
 //!
-//!     publish sealed bytes -> SHA-256 -> bucket/prefix/<digest>
-//!     request digest       -> bounded GET -> check digest -> caller decrypts
+//! ```text
+//! publish sealed bytes -> SHA-256 -> bucket/prefix/<digest>
+//! request digest       -> bounded GET -> check digest -> caller decrypts
+//! ```
 //!
 //! The caller owns the manifest and the log. A successful GET is not a
 //! receipt for any log position. A retry of the same bytes has the same key.
 
 mod inventory;
 mod resource;
+mod source;
 pub use resource::{BlobFiles, BlobHistory};
+pub use source::BlobSource;
 
 use crate::protocol::valid_hex;
 use object_store::{path::Path, ObjectStore, ObjectStoreExt};

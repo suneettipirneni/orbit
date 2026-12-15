@@ -45,9 +45,24 @@ a record. Storage resources have their own lifecycle.
   budget. On a private packed copy, [Log::offload_media](src/log/blobs.rs)
   moves packets at or above the declared size to a `BlobStore`.
 
-Use `prepare_exchange`
-inside the grant check. Its result can produce a local page immediately
-or require `resolve(&store, preview_budget)` after releasing the writer.
+Open a [BlobSource](src/blob/source.rs) once at startup with
+`BlobSource::from_env(root, "MY_BUCKET_URL")`. An unset variable selects
+the local directory. A configured URL selects its provider and only that
+provider's SDK settings. A failed cloud read never falls back to disk.
+For a single object call `source.clone().read(files, id, timeout).await`.
+
+For history, call `prepare_exchange` inside the grant check. Its result
+can produce a local page immediately or require a bucket read.
+
+```text
+prepare_exchange -> into_local -> Ok(page)       -> return inline bytes
+                               -> Err(pending)   -> release writer
+                                                    resolve external bytes
+                                                    recheck grant
+                                                    return page
+```
+
+Call `source.resolve(&history, pending, timeout).await` outside the lock.
 Use a Tokio runtime with timers enabled. Only the optional preview is
 discarded when its budget expires. Recheck access after
 awaiting storage. Call `Log::hydrate_media` on a frozen backup copy before

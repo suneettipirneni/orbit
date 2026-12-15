@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let media = log::Log::open_media(root.join(schema::ATTACHMENTS.database))?;
     capacity::configure(&log, "ORBIT_COLLECTION_MAX_BYTES")?;
     capacity::configure(&media, "ORBIT_MEDIA_MAX_BYTES")?;
-    let router = http::router(log, media, access, snapshot::Objects::open(root)?);
+    let router = http::router(log, media, access, snapshot::open(root)?);
     let bind = env::var("ORBIT_BIND").unwrap_or_else(|_| "127.0.0.1:4181".into());
     let listener = tokio::net::TcpListener::bind(bind).await?;
     println!("Orbit Sync listening on {}", listener.local_addr()?);

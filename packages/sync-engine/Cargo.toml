@@ -11,10 +11,7 @@ http = "1"
 rusqlite = { version = "0.36", features = ["bundled", "functions"] }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10.9"
-tokio = { version = "1", features = ["sync", "time", "macros"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
 object_store = { version = "0.14.3", default-features = false, features = ["aws", "azure", "gcp"] }
 url = "2"
 tempfile = "3"
-
-[dev-dependencies]
-tokio = { version = "1", features = ["rt"] }

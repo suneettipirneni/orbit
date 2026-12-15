@@ -8,7 +8,7 @@ use sync_engine::{
 #[tokio::test]
 async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
     use object_store::{memory::InMemory, path::Path};
-    use sync_engine::blob::BlobStore;
+    use sync_engine::blob::{BlobSource, BlobStore};
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("media.sqlite");
     let log = Log::open_media(&path).unwrap();
@@ -97,7 +97,18 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
     let pending = log
         .prepare_exchange(upload(), Window::Standard, Default::default())
         .unwrap();
-    let page = pending.resolve(&store, budget).await.unwrap();
+    let cloud = BlobSource::Cloud(store.clone());
+    let page = cloud.resolve(&history, pending, budget).await.unwrap();
+    // A host that loses its bucket configuration must never acknowledge
+    // an empty placeholder as though it were a complete attachment.
+    let pending = log
+        .prepare_exchange(request(), Window::Standard, Default::default())
+        .unwrap();
+    let local = BlobSource::Local(dir.path().to_owned());
+    assert_eq!(
+        local.resolve(&history, pending, budget).await.err(),
+        Some(StatusCode::SERVICE_UNAVAILABLE)
+    );
     assert_eq!(page.head, 3);
     assert_eq!(page.checkpoints.unwrap().head, head);
     assert_eq!(page.changes[0].body.as_ref().unwrap(), &body);

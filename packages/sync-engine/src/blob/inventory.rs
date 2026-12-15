@@ -2,9 +2,11 @@
 //! tell the host which chunks belong to a backup. Remember the digests
 //! locally once a publisher has uploaded the entire set.
 //!
-//!     verified uploads -> inventory -> subtract verified local files
-//!                                       |
-//!                                       +--> fetch missing IDs only
+//! ```text
+//! verified uploads -> inventory -> subtract verified local files
+//!                                   |
+//!                                   +--> fetch missing IDs only
+//! ```
 //!
 //! The checksum detects accidental truncation, including a cut exactly
 //! between IDs. Like the local files themselves, it requires a trusted host.

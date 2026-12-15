@@ -138,7 +138,7 @@ pub(super) async fn copy_objects(source: &Path, destination: &Path) -> Result<()
     if missing.is_empty() {
         return Ok(());
     }
-    let Objects::Cloud(store) = Objects::open(source)? else {
+    let Objects::Cloud(store) = crate::snapshot::open(source)? else {
         return Err("Set ORBIT_BLOB_URL to recover missing published blobs.".into());
     };
     let folder = destination.join(SEED.directory);

@@ -80,7 +80,7 @@ fn put_and_get_share_the_same_digest_and_prefix() {
 
 #[tokio::test]
 async fn declarations_isolate_publications_and_apply_the_same_checks_on_disk_and_remote() {
-    use sync_engine::blob::BlobFiles;
+    use sync_engine::blob::{BlobFiles, BlobSource};
     let files = BlobFiles {
         directory: "photos",
         inventory: "photos.sha256",
@@ -102,7 +102,29 @@ async fn declarations_isolate_publications_and_apply_the_same_checks_on_disk_and
     let bytes = b"data";
     let id = digest(bytes);
     fs::write(folder.join(&id), bytes).unwrap();
+    let deadline = std::time::Duration::from_secs(2);
+    let local = BlobSource::from_env(root, "SYNC_ENGINE_TEST_UNCONFIGURED_BUCKET").unwrap();
+    assert_eq!(
+        local.read(files, id.clone(), deadline).await.unwrap(),
+        bytes
+    );
+    let cloud = BlobSource::Cloud(store.clone());
+    // A local file already exists. An unpublished bucket must still
+    // report a miss so an incomplete migration cannot go unnoticed.
+    assert_eq!(
+        cloud
+            .clone()
+            .read(files, id.clone(), deadline)
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::NotFound
+    );
     files.publish(root, &store).await.unwrap();
+    assert_eq!(
+        cloud.read(files, id.clone(), deadline).await.unwrap(),
+        bytes
+    );
     assert_eq!(files.remote(&store, &id).await.unwrap(), bytes);
     assert!(other.remote(&store, &id).await.is_err());
     assert_eq!(other.missing(root, &[]).unwrap(), None);

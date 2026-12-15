@@ -149,7 +149,7 @@ pub(super) async fn hydrate(source: &Path, archive: &Path) -> Result<()> {
     let path = archive.join(ATTACHMENTS.database);
     let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     if crate::log::Log::has_external_media(&copy)? {
-        let crate::snapshot::Objects::Cloud(store) = crate::snapshot::Objects::open(source)? else {
+        let crate::snapshot::Objects::Cloud(store) = crate::snapshot::open(source)? else {
             return Err("Set ORBIT_BLOB_URL to back up offloaded media.".into());
         };
         crate::log::Log::hydrate_media(&mut copy, &store)
@@ -162,7 +162,7 @@ pub(super) async fn hydrate(source: &Path, archive: &Path) -> Result<()> {
 }
 
 pub(super) async fn offload(target: &Path) -> Result<()> {
-    let crate::snapshot::Objects::Cloud(store) = crate::snapshot::Objects::open(target)? else {
+    let crate::snapshot::Objects::Cloud(store) = crate::snapshot::open(target)? else {
         return Err("Set ORBIT_BLOB_URL to offload media.".into());
     };
     let path = target.join(ATTACHMENTS.database);

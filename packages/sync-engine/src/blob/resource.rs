@@ -2,8 +2,10 @@
 //! A history resource contains packets that must be replayed in order.
 //! Both can use the same store. Only the history needs a log cursor.
 //!
-//!     files    -> digest -> verified GET
-//!     history  -> cursor -> inline bytes or digest -> ordered replay
+//! ```text
+//! files    -> digest -> verified GET
+//! history  -> cursor -> inline bytes or digest -> ordered replay
+//! ```
 //!
 //! Names are trusted host configuration. A request can supply only an ID,
 //! never a directory, database filename or inventory path.
@@ -11,6 +13,7 @@
 use super::{digest, inventory, read_file, valid_id, BlobStore};
 use std::{collections::BTreeSet, fs, io, path::Path, time::Duration};
 
+#[derive(Clone, Copy)]
 pub struct BlobFiles {
     pub directory: &'static str,
     pub inventory: &'static str,

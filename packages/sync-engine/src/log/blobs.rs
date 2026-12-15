@@ -2,9 +2,11 @@
 //! Only the bytes move. SQLite still decides ordering, retry identity,
 //! page boundaries and which transfer a preview belongs to.
 //!
-//!     private restore       live relay                offline backup
-//!     packed bytes -> PUT -> cursor + digest -> GET -> packed bytes
-//!                            new writes stay inline
+//! ```text
+//! private restore       live relay                offline backup
+//! packed bytes -> PUT -> cursor + digest -> GET -> packed bytes
+//!                        new writes stay inline
+//! ```
 //!
 //! A failed restore leaves the original backup usable. A failed backup
 //! never changes the live relay. Neither operation awaits a bucket while
@@ -129,8 +131,10 @@ impl PendingPage {
     /// The host sets the preview budget independently of its request timeout.
     /// Dropping the timed-out future cancels its GET without a background job.
     ///
-    ///     ordered   |------------verified----------| -> send page
-    ///     preview   |----budget----x                    without preview
+    /// ```text
+    /// ordered   |------------verified----------| -> send page
+    /// preview   |----budget----x                    without preview
+    /// ```
     ///
     /// Discard the whole preview if even one part is missing. The client
     /// will still receive those rows when its ordered cursor reaches them.
