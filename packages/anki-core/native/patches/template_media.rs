@@ -47,28 +47,37 @@ pub(super) fn collect(models: &mut [Notetype]) -> HashSet<String> {
 
 pub(super) fn rewrite(models: &mut [Notetype], media: &mut MediaUseMap) {
     visit(models, |text, extract| {
-        let mut result = String::new();
-        let mut cursor = 0;
-        for name in extract(text) {
-            let Ok(key) = safe_normalized_file_name(name) else {
-                continue;
-            };
-            // Mark the entry used even when it already has a digest.
-            // Otherwise an export followed by reimport loses the file.
-            let Some(entry) = media.use_entry(&key) else {
-                continue;
-            };
-            // Anki returns ordered regex capture slices of this very
-            // string. Preserve every byte outside those ranges, including
-            // captions that happen to spell the same filename.
-            let start = name.as_ptr() as usize - text.as_ptr() as usize;
-            result.push_str(&text[cursor..start]);
-            result.push_str(&entry.name);
-            cursor = start + name.len();
-        }
-        if cursor > 0 {
-            result.push_str(&text[cursor..]);
-            *text = result;
+        let names = extract(text);
+        if !names.is_empty() {
+            *text = replaced(text, names, media);
         }
     });
+}
+
+pub(super) fn rewrite_css(text: &mut String, media: &mut MediaUseMap) {
+    *text = replaced(text, extract_underscored_css_imports(text), media);
+}
+
+fn replaced(text: &str, names: Vec<&str>, media: &mut MediaUseMap) -> String {
+    let mut result = String::new();
+    let mut cursor = 0;
+    for name in names {
+        let Ok(key) = safe_normalized_file_name(name) else {
+            continue;
+        };
+        // Mark the entry used even when it already has a digest.
+        // Otherwise an export followed by reimport loses the file.
+        let Some(entry) = media.use_entry(&key) else {
+            continue;
+        };
+        // Anki returns ordered regex capture slices of this very
+        // string. Preserve every byte outside those ranges, including
+        // captions that happen to spell the same filename.
+        let start = name.as_ptr() as usize - text.as_ptr() as usize;
+        result.push_str(&text[cursor..start]);
+        result.push_str(&entry.name);
+        cursor = start + name.len();
+    }
+    result.push_str(&text[cursor..]);
+    result
 }

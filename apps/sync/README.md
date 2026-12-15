@@ -206,6 +206,17 @@ Use a new filename outside both media directories. **The APKG is unencrypted.**
 Keep it private. It includes sibling cards, scheduling, history, deck structure
 and referenced media. The second profile's study sets and custom presets stay behind.
 
+For custom card styles, keep local filenames flat and underscore-prefixed.
+Orbit follows static CSS references such as `@import "_theme.css"` and
+`url(_font.woff)`. A paired import gives each file a name based on its
+contents, starting with the fonts and images. Two decks can then use the
+same original filename for different images. Check any filenames assembled
+by JavaScript separately, since the importer cannot infer those references.
+
+Keep the referenced UTF-8 stylesheets within 16 MiB total. Paired imports
+reject circular references and chains deeper than 32 stylesheets. Break a
+cycle by moving shared rules into a separate file that imports neither parent.
+
 [Enroll the first profile](#start-from-an-existing-collection), then import the
 package into the **new copy** before studying there. Enable scheduling, disable
 deck presets and note type merging, and set both note and note type updates to

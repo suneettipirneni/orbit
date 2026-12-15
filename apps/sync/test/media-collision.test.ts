@@ -115,6 +115,25 @@ function resources(label: string) {
   });
 }
 
+// The two source decks ship byte-identical stylesheets. Only the leaf
+// differs. An importer hashing CSS before resolving the leaf would put
+// both themes under one name, causing a collision after the first sync.
+function styles(label: string, linked: boolean) {
+  const files = new Map<string, Buffer>();
+  function asset(original: string, text: string) {
+    const bytes = Buffer.from(text);
+    const name = linked
+      ? contentMediaFilename(original, createHash("sha256").update(bytes).digest("hex"))
+      : original;
+    files.set(name, bytes);
+    return name;
+  }
+  const tile = asset("_Tile.png", "image for " + label);
+  const theme = asset("_Theme.css", ".card { background: url(" + tile + ") }");
+  const main = asset("_Main.css", `@import "${theme}"; .extra { background: url('${tile}') }`);
+  return { files, prefix: `@import '${main}'; ` };
+}
+
 function verifyTemplate(db: ReturnType<typeof openCollection>, label: string, linked: boolean) {
   const [[ntid]] = db.query("SELECT mid FROM notes WHERE sfld=?", [label]);
   const model = db.invoke<Model>("GetNotetype", { ntid });
@@ -127,10 +146,13 @@ function verifyTemplate(db: ReturnType<typeof openCollection>, label: string, li
   assert.equal(side.qFormat, `{{Front}} _Logo.PNG <img src="${logo}">`);
   assert.equal(side.aFormat, `{{Back}}[sound:${voice}]`);
   assert.equal(side.qFormatBrowser, `{{Front}}<img src=${preview}>`);
-  assert.equal(model.config.css, `@font-face {font-family: Orbit; src: url('${font}')}`);
+  const { files, prefix } = styles(label, linked);
+  for (const [name, bytes] of files)
+    assert.deepEqual(readFileSync(join(db.mediaDirectory, name)), bytes);
+  assert.equal(model.config.css, prefix + `@font-face {font-family: Orbit; src: url('${font}')}`);
 }
 
-async function deck(folder: string, label: string, legacy: boolean) {
+async function deck(folder: string, label: string, legacy: boolean, cycle = false) {
   const databasePath = join(folder, "source", "collection.anki2");
   const outputPath = join(folder, "example.apkg");
   const image = Buffer.from("chart of " + label);
@@ -149,7 +171,10 @@ async function deck(folder: string, label: string, legacy: boolean) {
     side.qFormat = '{{Front}} _Logo.PNG <img src="_Logo.PNG">';
     side.aFormat = "{{Back}}[sound:_Voice.mp3]";
     side.qFormatBrowser = "{{Front}}<img src=_Preview.jpg>";
-    model.config.css = "@font-face {font-family: Orbit; src: url('_Font.woff')}";
+    const { files, prefix } = styles(label, false);
+    if (cycle) files.set("_Theme.css", Buffer.from("@import '_Main.css';"));
+    for (const [name, bytes] of files) writeFileSync(join(mediaDirectory, name), bytes);
+    model.config.css = prefix + "@font-face {font-family: Orbit; src: url('_Font.woff')}";
     db.invoke("UpdateNotetype", model);
     const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
     note.fields = [label, '<img src="' + original + '">'];
@@ -234,4 +259,40 @@ test("re-exporting a linked deck keeps each template asset under one stable name
   const { db: copy } = group.connect(group.phone);
   copy.invoke("ImportAnkiPackage", { packagePath: outputPath });
   verifyTemplate(copy, label, true);
+});
+
+test("a circular stylesheet graph cannot leave a partially imported paired deck", async (t) => {
+  const group = fixture(t);
+  const { packagePath, label } = await deck(group.mac, "cycle", false, true);
+  const { db } = group.connect(group.mac);
+  const before = db.query("SELECT id FROM notetypes ORDER BY id");
+  assert.throws(
+    () => db.invoke("ImportAnkiPackage", { packagePath }),
+    /Circular stylesheet import/,
+  );
+  assert.deepEqual(db.query("SELECT id FROM notetypes ORDER BY id"), before);
+  assert.deepEqual(db.query("SELECT id FROM notes WHERE sfld=?", [label]), []);
+  assert.deepEqual(db.query("SELECT 1 FROM orbit_outbox"), []);
+});
+
+test("nested stylesheets share a size limit and failed export removes the partial archive", async (t) => {
+  const group = fixture(t);
+  await deck(group.mac, "size", false);
+  const databasePath = join(group.mac, "source", "collection.anki2");
+  const outputPath = join(group.mac, "oversized.apkg");
+  let mediaDirectory: string;
+  {
+    using db = openCollection(databasePath);
+    mediaDirectory = db.mediaDirectory;
+  }
+  // The imported child alone fits. Together with the parent it exceeds
+  // the budget. A successful retry must be able to reuse the same path.
+  writeFileSync(join(mediaDirectory, "_Theme.css"), Buffer.alloc(16 * 1024 * 1024, 32));
+  await assert.rejects(
+    writeDeckPackage({ databasePath, mediaDirectory, outputPath }),
+    /stylesheets exceed 16 MiB/,
+  );
+  writeFileSync(join(mediaDirectory, "_Theme.css"), ".card {color: navy}");
+  await writeDeckPackage({ databasePath, mediaDirectory, outputPath });
+  assert(readFileSync(outputPath).length);
 });

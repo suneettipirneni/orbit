@@ -37,7 +37,17 @@ pub(super) fn remap(
         path: &entry.name,
         op: FileOp::Read,
     })?;
-    let name = content_name(&entry.name, &digest);
+    assign_name(entry, folder, &digest)
+}
+
+// Stylesheets use their final rewritten bytes. All other media is hashed
+// directly from the archive. Both must respect an existing local file.
+pub(super) fn assign_name(
+    entry: &mut SafeMediaEntry,
+    folder: &Path,
+    digest: &str,
+) -> Result<String> {
+    let name = content_name(&entry.name, digest);
     let path = folder.join(&name);
     // A manual replacement can leave unrelated bytes under a generated
     // name. Never overwrite those bytes just because the suffix matches.

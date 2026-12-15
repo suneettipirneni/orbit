@@ -9,13 +9,17 @@ export function* fieldMediaReferences(field: string) {
   for (const [, name] of field.matchAll(/\[sound:(.+?)\]/gs)) yield decodeEntities(name);
 }
 
+export function* stylesheetReferences(text: string) {
+  const css =
+    /@import\s+(?:"(_[^"]*\.css)"|'(_[^']*\.css)')|url\(\s*(?:"(_[^"]+)"|'(_[^']+)'|(_.+?))\s*\)/gi;
+  for (const [, ...groups] of text.matchAll(css)) yield groups.find(Boolean)!;
+}
+
 export function* staticMediaReferences(model: {
   css: string;
   templates: { front: string; back: string }[];
 }) {
-  const css =
-    /@import\s+(?:"(_[^"]*\.css)"|'(_[^']*\.css)')|url\(\s*(?:"(_[^"]+)"|'(_[^']+)'|(_.+?))\s*\)/gi;
-  for (const [, ...groups] of model.css.matchAll(css)) yield groups.find(Boolean)!;
+  yield* stylesheetReferences(model.css);
   for (const template of model.templates) {
     for (const side of [template.front, template.back]) {
       const assets = /\[sound:(_[^\]]+)\]|"(_[^"]+)"|'(_[^']+)'|\b(?:src|data)=(_[^ >]+)/g;

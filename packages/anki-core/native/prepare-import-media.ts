@@ -78,4 +78,44 @@ export function prepareImportMedia(
             media_map.add_checked(original, entry);
 ` + collision,
   );
+  // Resolve stylesheet dependencies before Anki skips static files.
+  // Keep the original loop anchor intact on subsequent cached builds.
+  copyModule(domain, "stylesheet_media", "orbit_styles.rs");
+  const map = "#[derive(Debug, Default)]\npub(super) struct MediaUseMap {";
+  patch(
+    file,
+    map,
+    '#[path = "orbit_styles.rs"]\nmod orbit_styles;\n' +
+      map +
+      "\n    styles: HashMap<String, String>,",
+  );
+  const roots = "    let templates = orbit_target.map(|_| orbit_templates::collect(models));";
+  patch(
+    file,
+    roots,
+    `    let media_entries = if let Some((folder, compressed)) = orbit_target {
+        orbit_styles::prepare(media_entries, models, archive, folder, compressed, &mut media_map)?
+    } else {
+        media_entries
+    };
+` + roots,
+  );
+  const copy = "        let mut copier = MediaCopier::new(false);";
+  patch(file, copy, copy + "\n        let styles = mem::take(&mut media_map.styles);");
+  const write = `                entry.copy_and_ensure_sha1_set(
+                    &mut self.archive,
+                    &self.target_col.media_folder,
+                    &mut copier,
+                    self.meta.zstd_compressed(),
+                )?;`;
+  patch(
+    file,
+    write,
+    `                if let Some(css) = styles.get(&entry.name) {
+                    orbit_styles::install(entry, css, &self.target_col.media_folder, &mut copier)?;
+                } else {
+` +
+      write +
+      "\n                }",
+  );
 }
