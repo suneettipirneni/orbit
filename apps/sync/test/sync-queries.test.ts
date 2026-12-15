@@ -40,6 +40,18 @@ test(
     await page.evaluate(() => window.syncQueries.install());
     await page.locator('output[data-revision="1"][data-ready="true"]').waitFor();
     assert.deepEqual(await stats(), { reads: 4, checks: 2 });
+    // The visible query keeps updating after dismissal. The menu reads
+    // once on reopen and must not flash the previous snapshot first.
+    await page.getByText("Close", { exact: true }).click();
+    await page.locator('aside:text-is("closed")').waitFor();
+    await page.evaluate(() => window.syncQueries.change("newer"));
+    await page.locator('output:text-is("newer")').waitFor();
+    assert.equal((await stats()).reads, 4);
+    await open();
+    assert.equal((await stats()).reads, 5);
+    assert.equal(await page.locator("aside").textContent(), "closed");
+    await page.evaluate(() => window.syncQueries.finish("newer"));
+    await page.locator('aside:text-is("newer")').waitFor();
     assert.deepEqual(errors, []);
   },
 );

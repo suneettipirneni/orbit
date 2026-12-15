@@ -16,6 +16,7 @@ let gate = Promise.withResolvers<string>();
 const current = group.queryOptions({ key: ["current"], load: () => value });
 const menu = group.queryOptions({
   key: ["menu"],
+  refreshWhenInactive: false,
   load: () => {
     reads++;
     return gate.promise;
@@ -82,6 +83,11 @@ const control = {
   reject: () => gate.reject(Error("unavailable")),
   retry: () => {
     gate = Promise.withResolvers<string>();
+  },
+  change: (label: string) => {
+    value = label;
+    gate = Promise.withResolvers<string>();
+    client.invalidate([group.topic]);
   },
   peer: (label: string) => {
     value = label;

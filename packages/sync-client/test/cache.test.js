@@ -97,3 +97,60 @@ test("one-shot readers resolve even when their keys age out before loading", asy
   assert.deepEqual(await Promise.all(reads), values);
   client.dispose();
 });
+
+test("an idle query skips catch-up but protects subscribers, predictions and pending reads", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  let reads = 0;
+  const query = {
+    key: "menu",
+    dependencies: ["items"],
+    refreshWhenInactive: false,
+    load: () => ++reads,
+  };
+  const original = client.preload(query);
+  await original.ready;
+  const detach = original.subscribe(() => {});
+  client.invalidate(["items"]);
+  await original.refresh();
+  assert.equal(original.getSnapshot(), 2);
+  const settle = original.optimistic((count) => count + 10);
+  detach();
+  client.invalidate(["items"]);
+  await original.refresh();
+  assert.equal(original.getSnapshot(), 13);
+  settle();
+  for (let page = 0; page < 100; page++) {
+    client.invalidate(["items"]);
+    await Promise.resolve();
+  }
+  assert.equal(reads, 3);
+  assert.equal(original.hasValue, false);
+  const reopened = original.current();
+  client.invalidate(["items"]);
+  await reopened.ready;
+  assert.equal(reopened.getSnapshot(), 5);
+});
+
+test("an eviction callback can reopen another invalidated page without losing its replacement", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const options = { dependencies: ["items"], refreshWhenInactive: false };
+  const detail = { ...options, key: "detail", load: () => "new" };
+  let reopened;
+  await client.read({
+    ...options,
+    key: "list",
+    load(signal) {
+      signal.addEventListener("abort", () => {
+        client.invalidate(["items"]);
+        reopened = client.preload(detail);
+      });
+      return [];
+    },
+  });
+  await client.read(detail);
+  client.invalidate(["items"]);
+  await reopened.ready;
+  assert.equal(client.preload(detail), reopened);
+});

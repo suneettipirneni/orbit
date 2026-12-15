@@ -18,6 +18,13 @@ export type LiveQuery<T> = {
    * a subscription to remote changes.
    */
   dependencies?: readonly string[];
+  /**
+   * Keep cached results current by default. Set false for an expensive
+   * on-demand view. A matching change evicts its idle snapshot, so the
+   * next open reads fresh data. Subscribers, pending reads and optimistic
+   * edits always keep a query active.
+   */
+  refreshWhenInactive?: boolean;
   load: (signal: AbortSignal) => Promise<T> | T;
   /**
    * Optional value to show if the first local read fails. For example, a

@@ -25,7 +25,14 @@ import { resource, type CachedResource } from "./resource.ts";
 // resource's result and its type-specific optimistic edits.
 type Entry = Pick<
   CachedResource<unknown>,
-  "key" | "active" | "loading" | "hasValue" | "dependencies" | "dispose" | "invalidate"
+  | "key"
+  | "active"
+  | "refreshWhenInactive"
+  | "loading"
+  | "hasValue"
+  | "dependencies"
+  | "dispose"
+  | "invalidate"
 >;
 
 export function createCache(capacity: number) {
@@ -98,9 +105,17 @@ export function createCache(capacity: number) {
   function invalidate(keys: readonly string[]) {
     const entries = new Set<Entry>();
     for (const key of keys) for (const entry of index.get(key) ?? []) entries.add(entry);
-    // Speculative entries may have no error boundary. The resource retains
-    // its error for the next reader and the caller never waits for a reload.
-    for (const entry of entries) void entry.invalidate().catch(() => {});
+    for (const entry of entries) {
+      // Aborting an earlier entry runs its cleanup callbacks immediately.
+      // They may already have replaced this key with a fresh local read.
+      if (cache.get(entry.key) !== entry) continue;
+
+      // A closed menu can skip every page of a long catch-up. Remove it
+      // from the dependency index on the first change so reopening cannot
+      // briefly show a stale result. Active readers still share one reload.
+      if (!entry.refreshWhenInactive && !entry.active) forget(entry);
+      else void entry.invalidate().catch(() => {});
+    }
   }
 
   return {

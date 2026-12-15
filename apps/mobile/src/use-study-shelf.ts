@@ -18,10 +18,11 @@ export async function withMembers(row: StudySet): Promise<StudySet> {
   return row.id ? JSON.parse(await db.studySet(row.id)) : row;
 }
 
-// Do not read the shelf at startup. The first open loads the local list.
-// A peer commit or a local restore then refreshes the same cached snapshot.
+// Counting available cards can scan the whole shelf. During catch-up
+// leave the collection free for grades until the user opens it again.
 const shelfQuery = studySets.queryOptions<StudySet[]>({
   key: ["shelf"],
+  refreshWhenInactive: false,
   load: async () => JSON.parse(await db.studySets(false)),
 });
 
