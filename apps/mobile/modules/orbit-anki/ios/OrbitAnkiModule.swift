@@ -127,8 +127,13 @@ public final class OrbitAnkiModule: Module {
                 return try json(change)
             }
         }
-        AsyncFunction("deleteDeck") { (id: String) async throws in
-            try await db.deleteDeck(id)
+        AsyncFunction("deletionPreview") { (kind: String, id: String) async throws -> String in
+            guard let target = DeletionTarget(rawValue: kind) else { throw OrbitError("Invalid selection.") }
+            return try await json(db.deletionPreview(target, id: id))
+        }
+        AsyncFunction("confirmDeletion") { (kind: String, id: String, revision: String) async throws in
+            guard let target = DeletionTarget(rawValue: kind) else { throw OrbitError("Invalid selection.") }
+            try await db.confirmDeletion(target, id: id, revision: revision)
         }
         AsyncFunction("sampleDeck") { () async throws in
             try await db.sampleDeck()
@@ -144,9 +149,6 @@ public final class OrbitAnkiModule: Module {
             } catch let comparison as NoteComparison {
                 return try json(comparison)
             }
-        }
-        AsyncFunction("deleteNote") { (id: String) async throws in
-            try await db.deleteNote(id)
         }
         AsyncFunction("importDeck") { (uri: String, scheduling: Bool) async throws -> String in
             guard let file = URL(string: uri), file.isFileURL else { throw OrbitError("Choose a local deck file.") }

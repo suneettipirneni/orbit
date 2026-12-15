@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { useCollectionWrite } from "./use-collection-write";
+import { useDeletion } from "./use-deletion";
 import { useDeckRoutes } from "./layout";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router } from "expo-router";
 import { shareAsync } from "expo-sharing";
-import { Alert, Pressable, Text, View } from "react-native";
-import { cards, db, report, type Deck } from "./collection";
+import { Pressable, Text, View } from "react-native";
+import { db, report, type Deck } from "./collection";
 import { RecentCards } from "./worklist";
 import { DeckList, Session } from "./decks";
 import { CardHeader, Icon, color, s } from "./ui";
@@ -13,7 +13,7 @@ import { CardHeader, Icon, color, s } from "./ui";
 type NamedDeck = Deck & { path: string };
 
 export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void) {
-  const write = useCollectionWrite();
+  const deletion = useDeletion("deck", onDelete);
   const { pending: busy, run } = useButtonAction();
 
   function share() {
@@ -30,29 +30,10 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
   }
   function confirmDelete() {
     if (!deck) return;
-    const { deckId: id, path, totalIncludingChildren } = deck;
-    Alert.alert(
-      "Delete " + path + "?",
-      "This removes its subdecks and " +
-        cards(totalIncludingChildren) +
-        ". Cards in filtered decks return to their home decks.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () =>
-            run((signal) =>
-              write(() => db.deleteDeck(id)).then(() => {
-                if (!signal.aborted) onDelete();
-              }, report),
-            ),
-        },
-      ],
-    );
+    return deletion.remove(deck.deckId);
   }
 
-  return { busy, share, confirmDelete };
+  return { busy: busy || deletion.pending, share, confirmDelete };
 }
 
 export function DeckBody({ deck, warning }: { deck: NamedDeck; warning?: ReactNode }) {

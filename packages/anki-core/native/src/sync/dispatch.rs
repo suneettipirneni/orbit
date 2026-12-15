@@ -96,6 +96,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     sets::import(db, &source, &sets).map(|s| (s, false))
                 }
                 Request::TakeLocalChanges => local_changes::take(db).map(|s| (s, false)),
+                Request::DeletionPreview { target, id } => {
+                    super::deletion::preview(db, target, &id).map(|s| (s, false))
+                }
                 Request::LibraryItems => library::snapshot(db).map(|s| (s, false)),
                 Request::Status => replica::status(db).map(|s| (s, false)),
                 Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),

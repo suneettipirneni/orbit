@@ -203,16 +203,6 @@ actor Collection {
         return try call("AddDeck", deck).read("id")
     }
 
-    func deleteDeck(_ id: String) throws {
-        try call("RemoveDecks", ["dids": [id]])
-        widgetsChanged()
-    }
-
-    func deleteNote(_ id: String) throws {
-        try call("RemoveNotes", ["noteIds": [id]])
-        widgetsChanged()
-    }
-
     func sampleDeck() throws {
         let id = try saveDeck("Astronomy")
         let pairs = [

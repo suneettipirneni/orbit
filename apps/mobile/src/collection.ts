@@ -87,9 +87,9 @@ export const db = requireNativeModule<{
     expected: string | null,
     ticket: string | null,
   ): Promise<string>;
-  deleteDeck(id: string): Promise<void>;
+  deletionPreview(target: "deck" | "note", id: string): Promise<string>;
+  confirmDeletion(target: "deck" | "note", id: string, revision: string): Promise<void>;
   sampleDeck(): Promise<void>;
-  deleteNote(id: string): Promise<void>;
   noteSaved(ticket: string, draft: string): Promise<boolean>;
   submitNote(draft: string, ticket: string | null): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;

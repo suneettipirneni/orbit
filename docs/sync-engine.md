@@ -659,11 +659,16 @@ edit carries its field names and optional Anki IDs. A unique surviving ID
 can identify the current value across positions. If the layout changed,
 the old row stays available for inspection without an automatic overwrite.
 
-**Deck deletion.** The desktop and web confirmation dialog may stay open
+**Deletion previews.** A confirmation dialog may stay open
 while the collection catches up. If a phone grade arrives in that window,
 a deletion submitted now would already cite the new schedule version.
-The relay cannot tell which version the person saw. The [preview](../packages/collection/src/native/decks/delete.ts)
-therefore checks affected notes and sibling schedules again before deleting.
+The relay cannot tell which version the person saw. The [shared Rust preview](../packages/anki-core/native/src/sync/deletion.rs)
+checks affected notes and sibling schedules again before deleting. It runs
+locally for desktop and web deck deletion and for iOS deck and note deletion.
+The [React Native hook](../apps/mobile/src/use-deletion.ts) displays the counts.
+The [collection actor](../apps/mobile/modules/orbit-anki/ios/Deletion.swift)
+checks the revision and deletes in one uninterrupted turn. A [simulator test](../apps/mobile/modules/orbit-anki/tests/DeletionTests.swift)
+keeps both previews open across an incoming grade.
 When the grade is still offline, the relay orders the competing operations.
 [Tests](../apps/sync/test/writer-deletion.test.ts) cover both arrival orders,
 a grade outside the branch and undo while a filtered deck borrows a card.

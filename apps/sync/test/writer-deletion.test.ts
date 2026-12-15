@@ -113,3 +113,37 @@ test("a grade outside the branch leaves its confirmation valid", async (t) => {
   await audit(() => commands.deleteDeck(preview));
   assert.deepEqual(peer.db.query("SELECT id FROM cards WHERE reps=1"), [[other]]);
 });
+
+// A reverse card can live outside the branch that owns its sibling.
+// Matching by text prefix ("Art" vs "Artifacts") or counting every
+// touched note as deleted would both overstate this confirmation.
+test("a sibling outside the branch keeps the note and its review", async (t) => {
+  const { db, peer, owner, audit } = await auditPair(fixture(t));
+  const library = libraryCommands(db, "Study");
+  const home = library.createDeck({ name: "Art" }).id;
+  const other = library.createDeck({ name: "Artifacts" }).id;
+  const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", {
+    val: "Basic (and reversed card)",
+  });
+  const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
+  note.fields = ["Artist", "Painting"];
+  const { noteId } = db.invoke<{ noteId: string }>("AddNote", { note, deckId: home });
+  const [[cid]] = db.query("SELECT id FROM cards WHERE nid=? AND ord=1", [noteId]);
+  db.invoke("SetDeck", { cardIds: [cid], deckId: other });
+  answer(db, cid, "GOOD", Date.now(), 600);
+  await checkReplicas([owner, peer], 0);
+  const commands = deleteDeckCommands(db);
+  const preview = commands.previewDeleteDeck({ deckId: home });
+  assert.deepEqual([preview.deletedNotes, preview.deletedCards], [0, 1]);
+  const item = db.invoke<{ deleted: number }>("OrbitSync", {
+    action: "deletionPreview",
+    target: "note",
+    id: String(noteId),
+  });
+  assert.equal(item.deleted, 2);
+  await audit(() => commands.deleteDeck(preview));
+  assert.deepEqual(peer.db.query("SELECT id,did,reps FROM cards WHERE nid=?", [noteId]), [
+    [cid, other, 1],
+  ]);
+  assert.deepEqual(peer.db.query("SELECT ease FROM revlog WHERE cid=?", [cid]), [[3]]);
+});

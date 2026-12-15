@@ -1,50 +1,26 @@
-import { createHash } from "node:crypto";
 import type { CoreCollection } from "@orbit/anki-core";
-import { noteSelectionSnapshot } from "../editor/selection.ts";
 import { branch } from "./branches.ts";
 import { canUndo, ticketBook, undo, undoStatus, type Applied } from "./tickets.ts";
 
 function impact(core: CoreCollection, id: number) {
   const source = branch(core, id);
-  const ids = new Set([id, ...source.children.map((d) => d.id)]);
-  const scope = JSON.stringify([...ids]);
-  const rows = core.query(
-    `SELECT id,nid,did,odid FROM cards WHERE nid IN
- (SELECT nid FROM cards WHERE did IN (SELECT value FROM json_each(?)) OR odid IN (SELECT value FROM json_each(?))) ORDER BY id`,
-    [scope, scope],
-  );
-  const removed = new Set<number>(),
-    surviving = new Set<number>();
-  let deletedCards = 0,
-    returnedCards = 0,
-    lentCards = 0;
-  const affected = new Set<number>();
-  for (const row of rows) {
-    const [, nid, did, odid] = row.map(Number);
-    affected.add(nid);
-    if (ids.has(odid || did)) {
-      removed.add(nid);
-      deletedCards++;
-      if (!ids.has(did)) lentCards++;
-    } else {
-      surviving.add(nid);
-      if (ids.has(did)) returnedCards++;
-    }
-  }
-  const deletedNotes = [...removed].filter((n) => !surviving.has(n)).length;
-  // A sync can finish while the confirmation dialog is open.
-  //
-  //   preview v1 -> receive grade v2 -> confirm using the old preview
-  //                                         |
-  //                     relay would see a valid deletion based on v2
-  //
-  // Compare the same note fields and schedules as bulk note deletion.
-  // Include siblings because they decide whether the note survives.
-  // The selection helper reads bounded batches even for a large branch.
-  const selection = noteSelectionSnapshot(core, [...affected]);
-  const hash = createHash("sha256").update(JSON.stringify(source)).update(selection.digest);
+  // Keep the preview and confirmation on the same native path as iOS.
+  // Only counts and a fingerprint cross the bridge, even for large decks.
+  const {
+    revision,
+    deleted: deletedCards,
+    returned: returnedCards,
+    lent: lentCards,
+    deletedNotes,
+  } = core.invoke<{
+    revision: string;
+    deleted: number;
+    returned: number;
+    lent: number;
+    deletedNotes: number;
+  }>("OrbitSync", { action: "deletionPreview", target: "deck", id: String(id) });
   return {
-    digest: hash.digest("hex"),
+    digest: revision,
     result: {
       path: source.path,
       subdecks: source.children.map((d) => d.path),
@@ -53,7 +29,7 @@ function impact(core: CoreCollection, id: number) {
       returnedCards,
       lentCards,
       filtered: source.filtered,
-      resetsDefault: ids.has(1),
+      resetsDefault: id === 1 || source.children.some((deck) => deck.id === 1),
     },
   };
 }

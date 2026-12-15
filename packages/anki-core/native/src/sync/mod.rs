@@ -35,6 +35,7 @@ mod bulk;
 mod conflicts;
 mod container_overlay;
 mod decks;
+mod deletion;
 mod dispatch;
 pub(crate) mod edit_commands;
 mod field_labels;

@@ -1,10 +1,10 @@
 import { RetainedAnswers } from "./retained-answers";
-import { useCollectionWrite } from "./use-collection-write";
+import { useDeletion } from "./use-deletion";
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
-import { useButtonAction, useAsyncRead, useSyncStatus, type ReadResult } from "@orbit/react-hooks";
+import { useAsyncRead, useSyncStatus, type ReadResult } from "@orbit/react-hooks";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useState } from "react";
-import { Alert, Text, View, useWindowDimensions } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 import { Button, Menu, ToolbarItem, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { labelStyle, disabled, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { DetailPane } from "./split";
@@ -12,7 +12,7 @@ import { Cover } from "./artwork";
 import { grades } from "./collection";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
-import { db, report, type Detail } from "./collection";
+import { db, type Detail } from "./collection";
 import { ReadingCard } from "./face";
 import { Count, Icon, Page, LoadError, Skeleton, State, color, gradeColors, s } from "./ui";
 
@@ -53,8 +53,7 @@ function CardContent({
   id: string;
   source: Promise<ReadResult<Detail>>;
 }) {
-  const write = useCollectionWrite();
-  const { pending, run } = useButtonAction();
+  const { pending, remove: deleteNote } = useDeletion("note", onDeleted ?? router.back);
   const { pad } = useStudyLayout();
   const routes = useDeckRoutes();
   const result = use(source);
@@ -66,19 +65,7 @@ function CardContent({
   const noteID = detail?.draft.id;
   function remove() {
     if (!noteID) return;
-    Alert.alert("Delete note?", "All cards generated from this note will also be removed.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () =>
-          run((signal) =>
-            write(() => db.deleteNote(noteID)).then(() => {
-              if (!signal.aborted) (onDeleted ?? router.back)();
-            }, report),
-          ),
-      },
-    ]);
+    return deleteNote(noteID);
   }
   const edit = () => router.push({ pathname: "/editor", params: { card: id } });
   const showDeck = () =>

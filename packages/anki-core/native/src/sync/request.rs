@@ -13,6 +13,10 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub(super) enum Request {
+    DeletionPreview {
+        target: super::deletion::Target,
+        id: String,
+    },
     Enable {
         key: String,
         #[serde(default, rename = "observeLocal")]
