@@ -9,12 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { openCollection } from "@orbit/anki-core";
 import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
 import { readStudySeed } from "../study-set-storage.ts";
-import {
-  checkRotationCopy,
-  clearHistory,
-  restoreMembership,
-  type RotationSource,
-} from "./rotation.ts";
+import { reseedRotationCopy, type RotationSource } from "@orbit/anki-core/maintenance";
 
 const tables = new Set([
   "col",
@@ -64,10 +59,18 @@ export async function stageDatabase(
   rotation?: RotationSource,
 ) {
   await snapshotSource(source, scratch, rotation);
-  if (rotation) {
-    checkRotationCopy(scratch, rotation);
-    clearHistory(scratch);
-  }
+  const initialize = () => initializeSeed(source, scratch, key, Boolean(rotation));
+  if (rotation) reseedRotationCopy(scratch, rotation, initialize);
+  else initialize();
+  using db = openCollection(scratch);
+  db.query("VACUUM INTO ?", [destination]);
+  const [notes, cards, reviews] = ["notes", "cards", "revlog"].map((table) =>
+    Number(db.query("SELECT count(*) FROM " + table)[0][0]),
+  );
+  return { notes, cards, reviews };
+}
+
+function initializeSeed(source: string, scratch: string, key: string, rotation: boolean) {
   {
     using db = new DatabaseSync(scratch, { allowExtension: false });
     db.exec("PRAGMA trusted_schema=OFF");
@@ -97,11 +100,4 @@ export async function stageDatabase(
     const seed = rotation ? [] : readStudySeed(source, Number(created));
     db.invoke("OrbitSync", { action: "enable", key, seed });
   }
-  if (rotation) restoreMembership(scratch);
-  using db = openCollection(scratch);
-  db.query("VACUUM INTO ?", [destination]);
-  const [notes, cards, reviews] = ["notes", "cards", "revlog"].map((table) =>
-    Number(db.query("SELECT count(*) FROM " + table)[0][0]),
-  );
-  return { notes, cards, reviews };
 }

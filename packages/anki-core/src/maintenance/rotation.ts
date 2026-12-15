@@ -8,10 +8,9 @@
 //
 // All collection writes below target a disposable SQLite backup. The
 // device keeps its old receipts and encrypted conflict history for audit.
-import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "../index.ts";
 import { checkRecoveryProfile } from "./recovery.ts";
 
 interface Receipt {
@@ -31,7 +30,7 @@ function match(stream: string, expected: Receipt, cursor: unknown, digest: unkno
 
 // Check the copied database before opening it with the native scheduler.
 // In particular, a migration must not manufacture a missing receipt.
-export function checkRotationCopy(path: string, rotation: RotationSource) {
+function checkRotationCopy(path: string, rotation: RotationSource) {
   {
     using copy = new DatabaseSync(path, { readOnly: true, allowExtension: false });
     copy.exec("PRAGMA trusted_schema=OFF");
@@ -61,7 +60,7 @@ export function checkRotationCopy(path: string, rotation: RotationSource) {
 // study sets, including deleted sets and references to missing cards.
 // Temporarily rename these two tables so native enrollment sees an
 // unlinked database. Restore them before any capture triggers are active.
-export function clearHistory(path: string) {
+function clearHistory(path: string) {
   using db = openCollection(path);
   db.query("ALTER TABLE orbit_sets RENAME TO rotation_sets");
   db.query("ALTER TABLE orbit_set_cards RENAME TO rotation_members");
@@ -75,7 +74,7 @@ export function clearHistory(path: string) {
   }
 }
 
-export function restoreMembership(path: string) {
+function restoreMembership(path: string) {
   using db = openCollection(path);
   db.query(
     "INSERT INTO orbit_sets(id,name,deleted_at) SELECT id,name,deleted_at FROM rotation_sets",
@@ -118,46 +117,16 @@ export function confirmedMedia(profile: string, source: RotationSource) {
   );
 }
 
-// An owner may accidentally reopen Orbit while large attachments are
-// being encrypted. Read data_version twice on the *same* connection so
-// a commit to the WAL is visible even when the main file did not change.
-// The inode check catches a database replaced at its original path.
-function observe(path: string) {
-  const file = lstatSync(path, { bigint: true });
-  if (!file.isFile()) throw Error("Expected a regular journal database.");
-  const db = new DatabaseSync(path, { readOnly: true, allowExtension: false });
-  try {
-    const version = () => db.prepare("PRAGMA data_version").get()?.data_version;
-    const before = version();
-    return {
-      [Symbol.dispose]() {
-        db.close();
-      },
-      verify() {
-        const after = lstatSync(path, { bigint: true });
-        if (
-          file.ino !== after.ino ||
-          file.dev !== after.dev ||
-          before === undefined ||
-          before !== version()
-        )
-          throw Error("The source profile changed during rotation. Close Orbit and retry.");
-      },
-    };
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-}
-
-export async function withClosedReplica<T>(
-  profile: string,
-  stage: (verify: () => void) => Promise<T>,
+// The caller has already taken an independent, schema-checked SQLite
+// snapshot. Keep the order of these steps private. Dropping the receipts
+// before checking them would let a stale copy pass as a fresh collection.
+export function reseedRotationCopy(
+  scratch: string,
+  rotation: RotationSource,
+  initialize: () => void,
 ) {
-  using collection = observe(join(profile, "collection.anki2"));
-  using media = observe(join(profile, "orbit-media", "state.sqlite"));
-  return await stage(() => {
-    collection.verify();
-    media.verify();
-  });
+  checkRotationCopy(scratch, rotation);
+  clearHistory(scratch);
+  initialize();
+  restoreMembership(scratch);
 }
