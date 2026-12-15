@@ -121,6 +121,10 @@ collection. The [assignment index](desktop-assignments.ts) finds later
 replacements of local variables and named object properties, even if a
 closure appears before the assignment. For example, a write to
 `adapter["send"]` can change what a later `adapter.send(sql)` does.
+The same applies to `Object.assign(adapter, { send })` and
+`Reflect.set(adapter, "send", send)`. When TypeScript narrows the key
+to a union such as `"send" | "save"`, the audit checks both properties.
+Open-ended keys, custom setters and opaque callbacks need manual review.
 TypeScript may share a property declaration across instances of an
 interface, so check the actual receiver when reviewing a match. Review
 all branches because the scan cannot predict when the closure will run.

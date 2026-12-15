@@ -9,7 +9,7 @@
 // This is a review aid. It reads syntax and never executes an adapter.
 import ts from "typescript";
 
-import { assignmentSymbol, origin, unwrap } from "./desktop-bindings.ts";
+import { assignmentSymbols, origin, unwrap } from "./desktop-bindings.ts";
 
 type Target = { name: string | ts.Expression; args: readonly ts.Expression[] };
 
@@ -76,8 +76,7 @@ export function* desktopTargets(
   ): Generator<Target> {
     if (path.has(value)) return;
     path.add(value);
-    const symbol = assignmentSymbol(checker, value);
-    if (symbol) {
+    for (const symbol of assignmentSymbols(checker, value)) {
       for (const assigned of assignments.get(symbol) ?? [])
         yield* resolve(unwrap(assigned), args, path);
     }

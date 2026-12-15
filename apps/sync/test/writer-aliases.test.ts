@@ -93,6 +93,31 @@ export function replaceMethod(core: CoreCollection, fallback: Dispatch) {
   return save;
 }
 
+// A plugin installs callbacks after a view has already saved the handler.
+// Every reachable slot needs review, while unrelated slots stay private.
+export function install(core: CoreCollection, fallback: Dispatch, key: "primary" | "secondary") {
+  const actions = { primary: fallback, secondary: fallback, cancel: fallback };
+  const alias = actions;
+  const later = () => {
+    alias.primary("ALTER TABLE notes");
+    alias.secondary("CREATE TABLE draft");
+    alias.cancel("ignored");
+  };
+  actions[key] = core.query as unknown as Dispatch;
+  const bridge = { send: fallback, load: fallback, ignore: fallback };
+  const load = core.invokeRaw as unknown as Dispatch;
+  const handlers = { load };
+  Object.assign(bridge, handlers, { send: core.invokeRaw as unknown as Dispatch });
+  bridge.load("ReadAdapter");
+  bridge.send("SaveAdapter");
+  bridge.ignore("ignored");
+  const table = { applyEdit: fallback, ignore: fallback };
+  Reflect.set(table, "applyEdit", core.invokeRaw);
+  table.applyEdit("ApplyAdapter");
+  table.ignore("ignored");
+  return later;
+}
+
 // Cover the direct spelling fallback as well. Even a wrapper with no
 // link back to a declaration in anki-core must remain visible.
 export function indirect(core: CoreCollection, dispatch: Dispatch, statement: string) {
@@ -108,7 +133,7 @@ export function indirect(core: CoreCollection, dispatch: Dispatch, statement: st
   Reflect.construct(SQLite, ["snapshot", { readOnly: true }]);
 }
 
-// The inventory below inspects these same two calls. Execute them only
+// The inventory below inspects these same calls. Execute them only
 // on disposable replicas to check the other half of the contract. Capture
 // must run inside the native write even when the JS type has been erased.
 test("bound SQL, a replaced method and an indirect command replay only after a successful retry", async (t) => {
@@ -124,6 +149,23 @@ test("bound SQL, a replaced method and an indirect command replay only after a s
   adapter.write = db.query.bind(db);
   await auditRetry(saveFlags);
   assert.deepEqual(peer.db.query("SELECT flags FROM cards WHERE id=?", [cid]), [[4]]);
+
+  const disconnected: typeof run = () => {
+    throw Error("No writer installed");
+  };
+  const callbacks = { edit: disconnected, alternate: disconnected };
+  const setFlags = (flags: number) =>
+    callbacks.edit("UPDATE cards SET flags=? WHERE id=?", [flags, cid]);
+  Object.assign(callbacks, { edit: db.query.bind(db) });
+  await auditRetry(() => setFlags(5));
+  callbacks.edit = disconnected;
+  Reflect.set(callbacks, "edit", db.query.bind(db));
+  await auditRetry(() => setFlags(6));
+  callbacks.edit = disconnected;
+  const slot: keyof typeof callbacks = cid ? "edit" : "alternate";
+  callbacks[slot] = db.query.bind(db);
+  await auditRetry(() => callbacks[slot]("UPDATE cards SET flags=? WHERE id=?", [7, cid]));
+  assert.deepEqual(peer.db.query("SELECT flags FROM cards WHERE id=?", [cid]), [[7]]);
 
   const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
   note.fields[0] = "Updated through an adapter";
@@ -144,17 +186,22 @@ test("renaming a native writer cannot remove it from the review list", () => {
     ...Array(3).fill("sample invoke method"),
     "sample invokeAsync args",
     "sample invokeAsync method",
+    'sample invokeRaw "ApplyAdapter"',
     'sample invokeRaw "GetOrCreateFilteredDeck"',
     'sample invokeRaw "ImportAnkiPackage"',
+    'sample invokeRaw "ReadAdapter"',
+    'sample invokeRaw "SaveAdapter"',
     "sample invokeRaw method",
     'sample open "live"',
     'sample open "plugin"',
     'sample open "reflect"',
+    "sample query ALTER",
+    "sample query CREATE",
     ...Array(2).fill("sample query DELETE"),
     "sample query DROP",
     "sample query INSERT",
     "sample query REPLACE",
-    ...Array(4).fill("sample query UPDATE"),
+    ...Array(6).fill("sample query UPDATE"),
     "sample query select",
     "sample query statement",
   ]);

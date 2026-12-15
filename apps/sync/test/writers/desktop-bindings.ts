@@ -53,11 +53,35 @@ function property(checker: ts.TypeChecker, value: ts.Expression) {
 // Index writes and reads by the same symbol. A bracket access can have
 // no symbol of its own, but its receiver still knows the named member.
 // Shared interface declarations can conservatively flag several instances.
-export function assignmentSymbol(checker: ts.TypeChecker, value: ts.Expression) {
-  if (ts.isIdentifier(value)) return checker.getSymbolAtLocation(value);
-  if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
-    const name = property(checker, value);
-    if (name !== undefined) return checker.getTypeAtLocation(value.expression).getProperty(name);
+export function* members(
+  checker: ts.TypeChecker,
+  target: ts.Expression,
+  key: ts.Expression | string,
+) {
+  const receiver = checker.getTypeAtLocation(target);
+  if (typeof key === "string") {
+    const member = receiver.getProperty(key);
+    if (member) yield member;
+    return;
+  }
+  // A key like "save" | "send" may reach either method. Resolve the
+  // same finite set on reads and writes without including "cancel".
+  const type = checker.getTypeAtLocation(key);
+  for (const branch of type.isUnion() ? type.types : [type]) {
+    if (!branch.isStringLiteral()) continue;
+    const member = receiver.getProperty(branch.value);
+    if (member) yield member;
+  }
+}
+
+export function* assignmentSymbols(checker: ts.TypeChecker, value: ts.Expression) {
+  if (ts.isIdentifier(value)) {
+    const symbol = checker.getSymbolAtLocation(value);
+    if (symbol) yield symbol;
+  } else if (ts.isPropertyAccessExpression(value)) {
+    yield* members(checker, value.expression, value.name.text);
+  } else if (ts.isElementAccessExpression(value)) {
+    yield* members(checker, value.expression, value.argumentExpression);
   }
 }
 
