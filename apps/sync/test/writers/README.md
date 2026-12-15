@@ -44,23 +44,49 @@ ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" node --test apps/sy
 These checks are for isolated edits with no competing writers. A conflicting
 grade is allowed to change during reconciliation. Use the [authority tests](../authority.test.ts)
 and [offline scenarios](../offline-scenario.test.ts) for those cases.
+For [conflict decisions](../writer-conflict.test.ts), wait for both devices
+to agree on the winner and the retained version, then audit the next write.
+
+```text
+  Mac grade ----+
+                +--> relay orders both --> both devices display one conflict
+  phone grade --+                                 |
+                                   take the first snapshot here
+                                                  |
+                                 +----------------+---------------+
+                                 |                                |
+                               keep                             restore
+                                 |                                |
+                         decision row only            decision + changed rows
+                                 |                                |
+                                 +----> replay once on peer <-----+
+```
+
+A whole-file restore is different. It can remove the table containing
+pending grades without ever firing a row trigger. Test with an unsent
+grade in a closed database and a second backend that has never seen the
+profile. After rejection, reopen the original, compare the queued packet
+and replay it on the phone. A separate local profile must still accept
+a normal Anki backup.
 
 ## Writer coverage
 
-| Writer or boundary   | Evidence                                                                                                                                    | What to check                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Anki transactions    | [Row audit](../writer-audit.test.ts)                                                                                                        | Grade, undo, redo, note edits, tags, flags, deletion, deck rename, FSRS presets and library preferences.            |
-| Study queues         | [Day changes and filtered decks](../writer-queue.test.ts)                                                                                   | Restore each buried card independently. Compare membership after building, emptying and rebuilding a filtered deck. |
-| Native SQL bridge    | [Node](../writer-sql.test.ts) and [Swift](../../../mobile/modules/orbit-anki/tests/SQLCaptureTests.swift)                                   | Commit before restart, preserve statement boundaries, roll back on failure and keep private configuration local.    |
-| Repair               | [Database check](../writer-repair.test.ts)                                                                                                  | Move invalid note, card and history IDs together. Preserve the links and notify views of both IDs.                  |
-| Field identity       | [Races and restart](../field-layout.test.ts), [older packets](../field-compatibility.test.ts) and [conversion](../field-conversion.test.ts) | Swap fields with identical text. Stop at each cursor and check the labels and values together.                      |
-| Note type conversion | [Mapping, cloze, offline edits and undo](../writer-conversion.test.ts)                                                                      | Keep the review on the mapped card. Never publish half of a conversion that lost to a field edit.                   |
-| Templates and fields | [Field order](../writer-audit.test.ts) and [failed template swap](../writer-parts.test.ts)                                                  | Free the old names before installing new positions. Roll back the whole operation if a replacement fails.           |
-| Schema conversion    | [Schema checks](../writer-schema.test.ts) and [archives](../export.test.ts)                                                                 | Reject in-place conversion of a replica. Upgrade and downgrade ordinary files and export a stripped copy.           |
-| Bulk import          | [Row audit](../writer-audit.test.ts) and [fragment tests](../fragments.test.ts)                                                             | Check every imported row and publish only after the last fragment.                                                  |
-| Study sets           | [Row audit](../writer-audit.test.ts) and [migration](../study-sets.test.ts)                                                                 | Replicate membership, title and deletion separately from the cards.                                                 |
-| Conflict resolution  | [Recovery](../conflicts.test.ts) and [branches](../review-branch.test.ts)                                                                   | Check the winning schedule, compensating rows and decision together.                                                |
-| Attachment writes    | [Jobs](../attachment-jobs.test.ts) and [offline scenarios](../offline-scenario.test.ts)                                                     | Check the saved bytes, note references and retry behavior separately from collection rows.                          |
+| Writer or boundary   | Evidence                                                                                                                                                                                                    | What to check                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Anki transactions    | [Row audit](../writer-audit.test.ts)                                                                                                                                                                        | Grade, undo, redo, note edits, tags, flags, deletion, deck rename, FSRS presets and library preferences.            |
+| Browser commands     | [Bulk cards and tags](../writer-browser.test.ts)                                                                                                                                                            | Move and undo, flag, suspend and bury mixed selections. Check tag branches, note membership and cleanup.            |
+| Study queues         | [Day changes and filtered decks](../writer-queue.test.ts)                                                                                                                                                   | Restore each buried card independently. Compare membership after building, emptying and rebuilding a filtered deck. |
+| Native SQL bridge    | [Node](../writer-sql.test.ts) and [Swift](../../../mobile/modules/orbit-anki/tests/SQLCaptureTests.swift)                                                                                                   | Commit before restart, preserve statement boundaries, roll back on failure and keep private configuration local.    |
+| Repair               | [Database check](../writer-repair.test.ts)                                                                                                                                                                  | Move invalid note, card and history IDs together. Preserve the links and notify views of both IDs.                  |
+| Field identity       | [Races and restart](../field-layout.test.ts), [older packets](../field-compatibility.test.ts) and [conversion](../field-conversion.test.ts)                                                                 | Swap fields with identical text. Stop at each cursor and check the labels and values together.                      |
+| Note type conversion | [Mapping, cloze, offline edits and undo](../writer-conversion.test.ts)                                                                                                                                      | Keep the review on the mapped card. Never publish half of a conversion that lost to a field edit.                   |
+| Templates and fields | [Field order](../writer-audit.test.ts) and [failed template swap](../writer-parts.test.ts)                                                                                                                  | Free the old names before installing new positions. Roll back the whole operation if a replacement fails.           |
+| Schema conversion    | [Schema checks](../writer-schema.test.ts) and [archives](../export.test.ts)                                                                                                                                 | Reject in-place conversion of a replica. Upgrade and downgrade ordinary files and export a stripped copy.           |
+| Bulk import          | [Row audit](../writer-audit.test.ts) and [fragment tests](../fragments.test.ts)                                                                                                                             | Check every imported row and publish only after the last fragment.                                                  |
+| Study sets           | [Row audit](../writer-audit.test.ts) and [migration](../study-sets.test.ts)                                                                                                                                 | Replicate membership, title and deletion separately from the cards.                                                 |
+| File replacement     | [Native paths](../writer-replacement.test.ts), [desktop rollback](../../../desktop/test/collection-install.test.ts) and [archives](../../../../packages/anki-renderer/test/full-collection-package.test.ts) | Reject a paired target and a private incoming queue before changing the database or media.                          |
+| Conflict resolution  | [Row audit](../writer-conflict.test.ts), [recovery](../conflicts.test.ts) and [branches](../review-branch.test.ts)                                                                                          | Check the winning schedule, compensating rows and decision together.                                                |
+| Attachment writes    | [Jobs](../attachment-jobs.test.ts) and [offline scenarios](../offline-scenario.test.ts)                                                                                                                     | Check the saved bytes, note references and retry behavior separately from collection rows.                          |
 
 The inventory test checks every upstream table and the three capture triggers
 on each shared table after reopen. File clocks in `col`, local UI settings,
@@ -69,6 +95,6 @@ separate tests. An external SQLite connection has no access to the paired
 owner's temporary triggers and cannot safely edit this database.
 
 **Still open.** Map remaining app commands and maintenance paths to the
-independent audit, including file replacement and conflict decisions. Include both equal and distinct values when extending
-the field tests. Equal text hides an identity change from a comparison by
-position alone.
+independent audit, including preset changes that reschedule existing cards.
+Include both equal and distinct values when extending the field tests.
+Equal text hides an identity change from a comparison by position alone.
