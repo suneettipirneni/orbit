@@ -196,7 +196,7 @@ actor Collection {
             ($0["name"] as? String)?.caseInsensitiveCompare(name) == .orderedSame && $0["id"] as? String != id
         }) { throw OrbitError("A deck with this name already exists.") }
         if let id {
-            try commitEdit(ticket, method: "RenameDeck", input: ["deckId": id, "newName": name])
+            try commitEdit(ticket, change: .deck(id: id, name: name))
             return id
         }
         var deck = try call("NewDeck")

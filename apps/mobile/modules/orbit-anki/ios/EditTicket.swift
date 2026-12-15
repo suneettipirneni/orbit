@@ -13,10 +13,11 @@ import Foundation
 // private journal needs the fingerprint, and no draft is copied into it.
 struct EditTicket: Sendable {
     let id: String
-    let kind: String
+    enum Kind: String, Sendable { case note, deck }
+    let kind: Kind
     let fingerprint: String
 
-    private init<T: Encodable>(_ id: String, kind: String, input: T) throws {
+    private init<T: Encodable>(_ id: String, kind: Kind, input: T) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         self.id = id
@@ -25,14 +26,14 @@ struct EditTicket: Sendable {
     }
 
     static func note(_ id: String, _ draft: NoteDraft) throws -> Self {
-        try Self(id, kind: "note", input: draft)
+        try Self(id, kind: .note, input: draft)
     }
 
     static func deck(_ id: String, name: String, deck: String, expected: String) throws -> Self {
-        try Self(id, kind: "deck", input: [deck, expected, name])
+        try Self(id, kind: .deck, input: [deck, expected, name])
     }
 
-    var object: Object { ["id": id, "kind": kind, "fingerprint": fingerprint] }
+    var object: Object { ["id": id, "kind": kind.rawValue, "fingerprint": fingerprint] }
 }
 
 extension Collection {
@@ -42,11 +43,40 @@ extension Collection {
 
     // This is a synchronous actor call. No incoming operation can land
     // between checking the editor's revision and applying its update.
-    func commitEdit(_ ticket: EditTicket?, method: String, input: Object) throws {
+    func commitEdit(_ ticket: EditTicket?, change: EditorChange) throws {
         if let ticket, orbitLink != nil {
-            try call("OrbitEdit", ["edit": ticket.object, "input": input])
+            // The paired writer selects its native operation from the
+            // receipt. Reject mismatches before a ticket can attest to
+            // a different edit from the one the local writer would run.
+            guard ticket.kind == change.kind else { throw OrbitError("Unexpected edit ticket.") }
+            try call("OrbitEdit", ["edit": ticket.object, "input": change.input])
         } else {
-            try call(method, input)
+            switch change {
+            case .note: try call("UpdateNotes", change.input)
+            case .deck: try call("RenameDeck", change.input)
+            }
+        }
+    }
+}
+
+// Local profiles and paired profiles share the same payload. Keep the
+// two shapes here so the editor cannot pass a free-form RPC name or
+// accidentally wrap a deck rename in a note update.
+enum EditorChange {
+    case note(Object)
+    case deck(id: String, name: String)
+
+    var kind: EditTicket.Kind {
+        switch self {
+        case .note: .note
+        case .deck: .deck
+        }
+    }
+
+    var input: Object {
+        switch self {
+        case .note(let note): ["notes": [note]]
+        case .deck(let id, let name): ["deckId": id, "newName": name]
         }
     }
 }

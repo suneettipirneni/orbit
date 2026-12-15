@@ -113,6 +113,25 @@ how that host opens the collection and records writes before updating the
 table. A label can match an RPC name. Computed names and direct SQL can
 escape this scan entirely.
 
+The [dispatch checks](../writer-dispatch.test.ts) follow the next layer.
+They flag changes to computed TypeScript calls, SQL other than ordinary
+SELECTs, and database handles without an explicit read-only option. On
+iOS the collection forwards RPC names and SQL through a single handle.
+The other variable SQL argument in `filterValues` chooses one of four
+catalog SELECTs. These checks recognize the current call shapes. An alias
+or a changed expression inside an existing helper still needs review.
+
+When reviewing a new database handle, identify the file it can change.
+
+- The live collection uses native capture. The desktop full-sync request
+  updates Anki's local schema timestamps. Connection pragmas control
+  locking and journaling. Neither changes a shared study record.
+- The local study shelf and Anki media index use separate files. A
+  paired study set goes through the shared native writer.
+- Comparison, migration, simulation, rotation and package preparation
+  can alter a private copy. In particular the metadata reader can rewrite
+  collations. Verify the caller made a copy before passing a path to it.
+
 Two examples show why the behavioral checks matter.
 
 - [Applying an exact study patch](../writer-study-patch.test.ts) can suspend
@@ -135,7 +154,15 @@ Two examples show why the behavioral checks matter.
   log before retrying. Anki clears both history stacks on rollback, so
   reject stale menu actions and replay the user's intent as a fresh edit.
   Verify the peer after that edit and each subsequent undo and redo.
+- The [iOS editor](../../../mobile/modules/orbit-anki/tests/EditRollbackTests.swift)
+  fails the packet insert and receipt insert separately. Reopen before
+  retrying and verify that duplicate submissions produce one packet per
+  save. The [local-only test](../../../mobile/modules/orbit-anki/tests/LocalOnlyTests.swift)
+  exercises the same editor without a server.
+- [Saved filters](../writer-audit.test.ts) exercise both configuration
+  commands. [Filtered decks](../writer-queue.test.ts) exercise empty and
+  rebuild. Reject the first packet, compare all shared rows, then retry
+  and compare the peer.
 
-**Still open.** Audit indirect calls on iOS and direct database calls on each host. Include
-both equal and distinct values when extending the field tests. Equal text
+Include both equal and distinct values when extending the field tests. Equal text
 hides an identity change from a comparison by position alone.

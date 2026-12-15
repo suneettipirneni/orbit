@@ -123,7 +123,7 @@ extension Collection {
         if draft.id == nil {
             try call("AddNote", ["note": note, "deckId": draft.deckID])
         } else {
-            try commitEdit(ticket, method: "UpdateNotes", input: ["notes": [note]])
+            try commitEdit(ticket, change: .note(note))
         }
         if orbitLink != nil { Task { await transfers.wake() } }
         widgetsChanged()

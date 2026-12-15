@@ -57,5 +57,22 @@ export async function auditPair(group: Group) {
     }
     return keys;
   }
-  return { db, owner, peer, audit };
+  // For commands that do not depend on an existing undo stack, fail
+  // the next enqueue and repeat the same user action on a clean journal.
+  // DDL clears Anki history, so menu tests arm their own trigger earlier.
+  async function auditRetry(action: () => void) {
+    const before = snapshot(db);
+    db.query(`CREATE TEMP TRIGGER fail_capture BEFORE INSERT ON orbit_outbox
+      BEGIN SELECT RAISE(ABORT,'journal failed'); END`);
+    try {
+      assert.throws(action, /journal failed/);
+    } finally {
+      db.query("DROP TRIGGER fail_capture");
+    }
+    assert.deepEqual(snapshot(db), before);
+    for (const table of ["orbit_outbox", "orbit_touched", "orbit_shadow"])
+      assert.deepEqual(db.query("SELECT 1 FROM " + table), []);
+    return audit(action);
+  }
+  return { db, owner, peer, audit, auditRetry };
 }

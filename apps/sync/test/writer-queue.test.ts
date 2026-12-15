@@ -10,7 +10,7 @@ import { filteredCommands } from "../../../packages/collection/src/native/decks/
 import { config, setConfig } from "../../../packages/collection/src/native/config.ts";
 
 test("building, emptying and rebuilding a filtered deck restores card membership", async (t) => {
-  const { db, audit } = await auditPair(fixture(t));
+  const { db, audit, auditRetry } = await auditPair(fixture(t));
   const filters = filteredCommands(db);
   let deckId = 0;
   await audit(() => {
@@ -22,8 +22,8 @@ test("building, emptying and rebuilding a filtered deck restores card membership
     }).id;
   });
   assert.equal(db.query("SELECT id FROM cards WHERE did=?", [deckId]).length, 2);
-  await audit(() => filters.manageFilter({ deckId, action: "empty" }));
-  await audit(() => filters.manageFilter({ deckId, action: "rebuild" }));
+  await auditRetry(() => filters.manageFilter({ deckId, action: "empty" }));
+  await auditRetry(() => filters.manageFilter({ deckId, action: "rebuild" }));
   assert.equal(db.query("SELECT id FROM cards WHERE did=?", [deckId]).length, 2);
 });
 

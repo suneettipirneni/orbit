@@ -97,3 +97,11 @@ test("paired study sets capture references and tombstones without modifying the 
   const [[deletedAt]] = db.query("SELECT deleted_at FROM orbit_sets WHERE id=?", [id]);
   await audit(() => edit({ op: "restore", id, deletedAt }));
 });
+
+test("both configuration commands roll back when the offline queue cannot accept the edit", async (t) => {
+  const { db, auditRetry } = await auditPair(fixture(t));
+  // Both routes use the same key so the second rollback must preserve
+  // an existing value as well as leave the first missing key absent.
+  await auditRetry(() => setConfig(db, "savedFilters", { Learn: "is:learn" }, false));
+  await auditRetry(() => setConfig(db, "savedFilters", { Review: "is:review" }, true));
+});
