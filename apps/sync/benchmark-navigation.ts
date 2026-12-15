@@ -22,7 +22,7 @@ for (const mode of modes) {
     const runs = [];
     const searches: number[] = [];
     for (let i = 0; i < launches; i++) {
-      const { databasePath, network } = await profile(fixture(t), source, mode);
+      const { databasePath, network, loss } = await profile(fixture(t), source, mode);
       const engine = startWorkspaceEngine({ databasePath, profile: "Benchmark" });
       // Hold both exchange calls past the final frame. No retry timeout
       // can make a blocked render look responsive under this condition.
@@ -77,6 +77,7 @@ for (const mode of modes) {
         }
         const result = await navigation(page, repetitions);
         network?.check();
+        loss?.check();
         if (mode === "storm") {
           // A healthy first read and one later failure cannot prove that
           // the client recovered each time. Check each interval separately.
@@ -86,8 +87,9 @@ for (const mode of modes) {
             assert(observed.includes(index % 2 ? 200 : 400), JSON.stringify({ index, observed }));
           });
         }
-        if (mode === "lost-reply") {
-          assert(replies.includes(400) && replies.includes(200), JSON.stringify(replies));
+        if (mode === "lost-reply" || mode === "packet-loss") {
+          if (mode === "lost-reply") assert(replies.includes(400), JSON.stringify(replies));
+          assert(replies.includes(200), JSON.stringify(replies));
           const status = await engine.call("orbitLocalStatus", {});
           assert.equal(status?.cursor, 1);
           assert.equal(status.pending, 0);

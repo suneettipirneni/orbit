@@ -7,10 +7,12 @@ import { join } from "node:path";
 import { openCollection } from "@orbit/anki-core";
 import { seedBrowserLibrary } from "../../../../packages/collection/test/fixtures/browser-library.ts";
 import type { fixture } from "../fixture.ts";
+import { lossyRelay } from "../lossy-relay.ts";
 import { reviewNetwork } from "../review-network.ts";
 
-export const modes = ["local", "healthy", "offline", "stalled", "lost-reply", "storm"] as const;
-type Mode = (typeof modes)[number];
+const standard = ["local", "healthy", "offline", "stalled", "lost-reply", "storm"] as const;
+type Mode = (typeof standard)[number] | "packet-loss";
+export const modes: readonly Mode[] = process.env.ORBIT_NETEM === "1" ? ["packet-loss"] : standard;
 
 export function seed(folder: string, historyEnd = Date.now()) {
   const path = join(folder, "baseline.anki2");
@@ -45,19 +47,21 @@ export async function profile(group: ReturnType<typeof fixture>, source: string,
       ? await reviewNetwork(server.url, mode)
       : undefined;
   if (network) group.cleanup.push(network.close);
+  const loss = server && mode === "packet-loss" ? lossyRelay(server.url) : undefined;
+  if (loss) group.cleanup.push(loss.close);
   if (server) {
     if (mode === "offline" || mode === "stalled") await server.close();
     using db = openCollection(path);
     db.invoke("OrbitSync", { action: "enable", key: group.config.key });
     // Give the proxy a real upload to acknowledge. Change one flag before
     // launch so a retry cannot invalidate the grid during navigation.
-    if (mode === "lost-reply")
+    if (mode === "lost-reply" || mode === "packet-loss")
       db.query("UPDATE cards SET flags=1 WHERE id=(SELECT max(id) FROM cards)");
     writeFileSync(
       join(folder, "orbit-sync.json"),
-      JSON.stringify({ ...group.config, url: network?.url ?? server.url }),
+      JSON.stringify({ ...group.config, url: loss?.url ?? network?.url ?? server.url }),
       { mode: 0o600 },
     );
   }
-  return { databasePath: path, network };
+  return { databasePath: path, network, loss };
 }
