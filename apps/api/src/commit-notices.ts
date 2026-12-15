@@ -10,9 +10,12 @@ export function workspaceServer(call: WorkspaceCall, desktop: boolean, handle: R
   return createServer((req, res) => {
     if (desktop || !call.observeCommits || req.url !== "/api") return handle(req, res);
     call.observeCommits(
-      (scope) => {
-        // A request may have multiple commits. Keep the strongest hint.
-        if (!res.headersSent && !res.destroyed && !reviewChanged(res)) res.setHeader(header, scope);
+      ({ scope, upload }) => {
+        if (res.headersSent || res.destroyed) return;
+        // A request can commit more than once. Keep the broadest refresh
+        // and remember any upload, even if a private write follows it.
+        if (!reviewChanged(res)) res.setHeader(header, scope);
+        if (upload) res.setHeader("Orbit-Sync-Activity", "1");
       },
       () => handle(req, res),
     );

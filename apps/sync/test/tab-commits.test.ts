@@ -24,6 +24,11 @@ async function loseReply(page: Page, command: "saveNote" | "organizeDeck" | "gra
     if (name !== command) return route.continue();
     const response = await route.fetch();
     assert.equal(response.status(), 200);
+    // The React review mutation already wakes the writer on settlement.
+    assert.equal(
+      response.headers()["orbit-sync-activity"],
+      command === "gradeStudyCard" ? "peers" : "1",
+    );
     await route.abort("connectionreset");
   });
   return calls;
@@ -206,7 +211,10 @@ test("only the request making a local change can notify other tabs", async (t) =
     });
     await response.text();
     assert.equal(response.status, status);
-    return response.headers.get("Orbit-Local-Commit");
+    return [
+      response.headers.get("Orbit-Local-Commit"),
+      response.headers.get("Orbit-Sync-Activity"),
+    ];
   }
   // The two saves can both wake the relay during an unrelated read.
   // Each HTTP response must still carry just its own command's scope.
@@ -221,9 +229,14 @@ test("only the request making a local change can notify other tabs", async (t) =
       }),
       send("orbitLocalStatus", {}),
     ]),
-    ["review", null, "workspace", null],
+    [
+      ["review", "1"],
+      [null, null],
+      ["workspace", "1"],
+      [null, null],
+    ],
   );
-  assert.equal(await send("createDeck", deck, 400), null);
+  assert.deepEqual(await send("createDeck", deck, 400), [null, null]);
 });
 
 test("a recovered deck rename wakes another tab while the relay is offline", options, async (t) => {
@@ -387,3 +400,34 @@ test("a recovered grade refreshes the other tab and uploads once", options, asyn
   assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
   assert.deepEqual(errors, []);
 });
+
+test(
+  "clearing private history refreshes another tab without asking it to upload",
+  options,
+  async (t) => {
+    const { reader, writer, engine, peer, errors } = await tabs(t);
+    const cardIds = peer.db.query("SELECT id FROM cards LIMIT 1").map(([id]) => Number(id));
+    await engine.call("changeCards", { cardIds, action: "suspend" });
+    await engine.call("changeCards", { cardIds, action: "unsuspend" });
+    await writer.locator("#workspace-nav").getByText("Study sets", { exact: true }).click();
+    await writer.locator(".set-today").click();
+    await button(writer, "Study set options").click();
+    await writer.getByText("Clear history…", { exact: true }).click();
+    // Watch the actual cross-tab message. The relay is offline, so counting
+    // network calls alone would miss a wake suppressed by retry backoff.
+    const notice = reader.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const channel = new BroadcastChannel("orbit:collection");
+          channel.onmessage = ({ data }) => {
+            if (data === "progress") return;
+            channel.close();
+            resolve(data);
+          };
+        }),
+    );
+    await button(writer, "Clear history").click();
+    assert.equal(await notice, "workspace");
+    assert.deepEqual(errors, []);
+  },
+);

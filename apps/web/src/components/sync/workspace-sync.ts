@@ -11,7 +11,7 @@
 // refresh a deck list while leaving the question on screen untouched.
 
 import { createProfileAdapter, createSyncClient } from "@orbit/sync-client";
-import { request } from "../../lib/api";
+import { request, type LocalCommit } from "../../lib/api";
 import { mediaChannel } from "./media-channel";
 
 // Browser tabs share the local database. The one that advances the cursor
@@ -26,8 +26,11 @@ function refresh(reviewChanged = true) {
   );
 }
 function notifyLocalCommit(event: Event) {
-  const workspace = (event as CustomEvent).detail === "workspace";
-  tabs?.postMessage(workspace ? "workspaceCommit" : "commit");
+  const { scope, upload } = (event as CustomEvent<LocalCommit>).detail;
+  // A private edit, like clearing local history, uses the same read-only
+  // notification as a peer update. Neither adds work for another uploader.
+  if (upload) tabs?.postMessage(scope === "workspace" ? "workspaceCommit" : "commit");
+  else tabs?.postMessage(scope === "workspace" ? "workspace" : "refresh");
 }
 function changed(_keys?: readonly string[], reviewChanged = true) {
   if (window.orbitQuit) return;

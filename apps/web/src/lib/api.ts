@@ -1,5 +1,7 @@
 import type { Commands, Library } from "@orbit/contracts";
 
+export type LocalCommit = { scope: "review" | "workspace"; upload: boolean };
+
 const token = location.hash.slice(1) || sessionStorage.getItem("orbit-session");
 if (location.hash) {
   sessionStorage.setItem("orbit-session", location.hash.slice(1));
@@ -33,12 +35,16 @@ export async function request<K extends keyof Commands>(
     response.ok &&
     ((command === "saveNoteResult" && result === true) ||
       ((command === "organizeDeckResult" || command === "studyGradeResult") && result != null));
-  const commit = recovered ? "review" : response.headers.get("Orbit-Local-Commit");
-  if (commit === "review" || commit === "workspace")
-    window.dispatchEvent(new CustomEvent("orbit:localCommit", { detail: commit }));
-  if (!response.ok) throw new Error(result.error || "Could not reach the collection.");
-  if (recovered || response.headers.get("Orbit-Sync-Activity") === "1")
+  const scope = recovered ? "review" : response.headers.get("Orbit-Local-Commit");
+  const activity = response.headers.get("Orbit-Sync-Activity");
+  const upload = recovered || activity === "1" || activity === "peers";
+  if (scope === "review" || scope === "workspace")
+    window.dispatchEvent(
+      new CustomEvent<LocalCommit>("orbit:localCommit", { detail: { scope, upload } }),
+    );
+  if (activity === "1" || (recovered && command !== "studyGradeResult"))
     window.dispatchEvent(new Event("orbit:syncActivity"));
+  if (!response.ok) throw new Error(result.error || "Could not reach the collection.");
   return result;
 }
 export async function getLibrary(signal?: AbortSignal) {

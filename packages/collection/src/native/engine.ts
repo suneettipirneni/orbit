@@ -1,10 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { startNodeProcess, type CommitScope } from "./process-channel.ts";
+import { startNodeProcess, type CommitNotice } from "./process-channel.ts";
 import type { Call } from "@orbit/contracts";
 
-type Listener = (scope: CommitScope) => void;
+type Listener = (notice: CommitNotice) => void;
 export type WorkspaceCall = Call & {
-  syncActivity?(): number;
   observeCommits?(listener: Listener, run: () => void): void;
 };
 
@@ -25,7 +24,6 @@ export function startWorkspaceEngine(
 ) {
   const worker = launch(source);
   let sequence = 0;
-  let syncActivity = 0;
   // A single web request can run several owner commands. Capture its
   // listener at submission because the IPC reply runs in another context.
   const commits = new AsyncLocalStorage<Listener>();
@@ -58,7 +56,6 @@ export function startWorkspaceEngine(
   worker.onMessage((m) => {
     if (m.event) {
       if (m.event === "ready") signalReady();
-      if (m.event === "syncActivity") syncActivity++;
       notify?.(m.event);
       return;
     }
@@ -97,11 +94,8 @@ export function startWorkspaceEngine(
       }
     });
   };
-  // Browser hosts do not receive Electron events. Let the local API
-  // detect an outbox wake during a command without another owner call.
   return {
     call: Object.assign(call, {
-      syncActivity: () => syncActivity,
       observeCommits: (listener: Listener, run: () => void) => commits.run(listener, run),
     }),
     ready,

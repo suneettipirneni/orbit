@@ -1,4 +1,4 @@
-import type { CollectionReply, CommitScope } from "./process-channel.ts";
+import type { CollectionReply, CommitNotice } from "./process-channel.ts";
 import { port } from "./process-port.ts";
 import type { ProfileSource } from "./engine.ts";
 import {
@@ -39,7 +39,7 @@ function callRoute(routes: object, command: string, input: Record<string, unknow
 async function dispatch(
   command: string,
   input: Record<string, unknown>,
-  committed: (scope: CommitScope) => void,
+  committed: (notice: CommitNotice) => void,
 ) {
   if (closing) throw Error("The collection is closing.");
   if (command === "quitWorkspace") {
@@ -118,7 +118,7 @@ async function dispatch(
       // deletion refreshes open views without interrupting the relay.
       if (scope || history || before !== current.privateRevision()) {
         const target = scope ?? (history ? "review" : "workspace");
-        committed(target);
+        committed({ scope: target, upload: !!scope });
         notify(target === "workspace" ? "orbitWorkspaceRefresh" : "refresh");
         if (scope) current.orbit?.wake();
       }
@@ -138,8 +138,8 @@ async function reply(message: { id: number; command: string; input: Record<strin
   // never announce another command's change as its own.
   const receipt: CollectionReply = { id: message.id };
   try {
-    const result = await dispatch(message.command, message.input, (scope) => {
-      receipt.committed = scope;
+    const result = await dispatch(message.command, message.input, (notice) => {
+      receipt.committed = notice;
     });
     port.postMessage({ ...receipt, result: result ?? null });
   } catch (error) {
