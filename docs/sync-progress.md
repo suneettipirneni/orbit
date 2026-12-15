@@ -2,15 +2,15 @@
 
 <!-- sync:summary -->
 
-**69.7% verified · 30.3% remaining**
+**71.1% verified · 28.9% remaining**
 
-53 of 76 checks verified. Of the 23 remaining, 8 are partial and 15 are open.
+54 of 76 checks verified. Of the 22 remaining, 8 are partial and 14 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
-| 2. Two replicas              | 12/13    | 0       | 1    | 92.3%    |
+| 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 7/19     | 7       | 5    | 36.8%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
@@ -70,7 +70,7 @@ It never awards credit based on a test count.
 - [x] Pause incompatible clients and servers [without losing the queued grade](../apps/sync/test/update-browser.test.ts).
 - [x] Compare offline grades, note edits and renames with an [independent three-device model](../apps/sync/test/offline-scenario.test.ts).
 - [x] Compare [normalized state](../apps/sync/test/convergence.ts) at every drained prefix, including tombstones, conflicts and media references. [Batch and single-entry replay](../apps/sync/test/replay-prefix.ts) cover the nine concurrent writes. [Creation and deletion](../apps/sync/test/offline-attachment.ts) cover the last two positions in each seeded round.
-- [ ] Compare native golden fixtures across Swift, Node and unmodified Anki for FSRS, custom scheduling, filtered decks and rollover.
+- [x] Compare [Node grades and ordered replay](../apps/sync/test/scheduling.test.ts) and [Swift results](../apps/mobile/modules/orbit-anki/tests/SchedulingParityTests.swift) with [unmodified Anki](../apps/sync/test/scheduling/stock.py) after grading and undo. Cover FSRS, custom scheduling results, both filtered deck modes and rollover.
 
 ## 3. Real devices and recovery
 

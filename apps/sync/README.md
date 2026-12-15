@@ -1032,11 +1032,27 @@ servers and opens disposable profiles in Chrome, Electron and the iOS test
 host. Keep the simulator available until the Mac verifies the returned
 review history and files. The separate Anki sync checks use a local test server.
 
-The [archive compatibility test](test/export.test.ts) runs the unmodified Anki
+The [archive compatibility test](test/export.test.ts) and
+[scheduling comparisons](test/scheduling.test.ts) run the unmodified Anki
 Python backend when the project's `.venv` exists. Run `uv sync --frozen` first or
 set `ORBIT_STOCK_ANKI_PYTHON` to a Python environment with the locked Anki wheel.
 CI sets this path explicitly so a missing Anki installation fails the test.
 The app and relay run without Python.
+
+Each scheduling case starts with identical cards on every device. The
+[reference runner](test/scheduling/stock.py) grades its own copy using the
+same tap time and reading duration. The [Swift test](../mobile/modules/orbit-anki/tests/SchedulingParityTests.swift)
+checks the Mac's grade and undo separately, then grades a fresh copy on iOS
+for FSRS, filtered study, preview and an overnight learning step. A custom
+scheduling script stays on the Mac. The phone receives the resulting
+interval and card data. To rerun just these checks after the builds above,
+use the same Python environment and run
+
+```sh
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" \
+ORBIT_SYNC_SIMULATOR="<iPhone UDID>" \
+node --test apps/sync/test/{scheduling,ios}.test.ts
+```
 
 The final [commit tests](test/commit/run.sh) build two dedicated writers in
 `packages/anki-core/.cache/commit-probe`. Each writer stops itself with

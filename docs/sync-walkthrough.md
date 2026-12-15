@@ -450,6 +450,34 @@ alone would miss a damaged recording. We compare the file bytes too.
 After deletion, we check that the card and note are gone and that their
 deletion records, called **tombstones**, remain.
 
+### What if both copies agree on the wrong due date?
+
+Suppose a card has an 18-hour learning step and the study day ends in
+12 hours. After an **Again** tap, Anki moves the card into the next
+study day's queue. If Orbit put it in today's learning queue on both
+devices, comparing the Mac and phone would still pass.
+
+The [scheduler test](../apps/sync/test/scheduling.test.ts) gives a third
+copy to [unmodified Anki](../apps/sync/test/scheduling/stock.py). It
+receives the same original card, rating, tap time and reading duration.
+It calculates the next interval itself.
+
+```text
+starting card          after Again              after Undo
+    |                       |                       |
+    +-- stock Anki ------> grade ----------------> undo
+    +-- Orbit on Mac ----> grade ----------------> undo
+    +-- Orbit on iOS ----> apply Mac grade ------> apply Mac undo
+                            |                       |
+                      compare all three       compare all three
+```
+
+The checks include the review history and the deck's daily counters.
+Comparing only the last column would miss a phone that skipped both
+changes. We also repeat the comparison with a tap made directly on iOS.
+The one exception is a custom rule installed only on the Mac. The phone
+should receive its 17-day interval and card data without running the rule.
+
 ## 7. What else can go wrong?
 
 | Situation                                               | Where to follow the decision                                                                                                           | Test                                                                   |

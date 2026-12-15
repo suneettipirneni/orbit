@@ -15,6 +15,8 @@ import { importDeck } from "./import-fixture.ts";
 import { bind } from "../accounts/registry.ts";
 import { accounts } from "./account-fixture.ts";
 import { grade } from "./fixture.ts";
+import { skipStockAnki } from "./stock-anki.ts";
+import { schedulingSimulator } from "./scheduling/simulator.ts";
 import { credential, manage, verifier } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
@@ -145,12 +147,17 @@ test(
     const address = seed.address();
     assert(address && typeof address === "object");
     const endpoint = "http://127.0.0.1:" + address.port + route;
+    const scheduling = skipStockAnki ? undefined : await schedulingSimulator(t);
     const { stdout } = await promisify(execFile)(
       "bash",
       ["apps/mobile/test-engine.sh", simulator!],
       {
         cwd: new URL("../../../", import.meta.url),
-        env: { ...process.env, TEST_RUNNER_ORBIT_TEST_SEED: endpoint },
+        env: {
+          ...process.env,
+          TEST_RUNNER_ORBIT_TEST_SEED: endpoint,
+          TEST_RUNNER_ORBIT_TEST_SCHEDULING: scheduling?.url,
+        },
         maxBuffer: 16 * 1024 * 1024,
       },
     ).catch((error: { stdout?: string }) => {
@@ -168,6 +175,7 @@ test(
         .filter((line) => line.includes("tests passed") || line.includes("TEST SUCCEEDED"))
         .join("\n"),
     );
+    scheduling?.verify();
     assert.ok(served, "Simulator did not fetch the disposable collection");
     const sessions = await manage(owner, { action: "list" });
     assert(

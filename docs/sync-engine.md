@@ -900,9 +900,17 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   [domain hashes](../apps/sync/test/convergence.ts) including schedules, review
   IDs, tombstones, counters, conflicts, media references and actual file bytes.
   Keep device-local IDs and caches out of the comparison. Save failing seeds.
-- Run native golden fixtures through Rust, Node and Swift. Compare no-conflict replay to a
-  directly operated Anki collection, including FSRS, custom scheduling, rollover, undo and
-  filtered decks. Include a third device joining from a compacted snapshot.
+- The [scheduling fixtures](../apps/sync/test/scheduling/seed.ts) compare a grade and
+  its undo with [stock Anki](../apps/sync/test/scheduling/stock.py). The Rust relay
+  orders the Mac's changes. [Node](../apps/sync/test/scheduling/exercise.ts) and
+  [Swift](../apps/mobile/modules/orbit-anki/tests/SchedulingParityTests.swift) apply
+  them separately so a missing grade cannot hide behind a successful undo. Compare
+  the full schedule, review log and daily deck counters. For FSRS, filtered study,
+  preview and rollover, compare direct iOS answers too. For custom scheduling the
+  reference applies the same explicit rule to Anki's proposed answer. Only the Mac
+  runs the script. The phone must receive its result without acquiring the script.
+  Extending this comparison to a third device joining from a compacted snapshot
+  remains part of the compaction work.
 - The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes
   to it that touch app, package or build paths. It runs the [Mac checks](../apps/sync/README.md#verify)
   with the Rust relay, Chrome, Electron, an [iOS simulator](../apps/mobile/README.md)

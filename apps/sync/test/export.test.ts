@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, open, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +8,7 @@ import { startWorkspaceEngine } from "../../../packages/collection/src/native/en
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { extractDatabase } from "../../../packages/anki-renderer/src/node/package/archive.ts";
 import { writeCollectionPackage } from "../../../packages/anki-renderer/src/node/package/write-collection.ts";
-import { python } from "../../../packages/collection/test/legacy-engine.ts";
+import { runStockAnki, skipStockAnki } from "./stock-anki.ts";
 import { fixture, grade } from "./fixture.ts";
 
 // Look at the actual SQLite image before a reader can upgrade its schema
@@ -107,23 +106,11 @@ test("backups and exports retain offline study without copying the replica", asy
   assert.deepEqual(reopened.pending(), before);
   assert.deepEqual(reopened.db.query("SELECT name FROM orbit_sets"), [[privateTitle]]);
 
-  const interpreter = process.env.ORBIT_STOCK_ANKI_PYTHON ?? python;
   await t.test(
     "stock Anki imports, checks and reopens every archive",
-    {
-      skip:
-        !process.env.ORBIT_STOCK_ANKI_PYTHON &&
-        !existsSync(python) &&
-        "Run uv sync --frozen for stock Anki",
-    },
+    { skip: skipStockAnki },
     () => {
-      execFileSync(
-        interpreter,
-        ["-I", join(import.meta.dirname, "stock-archive.py"), ...archives],
-        {
-          input: JSON.stringify(expected),
-        },
-      );
+      runStockAnki(join(import.meta.dirname, "stock-archive.py"), archives, expected);
     },
   );
 });
