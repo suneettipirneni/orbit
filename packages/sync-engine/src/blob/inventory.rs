@@ -37,8 +37,20 @@ pub(super) fn read(root: &Path, name: &str) -> io::Result<Option<BTreeSet<String
     Ok(Some(list.lines().map(str::to_owned).collect()))
 }
 
-/// Call from a single publisher after all writes succeed. A missing
-/// local file on a later run is not permission to forget an old chunk.
+/// Two publishers can both pass the inventory check before either writes.
+/// Lock a stable sibling because saving replaces the inventory by rename.
+/// Leave the empty file in place so all processes lock the same file even
+/// across retries. The OS releases the lock when the handle closes.
+pub(super) fn lock(root: &Path, name: &str) -> io::Result<fs::File> {
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(root.join(format!("{name}.lock")))?;
+    file.try_lock()?;
+    Ok(file)
+}
+
+/// A missing local file on a later run is not permission to forget an old chunk.
 pub(super) fn check(root: &Path, name: &str, ids: &BTreeSet<String>) -> io::Result<()> {
     if !ids.iter().all(|id| super::valid_id(id))
         || read(root, name)?.is_some_and(|old| !old.is_subset(ids))

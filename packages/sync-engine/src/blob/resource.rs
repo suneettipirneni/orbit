@@ -80,6 +80,9 @@ impl BlobFiles {
     /// Never advance the inventory after a partial upload. A retry writes
     /// the same digest keys and cannot forget previously published files.
     pub async fn publish(&self, root: &Path, store: &BlobStore) -> io::Result<()> {
+        // Fail before any bucket traffic if another process is publishing.
+        // A nonblocking lock keeps the async worker free while uploads run.
+        let _publisher = inventory::lock(root, self.inventory)?;
         let ids = self.ids(root)?;
         // Reject an incomplete local copy before paying for any network
         // requests. Check again at commit since uploads can take minutes.

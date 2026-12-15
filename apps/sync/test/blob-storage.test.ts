@@ -163,3 +163,30 @@ test("a successful upload with damaged readback cannot advance the seed inventor
   assert(readFileSync(inventory, "utf8").split("\n").includes(id));
   assert.deepEqual(bucket.get("/private/orbit/" + id), bytes);
 });
+
+test("only one publisher can update a seed inventory at a time", { timeout: 20000 }, async (t) => {
+  const reading = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let holdNext = false;
+  const { relay, objects, run } = await published(t, async () => {
+    if (holdNext) {
+      holdNext = false;
+      reading.resolve();
+      await release.promise;
+    }
+    return 200;
+  });
+  renameSync(objects + ".offline", objects);
+  holdNext = true;
+  const first = run("--publish-blobs", relay);
+  try {
+    // Hold the first process between PUT and verification. A second
+    // publisher must fail promptly even if its local seed is identical.
+    await Promise.race([reading.promise, first]);
+    await assert.rejects(run("--publish-blobs", relay), /Another publisher/);
+  } finally {
+    release.resolve();
+    await first;
+  }
+  await run("--publish-blobs", relay);
+});

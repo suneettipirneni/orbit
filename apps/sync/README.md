@@ -385,8 +385,10 @@ the local files again. If you also [offloaded media](#offload-attachment-history
 restore a complete backup before switching to local storage.
 
 Keep `blob-inventory.sha256` in the relay directory. Each successful
-publication records the encrypted object IDs there. Run one publisher
-at a time. After upgrading an older cloud deployment or restoring a
+publication records the encrypted object IDs there. One publisher at a
+time can hold the lock on `blob-inventory.sha256.lock`. Leave that empty file
+in place. The OS releases the lock when the publisher exits, even after a
+crash. This coordinates processes sharing one relay directory. After upgrading an older cloud deployment or restoring a
 backup, run `--publish-blobs` once with the complete local seed before
 using cloud backups. The relay cannot infer the set from encrypted
 manifests or unrelated files in a bucket.

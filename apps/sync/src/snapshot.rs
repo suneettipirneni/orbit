@@ -38,7 +38,10 @@ pub async fn publish(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     let Objects::Cloud(store) = open(root)? else {
         return Err("Set ORBIT_BLOB_URL before publishing.".into());
     };
-    SEED.publish(root, &store).await.map_err(|_| {
+    SEED.publish(root, &store).await.map_err(|error| {
+        if error.kind() == io::ErrorKind::WouldBlock {
+            return "Another publisher is updating the blob inventory. Retry after it finishes.";
+        }
         "Cannot publish blobs or save blob inventory. Check storage access and the local seed."
     })?;
     Ok(())
