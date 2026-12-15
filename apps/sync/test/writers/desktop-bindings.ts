@@ -1,0 +1,86 @@
+// Follow one link in a chain of aliases. A string identifies a method,
+// an expression leads to another binding, and a computed key requires
+// manual review because we cannot know its value until runtime.
+import ts from "typescript";
+
+// Keep the original spelling fallback for wrappers whose implementation
+// is external to this program. An opaque adapter.query(sql) still needs
+// review even if its initializer only names an untyped parameter.
+const operations = new Set([
+  "DatabaseSync",
+  "query",
+  "dbCommand",
+  "invoke",
+  "invokeAsync",
+  "invokeRaw",
+]);
+
+export function unwrap(value: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isTypeAssertionExpression(value) ||
+    ts.isNonNullExpression(value) ||
+    ts.isSatisfiesExpression(value)
+  )
+    value = value.expression;
+  return value;
+}
+
+// For an unresolved subscript the receiver can still identify the
+// bridge. Restrict this check to properties declared by anki-core so
+// indexing an unrelated table of UI callbacks stays out of the report.
+function nativeReceiver(checker: ts.TypeChecker, receiver: ts.Expression) {
+  const type = checker.getTypeAtLocation(unwrap(receiver));
+  return type
+    .getProperties()
+    .some(
+      (member) =>
+        operations.has(member.name) &&
+        member.declarations?.some((decl) =>
+          decl.getSourceFile().fileName.endsWith("/anki-core/src/index.ts"),
+        ),
+    );
+}
+
+function property(checker: ts.TypeChecker, value: ts.Expression) {
+  if (ts.isPropertyAccessExpression(value)) return value.name.text;
+  if (!ts.isElementAccessExpression(value)) return;
+  const key = checker.getTypeAtLocation(value.argumentExpression);
+  if (key.isStringLiteral()) return key.value;
+}
+
+// For a renamed destructured property, follow the source object too.
+// In "const { raw } = commands", raw may itself be an alias stored
+// on the object. For a native method the property name is sufficient.
+function binding(checker: ts.TypeChecker, item: ts.BindingElement) {
+  const key = item.propertyName ?? item.name;
+  if (!ts.isIdentifier(key) && !ts.isStringLiteralLike(key)) return;
+  if (operations.has(key.text)) return key.text;
+  const source = item.parent.parent;
+  if (!ts.isVariableDeclaration(source) || !source.initializer) return;
+  const type = checker.getTypeAtLocation(source.initializer);
+  const member = type.getProperty(key.text)?.valueDeclaration;
+  if (member && ts.isShorthandPropertyAssignment(member)) return member.name;
+  return member && ts.isPropertyAssignment(member) ? member.initializer : key.text;
+}
+
+export function origin(checker: ts.TypeChecker, value: ts.Expression) {
+  if (ts.isIdentifier(value) && value.text === "DatabaseSync") return value.text;
+  const name = property(checker, value);
+  if (!name && ts.isElementAccessExpression(value) && nativeReceiver(checker, value.expression))
+    return { computed: value.argumentExpression };
+  if (name && operations.has(name)) return name;
+  let symbol = checker.getSymbolAtLocation(value);
+  if (symbol?.valueDeclaration && ts.isShorthandPropertyAssignment(symbol.valueDeclaration))
+    symbol = checker.getShorthandAssignmentValueSymbol(symbol.valueDeclaration);
+  const source = symbol?.valueDeclaration;
+  if (source && (ts.isVariableDeclaration(source) || ts.isPropertyAssignment(source)))
+    return source.initializer ?? name;
+  if (source && ts.isBindingElement(source)) return binding(checker, source);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) {
+    const imported = checker.getAliasedSymbol(symbol);
+    if (imported.name === "DatabaseSync") return imported.name;
+  }
+  return name;
+}

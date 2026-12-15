@@ -1,14 +1,9 @@
-// An alias changes the spelling at the call site, but the checker still
-// knows which function supplied its signature.
-//
-//   const { query: run } = core
-//   run("UPDATE ...") -> signature -> anki-core/src/index.ts -> query
-//
-// Keep the spelling check too. A mock, a union or a wrapper with its own
-// interface can lose the original declaration. This inventory prompts a
-// review. The row and relay tests establish whether a write actually syncs.
+// Resolve the JavaScript dispatch separately from the review policy.
+// A site is a prompt to inspect the operation. Only tests comparing
+// committed rows with relay replay can prove that the edit syncs.
 
 import ts from "typescript";
+import { desktopTarget } from "./desktop-target.ts";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -46,20 +41,6 @@ function readOnly(options?: ts.Expression) {
   return false;
 }
 
-function bridge(checker: ts.TypeChecker, call: ts.CallExpression) {
-  const declaration = checker.getResolvedSignature(call)?.declaration;
-  if (
-    declaration &&
-    "name" in declaration &&
-    declaration.getSourceFile().fileName.endsWith("/anki-core/src/index.ts")
-  )
-    return declaration.name?.getText();
-  const target = call.expression;
-  if (ts.isPropertyAccessExpression(target)) return target.name.text;
-  if (ts.isElementAccessExpression(target) && ts.isStringLiteralLike(target.argumentExpression))
-    return target.argumentExpression.text;
-}
-
 export function desktopSites(files = sources()) {
   const config = ts.readConfigFile(join(root, "tsconfig.base.json"), ts.sys.readFile);
   const { options } = ts.convertCompilerOptionsFromJson(config.config.compilerOptions, root);
@@ -71,32 +52,32 @@ export function desktopSites(files = sources()) {
     if (!file) throw Error("Missing writer source " + path);
     const record = (call: string) => sites.push(label + " " + call);
     function visit(node: ts.Node) {
-      if (ts.isNewExpression(node)) {
-        const constructor = checker.getResolvedSignature(node)?.declaration;
-        const name =
-          constructor && ts.isConstructorDeclaration(constructor)
-            ? constructor.parent.name?.text
-            : node.expression.getText();
-        if (name === "DatabaseSync" && !readOnly(node.arguments?.[1]))
-          record("open " + node.arguments?.[0]?.getText());
-      }
-      if (ts.isCallExpression(node) && node.arguments.length) {
-        const op = bridge(checker, node);
-        const arg = node.arguments[0];
-        const text = () => arg.getText().replace(/\s+/g, " ");
-        if (op === "query") {
-          const sql = text();
-          if (!/^["'`]\s*select\b/i.test(sql))
-            record("query " + sql.replace(/^["'`]\s*/, "").split(/\W/)[0]);
-        }
-        if (op === "dbCommand") record(op);
-        if (
-          op === "invokeRaw" ||
-          ((op === "invoke" || op === "invokeAsync") && !ts.isStringLiteralLike(arg))
-        )
-          record(op + " " + text());
+      if (ts.isNewExpression(node) || ts.isCallExpression(node)) {
+        const target = desktopTarget(checker, node);
+        if (target) inspect(target.name, target.args);
       }
       ts.forEachChild(node, visit);
+    }
+    function inspect(op: string | ts.Expression, args: readonly ts.Expression[]) {
+      if (op === "DatabaseSync" && !readOnly(args[1])) record("open " + args[0]?.getText());
+      const arg = args[0];
+      if (!arg) return;
+      const text = () => arg.getText().replace(/\s+/g, " ");
+      if (typeof op !== "string") {
+        record("computed " + op.getText() + " " + text());
+        return;
+      }
+      if (op === "query") {
+        const sql = text();
+        if (!/^["'`]\s*select\b/i.test(sql))
+          record("query " + sql.replace(/^["'`]\s*/, "").split(/\W/)[0]);
+      }
+      if (op === "dbCommand") record(op);
+      if (
+        op === "invokeRaw" ||
+        ((op === "invoke" || op === "invokeAsync") && !ts.isStringLiteralLike(arg))
+      )
+        record(op + " " + text());
     }
     visit(file);
   }

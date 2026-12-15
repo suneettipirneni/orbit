@@ -115,14 +115,28 @@ escape this scan entirely.
 
 The [dispatch checks](../writer-dispatch.test.ts) follow the next layer.
 The [desktop scan](desktop-sites.ts) asks TypeScript which declaration
-supplied each call's signature. That lets it recognize a renamed query
-or a raw protobuf call stored on another object. The [alias test](../writer-aliases.test.ts)
-also checks whether a spread can override SQLite's read-only option.
+supplied each call's signature. If a wrapper replaces that signature,
+the [binding resolver](desktop-bindings.ts) follows local assignments,
+destructuring and object properties back to the collection. The
+[call resolver](desktop-target.ts) restores arguments supplied earlier
+through `bind` and handles `call`, `apply` and direct Reflect calls. An
+unresolved key on a known native receiver gets a review entry of its own.
 
 ```text
 const { query: run } = core
 run(sql) -> TypeScript signature -> CoreCollection.query -> review SQL
+
+const send: Dispatch = core.invoke
+send.call(core, method, input)
+       |           |
+       |           +-> first real argument is method
+       +-> send -> core.invoke -> review dynamic command
 ```
+
+The [alias tests](../writer-aliases.test.ts) check both the review list
+and the data. A bound SQL update and an indirect note command each run
+against temporary replicas. Reject the journal insert, confirm the original
+rows remain intact, then retry and check the peer after relay replay.
 
 Review raw calls even if a JSON call already uses the same command name.
 The filtered deck editor hashes the raw reply to reject stale saves.
@@ -131,8 +145,9 @@ See [queue tests](../writer-queue.test.ts) and [import tests](../writer-transfer
 
 On iOS the collection forwards RPC names and SQL through a single handle.
 The other variable SQL argument in `filterValues` chooses one of four
-catalog SELECTs. An erased TypeScript signature, a computed Swift call
-or a changed helper body can still escape static review. Even a SELECT
+catalog SELECTs. Runtime reassignment, opaque callbacks passed between
+functions, computed Swift calls and changes inside an existing helper
+can still escape static review. Even a SELECT
 can call a function with side effects. Compare committed rows with replay.
 
 When reviewing a new database handle, identify the file it can change.

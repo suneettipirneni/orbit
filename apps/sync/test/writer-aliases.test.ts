@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync as SQLite } from "node:sqlite";
 import test from "node:test";
 import type { CoreCollection } from "@orbit/anki-core";
+import { auditPair } from "./writers/audit.ts";
+import { fixture } from "./fixture.ts";
 import { desktopSites } from "./writers/desktop-sites.ts";
 
 // The audit reads this function's source. It must never execute SQL or
@@ -20,12 +22,94 @@ export function example(core: CoreCollection, method: string, flags: { readOnly?
   new SQLite("live", { readOnly: true, ...flags });
 }
 
+// A plugin adapter may erase a method's original signature when it
+// accepts several backends. Only the source still connects these calls
+// to the collection. Never execute the adapter during inventory.
+type Dispatch = (method: string, payload?: object) => unknown;
+export function plugin(core: CoreCollection, method: string, args: [string]) {
+  const key = "query";
+  const sql: (statement: string) => unknown = core[key];
+  const run = sql;
+  run("DELETE FROM notes");
+  run("SELECT id FROM notes");
+  const modify = run.bind(core, "UPDATE cards SET flags = 2");
+  modify();
+  const { invoke: command }: { invoke: Dispatch } = core;
+  command.call(core, method);
+  (core.invokeAsync as Dispatch).apply(core, args);
+  const commands = { raw: core.invokeRaw as unknown as Dispatch };
+  const { raw } = commands;
+  raw("ImportAnkiPackage");
+  const Open: new (path: string) => object = SQLite;
+  new Open("plugin");
+
+  // Identical spelling in another scope must not inherit the alias.
+  function ordinary(run: Dispatch) {
+    run("INSERT INTO cards");
+  }
+  return ordinary;
+}
+
+// A runtime key survives even if the adapter erases the callable type.
+// Its first argument can be SQL or a command, so always request review.
+export function runtime(core: CoreCollection, operation: keyof CoreCollection, input: string) {
+  const write = core[operation] as Dispatch;
+  write(input);
+  const unrelated = { render: (value: string) => value.toUpperCase() };
+  unrelated["render"](input);
+}
+
+// Cover the direct spelling fallback as well. Even a wrapper with no
+// link back to a declaration in anki-core must remain visible.
+export function indirect(core: CoreCollection, dispatch: Dispatch, statement: string) {
+  const adapter = { query: dispatch };
+  adapter.query("REPLACE INTO notes");
+  const raw: Dispatch = core.invokeRaw as unknown as Dispatch;
+  const alias = { raw };
+  alias.raw("GetOrCreateFilteredDeck");
+  core.query.bind(core, "DROP TABLE temp.draft")();
+  Reflect.apply(core.query, core, [statement]);
+  Reflect.apply(core.query, core, ["SELECT id FROM notes"]);
+  Reflect.construct(SQLite, ["reflect"]);
+  Reflect.construct(SQLite, ["snapshot", { readOnly: true }]);
+}
+
+// The inventory below inspects these same two calls. Execute them only
+// on disposable replicas to check the other half of the contract. Capture
+// must run inside the native write even when the JS type has been erased.
+test("bound SQL and an indirect command replay only after a successful retry", async (t) => {
+  const { db, peer, auditRetry } = await auditPair(fixture(t));
+  const [[cid, nid]] = db.query("SELECT id, nid FROM cards ORDER BY id LIMIT 1");
+  const run: (sql: string, args: Parameters<CoreCollection["query"]>[1]) => unknown = db.query;
+  const update = run.bind(db, "UPDATE cards SET flags=? WHERE id=?");
+  await auditRetry(() => update([3, cid]));
+  assert.deepEqual(peer.db.query("SELECT flags FROM cards WHERE id=?", [cid]), [[3]]);
+
+  const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
+  note.fields[0] = "Updated through an adapter";
+  const { invoke: send }: { invoke: Dispatch } = db;
+  const method: string = "UpdateNotes";
+  await auditRetry(() => send.call(db, method, { notes: [note] }));
+  assert.equal(peer.db.invoke<typeof note>("GetNote", { nid }).fields[0], note.fields[0]);
+});
+
 test("renaming a native writer cannot remove it from the review list", () => {
   assert.deepEqual(desktopSites(new Map([[import.meta.filename, "sample"]])), [
-    "sample invoke method",
+    "sample computed operation input",
+    ...Array(3).fill("sample invoke method"),
+    "sample invokeAsync args",
     "sample invokeAsync method",
+    'sample invokeRaw "GetOrCreateFilteredDeck"',
+    'sample invokeRaw "ImportAnkiPackage"',
     "sample invokeRaw method",
     'sample open "live"',
+    'sample open "plugin"',
+    'sample open "reflect"',
+    "sample query DELETE",
+    "sample query DROP",
+    "sample query REPLACE",
+    ...Array(2).fill("sample query UPDATE"),
     "sample query select",
+    "sample query statement",
   ]);
 });
