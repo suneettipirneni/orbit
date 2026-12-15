@@ -1,3 +1,4 @@
+import { inspectReplica } from "./replica/inspect.ts";
 import { randomUUID } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -37,7 +38,11 @@ export function readStudySeed(path: string, created: number): Saved[] {
 }
 
 export function migrateStudySets(core: CoreCollection) {
-  if (core.query("SELECT 1 FROM orbit_set_imports WHERE source='desktop'").length) return;
+  const { imported } = core.invoke<{ imported: boolean }>("OrbitSync", {
+    action: "studySetImportStatus",
+    source: "desktop",
+  });
+  if (imported) return;
   const [[created]] = core.query("SELECT crt FROM col");
   const sets = readStudySeed(core.databasePath, Number(created));
   core.invoke("OrbitSync", { action: "importStudySets", source: "desktop", sets });
@@ -46,7 +51,10 @@ export function migrateStudySets(core: CoreCollection) {
 // Paired profiles always read from the same database as the outbox. Local
 // profiles keep their existing sidecar and never acquire replica tables.
 export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
-  const paired = !!core.query("SELECT 1 FROM sqlite_schema WHERE name='orbit_stream'").length;
+  const { state } = inspectReplica(core);
+  if (state === "incomplete")
+    throw Error("Restore the original Orbit replica before editing study sets.");
+  const paired = state === "paired";
   function edit(value: object) {
     core.invoke("OrbitSync", { action: "editStudySet", edit: value });
   }

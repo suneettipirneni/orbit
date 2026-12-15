@@ -41,6 +41,24 @@ were present. Recreating an empty folder could tell every other device that
 the user deleted all of them. See the [restore test](../apps/sync/test/profile-recovery.test.ts)
 for a grade saved just before the files go missing.
 
+After the files pass that check, both hosts ask the [native engine](../packages/anki-core/native/src/sync/replica/inspection.rs)
+to inspect the database before opening it for writes. The cursor tells the
+device which changes it has already applied. The outbox holds local changes
+the device still needs to send or confirm. A backup can lose either one.
+
+```text
+Database evidence                         With link       Without link
+No private sync objects                   stop            open locally
+Stream identity, cursor and outbox        verify key      stop
+Only part of the pairing survives         stop            stop
+```
+
+A missing cursor cannot safely be replaced with zero. A missing outbox
+cannot safely be treated as an empty queue. Restore the original paired
+collection and its matching keys together. The [recovery test](../apps/sync/test/replica-inspection.test.ts)
+checks that an offline grade keeps its original encrypted bytes through a
+failed open and reaches the other device once the stream is restored.
+
 ## 1. What did the tap save?
 
 A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../packages/anki-core/native/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. The journal finds the rows touched by this grade and saves their original values. The [outbox](../packages/anki-core/native/src/sync/outbox.rs) encrypts the changes together and queues them in the same transaction. If saving the queue entry fails, the database rolls back the grade too.

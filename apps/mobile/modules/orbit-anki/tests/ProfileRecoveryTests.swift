@@ -5,6 +5,12 @@ import Testing
 private extension Collection {
     func closeProfile() throws { try call("CloseCollection") }
 
+    // Simulate a partial database restore without touching the queued
+    // ciphertext. These statements run only on the disposable test copy.
+    func loseStream(removeTable: Bool) throws {
+        _ = try rows(removeTable ? "DROP TABLE orbit_stream" : "DELETE FROM orbit_stream", [])
+    }
+
     func reviewCount() throws -> Int {
         try #require(rows("SELECT count(*) FROM revlog", []).first?.first as? Int)
     }
@@ -123,6 +129,26 @@ struct ProfileRecoveryTests {
         try await reopened.openIfNeeded()
         await #expect(throws: OrbitError.self) { _ = try await reopened.transfers.localStatus(owner: mac) }
         #expect(try await reopened.transfers.localStatus(owner: reopened) != "null")
+    }
+
+    @Test(arguments: [true, false])
+    func missingStreamDoesNotTurnAnOfflineGradeIntoALocalProfile(removeTable: Bool) async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let turn = try #require(try await phone.next(deck.deckId))
+        try await phone.grade(turn.id, .easy)
+        _ = try await phone.firstChange()
+        try await phone.loseStream(removeTable: removeTable)
+        try await phone.closeProfile()
+
+        let folder = root.appending(path: "B")
+        let linked = Collection(folder: folder)
+        await #expect(throws: OrbitError.self) { try await linked.openIfNeeded() }
+        try FileManager.default.removeItem(at: folder.appending(path: "orbit-sync.json"))
+        let unlinked = Collection(folder: folder)
+        await #expect(throws: OrbitError.self) { try await unlinked.openIfNeeded() }
     }
 
     @Test func aLinkAloneCannotEnrollAnUnrelatedLibrary() async throws {

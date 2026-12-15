@@ -1,3 +1,4 @@
+import { inspectReplica } from "./inspect.ts";
 import { join } from "node:path";
 import { openCollection, openMediaJournal } from "@orbit/anki-core";
 
@@ -7,10 +8,10 @@ import { openCollection, openMediaJournal } from "@orbit/anki-core";
 export async function verifyReplicaSeed(stage: string, key: string, remaining: number) {
   {
     using db = openCollection(join(stage, "collection.anki2"));
-    const stream = db.query("SELECT cursor FROM orbit_stream");
+    const stream = inspectReplica(db);
     if (
-      stream.length !== 1 ||
-      stream[0][0] !== 0 ||
+      stream.state !== "paired" ||
+      stream.cursor !== 0 ||
       db.query("PRAGMA quick_check")[0]?.[0] !== "ok"
     )
       throw Error("Invalid snapshot database.");

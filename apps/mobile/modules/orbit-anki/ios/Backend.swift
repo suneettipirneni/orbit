@@ -37,6 +37,14 @@ final class Backend {
         return Data(bytes: output, count: strlen(output))
     }
 
+    // Bypass Collection.call so checking the idle request never recursively
+    // tries to interrupt itself. Rust reads only the presence of a packet.
+    func hasPendingChanges() throws -> Bool {
+        struct Outbox: Decodable { let pending: Bool }
+        let status = try data("OrbitSync", ["action": "hasPending"])
+        return try JSONDecoder().decode(Outbox.self, from: status).pending
+    }
+
     func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
         let data = try self.data("DBCommand", [
             "kind": "query", "sql": sql, "args": args, "first_row_only": false

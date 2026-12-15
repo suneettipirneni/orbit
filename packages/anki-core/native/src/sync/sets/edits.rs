@@ -92,6 +92,20 @@ pub(in crate::sync) fn seed(db: &Connection, sets: &[SavedSet]) -> Result<()> {
     Ok(())
 }
 
+// The sidecar can be removed or unreadable after a successful migration.
+// Check the receipt before asking the host to decode that file again.
+// The INSERT below remains the final authority if two attempts overlap.
+pub(in crate::sync) fn imported(db: &Connection, source: &str) -> Result<bool> {
+    if !matches!(source, "desktop" | "ios") {
+        return Err(InvalidQuery);
+    }
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM orbit_set_imports WHERE source=?1)",
+        [source],
+        |row| row.get(0),
+    )
+}
+
 // On upgrade each device may have private sidecar sets. The migration
 // receipt, assignments and pending ciphertext share the same commit.
 pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) -> Result<Value> {

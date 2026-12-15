@@ -36,12 +36,12 @@ The same outer call can either read local status or install a page of
 remote edits. Track the Rust request variants separately so extending
 an existing protocol also requires review.
 
-| Review area                  | OrbitSync                                            | OrbitMedia           |
-| ---------------------------- | ---------------------------------------------------- | -------------------- |
-| Local setup and queries      | Enable DeletionPreview LibraryItems ReviewLog Status | Status               |
-| Study sets                   | StudySets ImportStudySets EditStudySet               |                      |
-| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt    |                      |
-| Upload and local observation | Pending UploadStatus TakeLocalChanges                | Pending Stage        |
-| Attachment work              | MediaJobCount MediaJobs FinishMediaJobs              | SeedChunk SeedFailed |
-| Conflict resolution          | Conflicts InspectConflicts ResolveConflict           |                      |
-| Remote replay                | ApplyGroup BeginApply ContinueApply Apply            | Plan Preview Apply   |
+| Review area                  | OrbitSync                                                           | OrbitMedia           |
+| ---------------------------- | ------------------------------------------------------------------- | -------------------- |
+| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status | Status               |
+| Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet         |                      |
+| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                   |                      |
+| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                    | Pending Stage        |
+| Attachment work              | MediaJobCount MediaJobs FinishMediaJobs                             | SeedChunk SeedFailed |
+| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                          |                      |
+| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                           | Plan Preview Apply   |

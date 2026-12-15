@@ -56,6 +56,12 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
     backend
         .orbit_access(hook, may_refresh, |db| {
             let result = match req {
+                Request::InspectReplica => replica::inspect(db).map(|state| (json!(state), false)),
+                Request::HasPending => {
+                    outbox::has_pending(db).map(|pending| (json!({"pending":pending}), false))
+                }
+                Request::StudySetImportStatus { source } => sets::imported(db, &source)
+                    .map(|imported| (json!({"imported":imported}), false)),
                 Request::Enable { key, seed, .. } => backend
                     .preparation
                     .cancel(db)

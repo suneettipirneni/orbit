@@ -13,6 +13,7 @@
 import type { CoreCollection } from "@orbit/anki-core";
 import { lstatSync, statSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
+import { inspectReplica } from "./replica/inspect.ts";
 
 export function checkReplicaFiles(database: string) {
   const profile = dirname(database);
@@ -39,19 +40,20 @@ export function checkReplicaFiles(database: string) {
 // Anki sync and collection replacement. A missing cursor table alone is
 // not proof of that. A damaged file may still hold unsent grades.
 //
-//   link     database                 owner
-//   absent   no Orbit objects         local
-//   present  orbit_stream             Orbit (then verify key on open)
-//   other combinations                stop before enabling either writer
+//   link     database                   owner
+//   absent   no Orbit objects           local
+//   present  valid stream and outbox    Orbit (then verify key on open)
+//   other combinations                  stop before enabling either writer
 export function replicaLinkPath(core: CoreCollection) {
   const path = join(dirname(core.databasePath), "orbit-sync.json");
   const linked = lstatSync(path, { throwIfNoEntry: false });
-  const [[hasReplica, enrolled]] = core.query(
-    "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name GLOB 'orbit_*')," +
-      " EXISTS(SELECT 1 FROM sqlite_schema WHERE name='orbit_stream')",
-  );
-  if (!linked && !hasReplica) return;
-  if (!enrolled) throw Error("Pair with a seeded Orbit replica before syncing.");
+  const { state } = inspectReplica(core);
+  if (!linked && state === "local") return;
+  if (state === "incomplete")
+    throw Error(
+      "Restore the original seeded Orbit replica before opening. Its sync history is incomplete.",
+    );
+  if (state !== "paired") throw Error("Pair with a seeded Orbit replica before syncing.");
   if (!linked) throw Error("Restore this replica’s orbit-sync.json before opening.");
   return path;
 }

@@ -17,6 +17,11 @@ pub(super) enum Request {
         target: super::deletion::Target,
         id: String,
     },
+    InspectReplica,
+    HasPending,
+    StudySetImportStatus {
+        source: String,
+    },
     Enable {
         key: String,
         #[serde(default, rename = "observeLocal")]

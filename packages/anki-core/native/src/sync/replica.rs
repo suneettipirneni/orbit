@@ -6,6 +6,9 @@
 //!    durable tables   -> still here after a restart
 //!    temporary state  -> rebuild for each opened connection
 
+mod inspection;
+pub(super) use inspection::{inspect, ReplicaState};
+
 use super::{
     conflicts, edit_commands, grade_commands, large_reviews, local_changes, review_time,
     rows::TABLES, sets,
@@ -23,6 +26,11 @@ pub(super) fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> 
     }
     let identity = hex::encode(digest::digest(&digest::SHA256, &key));
     let tx = db.unchecked_transaction()?;
+    // Repeat under the same transaction as installation. A host's
+    // earlier inspection is only for reporting a helpful recovery message.
+    if matches!(inspect(&tx)?, ReplicaState::Incomplete) {
+        return Err(InvalidQuery);
+    }
     tx.execute_batch(include_str!("schema.sql"))?;
     local_changes::install(&tx)?;
     review_time::install(&tx)?;

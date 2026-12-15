@@ -76,13 +76,14 @@ actor Collection {
 
     @discardableResult
     func call(_ method: String, _ input: Object = [:]) throws -> Object {
-        let data = try engine().data(method, input)
+        let handle = try engine()
+        let data = try handle.data(method, input)
         // The call above has already saved any new encrypted change. If
         // the relay is waiting for another device to write, stop waiting
         // and let the scheduler send this change now. A sync command's
         // own outbox reads must never interrupt the request they serve.
         if let idleRequest, method != "OrbitSync",
-           (try? rows("SELECT 1 FROM orbit_outbox LIMIT 1", []).isEmpty) == false {
+           (try? handle.hasPendingChanges()) == true {
             idleRequest.cancel()
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? Object else {

@@ -24,6 +24,15 @@ use super::{
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use serde_json::{json, Value};
 
+// The foreground host only needs to know whether to interrupt an idle
+// long poll. Reading one index entry avoids loading encrypted packets or
+// counting the entire backlog after a long period offline.
+pub(super) fn has_pending(db: &Connection) -> Result<bool> {
+    db.query_row("SELECT EXISTS(SELECT 1 FROM orbit_outbox)", [], |row| {
+        row.get(0)
+    })
+}
+
 pub(super) fn save(db: &Connection, changed: &mut [Change], intent: Intent) -> Result<()> {
     // Let independent preferences rebase separately. If a preset or card
     // changed too, retain the original all-or-nothing scheduling operation.

@@ -10,11 +10,9 @@ extension Collection {
     // The receipt and every imported set commit together inside the engine.
     func importStudyShelf(_ handle: Backend) throws {
         guard FileManager.default.fileExists(atPath: shelfFile.path) else { return }
-        let marker = try handle.data("DBCommand", [
-            "kind": "query", "sql": "SELECT 1 FROM orbit_set_imports WHERE source='ios'",
-            "args": [], "first_row_only": false
-        ])
-        guard try JSONSerialization.jsonObject(with: marker) as? [[Int]] == [] else { return }
+        struct Receipt: Decodable { let imported: Bool }
+        let status = try handle.data("OrbitSync", ["action": "studySetImportStatus", "source": "ios"])
+        guard try !JSONDecoder().decode(Receipt.self, from: status).imported else { return }
         let shelf = try JSONDecoder().decode(StudyShelf.self, from: Data(contentsOf: shelfFile))
         let sets: [Object] = shelf.sets.map { item in
             ["id": UUID().uuidString.lowercased(), "name": item.name,

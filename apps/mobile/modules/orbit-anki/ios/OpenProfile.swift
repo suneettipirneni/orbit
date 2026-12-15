@@ -16,6 +16,11 @@
 
 import Foundation
 
+private struct ReplicaInspection: Decodable {
+    enum State: String, Decodable { case local, paired, incomplete }
+    let state: State
+}
+
 extension Backend {
     func openProfile(in folder: URL, requiresPairing: Bool) throws -> OrbitLink? {
         let database = folder.appending(path: "collection.anki2")
@@ -55,12 +60,16 @@ extension Backend {
 
         // Without the link, a paired database could still accept answers
         // but would lack the key needed to queue them for the other devices.
-        let paired = try !rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orbit_stream'", []).isEmpty
+        let inspection = try JSONDecoder().decode(
+            ReplicaInspection.self, from: data("OrbitSync", ["action": "inspectReplica"])
+        )
         guard let link else {
-            guard !paired else { throw OrbitError("Restore the original Orbit Sync keys for this collection.") }
+            guard inspection.state == .local else {
+                throw OrbitError("Restore the original Orbit Sync keys for this collection.")
+            }
             return nil
         }
-        guard paired, try !rows("SELECT 1 FROM orbit_stream WHERE singleton=1", []).isEmpty else {
+        guard inspection.state == .paired else {
             throw OrbitError("This database is missing its Orbit Sync history. Restore the original paired collection.")
         }
         // Rust compares the key fingerprint before installing the hooks

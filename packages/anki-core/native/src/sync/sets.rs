@@ -16,7 +16,7 @@ mod patch;
 mod read;
 mod rows;
 
-pub(super) use edits::{edit, import, seed, Edit, SavedSet};
+pub(super) use edits::{edit, import, imported, seed, Edit, SavedSet};
 pub(crate) use patch::apply_study_patch;
 pub(super) use read::list;
 pub(super) use rows::{merge, validate};
