@@ -6,6 +6,7 @@ import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { listen } from "../../api/src/server.ts";
+import { activeStudyFrame } from "./active-study-frame.ts";
 import { fixture, startRelay } from "./fixture.ts";
 
 // Keep the IDs, order and page shape intact. The reader knows which
@@ -79,7 +80,7 @@ test(
     await button("Start studying Default").click();
     await button("Show answer").click();
     await button("Easy").click();
-    await page.frameLocator('iframe[title="Study card"]').getByText("Largest planet?").waitFor();
+    await activeStudyFrame(page).getByText("Largest planet?").waitFor();
     await sender.step(true, AbortSignal.timeout(6000));
     assert.deepEqual(sender.db.query("SELECT ease FROM revlog"), [[4]]);
     await button("End session").click();

@@ -9,6 +9,7 @@ import { listen } from "../../api/src/server.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
+import { activeStudyFrame } from "./active-study-frame.ts";
 import { fixture } from "./fixture.ts";
 
 test(
@@ -80,7 +81,7 @@ test(
     });
     await page.goto(api.url);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    const frame = page.frameLocator('iframe[title="Study card"]');
+    const frame = activeStudyFrame(page);
     await button("Start studying Default").click();
     const defer = button("Bury until tomorrow");
     await defer.waitFor();
