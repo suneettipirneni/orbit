@@ -188,12 +188,38 @@ A deck move also records the path Anki actually saved. That lets the
 organizer finish the original action even after a second rename. A
 restart clears the undo stack, so that receipt cannot offer Undo.
 
-The editor keeps the ticket while the draft is open. If the collection
-owner restarts, the editor can ask again. Closing the editor discards
-its in-memory retry information. These receipts do not restore unsaved
+The editor keeps the ticket while the draft is open. A paired collection
+persists the receipt, so the editor can ask again after the owner restarts.
+Closing the editor discards its in-memory retry information. These receipts do not restore unsaved
 drafts. The [two-device test](../apps/sync/test/edit-command.test.ts)
 and [iOS test](../apps/mobile/modules/orbit-anki/tests/EditCommandTests.swift)
 exercise both kinds of edit after a newer change arrives.
+
+### What if I never turn on sync?
+
+The editor still talks to a separate collection owner. If the owner saves a
+note but the reply gets lost, the editor asks that same owner about the ticket.
+
+```text
+Save note or rename deck
+   |
+   +-- local only --> fields in the collection + temporary receipt
+   |                  close collection --> fields remain, proof expires
+   |
+   +-- paired ------> fields + durable receipt + encrypted operation
+                      close collection --> all three survive
+```
+
+The [local receipt store](../packages/anki-core/native/src/sync/edit_commands/store.rs)
+keeps the last 128 ticketed note edits and deck renames on that connection.
+SQLite rolls back both the edit and any receipt eviction if saving fails.
+Closing the collection or evicting a ticket makes the old outcome unknown.
+The editor must preserve the original error in that case. Comparing current
+text alone could mistake a later change for the original save.
+
+The [browser check](../apps/sync/test/local-only.test.ts) drops the success
+response after commit. The editor recovers without an account or relay.
+A paired collection that has yet to load its key cannot use this fallback.
 
 ## 2. Why can the user keep reviewing?
 

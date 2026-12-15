@@ -51,7 +51,9 @@ impl Backend {
         save: impl FnOnce(&Connection, usize) -> rusqlite::Result<Value>,
     ) -> std::result::Result<Value, String> {
         self.with_col(|col| {
-            if col.state.orbit_capture.is_none() {
+            // Grades require an outbox operation ID. Note and deck
+            // edits can use a temporary receipt on a local collection.
+            if col.state.orbit_capture.is_none() && matches!(command, Command::Grade(_)) {
                 return Err(rusqlite::Error::InvalidQuery.into());
             }
             if let Some(result) = lookup(&col.storage.db)? {

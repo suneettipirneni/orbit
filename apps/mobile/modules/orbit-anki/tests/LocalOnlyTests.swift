@@ -22,16 +22,24 @@ struct LocalOnlyTests {
         let first = try #require(try await local.next(deck))
         var edit = try await local.detail(first.cardID).draft
         edit.fields[1] = "Venus"
-        // The React editors always supply tickets. Their presence must
-        // not enroll a local collection or require a receipt table.
-        try await local.save(edit, commandID: UUID().gradeTicket)
-        _ = try await local.saveDeck("Planets", id: deck, expectedPath: "Local", commandID: UUID().gradeTicket)
+        // A lost local reply can be recovered during this session.
+        // The proof must disappear with the open connection.
+        let editID = UUID().gradeTicket
+        let moveID = UUID().gradeTicket
+        let noteTicket = try EditTicket.note(editID, edit)
+        let deckTicket = try EditTicket.deck(moveID, name: "Planets", deck: deck, expected: "Local")
+        try await local.save(edit, commandID: editID)
+        _ = try await local.saveDeck("Planets", id: deck, expectedPath: "Local", commandID: moveID)
+        #expect(try await local.savedEdit(noteTicket))
+        #expect(try await local.savedEdit(deckTicket))
         let turn = try #require(try await local.next(deck))
         try await local.grade(turn.id, .easy)
         #expect(try await !local.hasSyncTables())
         try await local.closeShelfForRestart()
 
         let reopened = Collection(folder: folder)
+        #expect(try await !reopened.savedEdit(noteTicket))
+        #expect(try await !reopened.savedEdit(deckTicket))
         #expect(try await reopened.syncOrbit(wait: false) == nil)
         #expect(try await reopened.transfers.step(wait: false, owner: reopened) == nil)
         #expect(try await reopened.decks().contains { $0.deckId == deck && $0.name == "Planets" })

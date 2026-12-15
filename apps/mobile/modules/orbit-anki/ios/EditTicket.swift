@@ -44,8 +44,8 @@ extension Collection {
     // This is a synchronous actor call. No incoming operation can land
     // between checking the editor's revision and applying its update.
     func commitEdit(_ ticket: EditTicket?, change: EditorChange) throws {
-        if let ticket, orbitLink != nil {
-            // The paired writer selects its native operation from the
+        if let ticket {
+            // The native writer selects its native operation from the
             // receipt. Reject mismatches before a ticket can attest to
             // a different edit from the one the local writer would run.
             guard ticket.kind == change.kind else { throw OrbitError("Unexpected edit ticket.") }

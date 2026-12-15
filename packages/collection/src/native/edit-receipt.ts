@@ -22,11 +22,16 @@ export function editReceipt(
   if (id === undefined) return;
   const fingerprint = createHash("sha256").update(JSON.stringify(fields)).digest("hex");
   const edit = { id, kind, fingerprint };
-  const status = core.invoke<Receipt & { paired: boolean }>("OrbitSync", {
-    action: "editReceipt",
-    edit,
-  });
-  if (!status.paired) return;
+  const status = core.invoke<Receipt & { paired: boolean; sessionReceipts?: boolean }>(
+    "OrbitSync",
+    {
+      action: "editReceipt",
+      edit,
+    },
+  );
+  // Older native builds only accept OrbitEdit after pairing. New builds
+  // can recover a lost IPC reply on the same local-only connection too.
+  if (!status.paired && !status.sessionReceipts) return;
   return {
     saved: status.saved,
     path: status.path,

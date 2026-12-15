@@ -61,7 +61,17 @@ test(
           unexpected.push(url.origin);
           return route.abort();
         }
-        if (url.pathname === "/api") commands.push(request.postDataJSON().command);
+        if (url.pathname === "/api") {
+          const { command } = request.postDataJSON();
+          commands.push(command);
+          // Simulate the local bridge failing after SQLite committed.
+          // No cloud account or replica key exists to help the editor.
+          if (command === "saveNote") {
+            const saved = await route.fetch();
+            assert.equal(saved.status(), 200);
+            return route.abort("connectionreset");
+          }
+        }
         await route.continue();
       });
       await page.goto(api.url);
@@ -82,6 +92,20 @@ test(
       await face("Second planet?");
       await button("End session").click();
       await button("Back to library").click();
+      await button("Card browser").click();
+      await button("First planet?").click();
+      await button("Edit note").click();
+      await page
+        .locator('[contenteditable="true"]')
+        .filter({ hasText: "First planet?" })
+        .first()
+        .fill("Nearest planet?");
+      await button("Save changes").click();
+      await button("Nearest planet?").waitFor();
+      assert.deepEqual(
+        commands.filter((name) => name.startsWith("saveNote")),
+        ["saveNote", "saveNoteResult"],
+      );
       assert.deepEqual(unexpected, []);
       assert.deepEqual(
         commands
@@ -101,6 +125,9 @@ test(
     using db = openCollection(databasePath);
     assert.deepEqual(db.query("SELECT name FROM decks WHERE name='Biology'"), [["Biology"]]);
     assert.deepEqual(db.query("SELECT ease FROM revlog"), [[4]]);
+    assert.deepEqual(db.query("SELECT sfld FROM notes WHERE sfld='Nearest planet?'"), [
+      ["Nearest planet?"],
+    ]);
     assert.deepEqual(
       db.query(
         "SELECT name FROM sqlite_schema WHERE name IN ('orbit_stream','orbit_outbox','orbit_media_jobs')",

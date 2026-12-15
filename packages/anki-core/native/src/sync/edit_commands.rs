@@ -14,12 +14,15 @@
 //! Storing the draft itself would retain every previous version of a note.
 //! This local table needs only a digest and the result returned by the host.
 
+mod store;
+
 use super::command_input;
 use crate::Backend;
 use anki::backend::orbit::Command;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
+use store::Store;
 
 pub(super) fn install(db: &Connection) -> Result<()> {
     db.execute_batch(
@@ -37,7 +40,7 @@ pub(super) struct Ticket {
 }
 
 impl Ticket {
-    fn lookup(&self, db: &Connection) -> Result<Option<Value>> {
+    fn lookup(&self, db: &Connection, store: &Store) -> Result<Option<Value>> {
         if !matches!(self.kind.as_str(), "note" | "deck")
             || self.id.len() != 32
             || self.fingerprint.len() != 64
@@ -49,9 +52,13 @@ impl Ticket {
         {
             return Err(InvalidQuery);
         }
-        db.prepare_cached(
-            "SELECT kind,lower(hex(fingerprint)),path FROM orbit_edit_commands WHERE ticket=?",
-        )?
+        if !store.exists(db)? {
+            return Ok(None);
+        }
+        db.prepare_cached(&format!(
+            "SELECT kind,lower(hex(fingerprint)),path FROM {} WHERE ticket=?",
+            store.table()
+        ))?
         .query_row([&self.id], |row| {
             // Reusing an ID for different content is a caller error.
             // Never acknowledge it as saved or fall through to a write.
@@ -65,11 +72,12 @@ impl Ticket {
     }
 
     pub(super) fn status(&self, db: &Connection) -> Result<Value> {
-        if !db.table_exists(Some("temp"), "orbit_local")? {
-            return Ok(json!({"paired":false,"saved":false}));
-        }
-        let mut result = self.lookup(db)?.unwrap_or_else(|| json!({"saved":false}));
-        result["paired"] = true.into();
+        let store = Store::open(db)?;
+        let mut result = self
+            .lookup(db, &store)?
+            .unwrap_or_else(|| json!({"saved":false}));
+        result["paired"] = matches!(store, Store::Paired).into();
+        result["sessionReceipts"] = matches!(store, Store::Session).into();
         Ok(result)
     }
 
@@ -85,8 +93,10 @@ impl Ticket {
                 )
             })
             .transpose()?;
+        let store = Store::open(db)?;
+        store.prepare_insert(db)?;
         let inserted = db.execute(
-            "INSERT INTO orbit_edit_commands VALUES(?1,?2,?3,?4)",
+            &format!("INSERT INTO {} VALUES(?1,?2,?3,?4)", store.table()),
             params![
                 self.id,
                 self.kind,
@@ -95,8 +105,8 @@ impl Ticket {
             ],
         )?;
         // SQLite can finish an INSERT without inserting a row (for
-        // example a trigger can ignore it). Only a durable row proves
-        // success when the owner dies before answering the editor.
+        // example a trigger can ignore it). In either store, require
+        // the receipt and the edited row to succeed together.
         if inserted != 1 {
             return Err(InvalidQuery);
         }
@@ -132,6 +142,10 @@ pub(crate) fn apply(backend: &Backend, json: &str) -> std::result::Result<String
         _ => return Err("Unknown edit command.".into()),
     };
     backend
-        .orbit_command(command, |db| edit.lookup(db), |db, _| edit.record(db, deck))
+        .orbit_command(
+            command,
+            |db| edit.lookup(db, &Store::open(db)?),
+            |db, _| edit.record(db, deck),
+        )
         .map(|result| result.to_string())
 }

@@ -130,8 +130,9 @@ ${rename.replaceAll("col.", "self.")}`,
     "                // then commit",
     `                if let Some(capture) = self.state.orbit_capture {
                     capture(&self.storage.db)?;
-                    receipt(&self.storage.db, self.undo_status().last_step)?;
                 }
+                // Local-only edit tickets also participate in rollback.
+                receipt(&self.storage.db, self.undo_status().last_step)?;
                 // then commit`,
     "                if let Some(capture) = self.state.orbit_capture",
   );

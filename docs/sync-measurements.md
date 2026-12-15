@@ -494,6 +494,12 @@ author could look up the original command receipts. This tests process
 restart and peer convergence. Hardware power loss, rich notes with media
 and physical mobile devices remain separate checks.
 
+A follow-up local-only run with [temporary receipt recovery](sync-walkthrough.md#what-if-i-never-turn-on-sync)
+enabled measured 3.280 ms p50, 4.215 ms p95 and 4.749 ms p99 across
+another 1,000 edits and two owner processes. Both restarts preserved the
+fields and dropped the temporary tickets. This run used the same 10 ms
+spacing and made zero exchange attempts.
+
 ## Cost of a grade
 
 ### Direct comparison with unmodified Anki
