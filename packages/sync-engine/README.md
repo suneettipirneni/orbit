@@ -31,6 +31,12 @@ decrypting that chunk. The same content produces the same storage key.
 Keep ordering and conflict decisions in the log. Downloading one chunk
 never advances that log's cursor.
 
+For hosts that cannot decrypt the manifest, [inventory](src/blob/inventory.rs)
+records the set of uploaded IDs in a local checksummed file. After all
+uploads succeed, a single publisher calls `inventory::save(root, &ids)`.
+Backups can use `inventory::read(root)` to recover missing files without
+listing a bucket. Later publications must include every previous ID.
+
 ## Where to change behavior
 
 - Add application markers in the consuming server. Existing markers are

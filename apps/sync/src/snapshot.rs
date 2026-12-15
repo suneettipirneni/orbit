@@ -89,14 +89,18 @@ pub async fn publish(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     if !folder.symlink_metadata()?.is_dir() {
         return Err("Expected a real object directory.".into());
     }
+    let mut published = std::collections::BTreeSet::new();
     for entry in fs::read_dir(&folder)? {
         let id = entry?
             .file_name()
             .into_string()
             .map_err(|_| "Invalid object ID.")?;
         let bytes = verified(&folder, &id)?;
-        store.put(bytes).await.map_err(|_| "Blob upload failed.")?;
+        published.insert(store.put(bytes).await.map_err(|_| "Blob upload failed.")?);
     }
+    blob::inventory::save(root, &published).map_err(|_| {
+        "Cannot save blob inventory. Check permissions and restore any missing seed files."
+    })?;
     Ok(())
 }
 

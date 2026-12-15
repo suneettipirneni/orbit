@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, readdirSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, dirname, join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -74,7 +74,8 @@ async function published(t: TestContext, beforeRead: (key: string) => Promise<nu
   renameSync(objects, objects + ".offline");
   await startRelay(cleanup, relay, Number(new URL(server.url).port), { blobs });
   await pair();
-  return seed;
+  const run = (...args: string[]) => promisify(execFile)(binary, args, { env: blobs });
+  return { ...seed, relay, bucket, run };
 }
 
 test(
@@ -145,3 +146,48 @@ test(
     assert.equal(statuses.filter((status) => status === 429).length, 16);
   },
 );
+
+test("a cloud-backed relay can recover its missing seed into an offline backup", async (t) => {
+  const { relay, bucket, objects, run, sound } = await published(t, async () => 200);
+  const backup = join(relay, "..", "backup");
+  await run("--backup", relay, backup);
+  const ids = readdirSync(objects + ".offline").sort();
+  assert.deepEqual(readdirSync(join(backup, "objects")).sort(), ids);
+  for (const id of ids) {
+    assert.deepEqual(
+      readFileSync(join(backup, "objects", id)),
+      readFileSync(join(objects + ".offline", id)),
+    );
+  }
+  // A damaged remote copy must never produce a valid backup seal. The
+  // previously sealed backup remains independently usable without a bucket.
+  const key = "/private/orbit/" + basename(sound);
+  bucket.set(key, Buffer.alloc(128));
+  const broken = backup + "-damaged";
+  await assert.rejects(run("--backup", relay, broken), /published blob/);
+  assert.equal(existsSync(join(broken, "orbit-backup-v1.sha256")), false);
+  assert.equal(existsSync(objects), false);
+  bucket.clear();
+  await run("--verify", backup);
+  await run("--restore", backup, backup + "-restored");
+  assert.deepEqual(readdirSync(join(backup + "-restored", "objects")).sort(), ids);
+});
+
+test("backups fetch only missing blobs and republishing cannot forget them", async (t) => {
+  const reads: string[] = [];
+  const { relay, objects, run, sound } = await published(t, async (key) => {
+    reads.push(basename(key));
+    return 200;
+  });
+  renameSync(objects + ".offline", objects);
+  reads.length = 0;
+  const backup = join(relay, "..", "backup");
+  await run("--backup", relay, backup);
+  assert.deepEqual(reads, []);
+  renameSync(sound, join(relay, "missing"));
+  await assert.rejects(run("--publish-blobs", relay), /blob inventory/);
+  await run("--backup", relay, backup + "-partial");
+  assert.deepEqual(reads, [basename(sound)]);
+  renameSync(join(relay, "blob-inventory.sha256"), join(relay, "lost"));
+  await assert.rejects(run("--backup", relay, backup + "-legacy"), /--publish-blobs/);
+});

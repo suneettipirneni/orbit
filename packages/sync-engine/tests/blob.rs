@@ -77,3 +77,30 @@ fn put_and_get_share_the_same_digest_and_prefix() {
             }
         });
 }
+
+#[test]
+fn publication_preserves_old_ids_and_rejects_incomplete_inventories() {
+    use sync_engine::blob::inventory::{read, save};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    assert_eq!(read(root).unwrap(), None);
+    assert!(save(root, &["../bad".to_owned()].into()).is_err());
+    let mut ids = std::collections::BTreeSet::from([digest(b"one")]);
+    save(root, &ids).unwrap();
+    ids.insert(digest(b"two"));
+    save(root, &ids).unwrap();
+    assert!(save(root, &Default::default()).is_err());
+    assert_eq!(read(root).unwrap(), Some(ids));
+    let path = root.join("blob-inventory.sha256");
+    for content in [
+        "truncated",
+        "bad checksum\n",
+        &format!("{}\n../bad", digest(b"../bad")),
+    ] {
+        fs::write(&path, content).unwrap();
+        assert!(read(root).is_err());
+    }
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(path).unwrap();
+    assert!(read(root).is_err());
+}

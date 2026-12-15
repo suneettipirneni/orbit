@@ -7,6 +7,8 @@
 //! The caller owns the manifest and the log. A successful GET is not a
 //! receipt for any log position. A retry of the same bytes has the same key.
 
+pub mod inventory;
+
 use crate::protocol::valid_hex;
 use object_store::{path::Path, ObjectStore, ObjectStoreExt};
 use sha2::{Digest, Sha256};

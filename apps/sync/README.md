@@ -374,7 +374,14 @@ versions in a versioned bucket. The relay checks each downloaded digest
 before returning the bytes. A configured bucket is required for those reads.
 Unset `ORBIT_BLOB_URL` and restart to serve the local files again.
 
-Keep the local objects for backup and restore. The bucket alone cannot
+Keep `blob-inventory.sha256` in the relay directory. Each successful
+publication records the encrypted object IDs there. Run one publisher
+at a time. After upgrading an older cloud deployment or restoring a
+backup, run `--publish-blobs` once with the complete local seed before
+using cloud backups. The relay cannot infer the set from encrypted
+manifests or unrelated files in a bucket.
+
+Keep the local objects for offline backups. The bucket alone cannot
 restore a profile. The access registry and ordered changes, including new
 media edits, still live in the relay databases. Keep old blobs available
 for devices resuming interrupted downloads.
@@ -934,9 +941,15 @@ next backup. Allow extra disk space for the copy and SQLite's write-ahead logs
 during a large backup. Both logs retain their full history. You can
 [pack them during restore](#pack-encrypted-logs-during-restore).
 
+For a published seed, backup checks local files first. Give the backup
+process the relay's `ORBIT_BLOB_URL` and read credentials to recover
+missing files directly into the archive. If any published file cannot
+be recovered or fails verification, the command leaves the archive
+unsealed. Verification and restore work offline.
+
 Keep the whole backup private. Verify it again after moving it off the host.
 The checksum detects missing or damaged archived files. It cannot prove the
-original relay was complete, recover objects already missing from it, or
+original relay was complete, identify missing unpublished objects, or
 authenticate a backup from an untrusted source. Keep the original seed,
 `owner.json`, keys and paired profiles separately. A relay has no copy of an
 unsent grade. The three-card sample normally has zero seed objects.

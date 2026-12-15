@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Keep backups entirely outside the network API and its credentials.
     let args: Vec<_> = env::args_os().skip(1).map(PathBuf::from).collect();
     let root = match args.as_slice() {
-        [flag, from, to] if flag.as_os_str() == "--backup" => return backup::create(from, to),
+        [flag, from, to] if flag.as_os_str() == "--backup" => return backup::create(from, to).await,
         [flag, from, to, options @ ..] if flag.as_os_str() == "--restore" || flag.as_os_str() == "--restore-packed" => {
             return backup::restore(from, to, flag.as_os_str() == "--restore-packed", options);
         }

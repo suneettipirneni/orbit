@@ -106,9 +106,7 @@ pub(super) fn objects(source: &Path, destination: Option<&Path>) -> Result<Vec<S
         }
         let bytes = crate::snapshot::verified(source, &id)?;
         if let Some(folder) = destination {
-            let mut file = new_file(&folder.join(&id))?;
-            file.write_all(&bytes)?;
-            file.sync_all()?;
+            write_object(folder, &id, &bytes)?;
         }
         names.push(id);
     }
@@ -117,4 +115,49 @@ pub(super) fn objects(source: &Path, destination: Option<&Path>) -> Result<Vec<S
     }
     names.sort_unstable();
     Ok(names)
+}
+
+fn write_object(folder: &Path, id: &str, bytes: &[u8]) -> Result<()> {
+    let mut file = new_file(&folder.join(id))?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    Ok(())
+}
+
+// The bucket may be offline during a backup. Prefer the host's verified
+// copy, including any new seed files that have yet to be published.
+// Only recover absent files. Corrupt local bytes still warrant attention.
+pub(super) async fn copy_objects(source: &Path, destination: &Path) -> Result<()> {
+    use crate::snapshot::Objects;
+
+    let published = blob::inventory::read(source)?;
+    if published.is_none() && std::env::var_os("ORBIT_BLOB_URL").is_some() {
+        return Err("Missing blob inventory. Run --publish-blobs with the complete local seed before backup.".into());
+    }
+    let folder = source.join("objects");
+    let local = match folder.symlink_metadata() {
+        Ok(_) => objects(&folder, Some(destination))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(e.into()),
+    };
+    let mut missing = published.unwrap_or_default();
+    for id in local {
+        missing.remove(&id);
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let Objects::Cloud(store) = Objects::open(source)? else {
+        return Err("Set ORBIT_BLOB_URL to recover missing published blobs.".into());
+    };
+    for id in missing {
+        // get verifies the digest. Write directly into the unsealed
+        // archive so a failed backup never modifies the live relay.
+        let bytes = store
+            .get(&id)
+            .await
+            .map_err(|_| "Could not recover a published blob.")?;
+        write_object(destination, &id, &bytes)?;
+    }
+    sync_directory(destination)
 }

@@ -44,20 +44,13 @@ fn fingerprint(root: &Path, destination: Option<&Path>) -> Result<String> {
     Ok(format!("{}\n", hex::encode(hash.finalize())))
 }
 
-pub fn create(source: &Path, archive: &Path) -> Result<()> {
+pub async fn create(source: &Path, archive: &Path) -> Result<()> {
     files::prepare(source, archive)?;
     databases::save(source, archive)?;
     // Small sample collections can have no downloadable pairing seed.
     // The real seed is immutable after enrollment. Copy it after closing
     // the SQLite readers so it never prolongs their WAL retention.
-    let objects = source.join("objects");
-    match objects.symlink_metadata() {
-        Ok(_) => {
-            files::objects(&objects, Some(&archive.join("objects")))?;
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(e.into()),
-    }
+    files::copy_objects(source, &archive.join("objects")).await?;
     databases::check_inventory(archive)?;
     let digest = fingerprint(archive, None)?;
     files::sync_directory(archive)?;
