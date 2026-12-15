@@ -60,6 +60,7 @@ Tests cover [review and content](../apps/sync/test/study.test.ts),
 [concurrent decisions](../apps/sync/test/conflicts.test.ts),
 [offline comparison in React](../apps/sync/test/conflict-browser.test.ts),
 [interrupted catch-up](../apps/sync/test/offline.test.ts),
+[process termination inside the grade commit on both native bridges](../apps/sync/test/commit/restart.test.ts),
 [abrupt termination with a pending grade](../apps/sync/test/crash-recovery.test.ts),
 [compact acknowledgements and failed local writes](../apps/sync/test/delta.test.ts), [React rendering](../apps/sync/test/browser.test.ts)
 and the [iOS simulator](../apps/sync/test/ios.test.ts). The remaining sections describe the
@@ -307,18 +308,23 @@ Shared Rust adapter → local SQLite transaction ──┘
 
 ### The first engineering risk is atomic capture
 
-Today's [desktop grade](../packages/anki-renderer/src/node/study/index.ts) and iOS grade both
-invoke `AnswerCard`. In the [pinned core](../packages/anki-core/native/build.ts) at 26.09.4,
+The [desktop reviewer](../packages/anki-renderer/src/node/study/index.ts) and
+[iOS reviewer](../apps/mobile/modules/orbit-anki/ios/Review.swift) use `OrbitAnswerCard`
+for paired collections and `AnswerCard` for local ones. Both reach the same scheduler.
+In the [pinned core](../packages/anki-core/native/build.ts) at 26.09.4,
 `rslib/src/scheduler/answering/mod.rs` writes much more than a rating. A turn can change the
 revlog, deck statistics, siblings, leech tags and custom scheduling state. An event emitted
 after the RPC returns leaves a crash window. Time Machine is partial, expires and lives
 outside the collection. Neither its events nor the owner's per-open ID and `total_changes()`
 can serve as the replication log.
 
-1. Prototype a narrow, version-checked integration at `Collection::transact_inner` before
+1. The [version-checked patch](../packages/anki-core/native/prepare-orbit-sync.ts)
+   extends `Collection::transact_inner` before
    `commit_rust_trx`. Capture touched keys and typed before/after effects on the same SQLite
    connection. The pin uses [savepoints](https://www.sqlite.org/lang_transaction.html).
-   Verify the outermost commit, nested rollback, cache invalidation and native undo behavior.
+   The [crash tests](sync-walkthrough.md#what-if-the-app-dies-while-saving-the-grade)
+   exercise the outermost commit on both bridges. Also verify nested rollback, cache
+   invalidation and native undo behavior.
    Use namespaced tables in Orbit-enabled profiles. Strip private metadata from portable
    exports. Test backup, DB check, schema upgrade and reopening with stock Anki.
 2. Assign a durable command ID before submission. Within the same transaction validate the

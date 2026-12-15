@@ -2,13 +2,13 @@
 
 <!-- sync:summary -->
 
-**60.5% verified · 39.5% remaining**
+**61.8% verified · 38.2% remaining**
 
-46 of 76 checks verified. Of the 30 remaining, 12 are partial and 18 are open.
+47 of 76 checks verified. Of the 29 remaining, 11 are partial and 18 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
-| 0. Baseline and feasibility  | 6/8      | 2       | 0    | 75.0%    |
+| 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
 | 1. Local client and React    | 10/12    | 2       | 0    | 83.3%    |
 | 2. Two replicas              | 11/13    | 1       | 1    | 84.6%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
@@ -37,7 +37,7 @@ It never awards credit based on a test count.
 - [x] Publish changed keys [only for committed local writes](../apps/sync/test/local-changes.test.ts).
 - [x] Reopen after [abrupt termination before upload or after a lost reply](../apps/sync/test/crash-recovery.test.ts) with the same grade ID and one review.
 - [x] Exercise grade replay and undo through [Node](../apps/sync/test/review-undo.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
-- [ ] **Partial** Kill both native hosts immediately before and after the database commit and verify zero or one complete grade. [Current crash coverage](../apps/sync/test/crash-recovery.test.ts) starts after commit on Node.
+- [x] Kill both native hosts immediately before and after the database commit and verify zero or one complete grade. [Node and Swift restart tests](../apps/sync/test/commit/restart.test.ts) stop inside [SQLite callbacks](../packages/anki-core/native/src/sync/grade_commands/commit_probe.rs), reopen and check the other replica.
 - [ ] **Partial** Compare native results and latency to an unmodified build on both bridges. [Mac timings](sync-measurements.md) compare runtime modes.
 - [x] Resolve uncertain local commands after a lost process reply by durable command ID across restart. [Grade](../apps/sync/test/grade-command.test.ts), [note edit and deck rename](../apps/sync/test/edit-command.test.ts) tests cover the owner. [Chrome](../apps/sync/test/tab-commits.test.ts) drops save replies and [iOS](../apps/mobile/modules/orbit-anki/tests/EditCommandTests.swift) reopens after newer edits.
 

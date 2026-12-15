@@ -932,6 +932,14 @@ servers and opens disposable profiles in Chrome, Electron and the iOS test
 host. Keep the simulator available until the Mac verifies the returned
 review history and files. The separate Anki sync checks use a local test server.
 
+The final [commit tests](test/commit/run.sh) build two dedicated writers in
+`packages/anki-core/.cache/commit-probe`. Each writer stops itself with
+`SIGKILL` during a grade. The parent checks for a marker from the exact
+[SQLite callback](../../docs/sync-walkthrough.md#what-if-the-app-dies-while-saving-the-grade),
+reopens the profile and synchronizes with a second copy. After an ordinary
+Mac and simulator build, rerun only these tests with
+`ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" bash apps/sync/test/commit/run.sh`.
+
 For a smaller run, choose the relevant commands below. The Node tests
 default to the debug relay built by the sync-server test script. To reuse
 the release relay, export `ORBIT_SYNC_BINARY` as shown below first.

@@ -8,7 +8,13 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+# Only the disposable process tests build with these callbacks. Keep
+# crash instrumentation out of the desktop and mobile app libraries.
+[features]
+commit-probe = ["rusqlite/hooks", "dep:libc"]
+
 [dependencies]
+libc = { version = "0.2", optional = true }
 anki = { path = "../.cache/anki-26.09.4/rslib", features = ["rustls"] }
 anki_proto = { path = "../.cache/anki-26.09.4/rslib/proto" }
 anki_proto_gen = { path = "../.cache/anki-26.09.4/rslib/proto_gen" }

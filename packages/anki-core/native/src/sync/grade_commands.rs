@@ -16,6 +16,9 @@
 //! A receipt says "this tap committed once". Use reviewLog to ask whether
 //! that answer still counts. Never use an old step to grant a new undo.
 
+#[cfg(feature = "commit-probe")]
+mod commit_probe;
+
 use crate::Backend;
 use anki::backend::orbit::Command;
 use anki_proto::scheduler::CardAnswer;
@@ -114,6 +117,8 @@ pub(crate) fn answer(backend: &Backend, input: &str) -> std::result::Result<Stri
             {
                 return Err(InvalidQuery);
             }
+            #[cfg(feature = "commit-probe")]
+            commit_probe::arm(db)?;
             lookup(db, ticket)?.ok_or(InvalidQuery)
         },
     )?;

@@ -84,6 +84,52 @@ A saved grade can still lose to a competing answer on another device.
 Use the session's current history to decide which answers count. Looking
 up T only tells us that this particular tap reached local storage.
 
+### What if the app dies while saving the grade?
+
+A grade changes several things at once. The next due date moves, a row
+appears in review history, the daily deck count changes, and an encrypted
+operation waits to upload. The receipt ties the original tap to that
+operation. SQLite must make the whole group durable together. If only the
+due date survived, the card could disappear from today's queue on one
+device while still looking unanswered on another.
+
+```text
+               schedule + history + deck + packet + receipt
+                                  |
+                 stop A ----------+  SQLite can still roll back
+                                  |
+                         commit in the WAL
+                                  |
+                 stop B ----------+  SQLite can recover the grade
+                                  |
+                           answer the app
+```
+
+The write-ahead log (WAL) records database changes before SQLite copies
+them into the main file. A new process can recover a committed change
+from that log even if the original process never sent its reply.
+
+The [crash test](../apps/sync/test/commit/restart.test.ts) uses separate
+[Node](../apps/sync/test/commit/grade-writer.ts) and
+[Swift](../apps/sync/test/commit/GradeWriter.swift) processes. Only the
+[test build](../packages/anki-core/native/src/sync/grade_commands/commit_probe.rs)
+installs SQLite callbacks. The [commit hook](https://sqlite.org/c3ref/commit_hook.html)
+can still veto the transaction at A. The [WAL hook](https://sqlite.org/c3ref/wal_hook.html)
+runs after commit at B. Each test kills its own writer at one of those
+points, then opens the same folder again.
+
+- **A** should match the untouched starting collection, with no receipt
+  or outgoing grade. Reconnecting must leave both devices unchanged.
+- **B** should have one matching receipt and queued grade. Reconnecting
+  must leave exactly one review on each device. The original receipt
+  remains local even after the queue drains.
+
+Run `bash apps/sync/verify-mac.sh` with the test simulator configured.
+To repeat just these four cases after a full build, use
+`bash apps/sync/test/commit/run.sh` with the same `ORBIT_SYNC_SIMULATOR`.
+The tests model process death. Power loss and a failing storage device
+can have different failure modes.
+
 ### What if someone edited the note before I retried?
 
 Suppose the Mac saves a note and loses the reply. The phone can still see

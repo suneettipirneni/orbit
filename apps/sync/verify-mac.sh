@@ -43,3 +43,7 @@ node --test --test-concurrency=3 \
   packages/collection/test/native-sync*.test.ts \
   packages/collection/test/native-{answer-time,auto-advance,library}.test.ts \
   packages/collection/test/{card-distributions,study-sets,time-machine}.test.ts
+
+# These tests intentionally kill their writer at a specific SQLite
+# boundary. Build those two executables separately from the apps above.
+bash apps/sync/test/commit/run.sh
