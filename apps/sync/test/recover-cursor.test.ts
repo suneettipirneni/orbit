@@ -15,6 +15,7 @@ import { publishOriginal } from "./snapshot-fixture.ts";
 import { run } from "./relay-command.ts";
 import { signal, step } from "./deck-fixture.ts";
 import { importDeck, imported } from "./import-fixture.ts";
+import { mediaJobs } from "../../../packages/collection/src/native/orbit-media-jobs.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -143,6 +144,72 @@ test("a damaged checkpoint stops recovery without touching the original queue", 
   assert.equal(existsSync(target), false);
 });
 
+async function activePeer(root: string, connect: ReturnType<typeof fixture>["connect"]) {
+  const peerDir = join(root, "active");
+  const inviteFile = join(root, "active.orbit");
+  await devices(root, "invite", inviteFile, read(join(root, "fresh.orbit")).manifest);
+  await joinReplica(read(inviteFile), peerDir);
+  const peerConfig = read(join(peerDir, "orbit-sync.json"));
+  const peer = connect(peerDir, undefined, peerConfig.token);
+  return { peerDir, peerConfig, peer };
+}
+
+for (const legacy of [true, false]) {
+  const version = legacy ? "old" : "current";
+  test(`recovery sends a saved recording from the ${version} attachment queue to a new peer`, async (t) => {
+    const { mac, root, target, connect, writer, recover, recovered } = await setup(t);
+    const { db } = writer;
+    const bytes = Buffer.from("recorded while offline");
+    const name = "offline.wav";
+    writeFileSync(join(db.mediaDirectory, name), bytes);
+    const [[nid]] = db.query("SELECT min(id) FROM notes");
+    const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
+    note.fields[0] = "Listen [sound:offline.wav]";
+    db.invoke("UpdateNotes", { notes: [note] });
+    const job = "SELECT id,name,hash,size,pack,offset FROM orbit_media_jobs";
+    const saved = db.query(job);
+    assert.equal(saved.length, 1);
+    // Close before the media worker starts. A newer app may have to
+    // recover directly from a profile last opened before queue timestamps.
+    const queuedAt = "SELECT queued_at FROM orbit_media_jobs";
+    const timestamp = legacy ? [[null]] : db.query(queuedAt);
+    if (legacy) {
+      db.query("ALTER TABLE orbit_media_jobs DROP COLUMN queued_at");
+      db.query("ALTER TABLE orbit_outbox DROP COLUMN queued_at");
+    }
+    db.close();
+    const original = readFileSync(join(mac, "collection.anki2"));
+    await recover();
+    assert.deepEqual(readFileSync(join(mac, "collection.anki2")), original);
+    const next = recovered();
+    assert.deepEqual(next.db.query(job), saved);
+    assert.deepEqual(next.db.query(queuedAt), timestamp);
+
+    const { peer, peerConfig } = await activePeer(root, connect);
+    await step(peer);
+    assert.equal(
+      peer.db.invoke<{ fields: string[] }>("GetNote", { nid }).fields[0],
+      note.fields[0],
+    );
+    const sender = openOrbitMedia(
+      next.db.mediaDirectory,
+      read(join(target, "orbit-sync.json")),
+      mediaJobs(next.db, async (work) => work()),
+    );
+    const receiver = openOrbitMedia(peer.db.mediaDirectory, peerConfig);
+    try {
+      for (const media of [sender, receiver]) {
+        for (let i = 0; i < 10; i++) if (!(await media.step(false)).more) break;
+      }
+      assert.deepEqual(next.db.query(job), []);
+      assert.deepEqual(readFileSync(join(peer.db.mediaDirectory, name)), bytes);
+    } finally {
+      await sender.close();
+      await receiver.close();
+    }
+  });
+}
+
 test("the relay decides a competing grade while recovery resumes a partial attachment upload", async (t) => {
   const { mac, root, target, config, connect, writer, recover, recovered } = await setup(t);
   grade(writer.db, "good");
@@ -150,12 +217,7 @@ test("the relay decides a competing grade while recovery resumes a partial attac
   writer.db.close();
 
   // Another device completed this turn before the returning desktop.
-  const peerDir = join(root, "active");
-  const inviteFile = join(root, "active.orbit");
-  await devices(root, "invite", inviteFile, read(join(root, "fresh.orbit")).manifest);
-  await joinReplica(read(inviteFile), peerDir);
-  const peerConfig = read(join(peerDir, "orbit-sync.json"));
-  const peer = connect(peerDir, undefined, peerConfig.token);
+  const { peerDir, peerConfig, peer } = await activePeer(root, connect);
   grade(peer.db, "easy");
   assert.equal((await step(peer)).cursor, 2);
 

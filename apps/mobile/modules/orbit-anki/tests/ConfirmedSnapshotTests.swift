@@ -34,6 +34,14 @@ struct ConfirmedSnapshotTests {
         #expect(try await phone.snapshotReviews() == [4, 4])
         let turn = try #require(try await phone.next("1"))
         try await phone.grade(turn.id, .easy)
+        // The grade and note share a collection queue. The recording
+        // waits in a private pack until the separate media worker runs.
+        let recording = target.appending(path: "collection.media/offline.wav")
+        try Data("offline recording".utf8).write(to: recording)
+        var draft = try await phone.detail(turn.cardID).draft
+        draft.fields[1] = "Listen [sound:offline.wav]"
+        try await phone.save(draft)
+        #expect(try await phone.attachmentCount() == 1)
         try await phone.closeShelfForRestart()
         let reopened = Collection(folder: target, requiresPairing: true)
         #expect(try await reopened.snapshotReviews() == [4, 4, 4])
@@ -51,21 +59,27 @@ struct ConfirmedSnapshotTests {
         let archive = try #require(try files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .first { $0.lastPathComponent.hasPrefix("Orbit Archive ") })
         let previous = Collection(folder: archive, requiresPairing: true)
-        #expect(try await previous.savedReviewCount() == 1)
+        #expect(try await previous.pendingOperations() == 2)
         try await previous.closeShelfForRestart()
         #expect(try Data(contentsOf: image) == Data("offline".utf8))
         let recovered = Collection(folder: target, requiresPairing: true)
         #expect(try await recovered.orbitPause(nil) == true)
         #expect(try await recovered.snapshotReviews() == [4, 4, 4])
+        #expect(try await recovered.attachmentCount() == 1)
         _ = try await recovered.orbitPause(false)
         let saved = try #require(try await recovered.syncOrbit(wait: false))
-        #expect(saved.cursor == 3 && saved.pending == 0)
+        #expect(saved.cursor == 4 && saved.pending == 0)
+        for _ in 0 ..< 10 {
+            let transfer = try #require(try await recovered.transfers.step(wait: false, owner: recovered))
+            if !transfer.more && transfer.pending == 0 { break }
+        }
+        #expect(try await recovered.attachmentCount() == 0)
         try await recovered.closeShelfForRestart()
     }
 }
 
 extension Collection {
-    fileprivate func savedReviewCount() throws -> Int {
+    fileprivate func pendingOperations() throws -> Int {
         try call("OrbitSync", ["action": "status"]).read("pending")
     }
 

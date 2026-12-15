@@ -133,13 +133,37 @@ pub(super) fn finish(db: &Connection) -> Result<Value> {
     // Retry tickets and media jobs are local bookkeeping. Restore them
     // together only after every ordered operation has a durable result.
     let tx = db.unchecked_transaction()?;
-    for table in [
-        "orbit_grade_commands",
-        "orbit_edit_commands",
-        "orbit_set_imports",
-        "orbit_media_jobs",
+    // The closed copy never ran the normal upgrade on open. Older jobs
+    // have no timestamp. Omit that column so SQLite stores NULL (unknown
+    // age) without assigning today's date to a possibly months-old save.
+    let timed: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('orbit_media_jobs','stranded')
+                       WHERE name='queued_at')",
+        [],
+        |row| row.get(0),
+    )?;
+    let jobs = if timed {
+        "seq,id,name,hash,size,pack,offset,queued_at"
+    } else {
+        "seq,id,name,hash,size,pack,offset"
+    };
+    // Compare by column name across versions. EXCEPT skips an identical
+    // receipt, while a reused ID with different contents fails the insert
+    // and rolls back the entire handoff.
+    for (table, columns) in [
+        ("orbit_grade_commands", "ticket,stamp,cid,rating,step,op"),
+        ("orbit_edit_commands", "ticket,kind,fingerprint,path"),
+        ("orbit_set_imports", "source"),
+        ("orbit_media_jobs", jobs),
     ] {
-        tx.execute(&format!("INSERT INTO main.{table} SELECT * FROM stranded.{table} EXCEPT SELECT * FROM main.{table}"),[])?;
+        tx.execute(
+            &format!(
+                "INSERT INTO main.{table} ({columns})
+                 SELECT {columns} FROM stranded.{table}
+                 EXCEPT SELECT {columns} FROM main.{table}"
+            ),
+            [],
+        )?;
     }
     tx.execute("DROP TABLE temp.recovery_queue", [])?;
     // The seed was checked before replay. A clean queue proves that the

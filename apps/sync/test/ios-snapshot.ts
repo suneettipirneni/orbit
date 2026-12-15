@@ -3,6 +3,7 @@
 // cursor or the file hash would happily install from the wrong relay.
 import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { approveExpiration } from "../authorize-expiration.ts";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -80,7 +81,21 @@ export async function iosSnapshot(t: TestContext) {
     async verify() {
       assert(expired, "Phone must request recovery after the archived reviews disappear");
       await writer.step(false, AbortSignal.timeout(5000));
-      assert.equal(writer.status().cursor, 3);
+      assert.deepEqual(writer.status(), { cursor: 4, pending: 0, conflicts: 0 });
+      assert.deepEqual(
+        writer.db.query("SELECT count(*) FROM notes WHERE flds LIKE '%[sound:offline.wav]%'"),
+        [[1]],
+      );
+      const media = openOrbitMedia(writer.db.mediaDirectory, config);
+      try {
+        for (let i = 0; i < 10; i++) if (!(await media.step(false)).more) break;
+        assert.equal(
+          readFileSync(join(writer.db.mediaDirectory, "offline.wav"), "utf8"),
+          "offline recording",
+        );
+      } finally {
+        await media.close();
+      }
       assert.deepEqual(writer.db.query("SELECT ease FROM revlog ORDER BY id"), [[4], [4], [4]]);
     },
   };
