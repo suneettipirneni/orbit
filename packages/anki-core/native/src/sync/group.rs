@@ -78,10 +78,18 @@ pub(super) fn apply(db: &Connection, entries: Vec<Entry>) -> Result<(Value, bool
             result => result?,
         };
         let mut save = tx.savepoint()?;
-        match write(&save, cursor, &id, decoded, false, &mut scope) {
+        // The savepoint can roll back, or just retire a local upload
+        // whose answer is already visible. Neither case changes what
+        // the scheduler sees. Keep the packet's evidence private until
+        // we know which rows the transaction actually published.
+        let mut packet_scope = ReviewScope::default();
+        match write(&save, cursor, &id, decoded, false, &mut packet_scope) {
             Ok((changed, _)) => {
                 save.commit()?;
-                keys.extend(changed);
+                if !changed.is_empty() {
+                    scope.include(packet_scope);
+                    keys.extend(changed);
+                }
                 applied += 1;
                 last = cursor;
             }

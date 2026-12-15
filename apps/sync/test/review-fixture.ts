@@ -66,6 +66,9 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     }
     if (mode === "grades") importDeck(db, mac, backlog, 1);
   }
+  let peer: ReturnType<typeof connect> | undefined;
+  let checkBacklog: ReturnType<typeof reviewBacklog> | undefined;
+  let pacing = true;
   let network: Awaited<ReturnType<typeof reviewNetwork>> | undefined;
   if (!local) {
     const server = await startRelay();
@@ -87,12 +90,14 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify({ ...config, url }));
     if (backlog) {
       copyFileSync(databasePath, join(phone, "collection.anki2"));
-      const peer = connect(phone);
+      peer = connect(phone);
       // The returning device studied a different deck two days ago.
       // Keep these answers outside today's count so the library proves
       // every new grade was saved exactly once during replay.
-      if (mode === "grades") reviewBacklog(peer.db, backlog, Date.now() - 2 * 86400000);
-      else editBacklog(peer.db, backlog);
+      checkBacklog =
+        mode === "grades"
+          ? reviewBacklog(peer.db, backlog, Date.now() - 2 * 86400000)
+          : editBacklog(peer.db, backlog);
       while (peer.status().pending) await peer.step(false, AbortSignal.timeout(8000));
     } else if (mode === "offline") await server.close();
   }
@@ -109,7 +114,7 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     await engine.closed;
   });
   const api = await listen(async (command, input) => {
-    if (command === "orbitSyncStep" && backlog) {
+    if (command === "orbitSyncStep" && backlog && pacing) {
       await gate;
       // Keep longer runs interleaved with replay. This delay is test
       // pacing only. The backlog benchmark measures real drain time.
@@ -129,6 +134,20 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     release,
     backlog,
     network,
-    openPeer: () => connect(phone),
+    openPeer: () => peer ?? connect(phone),
+    finishTiming() {
+      // Let the normal browser subscription drain the remaining pages
+      // without adding a synthetic delay to each request after study.
+      pacing = false;
+    },
+    async reopenReviewer() {
+      // The worker owns the live SQLite connection. Wait for its exit
+      // before checking what the next app launch will actually recover.
+      engine.close();
+      await engine.closed;
+      const reviewer = connect(mac);
+      checkBacklog?.(reviewer.db);
+      return reviewer;
+    },
   };
 }

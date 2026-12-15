@@ -38,6 +38,8 @@ for (const mode of conditions)
         }
         const samples = runs.flatMap((run) => run.samples);
         assert.equal(samples.length, turns * launches);
+        const replay = samples.filter((s) => s.replaying);
+        const feedback = replay.map((s) => s.feedbackFrame).filter((n) => n > 0);
         const visible = samples.map((s) => s.feedbackFrame).filter((n) => n > 0);
         console.log({
           mode,
@@ -45,7 +47,13 @@ for (const mode of conditions)
           launches,
           turns,
           unavailable: runs.reduce((n, r) => n + r.unavailable, 0),
-          during: runs.reduce((n, r) => n + r.during, 0),
+          during: replay.length,
+          ...(replay.length && {
+            replayReady: distribution(replay.map((s) => s.ready)),
+            replayFeedbackFrame: feedback.length ? distribution(feedback) : null,
+            replayMissingFeedback: replay.length - feedback.length,
+            replayBlankFrames: replay.reduce((n, s) => n + s.blanks, 0),
+          }),
           count: samples.length,
           ready: distribution(samples.map((s) => s.ready)),
           frame: distribution(samples.map((s) => s.frame)),

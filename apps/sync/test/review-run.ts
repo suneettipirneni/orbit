@@ -1,4 +1,4 @@
-import { reconnectCycle, verifyDelivery } from "./review-delivery.ts";
+import { reconnectCycle, verifyDelivery, verifyReplay } from "./review-delivery.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
@@ -14,8 +14,8 @@ export async function runReview(
   launch: number,
 ) {
   const busy = mode === "catch-up" || mode === "grades";
-  const { engine, cleanup, answers, api, release, backlog, network, openPeer } =
-    await reviewFixture(t, mode, turns);
+  const fixture = await reviewFixture(t, mode, turns);
+  const { engine, cleanup, answers, api, release, backlog, network } = fixture;
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   cleanup.push(() => browser.close());
   const page = await browser.newPage({
@@ -54,7 +54,7 @@ export async function runReview(
   const samples = [],
     seen = new Set<string>();
   const cycle = mode === "storm" ? reconnectCycle(engine, network, page, turns) : undefined;
-  let during = 0;
+
   try {
     for (let i = 0; i < turns; i++) {
       if (cycle) await cycle(i);
@@ -85,10 +85,13 @@ export async function runReview(
         release();
       }
       const before = await engine.call("orbitLocalStatus", {});
-      if (before && before.cursor > 0 && before.cursor < backlog) during++;
+      // A paired app can still be waiting for page one. Keep those
+      // interactions in the overall report but separate them from
+      // grades issued after the first remote changes became visible.
+      const replaying = !!before && before.cursor > 0 && before.cursor < backlog;
       const sample = await gradeTiming(page);
       assert(sample && sample.feedback > 0);
-      samples.push(sample);
+      samples.push({ ...sample, replaying });
       const next = (await qa.locator(".orbit-question").innerText()).trim();
       assert(answers.has(next) && !seen.has(next), next);
     }
@@ -96,11 +99,11 @@ export async function runReview(
     assert.equal(await page.locator("vite-error-overlay,nextjs-portal").count(), 0);
     assert.equal(requests.filter((c) => c === "gradeStudyCard").length, samples.length);
     assert.equal((await engine.call("library", {})).reviewed, samples.length);
-    if (busy) assert(during >= samples.length / 2);
-    else if (mode === "offline" || mode === "stalled")
+    if (busy) assert(samples.filter((s) => s.replaying).length >= samples.length / 2);
+    if (mode === "offline" || mode === "stalled")
       assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, samples.length);
     else if (mode === "local") assert.equal(await engine.call("orbitLocalStatus", {}), null);
-    else await verifyDelivery(engine, openPeer(), seen);
+    else await verifyDelivery(fixture, seen, mode === "grades");
     network?.check();
     for (const command of failed)
       assert(
@@ -122,10 +125,14 @@ export async function runReview(
     assert.equal(requests.filter((c) => c === "studyQueue").length, 0);
     assert.equal(requests.filter((c) => c === "previewFace").length, 0);
 
-    return { samples, during, unavailable: failed.length };
+    if (busy) {
+      await page.close();
+      await verifyReplay(fixture, seen.size);
+    }
+    return { samples, unavailable: failed.length };
   } catch (e) {
     console.log(
-      (await page.locator("body").innerText()).slice(0, 320),
+      page.isClosed() ? "Review closed" : (await page.locator("body").innerText()).slice(0, 320),
       errors.slice(0, 3),
       requests.slice(-15),
     );

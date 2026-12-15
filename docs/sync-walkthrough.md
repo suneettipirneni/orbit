@@ -201,6 +201,36 @@ The [TypeScript client](../packages/sync-client/src/index.ts) separates local co
 
 In React, [useLiveQuery](../packages/sync-client/src/react/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/queries/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
 
+### Does catching up rebuild the card I'm looking at?
+
+Suppose you studied Astronomy on your phone yesterday. Today you're
+reviewing French on your Mac. The Mac saves your first grade immediately
+and moves to the second question. Then one batch arrives from the relay.
+
+```text
+Ordered change             What changes on the Mac?
+41  Astronomy grade   -->  a different card and its deck totals
+42  your French grade -->  the pending upload clears, same visible card
+                         ---------------------------------------------
+                           refresh the library, keep the French question
+```
+
+The [native owner](../packages/anki-core/native/src/sync/group.rs) tracks
+each change separately. A receipt can advance the sync position without
+changing a single visible row. Only committed changes to visible rows
+contribute to the [deck check](../packages/anki-core/native/src/sync/review_scope.rs).
+That distinction matters when a receipt shares a batch with an unrelated
+grade. Otherwise the mere presence of a French receipt could make the app
+ask the scheduler for the same question all over again.
+
+Two decks under the same parent can share a daily limit. A grade in
+French::Verbs can affect French::Nouns, even when the cards differ.
+[The scheduler](../packages/anki-core/native/patches/review_undo.rs)
+rechecks the queue in that case. It also rechecks if an incoming decision
+changes the current answer or makes an earlier grade unavailable to undo.
+[These tests](../apps/sync/test/review-scope.test.ts) exercise separate
+deck trees, parent and child decks, and a receipt beside a peer grade.
+
 ### When will an open library reflect the answer?
 
 A laptop with the same collection usually has a request waiting at the server.

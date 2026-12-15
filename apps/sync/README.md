@@ -1896,6 +1896,12 @@ alongside `feedbackFrame`, which can only time visible selections.
 | `grades`     | Replay 10,000 grades in a separate deck tree.                                                                                                                  |
 
 The two replay workloads deliberately pace incoming pages to overlap study.
+`during` counts presses after the first applied page and before the end of
+the original backlog. `replayReady` and `replayFeedbackFrame` report just
+those presses. The overall distributions include presses while waiting
+for the first page. After timing, the browser finishes syncing at full
+speed. The runner checks every new answer on the peer, closes the reviewer
+and reopens its collection to compare schedules, contents and history.
 Use the [reconnect benchmark](#reconnect-benchmark) for throughput. See
 [measurements](../../docs/sync-measurements.md) for timing boundaries.
 

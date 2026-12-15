@@ -19,6 +19,14 @@ pub(super) struct ReviewScope {
 }
 
 impl ReviewScope {
+    // Every visible change must be safe to skip. A single unknown
+    // packet (for example, an edit to the active deck) rules that out
+    // for the whole group, even if later grades are unrelated.
+    pub fn include(&mut self, packet: Self) {
+        self.unknown |= packet.unknown;
+        self.decks.extend(packet.decks);
+    }
+
     pub fn invalidate(&mut self) {
         self.unknown = true;
     }

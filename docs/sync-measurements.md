@@ -304,6 +304,34 @@ These results use small text collections. Headless animation frames do
 not measure physical display refresh, and power mode was unavailable.
 The large collection and physical-device workloads remain open.
 
+### Keyboard grades during active replay
+
+The reduced-motion setup above ran five fresh launches per workload with
+240 grades each. Before each keypress, the runner sampled the local sync
+position. The table includes only presses after at least one remote change
+had arrived and before all 10,000 had been applied. Incoming pages were
+paced at 1.8 seconds per page to sustain overlap. A keypress in this window
+can fall between writes. Use the separate drain benchmark below to measure
+how quickly the backlog clears.
+
+| Workload                              |  During replay | Feedback p95 | Feedback p99 | Next usable p95 | Next usable p99 |
+| ------------------------------------- | -------------: | -----------: | -----------: | --------------: | --------------: |
+| 10,000 edits to a later note          | 1,075 of 1,200 |      17.6 ms |      18.3 ms |         34.3 ms |         35.2 ms |
+| 10,000 grades in a separate deck tree | 1,074 of 1,200 |      14.0 ms |      17.8 ms |         35.3 ms |         35.9 ms |
+
+All 2,400 selections appeared with zero sampled blank frames and no extra
+queue or face requests. Before the [batch fix](../packages/anki-core/native/src/sync/group.rs)
+one 16-grade run made a redundant queue request when a local receipt
+arrived alongside a grade in a separate deck tree. A [two-card test](../apps/sync/test/review-scope.test.ts)
+reproduced the same failure. The note-edit workload still exceeds the
+nominal 16.7 ms feedback budget at p95.
+
+After grading, the browser finished receiving pages without the artificial
+delay. The [delivery check](../apps/sync/test/review-delivery.ts) verified
+one Easy grade for each prompt on the other device. The runner then closed
+the browser and collection owner, reopened the collection and compared
+both replicas, including scheduling state, review history and sync versions.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers
