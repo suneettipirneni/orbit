@@ -190,9 +190,12 @@ async fn changes(
             let Objects::Cloud(store) = &objects else {
                 return Err(StatusCode::SERVICE_UNAVAILABLE);
             };
-            let mut page = tokio::time::timeout(Duration::from_secs(10), pending.resolve(store))
-                .await
-                .map_err(|_| StatusCode::BAD_GATEWAY)??;
+            let mut page = tokio::time::timeout(
+                Duration::from_secs(10),
+                pending.resolve(store, Duration::from_millis(150)),
+            )
+            .await
+            .map_err(|_| StatusCode::BAD_GATEWAY)??;
             return tokio::task::spawn_blocking(move || {
                 if compact {
                     encoding::pack(&mut page)?;

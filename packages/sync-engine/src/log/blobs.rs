@@ -17,7 +17,7 @@ use crate::{
 };
 use http::StatusCode;
 use rusqlite::{params, Connection, Error::InvalidQuery};
-use std::io;
+use std::{io, time::Duration};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -119,11 +119,26 @@ impl PendingPage {
         Ok(self.0)
     }
 
-    pub async fn resolve(mut self, store: &BlobStore) -> std::result::Result<Page, StatusCode> {
-        resolve_entries(&mut self.0.changes, store).await?;
-        // An optional preview is useful only as a complete transfer.
-        // Skip a failed preview so it cannot stall unrelated earlier rows.
-        if resolve_entries(&mut self.0.preview, store).await.is_err() {
+    /// Resolve the ordered rows and the optional lookahead concurrently.
+    /// The host sets the preview budget independently of its request timeout.
+    /// Dropping the timed-out future cancels its GET without a background job.
+    ///
+    ///     ordered   |------------verified----------| -> send page
+    ///     preview   |----budget----x                    without preview
+    ///
+    /// Discard the whole preview if even one part is missing. The client
+    /// will still receive those rows when its ordered cursor reaches them.
+    pub async fn resolve(
+        mut self,
+        store: &BlobStore,
+        preview_budget: Duration,
+    ) -> std::result::Result<Page, StatusCode> {
+        let ordered = resolve_entries(&mut self.0.changes, store);
+        let preview = resolve_entries(&mut self.0.preview, store);
+        let (required, optional) =
+            tokio::join!(ordered, tokio::time::timeout(preview_budget, preview));
+        required?;
+        if !matches!(optional, Ok(Ok(()))) {
             self.0.preview.clear();
         }
         Ok(self.0)

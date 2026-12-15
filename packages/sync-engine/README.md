@@ -40,7 +40,9 @@ listing a bucket. Later publications must include every previous ID.
 For a private packed attachment log, [Log::offload_media](src/log/blobs.rs)
 moves large historical packets to a `BlobStore`. Use `prepare_exchange`
 inside the grant check. Its result can produce a local page immediately
-or require `resolve` after releasing the writer. Recheck access after
+or require `resolve(&store, preview_budget)` after releasing the writer.
+Use a Tokio runtime with timers enabled. Only the optional preview is
+discarded when its budget expires. Recheck access after
 awaiting storage. Call `Log::hydrate_media` on a frozen backup copy before
 sealing it so that recovery works without the original store.
 

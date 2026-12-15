@@ -1079,7 +1079,12 @@ remain in the bucket. Never delete a prefix still used by a live relay.
 
 Run the restored relay and future backups with the same `ORBIT_BLOB_URL`
 and read access. A bucket outage interrupts historical downloads. A device
-already caught up can keep uploading new files. New packets commit to
+already caught up can keep uploading new files. When a review requests
+a preview ahead of the current page, the relay gives that optional read
+150 ms in parallel with the ordered download. A slow preview drops out
+of the reply. Its packets still arrive through normal replay.
+
+New packets commit to
 SQLite immediately and stay there until another packed restore with
 `--offload-media`. This is an explicit maintenance operation.
 
