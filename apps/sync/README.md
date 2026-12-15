@@ -241,13 +241,28 @@ on the current build. Use the ordinary invitation for older clients. Leave exist
 replicas in place, especially when they have unsent changes.
 
 On the trusted enrollment desktop, choose a new output directory. The builder
-uses the original desktop credential and downloads the original database.
+uses the original desktop credential. By default it downloads the original database.
 It replays the collection log in private temporary storage. Allow space for
 two plaintext copies there and the encrypted output. The relay can remain live.
 
 ```sh
 node apps/sync/snapshot.ts .orbit-data/pair .orbit-data/confirmed-objects
 ```
+
+For a signed enrollment, you can start from the last published snapshot
+using its [retention receipt](#archive-older-collection-packets-during-restore).
+Keep both receipts on the trusted desktop. Use fresh output paths each time.
+
+```sh
+node apps/sync/snapshot.ts .orbit-data/pair .orbit-data/confirmed-objects \
+  .orbit-data/new-receipt.txt --from-receipt .orbit-data/retention.txt
+```
+
+The builder verifies the owner signature, checks the earlier snapshot against
+the live relay and replays only changes after its cursor. It still needs the
+original encrypted manifest for the attachment inventory. The new snapshot
+contains a full collection and works with a normal snapshot invitation.
+No receipt needs to travel to the joining device.
 
 Copy all files inside `.orbit-data/confirmed-objects` into the relay's
 `objects/` alongside its existing files. Keep every old object. Existing

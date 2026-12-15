@@ -46,13 +46,21 @@ export async function buildConfirmedCopy(
   destination: string,
   config: SnapshotConfig,
   signal: AbortSignal,
+  start?: Position,
 ) {
   const path = join(stage, "collection.anki2");
   let position: Position;
   {
     using db = openCollection(path);
     const { adapter, pending } = reader(db, config);
-    if (pending().cursor !== 0) throw Error("Start from the original enrollment seed.");
+    // Bind the first replay request to the same receipt we verified on
+    // disk. A nonzero cursor is never inferred from a working database.
+    const initial = pending();
+    if (
+      initial.cursor !== (start?.cursor ?? 0) ||
+      (start && initial.checkpoint !== start.checkpoint)
+    )
+      throw Error("Snapshot replay must start at the verified receipt.");
     for (;;) {
       signal.throwIfAborted();
       const page = await adapter.step(false, signal);

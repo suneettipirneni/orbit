@@ -1072,7 +1072,9 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   decision. When an archive is unavailable, [desktop recovery](../apps/sync/README.md#recover-an-offline-desktop-from-a-confirmed-snapshot)
   checks the old receipt prefix against a confirmed snapshot and submits outstanding
   operations through the normal relay. The attachment journal keeps its own cursor.
-  Keep archived packets for other returning devices and future snapshot creation.
+  Keep archived packets for other returning devices. The owner can also build
+  the next snapshot from a signed receipt, verifying the prior database against the
+  relay before replaying the suffix. Every generation refers to the original seed.
 - The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes
   to it that touch app, package or build paths. It runs the [Mac checks](../apps/sync/README.md#verify)
   with the Rust relay, Chrome, Electron, an [iOS simulator](../apps/mobile/README.md)

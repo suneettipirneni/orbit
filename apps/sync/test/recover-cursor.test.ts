@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
@@ -57,7 +59,7 @@ async function setup(t: TestContext, confirmedFirst = false) {
   await devices(root, "invite", file, prefix.manifest);
   const recover = () => joinReplica(read(file), target, signal(), { recoverFrom: mac });
   const recovered = () => connect(target, undefined, read(join(target, "orbit-sync.json")).token);
-  return { ...group, writer, recover, recovered, target, root };
+  return { ...group, writer, recover, recovered, target, root, fresh, receipt: prefix.retention };
 }
 
 test("snapshot recovery keeps the lost reply, offline review, deck and unscanned media", async (t) => {
@@ -214,4 +216,50 @@ test("a self-consistent receipt from a different prefix cannot authorize recover
   }
   await assert.rejects(recover, /different histories/);
   assert.equal(existsSync(target), false);
+});
+
+test("an owner can publish the next snapshot without the archived prefix", async (t) => {
+  const { writer, recover, root, fresh, receipt, connect } = await setup(t);
+  writer.db.invoke("RenameDeck", { deckId: 1, newName: "Astronomy" });
+  writer.db.close();
+  await recover();
+  const output = join(root, "next-objects");
+  const forged = receipt.replace("retention/v1\n1", "retention/v1\n2");
+  assert.notEqual(forged, receipt);
+  await assert.rejects(snapshot(root, output, signal(), forged), /unmodified retention receipt/);
+  assert.equal(existsSync(output), false);
+  const next = await snapshot(root, output, signal(), receipt);
+  assert.equal(next.cursor, 2);
+  assert(next.retention);
+  cpSync(output, join(fresh, "objects"), { recursive: true });
+
+  // A third generation can itself use this receipt. A new device still
+  // needs only a normal invitation, without either of the owner's proofs.
+  const third = join(root, "third-objects");
+  const secondProof = join(root, "second-proof"),
+    thirdProof = join(root, "third-proof");
+  writeFileSync(secondProof, next.retention);
+  const stdout = execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("../snapshot.ts", import.meta.url)),
+      root,
+      third,
+      thirdProof,
+      "--from-receipt",
+      secondProof,
+    ],
+    { encoding: "utf8", timeout: 15000 },
+  );
+  const newest = readFileSync(thirdProof, "utf8").split("\n")[4];
+  assert(stdout.includes("Snapshot manifest " + newest));
+  cpSync(third, join(fresh, "objects"), { recursive: true });
+  const file = join(root, "newest.orbit"),
+    profile = join(root, "newest");
+  await devices(root, "invite", file, newest);
+  await joinReplica(read(file), profile, signal());
+  const peer = connect(profile, undefined, read(join(profile, "orbit-sync.json")).token);
+  assert.deepEqual(peer.status(), { cursor: 2, pending: 0, conflicts: 0 });
+  assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+  assert.deepEqual(peer.db.query("SELECT name FROM decks WHERE id=1"), [["Astronomy"]]);
 });

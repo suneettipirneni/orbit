@@ -8,7 +8,7 @@
 // Use it as the seed of a one-use delegation key. The relay can sign
 // the claimed device while handling the invitation, but a database
 // containing only its verifier cannot derive that key on its own.
-import { createPrivateKey, createPublicKey, sign } from "node:crypto";
+import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { digest, objectId } from "./format.ts";
 
 function key(seed: string) {
@@ -61,4 +61,30 @@ export function signRetention(
     ...objects,
   ].join("\n");
   return sign(null, Buffer.from(body), key(seed)).toString("hex") + "\n" + body;
+}
+
+// A device with the shared encryption key can encrypt a plausible database.
+// Only the owner can attest that it came from replaying confirmed decisions.
+// Verify the exact bytes signed by signRetention before using any object ID
+// as the starting point of another snapshot.
+export function verifyRetention(seed: string, receipt: string, original: string) {
+  const [signature, ...lines] = receipt.split("\n");
+  const [domain, cursor, checkpoint, manifest, base] = lines;
+  if (
+    !/^[0-9a-f]{128}$/.test(signature) ||
+    domain !== "Orbit/retention/v1" ||
+    base !== original ||
+    !/^[1-9][0-9]*$/.test(cursor) ||
+    !Number.isSafeInteger(Number(cursor)) ||
+    !objectId.test(checkpoint) ||
+    !objectId.test(manifest) ||
+    !verify(
+      null,
+      Buffer.from(lines.join("\n")),
+      createPublicKey(key(seed)),
+      Buffer.from(signature, "hex"),
+    )
+  )
+    throw Error("Use an unmodified retention receipt signed by this enrollment.");
+  return { manifest, cursor: Number(cursor), checkpoint };
 }
