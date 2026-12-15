@@ -205,6 +205,19 @@ for each invitation. The three-card sample supports management but has no seed t
   Anyone with that file can issue new invitations. If it was on a lost device, treat
   the whole enrollment as compromised. Preserve private copies of all unsent changes.
 
+## Pause one profile
+
+On a paired profile, choose **Pause sync** in desktop **Settings → Account**,
+the web workspace sidebar, or the iOS **Add or import** menu. Choose **Resume sync**
+in the same place to reconnect. On iOS the library also offers Resume while paused.
+
+Pausing persists across restarts. All tabs using the same web workspace share
+the setting. Other devices keep syncing. Grades and edits continue to save
+locally, including changes made after restart. An exchange already sent
+to the server can still finish. Resuming sends queued work and downloads
+changes in server order. A recovery issue or missing device approval may
+still need attention.
+
 ## Pause the relay for maintenance
 
 Use the operator machine with the private `owner.json` in the pair directory.
