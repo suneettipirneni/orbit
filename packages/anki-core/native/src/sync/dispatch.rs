@@ -10,8 +10,8 @@
 //! need refreshing. Keep domain work in the modules called by the match.
 
 use super::{
-    apply::apply, conflicts, grade_commands, group, journal, library, local_changes, replica,
-    request::Request, review_receipts, sets,
+    apply::apply, conflicts, grade_commands, group, journal, library, local_changes, outbox,
+    replica, request::Request, review_receipts, sets,
 };
 use crate::Backend;
 use rusqlite::{Connection, Result};
@@ -62,7 +62,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     .and_then(|()| replica::enable(db, &key, &seed))
                     .map(|s| (s, false)),
                 Request::Pending { limit, after } => {
-                    journal::pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
+                    outbox::pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
                 }
                 Request::AnswerTime { now } => grade_commands::prepare(db, now).map(|s| (s, false)),
                 Request::EditReceipt { edit } => edit.status(db).map(|s| (s, false)),

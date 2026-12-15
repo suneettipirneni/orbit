@@ -43,7 +43,15 @@ for a grade saved just before the files go missing.
 
 ## 1. What did the tap save?
 
-A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../packages/anki-core/native/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. It also records an encrypted description of the change in a queue called the **outbox**. If saving that queue entry fails, the database rolls back the grade too.
+A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../packages/anki-core/native/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. The journal finds the rows touched by this grade and saves their original values. The [outbox](../packages/anki-core/native/src/sync/outbox.rs) encrypts the changes together and queues them in the same transaction. If saving the queue entry fails, the database rolls back the grade too.
+
+```text
+one grade      card + history + deck totals   -> one decision
+one day change card A restored                -> one decision
+               card B restored                -> another decision
+```
+
+Why split the second case? A grade and its history have to agree. Two hidden cards waking up on the same morning can be checked independently. If the phone has already graded A, the server can decline A's stale restore while still allowing B to return to the queue. The local save remains atomic in both cases.
 
 This is the first point where the answer can survive a restart. A prediction drawn on screen before a database write finishes is called an **optimistic update**. It can improve responsiveness, but it disappears with the process. See [what survives two outages and several restarts](../apps/sync/test/offline.test.ts).
 

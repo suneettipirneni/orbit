@@ -496,7 +496,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    [Linear retries locally stored changes as connectivity returns](https://linear.app/docs/get-the-app#real-time-sync-and-offline).
    Orbit uses one [in-memory upload position](../packages/sync-client/src/relay/upload-window.ts)
    per replica so another grade can reach the server during catch-up. The
-   [native journal](../packages/anki-core/native/src/sync/journal.rs) locates the
+   [native outbox](../packages/anki-core/native/src/sync/outbox.rs) locates the
    next unsent batch by the last stored ID. It retains every row until ordered
    replay. The [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayUploadWindow.swift)
    and JS adapter each allow one such upload alongside a buffered read.

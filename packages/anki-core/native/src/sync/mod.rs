@@ -27,7 +27,7 @@
 //!
 //! Start with request.rs for the local command shapes and dispatch.rs
 //! for their entry into the collection. replica.rs opens the stream.
-//! Follow a local save into journal.rs and a peer page into apply.rs.
+//! Follow a local save from journal.rs into outbox.rs. Peer pages enter apply.rs.
 //! Each domain below owns a specific part of one of those paths.
 
 mod apply;
@@ -45,6 +45,7 @@ mod large_reviews;
 mod library;
 mod local_changes;
 mod merge;
+mod outbox;
 mod packet;
 mod preparation;
 mod reconcile;

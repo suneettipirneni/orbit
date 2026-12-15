@@ -15,13 +15,13 @@
 //! peer operation that the server ordered before either local edit.
 
 use super::{
-    fragments, library,
-    packet::{seal, Packet},
+    library, outbox,
     rollover::Intent,
     rows::{Change, TABLES},
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
-use serde_json::{json, Value};
+use serde_json::Value;
+use std::collections::BTreeSet;
 
 // Triggers save the first preimage of each touched row. Read final values
 // only once at commit to coalesce repeated edits and discard no-ops.
@@ -34,9 +34,46 @@ pub(super) fn capture_observed(db: &Connection) -> Result<()> {
 }
 
 fn collect(db: &Connection, observe: bool) -> Result<()> {
+    let Captured {
+        mut changed,
+        attachments,
+        intent,
+    } = read_changes(db)?;
+    if changed.is_empty() {
+        return Ok(());
+    }
+    if observe {
+        super::local_changes::record(db, &changed)?;
+    }
+    let mut shadow = db.prepare_cached(
+        "INSERT INTO orbit_shadow VALUES(?1,?2,?3,1)
+        ON CONFLICT(kind,k) DO UPDATE SET pending=pending+1",
+    )?;
+    for change in &changed {
+        shadow.execute(params![
+            change.table,
+            change.key.to_string(),
+            change.before.to_string()
+        ])?;
+    }
+    outbox::save(db, &mut changed, intent)?;
+    crate::media::snapshot::save(db, attachments)
+}
+
+struct Captured {
+    changed: Vec<Change>,
+    attachments: BTreeSet<String>,
+    intent: Intent,
+}
+
+// The temporary table is a list of keys, not a stream of every SQL
+// statement. Pair its earliest values with the final rows inside this
+// same transaction. If sealing or saving media fails later, rollback
+// also undoes the DELETE at the end of this function.
+fn read_changes(db: &Connection) -> Result<Captured> {
     let mut intent = Intent::Edit;
     let mut changed: Vec<Change> = vec![];
-    let mut attachments = std::collections::BTreeSet::new();
+    let mut attachments = BTreeSet::new();
     let mut stmt = db.prepare_cached("SELECT kind,k,prior FROM orbit_touched ORDER BY rowid")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
@@ -90,95 +127,9 @@ fn collect(db: &Connection, observe: bool) -> Result<()> {
     }
     drop(rows);
     db.execute("DELETE FROM orbit_touched", [])?;
-    if changed.is_empty() {
-        return Ok(());
-    }
-    if observe {
-        super::local_changes::record(db, &changed)?;
-    }
-    let mut shadow = db.prepare_cached(
-        "INSERT INTO orbit_shadow VALUES(?1,?2,?3,1)
-        ON CONFLICT(kind,k) DO UPDATE SET pending=pending+1",
-    )?;
-    for change in &changed {
-        shadow.execute(params![
-            change.table,
-            change.key.to_string(),
-            change.before.to_string()
-        ])?;
-    }
-    // Let independent preferences rebase separately. If a preset or card
-    // changed too, retain the original all-or-nothing scheduling operation.
-    // A stale restore for one card must never block a different card.
-    if intent == Intent::RestoreQueue || changed.iter().all(|c| c.table == "config") {
-        for change in &mut changed {
-            enqueue(db, std::slice::from_mut(change), intent)?;
-        }
-    } else {
-        enqueue(db, &mut changed, intent)?;
-    }
-    crate::media::snapshot::save(db, attachments)
-}
-
-fn enqueue(db: &Connection, changes: &mut [Change], intent: Intent) -> Result<()> {
-    let packet = seal(db, changes, intent)?;
-    if packet.body.len() > fragments::SIZE && super::review_time::eligible(changes) {
-        super::large_reviews::save(db, &packet.id, changes)?;
-    }
-    if changes
-        .first()
-        .is_some_and(|c| c.table == "orbit_resolutions")
-    {
-        super::conflicts::index_restore(db, &packet, changes)?;
-    }
-    let inserted = db.execute(
-        "INSERT INTO orbit_outbox(id,body,queued_at) VALUES(?1,?2,unixepoch())",
-        params![packet.id, packet.body],
-    )?;
-    // Do not commit a local change that a later sync cannot discover.
-    if inserted != 1 {
-        return Err(rusqlite::Error::InvalidQuery);
-    }
-    Ok(())
-}
-
-// Bound reads as well as requests. A large import stays one outbox entry
-// until the last authenticated fragment is echoed and applied.
-// A successful upload can be many pages ahead of its ordered echo.
-// Read past that exact row without removing it. If the anchor is missing
-// (in particular a fragment ID), wait for replay instead of guessing a
-// position. An incomplete import must never be overtaken by later writes.
-pub(super) fn pending(db: &Connection, limit: usize, after: Option<&str>) -> Result<Value> {
-    if !(1..=256).contains(&limit) {
-        return Err(InvalidQuery);
-    }
-    let mut stmt = db.prepare_cached(
-        "SELECT seq,id,octet_length(body),CASE WHEN octet_length(body)<=?1 THEN body END
-         FROM orbit_outbox WHERE seq > CASE WHEN ?3 IS NULL THEN 0
-           ELSE (SELECT seq FROM orbit_outbox WHERE id=?3 AND octet_length(body)<=?1) END
-         ORDER BY seq LIMIT ?2",
-    )?;
-    let mut batch = vec![];
-    let budget = if limit > 64 { 512 * 1024 } else { 256 * 1024 };
-    let mut bytes = 0;
-    let mut rows = stmt.query(params![fragments::SIZE, limit, after])?;
-    while let Some(row) = rows.next()? {
-        let size: usize = row.get(2)?;
-        if size > fragments::SIZE {
-            if batch.is_empty() {
-                batch.push(fragments::next(db, row.get(0)?, row.get(1)?)?);
-            }
-            break;
-        }
-        if bytes + size > budget {
-            break;
-        }
-        bytes += size;
-        batch.push(Packet {
-            id: row.get(1)?,
-            body: row.get(3)?,
-        });
-    }
-    let (cursor, checkpoint) = crate::checkpoint::Stream::Collection.current(db)?;
-    Ok(json!({"packets":batch,"cursor":cursor,"checkpoint":checkpoint}))
+    Ok(Captured {
+        changed,
+        attachments,
+        intent,
+    })
 }
