@@ -114,7 +114,10 @@ fn run(req: Request) -> Result<Value> {
         Operation::ConflictPage { before, name } => history::page(&store, before, name.as_deref()),
         Operation::Stage { jobs } => handoff::stage(&store, jobs),
         Operation::Pending => {
-            install::recover(&store)?;
+            // Unlike Plan, this direct read has no subscriber to request
+            // the next step. Surface any remaining disk error before a
+            // scan can mistake an unfinished install for a local edit.
+            while !install::recover(&store)?.is_empty() {}
             capture::scan(&store, false)?;
             store.pending(None)
         }

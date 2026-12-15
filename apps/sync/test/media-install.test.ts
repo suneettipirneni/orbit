@@ -118,3 +118,36 @@ test("a recovered recording wakes its card before any new network request", asyn
   assert.equal(next.changed, false);
   assert.equal(next.pending, 0);
 });
+
+test("a blocked install cannot hide another recovered file at the same cursor", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  const receiver = open(phone);
+  for (const name of ["answer.mp3", "chart.png"]) {
+    writeFileSync(sender.path(name), name);
+    mkdirSync(receiver.path(name));
+  }
+
+  // Deliver both encrypted packets to the journal while neither path can
+  // accept a file. Recovery needs only local bytes from here on.
+  const { packets } = await sender.pending();
+  assert.equal(packets.length, 2);
+  for (const [index, packet] of packets.entries()) {
+    await assert.rejects(receiver.apply(index + 1, packet), /regular media file/);
+  }
+  assert.equal((await receiver.status()).cursor, 2);
+
+  rmdirSync(receiver.path("chart.png"));
+  const picture = await receiver.step(false);
+  assert.deepEqual(picture.keys, ["media", "media:chart.png"]);
+  assert.equal(picture.interrupted, true);
+  assert.equal(readFileSync(receiver.path("chart.png"), "utf8"), "chart.png");
+
+  // No new progress means the scheduler must see the disk error and back off.
+  await assert.rejects(receiver.step(false), /regular media file/);
+  rmdirSync(receiver.path("answer.mp3"));
+  const audio = await receiver.step(false);
+  assert.deepEqual(audio.keys, ["media", "media:answer.mp3"]);
+  assert.equal(audio.cursor, 2);
+  assert.equal(readFileSync(receiver.path("answer.mp3"), "utf8"), "answer.mp3");
+});
