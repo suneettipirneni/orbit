@@ -12,9 +12,16 @@ import type { SeedFile } from "./format.ts";
 export async function recordMediaSeed(folder: string, files: SeedFile[], receiver = false) {
   const directory = join(folder, "orbit-media");
   await mkdir(directory, { mode: 0o700 });
-  const records = files.map(({ name, sha256, size, chunks, background }) =>
-    receiver && background ? { name, sha256, size, chunks } : { name, sha256 },
-  );
+  const records = files.map(({ name, sha256, size, chunks, background }) => {
+    if (receiver && background) return { name, sha256, size, chunks };
+    // This file is present. Rust only requests the original pieces if
+    // a deletion wins the relay order and no local copy can be retained.
+    // Never put the decryption key in this inventory.
+    // A legacy digest-only record has no remote objects to request.
+    return size && chunks.length
+      ? { name, sha256, size, recoveryChunks: chunks }
+      : { name, sha256 };
+  });
   await writeFile(join(directory, "seed.json"), JSON.stringify(records), {
     mode: 0o600,
     flag: "wx",

@@ -177,7 +177,7 @@ export async function downloadSeed(
       url: url.href,
       token: invite.token,
       key: manifest.key,
-      ...(deferred.length ? { seedKey: key.toString("hex") } : {}),
+      ...(manifest.media.some((file) => file.size > 0) ? { seedKey: key.toString("hex") } : {}),
     },
     confirmed: manifest.confirmed,
     downloaded,

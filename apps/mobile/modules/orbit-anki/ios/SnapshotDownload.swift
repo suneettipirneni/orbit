@@ -154,8 +154,10 @@ struct SnapshotDownload {
         for file in deferred { try FileManager.default.removeItem(at: media.appending(path: file.name)) }
         let inventory = manifest.media.map { file -> Object in
             var entry: Object = ["name": file.name, "sha256": file.sha256]
-            if file.background == true {
-                entry["chunks"] = file.chunks
+            // Rust distinguishes an unfinished download from an installed
+            // file whose original can be recovered privately after deletion.
+            if file.size > 0 {
+                entry[file.background == true ? "chunks" : "recoveryChunks"] = file.chunks
                 entry["size"] = file.size
             }
             return entry

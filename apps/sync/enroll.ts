@@ -75,7 +75,12 @@ export async function enroll(
     await rotation?.verify();
     const options = { mode: 0o600, flag: "wx" };
     provision(root, config.url, config.token, undefined, invite);
-    await writeFile(join(mac, "orbit-sync.json"), JSON.stringify(config), options);
+    // Keep the pairing key with the device credentials. Even the original
+    // publisher may need a private recovery download after an external deletion.
+    const link = media
+      ? { ...config, seedKey: Buffer.from(invite.secret, "base64").toString("hex") }
+      : config;
+    await writeFile(join(mac, "orbit-sync.json"), JSON.stringify(link), options);
     const invitation = join(root, "join.orbit");
     await writeFile(invitation, JSON.stringify(invite), options);
     return { mac, relay, invitation, counts: { ...counts, media } };

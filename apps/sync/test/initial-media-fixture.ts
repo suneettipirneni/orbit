@@ -31,7 +31,8 @@ export async function seeded(t: TestContext) {
   const path = (name: string) => join(directory, name);
   const installed = () => JSON.parse(readFileSync(join(target, "orbit-sync.json"), "utf8"));
   function open(source = false) {
-    const media = openOrbitMedia(source ? host : directory, source ? config : installed());
+    const publisher = { ...config, seedKey: Buffer.from(invite.secret, "base64").toString("hex") };
+    const media = openOrbitMedia(source ? host : directory, source ? publisher : installed());
     cleanup.push(() => media.close());
     return media;
   }

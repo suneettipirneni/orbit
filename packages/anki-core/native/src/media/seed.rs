@@ -17,8 +17,12 @@ use std::{fs, path::Path};
 struct Seed {
     name: String,
     sha256: String,
-    // Old seeds and the publishing device already have every file.
+    // Older readers interpret "chunks" as an instruction to install a
+    // missing file. Keep the fallback distinct so opening an eager seed
+    // in an older build cannot mistake a user deletion for a download.
     chunks: Option<Vec<String>>,
+    #[serde(rename = "recoveryChunks")]
+    recovery_chunks: Option<Vec<String>>,
     size: Option<i64>,
 }
 
@@ -36,22 +40,28 @@ pub fn initialize(db: &Connection, private: &Path) -> Result<()> {
             continue;
         }
         let mut local = f.sha256.as_str();
-        if let Some(chunks) = f.chunks {
+        let deferred = f.chunks.is_some();
+        if deferred && f.recovery_chunks.is_some() {
+            return Err("Ambiguous initial attachment.".into());
+        }
+        if let Some(chunks) = f.chunks.or(f.recovery_chunks) {
             let size = f.size.ok_or("Missing initial attachment size.")?;
             if size <= 0 || chunks.is_empty() || chunks.iter().any(|id| !crypto::valid_digest(id)) {
                 return Err("Invalid initial attachment.".into());
             }
-            local = "";
-            db.execute(
-                "INSERT INTO initial(name,hash,size,chunks,next) VALUES(?1,?2,?3,?4,?5)",
-                params![
-                    f.name,
-                    f.sha256,
-                    size,
-                    serde_json::to_string(&chunks)?,
-                    chunks[0]
-                ],
-            )?;
+            let list = serde_json::to_string(&chunks)?;
+            if deferred {
+                local = "";
+                db.execute(
+                    "INSERT INTO initial(name,hash,size,chunks,next) VALUES(?1,?2,?3,?4,?5)",
+                    params![f.name, f.sha256, size, list, chunks[0]],
+                )?;
+            } else {
+                db.execute(
+                    "INSERT INTO seed_fallback VALUES(?1,?2,?3,?4)",
+                    params![f.name, f.sha256, size, list],
+                )?;
+            }
         }
         db.execute(
             "INSERT INTO files VALUES(?1,?2,NULL,?3)",

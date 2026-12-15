@@ -462,6 +462,13 @@ still need to catch up on changes made since enrollment.
   the old version appears in **Saved versions** for that field. Recovery
   creates a separate copy so a newer file with the same name stays intact.
   Finish these downloads before rotating to a new relay generation.
+- New pairings also keep the encrypted chunk IDs for nonempty attachments
+  already present at pairing, including on the publishing Mac. If another
+  app deletes the original before Orbit archives it, Orbit can download
+  the original privately after the deletion syncs. An intact local copy
+  takes priority. Only verified bytes appear in **Saved versions**.
+  Keep the initial relay objects available. Older inventories that recorded
+  only the file digest cannot reconstruct a lost original this way.
 - If a referenced local image or recording is missing, the reviewer offers
   **Bury until tomorrow**. This changes the queue on synced devices without
   recording a grade. Manual reveal and grading remain available. Mac and web

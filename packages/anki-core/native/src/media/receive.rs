@@ -132,15 +132,18 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
         // has only a promise of bytes. Publish its history entry only
         // after the private download verifies the entire file.
         if h.hash.is_empty() && !h.base.is_empty() {
+            super::seed_queue::archive(store, cursor, &h.name, &h.base)?;
             tx.execute(
                 "INSERT INTO removed_versions
                  SELECT ?1,name,confirmed FROM files
                  WHERE name=?2 AND confirmed=?3
-                 AND NOT EXISTS(SELECT 1 FROM initial WHERE name=?2)",
+                 AND NOT EXISTS(SELECT 1 FROM archived_seed WHERE cursor=?1)",
                 params![cursor, h.name, h.base],
             )?;
-            super::seed_queue::archive(&tx, cursor, &h.name, &h.base)?;
         }
+        // The first completed change supersedes the pairing baseline.
+        // A pending recovery now owns its own copy of the manifest.
+        tx.execute("DELETE FROM seed_fallback WHERE name=?1", [&h.name])?;
         super::seed::discard(store, &h.name)?;
         tx.execute("DELETE FROM partial_seek WHERE transfer=?1", [&h.transfer])?;
         tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;

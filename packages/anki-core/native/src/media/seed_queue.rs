@@ -6,6 +6,8 @@
 //!      |
 //!      +-- ordered delete --> archived_seed --> removed_versions
 //!                               (private)       (field history)
+//!                                  ^
+//!   seed_fallback -- original lost before local archival
 //!
 //! Keeping the queues separate also protects a profile opened by a build
 //! that only understands initial downloads. It cannot install a deleted
@@ -63,7 +65,13 @@ impl Queue {
 
 // Run inside the transaction advancing the ordered media cursor. If it
 // rolls back, the original queue still owns the exact same partial file.
-pub(super) fn archive(db: &Connection, cursor: i64, name: &str, base: &str) -> Result<()> {
+pub(super) fn archive(
+    store: &super::state::Store,
+    cursor: i64,
+    name: &str,
+    base: &str,
+) -> Result<()> {
+    let db = &store.db;
     let moved = db.execute(
         "INSERT INTO archived_seed(name,hash,size,chunks,next,position,offset,failures,cursor)
          SELECT name,hash,size,chunks,next,position,offset,failures,?1 FROM initial
@@ -74,6 +82,28 @@ pub(super) fn archive(db: &Connection, cursor: i64, name: &str, base: &str) -> R
     )?;
     if moved == 1 {
         db.execute("DELETE FROM initial WHERE name=?1", [name])?;
+        return Ok(());
+    }
+
+    // The publisher and devices that downloaded at pairing already had
+    // the file. Prefer a verified private or working copy. Finder may
+    // have removed the only working copy before the first media scan.
+    // In that case recover privately from the original encrypted chunks.
+    // Compare the confirmed digest too, so a stale deletion cannot claim
+    // a newer recording that happens to share the same filename.
+    let fallback = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM seed_fallback JOIN files USING(name)
+         WHERE name=?1 AND hash=?2 AND confirmed=?2)",
+        params![name, base],
+        |row| row.get::<_, bool>(0),
+    )?;
+    if fallback && super::archive::retain(store, name, base).is_err() {
+        db.execute(
+            "INSERT INTO archived_seed(name,hash,size,chunks,next,position,offset,failures,cursor)
+             SELECT name,hash,size,chunks,json_extract(chunks,'$[0]'),0,0,0,?2
+             FROM seed_fallback WHERE name=?1",
+            params![name, cursor],
+        )?;
     }
     Ok(())
 }

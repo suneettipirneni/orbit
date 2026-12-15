@@ -37,3 +37,9 @@ CREATE TABLE IF NOT EXISTS archived_seed(
     offset INTEGER NOT NULL, failures INTEGER NOT NULL, cursor INTEGER UNIQUE NOT NULL
 );
 CREATE INDEX IF NOT EXISTS archived_seed_order ON archived_seed(failures);
+
+-- Already installed on this device. Keep only the encrypted object IDs
+-- and assembly metadata, with no key and no work in the download queue.
+CREATE TABLE IF NOT EXISTS seed_fallback(
+    name TEXT PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL, chunks TEXT NOT NULL
+) WITHOUT ROWID;
