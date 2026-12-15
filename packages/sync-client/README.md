@@ -17,8 +17,37 @@ React can mount `<SyncProvider client={client}>` without an adapter. The hooks s
 subscribe to snapshots with `useSyncExternalStore`. The collection owner saves grades and
 edits on disk. The client cache alone does not persist them.
 
-Orbit can open either kind of profile. Each adapter (collection and media) sets
-`requireLocalLink: true` and asks the local owner once before starting transfers.
+## Connect a profile that might be local
+
+Use [`createProfileAdapter`](src/profile-adapter.ts) when the app can open both
+paired and unpaired profiles. The owner is the process with access to the
+database. Give it two operations per channel. The client checks for a stored
+link before the first transfer on each channel, including media.
+
+```ts
+import { createProfileAdapter, createSyncClient } from "@orbit/sync-client";
+
+const client = createSyncClient();
+const adapter = createProfileAdapter({
+  collection: {
+    local: () => db.orbitLocalStatus(),
+    step: (wait) => db.syncOrbit(wait),
+  },
+  media: {
+    local: () => db.orbitMediaStatus(),
+    step: (wait) => db.syncOrbitMedia(wait),
+  },
+});
+const disconnect = client.connect(adapter);
+// Call disconnect() when the profile closes. If SyncProvider manages
+// the connection, pass client and adapter to it and omit connect().
+```
+
+[React Native](../../apps/mobile/src/sync.ts) receives JSON strings from Expo.
+[Desktop and web](../../apps/web/src/components/sync/workspace-sync.ts) receive
+typed objects and pass the second argument to `step`, an `AbortSignal`, to
+their local request. Both use the same [runtime checks](src/profile-progress.ts).
+An app without attachments can omit `media`.
 
 ```text
 local reads and mutations ----------------------> on-device collection
@@ -28,7 +57,16 @@ background session --> local() ---- null --------------> stay local
                                  +- error -------------> retry local check
 ```
 
-A linked device in airplane mode still returns counts. Its queue survives restart and
+- `local()` reads saved counts even in airplane mode. Return `null` for an
+  unlinked profile. Reject the promise for a locked or unreadable database.
+  An incomplete reply cannot authorize a transfer.
+- `step(wait, signal)` performs one bounded exchange. When `wait` is true
+  the owner may leave an idle request open for peer changes. Return only
+  the cursor saved on this device. Use `changed` for visible edits and
+  `more` for immediately available work. A malformed page cannot advance
+  the client's last confirmed position.
+
+A linked device's queue survives restart and
 retries when the connection returns. An unlinked device skips transfers even after an
 online event. A missing key on a paired profile is an error. Only the owner can confirm
 that a profile is unlinked. Dispose the old client when changing collections.
@@ -284,9 +322,11 @@ signal bypasses an access pause. Subscribe to the client itself
 for sync status. `setActive(false)` pauses requests. `disconnect()` detaches the adapter
 and leaves local queries usable. `dispose()` ends the client lifetime.
 
-Orbit web keeps secrets in its private collection process. Web and iOS use an adapter
-implementing `step(wait, signal)` to delegate one page to the host. Return `null` for
-a local-only profile. See the [self-hosting guide](../../apps/sync/README.md) for limits.
+Orbit web keeps secrets in its private collection process. Use the
+[profile adapter](#connect-a-profile-that-might-be-local) when the host already
+handles transport. Use `createRelayAdapter` inside an owner that needs to exchange
+sealed packets with the Rust relay. See the [self-hosting guide](../../apps/sync/README.md)
+for limits.
 
 ### Pending changes
 

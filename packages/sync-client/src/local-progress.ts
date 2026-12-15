@@ -10,7 +10,7 @@
 // order the remaining samples against transport replies. Neither clock
 // time nor promise completion order establishes which state is newer.
 
-import type { SyncAdapter, SyncPage, SyncState } from "./types.ts";
+import type { SyncAdapter, SyncCounts as Counts, SyncPage, SyncState } from "./types.ts";
 import type { WritableStore } from "./store.ts";
 
 // Unpaired profiles stay at this snapshot. Reusing its identity also
@@ -22,8 +22,6 @@ export const localOnlyState: SyncState = Object.freeze({
   offline: false,
   lastSync: 0,
 });
-
-type Counts = Pick<SyncPage, "cursor" | "pending" | "conflicts" | "receiving" | "seedRemaining">;
 
 // A local count can outrun a transport response on the way back across
 // the bridge. Only an ordered echo (a later cursor) can retire saved work.

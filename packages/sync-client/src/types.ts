@@ -105,6 +105,12 @@ export interface SyncPage extends SyncRecovery {
   keys?: readonly string[];
 }
 
+/** Local evidence of a link. Reading these counters must never contact the relay. */
+export type SyncCounts = Pick<
+  SyncPage,
+  "cursor" | "pending" | "conflicts" | "receiving" | "seedRemaining"
+>;
+
 /**
  * Bridge between the shared scheduling loop and the process that owns
  * the database. A step is one round of work. It can return early after
@@ -119,10 +125,7 @@ export interface SyncAdapter {
    */
   requireLocalLink?: boolean;
   /** Hydrate local backlog and conflict counts even when the relay is unreachable. */
-  local?(): Promise<Pick<
-    SyncPage,
-    "cursor" | "pending" | "conflicts" | "receiving" | "seedRemaining"
-  > | null>;
+  local?(): Promise<SyncCounts | null>;
   /** Optional independent transfer channel. Its progress never invalidates collection views. */
   media?: Omit<SyncAdapter, "media">;
   /** Exchange one page. Allow idle polling when wait is true. Null disables sync. */

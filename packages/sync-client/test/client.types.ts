@@ -3,6 +3,7 @@
 // through preload, optimistic projection, settlement and subscriptions.
 import {
   createSyncClient,
+  createProfileAdapter,
   selectSnapshot,
   type RelayStore,
   type SyncAdapter,
@@ -11,6 +12,15 @@ import {
 export async function typeContract(adapter: SyncAdapter, store: RelayStore) {
   const client = createSyncClient();
   client.connect(adapter);
+  const collection = {
+    local: async () => ({ cursor: 0, pending: 0, conflicts: 0 }),
+    step: async () => null,
+  };
+  createProfileAdapter({ collection });
+  // @ts-expect-error Media has to establish its own link before a transfer.
+  createProfileAdapter({ collection, media: { step: collection.step } });
+  // @ts-expect-error A collection status cannot stand in for an applied page.
+  createProfileAdapter({ collection: { ...collection, step: collection.local } });
   const query = {
     key: "deck/1",
     load: async (signal: AbortSignal) => {

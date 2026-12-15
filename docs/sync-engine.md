@@ -328,7 +328,7 @@ so quitting the app after a save cannot separate them.
                    @orbit/sync-client
                  cache, commands, retries
                               |
-                        SyncAdapter
+                   createProfileAdapter
               +---------------+---------------+
               |                               |
        local workspace API              Expo native module
@@ -341,7 +341,9 @@ so quitting the app after a save cannot separate them.
 ```
 
 [The provider](../packages/react-hooks/src/sync-provider.ts) attaches the adapter
-while the profile is mounted. [The TypeScript session](../packages/sync-client/src/session.ts) schedules
+while the profile is mounted. [The shared adapter](../packages/sync-client/src/profile-adapter.ts)
+checks the owner's replies for both channels. The host provides a local status
+read and one exchange per channel. [The TypeScript session](../packages/sync-client/src/session.ts) schedules
 the next exchange, remembers local edits during a request, applies retry delays and
 publishes changes. This works for an imperative client without React too.
 

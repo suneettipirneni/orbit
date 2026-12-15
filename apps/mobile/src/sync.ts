@@ -11,7 +11,7 @@
 // owner reports the saved position again so the JavaScript view does
 // not have to reconstruct which operations finished in the background.
 
-import { createSyncClient, type SyncAdapter } from "@orbit/react-hooks";
+import { createProfileAdapter, createSyncClient } from "@orbit/react-hooks";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { db } from "./collection";
@@ -26,20 +26,16 @@ export const syncClient = createSyncClient({
       JSON.parse(await db.orbitResolveConflict(id, version, choice)),
   },
 });
-export const mobileAdapter: SyncAdapter = {
-  requireLocalLink: true,
-  local: async () => JSON.parse(await db.orbitLocalStatus()),
+export const mobileAdapter = createProfileAdapter({
+  collection: {
+    local: () => db.orbitLocalStatus(),
+    step: (wait) => db.syncOrbit(wait),
+  },
   media: {
-    requireLocalLink: true,
-    local: async () => JSON.parse(await db.orbitMediaStatus()),
-    async step(wait: boolean) {
-      return JSON.parse(await db.syncOrbitMedia(wait));
-    },
+    local: () => db.orbitMediaStatus(),
+    step: (wait) => db.syncOrbitMedia(wait),
   },
-  async step(wait: boolean) {
-    return JSON.parse(await db.syncOrbit(wait));
-  },
-};
+});
 function subscribeToAppState(listener: () => void) {
   const subscription = AppState.addEventListener("change", listener);
   return () => subscription.remove();

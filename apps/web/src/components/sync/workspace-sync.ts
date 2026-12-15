@@ -9,7 +9,7 @@
 // being announced as a brand new edit. A workspace-only change can
 // refresh a deck list while leaving the question on screen untouched.
 
-import { createSyncClient, type SyncAdapter } from "@orbit/react-hooks";
+import { createProfileAdapter, createSyncClient } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 import { publishMedia } from "./review-media";
 
@@ -49,11 +49,8 @@ export const client = createSyncClient({
     },
   },
 });
-export const adapter: SyncAdapter = {
-  requireLocalLink: true,
-  local: () => request("orbitLocalStatus", {}),
+export const adapter = createProfileAdapter({
   media: {
-    requireLocalLink: true,
     local: () => request("orbitMediaStatus", {}),
     changed: publishMedia,
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
@@ -62,27 +59,30 @@ export const adapter: SyncAdapter = {
       return () => window.removeEventListener("online", online);
     },
   },
-  step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
-  subscribe(wake, online) {
-    if (!window.orbitQuit) {
-      tabs = new BroadcastChannel("orbit:collection");
-      window.addEventListener("orbit:localCommit", notifyLocalCommit);
-      tabs.onmessage = ({ data }) => {
-        // An edit can commit in a tab whose connection is suspended.
-        // Wake another uploader without bouncing incoming receipts back.
-        if (data === "commit" || data === "workspaceCommit") wake();
-        refresh(data !== "workspace" && data !== "workspaceCommit");
+  collection: {
+    local: () => request("orbitLocalStatus", {}),
+    step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
+    subscribe(wake, online) {
+      if (!window.orbitQuit) {
+        tabs = new BroadcastChannel("orbit:collection");
+        window.addEventListener("orbit:localCommit", notifyLocalCommit);
+        tabs.onmessage = ({ data }) => {
+          // An edit can commit in a tab whose connection is suspended.
+          // Wake another uploader without bouncing incoming receipts back.
+          if (data === "commit" || data === "workspaceCommit") wake();
+          refresh(data !== "workspace" && data !== "workspaceCommit");
+        };
+      }
+      window.addEventListener("orbit:syncActivity", wake);
+      window.addEventListener("online", online);
+      return () => {
+        window.removeEventListener("orbit:localCommit", notifyLocalCommit);
+        tabs?.close();
+        tabs = undefined;
+        window.removeEventListener("orbit:syncActivity", wake);
+        window.removeEventListener("online", online);
       };
-    }
-    window.addEventListener("orbit:syncActivity", wake);
-    window.addEventListener("online", online);
-    return () => {
-      window.removeEventListener("orbit:localCommit", notifyLocalCommit);
-      tabs?.close();
-      tabs = undefined;
-      window.removeEventListener("orbit:syncActivity", wake);
-      window.removeEventListener("online", online);
-    };
+    },
+    changed,
   },
-  changed,
-};
+});

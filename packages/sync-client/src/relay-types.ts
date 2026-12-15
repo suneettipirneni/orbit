@@ -10,7 +10,7 @@
 // Returning from apply must mean that the data changes and cursor are
 // durable together. An HTTP receipt alone cannot satisfy this contract.
 
-import type { SyncPage } from "./types.ts";
+import type { SyncCounts, SyncPage } from "./types.ts";
 
 /**
  * The owner encrypts a change once, assigns it an ID and saves the
@@ -95,9 +95,7 @@ export interface RelayStore {
   applyGroup?(
     entries: (ReceivedPacket & { cursor: number })[],
   ): AsyncValue<{ applied: number; changed: string[] }>;
-  status(): AsyncValue<
-    Pick<SyncPage, "pending" | "cursor" | "conflicts" | "seedRemaining" | "receiving">
-  >;
+  status(): AsyncValue<SyncCounts>;
 }
 
 export interface RelayOptions {
