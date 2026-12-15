@@ -20,14 +20,19 @@ export async function request<K extends keyof Commands>(
     body: JSON.stringify({ command, input }),
   });
   const result = await response.json();
-  // A dropped save response also dropped its change notification. A
-  // positive receipt lets us wake the uploader and refresh other tabs.
-  // The exact changed keys were consumed on the original request. Treat
-  // the current review as potentially stale so it can recheck its turn.
+  // The owner committed before sending the original response. If that
+  // response was lost, its notification headers were lost with it.
+  //
+  //   grade -> owner saves -> response lost
+  //   receipt for this session + turn + rating -> wake uploader and tabs
+  //
+  // A grade receipt can have next: null (the last card) or omit next
+  // (reread the queue). Only a null receipt means no match. The original
+  // changed keys are gone, so let other reviewers recheck their turn.
   const recovered =
     response.ok &&
     ((command === "saveNoteResult" && result === true) ||
-      (command === "organizeDeckResult" && result != null));
+      ((command === "organizeDeckResult" || command === "studyGradeResult") && result != null));
   const commit = recovered ? "review" : response.headers.get("Orbit-Local-Commit");
   if (commit === "review" || commit === "workspace")
     window.dispatchEvent(new CustomEvent("orbit:localCommit", { detail: commit }));

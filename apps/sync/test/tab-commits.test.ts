@@ -15,11 +15,12 @@ const button = (page: Page, name: string) =>
 // Deliver the request to the real worker. Only after it responds with
 // success do we break the connection back to the editor. A request
 // aborted before the worker saw it would exercise a different failure.
-async function loseReply(page: Page, command: "saveNote" | "organizeDeck") {
+async function loseReply(page: Page, command: "saveNote" | "organizeDeck" | "gradeStudyCard") {
+  const receipt = command === "gradeStudyCard" ? "studyGradeResult" : command + "Result";
   const calls: string[] = [];
   await page.route("**/api", async (route) => {
     const name = route.request().postDataJSON().command;
-    if (name === command || name === command + "Result") calls.push(name);
+    if (name === command || name === receipt) calls.push(name);
     if (name !== command) return route.continue();
     const response = await route.fetch();
     assert.equal(response.status(), 200);
@@ -366,3 +367,23 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test("a recovered grade refreshes the other tab and uploads once", options, async (t) => {
+  const { reader, writer, engine, peer, errors, reconnect } = await tabs(t);
+  const calls = await loseReply(writer, "gradeStudyCard");
+  await button(writer, "Start studying Default").click();
+  await button(writer, "Show answer").click();
+  // The relay is offline and the reader stays in the background. Only
+  // the receipt can tell it to reread the changed review counts.
+  const library = reader.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api") && response.request().postDataJSON().command === "library",
+  );
+  await Promise.all([library, button(writer, "Easy").click()]);
+  await activeStudyFrame(writer).getByText("Largest planet?", { exact: true }).waitFor();
+  assert.deepEqual(calls, ["gradeStudyCard", "studyGradeResult"]);
+  assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
+  await reconnect();
+  assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+  assert.deepEqual(errors, []);
+});
