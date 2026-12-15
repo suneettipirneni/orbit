@@ -191,47 +191,27 @@ actor OrbitMedia {
                                 scanning: pending["scanning"] as? Bool == true, seed: seed)
     }
 
-    // The HTTP response is already decoded. Each row still needs the
-    // collection key to prove its contents. Stop at the first failure.
-    //
-    //   41 picture installed   -> tell React it can show the picture
-    //   42 audio unreadable    -> tell React why downloads paused
-    //   43 replacement         -> do not apply or preview it yet
-    //
-    // Throwing away the whole page would hide the picture that the
-    // journal already saved. Requesting 43 next would lose the audio.
     func replay(_ response: RelayPage?, after start: Int, link: OrbitLink, owner: Collection,
                 scanning: Bool, seed: String?) async throws -> OrbitProgress {
-        var cursor = start
         var changed = Set<String>()
         var more = true
         var invalidPacket: Int?
         if let page = response {
-            for row in page.changes {
-                do {
-                    try Task.checkCancellation()
-                    let result = try command(link, "apply", [
-                        "cursor": row.cursor, "packet": ["id": row.id, "body": row.body]
-                    ])
-                    if result["invalidPacket"] as? Bool == true {
-                        invalidPacket = row.cursor
-                        break
-                    }
-                    let keys: [String] = try result.read("changed")
-                    changed.formUnion(keys)
-                    cursor = row.cursor
-                } catch where cursor > start {
-                    // Give React the files already installed. The next
-                    // request retries this row first. If it still fails,
-                    // let the error reach the shared scheduler for backoff.
-                    break
-                }
-                await Task.yield()
+            let saved = try await page.replay(after: start) { rows in
+                let row = rows[rows.startIndex]
+                let result = try command(link, "apply", [
+                    "cursor": row.cursor, "packet": ["id": row.id, "body": row.body]
+                ])
+                if result["invalidPacket"] as? Bool == true { throw InvalidSyncPacket() }
+                let keys: [String] = try result.read("changed")
+                changed.formUnion(keys)
+                return 1
             }
+            invalidPacket = saved.invalidPacket
             // Leave speculative files alone after a partial write. The
             // journal may be repairing an earlier row, so compare against
             // this page's last position instead of the global saved cursor.
-            let complete = cursor == (page.changes.last?.cursor ?? start)
+            let complete = saved.cursor == (page.changes.last?.cursor ?? start)
             if complete, !Task.isCancelled, !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
                 let entries: [Object] = page.preview.map { ["cursor": $0.cursor, "id": $0.id, "body": $0.body] }
                 if let early = try? command(link, "preview", [
@@ -256,7 +236,7 @@ actor OrbitMedia {
                     throw error
                 }
             }
-            more = cursor < page.head || scanning
+            more = saved.cursor < page.head || scanning
         }
         return try await progress(link, owner: owner, changed: changed, more: more,
                                   invalidPacket: invalidPacket, interrupted: response == nil)

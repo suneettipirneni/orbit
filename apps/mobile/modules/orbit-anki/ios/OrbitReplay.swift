@@ -11,40 +11,56 @@
 
 import Foundation
 
-private struct InvalidSyncPacket: Error {}
+struct InvalidSyncPacket: Error {}
 
-extension Collection {
-    func replayOrbit(_ page: RelayPage, after start: Int) async throws -> OrbitProgress {
+extension RelayPage {
+    // Collection writes can commit a group. Attachment writes install
+    // one file chunk at a time. Both return the number of rows Rust
+    // saved, and both must stop at exactly the same failure boundary.
+    // Stay on the calling actor so its apply closure can use its owner
+    // directly, yielding to local work between commits.
+    func replay(after start: Int, isolation: isolated (any Actor)? = #isolation,
+                apply: (ArraySlice<Entry>) async throws -> Int) async throws -> (cursor: Int, invalidPacket: Int?) {
+        var remaining = changes[...]
         var cursor = start
-        var invalidPacket: Int?
-        let end = page.changes.last?.cursor ?? cursor
-        defer {
-            if cursor != end || Task.isCancelled { orbitReadAhead.discard() }
-        }
-        let startingReview = reviewRevision
-        var changed = false
-        var remaining = page.changes[...]
-        while !remaining.isEmpty {
+        while let first = remaining.first {
             do {
                 try Task.checkCancellation()
-                let applied = try await applyNext(remaining)
-                changed = changed || applied.changed
-                remaining = remaining.dropFirst(applied.count)
-                cursor += applied.count
+                let count = try await apply(remaining)
+                guard (1...remaining.count).contains(count) else { throw OrbitError("Invalid applied prefix.") }
+                remaining = remaining.dropFirst(count)
+                cursor += count
                 await Task.yield()
             } catch is InvalidSyncPacket {
-                // The relay might already have accepted an upload whose
-                // echo lies after the unreadable change. Retry from disk
-                // with the original IDs so no grade can be counted twice.
-                invalidPacket = cursor + 1
-                orbitUploads = RelayUploadWindow()
-                break
+                return (cursor, first.cursor)
             } catch where cursor > start {
-                // Publish the committed prefix to React. The next page
-                // retries the failed entry first with the same cursor.
+                // Publish what was saved. If the first row on the next
+                // attempt still fails, let the shared client back off.
                 break
             }
         }
+        return (cursor, nil)
+    }
+}
+
+extension Collection {
+    func replayOrbit(_ page: RelayPage, after start: Int) async throws -> OrbitProgress {
+        let startingReview = reviewRevision
+        var changed = false
+        var cursor = start
+        defer {
+            if cursor != (page.changes.last?.cursor ?? start) || Task.isCancelled { orbitReadAhead.discard() }
+        }
+        let saved = try await page.replay(after: start) { rows in
+            let applied = try await applyNext(rows)
+            changed = changed || applied.changed
+            return applied.count
+        }
+        cursor = saved.cursor
+        let invalidPacket = saved.invalidPacket
+        // Retry from disk with the original IDs if the echo of an
+        // accepted upload could be beyond the unreadable row.
+        if invalidPacket != nil { orbitUploads = RelayUploadWindow() }
         let status = try call("OrbitSync", ["action": "status"])
         orbitUploads.applied(through: cursor)
         let count: Int = try status.read("pending")
@@ -69,6 +85,9 @@ extension Collection {
             guard (0...group.count).contains(applied) else { throw OrbitError("Invalid applied prefix.") }
             if applied > 0 { return (applied, try publishOrbit(result)) }
         }
+        // A group that committed nothing falls back to a single write.
+        // A cancellation during the group must also stop that new write.
+        try Task.checkCancellation()
         let touched = try await applyOrbit(first.cursor, id: first.id, body: first.body, verdict: verdict)
         return (1, touched)
     }

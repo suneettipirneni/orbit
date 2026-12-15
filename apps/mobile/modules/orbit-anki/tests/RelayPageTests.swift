@@ -30,6 +30,27 @@ struct RelayPageTests {
         #expect(throws: OrbitError.self) { try page([echo, invalid]) }
     }
 
+    @Test func cancellationPublishesOnlyTheCommittedRows() async throws {
+        let rows: [Object] = (1...3).map { index in
+            ["cursor": index, "id": String(format: "%024x", index),
+             "body": body, "verdict": "accepted"]
+        }
+        // A collection can save two rows together. Media saves one at
+        // a time. Cancel inside the write to avoid racing a timer.
+        for media in [false, true] {
+            let incoming = try page(rows, compact: !media, media: media)
+            let count = media ? 1 : 2
+            let saved = try await Task {
+                try await incoming.replay(after: 0) { remaining in
+                    #expect(remaining.first?.cursor == 1)
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return count
+                }
+            }.value
+            #expect(saved.cursor == count && saved.invalidPacket == nil)
+        }
+    }
+
     @Test func boundsMatchTheNegotiatedPage() throws {
         let rows: [Object] = (1...257).map { index in
             ["cursor": index, "id": String(format: "%024x", index),
