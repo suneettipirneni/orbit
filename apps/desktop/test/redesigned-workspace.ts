@@ -210,6 +210,7 @@ try {
       assert.equal(actual.mode, mode.toLowerCase());
       const theme = actual.dark ? "dark" : "light";
       await appearance(theme);
+      assert.equal(await page.locator("html").getAttribute("data-appearance"), actual.mode);
       await review.locator('html[data-theme="' + theme + '"]').waitFor();
       await verifySidebarMaterial(page);
       assert.equal(await review.locator("html[data-native-sidebar]").count(), 0);

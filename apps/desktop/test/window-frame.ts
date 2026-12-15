@@ -120,6 +120,7 @@ export async function verifySidebarMaterial(
           base: ["html", "body", "#root", ".workspace"].map((selector) =>
             alpha(document.querySelector(selector)!),
           ),
+          appearance: document.documentElement.dataset.appearance,
           sidebar: alpha(document.querySelector('[data-slot="sidebar-inner"]')!),
           content: content && alpha(content),
           canvas: alpha(canvas),
@@ -132,7 +133,8 @@ export async function verifySidebarMaterial(
       if (!panel) assert.equal(layers.canvas, 255);
       if (value === "no-preference" && layers.contrast) {
         assert.deepEqual(layers.base, [0, 0, 0, 0]);
-        assert.ok(layers.sidebar < 128);
+        assert.ok(layers.sidebar > 0 && layers.sidebar < 255);
+        assert.equal(layers.sidebar > 128, layers.appearance !== "system");
         assert.ok(layers.toolbar > 0 && layers.toolbar < 255);
         assert.match(layers.filter, /blur\(/);
         if (panel) {
