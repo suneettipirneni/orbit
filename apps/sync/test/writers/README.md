@@ -69,6 +69,58 @@ profile. After rejection, reopen the original, compare the queued packet
 and replay it on the phone. A separate local profile must still accept
 a normal Anki backup.
 
+## December 15 writer audit
+
+The release relay and native addon passed 260 tests with Chrome enabled,
+including stock Anki archive checks. No tests in this run were skipped.
+The audit covered the current host commands and the shared Rust implementation.
+Physical device behavior is tracked separately.
+
+The [command inventory](commands.md) lists both reads and writes. For this
+audit a temporary Node preload recorded successful calls to the native
+`CollectionBackend` methods by name, test file and whether the handle had
+completed `OrbitSync.enable`. Asynchronous calls counted after resolution.
+The trace recorded nested action names but no arguments or collection data.
+
+| Boundary                                                                                   | Observed | How to interpret it                                                                                          |
+| ------------------------------------------------------------------------------------------ | -------: | ------------------------------------------------------------------------------------------------------------ |
+| Open or replace collection through repair and generated media, the first 14 inventory rows |    67/67 | 65 ran on an enabled collection. Opening necessarily precedes enable. The media journal uses its own handle. |
+| OrbitSync actions                                                                          |    37/37 | Includes private receipts, recovery and remote application. These must not generate extra local edits.       |
+| OrbitMedia actions                                                                         |    11/11 | Includes the separate seed, transfer, conflict and working file paths.                                       |
+
+A trace only establishes reachability. The [row comparisons](audit.ts)
+and tests below check effects. For example, [deck selection](../review-scope.test.ts)
+ran on a paired collection, while the package fixture also selected a deck
+on a private source. [Mobile deck export](../writer-transfer.test.ts)
+preserved a pending review, its receipt and the original packet through
+replay. [Sharing a recording](../media-history.test.ts) left both versions
+intact after the share copy was deleted. The [legacy service test](../writer-replacement.test.ts)
+confirmed that a paired profile rejected Anki sync before any network request.
+
+The manual dispatch review found no additional live collection writer in
+the current hosts. The [renderer worker](../../../../packages/anki-renderer/src/node/collection/owner.ts)
+selects a method on its service object. Its [desktop initialization caller](../../../desktop/src/profile-initialize.ts)
+only opens and closes a new profile. On iOS the [Swift backend](../../../mobile/modules/orbit-anki/ios/Backend.swift)
+owns the C call. The [Rust entry point](../../../../packages/anki-core/native/src/ios.rs)
+forwards database commands to the same SQL bridge as Node and other commands
+to the shared JSON dispatcher. The dynamic dispatch limitations below are
+reasons to repeat this review when a host changes.
+
+Run the behavioral suite from the repository root in Bash or Zsh after
+building the release relay, addon and production web app. The trace was a
+one-time cross-check. The inventory and dispatch tests run with the suite.
+
+```sh
+export ORBIT_SYNC_BROWSER=1 ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+node --test --test-concurrency=3 \
+  apps/sync/test/writer-*.test.ts \
+  apps/sync/test/{library,grade-command,edit-command,review-undo,local-changes,study-sets,worker-study-sets}.test.ts \
+  apps/sync/test/{review-time,review-receipts,conflicts,attachment-jobs,initial-media,media-history,media-removal}.test.ts \
+  apps/sync/test/{media-cleanup,seed-cleanup,recover-link,recovery-integrity,review-branch,worker-shelf-recovery}.test.ts \
+  apps/sync/test/{media-priority,review-scope,fragments,replica-inspection,recover-cursor,review-watch}.test.ts \
+  apps/sync/test/{grade-receipts,restored-receipts,field-layout,field-compatibility,preset-membership,preset-compatibility,offline-scenario,export}.test.ts
+```
+
 ## Writer coverage
 
 | Writer or boundary   | Evidence                                                                                                                                                                                                    | What to check                                                                                                             |

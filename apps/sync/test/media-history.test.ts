@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { openMediaJournal } from "../../../packages/anki-core/src/index.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { listen } from "../../api/src/server.ts";
@@ -179,6 +180,34 @@ test("older conflicts keep their page boundary when new attachments arrive", asy
   assert.deepEqual(await a.conflicts(null, "1.wav"), older);
   assert.deepEqual(await a.conflicts(2, "1.wav"), { entries: [], next: null });
   assert.equal((await a.conflicts(null)).entries[0].cursor, 44);
+});
+
+test("sharing an older recording leaves the archive and live recording unchanged", async (t) => {
+  const { mac, phone, open, config } = await devices(t);
+  const sender = open(mac);
+  const reader = open(phone);
+  const name = "lecture.wav";
+  for (const content of ["earlier", "later"]) {
+    writeFileSync(sender.path(name), content);
+    await sender.step(false);
+    await reader.step(false);
+  }
+  const before = await reader.pending();
+  const cache = join(phone, "cache");
+  mkdirSync(cache);
+  const journal = openMediaJournal(join(phone, "collection.media"), config.key);
+  const hash = digest(Buffer.from("earlier"));
+  // The share sheet owns the exported copy and may remove it immediately.
+  const { path } = await journal<{ path: string }>("exportConflict", {
+    cursor: 2,
+    digest: hash,
+    cache,
+  });
+  assert.equal(readFileSync(path, "utf8"), "earlier");
+  unlinkSync(path);
+  assert.equal(readFileSync(join(phone, "orbit-media", hash), "utf8"), "earlier");
+  assert.equal(readFileSync(reader.path(name), "utf8"), "later");
+  assert.deepEqual(await reader.pending(), before);
 });
 
 test("a deleted version has no download while an empty replacement still has a digest", async (t) => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
@@ -9,8 +9,41 @@ import { libraryCommands } from "../../../packages/collection/src/native/library
 import { transferCommands } from "../../../packages/collection/src/native/transfers/index.ts";
 import { fixture, grade } from "./fixture.ts";
 import { auditPair } from "./writers/audit.ts";
+import { snapshot } from "./writers/snapshot.ts";
 
 const identity = { profile: "Study", collectionId: "session" };
+
+test("the mobile deck export leaves an offline grade and its pending upload intact", async (t) => {
+  const group = fixture(t);
+  const { db, owner, peer, audit } = await auditPair(group);
+  const outPath = join(group.mac, "mobile.apkg");
+  await audit(() => {
+    grade(db, "easy");
+    const graded = snapshot(db);
+    const pending = owner.pending();
+    assert.equal(owner.status().pending, 1);
+    const [[id, cardId, rating]] = db.query("SELECT id,cid,ease FROM revlog");
+    const receipt = () =>
+      db.invoke("OrbitSync", { action: "reviewReceipt", entry: { id, cardId, rating } });
+    assert.deepEqual(receipt(), { operationId: pending.packets[0].id });
+    const library = () => db.invoke("OrbitSync", { action: "libraryItems" });
+    const original = library();
+    // Match Collection.exportDeck on iOS. The package writer shares the
+    // live handle, so check both the study rows and the encrypted queue.
+    db.invoke("ExportAnkiPackage", {
+      outPath,
+      options: { withScheduling: true, withDeckConfigs: true, withMedia: true },
+      limit: { deckId: "1" },
+    });
+    assert(statSync(outPath).size > 0);
+    assert.deepEqual(library(), original);
+    assert.deepEqual(receipt(), { operationId: pending.packets[0].id });
+    assert.deepEqual(db.invoke("OrbitSync", { action: "conflicts" }), { entries: [] });
+    assert.deepEqual(snapshot(db), graded);
+    assert.deepEqual(owner.pending(), pending);
+  });
+  assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+});
 
 test("mapped text changes nothing after a stale preview and commits once even if the report cannot be saved", async (t) => {
   const group = fixture(t);
