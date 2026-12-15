@@ -45,7 +45,9 @@ export function openOrbitMedia(
   }
   const pending = () => rpc<OutboxPage>("pending");
   let review: string[] = [];
-  let deferScan = false;
+  // Only one step owns the journal at a time. Plan once before entering
+  // the relay so a finished local install can wake the UI even offline.
+  let planned: OutboxPage | undefined;
   async function apply(cursor: number, packet: Packet) {
     // The native journal knows whether the encrypted bytes were valid.
     // Preserve ordinary filesystem errors so they can retry after backoff.
@@ -65,10 +67,9 @@ export function openOrbitMedia(
     url: config.url,
     token: config.token,
     store: {
-      pending: async () => {
-        const page = await rpc<OutboxPage>("plan", { review, deferScan });
-        if (page.packets.length || page.seed) idle = false;
-        return page;
+      pending() {
+        if (!planned) throw Error("Missing attachment plan.");
+        return planned;
       },
       status,
       // Keep binary payloads off the JSON bridge. Only the media actor
@@ -111,12 +112,26 @@ export function openOrbitMedia(
     request = new AbortController();
     idle = wait;
     try {
-      deferScan = (await jobs?.stage(rpc, review)) ?? false;
+      const deferScan = (await jobs?.stage(rpc, review)) ?? false;
+      const page = await rpc<OutboxPage | { installed: string[] }>("plan", { review, deferScan });
+      if ("installed" in page) {
+        // This step never reached the relay. Keep lastSync unchanged.
+        return {
+          ...(await status()),
+          changed: true,
+          keys: ["media", ...page.installed],
+          more: true,
+          interrupted: true,
+        };
+      }
+      planned = page;
+      if (page.packets.length || page.seed) idle = false;
       return await relay.step(wait && !deferScan, request.signal);
     } catch (error) {
       if (!request.signal.aborted || closed) throw error;
       return { ...(await status()), changed: false, more: true, interrupted: true };
     } finally {
+      planned = undefined;
       idle = false;
       request = undefined;
     }

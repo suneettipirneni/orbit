@@ -159,6 +159,12 @@ actor OrbitMedia {
         let moreJobs = try await stage(link, owner: owner)
         guard try await !owner.transfersPaused() else { throw OrbitError("Transfers paused.") }
         let pending = try command(link, "plan", ["review": review.withLock { $0 }, "deferScan": moreJobs])
+        // A recovered install can finish in airplane mode. Report it to
+        // the visible card now, without advancing the last network sync.
+        if let installed = pending["installed"] as? [String] {
+            return try await progress(link, owner: owner, changed: Set(installed), more: true,
+                                      invalidPacket: nil, interrupted: true)
+        }
         let seed = pending["seed"] as? String
         let accepted = encoded
         encoded = false
@@ -252,6 +258,12 @@ actor OrbitMedia {
             }
             more = cursor < page.head || scanning
         }
+        return try await progress(link, owner: owner, changed: changed, more: more,
+                                  invalidPacket: invalidPacket, interrupted: response == nil)
+    }
+
+    private func progress(_ link: OrbitLink, owner: Collection, changed: Set<String>, more: Bool,
+                          invalidPacket: Int?, interrupted: Bool) async throws -> OrbitProgress {
         let state = try await status(link, owner: owner)
         let remaining = state["seedRemaining"] as? Int
         // Pending initial files cannot bypass the ordered log. One
@@ -263,6 +275,6 @@ actor OrbitMedia {
         return OrbitProgress(cursor: try state.read("cursor"), changed: !changed.isEmpty, more: continueNow, pending: try state.read("pending"),
                              conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,
                              keys: changed.isEmpty ? [] : ["media"] + changed.sorted(),
-                             invalidPacket: invalidPacket, interrupted: response == nil ? true : nil)
+                             invalidPacket: invalidPacket, interrupted: interrupted ? true : nil)
     }
 }

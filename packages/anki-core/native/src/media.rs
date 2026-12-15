@@ -119,7 +119,18 @@ fn run(req: Request) -> Result<Value> {
             store.pending(None)
         }
         Operation::Plan { review, defer_scan } => {
-            install::recover(&store)?;
+            // A previous step may have saved the encrypted change and its
+            // cursor, then failed to move the file into the live folder.
+            //
+            //   saved receipt -> retry install -> notify the card
+            //   next step     -> plan uploads  -> contact the relay
+            //
+            // Return before scanning or polling. Either can fail, and the
+            // relay has no reason to send an already recorded change again.
+            let installed = install::recover(&store)?;
+            if !installed.is_empty() {
+                return Ok(json!({ "installed": installed }));
+            }
             priority::plan(&store, &req.key, review, defer_scan)
         }
         Operation::Preview {

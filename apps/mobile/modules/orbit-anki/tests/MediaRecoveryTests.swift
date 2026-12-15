@@ -190,6 +190,32 @@ struct MediaRecoveryTests {
         #expect(resumed.map(\.body) == queued.map(\.body))
     }
 
+    @Test func interruptedInstallRefreshesTheCardWithoutContactingTheRelay() async throws {
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let folder = root.appending(path: "B")
+        let link = try #require(try OrbitLink.read(folder))
+        let changes = try packets(in: root.appending(path: "A/collection.media"), link: link)
+        let incoming = try page([changes[0]], after: 0, damaged: false)
+        // Block the final rename, after the journal has saved the bytes.
+        // The next request would start at 1 and never receive this file again.
+        let path = folder.appending(path: "collection.media/moon.png")
+        try files.createDirectory(at: path, withIntermediateDirectories: false)
+        await #expect(throws: OrbitError.self) {
+            try await phone.transfers.replay(incoming, after: 0, link: link, owner: phone,
+                                             scanning: false, seed: nil)
+        }
+        try files.removeItem(at: path)
+        // This fixture has no running relay. Even an idle poll must first
+        // tell subscribers that the saved file became available locally.
+        let progress = try #require(try await phone.transfers.step(wait: true, owner: phone))
+        #expect(progress.cursor == 1 && progress.changed && progress.more)
+        #expect(progress.interrupted == true && progress.keys == ["media", "media:moon.png"])
+        #expect(try Data(contentsOf: path) == Data([1]))
+    }
+
     @Test func localWriteFailurePublishesEarlierPicturesAndRetriesTheRecording() async throws {
         let files = FileManager.default
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)

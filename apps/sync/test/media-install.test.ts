@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { linkSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -27,6 +27,9 @@ test("a download after interrupted publication cannot overwrite the previous rec
              UPDATE files SET local='',stamp=NULL WHERE name='answer.mp3'`);
   }
   const restarted = open(phone);
+  const repaired = await restarted.step(false);
+  assert.deepEqual(repaired.keys, ["media", "media:answer.mp3"]);
+  assert.equal(repaired.interrupted, true);
   assert.deepEqual((await restarted.pending()).packets, []);
   assert.equal(readFileSync(first, "utf8"), "the original recording");
 
@@ -78,4 +81,40 @@ test("a damaged replacement leaves the live file intact and can resume after rep
   // Subsequent edits must never reach the recovery object.
   writeFileSync(restarted.path(name), "later edit");
   assert.deepEqual(readFileSync(object), replacement);
+});
+
+test("a recovered recording wakes its card before any new network request", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  const send = globalThis.fetch;
+  let online = true;
+  const requests = t.mock.method(globalThis, "fetch", (...args: Parameters<typeof fetch>) => {
+    if (!online) throw Error("offline");
+    return send(...args);
+  });
+  const receiver = open(phone);
+  const name = "offline.mp3";
+  writeFileSync(sender.path(name), "saved answer");
+  await sender.step(false);
+
+  // Block the working path after the private journal has room to save
+  // the bytes. The receipt survives even though the rename cannot run.
+  mkdirSync(receiver.path(name));
+  await assert.rejects(receiver.step(false), /regular media file/);
+  assert.equal((await receiver.status()).cursor, 1);
+  rmdirSync(receiver.path(name));
+  online = false;
+  const before = requests.mock.callCount();
+  const repaired = await receiver.step(true);
+  assert.equal(requests.mock.callCount(), before);
+  assert.equal(repaired.cursor, 1);
+  assert.equal(repaired.changed, true);
+  assert.deepEqual(repaired.keys, ["media", "media:" + name]);
+  assert.equal(repaired.interrupted, true);
+  assert.equal(repaired.more, true);
+  assert.equal(readFileSync(receiver.path(name), "utf8"), "saved answer");
+  online = true;
+  const next = await receiver.step(false);
+  assert.equal(next.changed, false);
+  assert.equal(next.pending, 0);
 });

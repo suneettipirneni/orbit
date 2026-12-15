@@ -74,10 +74,13 @@ pub fn recover(store: &Store) -> Result<Vec<String>> {
                     file.persist(&live)?;
                 }
             }
+        }
+        // A crash can leave the rename on disk while SQLite still records
+        // the old file. Finish that notification too. A receipt for our
+        // own unchanged upload already has both values at the target.
+        if actual != hash || local != hash {
             changed.push(format!("media:{name}"));
         }
-        // If the app died after the filesystem operation, actual == hash
-        // on retry. Advance metadata without generating a new local edit.
         let tx = store.db.unchecked_transaction()?;
         tx.execute(
             "UPDATE files SET local=?2,stamp=NULL WHERE name=?1",

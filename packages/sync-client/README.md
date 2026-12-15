@@ -401,8 +401,11 @@ earlier in that page still notify their subscribers. Collection sync continues.
 If a local write fails partway through an attachment page, both hosts report
 the files already installed and defer optional previews. Retry starts from
 the journal, which can have the last packet even when its file still needs
-to be moved into place. A failed preview falls back to ordered replay. Initial snapshot
-downloads have their own retry queue and no numbered log position.
+to be moved into place. When that move succeeds, the host tells subscribers
+which files changed before making another request. An open card can show
+the recovered file offline while the last successful sync time stays the same.
+A failed preview falls back to ordered replay. Initial snapshot downloads
+have their own retry queue and no numbered log position.
 Keep the outbox intact, even if the relay already accepted an upload.
 See the [worked example](../../docs/sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
 
