@@ -14,7 +14,8 @@ function size(name: string, fallback: number) {
   return value;
 }
 const reconnect = process.env.ORBIT_REVIEW_RECONNECT === "1";
-const large = process.env.ORBIT_REVIEW_LARGE === "1";
+const rich = process.env.ORBIT_REVIEW_RICH === "1";
+const large = rich || process.env.ORBIT_REVIEW_LARGE === "1";
 const turns = size("ORBIT_REVIEW_TURNS", reconnect ? 160 : 16);
 const launches = size("ORBIT_REVIEW_LAUNCHES", 1);
 const timeout = 90000 + turns * 1000;
@@ -32,7 +33,7 @@ for (const mode of conditions)
       async (t) => {
         // Each child owns its renderer, database, relay and cleanup callbacks.
         // Pool raw observations. Averaging per-launch percentiles hides tails.
-        const library = large ? largeLibrary(t) : undefined;
+        const library = large ? largeLibrary(t, rich) : undefined;
         const runs: Awaited<ReturnType<typeof runReview>>[] = [];
         for (let launch = 1; launch <= launches; launch++) {
           await t.test("launch " + launch, { timeout }, async (child) => {
@@ -43,6 +44,8 @@ for (const mode of conditions)
         const transfers = runs.flatMap((run) => run.reconnect ?? []);
         const samples = runs.flatMap((run) => run.samples);
         assert.equal(samples.length, turns * launches);
+        const images = runs.flatMap((run) => run.imageTimes);
+        if (rich) assert.equal(images.length, samples.length);
         const longTasks = runs.flatMap((run) => run.longTasks);
         const replay = samples.filter((s) => s.replaying);
         const feedback = replay.map((s) => s.feedbackFrame).filter((n) => n > 0);
@@ -50,6 +53,7 @@ for (const mode of conditions)
         console.log({
           mode,
           large,
+          ...(rich && { revealToImage: distribution(images) }),
           motion,
           launches,
           turns,

@@ -421,6 +421,31 @@ were unavailable. The test uses plain text prompts and unrelated remote
 changes. It leaves rich cards, physical devices and edits to the card on
 screen outside these figures.
 
+### Formatted answers with a local image
+
+On December 15 the [large review workload](../apps/sync/test/review-library.ts)
+ran on the M1 on AC power with the release relay and production web app.
+Headless Chrome used reduced motion and a 390 × 790 viewport. Each launch
+started with 1,001 due cards among the 100,000 cards and one million
+historical reviews. Each due answer included about 18 KiB of bold text
+and the same locally installed 460 × 84 lunar-phase PNG. The other
+cards were outside the due queue. Each row pools two launches of 500
+Easy grades. Values are p95 / p99 in milliseconds.
+
+| Condition          | Reveal through image decode | Grade feedback frame | Local receipt | Next usable question |
+| ------------------ | --------------------------: | -------------------: | ------------: | -------------------: |
+| Local only         |                 65.9 / 77.6 |          16.2 / 17.6 |     4.4 / 6.2 |          34.7 / 35.4 |
+| Healthy, 50 ms RTT |                 68.3 / 79.9 |          15.4 / 17.6 |     4.9 / 7.3 |          34.4 / 35.5 |
+
+[Reveal timing](../apps/sync/test/review-run.ts) includes Playwright
+dispatching Space, waiting for the Easy button and a visible image in
+the card iframe, and awaiting the image's decode promise. It excludes
+physical display latency. The next question is plain text. Each answer
+matched its full expected text. Chrome sampled every grade selection,
+zero blank frames and zero long tasks. The peer verified each paired grade.
+The largest observed p95 increase was 2.4 ms on reveal. These runs reuse
+a warm image and leave cold downloads, audio and physical devices open.
+
 ### Storage during offline study
 
 On December 15, the [restart tests](../apps/sync/test/review-restart.test.ts)
@@ -805,6 +830,8 @@ ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/review-restart.test.ts
 node --test apps/sync/benchmark-review.ts
 ORBIT_REVIEW_LARGE=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=560 \
   node --test --test-name-pattern='review .* reduced' apps/sync/benchmark-review.ts
+ORBIT_REVIEW_RICH=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=500 \
+  node --test --test-name-pattern='review (local|healthy) reduced' apps/sync/benchmark-review.ts
 node --test apps/sync/benchmark-navigation.ts
 # Optional packet loss run on Docker Desktop for Mac. Only the disposable
 # container needs NET_ADMIN to configure its own loopback interface.

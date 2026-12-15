@@ -7,7 +7,7 @@ import { startWorkspaceEngine } from "../../../packages/collection/src/native/en
 import type { Commands } from "@orbit/contracts";
 import { gradeReceipts } from "./grade-receipts.ts";
 import { listen } from "../../api/src/server.ts";
-import { prepareCards, type ReviewLibrary } from "./review-library.ts";
+import { installReviewImage, prepareCards, type ReviewLibrary } from "./review-library.ts";
 import { modes, reviewNetwork, type Condition } from "./review-network.ts";
 import { reviewStorage } from "./review-storage.ts";
 import { reconnectClock } from "./review-reconnect.ts";
@@ -40,6 +40,7 @@ export async function reviewFixture(
   let answers: Map<string, string>;
   {
     using db = openCollection(databasePath, { create: local && !library });
+    if (library?.rich) installReviewImage(db.mediaDirectory);
     answers = prepareCards(db, mac, local, turns, library);
     if (mode === "grades") importDeck(db, mac, backlog, 1);
     if (library && !local) db.invoke("OrbitSync", { action: "enable", key: config.key });
@@ -55,6 +56,7 @@ export async function reviewFixture(
     // The verification peer talks directly to the relay. Only the
     // reviewer goes through the simulated network.
     let url = server.url;
+    if (library?.rich) installReviewImage(join(phone, "collection.media"));
     if (mode !== "stalled") copyFileSync(databasePath, join(phone, "collection.anki2"));
     if (mode === "stalled" || mode === "lost-reply" || mode === "storm") {
       network = await reviewNetwork(server.url, mode);

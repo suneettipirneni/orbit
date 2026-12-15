@@ -58,6 +58,7 @@ export async function runReview(
   assert.match(await page.title(), /Study/);
   const samples = [],
     seen = new Set<string>();
+  const imageTimes: number[] = [];
   const cycle = mode === "storm" ? reconnectCycle(engine, network, page, turns) : undefined;
 
   try {
@@ -67,10 +68,19 @@ export async function runReview(
       const question = (await qa.locator(".orbit-question").innerText()).trim();
       assert(question && !seen.has(question), question);
       seen.add(question);
+      const reveal = performance.now();
       await page.keyboard.press("Space");
       await page
         .locator('.study-stage[data-rendered="answer"] button[aria-label="Easy"]:enabled')
         .waitFor();
+      if (library?.rich) {
+        // The answer button can be active before the browser decodes
+        // the attachment. Check the image in the actual card iframe.
+        const image = qa.locator(".orbit-answer img");
+        await image.waitFor({ state: "visible" });
+        await image.evaluate((img) => (img as HTMLImageElement).decode());
+        imageTimes.push(performance.now() - reveal);
+      }
       const answer = (await qa.locator(".orbit-answer").innerText()).trim();
       const expected = answers.get(question);
       assert.equal(answer, expected, question);
@@ -149,7 +159,7 @@ export async function runReview(
       await page.close();
       await verifyReplay(fixture, seen.size);
     }
-    return { samples, longTasks, unavailable: failed.length, reconnect: transfer };
+    return { samples, imageTimes, longTasks, unavailable: failed.length, reconnect: transfer };
   } catch (e) {
     console.log(
       page.isClosed() ? "Review closed" : (await page.locator("body").innerText()).slice(0, 320),
