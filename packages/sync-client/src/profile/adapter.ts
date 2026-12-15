@@ -18,6 +18,8 @@ import type { SyncAdapter, SyncCounts, SyncPage } from "../session/types.ts";
 import { readCounts, readPage } from "./progress.ts";
 
 export interface ProfileChannel extends Pick<SyncAdapter, "subscribe" | "changed"> {
+  /** Optional bridge field indicating whether the active view needs revalidation. */
+  activeChangeKey?: string;
   /** Return null only for an unlinked profile. Throw if storage is unavailable. */
   local(): Promise<SyncCounts | null | string>;
   /** Return progress after a durable local apply. An idle poll may be interrupted. */
@@ -28,7 +30,7 @@ function channel(owner: ProfileChannel): SyncAdapter {
   return {
     requireLocalLink: true,
     local: async () => readCounts(await owner.local()),
-    step: async (wait, signal) => readPage(await owner.step(wait, signal)),
+    step: async (wait, signal) => readPage(await owner.step(wait, signal), owner.activeChangeKey),
     subscribe: owner.subscribe?.bind(owner),
     changed: owner.changed?.bind(owner),
   };

@@ -76,6 +76,7 @@ export const adapter = createProfileAdapter({
     },
   },
   collection: {
+    activeChangeKey: "reviewChanged",
     local: () => request("orbitLocalStatus", {}),
     step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
     subscribe(wake, online, visible) {

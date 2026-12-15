@@ -31,7 +31,7 @@ for (const [host, encode] of [
         async step(wait, signal) {
           calls.push([wait, signal.aborted]);
           name = "From Mac";
-          return encode({ ...page, reviewChanged: false, keys: ["deck:1"] });
+          return encode({ ...page, activeChanged: false, keys: ["deck:1"] });
         },
         changed(keys, review) {
           calls.push([keys, review]);
@@ -54,7 +54,7 @@ for (const [host, encode] of [
     assert.deepEqual(calls, ["read collection", "read media", [false, false], [["deck:1"], false]]);
     assert.equal(library.getSnapshot(), name);
     assert.equal(client.getSnapshot().cursor, 8);
-    assert.equal(client.getSnapshot().reviewRevision, 0);
+    assert.equal(client.getSnapshot().activeRevision, 0);
     assert.equal(client.media.getSnapshot().lastSync, 0);
   });
 }
@@ -141,7 +141,7 @@ test("owner errors never echo raw JSON and malformed page hints fail validation"
   for (const malformed of [
     { keys: [42] },
     { more: 0 },
-    { reviewChanged: "false" },
+    { activeChanged: "false" },
     { invalidPacket: -1 },
     { updateRequired: "unknown" },
     { seedRemaining: Number.MAX_SAFE_INTEGER + 1 },
@@ -182,4 +182,19 @@ test("a local write interrupts the owner's idle poll and teardown releases the l
   assert.equal(poll.aborted, true);
   detach();
   assert.equal(released, 1);
+});
+
+test("a custom active-view flag must be boolean on the native bridge", async () => {
+  let value = false;
+  const adapter = createProfileAdapter({
+    collection: {
+      activeChangeKey: "editorChanged",
+      local: async () => local,
+      step: async () => JSON.stringify({ ...page, editorChanged: value }),
+    },
+  });
+  const read = () => adapter.step(false, new AbortController().signal);
+  assert.equal((await read()).activeChanged, false);
+  value = "false";
+  await assert.rejects(read, /Invalid sync page/);
 });

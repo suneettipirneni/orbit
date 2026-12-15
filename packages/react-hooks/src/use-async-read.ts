@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useState } from "react";
 import { pendingRead, readResult } from "./read-result";
 
 export type ReadResult<T> = Awaited<ReturnType<typeof readResult<T>>>;
@@ -32,7 +32,13 @@ export function useAsyncRead<T, Key>(
     reuseOnResume?: boolean;
   } = {},
 ) {
-  const resource = useMemo(() => createResource(load, key), [load, key]);
+  // The pending promise belongs to this exact read. It must survive the
+  // state update that delivers the result, even if the compiler opts out
+  // of caching a render. Replace it only when the caller switches reads.
+  const [resource, replaceResource] = useState(() => createResource(load, key));
+  if (resource.load !== load || !Object.is(resource.key, key)) {
+    replaceResource(createResource(load, key));
+  }
   // A caller can start the first read alongside a window or screen import.
   // Never reuse that promise after a key, loader or revision change.
   const [seed] = useState(() => initial && { resource, revision, source: initial });

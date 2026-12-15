@@ -26,8 +26,8 @@ export interface SyncRecovery {
 export interface SyncPage extends SyncRecovery {
   /** A canceled host long poll can return local counters without a server reply. */
   interrupted?: boolean;
-  /** Only the local owner can prove that the current review is unaffected. */
-  reviewChanged?: boolean;
+  /** Only the local owner can prove that the active view is unaffected. */
+  activeChanged?: boolean;
   seedRemaining?: number;
   receiving?: number;
   /** Last position applied locally, including decisions that left the visible card unchanged. */
@@ -75,7 +75,7 @@ export interface SyncAdapter {
    * window only shortens a network retry, leaving healthy polls alone.
    */
   subscribe?(wake: () => void, online: () => void, visible: () => void): () => void;
-  changed?(keys: readonly string[], reviewChanged: boolean): void;
+  changed?(keys: readonly string[], activeChanged: boolean): void;
 }
 
 /**
@@ -91,7 +91,7 @@ export type SyncState = Readonly<
     /** Last page that changed local data. Idle polls and clean echoes keep this stable. */
     revision?: number;
     /** Last collection change requiring review revalidation. */
-    reviewRevision?: number;
+    activeRevision?: number;
     seedRemaining?: number;
     receiving?: number;
     cursor: number;

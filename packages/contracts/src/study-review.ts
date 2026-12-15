@@ -1,6 +1,6 @@
 import type { StudyGrade, StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
 import type { LayoutCommands } from "./template-layout";
-export { submitGrade } from "@orbit/sync-client";
+export { submitCommand as submitGrade } from "@orbit/sync-client";
 export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
 
 // Both hosts save immediately. Keep a short press animation with two

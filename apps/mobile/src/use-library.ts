@@ -1,34 +1,37 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { collection } from "@orbit/study-sync";
+import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useLiveQuery, useQueryError, type Resource } from "@orbit/react-hooks";
 import { useFocusEffect } from "expo-router";
 import { db, deckTree, message, type Library, type Deck } from "./collection";
 import { syncClient } from "./sync";
 
-const library = syncClient.preload<Library | null>({
-  key: "library",
-  dependencies: ["collection"],
-  initialErrorValue: null,
-  load: async () => JSON.parse(await db.library()) as Library,
-});
+const library = syncClient.preload(
+  collection.queryOptions<Library | null>({
+    key: ["library"],
+    initialErrorValue: null,
+    load: async () => JSON.parse(await db.library()) as Library,
+  }),
+);
 
 // Reuse the cold library read for the first deck tree. Later refreshes can
 // avoid recomputing the library's statistics when only the tree is needed.
 let initialDecks = true;
-const tree = syncClient.preload<Deck[] | null>({
-  initialErrorValue: null,
-  key: "decks",
-  dependencies: ["collection"],
-  load: async () => {
-    if (initialDecks) {
-      initialDecks = false;
-      await library.ready;
-      const data = library.getSnapshot();
-      if (data) return data.decks;
-    }
-    return deckTree();
-  },
-});
+const tree = syncClient.preload(
+  collection.queryOptions<Deck[] | null>({
+    initialErrorValue: null,
+    key: ["decks"],
+    load: async () => {
+      if (initialDecks) {
+        initialDecks = false;
+        await library.ready;
+        const data = library.getSnapshot();
+        if (data) return data.decks;
+      }
+      return deckTree();
+    },
+  }),
+);
 
 const emptySearches = Object.freeze({}) as Record<string, string>;
 // Optional menu contents never block opening the card browser. Share the
@@ -53,19 +56,17 @@ let firstLibraryFocus = true;
 function useFocusedData<T>(handle: Resource<T | null>) {
   const data = useLiveQuery(handle);
   const failure = useQueryError(handle);
-  useFocusEffect(
-    useCallback(() => {
-      if (handle.key === "library" && firstLibraryFocus) firstLibraryFocus = false;
-      else void handle.refresh();
-      const timer = setInterval(handle.refresh, 60000);
-      const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") void handle.refresh();
-      });
-      return () => {
-        clearInterval(timer);
-        subscription.remove();
-      };
-    }, [handle]),
-  );
+  useFocusEffect(() => {
+    if (handle.key === library.key && firstLibraryFocus) firstLibraryFocus = false;
+    else void handle.refresh();
+    const timer = setInterval(handle.refresh, 60000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void handle.refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  });
   return { data, error: failure === undefined ? "" : message(failure), refresh: handle.refresh };
 }

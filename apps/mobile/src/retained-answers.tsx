@@ -1,4 +1,4 @@
-import { describeRetainedAnswers, useConflicts } from "@orbit/react-hooks";
+import { describeRetainedAnswers, useConflicts } from "@orbit/study-sync/react";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { Button, s } from "./ui";

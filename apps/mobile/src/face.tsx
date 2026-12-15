@@ -1,7 +1,7 @@
 import { useRef, type ComponentRef } from "react";
 import { ScrollView, Text, View, useColorScheme } from "react-native";
 import WebView from "react-native-webview";
-import { useMediaRevision } from "@orbit/react-hooks";
+import { useMediaRevision } from "@orbit/study-sync/react";
 import type { Face } from "./collection";
 import { color, s } from "./ui";
 

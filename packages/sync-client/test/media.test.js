@@ -82,10 +82,7 @@ test("a face observes only its installed attachments and keeps the receipt acros
   const { mediaView } = await import("../src/index.ts");
   const { store } = await import("../src/store.ts");
   const status = store({ revision: 1 });
-  const source = mediaView(
-    status,
-    '<img src="Mercury%20&amp;%20Venus.png">[sound:sun.mp3] other.png',
-  );
+  const source = mediaView(status, new Set(["media:Mercury & Venus.png", "media:sun.mp3"]));
   const updates = [];
   const unsubscribe = source.subscribe(() => updates.push(source.getSnapshot()));
   status.publish({ revision: 2, keys: ["media", "media:other.png"] });
@@ -143,7 +140,7 @@ test(
     const { mediaView } = await import("../src/index.ts");
     const client = createSyncClient();
     t.after(() => client.dispose());
-    const view = mediaView(client.media, '<img src="moon.png">[sound:sun.mp3]');
+    const view = mediaView(client.media, new Set(["media:moon.png", "media:sun.mp3"]));
     const revisions = [];
     const done = Promise.withResolvers();
     const stop = view.subscribe(() => revisions.push(view.getSnapshot()));
@@ -220,21 +217,4 @@ test("the server can fill an empty poll with the requested object and older serv
     assert.deepEqual(result.keys, ["media", "media:private.png"]);
     assert.equal(result.more, false);
   }
-});
-
-test("availability asks once per local file and keeps extracted audio filenames literal", async () => {
-  const { reviewMediaNames } = await import("../src/index.ts");
-  const html = [
-    '<img src="sky%20%26%20moon.png#night"><img src="sky &amp; moon.png">',
-    '[sound:100%20real.wav]<audio src="song.mp3?rev=1"></audio>',
-    '<img src="https://example.com/picture"><img src="data:image/png;base64,AAA">',
-    '<img src="..%2Fprivate"><img src="%00"><img src="..">',
-  ].join("");
-  assert.deepEqual(reviewMediaNames(html, ["clip.ogg", "song.mp3", "../private"]), [
-    "sky & moon.png",
-    "100%20real.wav",
-    "song.mp3",
-    "clip.ogg",
-  ]);
-  assert.deepEqual(reviewMediaNames("The word moon.png alone is plain text."), []);
 });

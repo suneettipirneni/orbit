@@ -134,14 +134,14 @@ test(
     const published = [];
     const done = Promise.withResolvers();
     client.subscribe(() => {
-      const { revision, reviewRevision } = client.getSnapshot();
-      revisions.push([revision, reviewRevision]);
+      const { revision, activeRevision } = client.getSnapshot();
+      revisions.push([revision, activeRevision]);
       if (revisions.length === 6) done.resolve();
     });
     let cursor = 0;
     client.connect({
-      changed(keys, reviewChanged) {
-        published.push([keys, reviewChanged]);
+      changed(keys, activeChanged) {
+        published.push([keys, activeChanged]);
       },
       async step() {
         // Unrelated edit, active note, unrelated edit, echo, legacy owner, idle.
@@ -149,7 +149,7 @@ test(
         return {
           cursor: Math.min(cursor, 5),
           changed: cursor !== 4 && cursor !== 6,
-          ...(cursor < 5 && { reviewChanged: cursor === 2 }),
+          ...(cursor < 5 && { activeChanged: cursor === 2 }),
           keys: ["note-" + cursor],
           more: cursor < 6,
           pending: 0,

@@ -55,7 +55,7 @@ test(
 
     const client = createSyncClient();
     t.after(() => client.dispose());
-    const picture = mediaView(client.media, '<img src="moon.png">');
+    const picture = mediaView(client.media, new Set(["media:moon.png"]));
     const notifications = [];
     t.after(picture.subscribe(() => notifications.push(picture.getSnapshot())));
     client.connect({ step: async () => null, media });

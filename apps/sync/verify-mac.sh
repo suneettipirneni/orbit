@@ -39,6 +39,7 @@ pnpm build
 node --test --test-concurrency=3 \
   apps/sync/test/*.test.ts \
   apps/api/test/{server,template-frame,browser-toggles,card-preview}.test.ts \
+  packages/study-sync/test/*.test.ts \
   apps/mobile/test/*.test.ts \
   packages/sync-client/test/*.test.js \
   packages/anki-core/test/*.test.ts \

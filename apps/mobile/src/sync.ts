@@ -36,6 +36,7 @@ export const mobilePause = createProfilePause({
 });
 export const mobileAdapter = createProfileAdapter({
   collection: {
+    activeChangeKey: "reviewChanged",
     local: () => db.orbitLocalStatus(),
     step: (wait) => db.syncOrbit(wait),
   },

@@ -1,4 +1,4 @@
-import { describeConflict, useConflicts } from "@orbit/react-hooks";
+import { describeConflict, useConflicts } from "@orbit/study-sync/react";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 import { Page, Button, s } from "../src/ui";

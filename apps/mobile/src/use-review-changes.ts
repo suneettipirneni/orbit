@@ -20,7 +20,7 @@ export function useReviewChanges(
   retain: (steps: number[], progress?: ReviewProgress) => void,
   fail: (message: string) => void,
 ) {
-  const revision = useSyncStatus((state) => state.reviewRevision ?? 0);
+  const revision = useSyncStatus((state) => state.activeRevision ?? 0);
   // Keeping the accepted grade can close a comparison without writing a
   // single card. Only a session showing a retained answer needs that wake.
   const conflicts = useSyncStatus((state) => state.conflicts);

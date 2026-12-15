@@ -6,8 +6,8 @@
 // a large import and hides unrelated filenames from card scripts.
 
 import type { AnkiCardHandle, RenderedFace } from "@orbit/anki-renderer";
-import { mediaKeys, reviewMediaNames, useReviewMediaAvailability } from "@orbit/react-hooks";
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { mediaKeys, reviewMediaNames, useReviewMediaAvailability } from "@orbit/study-sync/react";
+import { useEffect, useState, type RefObject } from "react";
 import { request } from "../../lib/api";
 
 // The study window shares the workspace origin and has no sync session
@@ -30,21 +30,7 @@ export function useReviewMedia(
   face?: RenderedFace,
 ) {
   const [revision, installed] = useState(0);
-  const { visible, names } = useMemo(() => {
-    // A template may omit the question on the back. A missing picture
-    // on the front must still pause a timed grade after manual reveal.
-    // The prepared back may contain spoilers, so inspect it only on reveal.
-    const faces = face?.side === "answer" ? [question, face] : [face];
-    const html = faces.map((side) => side?.html ?? "").join("\n");
-    const audio = faces.flatMap(
-      (side) =>
-        side?.audio[side.side].flatMap((tag) => (tag.kind === "file" ? [tag.filename] : [])) ?? [],
-    );
-    const names = reviewMediaNames(html, audio);
-    const visible = mediaKeys(html);
-    for (const name of names) visible.add("media:" + name);
-    return { names, visible };
-  }, [question, face]);
+  const { visible, names } = visibleMedia(question, face);
   useEffect(() => {
     if (!visible.size) return;
     const channel = new BroadcastChannel(channelName);
@@ -60,4 +46,20 @@ export function useReviewMedia(
     return () => channel.close();
   }, [frame, visible]);
   return useReviewMediaAvailability(names, revision, check);
+}
+
+function visibleMedia(question?: RenderedFace, face?: RenderedFace) {
+  // A template may omit the question on the back. A missing picture
+  // on the front must still pause a timed grade after manual reveal.
+  // The prepared back may contain spoilers, so inspect it only on reveal.
+  const faces = face?.side === "answer" ? [question, face] : [face];
+  const html = faces.map((side) => side?.html ?? "").join("\n");
+  const audio = faces.flatMap(
+    (side) =>
+      side?.audio[side.side].flatMap((tag) => (tag.kind === "file" ? [tag.filename] : [])) ?? [],
+  );
+  const names = reviewMediaNames(html, audio);
+  const visible = mediaKeys(html);
+  for (const name of names) visible.add("media:" + name);
+  return { names, visible };
 }

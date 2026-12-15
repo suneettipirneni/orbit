@@ -40,14 +40,18 @@ export function readCounts(input: unknown): SyncCounts | null {
 // Only a completed step can claim that rows changed. A local status
 // result with the same cursor is insufficient. For example, a missing
 // changed flag would silently skip refreshing the deck list on a rename.
-export function readPage(input: unknown): SyncPage | null {
-  const page = readCounts(input) as SyncPage | null;
-  if (page === null) return null;
+export function readPage(input: unknown, activeChangeKey = "activeChanged"): SyncPage | null {
+  const decoded = readCounts(input) as SyncPage | null;
+  if (decoded === null) return null;
+  const page =
+    activeChangeKey === "activeChanged"
+      ? decoded
+      : { ...decoded, activeChanged: Reflect.get(decoded, activeChangeKey) };
   if (
     typeof page.changed !== "boolean" ||
     typeof page.more !== "boolean" ||
     [
-      page.reviewChanged,
+      page.activeChanged,
       page.interrupted,
       page.accessDenied,
       page.historyMismatch,

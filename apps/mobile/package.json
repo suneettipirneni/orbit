@@ -13,6 +13,7 @@
     "@expo/ui": "~58.1.2",
     "@orbit/contracts": "workspace:*",
     "@orbit/react-hooks": "workspace:*",
+    "@orbit/study-sync": "workspace:*",
     "expo": "~58.1.3",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",

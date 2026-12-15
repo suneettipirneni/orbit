@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { describeRetainedAnswers, useConflicts } from "@orbit/react-hooks";
+import { describeRetainedAnswers, useConflicts } from "@orbit/study-sync/react";
 import { Button } from "@orbit/ui/button";
 import {
   Dialog,

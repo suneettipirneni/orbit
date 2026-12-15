@@ -31,7 +31,7 @@ export function publishPage(
   const collection = scope === "collection";
   // Older owners may not know which changes affect an active question.
   // In that case revalidate the question rather than risk a stale grade.
-  const reviewChanged = collection && page.reviewChanged !== false;
+  const activeChanged = collection && page.activeChanged !== false;
   let revision = prior.revision ?? 0;
   if (page.changed) {
     // An initial media file can arrive at cursor zero. Two such arrivals
@@ -44,7 +44,7 @@ export function publishPage(
       ...counts,
       revision,
       ...(collection && {
-        reviewRevision: page.changed && reviewChanged ? page.cursor : (prior.reviewRevision ?? 0),
+        activeRevision: page.changed && activeChanged ? page.cursor : (prior.activeRevision ?? 0),
       }),
       ...(!collection && page.changed && page.keys && { keys: Object.freeze([...page.keys]) }),
       ...recovery,
@@ -59,5 +59,5 @@ export function publishPage(
   // deduplicates a query that watches both.
   const keys = page.keys ?? [];
   invalidate(keys.includes(scope) ? keys : [scope, ...keys]);
-  adapter.changed?.(page.keys ?? [scope], reviewChanged);
+  adapter.changed?.(page.keys ?? [scope], activeChanged);
 }

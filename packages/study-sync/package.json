@@ -1,0 +1,27 @@
+{
+  "name": "@orbit/study-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@orbit/contracts": "workspace:*",
+    "@orbit/react-hooks": "workspace:*",
+    "@orbit/sync-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "react": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}

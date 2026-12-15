@@ -3,6 +3,7 @@
 // through preload, optimistic projection, settlement and subscriptions.
 import {
   createSyncClient,
+  defineQueryGroup,
   createProfileAdapter,
   selectSnapshot,
   type RelayStore,
@@ -64,4 +65,16 @@ export async function typeContract(adapter: SyncAdapter, store: RelayStore) {
   // @ts-expect-error A status snapshot is read-only.
   client.getSnapshot().pending = 0;
   return { title, total };
+}
+
+export function queryGroups() {
+  const group = defineQueryGroup({ topic: "orders", order: "byKey" });
+  group.mutationOptions(["invoice", 7]);
+  // @ts-expect-error Independent lanes require a record identity.
+  group.mutationOptions();
+  // @ts-expect-error Cache keys only accept primitive values.
+  group.queryOptions({ key: [{}], load: () => 1 });
+  const serial = defineQueryGroup({ topic: "queue" });
+  // @ts-expect-error All commands in a serial group share one lane.
+  serial.mutationOptions([1]);
 }

@@ -1,7 +1,12 @@
 // Turn saved decisions into display text. Keep formatting independent
 // of conflict lookup and resolution so reading a description can never
 // issue a compensating command.
-import type { ConflictDescription, ConflictEntry, ConflictPage, ConflictRating } from "./types.ts";
+import type {
+  ConflictDescription,
+  ConflictEntry,
+  ConflictPage,
+  ConflictRating,
+} from "@orbit/contracts/study-conflicts";
 
 const ratingNames = ["", "Again", "Hard", "Good", "Easy"];
 

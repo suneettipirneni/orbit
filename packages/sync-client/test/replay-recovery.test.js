@@ -65,7 +65,7 @@ test(
     assert.equal(paused.cursor, 1);
     assert.equal(paused.invalidPacket, 2);
     assert.equal(paused.revision, 1);
-    assert.equal(paused.reviewRevision, 1);
+    assert.equal(paused.activeRevision, 1);
     assert.equal(paused.offline, true);
     assert.equal(paused.lastSync, 0);
     assert.deepEqual(published, [["collection", "decks"]]);

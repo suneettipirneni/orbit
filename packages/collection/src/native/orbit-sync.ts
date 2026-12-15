@@ -1,3 +1,4 @@
+import type { ConflictPage } from "@orbit/contracts/study-conflicts";
 // The collection owner is the one process allowed to operate this open
 // database. The web and desktop views ask it for work. A grade must not
 // spend a network round trip waiting for that process to become available.
@@ -13,12 +14,7 @@
 // The key opens encrypted content inside the native owner. The token
 // authorizes HTTP requests. Pass only the token to the relay adapter.
 
-import type {
-  ConflictDecision,
-  ConflictPage,
-  ConflictReceipt,
-  UploadStatus,
-} from "@orbit/sync-client";
+import type { ConflictDecision, ConflictReceipt, UploadStatus } from "@orbit/sync-client";
 import { readFileSync } from "node:fs";
 import { replicaLinkPath } from "./replica-files.ts";
 import type { CoreCollection } from "@orbit/anki-core";

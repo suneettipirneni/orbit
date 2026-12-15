@@ -5,7 +5,8 @@
 // disappears so the user can see the outcome of the action.
 
 import { useState } from "react";
-import { describeConflict, useConflicts, useSyncStatus } from "@orbit/react-hooks";
+import { describeConflict, useConflicts } from "@orbit/study-sync/react";
+import { useSyncStatus } from "@orbit/react-hooks";
 import {
   Dialog,
   DialogContent,

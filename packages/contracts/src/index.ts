@@ -1,10 +1,5 @@
-import type {
-  ConflictPage,
-  ConflictDecision,
-  ConflictReceipt,
-  SyncPage,
-  UploadStatus,
-} from "@orbit/sync-client";
+import type { ConflictPage } from "./study-conflicts.ts";
+import type { ConflictDecision, ConflictReceipt, SyncPage, UploadStatus } from "@orbit/sync-client";
 import type { DeckArt } from "./deck-art.ts";
 export * from "./deck-art.ts";
 export { submitCommand } from "@orbit/sync-client";
@@ -516,7 +511,7 @@ export interface Commands
     input: { wait: boolean };
     // Both channels return the same page that the client scheduler consumes.
     // Keeping a second list of fields here can hide a new pause reason.
-    output: SyncPage | null;
+    output: (SyncPage & { reviewChanged?: boolean }) | null;
   };
   stopMediaSync: { input: { ticket: string }; output: void };
   signInToSync: {

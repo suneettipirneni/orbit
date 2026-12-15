@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./change-query": "./src/change-query.ts",
     "./search": "./src/search.ts",
+    "./study-conflicts": "./src/study-conflicts.ts",
     "./study-review": "./src/study-review.ts",
     "./study-sets": "./src/study-sets.ts"
   },

@@ -11,12 +11,10 @@
 
 import type { Store, SyncState, SyncRecovery } from "../types.ts";
 import { syncRecovery } from "../session/recovery.ts";
-import { mediaKeys } from "./review.ts";
 
 // Keep a per-face snapshot, including when unrelated pages commit before
 // React renders. Subscribers observe only completed files for this face.
-export function mediaView(media: Store<SyncState>, html: string): Store<number> {
-  const keys = mediaKeys(html);
+export function mediaView(media: Store<SyncState>, keys: ReadonlySet<string>): Store<number> {
   let revision = 0;
   let seen = media.getSnapshot();
   const listeners = new Set<() => void>();

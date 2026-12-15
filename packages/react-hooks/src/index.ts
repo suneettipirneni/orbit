@@ -9,5 +9,4 @@ export * from "./use-sync-status";
 export * from "./use-media-status";
 export * from "./sync-provider";
 export * from "./use-mutation";
-export * from "./use-conflicts";
-export * from "./use-review-media";
+export * from "./use-sync-query";

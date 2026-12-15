@@ -1,3 +1,4 @@
+import { collection } from "@orbit/study-sync";
 import { useSyncClient } from "@orbit/react-hooks";
 
 // These screens own their button transitions and navigation. The common
@@ -5,5 +6,5 @@ import { useSyncClient } from "@orbit/react-hooks";
 export function useCollectionWrite() {
   const client = useSyncClient();
   return <T>(command: () => Promise<T>) =>
-    client.mutate(command, undefined, { affects: ["collection"] });
+    client.mutate(command, undefined, collection.mutationOptions());
 }

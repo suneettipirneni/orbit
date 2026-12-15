@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSyncClient, useSyncStatus } from "@orbit/react-hooks";
+import { useEffect } from "react";
+import { useLazyQuery, useSyncClient } from "@orbit/react-hooks";
+import { studySets } from "@orbit/study-sync";
 import type { CardRef } from "@orbit/contracts/study-sets";
 import { db, report } from "./collection";
 
@@ -17,48 +18,39 @@ export async function withMembers(row: StudySet): Promise<StudySet> {
   return row.id ? JSON.parse(await db.studySet(row.id)) : row;
 }
 
+// Do not read the shelf at startup. The first open loads the local list.
+// A peer commit or a local restore then refreshes the same cached snapshot.
+const shelfQuery = studySets.queryOptions<StudySet[]>({
+  key: ["shelf"],
+  load: async () => JSON.parse(await db.studySets(false)),
+});
+
 export function useStudyShelf() {
   const client = useSyncClient();
-  const [items, show] = useState<StudySet[]>();
-  const visible = !!items;
-  const revision = useSyncStatus((state) => (visible ? state.revision : undefined));
-  const request = useRef(0);
-  const loaded = useRef<number | undefined>(undefined);
-  const refresh = useCallback(async () => {
-    const current = ++request.current;
-    const version = client.getSnapshot().revision;
-    const raw = await db.studySets(false);
-    if (current === request.current) {
-      loaded.current = version;
-      show(JSON.parse(raw));
-    }
-  }, [client]);
-  // Keep the user's preview and checked cards stable while updating the list.
+  const { data: items, open: refresh, close: closeShelf, error } = useLazyQuery(shelfQuery);
+  // Cold failures reach the opening action. Background errors leave the
+  // current shelf and any in-progress selection available for retry.
+  const visible = items !== undefined;
   useEffect(() => {
-    if (visible && revision !== loaded.current) void refresh().catch(report);
-  }, [visible, revision, refresh]);
-  const shelf = useMemo(() => items?.filter((item) => !item.deletedAt), [items]);
-  const deleted = useMemo(() => items?.filter((item) => item.deletedAt), [items]);
+    if (visible && error !== undefined) report(error);
+  }, [visible, error]);
   return {
-    shelf,
-    deleted,
+    shelf: items?.filter((item) => !item.deletedAt),
+    deleted: items?.filter((item) => item.deletedAt),
     refresh,
-    closeShelf() {
-      ++request.current;
-      show(undefined);
-    },
+    closeShelf,
     async restore(id: string, deletedAt: number) {
-      const before = request.current;
-      await client.mutate(() => db.restoreSet(id, deletedAt), undefined, {
-        affects: ["studySets"],
-      });
-      if (before === request.current) await refresh();
+      await client.mutate(
+        () => db.restoreSet(id, deletedAt),
+        undefined,
+        studySets.mutationOptions(),
+      );
     },
     async update(title: string, refs: CardRef[], remove: boolean, expected?: string) {
       await client.mutate(
         () => db.updateSet(title.trim(), JSON.stringify(refs), remove, expected ?? null),
         undefined,
-        { affects: ["studySets"] },
+        studySets.mutationOptions(),
       );
     },
   };

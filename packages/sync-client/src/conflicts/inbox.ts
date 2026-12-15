@@ -23,17 +23,10 @@ export function createInbox(
   check: () => void,
 ): ConflictInbox {
   return {
-    async inspect(before = null, cardId) {
+    async inspect(before = null, scope) {
       check();
       if (!host) return { entries: [], total: 0, next: null };
-      if (cardId === undefined) return host.inspect(before);
-      if (!/^[1-9]\d*$/.test(cardId)) throw Error("Invalid review card.");
-      const page = await host.inspect(before, cardId);
-      // A host from before per-card inspection may silently ignore the
-      // second argument. Never offer a restore for a different card.
-      if (page.entries.some((entry) => entry.kind !== "review" || entry.subject !== cardId))
-        throw Error("This collection could not isolate the card’s saved answers.");
-      return page;
+      return scope === undefined ? host.inspect(before) : host.inspect(before, scope);
     },
     resolve({ id, version, choice }) {
       check();

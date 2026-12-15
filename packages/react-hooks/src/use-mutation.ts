@@ -7,7 +7,7 @@
 // number protects the error displayed by this particular control. Every
 // caller still receives its own task and can handle its own failure.
 
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { MutationOptions } from "@orbit/sync-client";
 import { useSyncClient } from "./sync-provider";
 
@@ -21,21 +21,18 @@ export function useMutation<I, O>(
   const [pending, start] = useTransition();
   const [error, setError] = useState<unknown>();
   const sequence = useRef(0);
-  const run = useCallback(
-    (input: I) => {
-      const id = ++sequence.current;
-      const task = client.mutate(command, input, options);
-      start(async () => {
-        setError(undefined);
-        try {
-          await task;
-        } catch (reason) {
-          if (id === sequence.current) setError(() => reason);
-        }
-      });
-      return task;
-    },
-    [client, command, options],
-  );
+  function run(input: I) {
+    const id = ++sequence.current;
+    const task = client.mutate(command, input, options);
+    start(async () => {
+      setError(undefined);
+      try {
+        await task;
+      } catch (reason) {
+        if (id === sequence.current) setError(() => reason);
+      }
+    });
+    return task;
+  }
   return { run, pending, error };
 }
