@@ -8,15 +8,11 @@
 //
 // Only replace the indicated ranges. A file can appear multiple times
 // and the same text can be meaningful elsewhere in the field.
-import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
+import { attachmentReferences } from "./attachment-references.ts";
 
 interface Span {
   start: number;
   end: number;
-}
-
-function local(name: string) {
-  return name && name !== "." && name !== ".." && !/[/:\\\0]/.test(name);
 }
 
 // A literal "#" begins a URL fragment. In "night&#32;sky.png" it
@@ -36,39 +32,18 @@ function pathLength(source: string) {
 function locations(html: string) {
   const found = new Map<string, Span[]>();
   function add(name: string, start: number, length: number) {
-    if (!local(name)) return;
     const uses = found.get(name) ?? [];
     uses.push({ start, end: start + length });
     found.set(name, uses);
   }
-  const root = parseFragment(html, { sourceCodeLocationInfo: true });
-  const nodes: DefaultTreeAdapterTypes.ChildNode[] = [...root.childNodes];
-  for (const node of nodes) {
-    const loc = node.sourceCodeLocation;
-    if ("tagName" in node) {
-      if (["script", "style", "textarea", "title", "template"].includes(node.tagName)) continue;
-      for (const child of node.childNodes) nodes.push(child);
-      if (!["img", "audio", "video", "source", "object"].includes(node.tagName)) continue;
-      const key = node.tagName === "object" ? "data" : "src";
-      const attr = node.sourceCodeLocation?.attrs?.[key];
-      const value = node.attrs.find((a) => a.name === key)?.value;
-      if (!attr || !value) continue;
+  for (const { name, sound, attr } of attachmentReferences(html, true)) {
+    if (sound) add(name, sound.start, sound.length);
+    if (attr) {
       const raw = html.slice(attr.startOffset, attr.endOffset);
       const prefix = /^[^=]+=\s*["']?/.exec(raw)?.[0];
       if (!prefix) continue;
       const literal = raw.slice(prefix.length).replace(/["']$/, "");
-      let name = value.split(/[?#]/, 1)[0];
-      try {
-        name = decodeURIComponent(name);
-      } catch {
-        // A literal percent sign is legal in a filename.
-      }
       add(name, attr.startOffset + prefix.length, pathLength(literal));
-    } else if (loc && node.nodeName === "#text") {
-      const source = html.slice(loc.startOffset, loc.endOffset);
-      for (const match of source.matchAll(/\[sound:([^\]\r\n]+)\]/gi)) {
-        add(match[1].replaceAll("&amp;", "&"), loc.startOffset + match.index + 7, match[1].length);
-      }
     }
   }
   return found;

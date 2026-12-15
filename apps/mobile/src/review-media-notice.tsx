@@ -1,9 +1,5 @@
 import { Text, View } from "react-native";
-import {
-  reviewMediaNames,
-  useMediaRevision,
-  useReviewMediaAvailability,
-} from "@orbit/study-sync/react";
+import { reviewMedia, useMediaRevision, useReviewMediaAvailability } from "@orbit/study-sync/react";
 import { db, type Face } from "./collection";
 import { Button, s } from "./ui";
 
@@ -22,9 +18,8 @@ export function ReviewMediaNotice({
   busy: boolean;
   deferCard: () => void;
 }) {
-  const html = revealed ? face.front + "\n" + face.back : face.front;
-  const names = reviewMediaNames(html);
-  const revision = useMediaRevision(html);
+  const { names, keys } = reviewMedia(revealed ? [face.front, face.back] : [face.front]);
+  const revision = useMediaRevision(keys);
   const { warning } = useReviewMediaAvailability(names, revision, check);
   if (!warning) return null;
   return (

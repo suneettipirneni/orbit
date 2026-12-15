@@ -654,7 +654,19 @@ this filtering. No media subscription starts an upload or waits for the network.
 The host can use the scheduler's next notes to prioritize transfers independently
 of React. See [review prefetch and privacy](../../apps/sync/README.md#attachment-sync).
 
-Import `mediaKeys` and `reviewMediaNames` from `@orbit/study-sync`. Use `reviewMediaNames(html, audioFiles)` to get the local filenames to check.
+When the reviewer needs both a file check and a subscription, use
+`reviewMedia` from `@orbit/study-sync/react` to parse each visible side once.
+Keep the sides separate so incomplete markup on one cannot hide the other.
+
+```tsx
+const faces = revealed ? [front, back] : [front];
+const { names, keys } = reviewMedia(faces, visibleAudio);
+const revision = useMediaRevision(keys);
+const { ready, warning } = useReviewMediaAvailability(names, revision, check);
+```
+
+For a single face, `mediaKeys(html)` and `reviewMediaNames(html, audioFiles)`
+are available from `@orbit/study-sync`.
 Pass literal filenames from any extracted audio playlist. Include the question
 after reveal, even if the back template hides it. The [shared hook](../study-sync/src/use-review-media.ts)
 accepts a stable array of those names, a media revision and a stable async

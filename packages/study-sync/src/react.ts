@@ -5,8 +5,8 @@ export * from "./index.ts";
 export * from "./use-conflicts.ts";
 export * from "./use-review-media.ts";
 
-export function useMediaRevision(html: string) {
-  const keys = mediaKeys(html);
+export function useMediaRevision(input: string | ReadonlySet<string>) {
+  const keys = typeof input === "string" ? mediaKeys(input) : input;
   return useAttachmentRevision(keys);
 }
 export * from "./use-attachment-history.ts";

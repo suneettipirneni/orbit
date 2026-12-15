@@ -6,7 +6,7 @@
 // a large import and hides unrelated filenames from card scripts.
 
 import type { AnkiCardHandle, RenderedFace } from "@orbit/anki-renderer";
-import { mediaKeys, reviewMediaNames, useReviewMediaAvailability } from "@orbit/study-sync/react";
+import { reviewMedia, useReviewMediaAvailability } from "@orbit/study-sync/react";
 import { useEffect, useState, type RefObject } from "react";
 import { request } from "../../lib/api";
 import { mediaChannel } from "./media-channel";
@@ -21,7 +21,7 @@ export function useReviewMedia(
   face?: RenderedFace,
 ) {
   const [revision, installed] = useState(0);
-  const { visible, names } = visibleMedia(question, face);
+  const { keys: visible, names } = visibleMedia(question, face);
   useEffect(() => {
     if (!visible.size) return;
     const channel = mediaChannel();
@@ -44,13 +44,10 @@ function visibleMedia(question?: RenderedFace, face?: RenderedFace) {
   // on the front must still pause a timed grade after manual reveal.
   // The prepared back may contain spoilers, so inspect it only on reveal.
   const faces = face?.side === "answer" ? [question, face] : [face];
-  const html = faces.map((side) => side?.html ?? "").join("\n");
+  const html = faces.map((side) => side?.html ?? "");
   const audio = faces.flatMap(
     (side) =>
       side?.audio[side.side].flatMap((tag) => (tag.kind === "file" ? [tag.filename] : [])) ?? [],
   );
-  const names = reviewMediaNames(html, audio);
-  const visible = mediaKeys(html);
-  for (const name of names) visible.add("media:" + name);
-  return { names, visible };
+  return reviewMedia(html, audio);
 }

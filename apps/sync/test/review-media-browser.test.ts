@@ -21,7 +21,12 @@ test(
     const ids = author.db.query("SELECT id,nid FROM cards ORDER BY due");
     for (const [index, [, nid]] of ids.slice(0, 2).entries()) {
       const note = author.db.invoke<{ fields: string[] }>("GetNote", { nid });
-      note.fields[0] += '<img src="missing%20' + index + '.svg">';
+      // A query can contain a path. An unrelated attribute can contain
+      // '>' or even a fake src. Only the actual picture should gate grading.
+      note.fields[0] +=
+        index === 0
+          ? '<img title="a > b" src="missing%200.svg?size=1/2#map">'
+          : '<img alt=" src=decoy.png" src="missing%201.svg">';
       author.db.invoke("UpdateNotes", { notes: [note] });
     }
     // The renderer extracts this sound into a playlist. The question
