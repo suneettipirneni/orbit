@@ -39,59 +39,69 @@ const MAX_BODY: usize = 8 * 1024 * 1024;
 struct Relay {
     access: Arc<Access>,
     permits: Arc<Semaphore>,
-    management: Arc<Semaphore>,
+    role: Role,
 }
 
 pub fn router(log: Log, media: Log, access: Arc<Access>, objects: Objects) -> Router {
-    let relay = Relay {
-        access,
-        permits: Arc::new(Semaphore::new(32)),
-        management: Arc::new(Semaphore::new(4)),
+    // Bound blob downloads separately. A full set of slow object
+    // reads must leave room for grades and for revoking a device.
+    let changes_pool = Arc::new(Semaphore::new(16));
+    let media_pool = Arc::new(Semaphore::new(16));
+    let management = Arc::new(Semaphore::new(4));
+    let auth = |role, permits: &Arc<Semaphore>| {
+        middleware::from_fn_with_state(
+            Relay {
+                access: access.clone(),
+                permits: permits.clone(),
+                role,
+            },
+            authenticate,
+        )
     };
-    let auth = |role| middleware::from_fn_with_state((relay.clone(), role), authenticate);
     let service = get(access::service::inspect)
         .post(access::service::change)
         .with_state((log.clone(), media.clone()))
         .layer(DefaultBodyLimit::max(1024))
-        .layer(auth(Role::Owner));
+        .layer(auth(Role::Owner, &management));
     Router::new()
-        // A media backlog never sits ahead of a grade in the reader's log.
-        .route("/v1/changes", post(changes).with_state(log))
-        .route("/v1/media", post(changes).with_state(media))
-        .route("/v1/objects/{digest}", get(crate::snapshot::download))
+        .route(
+            "/v1/changes",
+            post(changes)
+                .with_state(log)
+                .layer(auth(Role::Device, &changes_pool)),
+        )
+        .route(
+            "/v1/media",
+            post(changes)
+                .with_state(media)
+                .layer(auth(Role::Device, &media_pool)),
+        )
+        .route(
+            "/v1/objects/{digest}",
+            get(crate::snapshot::download).layer(auth(Role::Device, &media_pool)),
+        )
         .layer(axum::Extension(objects))
         .layer(DefaultBodyLimit::max(MAX_BODY))
-        .route_layer(auth(Role::Device))
         .route(
             "/v1/pair",
             post(access::claim)
                 .layer(DefaultBodyLimit::max(1024))
-                .layer(auth(Role::Invite)),
+                .layer(auth(Role::Invite, &changes_pool)),
         )
         .route(
             "/v1/sessions",
             post(access::manage)
                 .layer(DefaultBodyLimit::max(1024))
-                .layer(auth(Role::Owner)),
+                .layer(auth(Role::Owner, &management)),
         )
         .route("/v1/service", service)
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
 }
-async fn authenticate(
-    State((relay, role)): State<(Relay, Role)>,
-    mut req: Request,
-    next: Next,
-) -> Response {
-    // Reserve capacity for revocation even if all device polls are busy.
-    let pool = if matches!(role, Role::Owner) {
-        &relay.management
-    } else {
-        &relay.permits
-    };
-    let Ok(_permit) = pool.try_acquire() else {
+async fn authenticate(State(relay): State<Relay>, mut req: Request, next: Next) -> Response {
+    let Ok(_permit) = relay.permits.try_acquire() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    let user = match relay.access.authenticate(req.headers(), role).await {
+    let user = match relay.access.authenticate(req.headers(), relay.role).await {
         Ok(user) => user,
         Err(status) => return status.into_response(),
     };
@@ -174,7 +184,11 @@ async fn changes(
             let key = id.to_str().unwrap_or_default().to_owned();
             match objects.read(user, key).await {
                 Ok(bytes) => return Ok(([("orbit-seed", id)], bytes).into_response()),
-                Err(StatusCode::NOT_FOUND) => {}
+                // An optional inline read must not turn a completed
+                // poll into a failed exchange. The normal object GET
+                // can retry and let the journal defer this one file.
+                // Access and maintenance failures still stop the poll.
+                Err(StatusCode::NOT_FOUND | StatusCode::BAD_GATEWAY) => {}
                 Err(status) => return Err(status),
             }
         }

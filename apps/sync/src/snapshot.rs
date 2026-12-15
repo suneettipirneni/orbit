@@ -4,7 +4,7 @@
 
 use crate::access::Credential;
 use axum::{extract::Path, http::StatusCode, Extension};
-use std::{env, fs, io, path::PathBuf};
+use std::{env, fs, io, path::PathBuf, time::Duration};
 use sync_engine::blob::{self, BlobStore};
 
 #[derive(Clone)]
@@ -43,7 +43,11 @@ impl Objects {
             Self::Local(root) => tokio::task::spawn_blocking(move || blob::read_file(&root, &id))
                 .await
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?,
-            Self::Cloud(store) => store.get(&id).await,
+            // The clients allow 15 seconds for a poll. Leave time for
+            // the response even if the provider SDK keeps retrying.
+            Self::Cloud(store) => tokio::time::timeout(Duration::from_secs(10), store.get(&id))
+                .await
+                .unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into())),
         };
         tokio::task::spawn_blocking(move || {
             user.authorized(|| {
@@ -51,7 +55,7 @@ impl Objects {
                     io::ErrorKind::NotFound
                     | io::ErrorKind::InvalidInput
                     | io::ErrorKind::InvalidData => StatusCode::NOT_FOUND,
-                    _ => StatusCode::SERVICE_UNAVAILABLE,
+                    _ => StatusCode::BAD_GATEWAY,
                 })?;
                 // Even an empty encrypted file needs a nonce and an authentication tag.
                 if bytes.len() < 28 {

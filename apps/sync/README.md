@@ -1739,7 +1739,9 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   of expanded ciphertext. Full-size fragments retain the 256 KiB target. After
   a failed request the client retries at the standard limit. Media stays on
   the original limits. The service limits request bodies to 8 MiB and accepts
-  up to 32 simultaneous data and pairing requests plus four operator requests.
+  up to 16 simultaneous collection and pairing requests, 16 media and object
+  requests and four operator requests. A stalled bucket cannot occupy the
+  slots needed for grade uploads or device revocation.
 - In a negotiated response, `echo: true` replaces the body of a packet just
   submitted by this request. The relay checks duplicate bytes before returning
   a receipt. The caller restores the exact bytes from that request by ID and
