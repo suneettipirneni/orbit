@@ -40,5 +40,18 @@ export async function seeded(t: TestContext) {
     assert.deepEqual(readdirSync(directory), ["empty.txt"]);
     assert(!readFileSync(join(target, "orbit-media", "seed.json")).includes(installed().seedKey));
   }
-  return { host, open, pair, target, path, installed, sound, objects, server, startRelay, cleanup };
+  return {
+    host,
+    config,
+    open,
+    pair,
+    target,
+    path,
+    installed,
+    sound,
+    objects,
+    server,
+    startRelay,
+    cleanup,
+  };
 }

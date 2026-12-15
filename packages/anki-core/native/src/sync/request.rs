@@ -74,6 +74,9 @@ pub(super) enum Request {
     MediaCleanup {
         names: Vec<String>,
     },
+    RetainBeforeTrash {
+        names: Vec<String>,
+    },
     MediaJobCount,
     MediaJobs {
         #[serde(default)]

@@ -118,36 +118,5 @@ pub(super) fn recorded_name(store: &Store, cursor: i64, digest: &str) -> Result<
 // The share sheet and the editor both receive independent, verified
 // copies. A writable link to the archive itself could destroy history.
 pub(super) fn verified_copy(store: &Store, digest: &str, target: &std::path::Path) -> Result<()> {
-    use std::fs::{self, File, OpenOptions};
-    use std::io::{self, Seek};
-
-    let source = store.private.join(digest);
-    if !source.symlink_metadata()?.is_file() {
-        return Err("Missing attachment copy.".into());
-    }
-    let mut input = File::open(source)?;
-    let mut options = OpenOptions::new();
-    options.create_new(true).read(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut output = options.open(target)?;
-    // Verify the actual exported bytes, including edits that raced the
-    // copy. Both passes use bounded buffers even for a long recording.
-    let result = (|| {
-        io::copy(&mut input, &mut output)?;
-        output.rewind()?;
-        if super::capture::hash(&mut output)? != digest {
-            return Err("Damaged attachment copy.".into());
-        }
-        output.sync_all()?;
-        Ok(())
-    })();
-    if result.is_err() {
-        drop(output);
-        let _ = fs::remove_file(target);
-    }
-    result
+    super::archive::copy_verified(&store.private.join(digest), target, digest)
 }

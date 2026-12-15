@@ -12,6 +12,18 @@ interface Checked {
   haveTrash: boolean;
 }
 
+// Bind a cleanup selection to one version of a regular file. Reuse
+// the same check after archiving, since the independent media worker
+// can install a peer replacement while a large recording is copied.
+function candidate(folder: string, name: string) {
+  if (name !== basename(name)) return;
+  const stat = lstatSync(join(folder, name), { bigint: true, throwIfNoEntry: false });
+  if (!stat?.isFile()) return;
+  const identity = [folder, name, stat.dev, stat.ino, stat.ctimeNs, stat.size].map(String);
+  const id = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+  return { id, name, size: Number(stat.size) };
+}
+
 export function checkMedia(core: CoreCollection): MediaCheck {
   const report = core.invoke<Checked>("CheckMedia");
   // A template can assemble a filename from fields. An offline edit
@@ -27,13 +39,8 @@ export function checkMedia(core: CoreCollection): MediaCheck {
   const folder = core.mediaDirectory;
   const unused: MediaCheck["unused"] = [];
   for (const name of names.sort()) {
-    if (name !== basename(name)) continue;
-    const stat = lstatSync(join(folder, name), { bigint: true, throwIfNoEntry: false });
-    if (!stat?.isFile()) continue;
-    // A filename alone must never authorize trashing a replacement file.
-    const identity = [folder, name, stat.dev, stat.ino, stat.ctimeNs, stat.size].map(String);
-    const id = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
-    unused.push({ id, name, size: Number(stat.size) });
+    const file = candidate(folder, name);
+    if (file) unused.push(file);
   }
   return {
     unused,
@@ -55,6 +62,14 @@ export function trashUnused(core: CoreCollection, ids: string[]) {
     .map((file) => file.name);
   if (!wanted.size || wanted.size !== names.length)
     throw Error("The selected files changed or are now in use. Run the media check again.");
+  // Finish the entire batch before moving any file. On an archive error
+  // the user can retry without first having to restore a partial deletion.
+  core.invoke("OrbitSync", { action: "retainBeforeTrash", names });
+  for (const name of names) {
+    const current = candidate(core.mediaDirectory, name);
+    if (!current || !wanted.has(current.id))
+      throw Error("The selected files changed while saving copies. Run the media check again.");
+  }
   core.invoke("TrashMediaFiles", { fnames: names });
   return checkMedia(core);
 }

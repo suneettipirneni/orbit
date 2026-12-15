@@ -15,6 +15,7 @@
 //! Only the media worker knows that all its pieces arrived and the file is
 //! visible to the renderer. It reports the exact filenames that changed.
 
+pub(crate) mod archive;
 mod capture;
 mod crypto;
 mod handoff;

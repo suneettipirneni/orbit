@@ -36,17 +36,17 @@ The same outer call can either read local status or install a page of
 remote edits. Track the Rust request variants separately so extending
 an existing protocol also requires review.
 
-| Review area                  | OrbitSync                                                           | OrbitMedia                                  |
-| ---------------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
-| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status | Status                                      |
-| Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet         |                                             |
-| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                   |                                             |
-| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                    | Pending Stage                               |
-| Attachment work              | MediaCleanup MediaJobCount MediaJobs FinishMediaJobs                | SeedChunk SeedFailed                        |
-| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                          |                                             |
-| Closed profile recovery      | BeginRecovery RecoveryPending FinishRecovery                        |                                             |
-| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                           | Plan Preview Apply                          |
-| Saved attachment versions    |                                                                     | ConflictPage ExportConflict RecoverConflict |
+| Review area                  | OrbitSync                                                              | OrbitMedia                                  |
+| ---------------------------- | ---------------------------------------------------------------------- | ------------------------------------------- |
+| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status    | Status                                      |
+| Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet            |                                             |
+| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                      |                                             |
+| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                       | Pending Stage                               |
+| Attachment work              | MediaCleanup RetainBeforeTrash MediaJobCount MediaJobs FinishMediaJobs | SeedChunk SeedFailed                        |
+| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                             |                                             |
+| Closed profile recovery      | BeginRecovery RecoveryPending FinishRecovery                           |                                             |
+| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                              | Plan Preview Apply                          |
+| Saved attachment versions    |                                                                        | ConflictPage ExportConflict RecoverConflict |
 
 `BeginRecovery` verifies a closed backup beside a private staged snapshot.
 `RecoveryPending` retires confirmed IDs from a temporary queue and reads
@@ -65,3 +65,12 @@ owner. It checks pending uploads, confirmed rows behind local edits, saved
 conflicts and attachment jobs. A partially received edit can reference any
 file, so cleanup waits for the last part. This check covers the local replica.
 A disconnected device can still have references this device has never seen.
+
+`RetainBeforeTrash` runs after the user confirms the selection. On a
+paired profile it opens the private media journal, initializing it from
+the seed if needed. For each tracked file it verifies the archived bytes
+or saves an independent copy under the recorded digest. A failure leaves
+the working files in place. The command changes no collection rows,
+outbox entries or cursors. The scanner observes the actual removal after
+`TrashMediaFiles` and queues it for ordered replay. Local-only profiles
+skip the archive entirely. See the [publisher tests](../seed-cleanup.test.ts).

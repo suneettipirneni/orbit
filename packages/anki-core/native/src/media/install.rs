@@ -59,17 +59,7 @@ pub fn recover(store: &Store) -> Result<Vec<String>> {
             // Save the previous file before swapping. This also retains
             // deleted seed content, which was never sent over the media log.
             if !actual.is_empty() {
-                let backup = store.private.join(&actual);
-                if !backup.try_exists()? {
-                    let temp = store.private.join("backup.tmp");
-                    fs::copy(&live, &temp)?;
-                    let mut file = File::open(&temp)?;
-                    if capture::hash(&mut file)? != actual {
-                        return Err("Media changed during install.".into());
-                    }
-                    file.sync_all()?;
-                    fs::rename(temp, backup)?;
-                }
+                super::archive::retain(store, &name, &actual)?;
             }
             if capture::inspect(&live)?.0 != actual {
                 return Err("Media changed during install.".into());

@@ -89,6 +89,13 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::MediaCleanup { names } => {
                     super::media_cleanup::eligible(db, names).map(|s| (s, false))
                 }
+                Request::RetainBeforeTrash { names } => {
+                    return super::media_cleanup::retain_before_trash(db, &names)
+                        .map(|()| (Value::Null, false))
+                        .map_err(|e| {
+                            format!("Orbit Sync: Could not preserve attachment history. {e}")
+                        });
+                }
                 Request::MediaJobCount => {
                     db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |row| {
                         Ok((json!({"pending":row.get::<_, i64>(0)?}), false))

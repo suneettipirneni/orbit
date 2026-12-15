@@ -46,6 +46,7 @@ test("live media check rechecks identity and usage before trash, restores origin
   );
   const after = commands.trashUnused({ ids: [fresh.unused[0].id] });
   assert.ok(after.haveTrash);
+  assert(!existsSync(join(dir, "orbit-media")), "local cleanup created a sync journal");
   assert.equal(existsSync(flower), false);
   assert.ok(existsSync(unchanged));
   const restored = commands.restoreMediaTrash();

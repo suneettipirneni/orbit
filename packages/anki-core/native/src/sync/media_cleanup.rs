@@ -137,3 +137,20 @@ fn protect(table: &str, row: &Value, candidates: &mut Candidates) -> Result<()> 
     }
     Ok(())
 }
+
+// This runs only on the confirmed selection. Previewing a large library
+// must not copy its files or initialize a journal for a local-only user.
+pub(super) fn retain_before_trash(
+    db: &Connection,
+    names: &[String],
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    match inspect(db)? {
+        ReplicaState::Local => Ok(()),
+        ReplicaState::Incomplete => Err(InvalidQuery.into()),
+        ReplicaState::Paired { .. } => {
+            let media =
+                std::path::Path::new(db.path().ok_or(InvalidQuery)?).with_extension("media");
+            crate::media::archive::before_trash(media, &hex::encode(packet::secret(db)?), names)
+        }
+    }
+}

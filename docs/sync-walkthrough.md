@@ -702,6 +702,34 @@ files to trash. The [integration tests](../apps/sync/test/media-template-cleanup
 cover a stale selection, an intermediate offline edit and a competing
 template after restart.
 
+### Can the device that shared the collection recover its own files?
+
+The first device already had the recording when it paired. Its journal
+can know the recording's fingerprint without holding a second copy. A
+deletion could otherwise produce a saved version with no playable audio.
+
+```text
+preview unused files     read only for the archive
+confirm selection        verify or copy each tracked original
+                                |
+                         check file identities again
+                                |
+                         move selection to local trash
+                                |
+ordered deletion         make the saved version available by field
+```
+
+The [native archive](../packages/anki-core/native/src/media/archive.rs)
+works offline. It uses the same verified copy when a peer replaces a
+working file. If any copy fails during cleanup, the whole selection stays
+in place. Copies already verified can be reused on retry. A local-only
+profile still uses ordinary trash without creating a sync journal.
+
+The [publisher test](../apps/sync/test/seed-cleanup.test.ts) deletes a
+recording before the first media scan, then recovers it under a fresh
+name while a newer recording occupies its old path. A file removed
+outside Orbit before any local copy was saved may still be unavailable.
+
 ### What if the picture is the question?
 
 Imagine the front says “Which planet is this?” and the picture hasn't arrived. Timing out and recording **Again** would count a memory failure even though you never saw the planet.
