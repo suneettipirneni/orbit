@@ -4,7 +4,7 @@
 
 **81.6% verified · 18.4% remaining**
 
-62 of 76 checks verified. Of the 14 remaining, 10 are partial and 4 are open.
+62 of 76 checks verified. Of the 14 remaining, 11 are partial and 3 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -13,7 +13,7 @@
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 14/15    | 0       | 1    | 93.3%    |
 | 4. Coverage and scale        | 9/19     | 10      | 0    | 47.4%    |
-| 5. Opt-in rollout            | 6/9      | 0       | 3    | 66.7%    |
+| 5. Opt-in rollout            | 6/9      | 1       | 2    | 66.7%    |
 
 <!-- /sync:summary -->
 
@@ -121,5 +121,5 @@ It never awards credit based on a test count.
 - [x] Drill [rollback after new Orbit edits](../apps/sync/README.md#roll-back-to-a-local-copy-after-studying-in-orbit), preserving both the current copy and the old remote. The [desktop drill](../apps/sync/test/rollback.test.ts) verifies grades, content, sets, media and the untouched pending queue. A fresh download from a disposable stock Anki server verifies the old remote, and the local fork requires full reconciliation.
 - [x] Provide [redacted queue age and cursor lag](../apps/sync/test/diagnostics.test.ts) and [service-wide pause](../apps/sync/test/service.test.ts). Preserve local capture across a [profile restart](../apps/sync/test/profile-pause.test.ts), [desktop Preferences](../apps/sync/test/desktop-account.test.ts), [browser tabs](../apps/sync/test/tab-commits.test.ts) and [iOS offline grading](../apps/mobile/modules/orbit-anki/tests/ProfileRecoveryTests.swift). The [packaged simulator test](../apps/sync/test/mobile-ui/study.test.ts) checks both streams stay quiet on restart until resume.
 - [ ] Complete independent security and recovery review, including key handling, deletion and retention.
-- [ ] Validate packaged apps and internal profiles, then run the proposed 30-day invited beta without unexplained divergence or lost commits.
+- [ ] **Partial** Validate packaged apps and internal profiles, then run the proposed 30-day invited beta without unexplained divergence or lost commits. The [ad-hoc Mac bundle](../apps/sync/README.md#verify-sync-in-the-packaged-mac-app) passed local-only setup, stalled review through restart, peer replay, live reviewer updates and session-only sign-in with disposable profiles. Distribution Keychain persistence, physical devices, internal profiles and the beta remain open.
 - [ ] Default new links to Orbit after all release gates pass, then complete the hosted AnkiWeb sunset while preserving local-only use and file interchange.

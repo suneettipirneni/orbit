@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { launchDesktop } from "./desktop.ts";
 import { bind } from "../accounts/registry.ts";
 import { verifier } from "../pairing/grants.ts";
 import { accounts } from "./account-fixture.ts";
@@ -20,11 +19,7 @@ test(
     bind(db, relay, user.id, "Study collection");
     await start();
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const { _electron, chromium } = await import("playwright-core");
-    const desktop = fileURLToPath(new URL("../../desktop/", import.meta.url));
-    const executablePath =
-      process.env.ORBIT_TEST_ELECTRON ??
-      (createRequire(join(desktop, "package.json"))("electron") as string);
+    const { chromium } = await import("playwright-core");
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
     const web = await browser.newPage();
@@ -43,12 +38,7 @@ test(
     });
     const errors: string[] = [];
     const launch = async (directory = dirname(mac)) => {
-      const app = await _electron.launch({
-        executablePath,
-        args: [desktop],
-        env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
-        timeout: 20000,
-      });
+      const app = await launchDesktop(directory);
       cleanup.push(() => app.close().catch(() => {}));
       const page = await app.firstWindow();
       page.setDefaultTimeout(12000);
@@ -99,7 +89,12 @@ test(
     await web.getByRole("button", { name: "Sign out", exact: true }).click();
     await web.getByRole("button", { name: "Sign in with a passkey" }).waitFor();
     // Capture the native handoff and load it in the disposable browser.
-    await app.evaluate(({ shell }) => {
+    await app.evaluate(({ app, safeStorage, shell }) => {
+      // A freshly ad-hoc signed bundle can prompt for access to a real
+      // Keychain item from an earlier build. Exercise the locked-keychain
+      // path in that bundle. Development Electron still tests persistence
+      // when its secure store is available.
+      if (app.isPackaged) safeStorage.isAsyncEncryptionAvailable = async () => false;
       shell.openExternal = async (url) => {
         process.env.ORBIT_TEST_HANDOFF = url;
       };
@@ -130,6 +125,7 @@ test(
     await page.getByText(/Last synced/).waitFor();
     await capture("connected");
     const memoryOnly = await page.getByText(/Secure storage is unavailable/).count();
+    if (process.env.ORBIT_TEST_PACKAGED) assert.equal(memoryOnly, 1);
     if (!memoryOnly) await app.close();
     const again = memoryOnly ? { page, button } : await launch();
     await again.button(/^Pause Desktop/).waitFor();

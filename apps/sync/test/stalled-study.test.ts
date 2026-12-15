@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { desktopEnabled, launchDesktop } from "./desktop.ts";
 import test from "node:test";
 import type { Browser, Page } from "playwright-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
@@ -25,16 +25,7 @@ async function rate(page: Page) {
 // process. Restart the entire owner in both cases, not just the renderer.
 async function open(databasePath: string, desktop: boolean) {
   if (desktop) {
-    const { _electron } = await import("playwright-core");
-    const app = await _electron.launch({
-      executablePath: process.env.ORBIT_TEST_ELECTRON,
-      args: [fileURLToPath(new URL("../../desktop", import.meta.url))],
-      env: { ...process.env, ORBIT_DATA_DIR: dirname(dirname(databasePath)) } as Record<
-        string,
-        string
-      >,
-      timeout: 15000,
-    });
+    const app = await launchDesktop(dirname(dirname(databasePath)));
     const page = await app.firstWindow().catch(async (error) => {
       await app.close();
       throw error;
@@ -90,7 +81,7 @@ for (const desktop of [false, true])
     (desktop ? "Electron" : "Chrome") +
       " can browse, save, grade, undo and restart during a stuck exchange",
     {
-      skip: desktop ? !process.env.ORBIT_TEST_ELECTRON : !process.env.ORBIT_SYNC_BROWSER,
+      skip: desktop ? !desktopEnabled : !process.env.ORBIT_SYNC_BROWSER,
       timeout: 80000,
     },
     async (t) => {

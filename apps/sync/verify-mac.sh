@@ -51,6 +51,13 @@ node --test --test-concurrency=3 \
   packages/collection/test/native-{answer-time,auto-advance,library,maintenance,note-operations}.test.ts \
   packages/collection/test/{card-distributions,study-sets,time-machine}.test.ts
 
+# Repeat the desktop flows against the files that ship, including the
+# native utility process. Browser-only variants already ran above.
+pnpm --filter @orbit/desktop package:mac
+ORBIT_TEST_PACKAGED="$PWD/apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit" \
+  ORBIT_SYNC_BROWSER= node --test --test-concurrency=1 \
+  apps/sync/test/{local-only,stalled-study,review-window,desktop-account}.test.ts
+
 # These tests intentionally kill their writer at a specific SQLite
 # boundary. Build those two executables separately from the apps above.
 bash apps/sync/test/commit/run.sh

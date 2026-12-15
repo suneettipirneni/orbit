@@ -2,7 +2,7 @@ import { activeStudyFrame } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { desktopEnabled, launchDesktop } from "./desktop.ts";
 import test from "node:test";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { waitForReviewer } from "../../desktop/test/wait-for-reviewer.ts";
@@ -10,16 +10,8 @@ import { fixture, grade } from "./fixture.ts";
 
 // Use Electron's real utility process and event channel. A manual DOM
 // refresh would miss failures between the collection owner and reviewer.
-const executablePath = process.env.ORBIT_TEST_ELECTRON;
-
 async function openReviewer(mac: string, cleanup: ReturnType<typeof fixture>["cleanup"]) {
-  const { _electron } = await import("playwright-core");
-  const app = await _electron.launch({
-    executablePath,
-    args: [fileURLToPath(new URL("../../desktop", import.meta.url))],
-    env: { ...process.env, ORBIT_DATA_DIR: dirname(mac) } as Record<string, string>,
-    timeout: 15000,
-  });
+  const app = await launchDesktop(dirname(mac));
   cleanup.push(() => app.close());
   const workspace = await app.firstWindow();
   workspace.setDefaultTimeout(10000);
@@ -32,7 +24,7 @@ async function openReviewer(mac: string, cleanup: ReturnType<typeof fixture>["cl
 
 test(
   "sync holds a revealed answer until the student accepts the new queue",
-  { skip: !executablePath, timeout: 60000 },
+  { skip: !desktopEnabled, timeout: 60000 },
   async (t) => {
     const { updateTemplates } =
       await import("../../../packages/anki-renderer/src/node/collection/notetypes.ts");
@@ -149,7 +141,7 @@ test(
 
 test(
   "previous card info receives an offline alternative without replacing the current question",
-  { skip: !executablePath, timeout: 45000 },
+  { skip: !desktopEnabled, timeout: 45000 },
   async (t) => {
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     config.url = (await startRelay()).url;
@@ -210,7 +202,7 @@ test(
 
 test(
   "the desktop summary shows offline saves and clears after a clean echo",
-  { skip: !executablePath, timeout: 50000 },
+  { skip: !desktopEnabled, timeout: 50000 },
   async (t) => {
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     const relay = await startRelay();

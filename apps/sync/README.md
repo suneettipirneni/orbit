@@ -1753,6 +1753,33 @@ servers and opens disposable profiles in Chrome, Electron and the iOS test
 host. Keep the simulator available until the Mac verifies the returned
 review history and files. The separate Anki sync checks use a local test server.
 
+### Verify sync in the packaged Mac app
+
+After the release relay and workspace builds, run the desktop checks alone with
+
+```sh
+pnpm --filter @orbit/desktop package:mac
+export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+ORBIT_TEST_PACKAGED="$PWD/apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit" \
+  ORBIT_SYNC_DESKTOP=1 ORBIT_SYNC_BROWSER= node --test --test-concurrency=1 \
+  apps/sync/test/{local-only,stalled-study,review-window,desktop-account}.test.ts
+```
+
+The [launcher](test/desktop.ts) checks that Electron loaded the app inside
+the bundle. The two Chrome-only variants are skipped here. Each desktop
+test uses a temporary profile. The [restart check](test/stalled-study.ts)
+verifies four pending changes on disk, then checks the other replica for
+one surviving grade and the renamed deck. A rename in the other direction
+must appear in the running app and its database.
+
+The [account check](test/desktop-account.test.ts) uses a virtual passkey
+in Chrome. It simulates unavailable secure storage in the ad-hoc signed
+bundle and checks the session stays in memory. This avoids requesting
+access to an existing Keychain item. Verify persistence with the signed
+distribution build separately.
+
+### Additional compatibility checks
+
 The [archive compatibility test](test/export.test.ts) and
 [scheduling comparisons](test/scheduling.test.ts) run the unmodified Anki
 Python backend when the project's `.venv` exists. Run `uv sync --frozen` first or

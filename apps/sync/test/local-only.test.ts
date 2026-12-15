@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { desktopEnabled, launchDesktop } from "./desktop.ts";
 import test from "node:test";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import {
@@ -157,21 +157,15 @@ test(
 test(
   "a first launch on Mac opens a local profile without asking for credentials",
   {
-    skip: !process.env.ORBIT_TEST_ELECTRON,
+    skip: !desktopEnabled,
     timeout: 35000,
   },
   async (t) => {
-    const { _electron } = await import("playwright-core");
     // Start with an empty data directory so neither saved preferences
     // nor another installation's Anki account can affect the first launch.
     const root = mkdtempSync(join(tmpdir(), "orbit-first-launch-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    const app = await _electron.launch({
-      executablePath: process.env.ORBIT_TEST_ELECTRON,
-      args: [fileURLToPath(new URL("../../desktop", import.meta.url))],
-      env: { ...process.env, ORBIT_DATA_DIR: root } as Record<string, string>,
-      timeout: 15000,
-    });
+    const app = await launchDesktop(root);
     try {
       const page = await app.firstWindow();
       page.setDefaultTimeout(8000);
