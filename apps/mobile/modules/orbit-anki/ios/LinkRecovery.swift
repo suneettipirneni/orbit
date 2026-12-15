@@ -26,19 +26,8 @@ enum LinkRecovery {
         let invite = try JSONDecoder().decode(OrbitInvite.self, from: invitation)
         try invite.validate()
         guard invite.version == 2 else { throw OrbitError("Choose a fresh single-use invitation.") }
-        let journal = folder.appending(path: "orbit-media")
+        try OrbitMedia.checkJournal(in: folder)
         let files = FileManager.default
-        // Before the first scan, a seed inventory may be all we have.
-        // After initialization it can never reconstruct an unsent upload.
-        let initialized = files.fileExists(atPath: journal.appending(path: "journal.initialized").path)
-        let state = try? journal.appending(path: "state.sqlite")
-            .resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        if state == nil && !initialized {
-            let seed = try? journal.appending(path: "seed.json").resourceValues(forKeys: [.isRegularFileKey])
-            guard seed?.isRegularFile == true else { throw OrbitError("Missing initial attachment inventory.") }
-        } else if state?.isRegularFile != true || (state?.fileSize ?? 0) == 0 {
-            throw OrbitError("Restore the original attachment journal first.")
-        }
 
         // Retain the pending credential on failure so the same invitation
         // can resume even if the relay already accepted the first request.

@@ -7,7 +7,8 @@
 // The invite needs just enough information to start the reverse journey.
 // Keep the private names and the order of the pieces inside the manifest.
 
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import type { RotationSource } from "@orbit/collection/native/replica";
+import { createCipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdir, open, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,7 +30,7 @@ export async function publishSeed(
   folder: string,
   relay: string,
   config: { key: string; url: string; token: string },
-  confirmed?: ReadonlyMap<string, string>,
+  rotation?: { confirmed: ReadonlyMap<string, string>; previous: RotationSource },
 ): Promise<Invite> {
   const url = endpoint(config.url).href;
   const objects = join(relay, "objects");
@@ -72,6 +73,7 @@ export async function publishSeed(
     if (!entry.isFile()) throw Error("Expected a flat media directory.");
     media.push(await store(directory, entry.name));
   }
+  const confirmed = rotation?.confirmed;
   if (
     confirmed &&
     (confirmed.size !== media.length ||
@@ -87,6 +89,26 @@ export async function publishSeed(
   // The invite is the commit point. Never hand out a manifest until all
   // referenced objects are durable files in the private relay directory.
   const snapshot: Manifest = { version: 1, key: config.key, database, media };
+  if (rotation) {
+    // Only a device with the previous key and both exact receipts can
+    // match this transition. Never serialize the old key or its history.
+    // This checks continuity, not who sent the invitation. Every former
+    // member knows the old key, so the owner must deliver it privately.
+    const { key, collection, media } = rotation.previous;
+    snapshot.predecessor = createHmac("sha256", Buffer.from(key, "ascii"))
+      .update(
+        [
+          "Orbit/rotation/v1",
+          config.key,
+          collection.cursor,
+          collection.checkpoint,
+          media.cursor,
+          media.checkpoint,
+        ].join("\n"),
+        "ascii",
+      )
+      .digest("hex");
+  }
   const manifest = await put(Buffer.from(JSON.stringify(snapshot)), "manifest");
   await recordMediaSeed(folder, media);
   return { version: 2, url, token: config.token, manifest, secret: secret.toString("base64") };

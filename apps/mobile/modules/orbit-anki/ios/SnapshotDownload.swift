@@ -32,6 +32,7 @@ struct OrbitInvite: Decodable, Sendable {
     struct Manifest: Decodable, Sendable {
         let version: Int
         let key: String
+        let predecessor: String?
         let database: File
         let media: [File]
     }
@@ -120,8 +121,9 @@ struct SnapshotDownload {
         return (manifest, link)
     }
 
-    func restore(in folder: URL) async throws -> OrbitLink {
+    func restore(in folder: URL, previous: RotationHistory? = nil) async throws -> OrbitLink {
         let (manifest, link) = try await manifestAndLink()
+        try previous?.verify(manifest)
         let deferred = manifest.media.filter { $0.background == true }
         try await install(manifest.database, in: folder)
         let media = folder.appending(path: "collection.media")

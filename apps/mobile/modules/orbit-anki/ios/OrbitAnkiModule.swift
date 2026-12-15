@@ -51,7 +51,16 @@ public final class OrbitAnkiModule: Module {
             return try LinkRecovery.missingAccount(in: OrbitPairing.paired) != nil
         }
         AsyncFunction("recoverOrbit") { (uri: String) async throws in
-            try await OrbitProfile.join(uri, recovering: true)
+            try await OrbitProfile.join(uri, mode: .recover)
+        }
+        // The next-launch preference can change while a review is open.
+        // Only the actor's actual folder tells us which database is live.
+        Function("canRotateOrbit") { db.folder == URL.applicationSupportDirectory }
+        AsyncFunction("rotateOrbit") { (uri: String) async throws in
+            guard db.folder == URL.applicationSupportDirectory else {
+                throw OrbitError("Open your original local collection before switching keys.")
+            }
+            try await OrbitProfile.join(uri, mode: .rotate)
         }
         AsyncFunction("pairOrbit") { (uri: String) async throws in
             try await OrbitProfile.join(uri)

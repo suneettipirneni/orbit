@@ -14,6 +14,7 @@ import { studyPreferenceCommands } from "../../../packages/collection/src/native
 import { importDeck } from "./import-fixture.ts";
 import { bind } from "../accounts/registry.ts";
 import { accounts } from "./account-fixture.ts";
+import { iosRotation } from "./ios-rotation.ts";
 import { grade } from "./fixture.ts";
 import { skipStockAnki } from "./stock-anki.ts";
 import { schedulingSimulator } from "./scheduling/simulator.ts";
@@ -122,9 +123,26 @@ test(
     await manage(owner, { action: "invite", verifier: verifier(recovery.token) });
     await approve(recovery.token);
     let recovered = false;
+    const rotation = await iosRotation(t);
     const route = "/" + randomUUID();
     let served = false;
     const seed = createServer((req, res) => {
+      if (req.url === route + "/original") {
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify(rotation.first));
+        return;
+      }
+      if (req.url === route + "/rotate" && req.method === "POST") {
+        res.setHeader("Cache-Control", "no-store");
+        void rotation.switchKeys().then(
+          (value) => res.end(JSON.stringify(value)),
+          (error) => {
+            console.error(error);
+            res.writeHead(500).end();
+          },
+        );
+        return;
+      }
       if (served && req.url === route + "/revoke" && req.method === "POST") {
         // Simulate an owner revoking the phone. The phone never gets
         // the operator secret, even inside this disposable test host.
@@ -186,6 +204,7 @@ test(
         .join("\n"),
     );
     scheduling?.verify();
+    rotation.verify();
     assert.ok(served, "Simulator did not fetch the disposable collection");
     assert(recovered);
     const sessions = await manage(owner, { action: "list" });

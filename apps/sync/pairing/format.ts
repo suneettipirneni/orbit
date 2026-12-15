@@ -30,6 +30,7 @@ export interface SeedFile {
 export interface Manifest {
   version: 1;
   key: string;
+  predecessor?: string;
   database: SeedFile;
   media: SeedFile[];
 }

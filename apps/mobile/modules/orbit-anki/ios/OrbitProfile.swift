@@ -36,15 +36,20 @@ enum OrbitProfile {
         UserDefaults.standard.set(paired, forKey: preference)
     }
 
-    static func join(_ uri: String, recovering: Bool = false) async throws {
+    enum Installation { case pair, recover, rotate }
+
+    static func join(_ uri: String, mode: Installation = .pair) async throws {
         guard let file = URL(string: uri), file.isFileURL, file.pathExtension.lowercased() == "orbit",
               let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4096 else {
             throw OrbitError("Choose a local .orbit invitation.")
         }
         let invitation = try Data(contentsOf: file)
-        if recovering {
+        switch mode {
+        case .recover:
             try await OrbitPairing.shared.recover(invitation)
-        } else {
+        case .rotate:
+            try await OrbitPairing.shared.install(invitation, rotating: true)
+        case .pair:
             try await OrbitPairing.shared.install(invitation)
         }
         try choose(true)
@@ -56,7 +61,8 @@ enum OrbitProfile {
 // cannot resume a paired copy. Only this actor knows the private folder.
 // Scheduling, retry and the React subscription live in TypeScript.
 extension Collection {
-    private var pauseFile: URL { folder.appending(path: "orbit-sync.paused") }
+    static func pauseMarker(in folder: URL) -> URL { folder.appending(path: "orbit-sync.paused") }
+    private var pauseFile: URL { Self.pauseMarker(in: folder) }
 
     func orbitPause(_ value: Bool?) async throws -> Bool? {
         try openIfNeeded()

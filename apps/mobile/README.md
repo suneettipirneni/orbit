@@ -58,6 +58,11 @@ If a device restore leaves you without your paired key, keep the app installed.
 Choose **+ → Orbit Sync** and follow the [Keychain recovery steps](../sync/README.md#recover-a-missing-ios-keychain-entry)
 with a fresh invitation from the trusted owner. The saved queue stays on the device.
 
+If the owner has rotated the keys, switch to **Original collection** and reopen
+Orbit first. Choose **+ → Orbit Sync → Switch to new keys** and follow the
+[rotation instructions](../sync/README.md#switch-an-existing-ios-installation-to-new-keys).
+The previous paired profile stays archived on your device.
+
 Grades count immediately offline. If another device has already answered the
 same turn, the session total updates after sync. The completion screen shows
 how many answers are saved for comparison in Orbit Sync. The iOS app needs

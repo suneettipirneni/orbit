@@ -12,7 +12,7 @@ function restart(paired: boolean) {
   );
 }
 
-async function pair(recovering = false) {
+async function pair(mode: "pair" | "recover" | "rotate" = "pair") {
   const result = await getDocumentAsync({ copyToCacheDirectory: true });
   if (result.canceled) return;
   const { uri, name } = result.assets[0];
@@ -22,7 +22,13 @@ async function pair(recovering = false) {
   try {
     if (!name.toLowerCase().endsWith(".orbit"))
       throw Error("Choose the join.orbit file created on your Mac.");
-    if (recovering) {
+    if (mode === "rotate") {
+      await db.rotateOrbit(uri);
+      Alert.alert(
+        "New keys installed",
+        "Close and reopen Orbit to use the new enrollment. The previous paired collection is archived on this device.",
+      );
+    } else if (mode === "recover") {
       await db.recoverOrbit(uri);
       Alert.alert(
         "Sync access restored",
@@ -66,7 +72,7 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
         "Restore sync access?",
         "Your paired collection is still here, but its key is missing. Ask the owner to revoke the old device and send a new invitation for this collection. Choose only a file you trust. Your saved changes will stay on this device.",
         [
-          { text: "Choose invitation", onPress: () => begin(() => pair(true)) },
+          { text: "Choose invitation", onPress: () => begin(() => pair("recover")) },
           { text: "Original collection", onPress: () => select(false) },
           { text: "Cancel", style: "cancel" },
         ],
@@ -84,11 +90,33 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
     );
     return;
   }
+  function rotate() {
+    if (!db.canRotateOrbit()) {
+      Alert.alert(
+        "Open your original collection first",
+        "Close and reopen Orbit after switching. Then choose + → Orbit Sync → Switch to new keys. Your paired copy will stay on this device.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Original collection", onPress: () => select(false) },
+        ],
+      );
+      return;
+    }
+    Alert.alert(
+      "Switch to new keys?",
+      "Only use a rotation invitation from your trusted owner. Orbit checks your saved changes, downloads the new collection and keeps the previous copy in an archive. Allow space for both.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Choose invitation", onPress: () => begin(() => pair("rotate")) },
+      ],
+    );
+  }
   Alert.alert(
     "Orbit Sync",
     "Choose which collection opens next time. Only the paired collection syncs.",
     [
       { text: "Paired collection", onPress: () => select(true) },
+      { text: "Switch to new keys", onPress: rotate },
       { text: "Original collection", onPress: () => select(false) },
       { text: "Cancel", style: "cancel" },
     ],

@@ -402,9 +402,9 @@ enrollment layout with `owner.json` and `mac/User 1` together on a trusted host.
    and invitation private. Configure account approvals separately if enabled.
 4. Open the new desktop profile and pair a fresh installation with the new
    invitation. Verify the library, schedules and media before studying. Issue a
-   distinct invitation per additional device. Keep existing paired profiles
-   intact. The iOS missing-key recovery flow requires the original key and
-   cannot switch a paired installation to the new enrollment.
+   distinct invitation per additional device. On an already paired iPhone
+   or iPad, [switch to the new keys](#switch-an-existing-ios-installation-to-new-keys)
+   using the invitation for that device.
 5. Keep the old endpoint offline. Preserve the original profiles for their
    receipt and conflict history. Once you study in the new enrollment, the
    two histories are independent. Switching back cannot merge later work.
@@ -415,6 +415,33 @@ against the confirmed inventory, then checks the pause revision and local
 database versions again. A failed check leaves the old profile intact. If the
 desktop was behind, resume the old service with its current revision, finish
 syncing trusted devices and repeat from step 2.
+
+### Switch an existing iOS installation to new keys
+
+Keep both installations intact until you have verified the new library. The
+old key and both journals are needed to check continuity. If the Keychain
+entry is missing, recover it **before** pausing the previous enrollment.
+
+1. Choose **+ → Orbit Sync → Original collection** and reopen Orbit. This
+   closes the paired database so a grade cannot be saved to it mid-switch.
+2. Choose **+ → Orbit Sync → Switch to new keys**. Select the new private
+   invitation from the trusted owner. Allow storage for both collections.
+3. Reopen Orbit. Verify your latest review, deck edits and attachments.
+   A previously paused profile stays paused. Resume it explicitly when ready.
+
+Orbit checks for queued grades, unsent attachments and unresolved conflicts
+before claiming the invitation. The encrypted manifest carries a tag computed
+from the previous key, both log positions and fingerprints, and the new key.
+A mismatch stops the switch. This check cannot identify the sender. Anyone
+with the previous key could create a tag, so verify the invitation source.
+
+Orbit checks the queues again after downloading and swaps the two folders in
+one filesystem operation. The old folder and Keychain entry remain on the
+device. There is no in-app archive browser or automatic merge between the
+two enrollments. If interrupted before the swap, retry the same invitation.
+If either journal is behind or the phone has unsent work, preserve the phone,
+reconcile with the owner and prepare a fresh rotation after syncing. Never
+discard local data to bypass a failed check.
 
 ## Pause one profile
 

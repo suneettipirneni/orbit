@@ -64,7 +64,12 @@ export async function enroll(
       join(dirname(source), "collection.media"),
       join(mac, "collection.media"),
     );
-    const invite = await publishSeed(mac, relay, { ...config, token: credential() }, expected);
+    const invite = await publishSeed(
+      mac,
+      relay,
+      { ...config, token: credential() },
+      rotation && expected ? { confirmed: expected, previous: rotation.source } : undefined,
+    );
     // A second owner could resume transfers while a large library is
     // being copied. Check again before creating any usable credentials.
     await rotation?.verify();
