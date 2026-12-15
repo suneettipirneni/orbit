@@ -28,7 +28,7 @@ To update, edit the checkboxes below, link a passing test or measurement, and ru
 `pnpm sync:progress --write`. Use **Partial** when some evidence exists but the exit condition
 is still unmet. Reopen checks that regress. Git history records each change in scope or status.
 The [sync workflow](../.github/workflows/sync.yml) checks the arithmetic and evidence paths.
-It never awards credit based on a test count.
+It never awards credit based on a test count. See [deferred findings](sync-follow-ups.md) for separate investigations.
 
 ## 0. Baseline and feasibility
 
