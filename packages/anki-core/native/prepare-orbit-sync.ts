@@ -14,6 +14,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { prepareReplicaSchema } from "./prepare-replica-schema.ts";
 import { preparePortableArchives } from "./prepare-portable.ts";
 
 // Keep the pinned core's transaction and exclusive collection ownership intact.
@@ -41,7 +42,22 @@ export function prepareOrbitSync(source: string) {
   }
   install("collection", "portable", "pub mod backup;");
   preparePortableArchives(source, patch);
+  prepareReplicaSchema(patch);
   install("backend", "commands", "mod adding;", "pub ");
+  // Preserve the pinned DB proxy implementation for reads and writes.
+  // The wrapper decides which calls also need the capture savepoint.
+  const proxy = readFileSync(new URL("./patches/dbproxy.rs", import.meta.url), "utf8");
+  patch(
+    "backend/dbproxy.rs",
+    "    let resp = match req {",
+    `    orbit_db_request(col, req)
+}
+
+${proxy}
+fn execute_db_request(col: &mut Collection, req: DbRequest) -> Result<DbResult> {
+    let resp = match req {`,
+    "    orbit_db_request(col, req)",
+  );
   // Reuse the pinned rename implementation, including child updates and
   // Anki's name normalization. Only the transaction wrapper differs.
   const rename = `            let existing_deck = col.storage.get_deck(did)?.or_not_found(did)?;

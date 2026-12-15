@@ -26,7 +26,10 @@
 //! failed comparison must also protect the other rows in a compound edit,
 //! especially the history and daily counters of a rejected grade.
 
+mod parts;
+
 use super::{apply::Decoded, conflicts, decks, merge, review_time, versions};
+use parts::PartMoves;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 
 // Each dirty key has a confirmed base and a count of outstanding local writes.
@@ -139,6 +142,7 @@ pub(super) fn reconcile(
     }
     let mut changed = vec![];
     let mut removed_cards = vec![];
+    let mut moves = PartMoves::default();
     tx.prepare_cached("UPDATE orbit_local SET enabled=0")?
         .execute([])?;
     for (spec, k, live, base, merged, count) in plan {
@@ -201,8 +205,12 @@ pub(super) fn reconcile(
                 {
                     continue;
                 }
-                spec.write(tx, &k, &value)?;
                 changed.push(spec.invalidation(&k));
+                if PartMoves::moves(spec, &live, &value) {
+                    moves.release(tx, spec, k, &live, value)?;
+                } else {
+                    spec.write(tx, &k, &value)?;
+                }
             } else if own && conflict && decoded.projected && spec.name == "cards" {
                 // The accepted peer grade can be byte-identical to ours.
                 // Retire our undo and refresh the session even in that case.
@@ -210,6 +218,7 @@ pub(super) fn reconcile(
             }
         }
     }
+    moves.install(tx)?;
     for card in removed_cards {
         super::tombstones::retire_grades(tx, &card, &mut changed)?;
     }

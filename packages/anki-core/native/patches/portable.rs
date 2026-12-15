@@ -24,6 +24,19 @@ fn contains_replica_data(db: &Connection) -> Result<bool> {
     )?)
 }
 
+impl SqliteStorage {
+    // Queued row images and confirmed shadows use schema 18. A stock
+    // conversion understands only Anki's own tables. Converting those
+    // alone could silently change what an unsent operation refers to.
+    pub(crate) fn orbit_require_unpaired_schema(&self) -> Result<()> {
+        require!(
+            !contains_replica_data(&self.db)?,
+            "Orbit Sync cannot convert a linked database in place. Use a compatible Orbit version or export a separate copy."
+        );
+        Ok(())
+    }
+}
+
 impl Collection {
     pub(crate) fn orbit_portable_snapshot(&self, legacy: bool) -> Result<Option<TempPath>> {
         if !contains_replica_data(&self.storage.db)? {

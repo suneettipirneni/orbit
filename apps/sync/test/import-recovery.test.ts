@@ -49,7 +49,7 @@ test("recover a fragmented import with one decision after restart", async (t) =>
 });
 
 test("a GUID collision outside the sample invalidates the entire recovery", async (t) => {
-  const { b } = await lostImport(t, 45);
+  const { a, b, c } = await lostImport(t, 45);
   const [entry] = b.inspect(null).entries;
   assert(entry.canRestore);
   const conflict = b.db.invoke<{ entries: { changes: { table: string; after: unknown[] }[] }[] }>(
@@ -61,6 +61,11 @@ test("a GUID collision outside the sample invalidates the entire recovery", asyn
   b.db.query("UPDATE notes SET guid=? WHERE id=(SELECT min(id) FROM notes)", [
     String(last.after[1]),
   ]);
+  // SQL now emits a packet for this identity edit. Confirm that all
+  // devices see the collision before trying the stale restore.
+  assert.equal(b.status().pending, 1);
+  await checkReplicas([b, a, c], 1);
+  assert.equal(c.inspect(null).entries[0].canRestore, false);
   const [updated] = b.inspect(null).entries;
   assert.equal(updated.canRestore, false);
   assert.throws(() => b.resolve({ ...entry, choice: "restore" }));

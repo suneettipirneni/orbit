@@ -408,7 +408,12 @@ can serve as the replication log.
    enqueue a second copy. Keep replication bookkeeping out of native undo and UI revisions.
    After an IPC disconnect look up the result by ID before retrying a grade, note edit or deck rename.
 3. Inventory every writer, including direct SQL, imports, undo/redo, maintenance, schema
-   changes and media. Exercise a test-only change audit against the emitted effects. [Study sets](../packages/collection/src/native/study-set-storage.ts)
+   changes and media. The [writer inventory](../apps/sync/test/writers/README.md)
+   maps native entry points to test coverage. An [independent snapshot](../apps/sync/test/writers/snapshot.ts)
+   compares committed rows against captured keys and both copies after replay.
+   The [SQL bridge](../packages/anki-core/native/patches/dbproxy.rs) enters the same
+   savepoint as ordinary Anki writes. [Schema conversion](../packages/anki-core/native/prepare-replica-schema.ts)
+   checks the file before opening an older database or closing to an older format. [Study sets](../packages/collection/src/native/study-set-storage.ts)
    use the collection transaction for paired profiles and the original sidecar
    for unpaired profiles. Keep Time Machine local.
 4. If the hook misses writes, prototype connection-local change tracking inside the pinned

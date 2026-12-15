@@ -221,6 +221,10 @@ test("expired deletions cannot be restored by a stale view", async (t) => {
   // Simulate a profile that has been offline for longer than the restore window.
   const expired = Date.now() - 31 * 86400_000;
   a.db.query("UPDATE orbit_sets SET deleted_at=? WHERE id=?", [expired, id]);
+  // The test clock edit itself is a real write. Drain it first so a
+  // failed restore must still leave an empty outbox.
+  assert.equal(a.status().pending, 1);
+  await flush();
   assert.deepEqual(a.list().deleted, []);
   assert.throws(() => a.restore(id, expired));
   assert.equal(a.status().pending, 0);

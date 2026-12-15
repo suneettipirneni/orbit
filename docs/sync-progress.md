@@ -4,7 +4,7 @@
 
 **71.1% verified · 28.9% remaining**
 
-54 of 76 checks verified. Of the 22 remaining, 8 are partial and 14 are open.
+54 of 76 checks verified. Of the 22 remaining, 10 are partial and 12 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -12,7 +12,7 @@
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
-| 4. Coverage and scale        | 7/19     | 7       | 5    | 36.8%    |
+| 4. Coverage and scale        | 7/19     | 9       | 3    | 36.8%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
 <!-- /sync:summary -->
@@ -98,8 +98,8 @@ It never awards credit based on a test count.
 - [x] Compare and restore [competing answers](../apps/sync/test/review-branch.test.ts) and [retained changes in React](../apps/sync/test/conflict-browser.test.ts).
 - [x] Resume [fragmented imports](../apps/sync/test/fragments.test.ts) and [recover a competing import atomically](../apps/sync/test/import-recovery.test.ts).
 - [x] Keep [portable exports free of replica state](../apps/sync/test/export.test.ts).
-- [ ] Audit every writer against captured changes, including direct SQL, maintenance, schema upgrades and bulk operations.
-- [ ] Preserve field identity through note type changes, reordering and incompatible schema conversions.
+- [ ] **Partial** Audit every writer against captured changes. The [writer inventory](../apps/sync/test/writers/README.md) covers direct SQL, database repair, schema conversion, bulk imports and common study and editing commands. Expand the independent row checks to the remaining paths.
+- [ ] **Partial** Preserve field identity through note type changes, reordering and incompatible schema conversions. [Ordered field moves](../apps/sync/test/writer-audit.test.ts) and [template swap recovery](../apps/sync/test/writer-parts.test.ts) pass. Concurrent reordering and offline edits still need identity checks.
 - [x] Verify [backup privacy](../apps/sync/test/export.test.ts) and [stock Anki import, database check and reopen](../apps/sync/test/stock-archive.py) for native backups and modern and legacy collection exports.
 - [ ] Compact behind a verified snapshot and recover an expired cursor with pending edits and previously accepted uploads.
 - [ ] Preserve references during media collisions and garbage-collect only after checking all live and recoverable copies.

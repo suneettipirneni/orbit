@@ -1005,7 +1005,11 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   note or history row, an incompatible deck change, or a more complex operation such as
   leech tagging. Template, preset and scheduling preference changes clear the stack. A clean upload receipt
   leaves it untouched. An undo is a new encrypted write subject to server version checks.
-- Time Machine, recent unsuspensions and edits that bypass the native journal stay local.
+- Time Machine and recent unsuspensions stay local. The [writer audit](test/writers/README.md)
+  covers native SQL edits, database repair and common scheduler operations.
+  External SQLite connections lack the paired owner's capture hooks. Keep them
+  read-only. Export a copy to change Anki schema versions. In-place conversion
+  of a linked profile stops before changing its tables.
 - Local grade acceptance requires a committed native transaction. The long poll, retry and
   foreground lifecycle run in the [JavaScript client](../../packages/sync-client/README.md).
   The relay sees sizes, timing, opaque operation IDs and order. Local profile files remain

@@ -12,6 +12,8 @@
 //! before image, deletions a missing after image. Keep that distinction
 //! when handling nullable values inside a present row.
 
+mod capture;
+
 use rusqlite::{params_from_iter, Connection, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -167,41 +169,6 @@ impl Table {
             })
             .collect::<Vec<_>>()
             .join(" AND ")
-    }
-
-    // Capture the first pre-image even if a single operation updates a row
-    // repeatedly. BEFORE INSERT also sees a row about to be replaced by Anki.
-    pub fn install(&self, db: &Connection) -> Result<()> {
-        let name = self.name;
-        if name == "library" {
-            return Ok(());
-        }
-        for (event, alias) in [("insert", "new"), ("update", "old"), ("delete", "old")] {
-            let key = self
-                .columns
-                .split(',')
-                .take(self.keys)
-                .map(|c| format!("{alias}.{c}"))
-                .collect::<Vec<_>>()
-                .join(",");
-            let filter = if name == "config" {
-                super::settings::trigger_condition(alias)
-            } else {
-                String::new()
-            };
-            let before = self.projection();
-            let where_key = self.predicate(alias);
-            db.execute_batch(&format!(
-                "CREATE TEMP TRIGGER IF NOT EXISTS orbit_{name}_{event} BEFORE {event} ON main.{name}
-                 WHEN (SELECT enabled FROM orbit_local){filter}
-                 BEGIN
-                    INSERT INTO orbit_touched(kind,k,prior)
-                    SELECT '{name}',json_array({key}),(SELECT {before} FROM {name} WHERE {where_key})
-                    WHERE NOT EXISTS (SELECT 1 FROM orbit_touched WHERE kind='{name}' AND k=json_array({key}));
-                 END;"
-            ))?;
-        }
-        Ok(())
     }
 
     pub fn read(&self, db: &Connection, key: &str) -> Result<Value> {
