@@ -37,7 +37,8 @@ a record. Storage resources have their own lifecycle.
 
 - `BlobFiles` describes a flat directory, its inventory and the minimum
   sealed size. `files.publish(root, &store)` verifies local digests and
-  writes a checksummed inventory only after every upload succeeds.
+  writes a checksummed inventory only after every upload is read back
+  and verified by digest.
   `files.missing(root, &verified_ids)` identifies which objects a backup
   still needs without listing the bucket. Give each resource its own
   inventory. Later publications must include every previous ID.

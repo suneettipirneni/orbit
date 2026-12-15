@@ -39,12 +39,17 @@ pub(super) fn read(root: &Path, name: &str) -> io::Result<Option<BTreeSet<String
 
 /// Call from a single publisher after all writes succeed. A missing
 /// local file on a later run is not permission to forget an old chunk.
-pub(super) fn save(root: &Path, name: &str, ids: &BTreeSet<String>) -> io::Result<()> {
+pub(super) fn check(root: &Path, name: &str, ids: &BTreeSet<String>) -> io::Result<()> {
     if !ids.iter().all(|id| super::valid_id(id))
         || read(root, name)?.is_some_and(|old| !old.is_subset(ids))
     {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    Ok(())
+}
+
+pub(super) fn save(root: &Path, name: &str, ids: &BTreeSet<String>) -> io::Result<()> {
+    check(root, name, ids)?;
     let mut list = String::new();
     for id in ids {
         list.push_str(id);

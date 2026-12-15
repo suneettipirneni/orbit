@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki-core";
@@ -138,4 +139,27 @@ test("backups fetch only missing blobs and republishing cannot forget them", asy
   assert.deepEqual(reads, [basename(sound)]);
   renameSync(join(relay, "blob-inventory.sha256"), join(relay, "lost"));
   await assert.rejects(run("--backup", relay, backup + "-legacy"), /--publish-blobs/);
+});
+
+test("a successful upload with damaged readback cannot advance the seed inventory", async (t) => {
+  const bytes = Buffer.alloc(128, 7);
+  const id = createHash("sha256").update(bytes).digest("hex");
+  let corrupt: ((key: string) => void) | undefined;
+  const { relay, objects, run, bucket } = await published(t, async (key) => {
+    if (basename(key) === id) corrupt?.(key);
+    return 200;
+  });
+  renameSync(objects + ".offline", objects);
+  const inventory = join(relay, "blob-inventory.sha256");
+  const original = readFileSync(inventory);
+  writeFileSync(join(objects, id), bytes);
+  // The bucket acknowledges the PUT, then serves different bytes with
+  // exactly the same length. Only a digest check can catch this.
+  corrupt = (key) => bucket.set(key, Buffer.alloc(bytes.length));
+  await assert.rejects(run("--publish-blobs", relay), /blob inventory/);
+  assert.deepEqual(readFileSync(inventory), original);
+  corrupt = undefined;
+  await run("--publish-blobs", relay);
+  assert(readFileSync(inventory, "utf8").split("\n").includes(id));
+  assert.deepEqual(bucket.get("/private/orbit/" + id), bytes);
 });

@@ -81,8 +81,11 @@ impl BlobFiles {
     /// the same digest keys and cannot forget previously published files.
     pub async fn publish(&self, root: &Path, store: &BlobStore) -> io::Result<()> {
         let ids = self.ids(root)?;
+        // Reject an incomplete local copy before paying for any network
+        // requests. Check again at commit since uploads can take minutes.
+        inventory::check(root, self.inventory, &ids)?;
         for id in &ids {
-            store.put(self.verified(root, id)?).await?;
+            store.put_verified(self.verified(root, id)?).await?;
         }
         inventory::save(root, self.inventory, &ids)
     }

@@ -99,6 +99,15 @@ impl BlobStore {
         Ok(id)
     }
 
+    /// A successful PUT alone cannot prove that readers can retrieve the
+    /// same bytes. Before recording a durable reference, use the normal
+    /// download path to verify the digest and read permissions.
+    pub(crate) async fn put_verified(&self, bytes: Vec<u8>) -> io::Result<String> {
+        let id = self.put(bytes).await?;
+        self.get(&id).await?;
+        Ok(id)
+    }
+
     pub async fn get(&self, id: &str) -> io::Result<Vec<u8>> {
         if !valid_id(id) {
             return Err(io::ErrorKind::InvalidInput.into());

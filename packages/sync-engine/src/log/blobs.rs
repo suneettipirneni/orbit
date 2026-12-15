@@ -57,8 +57,7 @@ impl Log {
                 .optional()?;
             let Some(bytes) = bytes else { continue };
             let size = bytes.len();
-            let id = store.put(bytes).await?;
-            store.get(&id).await?;
+            let id = store.put_verified(bytes).await?;
             tx.execute(
                 "INSERT INTO media_blobs VALUES(?1,?2,?3)",
                 params![cursor, id, size],

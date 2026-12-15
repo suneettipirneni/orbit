@@ -375,7 +375,9 @@ export ORBIT_BLOB_URL=s3://my-bucket/orbit
 
 Publish before switching readers and repeat after adding a new snapshot.
 The publisher verifies each local digest and uploads the sealed bytes at
-that digest. Running it again writes the same keys and may create new
+that digest. It reads each upload back and checks the digest before updating
+the inventory. Budget for one GET per PUT and any provider transfer charges.
+A failed check leaves the previous inventory intact. Running it again writes the same keys and may create new
 versions in a versioned bucket. The relay checks each downloaded digest
 before returning the bytes. A configured bucket is required for those reads.
 For seed-only publication, unset `ORBIT_BLOB_URL` and restart to serve
