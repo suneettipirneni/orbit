@@ -118,6 +118,10 @@ test(
     // Leave this addition offline until the phone has edited and graded
     // the same card. Its later answer edit must preserve both memberships.
     peer.db.invoke("AddNoteTags", { noteIds: [prism], tags: "spectrum" });
+    const recovery = { ...invitation, token: credential() };
+    await manage(owner, { action: "invite", verifier: verifier(recovery.token) });
+    await approve(recovery.token);
+    let recovered = false;
     const route = "/" + randomUUID();
     let served = false;
     const seed = createServer((req, res) => {
@@ -128,6 +132,12 @@ test(
           () => res.writeHead(204).end(),
           () => res.writeHead(500).end(),
         );
+        return;
+      }
+      if (served && !recovered && req.url === route + "/recover") {
+        recovered = true;
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify(recovery));
         return;
       }
       if (served || req.url !== route) {
@@ -177,6 +187,7 @@ test(
     );
     scheduling?.verify();
     assert.ok(served, "Simulator did not fetch the disposable collection");
+    assert(recovered);
     const sessions = await manage(owner, { action: "list" });
     assert(
       sessions.some(
@@ -215,9 +226,9 @@ test(
     const synced = library.library();
     assert.equal(synced.reviewed, 2);
     assert(synced.decks.some((d) => d.name === "During catch-up"));
-    assert.deepEqual(synced.deckCovers, [["Science::Light", art]]);
+    assert.deepEqual(synced.deckCovers, [["Science::Local", art]]);
     const deck = synced.decks.find((d) => d.id === id);
-    assert.equal(deck?.name, "Light");
+    assert.equal(deck?.name, "Local");
     assert.equal(deck?.new, 1);
     assert.equal(deck?.total, 2);
     assert.equal(synced.decks.find((d) => d.id === 1)?.new, 2);

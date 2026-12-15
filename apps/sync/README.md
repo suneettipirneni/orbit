@@ -346,7 +346,30 @@ This procedure replaces the device session and **keeps the collection key**.
 
 This requires an accessible relay with the original encrypted seed and a
 trusted owner who can issue invitations. It cannot reconstruct missing local
-edits, rotate the shared key or restore an iOS Keychain entry.
+edits or rotate the shared key.
+
+### Recover a missing iOS Keychain entry
+
+A device restore can bring back the paired collection while leaving its
+device-only key behind. Keep Orbit installed. Deleting the app could erase
+unsent changes. Unlock the device before checking for a missing key.
+
+1. On the trusted owner machine, revoke the old session and issue a new
+   single-use invitation for the same enrollment using the commands above.
+   Approve the invitation through the account service if enabled.
+2. On the phone or iPad, choose **+ → Orbit Sync → Choose invitation** and
+   select the private file. The menu remains available when the collection
+   fails to open. If interrupted, retry with the same file.
+3. Close and reopen Orbit. Check that saved changes reach a second device
+   and the owner sees the replacement session. Revoke any unused invitations.
+
+The phone checks the authenticated manifest against the original database
+and attachment journal before adding the missing Keychain item. Existing
+items cannot be overwritten. A locked Keychain, missing account reference
+or lost local database requires separate attention. You can still choose
+**Original collection** and reopen Orbit to use the separate local library.
+This procedure restores access under the existing collection key. It cannot
+remove knowledge of that key from a previously authorized device.
 
 ## Pause one profile
 

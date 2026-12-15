@@ -70,7 +70,7 @@ enum LinkKeychain {
 
     static func load(_ id: String) throws -> Data {
         guard let data = try lookup(id) else {
-            throw OrbitError("The Orbit Sync keys for this profile are unavailable.")
+            throw OrbitError("This profile’s sync key is missing. Choose Add or import → Orbit Sync to restore access.")
         }
         return data
     }

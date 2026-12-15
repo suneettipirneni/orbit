@@ -12,7 +12,7 @@ function restart(paired: boolean) {
   );
 }
 
-async function pair() {
+async function pair(recovering = false) {
   const result = await getDocumentAsync({ copyToCacheDirectory: true });
   if (result.canceled) return;
   const { uri, name } = result.assets[0];
@@ -22,8 +22,16 @@ async function pair() {
   try {
     if (!name.toLowerCase().endsWith(".orbit"))
       throw Error("Choose the join.orbit file created on your Mac.");
-    await db.pairOrbit(uri);
-    restart(true);
+    if (recovering) {
+      await db.recoverOrbit(uri);
+      Alert.alert(
+        "Sync access restored",
+        "Close and reopen Orbit to continue with your saved cards and send pending changes.",
+      );
+    } else {
+      await db.pairOrbit(uri);
+      restart(true);
+    }
   } finally {
     if (temporary.exists) temporary.delete();
   }
@@ -49,6 +57,33 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
       report(error);
     }
   };
+  // The same menu remains available on the library error screen. Ask
+  // Keychain only when the user opens the menu. A locked device can
+  // report an error here without losing access to the original library.
+  try {
+    if (db.needsOrbitRecovery()) {
+      Alert.alert(
+        "Restore sync access?",
+        "Your paired collection is still here, but its key is missing. Ask the owner to revoke the old device and send a new invitation for this collection. Choose only a file you trust. Your saved changes will stay on this device.",
+        [
+          { text: "Choose invitation", onPress: () => begin(() => pair(true)) },
+          { text: "Original collection", onPress: () => select(false) },
+          { text: "Cancel", style: "cancel" },
+        ],
+      );
+      return;
+    }
+  } catch {
+    Alert.alert(
+      "Couldn’t check sync access",
+      "Unlock your device and try again, or switch to your original collection.",
+      [
+        { text: "Original collection", onPress: () => select(false) },
+        { text: "Cancel", style: "cancel" },
+      ],
+    );
+    return;
+  }
   Alert.alert(
     "Orbit Sync",
     "Choose which collection opens next time. Only the paired collection syncs.",

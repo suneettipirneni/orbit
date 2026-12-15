@@ -105,7 +105,9 @@ struct SnapshotDownload {
         try handle.synchronize()
     }
 
-    func restore(in folder: URL) async throws -> OrbitLink {
+    // Recovery needs the authenticated key but already has a newer
+    // database. Keep installation separate so it cannot reset the queue.
+    func manifestAndLink() async throws -> (OrbitInvite.Manifest, OrbitLink) {
         let bytes = try await object(invite.manifest, kind: "manifest")
         let manifest = try JSONDecoder().decode(OrbitInvite.Manifest.self, from: bytes)
         guard manifest.version == 1, manifest.database.background != true, manifest.database.name == "collection.anki2" else {
@@ -115,6 +117,12 @@ struct SnapshotDownload {
         let secret = deferred.isEmpty ? nil : invite.secret.map { String(format: "%02x", $0) }.joined()
         let link = OrbitLink(key: manifest.key, token: invite.token, url: invite.url, seedKey: secret)
         try link.validate()
+        return (manifest, link)
+    }
+
+    func restore(in folder: URL) async throws -> OrbitLink {
+        let (manifest, link) = try await manifestAndLink()
+        let deferred = manifest.media.filter { $0.background == true }
         try await install(manifest.database, in: folder)
         let media = folder.appending(path: "collection.media")
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: false)

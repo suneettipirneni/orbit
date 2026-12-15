@@ -54,6 +54,10 @@ the database opens first. The library shows how many attachments are left. A sep
 transfer actor prioritizes the current card while you study. Keep Orbit in the foreground
 to finish before going offline. Interrupted transfers resume when the app is active again.
 
+If a device restore leaves you without your paired key, keep the app installed.
+Choose **+ → Orbit Sync** and follow the [Keychain recovery steps](../sync/README.md#recover-a-missing-ios-keychain-entry)
+with a fresh invitation from the trusted owner. The saved queue stays on the device.
+
 Grades count immediately offline. If another device has already answered the
 same turn, the session total updates after sync. The completion screen shows
 how many answers are saved for comparison in Orbit Sync. The iOS app needs

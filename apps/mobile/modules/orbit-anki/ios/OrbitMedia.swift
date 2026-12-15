@@ -90,6 +90,12 @@ actor OrbitMedia {
         return URL(fileURLWithPath: path)
     }
 
+    // Rust checks the journal identity and last receipt before allowing
+    // any transfer. An offline queue can be nonempty during recovery.
+    func verifyJournal(_ link: OrbitLink) throws {
+        _ = try command(link, "status")
+    }
+
     func verifySeed(_ link: OrbitLink, count: Int) throws {
         let state = try command(link, "status")
         guard state["seedRemaining"] as? Int == count else {

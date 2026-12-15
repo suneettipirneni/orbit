@@ -224,6 +224,40 @@ struct RelayTests {
         #expect(paused.accessDenied == true && paused.pending == 1 && paused.cursor == receipt.cursor)
         let pausedMedia = try #require(try await resumed.step(wait: false, owner: phone))
         #expect(pausedMedia.accessDenied == true && pausedMedia.cursor == 9)
+
+        let queued = try await phone.firstChange()
+        try await phone.closeShelfForRestart()
+        let (fresh, _) = try await URLSession.shared.data(from: url.appending(path: "recover"))
+        // A usable Keychain item must never be overwritten, even when the
+        // relay revoked that device. Only simulate loss in this test host.
+        await #expect(throws: OrbitError.self) { try await OrbitPairing.shared.recover(fresh, at: target) }
+        LinkKeychain.remove(id)
+        #expect(try LinkRecovery.missingAccount(in: target) == id)
+        let replacementInvite = try JSONDecoder().decode(OrbitInvite.self, from: fresh)
+        // A partial backup can still contain the seed inventory after
+        // losing the journal. It must not consume the fresh invitation.
+        let incomplete = root.appending(path: "Incomplete")
+        let journal = incomplete.appending(path: "orbit-media")
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
+        try Data(id.utf8).write(to: incomplete.appending(path: "orbit-account"))
+        try Data().write(to: journal.appending(path: "journal.initialized"))
+        try Data("[]".utf8).write(to: journal.appending(path: "seed.json"))
+        await #expect(throws: OrbitError.self) {
+            try await OrbitPairing.shared.recover(fresh, at: incomplete)
+        }
+        #expect(try LinkKeychain.lookup(id) == nil)
+        let (_, savedClaim) = try await replacementInvite.claim(at: target)
+        try await OrbitPairing.shared.recover(fresh, at: target)
+        #expect(try LinkKeychain.lookup(try #require(savedClaim)) == nil)
+        #expect(try LinkRecovery.missingAccount(in: target) == nil)
+        #expect(try OrbitLink.read(target)?.token != claimed.token)
+        let recovered = Collection(folder: target, requiresPairing: true)
+        let original = try await recovered.firstChange()
+        #expect(original.id == queued.id && original.body == queued.body)
+        let synced = try #require(try await recovered.syncOrbit(wait: false))
+        #expect(synced.pending == 0 && synced.cursor == paused.cursor + 1 && synced.conflicts == 0)
+        let media = try #require(try await recovered.transfers.step(wait: false, owner: recovered))
+        #expect(media.cursor == 9 && media.accessDenied != true)
     }
 }
 

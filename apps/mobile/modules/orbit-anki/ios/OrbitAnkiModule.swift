@@ -46,6 +46,13 @@ public final class OrbitAnkiModule: Module {
         Function("selectOrbitProfile") { (paired: Bool) throws in
             try OrbitProfile.choose(paired)
         }
+        Function("needsOrbitRecovery") { () throws -> Bool in
+            guard OrbitProfile.installed else { return false }
+            return try LinkRecovery.missingAccount(in: OrbitPairing.paired) != nil
+        }
+        AsyncFunction("recoverOrbit") { (uri: String) async throws in
+            try await OrbitProfile.join(uri, recovering: true)
+        }
         AsyncFunction("pairOrbit") { (uri: String) async throws in
             try await OrbitProfile.join(uri)
         }

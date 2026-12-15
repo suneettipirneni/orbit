@@ -22,10 +22,10 @@ private struct ReplicaInspection: Decodable {
 }
 
 extension Backend {
-    func openProfile(in folder: URL, requiresPairing: Bool) throws -> OrbitLink? {
+    func openProfile(in folder: URL, requiresPairing: Bool, recovering: OrbitLink? = nil) throws -> OrbitLink? {
         let database = folder.appending(path: "collection.anki2")
         let media = folder.appending(path: "collection.media")
-        let link = try OrbitLink.read(folder)
+        let link = try recovering ?? OrbitLink.read(folder)
         // A partial restore can lose both the link and the database.
         // The attachment journal survives separately, so it can still
         // tell us this folder used to belong to a paired collection.

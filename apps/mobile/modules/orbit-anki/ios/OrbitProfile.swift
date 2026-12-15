@@ -36,12 +36,17 @@ enum OrbitProfile {
         UserDefaults.standard.set(paired, forKey: preference)
     }
 
-    static func join(_ uri: String) async throws {
+    static func join(_ uri: String, recovering: Bool = false) async throws {
         guard let file = URL(string: uri), file.isFileURL, file.pathExtension.lowercased() == "orbit",
               let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4096 else {
             throw OrbitError("Choose a local .orbit invitation.")
         }
-        try await OrbitPairing.shared.install(Data(contentsOf: file))
+        let invitation = try Data(contentsOf: file)
+        if recovering {
+            try await OrbitPairing.shared.recover(invitation)
+        } else {
+            try await OrbitPairing.shared.install(invitation)
+        }
         try choose(true)
     }
 }

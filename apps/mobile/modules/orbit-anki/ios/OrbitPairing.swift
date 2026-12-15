@@ -16,6 +16,13 @@ actor OrbitPairing {
     static let paired = URL.applicationSupportDirectory.appending(path: "Orbit Paired")
     private var busy = false
 
+    func recover(_ invitation: Data, at target: URL = paired) async throws {
+        guard !busy else { throw OrbitError("Pairing is already in progress.") }
+        busy = true
+        defer { busy = false }
+        try await LinkRecovery.restore(invitation, in: target)
+    }
+
     func install(_ invitation: Data, at target: URL = paired) async throws {
         let files = FileManager.default
         guard !busy, !files.fileExists(atPath: target.path) else {
