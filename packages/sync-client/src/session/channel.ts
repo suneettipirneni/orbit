@@ -145,7 +145,7 @@ export function startSession(options: ChannelOptions) {
       if (!page) return disable();
       const counts = local.received(page, { dirty, progressChanged });
       const recovery = syncRecovery(page);
-      next = policy.received(page, recovery, counts.pending, dirty);
+      next = policy.received(page, recovery, counts.pending);
       publishPage(options, page, counts, recovery);
       if (recovery) void local.refresh();
     } catch {
@@ -164,7 +164,12 @@ export function startSession(options: ChannelOptions) {
     } finally {
       request = undefined;
       waiting = false;
-      schedule(next.delay, next.wait);
+      // Publishing a receipt calls subscribers synchronously. A subscriber
+      // can save another edit while this request still owns the channel.
+      // Check for that work here, after the last listener has run. Only
+      // shorten an idle poll so writes still respect failed-link backoff.
+      if (next.wait && dirty) schedule(0);
+      else schedule(next.delay, next.wait);
     }
   }
   const resume = () => wake(true);

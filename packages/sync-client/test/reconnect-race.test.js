@@ -116,3 +116,28 @@ test("a timer already handed to the host cannot start a transfer after disconnec
   queued();
   assert.equal(step.mock.callCount(), 0);
 });
+
+test("a write during receipt publication sends immediately before the next idle poll", async (t) => {
+  const { client, attempts, events, first, tick } = uploading(t);
+  const unsubscribe = client.subscribe(() => {
+    if (client.getSnapshot().cursor !== 1) return;
+    unsubscribe();
+    // A host can persist a dependent edit as soon as it sees confirmation.
+    // A burst of signals must still lead to just one non-waiting exchange.
+    events.written();
+    events.written();
+  });
+  await tick();
+  first.resolve(saved);
+  await tick();
+  await tick();
+  assert.deepEqual(
+    attempts.map(({ wait }) => wait),
+    [false, false],
+  );
+  await tick(20);
+  assert.deepEqual(
+    attempts.map(({ wait }) => wait),
+    [false, false, true],
+  );
+});

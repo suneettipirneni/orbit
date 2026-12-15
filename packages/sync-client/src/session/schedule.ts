@@ -36,7 +36,7 @@ export function createSchedule() {
       const delay = Math.min(60_000, 500 * 2 ** Math.min(failures, 7));
       return { delay: delay * (0.75 + Math.random() / 2), wait: false };
     },
-    received(page: SyncPage, recovery: SyncRecovery | undefined, pending: number, dirty: boolean) {
+    received(page: SyncPage, recovery: SyncRecovery | undefined, pending: number) {
       if (!page.interrupted) failures = 0;
       if (recovery) {
         if (recovery.updateRequired === "server") {
@@ -46,7 +46,7 @@ export function createSchedule() {
         blocked = true;
         return immediate;
       }
-      return dirty || page.interrupted || page.more || pending > 0 ? immediate : idlePoll;
+      return page.interrupted || page.more || pending > 0 ? immediate : idlePoll;
     },
   };
 }
