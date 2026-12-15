@@ -26,7 +26,7 @@ for (const mode of ["--restore", "--restore-packed"]) {
       const pending = offline.pending();
       await run("--backup", relay, backup);
       await manage(owner, { action: "revoke", id: revoked });
-      await manage(owner, { action: "invite", verifier: verifier(credential()) });
+      await manage(owner, { action: "invite", token: credential() });
       await source.close();
       renameSync(join(relay, "stream.sqlite"), join(relay, "unavailable"));
 
@@ -88,7 +88,7 @@ test("an older registry for the same owner cannot undo a revocation or omit a la
   // The older registry has the right owner, but it cannot tell us whether
   // the new desktop was subsequently revoked. Refuse to guess.
   const invite = credential();
-  await manage(owner, { action: "invite", verifier: verifier(invite) });
+  await manage(owner, { action: "invite", token: invite });
   const response = await fetch(new URL("/v1/pair", owner.url), {
     method: "POST",
     headers: { Authorization: "Bearer " + invite, "Content-Type": "application/json" },

@@ -32,7 +32,7 @@ test("invitations are scoped, single use across competing claimants and retryabl
   owner.url = (await startRelay()).url;
   const token = credential();
   const id = verifier(token).slice(0, 16);
-  const sessions = await manage(owner, { action: "invite", verifier: verifier(token) });
+  const sessions = await manage(owner, { action: "invite", token: token });
   assert(sessions.some((s) => s.id === id && s.status === "waiting"));
   assert.equal((await post(owner.url, owner.token)).status, 401);
   assert.equal((await post(owner.url, token)).status, 401);
@@ -53,7 +53,7 @@ test("invitations are scoped, single use across competing claimants and retryabl
   assert.equal((await claim(winner)).status, 401);
   assert.equal((await post(owner.url, winner)).status, 401);
   const unused = credential();
-  await manage(owner, { action: "invite", verifier: verifier(unused) });
+  await manage(owner, { action: "invite", token: unused });
   expire(relay, unused, 2);
   assert.equal(
     (await post(owner.url, unused, { client: "ios", verifier: verifier(credential()) }, "/v1/pair"))
@@ -123,7 +123,7 @@ test("revoke others requires an active session to keep and cancels outstanding i
   const { owner, config, phoneConfig, startRelay } = fixture(t);
   owner.url = (await startRelay()).url;
   const token = credential();
-  await manage(owner, { action: "invite", verifier: verifier(token) });
+  await manage(owner, { action: "invite", token: token });
   await assert.rejects(manage(owner, { action: "revokeOthers", id: "typo" }), /409/);
   assert.equal((await post(owner.url, phoneConfig.token)).status, 200);
   const list = await manage(owner, { action: "revokeOthers", id: owner.device });

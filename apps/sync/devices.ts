@@ -8,6 +8,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { credential, manage, verifier, type Owner } from "./pairing/grants.ts";
+import { generation } from "./pairing/membership.ts";
 import type { Invite } from "./pairing/format.ts";
 
 export async function devices(root: string, action: string, arg?: string) {
@@ -21,7 +22,7 @@ export async function devices(root: string, action: string, arg?: string) {
     await writeFile(arg, JSON.stringify(invite), { mode: 0o600, flag: "wx" });
     const hash = verifier(invite.token);
     console.log("Invitation", hash.slice(0, 16), "is usable once it appears as waiting.");
-    return manage(owner, { action, verifier: hash });
+    return manage(owner, { action, token: invite.token });
   }
   if (action === "revoke-others")
     return manage(owner, { action: "revokeOthers", id: arg ?? owner.device });
@@ -33,7 +34,14 @@ export async function devices(root: string, action: string, arg?: string) {
 if (import.meta.main) {
   const [, , root, action, arg] = process.argv;
   if (!root || !action) throw Error("Usage: node apps/sync/devices.ts PAIR_DIRECTORY COMMAND");
-  if (action === "ids") {
+  if (action === "generation") {
+    // Only the public key goes in host configuration. Never upload the
+    // owner file, which contains the separate private signing seed.
+    const owner: Owner = JSON.parse(await readFile(join(root, "owner.json"), "utf8"));
+    if (!owner.signingSeed)
+      throw Error("This enrollment predates signed membership. Rotate keys first.");
+    console.log(generation(owner.signingSeed));
+  } else if (action === "ids") {
     // Confirm the owner and the original desktop before granting access.
     // This works even when the relay is offline or all grants are paused.
     const owner: Owner = JSON.parse(await readFile(join(root, "owner.json"), "utf8"));

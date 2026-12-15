@@ -148,7 +148,7 @@ test("account approvals guard owner, invite, seed, media and in-flight reads", a
   assert.equal((await request(owner.token, "service")).status, 401);
   await allow(owner.token);
   assert.equal((await request(owner.token, "service")).status, 200);
-  await manage(owner, { action: "invite", verifier: verifier(invite) });
+  await manage(owner, { action: "invite", token: invite });
   assert.equal((await claim()).status, 401);
   await allow(invite);
   assert.equal((await claim()).status, 204);
@@ -262,7 +262,7 @@ test(
     await button(/^Pause Study Mac/).waitFor();
     await button(/^Approve Device management/).click();
     await button(/^Pause Device management/).waitFor();
-    await manage(owner, { action: "invite", verifier: verifier(credential()) });
+    await manage(owner, { action: "invite", token: credential() });
     await button(/^Pause Device management/).click();
     await button(/^Approve Pairing invitation/).waitFor();
     await button("Dismiss").click();

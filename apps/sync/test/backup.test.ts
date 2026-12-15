@@ -58,7 +58,7 @@ async function checkRestore(t: TestContext, restore: string) {
   assert.equal(saved.packets.length, 2);
   assert(existsSync(join(relay, "stream.sqlite-wal")));
   const invite = credential();
-  await manage(owner, { action: "invite", verifier: verifier(invite) });
+  await manage(owner, { action: "invite", token: invite });
   writeFileSync(join(relay, "unrelated.txt"), "not a relay file");
   const report = await run("--backup", relay, backup);
   assert.match(report.stdout, /stream.sqlite through position 2/);

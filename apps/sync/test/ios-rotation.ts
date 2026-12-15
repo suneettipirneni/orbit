@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
-import { credential, manage, verifier } from "../pairing/grants.ts";
+import { credential, manage } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { rotate } from "../rotate.ts";
 import { setServicePaused } from "../service.ts";
@@ -18,7 +18,7 @@ export async function iosRotation(t: TestContext) {
   const root = dirname(relay);
   config.url = owner.url = (await serve()).url;
   const first = await publishSeed(mac, relay, { ...config, token: credential() });
-  await manage(owner, { action: "invite", verifier: verifier(first.token) });
+  await manage(owner, { action: "invite", token: first.token });
   owner.seed = { manifest: first.manifest, secret: first.secret };
   writeFileSync(join(root, "owner.json"), JSON.stringify(owner));
   writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));

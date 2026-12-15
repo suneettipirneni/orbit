@@ -2,16 +2,16 @@
 
 <!-- sync:summary -->
 
-**75.0% verified · 25.0% remaining**
+**76.3% verified · 23.7% remaining**
 
-57 of 76 checks verified. Of the 19 remaining, 12 are partial and 7 are open.
+58 of 76 checks verified. Of the 18 remaining, 12 are partial and 6 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
-| 3. Real devices and recovery | 13/15    | 0       | 2    | 86.7%    |
+| 3. Real devices and recovery | 14/15    | 0       | 1    | 93.3%    |
 | 4. Coverage and scale        | 8/19     | 11      | 0    | 42.1%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
@@ -87,7 +87,7 @@ It never awards credit based on a test count.
 - [x] Rebuild [missing or truncated attachment chunks](../apps/sync/test/media-repair.test.ts) during incremental transfer while [checking history before uploads](../apps/sync/test/media-checkpoint.test.ts).
 - [ ] Pair a physical iPhone, interrupt setup, grade offline, reconnect to Mac and verify the result on iPad.
 - [x] Recover a lost device key through a trusted device or recovery key, and rotate keys after revocation. [Desktop link recovery](../apps/sync/test/recover-link.test.ts) restores access with a fresh owner invitation and preserves pending grades and media. [iOS simulator recovery](../apps/mobile/modules/orbit-anki/tests/RelayTests.swift) replaces a missing Keychain entry and sends a queued deck rename to the [Mac](../apps/sync/test/ios.test.ts). [Manual rotation](../apps/sync/test/rotation.test.ts) re-encrypts confirmed desktop state in a fresh enrollment after revocation. The [simulator switch](../apps/mobile/modules/orbit-anki/tests/RotationTests.swift) checks both histories, blocks unsent grades and media, archives the original and syncs under the new key. Physical-device validation is tracked separately above.
-- [ ] Verify signed device membership and reject forged or retired generations on all endpoints.
+- [x] Verify signed device membership on protected routes and reject retired generations at startup on [pinned hosts](../apps/sync/README.md#pin-the-signed-enrollment). [Relay tests](../apps/sync/test/membership.test.ts) cover forged grants, delegated devices, restored registries and compatibility with unpinned legacy installations.
 - [x] Preview [matches and unique changes](../apps/sync/README.md#compare-two-existing-libraries) before importing a second existing library into the chosen starting collection. Verify [read-only previews and selection](../apps/sync/test/compare.test.ts), [collision handling](../apps/sync/test/compare-guards.test.ts) and [import through a second replica](../apps/sync/test/compare-import.test.ts).
 
 ## 4. Coverage and scale

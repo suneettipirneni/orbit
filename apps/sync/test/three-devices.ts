@@ -19,7 +19,7 @@ export async function devices(t: TestContext, extraCards = 0) {
   copyFileSync(join(mac, "collection.anki2"), join(tablet, "collection.anki2"));
   const token = credential();
   const invite = credential();
-  await manage(owner, { action: "invite", verifier: verifier(invite) });
+  await manage(owner, { action: "invite", token: invite });
   const grant = await fetch(new URL("/v1/pair", config.url), {
     method: "POST",
     headers: { Authorization: "Bearer " + invite, "Content-Type": "application/json" },

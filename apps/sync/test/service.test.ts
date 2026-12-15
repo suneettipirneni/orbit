@@ -28,7 +28,7 @@ test("owner pause fences both logs, object reads and pairing without losing a lo
   const server = await startRelay();
   const url = (owner.url = config.url = server.url);
   const invite = credential();
-  await manage(owner, { action: "invite", verifier: verifier(invite) });
+  await manage(owner, { action: "invite", token: invite });
   const claim = { verifier: verifier(credential()), client: "ios" };
   const name = credential();
   mkdirSync(join(relay, "objects"));

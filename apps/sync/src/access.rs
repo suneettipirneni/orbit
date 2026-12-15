@@ -14,6 +14,9 @@
 //! while the device was still authorized.
 
 mod account;
+mod membership;
+use membership::Authority;
+use ring::signature::Ed25519KeyPair;
 pub(crate) mod recovery;
 pub mod service;
 mod store;
@@ -43,6 +46,7 @@ fn valid(s: &str) -> bool {
 }
 
 pub struct Access {
+    authority: Option<Authority>,
     account: Option<account::Account>,
     db: Option<Mutex<Connection>>,
     legacy: Option<String>,
@@ -56,25 +60,34 @@ pub struct Access {
 pub struct Credential {
     access: Arc<Access>,
     hash: String,
+    claim_key: Option<Arc<Ed25519KeyPair>>,
     revision: watch::Receiver<()>,
 }
 
 impl Access {
     pub fn open(root: &Path) -> Result<Arc<Self>, Box<dyn std::error::Error>> {
         let path = root.join("access.sqlite");
-        let (db, legacy, policy) = if path.try_exists()? {
+        let (db, legacy, policy, authority) = if path.try_exists()? {
             let mut db = Connection::open(path)?;
+            db.execute_batch("PRAGMA trusted_schema=OFF")?;
+            let authority = Authority::load(Some(&db))?;
             store::initialize(&mut db)?;
             let policy = service::Policy::load(&db)?;
-            (Some(db), None, policy)
+            (Some(db), None, policy, authority)
         } else {
             let raw = std::fs::read_to_string(root.join("token"))?;
             if !valid(raw.trim()) {
                 return Err("Invalid legacy token file.".into());
             }
-            (None, Some(verifier(raw.trim())), service::Policy::default())
+            (
+                None,
+                Some(verifier(raw.trim())),
+                service::Policy::default(),
+                Authority::load(None)?,
+            )
         };
         Ok(Arc::new(Self {
+            authority,
             account: account::Account::open(db.as_ref())?,
             db: db.map(Mutex::new),
             legacy,
@@ -97,6 +110,15 @@ impl Access {
         let credential = Credential {
             access: self.clone(),
             hash: verifier(token),
+            claim_key: if matches!(role, Role::Invite) && self.authority.is_some() {
+                let bytes = hex::decode(token).map_err(|_| StatusCode::UNAUTHORIZED)?;
+                Some(Arc::new(
+                    Ed25519KeyPair::from_seed_unchecked(&bytes)
+                        .map_err(|_| StatusCode::UNAUTHORIZED)?,
+                ))
+            } else {
+                None
+            },
             // Subscribe before the first check so revocation during body parsing
             // cannot leave a denied reader asleep until the idle timeout.
             revision: self.revision.subscribe(),
@@ -138,7 +160,11 @@ impl Credential {
                     .table_exists(None, "orbit_binding")
                     .map_err(storage_error)?,
             };
-            approved && store::allowed(&db, &self.hash, role).map_err(storage_error)?
+            let member = match &self.access.authority {
+                Some(root) => root.allows(&db, &self.hash, role).map_err(storage_error)?,
+                None => true,
+            };
+            member && approved && store::allowed(&db, &self.hash, role).map_err(storage_error)?
         };
         if allowed {
             Ok(())
@@ -180,7 +206,14 @@ pub async fn claim(
     tokio::task::spawn_blocking(move || {
         let _gate = user.admit()?;
         user.check(Role::Invite)?;
-        store::claim(&mut *user.db()?, &user.hash, input)?;
+        let delegation = match &user.access.authority {
+            Some(root) => Some((
+                root,
+                user.claim_key.as_deref().ok_or(StatusCode::UNAUTHORIZED)?,
+            )),
+            None => None,
+        };
+        store::claim(&mut *user.db()?, &user.hash, input, delegation)?;
         Ok(StatusCode::NO_CONTENT)
     })
     .await
@@ -202,7 +235,7 @@ pub async fn manage(
             .write()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         user.check(Role::Owner)?;
-        let sessions = store::manage(&mut *user.db()?, input)?;
+        let sessions = store::manage(&mut *user.db()?, input, user.access.authority.as_ref())?;
         if revoke {
             user.access.revision.send_replace(());
         }

@@ -879,7 +879,14 @@ apply. On iOS extend the current token and card-ID check with a content and sche
 
 ### Privacy and operations
 
-Propose end-to-end encryption from the first wire format. Use reviewed libraries for authenticated
+New enrollments use owner-signed grants. Each protected request checks the grant against
+the enrollment key. A paired device also needs a signed invitation tied to its claim.
+[Pin the public key outside the backup](../apps/sync/README.md#pin-the-signed-enrollment)
+to reject an entire retired registry at startup. Restoring within the same generation still
+requires the latest revocations. These signatures establish who issued a credential. A stolen
+bearer credential remains usable until it expires or is revoked.
+
+For message-level protection, use end-to-end encryption from the first wire format. Use reviewed libraries for authenticated
 encryption, device signatures and key wrapping. Bind identity, generation, sequence and schema
 to each envelope. Verify membership on every read, write, subscription and blob request.
 The relay sees routing metadata, timing and sizes. Encrypted payloads rule out server-side

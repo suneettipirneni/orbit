@@ -13,7 +13,7 @@ import { openCollection } from "@orbit/anki-core";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { joinReplica } from "../join.ts";
-import { credential, manage, verifier } from "../pairing/grants.ts";
+import { credential, manage } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { fixture, grade } from "./fixture.ts";
 
@@ -29,7 +29,7 @@ async function seeded(t: TestContext) {
   writeFileSync(join(host, "turn.mp3"), audio);
   writeFileSync(join(host, "empty.txt"), "");
   const invite = await publishSeed(mac, relay, { ...config, token: credential() });
-  await manage(owner, { action: "invite", verifier: verifier(invite.token) });
+  await manage(owner, { action: "invite", token: invite.token });
   const objects = join(relay, "objects");
   const sound = join(
     objects,

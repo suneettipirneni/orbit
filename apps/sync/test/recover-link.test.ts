@@ -19,7 +19,7 @@ test("a replacement grant resumes pending grades, lost replies and deferred medi
   const seed = await publishSeed(mac, relay, { ...config, token: credential() });
   async function issue() {
     const token = credential();
-    await manage(owner, { action: "invite", verifier: verifier(token) });
+    await manage(owner, { action: "invite", token: token });
     return { ...seed, token };
   }
   const target = join(relay, "..", "desktop");
@@ -77,7 +77,7 @@ test("recovery refuses a legacy grant and a valid invitation for another collect
   const { mac, relay, owner, config, startRelay } = fixture(t);
   owner.url = config.url = (await startRelay()).url;
   const invite = await publishSeed(mac, relay, { ...config, token: credential() });
-  await manage(owner, { action: "invite", verifier: verifier(invite.token) });
+  await manage(owner, { action: "invite", token: invite.token });
   const other = fixture(t);
   await publishSeed(other.mac, other.relay, other.config);
   const link = join(other.mac, "orbit-sync.json");
@@ -91,7 +91,7 @@ test("a missing journal stops recovery before claiming a grant and restoring it 
   const { mac, relay, owner, config, startRelay } = fixture(t);
   owner.url = config.url = (await startRelay()).url;
   const invite = await publishSeed(mac, relay, { ...config, token: credential() });
-  await manage(owner, { action: "invite", verifier: verifier(invite.token) });
+  await manage(owner, { action: "invite", token: invite.token });
   const folder = join(mac, "collection.media");
   const media = openOrbitMedia(folder, config);
   writeFileSync(join(folder, "image.jpg"), "private");

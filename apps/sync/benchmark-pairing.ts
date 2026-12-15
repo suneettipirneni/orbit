@@ -12,7 +12,7 @@ import { studySeed } from "./test/backlog-fixture.ts";
 import { fixture, grade } from "./test/fixture.ts";
 import { joinReplica } from "./join.ts";
 import { publishSeed } from "./pairing/publish.ts";
-import { credential, manage, verifier } from "./pairing/grants.ts";
+import { credential, manage } from "./pairing/grants.ts";
 
 test("pair and grade through the Rust relay with a 32 MiB attachment library", async (t) => {
   const { config, owner, mac, phone, relay, startRelay } = fixture(t);
@@ -42,7 +42,7 @@ test("pair and grade through the Rust relay with a 32 MiB attachment library", a
   });
   for (const allMedia of [false, true]) {
     const invite = { ...seed, token: credential() };
-    await manage(owner, { action: "invite", verifier: verifier(invite.token) });
+    await manage(owner, { action: "invite", token: invite.token });
     const target = join(relay, "..", allMedia ? "full" : "background");
     requests = bytes = 0;
     const start = performance.now();

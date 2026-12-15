@@ -306,6 +306,50 @@ for each invitation. The three-card sample supports management but has no seed t
   Anyone with that file can issue new invitations. If it was on a lost device, treat
   the whole enrollment as compromised. Preserve private copies of all unsent changes.
 
+### Pin the signed enrollment
+
+Each new enrollment creates an Ed25519 signing key on the owner machine.
+Run this command there and copy the **public** 64-character result into
+the host configuration as `ORBIT_MEMBERSHIP_KEY`. Keep that configuration
+separate from the relay backup. Never copy `owner.json` to the relay.
+
+```sh
+node apps/sync/devices.ts .orbit-data/pair generation
+```
+
+The key identifies one enrollment. Set it before starting the relay. For
+a container, pass the host variable with `-e ORBIT_MEMBERSHIP_KEY`.
+After [rotating keys](#rotate-keys-after-revocation), pin the new enrollment
+on the replacement host and keep the previous endpoint offline. A pinned
+server refuses to start with a different enrollment or an unsigned registry.
+Without the pin the relay trusts the public key in its own database, so a
+complete restore of an older enrollment can also restore its trust settings.
+
+```text
+owner signs initial device grants and one-use invitations
+    |
+    +-- signed invitation --> claim binds a single device verifier
+                                  |
+                                  +-- protected request checks both signatures
+```
+
+The owner's signing seed stays in the private owner file. The invitation's
+random bearer secret also serves as its one-use signing seed. The relay uses
+it during claim to sign the new device verifier and stores the resulting
+certificate with the claim. The [membership checks](test/membership.test.ts)
+cover protected collection, attachment, seed, pairing and operator routes.
+Expiration, revocation and optional account approval still apply.
+
+These signatures cover grant membership. A stolen bearer credential can still
+be used until revoked. They do not sign individual edits or authenticate the
+relay to other devices. A backup from the same enrollment can predate a
+revocation. [Carry forward surviving revocations](#keep-later-device-revocations)
+and review the device list before resuming transfers.
+
+Legacy unsigned registries work without a pin. Upgrade the operator tools
+and relay together. To move an existing unsigned registry to signed grants,
+rotate into a fresh enrollment and pin the new public key.
+
 ### Recover a missing desktop link
 
 Use this when an enrolled desktop still has its collection, media folder and
@@ -399,7 +443,8 @@ enrollment layout with `owner.json` and `mac/User 1` together on a trusted host.
 
 3. Compare the reported note, card, review and attachment counts. Deploy only
    `/private/next/relay` to the new host. Keep the owner file, desktop profile
-   and invitation private. Configure account approvals separately if enabled.
+   and invitation private. [Pin the replacement enrollment](#pin-the-signed-enrollment)
+   before startup. Configure account approvals separately if enabled.
 4. Open the new desktop profile and pair a fresh installation with the new
    invitation. Verify the library, schedules and media before studying. Issue a
    distinct invitation per additional device. On an already paired iPhone
@@ -1305,8 +1350,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   verifies them as usual. A later read or another device still gets the full
   ciphertext. Every entry retains its ordered cursor and server verdict.
 - The prototype trusts the relay's ordering and all paired devices.
-  In-place key rotation, signed device
-  membership, whole-directory quotas, history pruning and independent security review remain outstanding.
+  In-place key rotation, individual packet signatures, whole-directory quotas, history pruning and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
   operations are retained as encrypted alternatives. The native `OrbitSync` action

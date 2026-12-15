@@ -36,12 +36,18 @@ The same outer call can either read local status or install a page of
 remote edits. Track the Rust request variants separately so extending
 an existing protocol also requires review.
 
-| Review area                  | OrbitSync                                                           | OrbitMedia           |
-| ---------------------------- | ------------------------------------------------------------------- | -------------------- |
-| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status | Status               |
-| Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet         |                      |
-| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                   |                      |
-| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                    | Pending Stage        |
-| Attachment work              | MediaJobCount MediaJobs FinishMediaJobs                             | SeedChunk SeedFailed |
-| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                          |                      |
-| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                           | Plan Preview Apply   |
+| Review area                  | OrbitSync                                                           | OrbitMedia                                  |
+| ---------------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
+| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status | Status                                      |
+| Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet         |                                             |
+| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                   |                                             |
+| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                    | Pending Stage                               |
+| Attachment work              | MediaJobCount MediaJobs FinishMediaJobs                             | SeedChunk SeedFailed                        |
+| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                          |                                             |
+| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                           | Plan Preview Apply                          |
+| Saved attachment versions    |                                                                     | ConflictPage ExportConflict RecoverConflict |
+
+`ConflictPage` reads the local history. `ExportConflict` writes a verified
+copy to the share cache. `RecoverConflict` installs a separate working file
+for a draft without replacing the original. Saving that draft goes through
+ordinary note capture and attachment jobs.

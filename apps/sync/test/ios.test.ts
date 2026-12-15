@@ -44,7 +44,7 @@ test(
     writeFileSync(join(mac, "collection.media", "earlier.bin"), Buffer.alloc(1024 * 1024, 9));
     const invitation = await publishSeed(mac, relay, { ...config, token: credential() });
     const hash = verifier(invitation.token);
-    await manage(owner, { action: "invite", verifier: hash });
+    await manage(owner, { action: "invite", token: invitation.token });
     await approve(invitation.token);
     const directory = join(mac, "collection.media");
     const media = openOrbitMedia(directory, config);
@@ -120,7 +120,7 @@ test(
     // the same card. Its later answer edit must preserve both memberships.
     peer.db.invoke("AddNoteTags", { noteIds: [prism], tags: "spectrum" });
     const recovery = { ...invitation, token: credential() };
-    await manage(owner, { action: "invite", verifier: verifier(recovery.token) });
+    await manage(owner, { action: "invite", token: recovery.token });
     await approve(recovery.token);
     let recovered = false;
     const rotation = await iosRotation(t);

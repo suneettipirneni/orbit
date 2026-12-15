@@ -13,9 +13,10 @@
 //! The retry never issues a second secret. The device generated and kept
 //! the one whose verifier it sent before making the first request.
 
-use super::{valid, Role};
+use super::{valid, Authority, Role};
 use crate::log::storage_error;
 use axum::http::StatusCode;
+use ring::signature::Ed25519KeyPair;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -87,7 +88,12 @@ pub struct Claim {
     client: String,
 }
 
-pub fn claim(db: &mut Connection, hash: &str, claim: Claim) -> Result<(), StatusCode> {
+pub fn claim(
+    db: &mut Connection,
+    hash: &str,
+    claim: Claim,
+    delegation: Option<(&Authority, &Ed25519KeyPair)>,
+) -> Result<(), StatusCode> {
     if !valid(&claim.verifier) || !matches!(claim.client.as_str(), "ios" | "desktop") {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -103,6 +109,14 @@ pub fn claim(db: &mut Connection, hash: &str, claim: Claim) -> Result<(), Status
         )
         .map_err(storage_error)?;
     if let Some(existing) = bound {
+        if let Some((authority, _)) = delegation {
+            if !authority
+                .allows(&tx, &existing, Role::Device)
+                .map_err(storage_error)?
+            {
+                return Err(StatusCode::UNAUTHORIZED);
+            }
+        }
         // A lost HTTP response can be retried by the same installation.
         // No credentials are returned by this endpoint, even on a retry.
         if existing != claim.verifier
@@ -121,6 +135,9 @@ pub fn claim(db: &mut Connection, hash: &str, claim: Claim) -> Result<(), Status
         {
             return Err(StatusCode::CONFLICT);
         }
+        if let Some((authority, key)) = delegation {
+            authority.bind(&tx, hash, &claim.verifier, key)?;
+        }
         tx.execute(
             "UPDATE grants SET claimed=?1 WHERE verifier=?2",
             params![claim.verifier, hash],
@@ -134,10 +151,20 @@ pub fn claim(db: &mut Connection, hash: &str, claim: Claim) -> Result<(), Status
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Command {
     List,
-    Invite { verifier: String },
-    Revoke { id: String },
-    RevokeOthers { id: String },
-    Resume { id: String },
+    Invite {
+        verifier: String,
+        delegate: Option<String>,
+        signature: Option<String>,
+    },
+    Revoke {
+        id: String,
+    },
+    RevokeOthers {
+        id: String,
+    },
+    Resume {
+        id: String,
+    },
 }
 
 #[derive(Serialize)]
@@ -151,14 +178,36 @@ pub struct Session {
     invitation: Option<String>,
 }
 
-pub fn manage(db: &mut Connection, action: Command) -> Result<Vec<Session>, StatusCode> {
+pub fn manage(
+    db: &mut Connection,
+    action: Command,
+    authority: Option<&Authority>,
+) -> Result<Vec<Session>, StatusCode> {
     let tx = db.transaction().map_err(storage_error)?;
     let changed = match action {
         Command::List => None,
-        Command::Invite { verifier } if valid(&verifier) => Some(tx.execute(
-            "INSERT OR IGNORE INTO grants(verifier,role,client) VALUES(?1,'invite','invitation')",
-            [verifier],
-        )),
+        Command::Invite {
+            verifier,
+            delegate,
+            signature,
+        } if valid(&verifier) => {
+            let inserted = tx
+                .execute(
+                    "INSERT OR IGNORE INTO grants(verifier,role,client)
+                     VALUES(?1,'invite','invitation')",
+                    [&verifier],
+                )
+                .map_err(storage_error)?;
+            if inserted == 0 {
+                return Err(StatusCode::CONFLICT);
+            }
+            match (authority, delegate, signature) {
+                (Some(root), Some(key), Some(proof)) => root.invite(&tx, &verifier, key, proof)?,
+                (None, None, None) => {}
+                _ => return Err(StatusCode::UNAUTHORIZED),
+            }
+            None
+        }
         Command::Invite { .. } => return Err(StatusCode::BAD_REQUEST),
         Command::Revoke { id } => Some(tx.execute(
             "UPDATE grants SET revoked=unixepoch() WHERE role!='owner' AND revoked IS NULL

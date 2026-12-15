@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { certificate, generation } from "./membership.ts";
 import { ownerRequest } from "./owner-request.ts";
 import { digest, endpoint, type Invite } from "./format.ts";
 
@@ -17,6 +18,7 @@ export type Owner = {
   url: string;
   token: string;
   device: string;
+  signingSeed?: string;
   seed?: Pick<Invite, "manifest" | "secret">;
 };
 type Session = {
@@ -29,7 +31,7 @@ type Session = {
 };
 type Command =
   | { action: "list" }
-  | { action: "invite"; verifier: string }
+  | { action: "invite"; token: string }
   | { action: "revoke" | "resume" | "revokeOthers"; id: string };
 
 // Only relay/ goes to the host. The operator keeps the credential for
@@ -41,7 +43,9 @@ export function provision(
   phone?: string,
   invite?: Invite,
 ) {
+  const signingSeed = credential();
   const owner: Owner = {
+    signingSeed,
     url: endpoint(url).href,
     token: credential(),
     device: verifier(desktop).slice(0, 16),
@@ -54,17 +58,40 @@ export function provision(
   db.exec(
     "BEGIN; CREATE TABLE bootstrap(verifier TEXT PRIMARY KEY,role TEXT NOT NULL,client TEXT NOT NULL)",
   );
-  const grant = db.prepare("INSERT INTO bootstrap VALUES(?,?,?)");
-  grant.run(verifier(owner.token), "owner", "owner");
-  grant.run(verifier(desktop), "device", "desktop");
-  if (phone) grant.run(verifier(phone), "device", "ios");
-  if (invite) grant.run(verifier(invite.token), "invite", "invitation");
+  db.exec(`PRAGMA user_version=1;
+   CREATE TABLE membership_root(singleton INTEGER PRIMARY KEY CHECK(singleton=1), generation TEXT NOT NULL) STRICT;
+   CREATE TABLE certificates(verifier TEXT PRIMARY KEY,delegate TEXT NOT NULL,signature TEXT NOT NULL,issuer TEXT NOT NULL) STRICT;`);
+  db.prepare("INSERT INTO membership_root VALUES(1,?)").run(generation(signingSeed));
+  function grant(token: string, role: "owner" | "device" | "invite", client: string) {
+    const proof = certificate(signingSeed, role, token);
+    db.prepare("INSERT INTO bootstrap VALUES(?,?,?)").run(proof.verifier, role, client);
+    db.prepare("INSERT INTO certificates VALUES(?,?,?,'')").run(
+      proof.verifier,
+      proof.delegate,
+      proof.signature,
+    );
+  }
+  grant(owner.token, "owner", "owner");
+  grant(desktop, "device", "desktop");
+  if (phone) grant(phone, "device", "ios");
+  if (invite) grant(invite.token, "invite", "invitation");
   db.exec("COMMIT");
   return owner;
 }
 
 export async function manage(owner: Owner, command: Command): Promise<Session[]> {
-  const response = await ownerRequest(owner, "/v1/sessions", command);
+  // Never send the invitation secret in an owner command. Older
+  // enrollments accept only the verifier until the next rotation.
+  const body =
+    command.action === "invite"
+      ? {
+          action: "invite",
+          ...(owner.signingSeed
+            ? certificate(owner.signingSeed, "invite", command.token)
+            : { verifier: verifier(command.token) }),
+        }
+      : command;
+  const response = await ownerRequest(owner, "/v1/sessions", body);
   if (!response.ok)
     throw Error(
       "Session management failed (" + response.status + "). Check the owner file and device ID.",
