@@ -119,23 +119,22 @@ extension Collection {
 
     func studyCards(ids: [String] = [], refs: [StudyRef] = []) throws -> [StudyCard] {
         guard !ids.isEmpty || !refs.isEmpty else { return [] }
-        let byRef = !refs.isEmpty
-        let values = byRef ? Array(Set(refs.map(\.note_guid))) : ids
-        let json = String(decoding: try JSONEncoder().encode(values), as: UTF8.self)
-        let requested = Set(refs)
-        return try rows("""
-            SELECT n.guid, c.ord, c.id, substr(n.sfld,1,240), d.name, c.queue
-            FROM cards c JOIN notes n ON n.id=c.nid JOIN decks d ON d.id=c.did
-            WHERE \(byRef ? "n.guid" : "c.id") IN (SELECT value FROM json_each(?))
-            """, [json]).compactMap { record in
-                guard let guid = record[0] as? String, let ord = record[1] as? Int,
-                      let id = record[2] as? Int, let deck = record[4] as? String,
-                      let queue = record[5] as? Int else { return nil }
-                let ref = StudyRef(note_guid: guid, card_ord: ord)
-                guard !byRef || requested.contains(ref) else { return nil }
-                return StudyCard(ref: ref, id: String(id), title: String(describing: record[3]),
-                                 deck: deck.replacingOccurrences(of: "\u{1f}", with: " › "), suspended: queue == -1)
-            }
+        var input: Object = ["action": "studyCards"]
+        if refs.isEmpty {
+            input["ids"] = ids
+        } else {
+            input["refs"] = refs.map { ["note_guid": $0.note_guid, "card_ord": $0.card_ord] as Object }
+        }
+        let cards: [Object] = try call("OrbitSync", input).read("cards")
+        return try cards.map { card in
+            let ref: Object = try card.read("ref")
+            let deck: String = try card.read("deck")
+            return try StudyCard(
+                ref: StudyRef(note_guid: ref.read("note_guid"), card_ord: ref.read("card_ord")),
+                id: card.read("id"), title: card.read("title"),
+                deck: deck.replacingOccurrences(of: "::", with: " › "), suspended: card.read("suspended")
+            )
+        }
     }
 
     func changeStudyCards(_ changes: [StudyChange], incoming: Bool) throws -> Int {

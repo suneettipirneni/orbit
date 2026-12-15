@@ -6,7 +6,7 @@ private extension Collection {
     // Install the fault on the same SQLite connection the scheduler uses.
     // TEMP keeps it out of the collection if the test is interrupted.
     func failStudyRestore(_ enabled: Bool) throws {
-        let trigger = """
+        let trigger: StaticString = """
             CREATE TEMP TRIGGER fail_restore BEFORE UPDATE ON cards
             WHEN OLD.queue=-1 AND NEW.queue<>-1
             BEGIN SELECT RAISE(ABORT,'restore failed'); END

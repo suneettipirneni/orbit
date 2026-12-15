@@ -6,10 +6,21 @@ private extension Collection {
     // Abort a real save on its own connection. A mock failure before
     // entering the writer would never exercise transaction rollback.
     func rejectEditInsert(into table: String) throws {
-        _ = try rows("""
-            CREATE TEMP TRIGGER reject_edit BEFORE INSERT ON \(table)
-            BEGIN SELECT RAISE(ABORT,'edit interrupted'); END
-            """, [])
+        let trigger: StaticString
+        switch table {
+        case "orbit_outbox":
+            trigger = """
+                CREATE TEMP TRIGGER reject_edit BEFORE INSERT ON orbit_outbox
+                BEGIN SELECT RAISE(ABORT,'edit interrupted'); END
+                """
+        case "orbit_edit_commands":
+            trigger = """
+                CREATE TEMP TRIGGER reject_edit BEFORE INSERT ON orbit_edit_commands
+                BEGIN SELECT RAISE(ABORT,'edit interrupted'); END
+                """
+        default: throw OrbitError("Unknown edit fault target.")
+        }
+        _ = try rows(trigger, [])
     }
 
     func editQueueSize() throws -> Int {

@@ -28,10 +28,14 @@ final class Backend {
 
     deinit { orbit_destroy(pointer) }
 
-    func data(_ method: String, _ input: Object) throws -> Data {
+    // Keep command names and SQL literal all the way to this boundary.
+    // Even a closure holding a reference to data or rows must supply a
+    // StaticString. User input belongs in the payload or bound arguments.
+    // Only convert to String when crossing the C or JSON boundary.
+    func data(_ method: StaticString, _ input: Object) throws -> Data {
         let json = try JSONSerialization.data(withJSONObject: input)
         var failed = false
-        let output = orbit_call(pointer, method, String(decoding: json, as: UTF8.self), &failed)
+        let output = orbit_call(pointer, method.description, String(decoding: json, as: UTF8.self), &failed)
         defer { orbit_free_string(output) }
         if failed { throw OrbitError(String(cString: output)) }
         return Data(bytes: output, count: strlen(output))
@@ -45,9 +49,9 @@ final class Backend {
         return try JSONDecoder().decode(Outbox.self, from: status).pending
     }
 
-    func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
+    func rows(_ sql: StaticString, _ args: [Any]) throws -> [[Any]] {
         let data = try self.data("DBCommand", [
-            "kind": "query", "sql": sql, "args": args, "first_row_only": false
+            "kind": "query", "sql": sql.description, "args": args, "first_row_only": false
         ])
         guard let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]] else {
             throw OrbitError("Couldn’t read the collection.")

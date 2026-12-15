@@ -37,7 +37,6 @@ test("desktop indirect commands and database access stay within reviewed call si
     "collection/native/distribution-search.ts query retrievability",
     "collection/native/distribution-search.ts query metric",
     "collection/native/forecast-search.ts query WITH",
-    "collection/native/study-sets.ts query columns",
     "collection/native/editor/model.ts query records",
     // Local sidecars, stock Anki full-sync timestamps and journal modes.
     "collection/native/study-set-storage.ts open studyPath(path, created)",
@@ -72,17 +71,29 @@ test("desktop indirect commands and database access stay within reviewed call si
   assert.deepEqual(desktopSites(), expected.sort());
 });
 
-test("iOS only forwards dynamic methods through the collection bridge", () => {
+test("iOS keeps raw dispatch and SQL behind the literal-only collection bridge", () => {
   const dir = new URL("apps/mobile/modules/orbit-anki/ios/", root);
   const sites: string[] = [];
+  const boundary: string[] = [];
   for (const path of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
     if (!path.endsWith(".swift")) continue;
     const source = readFileSync(new URL(path, dir), "utf8");
-    // Only inspect the collection bridge. URLSession.data and the JSON
-    // encoder share a method name with the native handle.
+    // Include references captured by a closure, not just orbit_call(...).
+    // StaticString on the Swift entry points keeps the same constraint
+    // when a method is renamed or passed to another function.
+    for (const [entry] of source.matchAll(/\borbit_call\b|"DBCommand"/g))
+      boundary.push(path + " " + entry);
+    for (const [, method, type] of source.matchAll(
+      /\bfunc\s+(call|data|rows)\s*\(\s*_\s+\w+\s*:\s*(\w+)/g,
+    ))
+      boundary.push(path + " " + method + " " + type);
+
+    // Backend.data has an unlabeled method argument. Ignore unrelated
+    // calls like URLSession.data(for:) and JSONSerialization.data(withJSONObject:).
     for (const [, method, arg] of source.matchAll(
-      /(?<!func )\b(call|rows|handle\.data|backend\.data|self\.data)\(\s*((?:"""\s*)?[^,\n)]+)/g,
+      /(?<!func )\b(call|rows|data)\s*\(\s*((?:"""\s*)?[^,\n)]+)/g,
     )) {
+      if (method === "data" && /^\w+\s*:/.test(arg)) continue;
       if (
         method === "rows"
           ? /^"{1,3}\s*(?:SELECT\b|PRAGMA quick_check")/i.test(arg)
@@ -92,8 +103,16 @@ test("iOS only forwards dynamic methods through the collection bridge", () => {
       sites.push(path + " " + method + " " + arg);
     }
   }
+  assert.deepEqual(boundary.sort(), [
+    'Backend.swift "DBCommand"',
+    "Backend.swift data StaticString",
+    "Backend.swift orbit_call",
+    "Backend.swift rows StaticString",
+    "Collection.swift call StaticString",
+    "Collection.swift rows StaticString",
+  ]);
   assert.deepEqual(sites.sort(), [
-    "Collection.swift handle.data method",
+    "Collection.swift data method",
     "Collection.swift rows sql",
     "Collection.swift rows sql",
   ]);

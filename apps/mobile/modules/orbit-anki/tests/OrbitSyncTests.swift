@@ -88,13 +88,11 @@ struct OrbitSyncTests {
         let (mac, phone) = try await replicas(at: root)
         let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
         let open = try #require(try await phone.next(deck.deckId))
-        let records = try #require(open.dependencies)
+        #expect(open.watch != nil)
         await phone.invalidateRemoteChanges(["templates:[0,0]", "fields:[0,1]", "deck_config:[0]"])
         #expect(await phone.issued?.id == open.id)
-        #expect(records.affected(by: ["templates:[\(records.typeID),0]"]))
-        #expect(records.affected(by: ["fields:[\(records.typeID),1]"]))
-        #expect(records.affected(by: ["deck_config:[\(records.presetID)]"]))
-        #expect(records.affected(by: ["config:[\"collapseTime\"]"]))
+        // Dependency matching is tested against the shared native API.
+        // Here we exercise what the actor does with a real peer edit.
         let baseline = await phone.reviewRevision
         let cards = try await mac.search("", scope: "", deckID: nil)
         let other = try #require(cards.first(where: { $0 != open.cardID }))

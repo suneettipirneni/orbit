@@ -143,7 +143,12 @@ The filtered deck editor hashes the raw reply to reject stale saves.
 The two import paths decode raw results after writing notes and cards.
 See [queue tests](../writer-queue.test.ts) and [import tests](../writer-transfer.test.ts).
 
-On iOS the collection forwards RPC names and SQL through a single handle.
+On iOS the collection forwards literal RPC names and SQL through a single
+handle. Bind runtime values separately. A successful raw write can queue
+changes just like an RPC, so both paths check for pending work before
+leaving a relay poll asleep. Study card resolution and review invalidation
+live in the native collection library, shared by Swift and Node.
+
 The other variable SQL argument in `filterValues` chooses one of four
 catalog SELECTs. Runtime reassignment, opaque callbacks passed between
 functions, computed Swift calls and changes inside an existing helper

@@ -75,16 +75,11 @@ actor Collection {
     }
 
     @discardableResult
-    func call(_ method: String, _ input: Object = [:]) throws -> Object {
+    func call(_ method: StaticString, _ input: Object = [:]) throws -> Object {
         let handle = try engine()
         let data = try handle.data(method, input)
-        // The call above has already saved any new encrypted change. If
-        // the relay is waiting for another device to write, stop waiting
-        // and let the scheduler send this change now. A sync command's
-        // own outbox reads must never interrupt the request they serve.
-        if let idleRequest, method != "OrbitSync",
-           (try? handle.hasPendingChanges()) == true {
-            idleRequest.cancel()
+        if idleRequest != nil && method.description != "OrbitSync" {
+            wakeIfPending(handle)
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? Object else {
             throw OrbitError("Invalid response to \(method).")
@@ -92,8 +87,26 @@ actor Collection {
         return object
     }
 
-    func rows(_ sql: String, _ args: [Any]) throws -> [[Any]] {
-        try engine().rows(sql, args)
+    func rows(_ sql: StaticString, _ args: [Any]) throws -> [[Any]] {
+        let handle = try engine()
+        let result = try handle.rows(sql, args)
+        wakeIfPending(handle)
+        return result
+    }
+
+    // Receiving rows does not prove that SQL was read-only. An UPDATE
+    // with RETURNING can also enqueue an encrypted packet. Ask Rust only
+    // while an idle poll exists and only after the native call succeeded.
+    //
+    //   save -> packet in outbox -> cancel idle pull -> next step uploads
+    //   read -> empty outbox     -> keep waiting for the other device
+    //
+    // Canceling a poll leaves the durable packet intact. A failed status
+    // check must never turn a successful local edit into a failed save.
+    private func wakeIfPending(_ handle: Backend) {
+        if let idleRequest, (try? handle.hasPendingChanges()) == true {
+            idleRequest.cancel()
+        }
     }
 
     // Read the same sanitized dictionaries used by encrypted pairing. Join
@@ -285,8 +298,12 @@ extension Collection {
     }
 
     private func allCards(before: String?, remaining: Int, total: Int, token: String) throws -> CardPage {
-        let found = try rows("SELECT id FROM cards " + (before == nil ? "" : "WHERE id < ? ") +
-                             "ORDER BY id DESC LIMIT ?", before.map { [$0, pageSize] } ?? [pageSize])
+        let found: [[Any]]
+        if let before {
+            found = try rows("SELECT id FROM cards WHERE id < ? ORDER BY id DESC LIMIT ?", [before, pageSize])
+        } else {
+            found = try rows("SELECT id FROM cards ORDER BY id DESC LIMIT ?", [pageSize])
+        }
         let ids = found.compactMap { ($0[0] as? Int).map(String.init) }
         let result = try page(ids)
         if let last = ids.last, remaining > ids.count {
@@ -307,7 +324,7 @@ extension Collection {
     // Read the catalogs, not the first page of cards. Parent tags can match
     // a whole branch even when no note carries the parent by itself.
     func filterValues(_ field: String) throws -> [String] {
-        let sql: String
+        let sql: StaticString
         switch field {
         case "deck": sql = "SELECT name FROM decks"
         case "tag": sql = "SELECT tag FROM tags"
@@ -341,13 +358,15 @@ extension Collection {
 
     func page(_ ids: [String]) throws -> [CardRow] {
         guard !ids.isEmpty else { return [] }
-        let params = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        // One bound array keeps the statement fixed for every page size.
+        // IDs stay decimal strings until SQLite compares them to cards.id.
+        let params = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
         return try rows("""
             SELECT c.id, d.name, CASE WHEN instr(n.flds,char(31)) > 0
               THEN substr(n.flds,1,instr(n.flds,char(31))-1) ELSE n.flds END, n.tags, c.queue FROM cards c
             JOIN notes n ON n.id=c.nid JOIN decks d ON d.id=c.did
-            WHERE c.id IN (\(params)) ORDER BY c.id DESC
-            """, ids).compactMap { row in
+            WHERE c.id IN (SELECT value FROM json_each(?)) ORDER BY c.id DESC
+            """, [params]).compactMap { row in
             guard let id = row[0] as? Int, let deck = row[1] as? String,
                   let first = row[2] as? String, let tags = row[3] as? String else { return nil }
             let title: String = try call("StripHtml", ["text": first, "mode": "PRESERVE_MEDIA_FILENAMES"]).read("val")

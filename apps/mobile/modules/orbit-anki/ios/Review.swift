@@ -78,7 +78,7 @@ extension Collection {
         }
         let turn = try Turn(cardID: id, deckName: deckName, face: render(id),
                             remaining: count.reduce(0, +), counts: count, intervals: intervals,
-                            dependencies: reviewDependencies(card))
+                            watch: watchReview(id))
         issued = turn
         return (turn, id)
     }

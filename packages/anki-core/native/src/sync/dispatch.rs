@@ -80,6 +80,13 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::EditReceipt { edit } => edit.status(db).map(|s| (s, false)),
                 Request::GradeCommand { command_id } => grade_commands::lookup(db, &command_id)
                     .map(|entry| (json!({ "entry": entry }), false)),
+                Request::WatchReview { card_id } => {
+                    super::review_watch::Watch::capture(db, &card_id)
+                        .map(|watch| (json!({"watch":watch}), false))
+                }
+                Request::ReviewAffected { watch, keys } => watch
+                    .affected(db, &keys)
+                    .map(|affected| (json!({"affected":affected}), false)),
                 Request::ReviewReceipt { entry } => {
                     review_receipts::receipt(db, entry).map(|s| (s, false))
                 }
@@ -107,6 +114,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::FinishMediaJobs { ids } => {
                     crate::media::jobs::finish(db, ids).map(|s| (s, false))
                 }
+                Request::StudyCards { ids, refs } => sets::cards(db, ids, refs).map(|s| (s, false)),
                 Request::StudySets { id, refs } => {
                     sets::list(db, id.as_deref(), refs).map(|s| (s, false))
                 }

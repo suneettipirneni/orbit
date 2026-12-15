@@ -18,36 +18,25 @@ import { studyTiming } from "./library.ts";
 
 type Local = PatchCard & { id: number; title: string; deck: string };
 type Input<K extends keyof StudySetCommands> = StudySetCommands[K]["input"];
-const columns = `SELECT n.guid,c.ord,c.id,c.queue,substr(n.sfld,1,240),d.name
-FROM cards c JOIN notes n ON c.nid=n.id LEFT JOIN decks d ON d.id=coalesce(nullif(c.odid,0),c.did)`;
-function localCards(core: CoreCollection, by: "id" | "guid", values: (string | number)[]): Local[] {
-  if (!values.length) return [];
-  return core
-    .query(
-      columns +
-        " WHERE " +
-        (by === "id" ? "c.id" : "n.guid") +
-        " IN (SELECT value FROM json_each(?))",
-      [JSON.stringify(values)],
-    )
-    .map(([guid, ord, id, queue, title, deck]) => ({
-      note_guid: String(guid),
-      card_ord: Number(ord),
-      id: Number(id),
-      suspended: queue === -1,
-      title: String(title),
-      deck: String(deck ?? "").replaceAll("\x1f", "::"),
-    }));
+type NativeCard = Omit<Local, keyof CardRef | "id"> & { id: string; ref: CardRef };
+function localCards(core: CoreCollection, input: { ids: string[] } | { refs: CardRef[] }): Local[] {
+  const { cards } = core.invoke<{ cards: NativeCard[] }>("OrbitSync", {
+    action: "studyCards",
+    ...input,
+  });
+  return cards.map(({ ref, id, ...card }) => ({ ...ref, ...card, id: Number(id) }));
 }
 function selection(core: CoreCollection, ids: number[]) {
   const distinct = selectedIds(ids);
-  const cards = localCards(core, "id", distinct);
+  const cards = localCards(core, { ids: distinct.map(String) });
   if (cards.length !== distinct.length) throw Error("Some selected cards are no longer available.");
   return cards;
 }
 function resolve(core: CoreCollection, refs: CardRef[]) {
   const matches = new Map<string, Local | null>();
-  for (const card of localCards(core, "guid", [...new Set(refs.map((r) => r.note_guid))])) {
+  for (const card of localCards(core, {
+    refs: refs.map(({ note_guid, card_ord }) => ({ note_guid, card_ord })),
+  })) {
     const key = cardKey(card);
     matches.set(key, matches.has(key) ? null : card);
   }

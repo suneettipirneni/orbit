@@ -106,7 +106,7 @@ struct Turn: Identifiable, Encodable, Sendable {
     var remaining: Int
     var counts: [Int]
     var intervals: [String]
-    let dependencies: ReviewDependencies?
+    let watch: [String: String]?
     let started = ContinuousClock.now
     enum CodingKeys: CodingKey { case id, cardID, deckName, face, remaining, intervals, counts }
 }

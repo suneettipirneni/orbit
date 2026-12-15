@@ -32,6 +32,10 @@ pub(super) enum Request {
         #[serde(default)]
         seed: Vec<sets::SavedSet>,
     },
+    StudyCards {
+        ids: Option<Vec<String>>,
+        refs: Option<Vec<sets::Card>>,
+    },
     StudySets {
         id: Option<String>,
         #[serde(default)]
@@ -61,6 +65,14 @@ pub(super) enum Request {
     GradeCommand {
         #[serde(rename = "commandId")]
         command_id: String,
+    },
+    WatchReview {
+        #[serde(rename = "cardId")]
+        card_id: String,
+    },
+    ReviewAffected {
+        watch: super::review_watch::Watch,
+        keys: Vec<String>,
     },
     ReviewReceipt {
         entry: review_receipts::Rating,

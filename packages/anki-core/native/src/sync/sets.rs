@@ -11,11 +11,13 @@
 //! The GUID identifies the note across imports and the ordinal selects a
 //! card generated from it. Resolve local row numbers only when reading.
 
+mod cards;
 mod edits;
 mod patch;
 mod read;
 mod rows;
 
+pub(super) use cards::cards;
 pub(super) use edits::{edit, import, imported, seed, Edit, SavedSet};
 pub(crate) use patch::apply_study_patch;
 pub(super) use read::list;
@@ -24,7 +26,7 @@ pub(super) use rows::{merge, validate};
 use rusqlite::{Connection, Result};
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Card {
     note_guid: String,

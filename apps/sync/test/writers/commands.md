@@ -36,17 +36,17 @@ The same outer call can either read local status or install a page of
 remote edits. Track the Rust request variants separately so extending
 an existing protocol also requires review.
 
-| Review area                  | OrbitSync                                                              | OrbitMedia                                  |
-| ---------------------------- | ---------------------------------------------------------------------- | ------------------------------------------- |
-| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status    | Status                                      |
-| Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet            |                                             |
-| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                      |                                             |
-| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                       | Pending Stage                               |
-| Attachment work              | MediaCleanup RetainBeforeTrash MediaJobCount MediaJobs FinishMediaJobs | SeedChunk SeedFailed                        |
-| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                             |                                             |
-| Closed profile recovery      | BeginRecovery RecoveryPending FinishRecovery                           |                                             |
-| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                              | Plan Preview Apply                          |
-| Saved attachment versions    |                                                                        | ConflictPage ExportConflict RecoverConflict |
+| Review area                  | OrbitSync                                                                                      | OrbitMedia                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Local setup and queries      | InspectReplica Enable DeletionPreview LibraryItems ReviewLog Status WatchReview ReviewAffected | Status                                      |
+| Study sets                   | StudyCards StudySets StudySetImportStatus ImportStudySets EditStudySet                         |                                             |
+| Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                                              |                                             |
+| Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                                               | Pending Stage                               |
+| Attachment work              | MediaCleanup RetainBeforeTrash MediaJobCount MediaJobs FinishMediaJobs                         | SeedChunk SeedFailed                        |
+| Conflict resolution          | Conflicts InspectConflicts ResolveConflict                                                     |                                             |
+| Closed profile recovery      | BeginRecovery RecoveryPending FinishRecovery                                                   |                                             |
+| Remote replay                | ApplyGroup BeginApply ContinueApply Apply                                                      | Plan Preview Apply                          |
+| Saved attachment versions    |                                                                                                | ConflictPage ExportConflict RecoverConflict |
 
 `BeginRecovery` verifies a closed backup beside a private staged snapshot.
 `RecoveryPending` retires confirmed IDs from a temporary queue and reads

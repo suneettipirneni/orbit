@@ -59,7 +59,7 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         issued = {
           deckId,
           fingerprint: next,
-          affected: onQueue && reviewDependencies(core, top.card),
+          affected: onQueue && reviewDependencies(core, top.card.id),
           turn: randomBytes(32).toString("hex"),
           states,
           program:
