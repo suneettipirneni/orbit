@@ -24,6 +24,15 @@ pub(super) fn remap(
     folder: &Path,
     compressed: bool,
 ) -> Result<String> {
+    let digest = entry_digest(entry, archive, compressed)?;
+    assign_name(entry, folder, &digest)
+}
+
+pub(super) fn entry_digest(
+    entry: &SafeMediaEntry,
+    archive: &mut ZipArchive<File>,
+    compressed: bool,
+) -> Result<String> {
     // Older packages contain raw files. Modern ones wrap each file in
     // zstd. Hash the same bytes the editor saves, with bounded memory,
     // independent of the archive format or its advertised checksum.
@@ -37,7 +46,7 @@ pub(super) fn remap(
         path: &entry.name,
         op: FileOp::Read,
     })?;
-    assign_name(entry, folder, &digest)
+    Ok(digest)
 }
 
 // Stylesheets use their final rewritten bytes. All other media is hashed
@@ -48,6 +57,15 @@ pub(super) fn assign_name(
     digest: &str,
 ) -> Result<String> {
     let name = content_name(&entry.name, digest);
+    install_as(entry, folder, digest, name)
+}
+
+pub(super) fn install_as(
+    entry: &mut SafeMediaEntry,
+    folder: &Path,
+    digest: &str,
+    name: String,
+) -> Result<String> {
     let path = folder.join(&name);
     // A manual replacement can leave unrelated bytes under a generated
     // name. Never overwrite those bytes just because the suffix matches.

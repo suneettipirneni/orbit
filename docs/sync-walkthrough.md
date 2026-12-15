@@ -593,8 +593,30 @@ All devices derive the same names without sending those names to the server.
 The [template importer](../packages/anki-core/native/patches/template_media.rs)
 also looks for literal references such as `_logo.png` in card templates,
 browser previews and note type CSS. It updates those references using
-the same content names. Names computed by scripts and dependencies inside
-other stylesheets can escape that scan.
+the same content names.
+
+Some templates assemble a filename at review time. For example, the name
+`_map-{{Back}}.png` depends on what the student is studying. The
+[exporter](../packages/anki-renderer/src/node/package/template-files.ts)
+reads the selected notes to find the actual names. Copying every file
+that starts with `_map-` could accidentally share another deck's images.
+
+The [paired importer](../packages/anki-core/native/patches/dynamic_media.rs)
+sorts matching archive entries by name and hashes their names and decoded
+content together. The template and every matching file get the same
+prefix, so the filename still works when Anki fills in the field.
+
+```text
+before import                after import (digest abbreviated)
+_map-{{Back}}.png            _orbit-781a_map-{{Back}}.png
+_map-Earth.png               _orbit-781a_map-Earth.png
+_map-Mars.png                _orbit-781a_map-Mars.png
+```
+
+This covers image and sound references with an underscore stem, a single
+plain or `text:` field and a fixed extension. The stem uses ASCII letters,
+digits, dots, dashes and underscores. Multiple substitutions, custom
+filters, CSS generation and arbitrary scripts remain outside this rule.
 
 ### Recovering a file changed outside Orbit
 

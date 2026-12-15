@@ -17,17 +17,23 @@ use std::collections::HashSet;
 // Both passes must visit the same slots. Browser-only formats can point
 // to the same resources as the reviewer, even if the card face differs.
 fn visit(models: &mut [Notetype], mut apply: impl FnMut(&mut String, fn(&str) -> Vec<&str>)) {
-    for model in models {
+    for model in models.iter_mut() {
         apply(&mut model.config.css, extract_underscored_css_imports);
+    }
+    faces(models, |face| apply(face, extract_underscored_references));
+}
+
+pub(super) fn faces(models: &mut [Notetype], mut visit: impl FnMut(&mut String)) {
+    for model in models {
         for template in &mut model.templates {
-            let config = &mut template.config;
-            for side in [
-                &mut config.q_format,
-                &mut config.a_format,
-                &mut config.q_format_browser,
-                &mut config.a_format_browser,
+            let c = &mut template.config;
+            for face in [
+                &mut c.q_format,
+                &mut c.a_format,
+                &mut c.q_format_browser,
+                &mut c.a_format_browser,
             ] {
-                apply(side, extract_underscored_references);
+                visit(face);
             }
         }
     }

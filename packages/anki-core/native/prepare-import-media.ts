@@ -100,6 +100,18 @@ export function prepareImportMedia(
     };
 ` + roots,
   );
+  // Dynamic references need their final names before a stylesheet can
+  // refer to one of the same files. Keep this patch after the CSS hook
+  // so the preparation step works on both warm and fresh source trees.
+  copyModule(domain, "dynamic_media", "orbit_dynamic.rs");
+  const styles = "    let media_entries = if let Some((folder, compressed)) = orbit_target {";
+  patch(
+    file,
+    styles,
+    "    let media_entries = if let Some((folder, compressed)) = orbit_target {\n        orbit_dynamic::prepare(media_entries, models, archive, folder, compressed, &mut media_map)?\n    } else { media_entries };\n" +
+      styles,
+  );
+  patch(file, "use std::mem;", '#[path = "orbit_dynamic.rs"]\nmod orbit_dynamic;\nuse std::mem;');
   const copy = "        let mut copier = MediaCopier::new(false);";
   patch(file, copy, copy + "\n        let styles = mem::take(&mut media_map.styles);");
   const write = `                entry.copy_and_ensure_sha1_set(

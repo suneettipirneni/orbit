@@ -1,13 +1,20 @@
 import { decodeEntities } from "./template/html.ts";
 
-export function* fieldMediaReferences(field: string) {
+// Template expressions may contain colons ({{text:Back}}). Capture the
+// raw attribute before applying the stricter rules for resolved paths.
+export function* mediaAttributes(field: string) {
   const tags = /<(?:img|audio|video|object|source)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gis;
   for (const [tag] of field.matchAll(tags)) {
     const match = /\b(?:src|data)=(?:"([^"]+)"|'([^']+)'|([^ >]+))/i.exec(tag);
-    if (!match) continue;
+    if (match) yield match[1] ?? match[2] ?? match[3];
+  }
+}
+
+export function* fieldMediaReferences(field: string) {
+  for (const value of mediaAttributes(field)) {
     // Split before decoding so an encoded # belongs to the filename.
     // A [sound:...] tag below is a literal filename, never a URL.
-    const path = decodeEntities(match[1] ?? match[2] ?? match[3]).split(/[?#]/, 1)[0];
+    const path = decodeEntities(value).split(/[?#]/, 1)[0];
     let name = path;
     try {
       name = decodeURIComponent(path);
