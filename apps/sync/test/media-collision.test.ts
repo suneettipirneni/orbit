@@ -79,7 +79,15 @@ interface Model {
 // Use a different file for each syntax. Sharing a file between CSS and
 // the template could mask a missing import if only one side marked it used.
 function resources(label: string) {
-  return ["_Logo.PNG", "_Font.woff", "_Voice.mp3", "_Preview.jpg"].map((original) => {
+  return [
+    "_Logo.PNG",
+    "_Font.woff",
+    "_Voice.mp3",
+    "_Preview.jpg",
+    "_helper.js",
+    "_cue.ogg",
+    "_preview.js",
+  ].map((original) => {
     const bytes = Buffer.from(original + " for " + label);
     const name = contentMediaFilename(original, createHash("sha256").update(bytes).digest("hex"));
     return { original, name, bytes };
@@ -108,15 +116,23 @@ function styles(label: string, linked: boolean) {
 function verifyTemplate(db: ReturnType<typeof openCollection>, label: string, linked: boolean) {
   const [[ntid]] = db.query("SELECT mid FROM notes WHERE sfld=?", [label]);
   const model = db.invoke<Model>("GetNotetype", { ntid });
-  const [logo, font, voice, preview] = resources(label).map((asset) => {
+  const [logo, font, voice, preview, helper, cue, browserScript] = resources(label).map((asset) => {
     const file = linked ? asset.name : asset.original;
     assert.deepEqual(readFileSync(join(db.mediaDirectory, file)), asset.bytes);
     return file;
   });
   const side = model.templates[0].config;
   assert.equal(side.qFormat, `{{Front}} _Logo.PNG <img src="${logo}">`);
-  assert.equal(side.aFormat, `{{Back}}[sound:${voice}]`);
-  assert.equal(side.qFormatBrowser, `{{Front}}<img src=${preview}>`);
+  // A URL suffix belongs to the template. Only the path identifies
+  // archive bytes. Keep literal script references and captions distinct.
+  assert.equal(
+    side.aFormat,
+    `{{Back}}[sound:${voice}]<script src="${helper}?v=2&amp;lang=en#boot"></script><script>new Audio('${cue}')</script> _helper.js`,
+  );
+  assert.equal(
+    side.qFormatBrowser,
+    `{{Front}}<img src=${preview}><script src=${browserScript}#preview></script>`,
+  );
   const { files, prefix } = styles(label, linked);
   for (const [name, bytes] of files)
     assert.deepEqual(readFileSync(join(db.mediaDirectory, name)), bytes);
@@ -140,8 +156,9 @@ async function deck(folder: string, label: string, legacy: boolean, cycle = fals
     const model = db.invoke<Model>("GetNotetype", { ntid });
     const side = model.templates[0].config;
     side.qFormat = '{{Front}} _Logo.PNG <img src="_Logo.PNG">';
-    side.aFormat = "{{Back}}[sound:_Voice.mp3]";
-    side.qFormatBrowser = "{{Front}}<img src=_Preview.jpg>";
+    side.aFormat = `{{Back}}[sound:_Voice.mp3]<script src="_helper.js?v=2&amp;lang=en#boot"></script><script>new Audio('_cue.ogg')</script> _helper.js`;
+    side.qFormatBrowser =
+      "{{Front}}<img src=_Preview.jpg><script src=_preview.js#preview></script>";
     const { files, prefix } = styles(label, false);
     if (cycle) files.set("_Theme.css", Buffer.from("@import '_Main.css';"));
     for (const [name, bytes] of files) writeFileSync(join(mediaDirectory, name), bytes);
@@ -175,7 +192,8 @@ test("offline legacy and compressed deck imports preserve field and template ass
   // continues to use its own fields and templates on both replicas.
   assert.equal(saved[0].typeName, saved[1].typeName);
   assert.notEqual(saved[0].typeId, saved[1].typeId);
-  for (const { db } of await exchange(group)) {
+  const peers = await exchange(group);
+  for (const { db } of peers) {
     assert.deepEqual(
       db.query(
         "SELECT n.mid,t.name FROM notes n JOIN notetypes t ON n.mid=t.id WHERE n.sfld IN (?,?) ORDER BY n.sfld",
@@ -194,6 +212,17 @@ test("offline legacy and compressed deck imports preserve field and template ass
       assert.deepEqual(readFileSync(join(db.mediaDirectory, name)), image);
     }
   }
+
+  // A fresh, unlinked collection has neither a media cache nor a relay
+  // to disguise a missing file in the combined export.
+  const { db } = peers[0];
+  const { databasePath, mediaDirectory } = db;
+  db.close();
+  const outputPath = join(group.mac, "combined.apkg");
+  await writeDeckPackage({ databasePath, mediaDirectory, outputPath, legacy: false });
+  using offline = openCollection(join(group.mac, "offline", "collection.anki2"), { create: true });
+  offline.invoke("ImportAnkiPackage", { packagePath: outputPath });
+  for (const { label } of saved) verifyTemplate(offline, label, true);
 });
 
 test("local imports keep original names and paired imports protect externally replaced bytes", async (t) => {

@@ -20,7 +20,38 @@ fn visit(models: &mut [Notetype], mut apply: impl FnMut(&mut String, fn(&str) ->
     for model in models.iter_mut() {
         apply(&mut model.config.css, extract_underscored_css_imports);
     }
-    faces(models, |face| apply(face, extract_underscored_references));
+    faces(models, |face| apply(face, template_paths));
+}
+
+// Anki gives us slices into the template. Shorten URL captures in place
+// so the existing span writer copies the query and fragment byte for byte.
+//
+//   src="_helper.js?v=2#boot" -> hash _helper.js -> src="_helper-H.js?v=2#boot"
+//
+// Sound tags and ordinary quoted strings in scripts are literal names.
+// In particular, never split the '#' in a conditional like {{#Back}}.
+// Keep this rule aligned with staticMediaReferences in the deck exporter.
+fn template_paths(face: &str) -> Vec<&str> {
+    extract_underscored_references(face)
+        .into_iter()
+        .map(|name| {
+            if name.contains("{{") || !name.contains(['?', '#']) {
+                return name;
+            }
+            let start = name.as_ptr() as usize - face.as_ptr() as usize;
+            let prefix = &face[..start];
+            let before = prefix.strip_suffix(['"', '\'']).unwrap_or(prefix);
+            let Some(key) = before.trim_end().strip_suffix('=') else {
+                return name;
+            };
+            let attr = key.split_whitespace().next_back().unwrap_or_default();
+            if attr.eq_ignore_ascii_case("src") || attr.eq_ignore_ascii_case("data") {
+                name.split(['?', '#']).next().unwrap_or(name)
+            } else {
+                name
+            }
+        })
+        .collect()
 }
 
 pub(super) fn faces(models: &mut [Notetype], mut visit: impl FnMut(&mut String)) {

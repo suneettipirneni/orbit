@@ -32,6 +32,16 @@ export function* stylesheetReferences(text: string) {
   for (const [, ...groups] of text.matchAll(css)) yield groups.find(Boolean)!;
 }
 
+// Work backwards from a filename, touching only the attribute next to it.
+// Scanning from the beginning for each URL makes large templates quadratic.
+function isUrlAttribute(side: string, start: number) {
+  if (side[start - 1] === '"' || side[start - 1] === "'") start--;
+  const prefix = side.slice(0, start).trimEnd();
+  if (!prefix.endsWith("=")) return false;
+  const key = prefix.slice(0, -1).trimEnd();
+  return /(?:^|\s)(?:src|data)$/i.test(key.slice(-6));
+}
+
 export function* staticMediaReferences(model: {
   css: string;
   templates: { front: string; back: string }[];
@@ -40,7 +50,20 @@ export function* staticMediaReferences(model: {
   for (const template of model.templates) {
     for (const side of [template.front, template.back]) {
       const assets = /\[sound:(_[^\]]+)\]|"(_[^"]+)"|'(_[^']+)'|\b(?:src|data)=(_[^ >]+)/g;
-      for (const [, ...groups] of side.matchAll(assets)) yield groups.find(Boolean)!;
+      for (const match of side.matchAll(assets)) {
+        const name = match.slice(1).find(Boolean)!;
+        // Only URL attributes carry a query or fragment. A sound tag can
+        // name a file containing '#', and {{#Back}} starts a conditional.
+        // The paired importer replaces exactly this same path slice.
+        if (!name.includes("{{") && /[?#]/.test(name)) {
+          const start = match.index + match[0].indexOf(name);
+          if (isUrlAttribute(side, start)) {
+            yield name.split(/[?#]/, 1)[0];
+            continue;
+          }
+        }
+        yield name;
+      }
     }
   }
 }
