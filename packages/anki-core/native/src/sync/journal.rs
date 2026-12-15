@@ -102,11 +102,7 @@ fn read_changes(db: &Connection) -> Result<Captured> {
         if before == after && !restored {
             continue;
         }
-        if table == "notes" && before[6] != after[6] {
-            if let Some(fields) = after[6].as_str() {
-                crate::media::snapshot::references(fields, &mut attachments);
-            }
-        }
+        collect_attachments(&table, &before, &after, &mut attachments)?;
         let key: Value = serde_json::from_str(&k).map_err(|_| InvalidQuery)?;
         if table == "config" {
             let group = key[0].as_str().ok_or(InvalidQuery)?;
@@ -132,4 +128,50 @@ fn read_changes(db: &Connection) -> Result<Captured> {
         attachments,
         intent,
     })
+}
+
+// Template edits can change every card without touching a single note.
+// Read the final config once per changed row, never once per rendered card.
+//
+//   note fields ----+
+//   template faces -+--> unique files --> same savepoint as the edit
+//   note type CSS --+
+//
+// A deletion has no new files. A rename that leaves the config unchanged
+// should not reopen the files either.
+fn collect_attachments(
+    table: &str,
+    before: &Value,
+    after: &Value,
+    names: &mut BTreeSet<String>,
+) -> Result<()> {
+    use anki_proto::notetypes::notetype;
+    use prost::Message;
+
+    if after.is_null() {
+        return Ok(());
+    }
+    // The row projection encodes protobuf columns as hex.
+    let bytes = |slot: usize| {
+        hex::decode(after[slot].as_str().ok_or(InvalidQuery)?).map_err(|_| InvalidQuery)
+    };
+    match table {
+        "notes" if before[6] != after[6] => {
+            if let Some(fields) = after[6].as_str() {
+                crate::media::snapshot::references(fields, names);
+            }
+        }
+        "templates" if before[5] != after[5] => {
+            let config = notetype::template::Config::decode(bytes(5)?.as_slice())
+                .map_err(|_| InvalidQuery)?;
+            crate::media::snapshot::template_references(&config, names);
+        }
+        "notetypes" if before[4] != after[4] => {
+            let config =
+                notetype::Config::decode(bytes(4)?.as_slice()).map_err(|_| InvalidQuery)?;
+            crate::media::snapshot::css_references(&config.css, names);
+        }
+        _ => {}
+    }
+    Ok(())
 }

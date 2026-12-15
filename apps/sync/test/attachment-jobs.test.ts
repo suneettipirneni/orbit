@@ -4,6 +4,7 @@ import { existsSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from
 import { join } from "node:path";
 import test from "node:test";
 import { openMediaJournal, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { Model } from "../../../packages/collection/src/native/editor/model.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { fixture, grade } from "./fixture.ts";
@@ -35,6 +36,49 @@ test("a failed attachment or outbox write rolls back the note and all its jobs",
   }
   grade(peer.db, "easy");
   assert.equal(jobs(peer.db).pending, 0);
+});
+
+test("template edits preserve the selected files before a later offline replacement", async (t) => {
+  const { mac, connect, config } = fixture(t);
+  const { db } = connect(mac);
+  const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+  const model = db.invoke<Model>("GetNotetype", { ntid });
+  const before = structuredClone(model);
+  const face = model.templates[0].config;
+  face.qFormat += '<img src="map%20key.png?size=2"><img src="{{Front}}.png">';
+  face.aFormat += "[sound:answer.wav]";
+  face.qFormatBrowser = '<img src="_preview.png">';
+  face.aFormatBrowser = "[sound:preview.wav]";
+  model.config.css += "@font-face {font-family: Orbit; src: url('_font.woff')}";
+  const files = ["_font.woff", "_preview.png", "answer.wav", "map key.png", "preview.wav"];
+  for (const file of [...files, "{{Front}}.png"])
+    writeFileSync(join(db.mediaDirectory, file), file);
+
+  // No note changed. The template save is the only opportunity to
+  // preserve these bytes before another program replaces the files.
+  db.query(`CREATE TEMP TRIGGER full BEFORE INSERT ON orbit_media_jobs
+    WHEN new.name='answer.wav' BEGIN SELECT RAISE(ABORT,'full disk'); END`);
+  assert.throws(() => db.invoke("UpdateNotetype", model), /DbError/);
+  db.query("DROP TRIGGER full");
+  assert.deepEqual(db.invoke("GetNotetype", { ntid }), before);
+  assert.equal(jobs(db).pending, 0);
+  assert.deepEqual(db.query("SELECT 1 FROM orbit_outbox"), []);
+
+  db.invoke("UpdateNotetype", model);
+  for (const file of files) writeFileSync(join(db.mediaDirectory, file), "replacement");
+  db.close();
+  const batch = jobs(connect(mac).db);
+  assert.deepEqual(
+    batch.jobs.map(({ name, hash }) => [name, hash]),
+    files.map((name) => [name, digest(name)]),
+  );
+  // Staging verifies each archived byte range against its saved digest.
+  const journal = openMediaJournal(join(mac, "collection.media"), config.key);
+  const staged = await journal<{ ids: string[] }>("stage", batch);
+  assert.deepEqual(
+    staged.ids,
+    batch.jobs.map((job) => job.id),
+  );
 });
 
 test("all local references survive restart without following links or requiring missing files", async (t) => {

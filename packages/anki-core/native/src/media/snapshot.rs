@@ -1,7 +1,7 @@
-//! Snapshot each note transaction in one private file. Flushing each
+//! Snapshot each collection transaction in one private file. Flushing each
 //! attachment separately makes a deck import pay one disk sync per file.
 //!
-//! A job must refer to the image that existed when the note was saved.
+//! A job must refer to the image that existed when the edit was saved.
 //! Reading the live path later could pick up an unrelated replacement.
 //! Store that version now. Group the saved bytes in a pack and record the
 //! offset and length of each item so the worker can read just one attachment
@@ -24,6 +24,34 @@ pub(crate) fn references(fields: &str, names: &mut BTreeSet<String>) {
                 names.insert(name.to_owned());
             }
         });
+    }
+}
+
+pub(crate) fn template_references(
+    config: &anki_proto::notetypes::notetype::template::Config,
+    names: &mut BTreeSet<String>,
+) {
+    for face in [
+        &config.q_format,
+        &config.a_format,
+        &config.q_format_browser,
+        &config.a_format_browser,
+    ] {
+        anki::text::orbit_paths::visit(face, |name| {
+            // A field placeholder describes many possible paths. Opening
+            // its literal spelling could save an unrelated local file.
+            if !name.contains("{{") && valid_name(name) {
+                names.insert(name.to_owned());
+            }
+        });
+    }
+}
+
+pub(crate) fn css_references(css: &str, names: &mut BTreeSet<String>) {
+    for name in anki::text::orbit_paths::css_imports(css) {
+        if valid_name(name) {
+            names.insert(name.to_owned());
+        }
     }
 }
 

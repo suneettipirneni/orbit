@@ -51,6 +51,11 @@ pub fn visit(text: &str, mut apply: impl FnMut(&str)) {
     }
 }
 
+// Use Anki's own static asset rules for both deck imports and offline saves.
+pub fn css_imports(css: &str) -> Vec<&str> {
+    super::extract_underscored_css_imports(css)
+}
+
 pub(crate) fn rewrite(
     text: &str,
     mut rename: impl FnMut(&str) -> Option<String>,
