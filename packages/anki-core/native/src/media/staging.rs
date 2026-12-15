@@ -23,12 +23,42 @@ pub fn append(path: &Path, offset: u64, bytes: &[u8]) -> Result<()> {
         return Err("Missing partial media file.".into());
     }
     let mut file = OpenOptions::new()
+        .read(true)
         .write(true)
         .create(offset == 0)
         .truncate(false)
         .open(path)?;
-    if file.metadata()?.len() < offset {
+    let metadata = file.metadata()?;
+    if metadata.len() < offset {
         return Err("Missing partial media file.".into());
+    }
+    // Restoring a backup can deduplicate identical files by hard link.
+    // In that case set_len or write would also edit the saved recording.
+    //
+    //     song.part ---+                             song.part -> prefix + chunk
+    //                  +-> prefix  -- fresh copy -->
+    //     saved.mp3 ---+                             saved.mp3 -> prefix
+    //
+    // Copy only the committed prefix. A failed copy leaves both paths
+    // intact. Ordinary downloads still append in place in constant space.
+    #[cfg(unix)]
+    {
+        use std::{
+            io::{self, Read},
+            os::unix::fs::MetadataExt,
+        };
+        if metadata.nlink() > 1 {
+            let mut fresh = tempfile::NamedTempFile::new_in(
+                path.parent().ok_or("Missing staging directory.")?,
+            )?;
+            if io::copy(&mut file.take(offset), &mut fresh)? != offset {
+                return Err("Missing partial media file.".into());
+            }
+            fresh.write_all(bytes)?;
+            fresh.as_file().sync_all()?;
+            fresh.persist(path)?;
+            return Ok(());
+        }
     }
     file.set_len(offset)?;
     file.seek(SeekFrom::Start(offset))?;

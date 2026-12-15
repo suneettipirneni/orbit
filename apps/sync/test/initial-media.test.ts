@@ -71,6 +71,11 @@ test("a new turn interrupts a partial seed transfer and restart resumes at its a
   assert.equal(statSync(join(journal, part)).size, 1024 * 1024);
   // Simulate a crash after a file write but before the SQLite checkpoint.
   writeFileSync(join(journal, part), "uncommitted", { flag: "a" });
+  // The restored scratch path can share an inode with a saved object.
+  // Truncating the uncommitted suffix must affect only this transfer.
+  const original = readFileSync(join(journal, part));
+  const saved = join(journal, digest(original));
+  linkSync(join(journal, part), saved);
   receiver.prioritize(["[sound:turn.mp3]"]);
   const next = await receiver.step(false);
   assert.equal(next.cursor, 0);
@@ -83,6 +88,7 @@ test("a new turn interrupts a partial seed transfer and restart resumes at its a
   const mid = await resumed.step(false);
   assert.equal(mid.changed, false);
   assert.equal(statSync(join(journal, part)).size, 2 * 1024 * 1024);
+  assert.equal(digest(readFileSync(saved)), digest(original));
   const last = await resumed.step(false);
   assert.deepEqual(last.keys, ["media", "media:background.bin"]);
   assert.equal(last.pending, 0);

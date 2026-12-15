@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   existsSync,
+  linkSync,
   readFileSync,
   readdirSync,
   statSync,
@@ -11,6 +12,7 @@ import {
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { digest } from "../pairing/format.ts";
 import { devices } from "./media-fixture.ts";
 
 const chunk = 120 * 1024;
@@ -141,4 +143,35 @@ test("a full-length corrupt prefix is fetched again without replacing the live r
   assert.deepEqual(installed.keys, ["media", "media:" + name]);
   assert.deepEqual(readFileSync(resumed.path(name)), replacement);
   assert.deepEqual((await resumed.pending()).packets, []);
+});
+
+test("resuming a hard-linked prefix keeps the archived recording independent", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  const receiver = open(phone);
+  const prefix = Buffer.alloc(chunk, 7);
+  const complete = Buffer.concat([prefix, Buffer.alloc(chunk, 8)]);
+  writeFileSync(sender.path("sample.mp3"), prefix);
+  await sender.step(false);
+  await receiver.step(false);
+  writeFileSync(sender.path("song.mp3"), complete);
+  await sender.step(false);
+  await receiver.step(false);
+  receiver.close();
+
+  // A restore deduplicated two identical files. Both have the right
+  // length and checksum, but only the download may grow on the next step.
+  const folder = join(phone, "orbit-media");
+  const part = readdirSync(folder).find((file) => file.endsWith(".part"));
+  assert(part);
+  const saved = join(folder, digest(prefix));
+  unlinkSync(join(folder, part));
+  linkSync(saved, join(folder, part));
+
+  await sender.step(false);
+  const resumed = open(phone);
+  await resumed.step(false);
+  assert.deepEqual(readFileSync(resumed.path("song.mp3")), complete);
+  assert.equal(statSync(saved).size, prefix.length);
+  assert.deepEqual(readFileSync(saved), prefix);
 });
