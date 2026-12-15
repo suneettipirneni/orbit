@@ -72,3 +72,4 @@ use dispatch::command_input;
 pub(crate) use dispatch::invoke;
 pub(crate) use preparation::Preparation;
 use replica::status;
+pub(crate) use sets::apply_study_patch;

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { parsePatch, writePatch } from "../../../packages/contracts/src/index.ts";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
-import { fixture } from "./fixture.ts";
-import { snapshot } from "./writers/snapshot.ts";
+import { checkReplicas, signal, step } from "./deck-fixture.ts";
+import { answer, fixture } from "./fixture.ts";
+import { assertSameRows, snapshot } from "./writers/snapshot.ts";
 import { auditPair } from "./writers/audit.ts";
 
 test("a mixed study patch reaches the next device and undoes as one action", async (t) => {
@@ -75,3 +76,76 @@ test("a mixed study patch reaches the next device and undoes as one action", asy
   await audit(() => db.invoke("Redo"));
   assert.deepEqual(queues(), [[0], [-1]]);
 });
+
+async function namedPatch(t: TestContext) {
+  const group = fixture(t);
+  const pair = await auditPair(group);
+  const { db } = pair;
+  const collectionId = "paired";
+  const shelf = studySetStore(db, "Study", collectionId);
+  group.cleanup.push(() => shelf.close());
+  const api = shelf.routes;
+  const ids = db.query("SELECT id FROM cards ORDER BY id LIMIT 2").map(([id]) => Number(id));
+  const { text } = api.createStudyPatch({ collectionId, ids, exact: true });
+  const cards = parsePatch(text);
+  // The saved list includes the unchanged second card. Only the first
+  // card was selected for scheduling, so these ID lists are different.
+  cards[0] = { ...cards[0], suspended: true };
+  api.queueStudyPatch({ collectionId, name: "Exam", text: writePatch(cards, true) });
+  const { token } = api.studyPatchPreview()!;
+  const apply = () =>
+    api.decideStudyPatch({ action: "apply", token, ids: [ids[0]], keepAs: " Exam " });
+  return { ...pair, api, token, apply, cardId: ids[0] };
+}
+
+test("keeping a named patch publishes membership and scheduling together", async (t) => {
+  const { db, peer, audit, apply, api, token } = await namedPatch(t);
+  const before = snapshot(db);
+  for (const target of ["UPDATE ON cards", "INSERT ON orbit_set_cards", "INSERT ON orbit_outbox"]) {
+    db.query(`CREATE TEMP TRIGGER fail_patch BEFORE ${target}
+      BEGIN SELECT RAISE(ABORT,'save failed'); END`);
+    assert.throws(apply, /save failed/);
+    db.query("DROP TRIGGER fail_patch");
+    assert.deepEqual(db.query("SELECT name,deleted_at FROM orbit_sets"), []);
+    assert.deepEqual(snapshot(db), before);
+    assert.deepEqual(db.query("SELECT 1 FROM orbit_outbox"), []);
+    assert.deepEqual(db.query("SELECT 1 FROM orbit_touched"), []);
+    assert.deepEqual(db.query("SELECT 1 FROM orbit_shadow"), []);
+    assert.equal(api.studyPatchPreview()?.token, token);
+  }
+  await audit(() => {
+    assert.equal(apply(), 1);
+    assert.deepEqual(db.query("SELECT count(*) FROM orbit_outbox"), [[1]]);
+  });
+  const checkSet = () => {
+    assert.deepEqual(peer.db.query("SELECT name,deleted_at FROM orbit_sets"), [["Exam", 0]]);
+    assert.deepEqual(peer.db.query("SELECT count(*) FROM orbit_set_cards"), [[2]]);
+  };
+  checkSet();
+  assert.deepEqual(peer.db.query("SELECT queue FROM cards ORDER BY id LIMIT 2"), [[-1], [0]]);
+  // Undo reverses the schedule. The separately useful study list remains.
+  await audit(() => db.invoke("Undo"));
+  checkSet();
+  assert.deepEqual(peer.db.query("SELECT queue FROM cards ORDER BY id LIMIT 2"), [[0], [0]]);
+});
+
+for (const first of ["grade", "patch"]) {
+  test(`offline grade and named suspension converge with ${first} first`, async (t) => {
+    const { owner, peer, cardId, apply } = await namedPatch(t);
+    apply();
+    answer(peer.db, cardId, "GOOD", Date.now() - 10000, 750);
+    // Each device worked against the same starting card. If the grade
+    // won, the server rejected the *entire* patch. Checking just the
+    // card queue would overlook a stray set on one of the devices.
+    const [winner, late] = first === "grade" ? [peer, owner] : [owner, peer];
+    const expected = snapshot(winner.db);
+    await step(winner);
+    const page = await late.exchange(signal());
+    assert.deepEqual(
+      page.changes.map((item) => item.verdict),
+      ["accepted", "conflict"],
+    );
+    await checkReplicas([late, winner], 1);
+    for (const replica of [owner, peer]) assertSameRows(expected, snapshot(replica.db));
+  });
+}

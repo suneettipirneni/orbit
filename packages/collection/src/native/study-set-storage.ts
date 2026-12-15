@@ -97,17 +97,51 @@ export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
       throw Error("A study set already uses this name.");
     return trimmed;
   }
-  function create(name: string, cards: CardRef[]) {
-    const id = randomUUID();
-    const set = { id, name: title(name), refs: cards.map(reference) };
-    if (paired) edit({ op: "create", set });
-    else if (
+  function prepareSet(name: string, cards: CardRef[]): Saved {
+    return { id: randomUUID(), name: title(name), refs: cards.map(reference) };
+  }
+  function insertLocal(set: Saved) {
+    if (
       !local()
         .prepare("INSERT OR IGNORE INTO sets VALUES(?,?,?)")
-        .run(id, set.name, JSON.stringify(set.refs)).changes
+        .run(set.id, set.name, JSON.stringify(set.refs)).changes
     )
       throw Error("A study set already uses this name.");
-    return id;
+  }
+  function create(name: string, cards: CardRef[]) {
+    const set = prepareSet(name, cards);
+    if (paired) edit({ op: "create", set });
+    else insertLocal(set);
+    return set.id;
+  }
+
+  // A patch may include a whole list even if the user only changes one
+  // card. Keep the portable references separate from local scheduler IDs.
+  //
+  //   paired    cards + optional set -> one native save -> one upload
+  //   unpaired  private sidecar set -> save cards -> remove set on error
+  //
+  // A paired delete is a new synchronized action with a recovery window.
+  // Never use it to compensate for a failed save. Local profiles retain
+  // their separate private database and need no replica tables or key.
+  function applyPatch(
+    plan: { suspend: number[]; restore: number[] },
+    cards: CardRef[],
+    keepAs?: string,
+  ) {
+    const set = keepAs === undefined ? undefined : prepareSet(keepAs, cards);
+    if (paired || !set) {
+      core.invoke("OrbitStudyPatch", { ...plan, set });
+    } else {
+      insertLocal(set);
+      try {
+        core.invoke("OrbitStudyPatch", plan);
+      } catch (error) {
+        local().prepare("DELETE FROM sets WHERE id=?").run(set.id);
+        throw error;
+      }
+    }
+    return set;
   }
   function change(op: "add" | "remove", id: string, cards: CardRef[]) {
     const refs = cards.map(reference);
@@ -126,6 +160,7 @@ export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
     find,
     read,
     create,
+    applyPatch,
     change,
     rename(id: string, name: string) {
       const next = title(name, id);

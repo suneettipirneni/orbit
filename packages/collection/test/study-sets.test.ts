@@ -79,15 +79,24 @@ test("Study sets are local, exact, persistent and independent of the schedule", 
   assert.throws(() =>
     api.decideStudyPatch({ action: "apply", token: view.token, ids: [c.id], keepAs: "Invalid" }),
   );
-  assert.equal(
+  const apply = () =>
     api.decideStudyPatch({
       action: "apply",
       token: view.token,
       ids: [a.id, b.id],
       keepAs: "Saved with changes",
-    }),
-    2,
-  );
+    });
+  // Local profiles keep sets in a private sidecar. If scheduling fails,
+  // the name must be available for retry and no replica should be created.
+  const original = api.studySets().sets;
+  core.query(`CREATE TEMP TRIGGER fail_patch BEFORE UPDATE ON cards
+    BEGIN SELECT RAISE(ABORT,'save failed'); END`);
+  assert.throws(apply, /save failed/);
+  core.query("DROP TRIGGER fail_patch");
+  assert.deepEqual(state(), before);
+  assert.deepEqual(api.studySets().sets, original);
+  assert.deepEqual(core.query("SELECT 1 FROM sqlite_schema WHERE name='orbit_stream'"), []);
+  assert.equal(apply(), 2);
   assert.deepEqual(recent(), []);
   assert.deepEqual(
     open().rows.map((r) => r.status),

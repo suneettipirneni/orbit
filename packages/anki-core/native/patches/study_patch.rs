@@ -6,9 +6,9 @@
 //!   preview -> validate both lists under the collection lock
 //!                    |
 //!              one savepoint
-//!              suspend -> restore -> capture (if paired) -> commit
-//!                  |         |            |
-//!                  +---------+------------+-- error -> roll back all
+//!              suspend -> restore -> optional set -> capture -> commit
+//!                  |         |            |          |
+//!                  +---------+------------+----------+-- error -> roll back all
 //!
 //! This module lives beside the scheduler's private helpers so Anki still
 //! decides which queue each restored card belongs to and records undo.
@@ -23,6 +23,7 @@ impl Backend {
         &self,
         suspend: Vec<i64>,
         restore: Vec<i64>,
+        save_set: impl FnOnce(&rusqlite::Connection) -> rusqlite::Result<()>,
     ) -> std::result::Result<usize, String> {
         self.with_col(|col| {
             let mut seen = HashSet::new();
@@ -55,6 +56,10 @@ impl Backend {
                 if !restore.is_empty() {
                     col.unsuspend_or_unbury_searched_cards(restore)?;
                 }
+                // Membership belongs to this save but is independent of
+                // scheduler undo. Only the card helpers above register
+                // undo entries. Both kinds of rows reach capture together.
+                save_set(&col.storage.db)?;
                 Ok(())
             })?;
             Ok(col.undo_status().last_step)

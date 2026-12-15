@@ -86,13 +86,6 @@ function planPatch(rows: PatchPreviewRow[], ids: number[]) {
   if (wanted.size) throw Error("Review the current patch before applying it.");
   return { suspend, restore };
 }
-function apply(core: CoreCollection, { suspend, restore }: ReturnType<typeof planPatch>) {
-  // The scheduler owns the transaction. Two separate calls would allow
-  // a failure during restore to leave the first half ready for upload.
-  core.invoke("OrbitStudyPatch", { suspend, restore });
-  return suspend.length + restore.length;
-}
-
 export function studySetStore(core: CoreCollection, profile: string, collectionId: string) {
   let database: DatabaseSync | undefined;
   // A profile may be replaced. Namespace by the Anki collection creation time
@@ -244,15 +237,13 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
         // Validate the entire selection before publishing a set. A rejected
         // preview must never leave a recoverable deletion on another device.
         const plan = planPatch(rows, input.ids);
-        // Anki undo only affects scheduling. Saving the independent set is optional.
-        const created = input.keepAs === undefined ? undefined : create(input.keepAs, draft.cards);
-        try {
-          count = timeline.track(input.ids, false, "Study set", () => apply(core, plan));
-        } catch (error) {
-          if (created) sets.remove(created);
-          throw error;
-        }
-        if (created) timeline.membership(created, "", [], input.keepAs!.trim(), draft.cards);
+        const created = timeline.track(input.ids, false, "Study set", () =>
+          sets.applyPatch(plan, draft.cards, input.keepAs),
+        );
+        count = plan.suspend.length + plan.restore.length;
+        // Scheduler undo leaves the saved list in place. Its timeline
+        // entry therefore has no link to the scheduler's undo step.
+        if (created) timeline.membership(created.id, "", [], created.name, created.refs);
       } else if (input.action === "save") {
         const id = create(input.name, draft.cards);
         timeline.membership(id, "", [], input.name.trim(), draft.cards);

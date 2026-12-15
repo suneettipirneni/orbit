@@ -120,8 +120,21 @@ pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) 
 
 pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
     let tx = db.unchecked_transaction()?;
-    super::require_capture(&tx)?;
-    let all = titles(&tx)?;
+    write(&tx, edit)?;
+    journal::capture(&tx)?;
+    tx.commit()?;
+    Ok(json!({}))
+}
+
+// A standalone edit opens its own transaction above. A named study
+// patch already has one open in the scheduler. Share all validation
+// and SQL here while leaving capture and commit to the caller.
+pub(super) fn write(db: &Connection, edit: Edit) -> Result<()> {
+    if db.is_autocommit() {
+        return Err(InvalidQuery);
+    }
+    super::require_capture(db)?;
+    let all = titles(db)?;
     let active = |id: &str| {
         if all.iter().any(|(k, _, t)| k == id && *t == 0) {
             Ok(())
@@ -148,19 +161,19 @@ pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
     match edit {
         Edit::Create { set } => {
             unique(&set.id, &set.name)?;
-            insert(&tx, &set)?;
+            insert(db, &set)?;
         }
         Edit::Rename { id, name } => {
             active(&id)?;
             unique(&id, &name)?;
-            tx.execute(
+            db.execute(
                 "UPDATE orbit_sets SET name=?1 WHERE id=?2",
                 params![name, id],
             )?;
         }
         Edit::Delete { id } => {
             active(&id)?;
-            tx.execute("UPDATE orbit_sets SET deleted_at=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE id=?1",[id])?;
+            db.execute("UPDATE orbit_sets SET deleted_at=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE id=?1",[id])?;
         }
         Edit::Restore { id, deleted_at } => {
             // The restore button refers to one specific deletion.
@@ -170,18 +183,16 @@ pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
             if deleted_at <= 0 || !all.iter().any(|(k, _, t)| *k == id && *t == deleted_at) {
                 return Err(InvalidQuery);
             }
-            tx.execute("UPDATE orbit_sets SET deleted_at=0 WHERE id=?1", [id])?;
+            db.execute("UPDATE orbit_sets SET deleted_at=0 WHERE id=?1", [id])?;
         }
         Edit::Add { id, refs } => {
             active(&id)?;
-            members(&tx, &id, &refs, true)?;
+            members(db, &id, &refs, true)?;
         }
         Edit::Remove { id, refs } => {
             active(&id)?;
-            members(&tx, &id, &refs, false)?;
+            members(db, &id, &refs, false)?;
         }
     }
-    journal::capture(&tx)?;
-    tx.commit()?;
-    Ok(json!({}))
+    Ok(())
 }

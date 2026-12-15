@@ -122,10 +122,14 @@ Two examples show why the behavioral checks matter.
   A retry from the same preview should send one packet, and one undo should
   reverse both changes. The [local iOS test](../../../mobile/modules/orbit-anki/tests/StudyPatchTests.swift)
   checks retry and history with no relay configured.
+  When the user keeps the imported list, the [set writer](../../../../packages/anki-core/native/src/sync/sets/patch.rs)
+  joins the same save. Fail the card update, membership insert or upload
+  separately. Check that no deleted list appears. Race a grade in both
+  orders and verify the losing operation leaves no partial rows. Undo
+  after a successful save reverses scheduling and keeps the named list.
 - [Rendering a formula](../writer-media.test.ts) can write a file without
   editing a note. Check the downloaded bytes and the empty collection queue.
 
-**Still open.** Exercise failure when saving a named set alongside a patch
-and trace dynamic dispatch and direct database calls on each host. Include
+**Still open.** Trace dynamic dispatch and direct database calls on each host. Include
 both equal and distinct values when extending the field tests. Equal text
 hides an identity change from a comparison by position alone.
