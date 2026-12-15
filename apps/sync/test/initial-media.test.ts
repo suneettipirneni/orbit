@@ -176,6 +176,19 @@ test(
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(7000);
+    // Hold the chart until search has focus. A document-wide view
+    // transition can pause React's input handling between the browser
+    // inserting a character and the new chart committing. Observe the
+    // transition itself so this regression doesn't need lucky timing.
+    let releaseReport!: () => void;
+    const report = new Promise<void>((resolve) => {
+      releaseReport = resolve;
+    });
+    cleanup.push(releaseReport);
+    await page.route("**/api", async (route) => {
+      if (route.request().postDataJSON().command === "statistics") await report;
+      await route.continue();
+    });
     await page.goto(api.url);
     await page.getByText(/Download paused · 2 attachments left/).waitFor();
     assert(!existsSync(path("background.bin")));
@@ -184,7 +197,22 @@ test(
     // That distinguishes a missed keystroke during initial focus from
     // a field being cleared or replaced as attachments finish.
     await input.focus();
-    await input.pressSequentially("Def");
+    await input.pressSequentially("De");
+    await page.getByLabel("Loading study activity").waitFor();
+    const transitions = await page.evaluateHandle(() => {
+      let count = 0;
+      document.startViewTransition = new Proxy(document.startViewTransition, {
+        apply(start, target, args) {
+          count++;
+          return Reflect.apply(start, target, args);
+        },
+      });
+      return () => count;
+    });
+    releaseReport();
+    await page.getByRole("region", { name: "Study overview" }).waitFor();
+    assert.equal(await transitions.evaluate((read) => read()), 0, "chart interrupted deck search");
+    await page.keyboard.press("f");
     assert.equal(await input.inputValue(), "Def", "search text before reconnect");
     assert(await input.evaluate((node) => node === document.activeElement));
     await startRelay(Number(new URL(server.url).port));
