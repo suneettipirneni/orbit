@@ -4,7 +4,7 @@
 
 **73.7% verified · 26.3% remaining**
 
-56 of 76 checks verified. Of the 20 remaining, 9 are partial and 11 are open.
+56 of 76 checks verified. Of the 20 remaining, 10 are partial and 10 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -12,7 +12,7 @@
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 12/15    | 0       | 3    | 80.0%    |
-| 4. Coverage and scale        | 8/19     | 8       | 3    | 42.1%    |
+| 4. Coverage and scale        | 8/19     | 9       | 2    | 42.1%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
 <!-- /sync:summary -->
@@ -102,7 +102,7 @@ It never awards credit based on a test count.
 - [x] Preserve field identity through note type changes, reordering and incompatible schema conversions. [Equal text, removal, rollback and restart](../apps/sync/test/field-layout.test.ts), [iOS restart](../apps/mobile/modules/orbit-anki/tests/FieldLayoutTests.swift) and [incompatible field mappings](../apps/sync/test/field-conversion.test.ts) verify the protocol 5 guard. [Review history](../apps/sync/test/writer-conversion.test.ts) stays on the mapped card. [Older edits](../apps/sync/test/field-compatibility.test.ts) stay available for comparison after a guarded reorder. [In-place schema conversion](../apps/sync/test/writer-schema.test.ts) is blocked on linked profiles.
 - [x] Verify [backup privacy](../apps/sync/test/export.test.ts) and [stock Anki import, database check and reopen](../apps/sync/test/stock-archive.py) for native backups and modern and legacy collection exports.
 - [ ] Compact behind a verified snapshot and recover an expired cursor with pending edits and previously accepted uploads.
-- [ ] Preserve references during media collisions and garbage-collect only after checking all live and recoverable copies.
+- [ ] **Partial** Preserve references during media collisions and garbage-collect only after checking all live and recoverable copies. [Offline additions](../apps/sync/test/media-collision.test.ts) keep different images and recordings attached to the intended notes across restart. [Repair](../apps/sync/test/writer-media.test.ts) protects renamed files. Concurrent package imports, external replacements and safe garbage collection still need coverage.
 - [ ] **Partial** Complete the [release workload matrix](sync-engine.md#budgets-to-test) on reference Mac, iPhone and iPad with at least 1,000 interactions per condition. [Current runs](sync-measurements.md) use one Mac.
 - [ ] **Partial** Meet the input feedback budget of one frame at p95 and 50 ms at p99, including during catch-up. [Mac results](sync-measurements.md#keyboard-grading-in-chrome).
 - [ ] **Partial** Save a grade or ordinary note durably within 30 ms at p95 and 75 ms at p99. [Grade measurements](sync-measurements.md#cost-of-a-grade).

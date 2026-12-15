@@ -6,6 +6,7 @@ export async function requireCurrentMedia(call: Call, context: Context) {
   if (
     current.collectionId !== context.collectionId ||
     current.directory !== context.directory ||
+    current.naming !== context.naming ||
     current.profile !== context.profile
   )
     throw new Error("The open collection changed.");

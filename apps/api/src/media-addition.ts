@@ -13,6 +13,7 @@ export async function storeAttachment(
   return {
     name: await writeCollectionMedia(context.directory, name, chunks, {
       limit,
+      naming: context.naming,
       beforeCommit: () => requireCurrentMedia(call, context),
     }),
   };
@@ -25,6 +26,7 @@ export async function addMedia(call: Call, profile: string) {
   if (!path) return null;
   await requireCurrentMedia(call, context);
   return writeCollectionMedia(context.directory, basename(path), readMediaFile(path, true), {
+    naming: context.naming,
     beforeCommit: () => requireCurrentMedia(call, context),
   });
 }

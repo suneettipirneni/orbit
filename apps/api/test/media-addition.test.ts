@@ -9,12 +9,12 @@ import { python } from "@orbit/collection/test-engine";
 import type { Call, Commands } from "@orbit/contracts";
 import { addMedia, storeAttachment } from "../src/media-addition.ts";
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, naming?: "anki" | "content") {
   const base = await mkdtemp(join(tmpdir(), "orbit-media-add-"));
   t.after(() => rm(base, { recursive: true, force: true }));
   const directory = join(base, "node.media");
   await mkdir(directory);
-  const context = { directory, profile: "User 1", collectionId: "one" };
+  const context = { directory, naming, profile: "User 1", collectionId: "one" };
   const call: Call = async (command) => {
     assert.equal(command, "noteMediaContext");
     return { ...context } as Commands[typeof command]["output"];
@@ -45,10 +45,14 @@ test("attachment names and sync entries agree with the installed Anki writer", a
   ];
   await writeFile(join(directory, "Diagram.SVG"), "existing");
   const reference = JSON.parse(
-    execFileSync(python, [join(import.meta.dirname, "fixtures/attachment-names.py"), base], {
-      input: JSON.stringify(cases),
-      encoding: "utf8",
-    }),
+    execFileSync(
+      process.env.ORBIT_STOCK_ANKI_PYTHON || python,
+      ["-I", join(import.meta.dirname, "fixtures/attachment-names.py"), base],
+      {
+        input: JSON.stringify(cases),
+        encoding: "utf8",
+      },
+    ),
   );
   const names = [];
   for (const [name, data] of cases) names.push((await save(name, data)).name);
@@ -122,4 +126,49 @@ test("a failed sync-entry write rolls back the new file and permits retry", asyn
   } finally {
     db.close();
   }
+});
+
+test("paired additions reserve the content suffix across Unicode normalization and retries", async (t) => {
+  const { directory, save } = await fixture(t, "content");
+  const long = "星".repeat(58) + ".MP3";
+  const first = await save(long, "first");
+  assert.match(first.name, /^星+-[0-9a-f]{32}\.mp3$/);
+  assert(Buffer.byteLength(first.name) <= 120);
+  assert.deepEqual(await save(first.name, "first"), first);
+  const other = await save(long, "second");
+  assert.notEqual(first.name, other.name);
+  const composed = await save("Café.WAV", "voice");
+  assert.deepEqual(await save("Cafe\u0301.wav", "voice"), composed);
+  const noExtension = await save("file", "text");
+  assert.match(noExtension.name, /^file-[0-9a-f]{32}$/);
+  const hidden = await save(".photo.png", "picture");
+  assert(!hidden.name.startsWith("."));
+  assert.equal((await readdir(directory)).length, 5);
+});
+
+test("the desktop picker and editor share a name and refuse a changed destination", async (t) => {
+  const { base, context, call, directory, save } = await fixture(t, "content");
+  const path = join(base, "chart.png");
+  await writeFile(path, "diagram");
+  const picker: Call = async (command, input) =>
+    command === "chooseMediaFile" ? path : call(command, input);
+  const selected = await addMedia(picker, context.profile);
+  assert(selected);
+  assert.notEqual(selected, "chart.png");
+  assert.deepEqual(await save("chart.png", "diagram"), { name: selected });
+  await writeFile(join(directory, selected), "outside change");
+  await assert.rejects(save("chart.png", "diagram"), /checksum filename/);
+  assert.equal(await readFile(join(directory, selected), "utf8"), "outside change");
+  assert.deepEqual(await readdir(directory), [selected]);
+});
+
+test("changing attachment policy mid-upload prevents publication under stale rules", async (t) => {
+  const { context, directory, call } = await fixture(t, "anki");
+  async function* upload() {
+    yield Buffer.from("start");
+    context.naming = "content";
+    yield Buffer.from("end");
+  }
+  await assert.rejects(storeAttachment(call, "voice.wav", upload(), 128), /collection changed/);
+  assert.deepEqual(await readdir(directory), []);
 });

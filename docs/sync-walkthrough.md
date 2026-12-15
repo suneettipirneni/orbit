@@ -465,6 +465,32 @@ Phone has saved    yes        no        preview     no
 
 The [media journal](../packages/anki-core/native/src/media/preview.rs) records two facts together. It has permission to publish the verified image, and it depends on the history that supplied it. On restart the phone still needs the second video piece. It also needs to know the server hasn't lost the image. The server checks both positions before answering. If the history differs, attachment sync pauses while grade sync continues. A [browser test](../apps/sync/test/media-checkpoint.test.ts) follows a grade to the other device during that pause.
 
+### What if two offline notes add a file called chart.png?
+
+Both devices can see an empty folder. A local check for an existing file
+would let both notes use the same name, even if one image shows rainfall
+and the other shows temperature. Whichever file arrived last would then
+appear on both cards.
+
+For a paired profile, the [attachment writer](../packages/anki-renderer/src/node/media/write.ts)
+computes a SHA-256 digest while saving the file. It adds the first 32 hex
+characters to the filename before returning it to the editor. The editor
+stores this name in the note. Here the suffixes are shortened for display.
+
+```text
+Device A    chart.png   rainfall     -> chart-18be...png -> rainfall note
+Device B    chart.png   temperature  -> chart-a431...png -> temperature note
+```
+
+The writer checks the full digest before reusing a file. No server request
+is involved. The [two-replica test](../apps/sync/test/media-collision.test.ts)
+restarts both authors and sends the notes and files in different orders.
+
+This rule applies to new editor uploads and desktop file picks. Existing
+references stay intact. Local-only profiles retain Anki's naming behavior.
+Replacing a file in place still changes every reference to that filename.
+Concurrent external replacements require a separate recovery decision.
+
 ### What if the picture is the question?
 
 Imagine the front says “Which planet is this?” and the picture hasn't arrived. Timing out and recording **Again** would count a memory failure even though you never saw the planet.

@@ -24,6 +24,23 @@ export function hashedMediaFilename(name: string, sha1: string) {
   return stem + "-" + sha1 + "." + ext;
 }
 
+// Two offline editors can both see an empty directory. Reserve the
+// content suffix before shortening the stem, or long names could lose
+// the only part that distinguishes those files. Anki limits names in
+// UTF-8 bytes. The media scanner also skips names starting with a dot.
+export function contentMediaFilename(normalized: string, digest: string) {
+  const name = normalizeMediaFilename(normalized.toLowerCase()).replace(/^\.+/, "");
+  const suffix = "-" + digest.slice(0, 32);
+  // A user can pick a file previously exported by Orbit. Recognize the
+  // suffix before shortening the stem so another round trip is stable.
+  const dot = name.lastIndexOf(".");
+  const original = dot < 0 ? name : name.slice(0, dot);
+  if (original.endsWith(suffix)) return name;
+  const { stem, ext } = splitFilename(name, 120 - suffix.length);
+  const base = (stem || "file") + suffix;
+  return ext ? base + "." + ext : base;
+}
+
 export function normalizeMediaFilename(name: string) {
   const nfc = name.normalize("NFC");
   let normalized = Array.from(nfc)

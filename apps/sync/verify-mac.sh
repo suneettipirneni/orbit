@@ -42,7 +42,7 @@ pnpm --filter @orbit/sync-client run coverage
 # instead of how many browser instances can start at the same instant.
 node --test --test-concurrency=3 \
   apps/sync/test/*.test.ts \
-  apps/api/test/{server,template-frame,browser-toggles,card-preview}.test.ts \
+  apps/api/test/{server,template-frame,browser-toggles,card-preview,media-addition}.test.ts \
   packages/study-sync/test/*.test.ts \
   apps/mobile/test/*.test.ts \
   packages/anki-core/test/*.test.ts \

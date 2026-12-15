@@ -731,7 +731,13 @@ export interface Commands
   };
   noteMediaContext: {
     input: Record<string, never>;
-    output: { directory: string; collectionId: string; profile: string };
+    output: {
+      directory: string;
+      collectionId: string;
+      profile: string;
+      /** The collection owner decides how new attachment references are allocated. */
+      naming?: "anki" | "content";
+    };
   };
   noteImage: { input: { name: string; data?: string }; output: { name?: string; url?: string } };
   editableNote: { input: EditTarget; output: EditableNote };

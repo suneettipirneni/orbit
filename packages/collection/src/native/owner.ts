@@ -120,7 +120,12 @@ export function openOwner(
         }),
       };
     },
-    noteMediaContext: () => ({ directory: core.mediaDirectory, collectionId, profile }),
+    noteMediaContext: (): Commands["noteMediaContext"]["output"] => ({
+      directory: core.mediaDirectory,
+      collectionId,
+      profile,
+      naming: orbit ? "content" : "anki",
+    }),
     mediaUsageContext(input: Commands["mediaUsageContext"]["input"]) {
       if (input.collectionId !== collectionId || input.profile !== profile)
         throw Error("The open collection changed.");
