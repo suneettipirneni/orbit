@@ -260,9 +260,25 @@ The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) rememb
 
 ## 4. Why is a sent grade still waiting?
 
-In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay log](../apps/sync/src/log.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
+In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay write transaction](../apps/sync/src/log/append.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
 
-If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay/exchange.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
+### How does the Mac learn that the phone saved a grade?
+
+While the Mac is caught up, the [HTTP handler](../apps/sync/src/http.rs) can hold its request open. It subscribes before checking the latest position. Otherwise a grade arriving between that check and the subscription could go unnoticed until the next poll.
+
+```text
+phone uploads A    relay saves A at 42       phone loses its reply
+                         |
+                         +--> wake Mac --> send page --> apply 42 --> refresh readers
+
+phone retries A    relay finds A at 42       phone receives its echo
+                         |
+                         +--> no new position, Mac keeps waiting
+```
+
+The [log](../apps/sync/src/log.rs) wakes readers only after a successful commit advances the latest position. The [page builder](../apps/sync/src/log/page.rs) then selects the changes that fit in each response. A wake tells the Mac to read the log. Its [local subscribers](../packages/sync-client/src/session/publication.ts) hear about the grade after the Mac saves it. If the Mac is asleep or offline, it picks up from its saved position when it reconnects.
+
+If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay/pipeline.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
 
 ### What happens if the server runs out of space?
 

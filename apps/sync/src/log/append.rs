@@ -1,0 +1,131 @@
+//! The write half of an exchange. The caller still owns the log lock.
+//! Each packet can depend on decisions for earlier packets in this batch,
+//! so even a retry check must read through the same transaction.
+//!
+//!   old head 40 -> accept A at 41 -> reject changed bytes for B
+//!                \____________________________________________/
+//!                               rollback to 40
+//!
+//! Only a successful commit gives the caller permission to wake readers.
+//! Page construction can still fail afterwards. Retrying the original
+//! bytes must return the same decision without creating a new position.
+
+use super::{checkpoint, compatibility, head, storage_error, Head};
+use crate::{
+    authority, fragments,
+    media::Hints,
+    protocol::{Exchange, Packet},
+};
+use axum::http::StatusCode;
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+
+/// Positions before and after this transaction, equal for a pure read
+/// or a batch made entirely of previously committed operations.
+pub(super) struct Commit {
+    pub previous: i64,
+    pub through: i64,
+}
+
+pub(super) fn commit(
+    db: &mut Connection,
+    collection: bool,
+    request: &Exchange,
+    hints: &Hints,
+) -> Result<Commit, StatusCode> {
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(storage_error)?;
+    let old = head(&tx).map_err(storage_error)?;
+    // A writer may have raised the minimum since HTTP admission.
+    // Check inside the same transaction that assigns server order.
+    let current = Head {
+        cursor: old,
+        minimum: collection
+            .then(|| compatibility::minimum(&tx))
+            .transpose()
+            .map_err(storage_error)?,
+    };
+    if !current.accepts(request.protocol) {
+        return Err(StatusCode::UPGRADE_REQUIRED);
+    }
+    checkpoint::verify(&tx, request.cursor, old, request.checkpoint.as_deref())?;
+    // A phone may have saved through 40 and received confirmation
+    // that its upload was stored at 90. If a restore lost rows 81-90,
+    // checking 40 alone would let a dependent edit arrive before its
+    // parent. Check both promises before writing any part of the batch.
+    if let Some(receipt) = &request.receipt {
+        checkpoint::verify(&tx, receipt.cursor, old, Some(&receipt.checkpoint))?;
+    }
+    for (i, packet) in request.packets.iter().enumerate() {
+        record(&tx, collection, packet, hints, i)?;
+    }
+    let through = head(&tx).map_err(storage_error)?;
+    if through > old && request.protocol > current.minimum {
+        if let Some(version) = request.protocol {
+            compatibility::advance(&tx, version).map_err(storage_error)?;
+        }
+    }
+    tx.commit().map_err(storage_error)?;
+    Ok(Commit {
+        previous: old,
+        through,
+    })
+}
+
+// The index is the packet's original slot in the request. Even a retry
+// that adds no log row occupies a slot in the parallel media hints.
+fn record(
+    tx: &Transaction<'_>,
+    collection: bool,
+    packet: &Packet,
+    hints: &Hints,
+    i: usize,
+) -> Result<(), StatusCode> {
+    // Compare retries in SQLite without copying the ciphertext
+    // back into the request handler.
+    let prior: Option<bool> = tx
+        .prepare_cached("SELECT body=?2 FROM changes WHERE id=?1")
+        .map_err(storage_error)?
+        .query_row(params![packet.id, packet.body], |r| r.get(0))
+        .optional()
+        .map_err(storage_error)?;
+    match prior {
+        Some(false) => return Err(StatusCode::CONFLICT),
+        Some(true) => return Ok(()),
+        None => {}
+    }
+    let verdict = if collection {
+        match fragments::record(tx, packet)? {
+            fragments::Record::AlreadyStored => return Ok(()),
+            fragments::Record::Complete { id, header } => Some(authority::decide(tx, id, &header)?),
+            fragments::Record::Partial => Some("staged"),
+            fragments::Record::Whole => {
+                let length = authority::header_size(&packet.body, packet.body.len())?;
+                Some(authority::decide(tx, &packet.id, &packet.body[..length])?)
+            }
+        }
+    } else {
+        None
+    };
+    tx.execute(
+        "INSERT INTO changes(id,body) VALUES(?1,?2)",
+        params![packet.id, packet.body],
+    )
+    .map_err(storage_error)?;
+    // Capture the position before inserting the digest. SQLite's
+    // last_insert_rowid belongs to the most recent INSERT, which
+    // could otherwise be a row in a completely different table.
+    let cursor = tx.last_insert_rowid();
+    let prefix = if collection { packet.body.as_str() } else { "" };
+    checkpoint::append(tx, cursor, &packet.id, prefix, verdict).map_err(storage_error)?;
+    if let Some(value) = verdict {
+        tx.execute(
+            "INSERT INTO decisions VALUES(?1,?2)",
+            params![cursor, value],
+        )
+        .map_err(storage_error)?;
+    } else {
+        hints.record(tx, i, cursor).map_err(storage_error)?;
+    }
+    Ok(())
+}

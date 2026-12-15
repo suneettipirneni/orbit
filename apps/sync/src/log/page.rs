@@ -14,20 +14,77 @@
 //! submitted IDs. New rows all belong to this exchange because the writer
 //! still owns the lock. Releasing it earlier requires preserving both bounds.
 
-use super::storage_error;
-use crate::protocol::{Entry, Window};
+use super::{append::Commit, checkpoint, storage_error};
+use crate::{
+    media::Hints,
+    protocol::{Entry, Exchange, Page, Window},
+};
 use axum::http::StatusCode;
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 
 const PAGE: usize = 256 * 1024;
 
-pub(super) struct Echoes<'a> {
-    pub previous_head: i64,
-    pub submitted: HashSet<&'a str>,
+// Build a reply only after the whole batch has passed the byte-for-byte
+// retry check. A matching ID from an earlier request is insufficient to
+// omit its body. Only this request proves the caller still has the bytes.
+pub(super) fn response(
+    db: &Connection,
+    collection: bool,
+    request: &Exchange,
+    window: Window,
+    hints: &Hints,
+    committed: Commit,
+) -> Result<Page, StatusCode> {
+    let through = committed.through;
+    let compact = matches!(window, Window::Delta);
+    let submitted = if compact {
+        request
+            .packets
+            .iter()
+            .map(|packet| packet.id.as_str())
+            .collect()
+    } else {
+        HashSet::new()
+    };
+    let changes = read(
+        db,
+        request.cursor,
+        through,
+        window,
+        collection,
+        Echoes {
+            previous_head: committed.previous,
+            submitted,
+        },
+    )?;
+    let preview = match changes.last() {
+        Some(last) if last.cursor < through => hints.preview(db, last.cursor)?,
+        _ => Vec::new(),
+    };
+    let end = changes.last().map_or(request.cursor, |entry| entry.cursor);
+    let checkpoints = request
+        .checkpoint
+        .as_ref()
+        .map(|_| checkpoint::positions(db, end, through))
+        .transpose()
+        .map_err(storage_error)?;
+    Ok(Page {
+        checkpoints,
+        encoding: None,
+        preview,
+        delta: compact.then_some(1),
+        head: through,
+        changes,
+    })
 }
 
-pub(super) fn read(
+struct Echoes<'a> {
+    previous_head: i64,
+    submitted: HashSet<&'a str>,
+}
+
+fn read(
     db: &Connection,
     cursor: i64,
     through: i64,
