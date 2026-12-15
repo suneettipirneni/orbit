@@ -2,10 +2,11 @@
 // Both serve the same encrypted manifest. A phone that checks only the
 // cursor or the file hash would happily install from the wrong relay.
 import assert from "node:assert/strict";
-import { cpSync, readFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { devices } from "../devices.ts";
+import { run } from "./relay-command.ts";
 import { snapshot } from "../snapshot.ts";
 import { fixture, grade, startRelay } from "./fixture.ts";
 import { publishOriginal } from "./snapshot-fixture.ts";
@@ -21,7 +22,8 @@ export async function iosSnapshot(t: TestContext) {
   grade(offline.db, "good");
   await offline.step(false, AbortSignal.timeout(5000));
   assert.equal(offline.status().cursor, 1);
-  config.url = (await group.startRelay()).url;
+  const live = await group.startRelay();
+  config.url = live.url;
   const { root, objects } = await publishOriginal(group);
   const writer = connect(mac);
   grade(writer.db, "easy");
@@ -30,14 +32,29 @@ export async function iosSnapshot(t: TestContext) {
   assert.equal(prefix.cursor, 1);
   cpSync(objects, join(relay, "objects"), { recursive: true });
   cpSync(join(relay, "objects"), join(earlier, "objects"), { recursive: true });
-  const file = join(root, "confirmed.orbit");
-  await devices(root, "invite", file, prefix.manifest);
-  const invite = JSON.parse(readFileSync(file, "utf8"));
   // A second answer arrives after publication. The phone must apply it
   // exactly once and still be able to grade the last card offline.
   grade(writer.db, "easy");
   await writer.step(false, AbortSignal.timeout(5000));
   assert.equal(writer.status().cursor, 2);
+  // The invitation starts at one but the active SQLite log now starts
+  // after two. Resume through the archived answer, then send review three.
+  const blocks = join(root, "next-objects");
+  const throughTwo = await snapshot(root, blocks);
+  assert(throughTwo.retention && throughTwo.cursor === 2);
+  cpSync(blocks, join(relay, "objects"), { recursive: true });
+  const receipt = join(root, "receipt");
+  writeFileSync(receipt, throughTwo.retention);
+  const backup = join(root, "backup");
+  const fresh = join(root, "restored");
+  await run("--backup", relay, backup);
+  await live.close();
+  await run("--restore-packed", backup, fresh, "--retain-from", receipt);
+  await startRelay(cleanup, fresh, Number(new URL(config.url).port));
+  await devices(root, "resume", group.owner.device);
+  const file = join(root, "confirmed.orbit");
+  await devices(root, "invite", file, prefix.manifest);
+  const invite = JSON.parse(readFileSync(file, "utf8"));
   return {
     invite,
     fork: { ...invite, version: 1, url: fork.url, token: phoneConfig.token },

@@ -29,19 +29,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = match args.as_slice() {
         [flag, from, to] if flag.as_os_str() == "--backup" => return backup::create(from, to),
         [flag, from, to, options @ ..] if flag.as_os_str() == "--restore" || flag.as_os_str() == "--restore-packed" => {
-            let registry = match options {
-                [] => None,
-                [option, source] if option.as_os_str() == "--revocations-from" => Some(source.as_path()),
-                _ => return Err("Expected --revocations-from STOPPED_RELAY_DIRECTORY".into()),
-            };
-            return backup::restore(from, to, flag.as_os_str() == "--restore-packed", registry);
+            return backup::restore(from, to, flag.as_os_str() == "--restore-packed", options);
         }
         [flag, from] if flag.as_os_str() == "--verify" => return backup::verify(from),
         [root] if !root.as_os_str().to_string_lossy().starts_with("--") => root,
-        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | (--restore | --restore-packed) BACKUP NEW_DIRECTORY [--revocations-from STOPPED_RELAY_DIRECTORY]".into()),
+        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | (--restore | --restore-packed) BACKUP NEW_DIRECTORY [--retain-from RECEIPT] [--revocations-from STOPPED_RELAY_DIRECTORY]".into()),
     };
     let access = access::Access::open(root)?;
-    let log = log::Log::open_schema(root.join("stream.sqlite"), &schema::schema()?)?;
+    let log = log::Log::open_schema_with_archive(
+        root.join("stream.sqlite"),
+        &schema::schema()?,
+        &root.join("objects"),
+    )?;
     let media = log::Log::open_media(root.join("media.sqlite"))?;
     capacity::configure(&log, "ORBIT_COLLECTION_MAX_BYTES")?;
     capacity::configure(&media, "ORBIT_MEDIA_MAX_BYTES")?;

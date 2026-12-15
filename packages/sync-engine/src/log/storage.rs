@@ -14,6 +14,18 @@ impl Log {
         Self::open_collection(path, schema.rules())
     }
 
+    /// Only the host chooses where encrypted recovery blocks live.
+    pub fn open_schema_with_archive(
+        path: impl AsRef<Path>,
+        schema: &crate::schema::Schema,
+        root: &Path,
+    ) -> Result<Self> {
+        let db = Connection::open(path)?;
+        db.execute_batch("PRAGMA trusted_schema=OFF")?;
+        Self::attach_archive(&db, root)?;
+        Self::new(db, schema.rules())
+    }
+
     pub fn open_collection(path: impl AsRef<Path>, rules: Rules) -> Result<Self> {
         Self::new(Connection::open(path)?, rules)
     }

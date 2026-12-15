@@ -19,6 +19,7 @@
 //! even when intervening edits have changed the resource heads.
 
 mod append;
+mod archive;
 mod capacity;
 mod packing;
 mod storage;

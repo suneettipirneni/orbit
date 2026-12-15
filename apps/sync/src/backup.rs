@@ -12,6 +12,7 @@
 
 mod databases;
 mod files;
+mod retention;
 
 use sha2::{Digest, Sha256};
 use std::{
@@ -57,6 +58,7 @@ pub fn create(source: &Path, archive: &Path) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
+    databases::check_inventory(archive)?;
     let digest = fingerprint(archive, None)?;
     files::sync_directory(archive)?;
     let mut seal = files::new_file(&archive.join(SEAL))?;
@@ -84,7 +86,25 @@ pub fn verify(archive: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn restore(archive: &Path, target: &Path, pack: bool, registry: Option<&Path>) -> Result<()> {
+pub fn restore(
+    archive: &Path,
+    target: &Path,
+    pack: bool,
+    options: &[std::path::PathBuf],
+) -> Result<()> {
+    // Parse before creating a directory. Only a packed copy has the
+    // storage layout that can move its older bodies to recovery files.
+    let (proof, options) = match options {
+        [option, file, rest @ ..] if option.as_os_str() == "--retain-from" && pack => {
+            (Some(file.as_path()), rest)
+        }
+        _ => (None, options),
+    };
+    let registry = match options {
+        [] => None,
+        [option, source] if option.as_os_str() == "--revocations-from" => Some(source.as_path()),
+        _ => return Err("Expected --revocations-from STOPPED_RELAY_DIRECTORY".into()),
+    };
     if let Some(root) = registry {
         files::outside(root, target)?;
     }
@@ -92,10 +112,11 @@ pub fn restore(archive: &Path, target: &Path, pack: bool, registry: Option<&Path
     // Hash the copy before SQLite opens any database. Only the three
     // fixed files and checked seed objects travel to this directory.
     check(archive, Some(target))?;
+    databases::check_inventory(target)?;
     // The seal must match before either stream changes. A failure in
     // the second conversion still leaves access.sqlite unpublished.
     if pack {
-        databases::pack(target)?;
+        databases::pack(target, proof)?;
     }
     let grants = target.join("grants.sqlite");
     databases::restrict_access(&grants, registry)?;

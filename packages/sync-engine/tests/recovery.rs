@@ -2,6 +2,7 @@
 //! Only the tests that require a second SQLite connection touch disk.
 
 mod recovery {
+    mod archive;
     mod checkpoints;
     mod media;
     mod transfers;

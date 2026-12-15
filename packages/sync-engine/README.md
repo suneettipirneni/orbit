@@ -99,6 +99,31 @@ each packet ID, cursor and wire body. It keeps the full replay history.
 Opening a log selects the matching writer automatically. Hosts need a
 packed-aware engine for all subsequent writes, including after another restore.
 
+## Keeping older cursors readable
+
+A host can use `Log::archive_prefix` on an isolated, packed restore after
+authenticating a confirmed snapshot. The [writer](src/log/archive/writer.rs)
+moves older ciphertext into content-addressed files and retains the ID and
+decision at each position. The host supplies the object directory and checks
+the sealed backup. The engine checks the collection checkpoint, monotonic
+boundary and required files. Keep all recovery objects with the database.
+
+```text
+                     retained prefix      active suffix
+collection cursor    1   2   3   4    |   5   6   7
+packet bytes         recovery files   |   SQLite
+decisions and IDs    <--------- SQLite ------------>
+```
+
+Open a file-backed collection with `Log::open_schema_with_archive`.
+For a caller-owned connection use `Log::attach_archive` before opening
+or repacking, then close it after maintenance. The connection reads one
+verified block at a time. The [pager](src/log/page.rs) and retry comparison
+share the same view, so crossing the boundary cannot change a verdict or
+make a retry with different bytes valid. Validate the frozen backup's
+inventory with `Log::check_archive_inventory` before sealing it. See the
+[host procedure](../../apps/sync/README.md#archive-older-collection-packets-during-restore).
+
 ## Recovery tests and coverage
 
 Run `cargo test --locked --manifest-path packages/sync-engine/Cargo.toml` from

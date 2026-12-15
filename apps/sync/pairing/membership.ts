@@ -42,3 +42,23 @@ export function certificate(seed: string, role: "owner" | "device" | "invite", t
     signature: sign(null, Buffer.from(message), key(seed)).toString("hex"),
   };
 }
+
+// The relay cannot decrypt the snapshot. Sign the exact checkpoint that
+// was replayed and the IDs it must retain, including the original seed
+// and its media. Never put the owner secret or a filename in this proof.
+// The host checks the signature over all lines following the first one.
+export function signRetention(
+  seed: string,
+  position: { cursor: number; checkpoint: string },
+  manifest: string,
+  objects: string[],
+) {
+  const body = [
+    "Orbit/retention/v1",
+    position.cursor,
+    position.checkpoint,
+    manifest,
+    ...objects,
+  ].join("\n");
+  return sign(null, Buffer.from(body), key(seed)).toString("hex") + "\n" + body;
+}

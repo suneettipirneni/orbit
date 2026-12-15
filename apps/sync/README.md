@@ -836,6 +836,52 @@ as long as the backup includes the history it already saw.
 cannot append to packed logs. A normal backup and restore of a packed relay
 preserves that format. Devices use the same wire protocol throughout.
 
+### Archive older collection packets during restore
+
+This optional procedure reduces the active SQLite file for a signed
+enrollment. It keeps the encrypted history on disk. Budget space for
+both the restored databases and the recovery files. For a small library
+the index can cost more space than it saves. The database quota covers
+SQLite pages only. Monitor the size of `objects/` separately.
+
+1. On the original trusted desktop, build a [confirmed snapshot](#start-a-new-replica-from-a-confirmed-snapshot)
+   and request a signed receipt. Choose a fresh directory and a separate
+   receipt file. Keep `owner.json` on the trusted desktop.
+
+   ```sh
+   node apps/sync/snapshot.ts .orbit-data/pair .orbit-data/confirmed-objects .orbit-data/retention.txt
+   ```
+
+2. Copy the contents of `confirmed-objects/` into the host's existing
+   `objects/`. Keep every existing file. Transfer `retention.txt` separately,
+   outside that directory. The receipt lists opaque object IDs, the collection
+   position, its history digest and an owner signature. It contains no keys.
+3. Follow the backup and restore procedure above. Make the backup **after**
+   copying the snapshot objects. Prevent writes between the final backup and
+   cutover. Use the signed receipt when restoring into a fresh directory.
+
+   ```sh
+   orbit-sync --restore-packed /srv/backups/before-upgrade /srv/orbit/recovered \
+     --retain-from /srv/retention.txt
+   ```
+
+   When carrying forward newer revocations, append `--revocations-from STOPPED_RELAY_DIRECTORY`.
+   Keep the original relay offline and follow the normal device approval checks.
+   Use the current server for all future starts and restores of this copy.
+
+The host verifies the enrollment signature, the snapshot inventory and
+the exact history at the signed position. It moves packet bodies through
+that position into immutable recovery files. It keeps operation IDs,
+checkpoints, decisions and resource versions in SQLite. Later receipts can
+advance this boundary. Ordinary backups include the recovery files and
+refuse to seal a copy if any required file is missing.
+
+An older device still sends its saved cursor. The relay reads missing
+packets from recovery files and then from SQLite. Lost replies use the
+same byte comparison as live uploads. **Never delete the recovery files.**
+This procedure preserves old cursors and deleted content. Permanent
+expiration and snapshot replacement of existing devices remain unsupported.
+
 ### Recover a missing attachment journal
 
 Keep `collection.media` and `orbit-media` together when backing up a closed

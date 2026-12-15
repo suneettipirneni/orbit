@@ -86,6 +86,15 @@ impl Authority {
         Ok(None)
     }
 
+    pub(super) fn verifies_statement(&self, message: &[u8], signature: &[u8]) -> bool {
+        let Ok(bytes) = hex::decode(&self.0) else {
+            return false;
+        };
+        UnparsedPublicKey::new(&ED25519, bytes)
+            .verify(message, signature)
+            .is_ok()
+    }
+
     // Keep this canonical encoding aligned with pairing/membership.ts.
     // Each field is fixed vocabulary, lowercase hex, or empty.
     fn message(&self, role: Role, hash: &str, delegate: &str, issuer: &str) -> String {

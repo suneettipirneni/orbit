@@ -38,7 +38,18 @@ pub(super) struct Layout {
 
 impl Layout {
     pub fn open(db: &Connection) -> Result<Self> {
-        if packed(db)? {
+        if db.table_exists(None, "archive_index")? {
+            // The same view supplies the exact bytes for deduplication
+            // and paging. A retained ID alone cannot authorize a retry.
+            db.prepare("SELECT * FROM temp.restored_changes LIMIT 0")?;
+            db.execute_batch(
+                "CREATE TEMP VIEW wire_changes AS SELECT * FROM temp.restored_changes;",
+            )?;
+            Ok(Self {
+                insert: "INSERT INTO changes(id,payload) VALUES(?1,unhex(?2))",
+                matches: "SELECT body=?2 FROM temp.restored_changes WHERE id=?1",
+            })
+        } else if packed(db)? {
             db.execute_batch(
                 "CREATE TEMP VIEW wire_changes AS
                 SELECT cursor,id,body,2*octet_length(payload) AS wire_size FROM main.changes",
@@ -106,11 +117,16 @@ fn verify_chain(db: &Connection, head: i64) -> Result<()> {
     let collection = db.table_exists(None, "collection_format")?;
     let mut previous = [0_u8; 32];
     let mut cursor = 0;
-    let mut stmt = db.prepare(
-        "SELECT cursor,id,substr(body,1,?1),verdict,digest FROM changes
+    let source = if db.table_exists(None, "archive_index")? {
+        "temp.restored_changes"
+    } else {
+        "main.changes"
+    };
+    let mut stmt = db.prepare(&format!(
+        "SELECT cursor,id,substr(body,1,?1),verdict,digest FROM {source}
          LEFT JOIN decisions USING(cursor) LEFT JOIN checkpoints USING(cursor)
-         ORDER BY cursor",
-    )?;
+         ORDER BY cursor"
+    ))?;
     let mut rows = stmt.query([if collection { fragments::ID } else { 0 }])?;
     while let Some(row) = rows.next()? {
         cursor += 1;

@@ -1067,7 +1067,9 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   runs the script. The phone must receive its result without acquiring the script.
   A third desktop now joins from a [confirmed snapshot](../apps/sync/README.md#start-a-new-replica-from-a-confirmed-snapshot)
   taken after the answer. Its starting schedule and later undo must match both reference
-  states. Retention and recovery of existing devices with unsent edits remain separate work.
+  states. [Signed retention](../apps/sync/README.md#archive-older-collection-packets-during-restore)
+  moves older encrypted packets out of SQLite. A returning device can still replay each
+  decision. Removing the last copy of this history requires a separate recovery path.
 - The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes
   to it that touch app, package or build paths. It runs the [Mac checks](../apps/sync/README.md#verify)
   with the Rust relay, Chrome, Electron, an [iOS simulator](../apps/mobile/README.md)

@@ -45,6 +45,19 @@ fn valid(s: &str) -> bool {
     s.len() == 64 && valid_hex(s)
 }
 
+// Only the owner of this enrollment may authorize a retention floor.
+// Reuse startup pin checks before trusting even a correctly signed backup.
+pub(crate) fn verify_retention(
+    db: &Connection,
+    message: &[u8],
+    signature: &[u8],
+) -> Result<(), Box<dyn std::error::Error>> {
+    if !Authority::load(Some(db))?.is_some_and(|root| root.verifies_statement(message, signature)) {
+        return Err("Invalid owner signature for retention.".into());
+    }
+    Ok(())
+}
+
 pub struct Access {
     authority: Option<Authority>,
     account: Option<account::Account>,

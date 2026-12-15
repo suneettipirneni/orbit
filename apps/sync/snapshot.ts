@@ -8,13 +8,14 @@
 //
 // The new manifest is the commit point. Never change the owner's default
 // seed. Older clients and interrupted joins still need the original.
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildConfirmedCopy, verifyReplicaSeed } from "@orbit/collection/native/replica";
 import { installSeedFile, readSeedManifest } from "./pairing/download.ts";
 import { type Owner, verifier } from "./pairing/grants.ts";
 import { objectId } from "./pairing/format.ts";
+import { signRetention } from "./pairing/membership.ts";
 import { objectWriter } from "./pairing/objects.ts";
 
 export async function snapshot(
@@ -62,7 +63,15 @@ export async function snapshot(
         Buffer.from(JSON.stringify({ ...manifest, database, confirmed })),
         "manifest",
       );
-      return { manifest: id, cursor: position.cursor };
+      const retention =
+        owner.signingSeed &&
+        signRetention(owner.signingSeed, position, id, [
+          owner.seed.manifest,
+          ...manifest.database.chunks,
+          ...database.chunks,
+          ...manifest.media.flatMap((file) => file.chunks),
+        ]);
+      return { manifest: id, cursor: position.cursor, retention };
     } catch (error) {
       await rm(objects, { recursive: true, force: true });
       throw error;
@@ -73,13 +82,19 @@ export async function snapshot(
 }
 
 if (import.meta.main) {
-  const [, , root, objects] = process.argv;
+  const [, , root, objects, receipt] = process.argv;
   if (!root || !objects)
-    throw Error("Usage: node apps/sync/snapshot.ts PAIR_DIRECTORY NEW_OBJECT_DIRECTORY");
+    throw Error(
+      "Usage: node apps/sync/snapshot.ts PAIR_DIRECTORY NEW_OBJECT_DIRECTORY [NEW_RECEIPT_FILE]",
+    );
   const result = await snapshot(root, objects).catch((error) => {
     if (error instanceof SyntaxError) throw Error("Check the enrollment files.");
     throw error;
   });
+  if (receipt) {
+    if (!result.retention) throw Error("Retention requires a signed enrollment.");
+    await writeFile(receipt, result.retention, { flag: "wx", mode: 0o600, flush: true });
+  }
   console.log("Confirmed collection through", result.cursor);
   console.log("Snapshot manifest", result.manifest);
 }

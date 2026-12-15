@@ -105,16 +105,35 @@ pub(super) fn save(root: &Path, archive: &Path) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn check_inventory(target: &Path) -> Result<()> {
+    let db = open(
+        &target.join("stream.sqlite"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )?;
+    crate::log::Log::check_archive_inventory(&db, &target.join("objects"))
+        .map_err(|_| "Missing or invalid archived history. Keep the original relay.")?;
+    Ok(())
+}
+
 // Application code selects the two streams and owns publication.
 // All storage layout decisions stay inside the generic engine.
-pub(super) fn pack(target: &Path) -> Result<()> {
+pub(super) fn pack(target: &Path, proof: Option<&Path>) -> Result<()> {
     for name in ["stream.sqlite", "media.sqlite"] {
         let path = target.join(name);
         let before = path.metadata()?.len();
         let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let objects = target.join("objects");
+        crate::log::Log::attach_archive(&copy, &objects)?;
         let cursor = crate::log::Log::pack_snapshot(&mut copy).map_err(|error| {
             format!("Cannot pack {name} due to invalid log history or a storage error ({error})")
         })?;
+        if let ("stream.sqlite", Some(file)) = (name, proof) {
+            let grants = open(
+                &target.join("grants.sqlite"),
+                OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )?;
+            super::retention::apply(&mut copy, &grants, &objects, file)?;
+        }
         copy.close().map_err(|(_, error)| error)?;
         files::sync(&path)?;
         let after = path.metadata()?.len();
