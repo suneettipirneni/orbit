@@ -117,7 +117,7 @@ export function MediaResults({
           {data.awaitingReplay
             ? "Cleanup is on hold until Orbit finishes receiving an edit. Run the check again after sync."
             : data.scriptedMedia
-              ? "Cleanup is on hold. A script in a card or saved edit can choose files during review, so Orbit can’t tell which files are safe to trash."
+              ? "Cleanup is on hold. A script or custom filter in a card or saved edit can choose files during review. Orbit can’t tell which files are safe to trash."
               : `Orbit kept ${data.retained === 1 ? "one file" : data.retained + " files"} that Anki marked unused. Card templates, pending edits or recovery may still need them.`}
         </p>
       )}

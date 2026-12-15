@@ -11,6 +11,7 @@
 //! the collection key across the bridge. Only explicit maintenance pays
 //! for this scan. No additional index must be kept in sync on each grade.
 
+mod filters;
 mod scripts;
 mod templates;
 

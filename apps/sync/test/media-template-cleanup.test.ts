@@ -82,3 +82,53 @@ test("cleanup refuses to guess when a confirmed template is unreadable", async (
   );
   assert.throws(() => tools.trashUnused({ ids: [id] }), /Orbit Sync/);
 });
+
+test("add-on filters invalidate a preview without blocking ordinary formatting", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-filter-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using db = openCollection(join(dir, "collection.anki2"), { create: true });
+  const tools = maintenanceCommands(db);
+  writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");
+  template(db, "{{text:Front}}", "{{tts en_US:Back}}<!-- {{audio:Front}} -->");
+  const [{ id }] = tools.mediaCheck().unused;
+  // An add-on on another device could expand Earth into [sound:voice.mp3].
+  // No literal filename exists for a local file scan to discover.
+  template(db, "{{Front}}", "{{#Back}}{{text:audio:Back}}{{/Back}}");
+  assert.equal(tools.mediaCheck().scriptedMedia, true);
+  assert.throws(() => tools.trashUnused({ ids: [id] }), /now in use/);
+  template(db, "{{Front}}", "{{=<% %>=}}<%audio:Back%>");
+  assert.deepEqual(tools.mediaCheck().unused, []);
+});
+
+test("an offline filter protects late files until its removal reaches the relay", async (t) => {
+  const group = fixture(t);
+  const { db, peer } = await auditPair(group);
+  template(db, "{{illustrate:Front}}");
+  template(db, "{{Front}}");
+  db.close();
+  const owner = group.connect(group.mac);
+  writeFileSync(join(owner.db.mediaDirectory, "generated.png"), "image");
+  const tools = maintenanceCommands(owner.db);
+  assert.equal(tools.mediaCheck().scriptedMedia, true);
+  assert.deepEqual(tools.mediaCheck().unused, []);
+  await checkReplicas([owner, peer], 0);
+  assert.deepEqual(
+    tools.mediaCheck().unused.map((file) => file.name),
+    ["generated.png"],
+  );
+});
+
+test("legacy delimiters protect matching filenames without blocking unrelated files", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-legacy-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using db = openCollection(join(dir, "collection.anki2"), { create: true });
+  template(db, "{{Front}}", '{{=<% %>=}}<img src="map-<%text:Back%>.png">');
+  for (const name of ["map-Earth.png", "other.png"])
+    writeFileSync(join(db.mediaDirectory, name), name);
+  assert.deepEqual(
+    maintenanceCommands(db)
+      .mediaCheck()
+      .unused.map((file) => file.name),
+    ["other.png"],
+  );
+});

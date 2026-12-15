@@ -692,8 +692,14 @@ This can also hold cleanup for harmless unfinished markup. The template
 scan checks replacements inside tag names, attribute names and navigation
 URLs. A comparison like `2 < 3` still reads as plain text.
 
-These checks cannot predict every transformation a custom filter might
-apply or rewrite filenames inside arbitrary programs during package imports.
+A filter such as `{{audio:Front}}` could turn “Earth” into
+`[sound:voice.mp3]` on a device with an add-on. Orbit uses Anki’s tokenizer
+to [inspect each filter](../packages/anki-core/native/src/sync/media_cleanup/filters.rs),
+including filters inside conditional sections and browser previews.
+An unknown filter holds cleanup for all files, even on a device without
+the add-on. Ordinary formatting such as `{{text:Front}}` still allows
+cleanup. This safeguard cannot rewrite filenames inside arbitrary
+programs during package imports.
 
 A paired collection also checks confirmed templates, queued edits and
 recoverable conflicts. A late download may belong to a template that

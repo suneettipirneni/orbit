@@ -9,7 +9,7 @@
 //! can be restored against different values later. Protect every plausible
 //! expansion, without executing card scripts or rendering the collection.
 
-use super::{identity, scripts, Candidates};
+use super::{filters, identity, scripts, Candidates};
 use anki_proto::notetypes::notetype::template::Config;
 use prost::Message;
 use rusqlite::{Connection, Error::InvalidQuery, Result};
@@ -51,7 +51,10 @@ fn protect(bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
         //
         // Scan the original too. A malformed replacement must never
         // conceal an otherwise recognizable script.
-        let masked = mask_fields(&face);
+        let Some(masked) = filters::mask_fields(&face) else {
+            candidates.hold_for_script();
+            return Ok(());
+        };
         if scripts::template(&face)
             || (masked.contains("{{}}") && scripts::template(&masked.replace("<{{}}", "<x{{}}")))
         {
@@ -73,26 +76,6 @@ fn protect(bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
         });
     }
     Ok(())
-}
-
-// The URL parser rejects colons and slashes to keep paths inside the
-// media directory. Those characters in a filter or closing section are
-// template syntax. Hide them before decoding the literal parts of a URL.
-//
-//   night%20{{text:Front}}.png?view=1 -> night%20{{}}.png?view=1
-//                                     -> night {{}}.png
-fn mask_fields(mut face: &str) -> String {
-    let mut masked = String::with_capacity(face.len());
-    while let Some((literal, expression)) = face.split_once("{{") {
-        let Some((_, rest)) = expression.split_once("}}") else {
-            break;
-        };
-        masked.push_str(literal);
-        masked.push_str("{{}}");
-        face = rest;
-    }
-    masked.push_str(face);
-    masked
 }
 
 fn possible(name: &str, prefix: &str, suffix: &str) -> bool {

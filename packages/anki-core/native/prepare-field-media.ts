@@ -4,6 +4,10 @@ export function prepareFieldMedia(
   patch: (file: string, anchor: string, replacement: string) => void,
   copyModule: (domain: string, module: string, filename: string) => void,
 ) {
+  // Reuse Anki's tokenizer so cleanup sees exactly the same conditional
+  // sections, comments and alternate delimiters as the renderer.
+  const tokens = "fn tokens(mut template: &str)";
+  patch("template.rs", tokens, "pub " + tokens);
   copyModule("", "field_media", "orbit_paths.rs");
   patch(
     "text.rs",
