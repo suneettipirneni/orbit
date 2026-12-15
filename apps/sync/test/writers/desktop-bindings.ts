@@ -64,13 +64,17 @@ export function* members(
     if (member) yield member;
     return;
   }
-  // A key like "save" | "send" may reach either method. Resolve the
-  // same finite set on reads and writes without including "cancel".
+  // Use a direct lookup for literal keys, the common case. Otherwise
+  // ask TypeScript which named slots are possible. A string can reach
+  // all of them, while `save${string}` can reach saveNote but not cancel.
   const type = checker.getTypeAtLocation(key);
-  for (const branch of type.isUnion() ? type.types : [type]) {
-    if (!branch.isStringLiteral()) continue;
-    const member = receiver.getProperty(branch.value);
+  if (type.isStringLiteral()) {
+    const member = receiver.getProperty(type.value);
     if (member) yield member;
+    return;
+  }
+  for (const member of receiver.getProperties()) {
+    if (checker.isTypeAssignableTo(checker.getStringLiteralType(member.name), type)) yield member;
   }
 }
 

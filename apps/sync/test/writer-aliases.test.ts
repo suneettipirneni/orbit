@@ -118,6 +118,20 @@ export function install(core: CoreCollection, fallback: Dispatch, key: "primary"
   return later;
 }
 
+// The adapter receives a key from outside the type system. The runtime
+// string could replace either callback, but a prefix restricts the second
+// adapter to its save methods. Neither assignment reaches the other object.
+export function dynamicKey(core: CoreCollection, fallback: Dispatch, key: string) {
+  const handlers = { edit: fallback, undo: fallback };
+  Reflect.set(handlers, key, core.invokeRaw);
+  handlers.edit("RuntimeEdit");
+  handlers.undo("RuntimeUndo");
+  const scoped = { saveNote: fallback, cancel: fallback };
+  Reflect.set(scoped, `save${key}` as const, core.invokeRaw);
+  scoped.saveNote("RuntimeSave");
+  scoped.cancel("ignored");
+}
+
 // Cover the direct spelling fallback as well. Even a wrapper with no
 // link back to a declaration in anki-core must remain visible.
 export function indirect(core: CoreCollection, dispatch: Dispatch, statement: string) {
@@ -159,7 +173,8 @@ test("bound SQL, a replaced method and an indirect command replay only after a s
   Object.assign(callbacks, { edit: db.query.bind(db) });
   await auditRetry(() => setFlags(5));
   callbacks.edit = disconnected;
-  Reflect.set(callbacks, "edit", db.query.bind(db));
+  const runtimeKey: string = "edit";
+  Reflect.set(callbacks, runtimeKey, db.query.bind(db));
   await auditRetry(() => setFlags(6));
   callbacks.edit = disconnected;
   const slot: keyof typeof callbacks = cid ? "edit" : "alternate";
@@ -190,6 +205,9 @@ test("renaming a native writer cannot remove it from the review list", () => {
     'sample invokeRaw "GetOrCreateFilteredDeck"',
     'sample invokeRaw "ImportAnkiPackage"',
     'sample invokeRaw "ReadAdapter"',
+    'sample invokeRaw "RuntimeEdit"',
+    'sample invokeRaw "RuntimeSave"',
+    'sample invokeRaw "RuntimeUndo"',
     'sample invokeRaw "SaveAdapter"',
     "sample invokeRaw method",
     'sample open "live"',

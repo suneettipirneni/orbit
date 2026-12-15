@@ -124,7 +124,11 @@ closure appears before the assignment. For example, a write to
 The same applies to `Object.assign(adapter, { send })` and
 `Reflect.set(adapter, "send", send)`. When TypeScript narrows the key
 to a union such as `"send" | "save"`, the audit checks both properties.
-Open-ended keys, custom setters and opaque callbacks need manual review.
+For a runtime string, the audit checks every declared property on the
+receiver whose name can match. For example, a key of type `save${string}`
+can install a writer on `saveNote` but cannot install it on `cancel`.
+Undeclared dictionary entries, custom setters and opaque callbacks still
+need manual review.
 TypeScript may share a property declaration across instances of an
 interface, so check the actual receiver when reviewing a match. Review
 all branches because the scan cannot predict when the closure will run.
