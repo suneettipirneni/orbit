@@ -3,3 +3,5 @@
 export { checkRecoveryProfile } from "./recovery.ts";
 export { withClosedReplica } from "./observe.ts";
 export { confirmedMedia, reseedRotationCopy, type RotationSource } from "./rotation.ts";
+export { recoveryQueue } from "./stranded.ts";
+export { copyRecoveryMedia } from "./media-copy.ts";

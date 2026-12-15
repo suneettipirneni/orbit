@@ -1069,7 +1069,10 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   taken after the answer. Its starting schedule and later undo must match both reference
   states. [Signed retention](../apps/sync/README.md#archive-older-collection-packets-during-restore)
   moves older encrypted packets out of SQLite. A returning device can still replay each
-  decision. Removing the last copy of this history requires a separate recovery path.
+  decision. When an archive is unavailable, [desktop recovery](../apps/sync/README.md#recover-an-offline-desktop-from-a-confirmed-snapshot)
+  checks the old receipt prefix against a confirmed snapshot and submits outstanding
+  operations through the normal relay. The attachment journal keeps its own cursor.
+  Keep archived packets for other returning devices and future snapshot creation.
 - The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes
   to it that touch app, package or build paths. It runs the [Mac checks](../apps/sync/README.md#verify)
   with the Rust relay, Chrome, Electron, an [iOS simulator](../apps/mobile/README.md)

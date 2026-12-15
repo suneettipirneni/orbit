@@ -155,6 +155,6 @@ test("a concurrent journal commit invalidates a staged rotation", async (t) => {
       journal.exec("UPDATE files SET stamp='changed' WHERE name='sun.jpg'");
       verify();
     }),
-    /profile changed during rotation/,
+    /profile changed during maintenance/,
   );
 });

@@ -879,8 +879,40 @@ refuse to seal a copy if any required file is missing.
 An older device still sends its saved cursor. The relay reads missing
 packets from recovery files and then from SQLite. Lost replies use the
 same byte comparison as live uploads. **Never delete the recovery files.**
-This procedure preserves old cursors and deleted content. Permanent
-expiration and snapshot replacement of existing devices remain unsupported.
+This procedure preserves old cursors and deleted content. The server has
+no automatic expiration policy.
+
+### Recover an offline desktop from a confirmed snapshot
+
+Use this when a desktop can no longer read old collection packets. Ordinary
+offline devices should reconnect normally. Keep the original profile closed
+throughout recovery and make an independent backup first. Use a verified
+[confirmed snapshot](#start-a-new-replica-from-a-confirmed-snapshot) from the
+same enrollment and relay URL, at least as recent as the desktop's last
+confirmed change. All packets after the snapshot must still be readable.
+
+On the trusted desktop, issue a fresh device invitation for that snapshot.
+Transfer it privately to the affected desktop. Choose a new profile path
+outside the original profile, under an existing directory.
+
+```sh
+node apps/sync/devices.ts .orbit-data/pair invite /private/path/recovery.orbit SNAPSHOT_DIGEST
+node apps/sync/join.ts /private/path/recovery.orbit NEW_PROFILE --recover-from CLOSED_PROFILE
+```
+
+**This sends pending collection changes immediately, even when background
+sync was paused.** The command compares local receipts with the snapshot,
+skips decisions already recorded and submits outstanding operations under
+their original IDs. The relay can still record a conflict. A failed attempt
+may already have committed some changes. Leave the pairing cache in place
+and retry with the same invitation, source and destination.
+
+The replacement keeps the pause setting, working media files and independent
+attachment queue. Both media directories must contain regular files only.
+Other local preferences stay in the original profile. Open only the new
+profile, resume sync when ready and verify reviews, decks, conflicts and
+attachments before retiring the original device grant. Keep the backup.
+This recovery command is desktop-only.
 
 ### Recover a missing attachment journal
 

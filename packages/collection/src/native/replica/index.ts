@@ -11,7 +11,9 @@ export { Identities } from "./identity.ts";
 export { prepareComparison, compareSnapshots } from "./compare.ts";
 export {
   checkRecoveryProfile,
+  copyRecoveryMedia,
   withClosedReplica,
   confirmedMedia,
   type RotationSource,
 } from "@orbit/anki-core/maintenance";
+export { recoverOutbox } from "./recover.ts";

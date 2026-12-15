@@ -25,7 +25,7 @@ function observe(path: string) {
           before === undefined ||
           before !== version()
         )
-          throw Error("The source profile changed during rotation. Close Orbit and retry.");
+          throw Error("The source profile changed during maintenance. Close Orbit and retry.");
       },
     };
   } catch (error) {
@@ -39,9 +39,13 @@ export async function withClosedReplica<T>(
   stage: (verify: () => void) => Promise<T>,
 ) {
   using collection = observe(join(profile, "collection.anki2"));
-  using media = observe(join(profile, "orbit-media", "state.sqlite"));
+  // A newly joined device can still have just the initial seed inventory.
+  const path = join(profile, "orbit-media", "state.sqlite");
+  using media = lstatSync(path, { throwIfNoEntry: false }) ? observe(path) : undefined;
   return await stage(() => {
     collection.verify();
-    media.verify();
+    if (media) media.verify();
+    else if (lstatSync(path, { throwIfNoEntry: false }))
+      throw Error("Attachment journal opened during maintenance.");
   });
 }
