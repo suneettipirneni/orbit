@@ -97,6 +97,7 @@ export function BatchToolbar({
           variant="ghost"
           size="sm"
           className="batch-preview"
+          data-workspace-command="browser-preview"
           title="Preview selected cards"
           aria-label="Preview"
           disabled={batch.saving || !batch.cardIds?.size}

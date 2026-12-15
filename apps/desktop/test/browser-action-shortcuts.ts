@@ -49,6 +49,16 @@ try {
         ].join("+"),
       );
     };
+    await page.getByRole("checkbox", { name: "Select Specimen 1" }).click();
+    await press("browser-card-info");
+    await page.getByRole("link", { name: "Back to card browser" }).click();
+    await page.locator("tr[data-inspected]").getByText("Specimen 1", { exact: true }).waitFor();
+    await page.getByRole("checkbox", { name: "Select Specimen 2" }).click();
+    const opened = app.waitForEvent("window");
+    await press("browser-preview");
+    const preview = await opened;
+    await preview.getByText("1 of 2", { exact: true }).waitFor();
+    await preview.close();
     await press("select-search-matches");
     await page.getByText("All 3 selected", { exact: true }).waitFor();
     await press("browser-toggle-mode");

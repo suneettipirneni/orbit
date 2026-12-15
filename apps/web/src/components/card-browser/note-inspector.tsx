@@ -19,6 +19,7 @@ import { FieldValues, NoteTags } from "./note-fields";
 interface Props {
   prepared?: InspectorRead<Awaited<ReturnType<typeof loadNoteDetails>>>;
   previewSearch: PreviewSearch;
+  previewCommand: boolean;
   mark: ReactNode;
   navigation: ReactNode;
   focusCommands?: string;
@@ -36,6 +37,7 @@ interface Props {
 }
 export function NoteInspector({
   previewSearch,
+  previewCommand,
   mark,
   navigation,
   focusCommands,
@@ -100,6 +102,7 @@ export function NoteInspector({
           {desktop && (
             <Button
               variant="outline"
+              data-workspace-command={previewCommand ? "browser-preview" : undefined}
               disabled={!details?.cards[0]}
               action={(signal) => {
                 const cardId = details?.cards[0]?.id;

@@ -1,6 +1,7 @@
 interface Options {
   target: HTMLElement;
   pointer: number;
+  origin?: { x: number; y: number };
   index: number;
   rows: () => { id: number }[];
   checked: Set<number>;
@@ -12,6 +13,7 @@ interface Options {
 export function createRowDrag({
   target,
   pointer,
+  origin,
   index: start,
   rows,
   checked,
@@ -21,8 +23,8 @@ export function createRowDrag({
   const table = target.closest("table");
   const scroll = table?.closest<HTMLElement>('[data-slot="table-container"]');
   if (!table || !scroll) return;
-  const original = new Set(checked);
-  let applied = new Set(checked);
+  let applied = checked;
+  let vertical = !origin;
   const anchor = rows()[start].id;
   const select = !checked.has(anchor);
   let end = start,
@@ -34,7 +36,7 @@ export function createRowDrag({
     previousTime = 0;
 
   function apply(nextEnd: number, cancel = false) {
-    const next = new Set(original);
+    const next = new Set(checked);
     if (!cancel)
       for (const row of rows().slice(Math.min(start, nextEnd), Math.max(start, nextEnd) + 1)) {
         if (select) next.add(row.id);
@@ -53,7 +55,7 @@ export function createRowDrag({
     cancelAnimationFrame(frame);
     document.removeEventListener("keydown", key, true);
     window.removeEventListener("blur", blur);
-    document.removeEventListener("pointermove", pointerMove);
+    document.removeEventListener("pointermove", pointerMove, true);
     document.removeEventListener("pointerup", pointerUp);
     document.removeEventListener("pointercancel", pointerCancel);
     if (cancel && moved) apply(start, true);
@@ -68,11 +70,19 @@ export function createRowDrag({
   function blur() {
     stop(true);
   }
-  function update() {
-    const bounds = scroll!.getBoundingClientRect();
-    const header = table!.tHead?.getBoundingClientRect().height ?? 0;
+  function viewport() {
+    const { left, right, top, bottom } = scroll!.getBoundingClientRect();
+    // On macOS the scrollport extends behind the workspace toolbar.
+    return {
+      left,
+      right,
+      bottom,
+      top: table!.tHead?.querySelector("th")?.getBoundingClientRect().bottom ?? top,
+    };
+  }
+  function update(bounds = viewport()) {
     // Stay below the sticky header and above the horizontal scrollbar.
-    const pointY = Math.max(bounds.top + header + 2, Math.min(bounds.bottom - 12, y));
+    const pointY = Math.max(bounds.top + 2, Math.min(bounds.bottom - 12, y));
     const row = document.elementFromPoint(x, pointY)?.closest<HTMLElement>("[data-browser-row]");
     if (!row || row.closest("table") !== table) return;
     const next = rows().findIndex((item) => item.id === Number(row.dataset.browserRow));
@@ -84,8 +94,8 @@ export function createRowDrag({
     if (done) return;
     const elapsed = Math.min(32, previousTime ? time - previousTime : 16);
     previousTime = time;
-    const bounds = scroll!.getBoundingClientRect();
-    const top = bounds.top + (table!.tHead?.getBoundingClientRect().height ?? 0);
+    const bounds = viewport();
+    const { top } = bounds;
     const edge = 36;
     const near =
       x >= bounds.left && x <= bounds.right && y >= top - edge && y <= bounds.bottom + edge;
@@ -97,10 +107,19 @@ export function createRowDrag({
           ? Math.min(1, (y - bounds.bottom + edge) / edge)
           : 0;
     if (speed) scroll!.scrollTop += speed * elapsed * 0.65;
-    update();
+    update(bounds);
     frame = requestAnimationFrame(tick);
   }
   function move(clientX: number, clientY: number) {
+    // Lock the gesture once, so drifting into another column never changes its meaning.
+    if (!vertical && origin) {
+      const dx = Math.abs(clientX - origin.x);
+      const dy = Math.abs(clientY - origin.y);
+      if (Math.max(dx, dy) < 3) return;
+      // A diagonal move directly into the sidebar belongs to native deck dragging.
+      if (dx > dy || clientX < viewport().left) return stop();
+      vertical = true;
+    }
     x = clientX;
     y = clientY;
     update();
@@ -115,14 +134,12 @@ export function createRowDrag({
   function pointerCancel(event: PointerEvent) {
     if (event.pointerId === pointer) stop(true);
   }
-  document.addEventListener("pointermove", pointerMove);
+  document.addEventListener("pointermove", pointerMove, true);
   document.addEventListener("pointerup", pointerUp);
   document.addEventListener("pointercancel", pointerCancel);
   document.addEventListener("keydown", key, true);
   window.addEventListener("blur", blur);
   return {
-    pointer,
-    move,
     stop,
   };
 }

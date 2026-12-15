@@ -1,6 +1,48 @@
 /** Browser action bindings shared by Electron menus and renderer key handling. */
 export const browserActionShortcuts = [
   {
+    command: "browser-preview",
+    key: "p",
+    alt: false,
+    shift: true,
+    accelerator: "CommandOrControl+Shift+P",
+  },
+  {
+    command: "browser-card-info",
+    key: "i",
+    alt: false,
+    shift: true,
+    accelerator: "CommandOrControl+Shift+I",
+  },
+  {
+    command: "browser-toggle-suspend",
+    key: "j",
+    alt: false,
+    shift: false,
+    accelerator: "CommandOrControl+J",
+  },
+  {
+    command: "browser-toggle-bury",
+    key: "j",
+    alt: false,
+    shift: true,
+    accelerator: "CommandOrControl+Shift+J",
+  },
+  {
+    command: "toggle-note-mark",
+    key: "k",
+    alt: false,
+    shift: false,
+    accelerator: "CommandOrControl+K",
+  },
+  ...Array.from({ length: 7 }, (_, index) => ({
+    command: `browser-toggle-flag-${index + 1}` as const,
+    key: String(index + 1),
+    alt: false,
+    shift: false,
+    accelerator: "CommandOrControl+" + (index + 1),
+  })),
+  {
     command: "browser-toggle-mode",
     key: "t",
     alt: true,

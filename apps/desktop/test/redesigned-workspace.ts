@@ -41,7 +41,20 @@ try {
     }
     const appearance = (mode: string) => page.locator('html[data-theme="' + mode + '"]').waitFor();
     const button = (name: string) => page.getByRole("button", { name, exact: true });
+    // Read the NSVisualEffectView itself. Chromium's color scheme can be correct
+    // even if the material behind the transparent renderer is still inherited.
+    async function verifyNativeAppearance(mode: string) {
+      if (process.platform !== "darwin") return;
+      const actual = await window.evaluate((win) => {
+        const require = process
+          .getBuiltinModule("module")
+          .createRequire(process.resourcesPath + "/app/package.json");
+        return require("./apps/desktop/dist/orbit-sidebar.node")(win.getNativeWindowHandle());
+      });
+      assert.equal(actual, mode === "System" ? "system" : "NSAppearanceNameVibrant" + mode);
+    }
     await appearance("dark");
+    await verifyNativeAppearance("Dark");
     const days = page.getByRole("slider", { name: "Study activity over the last seven days" });
     await days.focus();
     await days.press("ArrowLeft");
@@ -210,6 +223,7 @@ try {
       assert.equal(actual.mode, mode.toLowerCase());
       const theme = actual.dark ? "dark" : "light";
       await appearance(theme);
+      await verifyNativeAppearance(mode);
       await review.locator('html[data-theme="' + theme + '"]').waitFor();
       await verifySidebarMaterial(page);
       assert.equal(await review.locator("html[data-native-sidebar]").count(), 0);

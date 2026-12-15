@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
 import { createRowDrag } from "./row-drag-session";
 
-/** Checkbox-gutter gestures are independent of the grid's copyable cell range. */
+/** The gutter always selects rows. On row content, reserve horizontal drags for cells and decks. */
 export function useRowDrag(
   rows: { id: number }[],
   checked: Set<number>,
@@ -18,13 +18,14 @@ export function useRowDrag(
   // A replaced page, disabled grid, or unmount must not leave capture, listeners or an RAF alive.
   useEffect(() => () => drag.current?.stop(), [first, disabled]);
   return {
-    start(event: PointerEvent<HTMLElement>, index: number) {
+    start(event: PointerEvent<HTMLElement>, index: number, gutter = false) {
       drag.current?.stop();
       suppressClick.current = false;
       if (disabled || event.button !== 0 || event.pointerType !== "mouse" || event.shiftKey) return;
       drag.current = createRowDrag({
         target: event.currentTarget,
         pointer: event.pointerId,
+        origin: gutter ? undefined : { x: event.clientX, y: event.clientY },
         index,
         rows: () => currentRows.current,
         checked,
@@ -35,18 +36,13 @@ export function useRowDrag(
         },
       });
     },
-    move(event: PointerEvent<HTMLElement>) {
-      if (!drag.current || drag.current.pointer !== event.pointerId || disabled) return;
-      event.preventDefault();
-      drag.current.move(event.clientX, event.clientY);
+    active() {
+      return !!drag.current || suppressClick.current;
     },
-    end(event: PointerEvent<HTMLElement>, cancel = false) {
-      if (drag.current?.pointer === event.pointerId) drag.current.stop(cancel);
-    },
-    click() {
+    click(detail: number) {
       const suppressed = suppressClick.current;
       suppressClick.current = false;
-      return !suppressed;
+      return !detail || !suppressed;
     },
   };
 }

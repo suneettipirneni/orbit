@@ -27,6 +27,7 @@ export async function installRuntime(app: string, version: string) {
   );
   for (const path of [
     "apps/desktop/src",
+    "apps/desktop/dist/orbit-sidebar.node",
     "apps/web/dist",
     "apps/api/src",
     "apps/api/package.json",

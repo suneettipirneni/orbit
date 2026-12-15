@@ -18,13 +18,17 @@ try {
       core.invoke("AddNote", { deckId: 1, note });
     }
   }
+  const dev = process.argv.includes("--dev");
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    executablePath: dev
+      ? undefined
+      : join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    args: dev ? [join(root, "apps/desktop")] : [],
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(15000);
     const win = await app.browserWindow(page);
     await win.evaluate((w) => w.setContentSize(1360, 900));
     const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -88,6 +92,31 @@ try {
         }
         await page.mouse.up();
       }
+      const title = (i: number) => grid.locator(`[data-index="${i}"] th[scope=row] button`);
+      async function dragTitle(start: number, end: number) {
+        const box = await title(start).boundingBox();
+        assert.ok(box);
+        const x = box.x + box.width / 2;
+        await page.mouse.move(x, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(x, (await point(end)).y, { steps: 10 });
+        await page.mouse.up();
+      }
+      await dragTitle(2, 5);
+      assert.deepEqual(await selected(), [2, 3, 4, 5], mode + " vertical drag selects whole rows");
+      assert.equal(await grid.locator('[data-range="true"]').count(), 0);
+      await dragTitle(5, 4);
+      assert.deepEqual(await selected(), [2, 3], "a reverse drag clears only the swept rows");
+      const modifier = process.platform === "darwin" ? "Meta" : "Control";
+      if (mode === "Cards") {
+        await page.keyboard.press(modifier + "+4");
+        await grid.getByRole("img", { name: "Blue flag" }).nth(1).waitFor();
+        assert.deepEqual(await selected(), [2, 3]);
+        assert.equal(await grid.getByRole("img", { name: "Blue flag" }).count(), 2);
+        await page.keyboard.press(modifier + "+4");
+        await grid.getByRole("img", { name: "Blue flag" }).first().waitFor({ state: "hidden" });
+      }
+      await button("Clear selection").click();
       await check(9).click();
       assert.deepEqual(await selected(), [9]);
       await drag(1, 5, 3);
@@ -112,6 +141,10 @@ try {
       );
       await check(4).click({ button: "right" });
       await page.getByRole("menu").waitFor();
+      await page
+        .getByRole("menuitem", { name: "Move to deck…", exact: true })
+        .locator('[data-slot="context-menu-shortcut"]')
+        .waitFor();
       await page.keyboard.press("Escape");
       assert.deepEqual(
         await selected(),
@@ -182,20 +215,21 @@ try {
       const bounds = await scroll.boundingBox();
       assert.ok(bounds);
       const header = await grid
-        .locator("thead")
-        .evaluate((el) => el.getBoundingClientRect().height);
+        .locator("thead th")
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().bottom);
       const firstVisible = await rows.evaluateAll(
         (nodes, top) =>
           Number(
             nodes.find((el) => el.getBoundingClientRect().top > top)?.getAttribute("data-index"),
           ),
-        bounds.y + header + 2,
+        header + 2,
       );
       assert.ok(firstVisible > 0 && committed.includes(firstVisible));
       const from = await point(firstVisible);
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();
-      await page.mouse.move(from.x, bounds.y + header + 4, { steps: 6 });
+      await page.mouse.move(from.x, header + 4, { steps: 6 });
       await page.waitForFunction(
         () => document.querySelector(".browser-table")?.parentElement?.scrollTop === 0,
       );
