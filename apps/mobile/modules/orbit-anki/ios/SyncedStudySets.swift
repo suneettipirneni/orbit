@@ -73,7 +73,6 @@ extension Collection {
 
     private func commitSet(_ edit: Object) throws {
         try call("OrbitSync", ["action": "editStudySet", "edit": edit])
-        idleRequest?.cancel()
     }
 }
 

@@ -39,7 +39,6 @@ extension Collection {
             invalidateRemoteChanges(changed)
             widgetsChanged()
         }
-        idleRequest?.cancel()
         return try encoded(result)
     }
 }

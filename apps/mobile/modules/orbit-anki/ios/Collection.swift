@@ -74,15 +74,28 @@ actor Collection {
         return handle
     }
 
-    // Typed readers can decode the Rust reply directly. Keep the wake-up
-    // here so choosing a different decoder never changes upload behavior.
-    func data(_ method: StaticString, _ input: Object) throws -> Data {
+    // A method name cannot tell us whether a packet was saved. OrbitSync
+    // can read a list or edit it, and UPDATE ... RETURNING produces rows
+    // just like a SELECT. Let the same Rust outbox answer for every caller.
+    //
+    //   native call throws  -> leave the poll alone
+    //   returns, no packet  -> keep listening for the other device
+    //   returns, packet     -> interrupt the poll so the next step uploads
+    //
+    // Check only while waiting. The actor cannot start a different poll
+    // between the commit and this check because neither operation awaits.
+    // A failed check must never turn a committed edit into a failed save.
+    private func perform<T>(_ command: (Backend) throws -> T) throws -> T {
         let handle = try engine()
-        let data = try handle.data(method, input)
-        if idleRequest != nil && method.description != "OrbitSync" {
-            wakeIfPending(handle)
+        let result = try command(handle)
+        if let idleRequest, !idleRequest.isCancelled, (try? handle.hasPendingChanges()) == true {
+            idleRequest.cancel()
         }
-        return data
+        return result
+    }
+
+    func data(_ method: StaticString, _ input: Object) throws -> Data {
+        try perform { try $0.data(method, input) }
     }
 
     @discardableResult
@@ -95,31 +108,13 @@ actor Collection {
     }
 
     func rows(_ sql: StaticString, _ args: [Any]) throws -> [[Any]] {
-        let handle = try engine()
-        let result = try handle.rows(sql, args)
-        wakeIfPending(handle)
-        return result
-    }
-
-    // Receiving rows does not prove that SQL was read-only. An UPDATE
-    // with RETURNING can also enqueue an encrypted packet. Ask Rust only
-    // while an idle poll exists and only after the native call succeeded.
-    //
-    //   save -> packet in outbox -> cancel idle pull -> next step uploads
-    //   read -> empty outbox     -> keep waiting for the other device
-    //
-    // Canceling a poll leaves the durable packet intact. A failed status
-    // check must never turn a successful local edit into a failed save.
-    private func wakeIfPending(_ handle: Backend) {
-        if let idleRequest, (try? handle.hasPendingChanges()) == true {
-            idleRequest.cancel()
-        }
+        try perform { try $0.rows(sql, args) }
     }
 
     // Read the same sanitized dictionaries used by encrypted pairing. Join
     // covers by stable deck ID so renaming a parent preserves its artwork.
     private func libraryItems() throws -> LibraryItems {
-        let data = try engine().data("OrbitSync", ["action": "libraryItems"])
+        let data = try self.data("OrbitSync", ["action": "libraryItems"])
         return try JSONDecoder().decode(LibraryItems.self, from: data)
     }
 
@@ -129,7 +124,7 @@ actor Collection {
 
     private func decks(with covers: [String: DeckArt]) throws -> [Deck] {
         struct Tree: Decodable { let children: [Deck] }
-        let data = try engine().data("DeckTree", ["now": Int(Date.now.timeIntervalSince1970)])
+        let data = try self.data("DeckTree", ["now": Int(Date.now.timeIntervalSince1970)])
         var tree = try JSONDecoder().decode(Tree.self, from: data).children
         if !covers.isEmpty {
             for index in tree.indices { tree[index].decorate(covers) }

@@ -155,13 +155,15 @@ The two import paths decode raw results after writing notes and cards.
 See [queue tests](../writer-queue.test.ts) and [import tests](../writer-transfer.test.ts).
 
 On iOS the collection forwards literal RPC names and SQL through a single
-handle. Bind runtime values separately. A successful raw write can queue
-changes just like an RPC, so both paths check for pending work before
-leaving a relay poll asleep. Study card resolution and review invalidation
-live in the native collection library, shared by Swift and Node.
+handle. Bind runtime values separately. [Collection.perform](../../../mobile/modules/orbit-anki/ios/Collection.swift)
+checks the Rust outbox after a successful command while a poll is waiting.
+A saved method reference can edit a study set without going through the
+editor. The [Swift bridge tests](../../../mobile/modules/orbit-anki/tests/SQLCaptureTests.swift)
+keep a poll open across a read and a failed journal insert, then check that
+the retry interrupts the poll and replays on a second collection.
 
 The other variable SQL argument in `filterValues` chooses one of four
-catalog SELECTs. Unknown property keys, `Object.assign`, destructuring after
+catalog SELECTs. Open-ended keys, opaque sources passed to `Object.assign`, destructuring after
 property replacement, opaque callbacks passed between
 functions, computed Swift calls and changes inside an existing helper
 can still escape static review. Even a SELECT
