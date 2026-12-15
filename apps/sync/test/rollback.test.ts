@@ -113,7 +113,7 @@ test(
   { skip: skipStockAnki },
   async (t) => {
     const { root, source } = original(t);
-    const verifyRemote = await originalRemote(t, root, source);
+    const { verifyRemote } = await originalRemote(t, root, source);
     const { mac } = await enroll(source, join(root, "pair"), url);
     {
       using db = openCollection(join(mac, "collection.anki2"));

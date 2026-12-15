@@ -75,7 +75,9 @@ export async function stageDatabase(
   return { notes, cards, reviews };
 }
 
-function initializeSeed(source: string, scratch: string, key: string, rotation: boolean) {
+// The migration verifier applies exactly this projection to a separate
+// backup copy before comparing the portable scheduler settings.
+export function projectPreferences(scratch: string) {
   {
     using db = new DatabaseSync(scratch, { allowExtension: false });
     db.exec("PRAGMA trusted_schema=OFF");
@@ -101,6 +103,13 @@ function initializeSeed(source: string, scratch: string, key: string, rotation: 
     for (const [name, map] of Object.entries(items)) {
       db.query("UPDATE config SET val=CAST(? AS BLOB) WHERE key=?", [JSON.stringify(map), name]);
     }
+  }
+}
+
+function initializeSeed(source: string, scratch: string, key: string, rotation: boolean) {
+  projectPreferences(scratch);
+  {
+    using db = openCollection(scratch);
     const [[created]] = db.query("SELECT crt FROM col");
     const seed = rotation ? [] : readStudySeed(source, Number(created));
     db.invoke("OrbitSync", { action: "enable", key, seed });

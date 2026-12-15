@@ -2,9 +2,9 @@
 
 <!-- sync:summary -->
 
-**78.9% verified · 21.1% remaining**
+**80.3% verified · 19.7% remaining**
 
-60 of 76 checks verified. Of the 16 remaining, 11 are partial and 5 are open.
+61 of 76 checks verified. Of the 15 remaining, 11 are partial and 4 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -13,7 +13,7 @@
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 14/15    | 0       | 1    | 93.3%    |
 | 4. Coverage and scale        | 9/19     | 10      | 0    | 47.4%    |
-| 5. Opt-in rollout            | 5/9      | 0       | 4    | 55.6%    |
+| 5. Opt-in rollout            | 6/9      | 0       | 3    | 66.7%    |
 
 <!-- /sync:summary -->
 
@@ -117,7 +117,7 @@ It never awards credit based on a test count.
 - [x] Document [self-hosting, backup, restore and repair](../apps/sync/README.md).
 - [x] Exercise [legacy Anki sync](../packages/collection/test/native-sync.test.ts) separately from Orbit replication.
 - [x] Enforce [one sync mode](sync-engine.md#choosing-a-sync-mode) across startup, manual commands, timers, restore and quit. [Owner tests](../apps/sync/test/sync-mode.test.ts) record Anki requests through replacement and restart. [Timer tests](../packages/collection/test/native-sync-automatic.test.ts) exercise queued work across profile changes. Local-only checks cover the [scheduler](../packages/sync-client/test/local-only.test.js), [Mac and browser](../apps/sync/test/local-only.test.ts) and [iOS](../apps/mobile/modules/orbit-anki/tests/LocalOnlyTests.swift).
-- [ ] Offer a resumable opt-in Anki migration with a final sync choice, inventory, backup and verified cutover.
+- [x] Offer a [resumable opt-in Anki migration](../apps/sync/README.md#migrate-a-closed-anki-profile-to-orbit) with a final sync choice, inventory, backup and verified cutover. [Desktop tests](../apps/sync/test/migration.test.ts) resume across CLI processes, join a new device, reject damaged copies and stop on a late local or remote review. The optional Anki status check uses a disposable stock server. Users complete any final transfer in the existing sync dialog.
 - [x] Drill [rollback after new Orbit edits](../apps/sync/README.md#roll-back-to-a-local-copy-after-studying-in-orbit), preserving both the current copy and the old remote. The [desktop drill](../apps/sync/test/rollback.test.ts) verifies grades, content, sets, media and the untouched pending queue. A fresh download from a disposable stock Anki server verifies the old remote, and the local fork requires full reconciliation.
 - [x] Provide [redacted queue age and cursor lag](../apps/sync/test/diagnostics.test.ts) and [service-wide pause](../apps/sync/test/service.test.ts). Preserve local capture across a [profile restart](../apps/sync/test/profile-pause.test.ts), [desktop Preferences](../apps/sync/test/desktop-account.test.ts), [browser tabs](../apps/sync/test/tab-commits.test.ts) and [iOS offline grading](../apps/mobile/modules/orbit-anki/tests/ProfileRecoveryTests.swift). The [packaged simulator test](../apps/sync/test/mobile-ui/study.test.ts) checks both streams stay quiet on restart until resume.
 - [ ] Complete independent security and recovery review, including key handling, deletion and retention.

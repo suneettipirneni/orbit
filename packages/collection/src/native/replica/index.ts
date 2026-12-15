@@ -18,3 +18,5 @@ export {
 } from "@orbit/anki-core/maintenance";
 export { recoverOutbox } from "./recover.ts";
 export { stageLocalFork } from "./local-fork.ts";
+export { migrationInventory } from "./migration.ts";
+export { pendingAnkiMedia } from "./migration-media.ts";

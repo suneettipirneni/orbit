@@ -43,6 +43,7 @@ export async function readSeedManifest(
   folder: string,
   cache: string,
   signal?: AbortSignal,
+  source: "relay" | "local" = "relay",
 ) {
   const url = validate(invite);
   const key = Buffer.from(invite.secret, "base64");
@@ -56,6 +57,7 @@ export async function readSeedManifest(
     });
     let sealed = cached?.isFile() && cached.size <= objectLimit ? await readFile(path) : undefined;
     if (!sealed || digest(sealed) !== id) {
+      if (source === "local") throw Error("Missing or corrupt local seed object.");
       const timeout = AbortSignal.timeout(30000);
       const response = await fetch(new URL("/v1/objects/" + id, url), {
         signal: signal ? AbortSignal.any([timeout, signal]) : timeout,

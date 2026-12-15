@@ -52,8 +52,11 @@ export async function originalRemote(t: TestContext, root: string, source: strin
   }
   const script = join(import.meta.dirname, "rollback-remote.py");
   runStockAnki(script, ["upload", endpoint, source], null);
-  return (local: string) => {
-    runStockAnki(script, ["status", endpoint, join(local, "collection.anki2")], null);
-    runStockAnki(script, ["download", endpoint, join(root, "readback.anki2")], null);
+  return {
+    endpoint,
+    verifyRemote(local: string) {
+      runStockAnki(script, ["status", endpoint, join(local, "collection.anki2")], null);
+      runStockAnki(script, ["download", endpoint, join(root, "readback.anki2")], null);
+    },
   };
 }

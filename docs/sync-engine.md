@@ -1167,7 +1167,7 @@ place because that could disconnect pending grades from the history they refer t
 
 1. Preserve [one mode per collection](#choosing-a-sync-mode) across startup, manual
    commands, media timers, restore and quit.
-2. Offer an explicit migration. Allow a final Anki sync, resolve pending full-sync decisions,
+2. Offer an [explicit desktop migration](../apps/sync/README.md#migrate-a-closed-anki-profile-to-orbit). Allow a final Anki sync, resolve pending full-sync decisions,
    inventory unsent changes and media, then create a restorable backup including Orbit side
    stores. Stop Anki jobs and stage a new Orbit identity from the chosen local state. Journal
    each step so a crash resumes safely. Verify counts, normalized checksums, sample reviews and

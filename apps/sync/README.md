@@ -212,6 +212,81 @@ deck presets and note type merging, and set both note and note type updates to
 **Never**. Check the import report and review counts. Keep both originals until
 you have verified the result on the paired devices.
 
+## Migrate a closed Anki profile to Orbit
+
+This opt-in desktop command creates a separate Orbit profile. The original
+profile keeps its Anki account and settings. Build the workspace as described
+[below](#start-from-an-existing-collection). Use an unpaired schema-18 profile
+with regular files and no symlinks. Allow room for the full backup, temporary
+copies, the new profile and encrypted objects.
+
+**Choose which state to migrate.** For a final Anki sync, open the original
+profile in Orbit, finish sync and media transfers, and resolve any full upload
+or download choice in the existing dialog. Quit the app and keep other devices
+offline until cutover. Use `--after-sync` with the signed-in profile. The command
+checks the saved timestamps, Anki server status and local media journal again
+at cutover. It never uploads to Anki or resolves a full-sync choice for you.
+
+For a local profile or an intentional offline fork, replace `--after-sync`
+with `--use-local`. This skips the network check. Changes that exist only on
+the old remote or another device will be absent. Both modes use the files
+already on this desktop. Neither checks for media available only on the remote.
+
+### Prepare and review
+
+Keep the migration directory private and outside the profile. Choose a new
+directory under an existing parent.
+
+```sh
+mkdir -p .orbit-data
+node apps/sync/migrate.ts prepare "/path/to/User 1" .orbit-data/migration https://sync.example.org/v1/changes --after-sync
+```
+
+Review the counts for cards, notes, reviews, decks, active study sets, files
+and bytes. `unsent` counts portable rows marked dirty by Anki, including
+deletions. `unsentMedia` counts queued or untracked attachment differences.
+These are local indicators. One edit can touch multiple rows. The verifier
+compares normalized study records, including all reviews, scheduler settings
+and set membership. It also decrypts each staged object locally and compares
+it with the desktop copy. No private database goes to the relay.
+
+- `backup/` holds the original profile directory, including local side stores
+  and any saved credentials inside it. Preserve it off the host. Parent-level
+  preferences and OS credentials need their own backup. To restore, copy the
+  entire backup into a fresh profile directory with the app closed. Keep any
+  newer work and check account settings before reconnecting.
+- `candidate/` is private until cutover. Never open or deploy it.
+- `request.json` records your choice. `verified.json` records the reviewed
+  inventory and the seal identifying the exact staged enrollment.
+
+### Resume or commit
+
+After interruption, resume from the last complete directory. A partially
+copied phase starts over. A completed enrollment keeps its keys and invitation.
+A force quit can leave private `.work-*` directories. Keep the whole migration
+root protected. If the original changed, make a fresh migration in a new root.
+
+```sh
+node apps/sync/migrate.ts resume .orbit-data/migration
+```
+
+When the inventory is correct, replace `SEAL` with the printed 64-character
+value. Commit rechecks the backup, source and staged copy, then renames the
+verified directory to `pair/`. If `pair/` already exists, keep that copy.
+The last rename completed even if the terminal closed before reporting success.
+
+```sh
+node apps/sync/migrate.ts commit .orbit-data/migration SEAL
+```
+
+Follow the [connection instructions](#connect-the-apps) using
+`.orbit-data/migration/pair` as your pairing directory. Copy **only**
+`pair/relay` to the host. Open the new Mac profile explicitly and stop
+studying in the original. The migration leaves the original profile unchanged,
+so reopening it can restart its old Anki jobs. For a later reversal, follow
+[rollback](#roll-back-to-a-local-copy-after-studying-in-orbit) to preserve
+changes made since enrollment.
+
 ## Start from an existing collection
 
 Install the [build prerequisites](../../docs/source-build.md), then run

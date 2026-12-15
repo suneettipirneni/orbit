@@ -17,6 +17,10 @@ test("pairing and diagnostics use the collection API", () => {
     "compare.ts",
     "enroll.ts",
     "rollback.ts",
+    "migrate.ts",
+    ...readdirSync(new URL("migration/", root))
+      .filter((path) => path.endsWith(".ts"))
+      .map((path) => "migration/" + path),
     ...files,
   ]) {
     const source = readFileSync(new URL(path, root), "utf8");

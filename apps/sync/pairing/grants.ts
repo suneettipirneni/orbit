@@ -98,3 +98,40 @@ export async function manage(owner: Owner, command: Command): Promise<Session[]>
     );
   return response.json() as Promise<Session[]>;
 }
+
+// A staged enrollment has exactly three grants. Recompute them before
+// cutover so a mismatched owner file or damaged registry cannot strand
+// a user after their first successful local open.
+export function verifyBootstrap(root: string, owner: Owner, desktop: string, invite: Invite) {
+  const seed = owner.signingSeed;
+  if (
+    !seed ||
+    owner.url !== invite.url ||
+    owner.device !== verifier(desktop).slice(0, 16) ||
+    owner.seed?.manifest !== invite.manifest ||
+    owner.seed.secret !== invite.secret
+  )
+    throw Error("The staged owner does not match the invitation.");
+  using db = new DatabaseSync(join(root, "relay", "access.sqlite"), {
+    readOnly: true,
+    allowExtension: false,
+  });
+  db.exec("PRAGMA trusted_schema=OFF");
+  if (
+    db.prepare("SELECT generation FROM membership_root WHERE singleton=1").get()?.generation !==
+      generation(seed) ||
+    db.prepare("SELECT count(*) AS n FROM bootstrap").get()?.n !== 3
+  )
+    throw Error("Invalid staged device registry.");
+  const query = db.prepare(`SELECT 1 FROM bootstrap JOIN certificates USING(verifier)
+    WHERE verifier=? AND role=? AND delegate=? AND signature=? AND issuer=''`);
+  for (const [token, role] of [
+    [owner.token, "owner"],
+    [desktop, "device"],
+    [invite.token, "invite"],
+  ] as const) {
+    const proof = certificate(seed, role, token);
+    if (!query.get(proof.verifier, role, proof.delegate, proof.signature))
+      throw Error("Missing staged device grant.");
+  }
+}

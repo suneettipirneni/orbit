@@ -1,5 +1,6 @@
 """Exercise real full transfers against the disposable loopback Anki server."""
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -13,6 +14,12 @@ collection = Collection(path)
 try:
     auth = collection.sync_login("fixture", "disposable", endpoint)
     auth.endpoint = endpoint
+    if operation == "upload":
+        collection.sync_media(auth)
+        deadline = time.monotonic() + 10
+        while collection.media_sync_status().active:
+            assert time.monotonic() < deadline, "Fixture media upload timed out"
+            time.sleep(0.05)
     if operation == "status":
         status = collection.sync_status(auth)
         assert status.required == status.FULL_SYNC, status
