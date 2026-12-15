@@ -4,14 +4,14 @@ import { decodeEntities } from "./template/html.ts";
 // raw attribute before applying the stricter rules for resolved paths.
 export function* mediaAttributes(field: string) {
   const tags = /<(?:img|audio|video|object|source)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gis;
-  for (const [tag] of field.matchAll(tags)) {
-    const match = /\b(?:src|data)=(?:"([^"]+)"|'([^']+)'|([^ >]+))/i.exec(tag);
-    if (match) yield match[1] ?? match[2] ?? match[3];
+  for (const tag of field.matchAll(tags)) {
+    const match = /\b(?:src|data)=(?:"([^"]+)"|'([^']+)'|([^ >]+))/i.exec(tag[0]);
+    if (match) yield { name: match[1] ?? match[2] ?? match[3], offset: tag.index! + match.index };
   }
 }
 
 export function* fieldMediaReferences(field: string) {
-  for (const value of mediaAttributes(field)) {
+  for (const { name: value } of mediaAttributes(field)) {
     // Split before decoding so an encoded # belongs to the filename.
     // A [sound:...] tag below is a literal filename, never a URL.
     const path = decodeEntities(value).split(/[?#]/, 1)[0];

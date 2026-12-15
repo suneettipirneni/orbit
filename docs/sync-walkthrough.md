@@ -620,10 +620,31 @@ It never pairs the front of one note with the back of another. The
 [selection test](../apps/sync/test/dynamic-media.test.ts) includes an
 extra file for that combination and checks it stays out of the archive.
 
-This covers underscore-prefixed image and sound names with plain or
-`text:` fields and a fixed extension. Literal parts use ASCII letters,
-digits, dots, dashes and underscores. Conditional filenames, custom
-filters, CSS generation and arbitrary scripts remain outside this rule.
+Orbit checks field conditions in two places. A section can hide an
+entire reference, or it can change the middle of a filename.
+
+```text
+{{#City}}[sound:_city-{{City}}.mp3]{{/City}}
+    City = Ottawa   -> _city-Ottawa.mp3
+    City = <br>     -> no recording
+
+_map-{{#City}}{{City}}{{/City}}{{^City}}world{{/City}}.png
+    City = Ottawa   -> _map-Ottawa.png
+    City = <br>     -> _map-world.png
+```
+
+The [section scanner](../packages/anki-renderer/src/node/package/template-sections.ts)
+uses the same empty-field rule as card rendering. If an image appears
+on several faces, any visible reference is enough to include it. A
+condition that depends on a card variable such as `c1` may be true for a
+sibling card, so the exporter keeps the possible reference. The paired
+importer keeps the template expression intact, including the `#` marker.
+
+This applies to generated underscore-prefixed image and sound names with
+plain or `text:` fields and a fixed extension. Literal parts use ASCII
+letters, digits, dots, dashes and underscores. Static template assets
+keep Anki's ordinary export behavior. Custom filters, CSS generation and
+arbitrary scripts remain outside this rule.
 
 ### Recovering a file changed outside Orbit
 

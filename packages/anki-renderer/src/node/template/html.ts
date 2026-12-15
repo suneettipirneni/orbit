@@ -48,3 +48,9 @@ export function fieldTextWithMedia(html: string) {
   });
   return decodeEntities(stripTags(text));
 }
+
+// Anki accepts only ASCII whitespace and empty br/div tags in this check.
+const empty = /^(?:[ \t\n\v\f\r]|<\/?(?:br|div) ?\/?>)*$/i;
+export function fieldIsEmpty(value: string) {
+  return empty.test(value);
+}

@@ -3,8 +3,8 @@ import { TemplateSyntaxError } from "./diagnostics.ts";
 type Token =
   | { kind: "literal"; text: string }
   | { kind: "field"; name: string; filters: string[]; reference: string }
-  | { kind: "section"; name: string; negative: boolean }
-  | { kind: "end" };
+  | { kind: "section"; name: string; negative: boolean; offset: number }
+  | { kind: "end"; offset: number };
 
 const alternate = "{{=<% %>=}}";
 // A batch export usually visits a small set of templates repeatedly. Cache
@@ -12,6 +12,7 @@ const alternate = "{{=<% %>=}}";
 const compiled = new Map<string, Token[]>();
 
 function parse(source: string): Token[] {
+  const length = source.length;
   const trimmed = source.replace(/^\p{White_Space}+/u, "");
   const oldStyle = trimmed.startsWith(alternate);
   if (oldStyle) {
@@ -48,14 +49,17 @@ function parse(source: string): Token[] {
       .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
     const lead = tag[0];
     if (tag.length > 1 && (lead === "#" || lead === "^" || lead === "/")) {
+      // Media extraction needs to know which sections enclose each
+      // reference. Report positions in the original, untrimmed face.
+      const offset = length - source.length + opening.index;
       const name = tag.slice(1).replace(/^\p{White_Space}+/u, "");
       if (lead === "/") {
         const expected = sections.pop();
         if (name !== expected) throw new TemplateSyntaxError({ kind: "not-open", name, expected });
-        result.push({ kind: "end" });
+        result.push({ kind: "end", offset });
       } else {
         sections.push(name);
-        result.push({ kind: "section", name, negative: lead === "^" });
+        result.push({ kind: "section", name, negative: lead === "^", offset });
       }
     } else {
       const filters = tag.split(":");

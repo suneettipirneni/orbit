@@ -23,8 +23,10 @@ use std::path::Path;
 //   ^^^^^                               ^^^^
 //   prefix                              extension
 //
-// Match the exporter's template-files.ts grammar. A custom filter or a
-// conditional can produce arbitrary markup, so leave that path alone.
+// Conditional branches change the middle of the path. The importer
+// preserves both branches verbatim and only moves the fixed prefix.
+// Require sections to balance inside the filename itself. Otherwise a
+// branch could also remove the extension or change the surrounding tag.
 fn pattern(name: &str) -> Option<(&str, &str)> {
     use crate::template::{tokens, Token};
 
@@ -38,12 +40,15 @@ fn pattern(name: &str) -> Option<(&str, &str)> {
     {
         return None;
     }
+    let mut sections = Vec::new();
     for token in tokens(name) {
         match token.ok()? {
             Token::Text(text)
                 if text
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)) => {}
+            Token::OpenConditional(key) | Token::OpenNegated(key) => sections.push(key),
+            Token::CloseConditional(key) if sections.pop() == Some(key) => {}
             Token::Replacement(field) => {
                 let key = field.strip_prefix("text:").unwrap_or(field);
                 if key.is_empty() || key.contains([':', '{', '}', '#', '^', '/']) {
@@ -53,7 +58,9 @@ fn pattern(name: &str) -> Option<(&str, &str)> {
             _ => return None,
         }
     }
-    Some((prefix, &name[name.len() - extension.len() - 1..]))
+    sections
+        .is_empty()
+        .then_some((prefix, &name[name.len() - extension.len() - 1..]))
 }
 
 // Re-exporting the same group must not append a new prefix each time.
@@ -124,7 +131,11 @@ pub(super) fn prepare(
         prefixes.insert((prefix, suffix), marker);
     }
     orbit_templates::faces(models, |face| {
-        if let Some(updated) = crate::text::orbit_paths::rewrite(face, |name| {
+        // The # in {{#City}} opens a section. Treating this capture as
+        // an already-rendered URL would truncate it at a fictitious
+        // fragment. Prefix exactly the same raw span we inspected above.
+        if let Some(updated) = crate::text::orbit_paths::rewrite_captures(face, |item| {
+            let name = item.fname;
             let (prefix, suffix) = pattern(name)?;
             let marker = prefixes.get(&(prefix.to_owned(), suffix.to_owned()))?;
             Some(format!("{marker}{}", original(name)))

@@ -25,8 +25,10 @@ async function publish(folder: string, publisher: string, legacy: boolean) {
     // The shorter stem overlaps _map-. A literal link to the same
     // Earth image must agree with the expanded question on both devices.
     side.aFormat = '{{Back}}<img src="_map-Earth.png"><img src="_map{{text:Back}}.png">';
-    side.qFormatBrowser = '<img src="_preview-{{text:Front}}-{{Back}}-small.png">';
-    side.aFormatBrowser = "[sound:_voice-{{text:Back}}.mp3]";
+    side.qFormatBrowser =
+      '<img src="_preview-{{Front}}-{{#Back}}{{Back}}{{/Back}}{{^Back}}none{{/Back}}-small.png">';
+    side.aFormatBrowser =
+      "[sound:_voice-{{text:Back}}.mp3]{{^Back}}[sound:_hidden-{{Front}}.mp3]{{/Back}}";
     db.invoke("UpdateNotetype", model);
     writeFileSync(join(mediaDirectory, "_map-{{Back}}.png"), "not a rendered filename");
     // Both values occur, but never together on a single note. Combining
@@ -35,6 +37,7 @@ async function publish(folder: string, publisher: string, legacy: boolean) {
     for (const planet of ["Earth", "Mars", "Private"]) {
       for (const name of ["_map-" + planet + ".png", "_voice-" + planet + ".mp3"])
         writeFileSync(join(mediaDirectory, name), publisher + name);
+      writeFileSync(join(mediaDirectory, `_hidden-${publisher}${planet}.mp3`), "inactive");
       const preview = `_preview-${publisher}${planet}-${planet}-small.png`;
       writeFileSync(join(mediaDirectory, preview), publisher + preview);
       const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
@@ -71,8 +74,8 @@ function check(db: CoreCollection, publisher: string) {
   for (const planet of ["Earth", "Mars"]) {
     const read = (name: string) => readFileSync(join(db.mediaDirectory, name), "utf8");
     const resolved = preview
-      .replace("{{text:Front}}", publisher + planet)
-      .replace("{{Back}}", planet);
+      .replace("{{Front}}", publisher + planet)
+      .replace("{{#Back}}{{Back}}{{/Back}}{{^Back}}none{{/Back}}", planet);
     assert.equal(read(resolved), publisher + `_preview-${publisher}${planet}-${planet}-small.png`);
     assert.equal(read(image.replace("{{Back}}", planet)), publisher + "_map-" + planet + ".png");
     assert.equal(
@@ -82,7 +85,11 @@ function check(db: CoreCollection, publisher: string) {
   }
   assert(
     !readdirSync(db.mediaDirectory).some(
-      (name) => name.includes("Earth-Mars") || name.includes("Private") || name.includes("{{"),
+      (name) =>
+        name.includes("Earth-Mars") ||
+        name.includes("_hidden-") ||
+        name.includes("Private") ||
+        name.includes("{{"),
     ),
   );
   return [image, audio, preview];
@@ -112,7 +119,7 @@ test("re-export keeps generated names stable and local imports preserve the orig
   assert.deepEqual(check(local, "Atlas"), [
     "_map-{{Back}}.png",
     "_voice-{{text:Back}}.mp3",
-    "_preview-{{text:Front}}-{{Back}}-small.png",
+    "_preview-{{Front}}-{{#Back}}{{Back}}{{/Back}}{{^Back}}none{{/Back}}-small.png",
   ]);
   const { db } = group.connect(group.mac);
   db.invoke("ImportAnkiPackage", { packagePath });

@@ -51,12 +51,23 @@ pub fn visit(text: &str, mut apply: impl FnMut(&str)) {
     }
 }
 
-// Replace only the captured filename, even if the same text appears in
-// an alt attribute or a caption. HTML and sound captures arrive in two
-// separate lists, so order by source position before copying spans.
 pub(crate) fn rewrite(
     text: &str,
     mut rename: impl FnMut(&str) -> Option<String>,
+) -> Option<String> {
+    rewrite_captures(text, |item| {
+        let url = path(item);
+        let new = rename(url.as_deref().unwrap_or(&item.fname_decoded))?;
+        Some(replacement(item, &new, url.is_some()))
+    })
+}
+
+// Replace only the captured filename, even if the same text appears in
+// an alt attribute or a caption. HTML and sound captures arrive in two
+// separate lists, so order by source position before copying spans.
+pub(crate) fn rewrite_captures(
+    text: &str,
+    mut replace: impl FnMut(&MediaRef<'_>) -> Option<String>,
 ) -> Option<String> {
     let mut refs = extract_media_refs(text);
     refs.sort_unstable_by_key(|item| item.fname.as_ptr());
@@ -67,12 +78,11 @@ pub(crate) fn rewrite(
         if start < cursor {
             continue;
         }
-        let url = path(&item);
-        let Some(new) = rename(url.as_deref().unwrap_or(&item.fname_decoded)) else {
+        let Some(new) = replace(&item) else {
             continue;
         };
         result.push_str(&text[cursor..start]);
-        result.push_str(&replacement(&item, &new, url.is_some()));
+        result.push_str(&new);
         cursor = start + item.fname.len();
     }
     if cursor == 0 {

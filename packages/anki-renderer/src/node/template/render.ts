@@ -1,3 +1,4 @@
+import { fieldIsEmpty } from "./html.ts";
 import { applyFieldFilters, hasClozeNumber } from "./filters.ts";
 import {
   blankFront,
@@ -126,9 +127,7 @@ function renderSide(
 export function renderExportCard(input: ExportCardInput): { question: string; answer: string } {
   const fields = cardFields(input);
   const nonempty = new Set<string>();
-  // Anki accepts only ASCII whitespace and empty br/div tags in this check.
-  const empty = /^(?:[ \t\n\v\f\r]|<\/?(?:br|div) ?\/?>)*$/i;
-  for (const [name, value] of fields) if (!empty.test(value)) nonempty.add(name);
+  for (const [name, value] of fields) if (!fieldIsEmpty(value)) nonempty.add(name);
   const front = renderSide(input, fields, nonempty);
   const number = input.cardOrdinal + 1;
   const missingCloze =
