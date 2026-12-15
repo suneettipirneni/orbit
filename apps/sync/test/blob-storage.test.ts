@@ -111,7 +111,7 @@ async function published(
   await startRelay(cleanup, relay, Number(new URL(server.url).port), { blobs });
   await pair();
   const run = (...args: string[]) => promisify(execFile)(binary, args, { env: blobs });
-  return { ...seed, relay, bucket, run };
+  return { ...seed, relay, bucket, run, blobs };
 }
 
 for (const provider of ["gs", "az"] as const) {
@@ -243,4 +243,68 @@ test("backups fetch only missing blobs and republishing cannot forget them", asy
   assert.deepEqual(reads, [basename(sound)]);
   renameSync(join(relay, "blob-inventory.sha256"), join(relay, "lost"));
   await assert.rejects(run("--backup", relay, backup + "-legacy"), /--publish-blobs/);
+});
+
+test("packed media offloads historical bytes and backs up for offline recovery", async (t) => {
+  const { relay, run, bucket, blobs, owner, installed, cleanup, server } = await published(
+    t,
+    async () => 200,
+  );
+  const token = installed().token;
+  const packet = { id: "a".repeat(24), body: "bc".repeat(96 * 1024) };
+  const backup = relay + "-snapshot";
+  const target = relay + "-packed";
+  function exchange(url: string, cursor: number, packets: (typeof packet)[] = []) {
+    return fetch(new URL("/v1/media", url), {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        "orbit-accept-packets": "base64",
+      },
+      body: JSON.stringify({ cursor, packets }),
+    });
+  }
+  assert.equal((await exchange(server.url, 0, [packet])).status, 200);
+  await run("--backup", relay, backup);
+  const oldKeys = new Set(bucket.keys());
+  await run("--restore-packed", backup, target, "--offload-media");
+  const added = [...bucket.keys()].filter((key) => !oldKeys.has(key));
+  assert.equal(added.length, 1);
+  const key = added[0]!;
+  const bytes = Buffer.from(packet.body, "hex");
+  assert.deepEqual(bucket.get(key), bytes);
+  const next = await startRelay(cleanup, target, 0, { blobs });
+  await manage({ ...owner, url: next.url }, { action: "resume", id: verifier(token).slice(0, 16) });
+  const replay = await exchange(next.url, 0, [packet]);
+  assert.equal(replay.status, 200);
+  const page = await replay.json();
+  assert.equal(page.head, 1);
+  assert.equal(page.changes[0].body, bytes.toString("base64"));
+
+  // A bucket outage affects readers of that prefix only. An up-to-date
+  // phone can still commit new recordings and retry old receipts.
+  bucket.delete(key);
+  assert.equal((await exchange(next.url, 0)).status, 502);
+  const newer = { id: "b".repeat(24), body: "ef".repeat(40) };
+  const write = await exchange(next.url, 1, [packet, newer]);
+  assert.equal(write.status, 200);
+  assert.equal((await write.json()).head, 2);
+  await assert.rejects(run("--backup", target, backup + "-failed"), /offloaded media/);
+  assert.equal(existsSync(join(backup + "-failed", "orbit-backup-v1.sha256")), false);
+  bucket.set(key, bytes);
+  await run("--backup", target, backup + "-full");
+  bucket.clear();
+  await run("--restore", backup + "-full", target + "-local");
+  const local = await startRelay(cleanup, target + "-local");
+  await manage(
+    { ...owner, url: local.url },
+    { action: "resume", id: verifier(token).slice(0, 16) },
+  );
+  const offline = await exchange(local.url, 0);
+  assert.equal(offline.status, 200);
+  assert.deepEqual(
+    (await offline.json()).changes.map((row: { body: string }) => row.body),
+    [bytes.toString("base64"), Buffer.from(newer.body, "hex").toString("base64")],
+  );
 });

@@ -171,14 +171,38 @@ async fn changes(
         .is_some_and(|v| v == "base64");
     let (user, page) = tokio::task::spawn_blocking(move || {
         encoding::unpack(&mut input, MAX_BODY)?;
-        let mut page = user.authorized(|| log.exchange(input, window, hints))?;
+        let pending = user.authorized(|| log.prepare_exchange(input, window, hints))?;
+        let mut local = pending.into_local();
         if compact {
-            encoding::pack(&mut page)?;
+            if let Ok(page) = &mut local {
+                encoding::pack(page)?;
+            }
         }
-        Ok::<_, StatusCode>((user, page))
+        Ok::<_, StatusCode>((user, local))
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??;
+    // Only historical attachment pages need a bucket. Recheck the grant
+    // after network I/O so revocation never waits for a slow download.
+    let page = match page {
+        Ok(page) => page,
+        Err(pending) => {
+            let Objects::Cloud(store) = &objects else {
+                return Err(StatusCode::SERVICE_UNAVAILABLE);
+            };
+            let mut page = tokio::time::timeout(Duration::from_secs(10), pending.resolve(store))
+                .await
+                .map_err(|_| StatusCode::BAD_GATEWAY)??;
+            return tokio::task::spawn_blocking(move || {
+                if compact {
+                    encoding::pack(&mut page)?;
+                }
+                user.authorized(|| Ok(Json(page).into_response()))
+            })
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        }
+    };
     if page.changes.is_empty() && page.preview.is_empty() {
         if let Some(id) = seed {
             let key = id.to_str().unwrap_or_default().to_owned();

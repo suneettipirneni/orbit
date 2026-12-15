@@ -50,6 +50,7 @@ pub async fn create(source: &Path, archive: &Path) -> Result<()> {
     // Small sample collections can have no downloadable pairing seed.
     // The real seed is immutable after enrollment. Copy it after closing
     // the SQLite readers so it never prolongs their WAL retention.
+    databases::hydrate(source, archive).await?;
     files::copy_objects(source, &archive.join("objects")).await?;
     databases::check_inventory(archive)?;
     let digest = fingerprint(archive, None)?;
@@ -79,7 +80,7 @@ pub fn verify(archive: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn restore(
+pub async fn restore(
     archive: &Path,
     target: &Path,
     pack: bool,
@@ -95,6 +96,10 @@ pub fn restore(
             (Some(retention::Policy::Expire(file)), rest)
         }
         _ => (None, options),
+    };
+    let (offload, options) = match options {
+        [flag, rest @ ..] if pack && flag.as_os_str() == "--offload-media" => (true, rest),
+        _ => (false, options),
     };
     let registry = match options {
         [] => None,
@@ -113,6 +118,10 @@ pub fn restore(
     // the second conversion still leaves access.sqlite unpublished.
     if pack {
         databases::pack(target, proof)?;
+        if offload {
+            crate::snapshot::publish(target).await?;
+            databases::offload(target).await?;
+        }
     }
     let grants = target.join("grants.sqlite");
     databases::restrict_access(&grants, registry)?;

@@ -3,6 +3,7 @@
 
 mod recovery {
     mod archive;
+    mod blobs;
     mod checkpoints;
     mod media;
     mod transfers;

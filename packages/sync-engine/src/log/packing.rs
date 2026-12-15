@@ -16,9 +16,11 @@
 
 use super::{checkpoint, Log};
 use crate::{fragments, protocol::valid_hex};
-use rusqlite::{Connection, Error::InvalidQuery, Result, TransactionBehavior};
+use rusqlite::{
+    functions::FunctionFlags, Connection, Error::InvalidQuery, Result, TransactionBehavior,
+};
 
-fn packed(db: &Connection) -> Result<bool> {
+pub(super) fn packed(db: &Connection) -> Result<bool> {
     db.query_row(
         "SELECT EXISTS(SELECT 1 FROM pragma_table_xinfo('changes') WHERE name='payload')",
         [],
@@ -55,7 +57,7 @@ impl Layout {
             )?;
             let expired = super::archive::floor(db)?;
             let matches = if expired > 0 {
-                let flags = rusqlite::functions::FunctionFlags::SQLITE_UTF8;
+                let flags = FunctionFlags::SQLITE_UTF8;
                 db.create_scalar_function("sync_hash", 1, flags, retry_hash)?;
                 "SELECT CASE WHEN e.cursor IS NULL THEN c.body=?2 ELSE e.digest=sync_hash(unhex(?2)) END
                  FROM temp.restored_changes c LEFT JOIN expired_packets e USING(cursor) WHERE c.id=?1"
@@ -66,6 +68,23 @@ impl Layout {
                 expired,
                 insert: "INSERT INTO changes(id,payload) VALUES(?1,unhex(?2))",
                 matches,
+            })
+        } else if db.table_exists(None, "media_blobs")? {
+            // Preserve the original expanded page budget even when the
+            // local row contains only a digest. A retry can be checked
+            // locally without waiting for a bucket while SQLite is locked.
+            let flags = FunctionFlags::SQLITE_UTF8;
+            db.create_scalar_function("sync_hash", 1, flags, retry_hash)?;
+            db.execute_batch("CREATE TEMP VIEW wire_changes AS
+                SELECT cursor,id,CASE WHEN b.cursor IS NULL THEN c.body ELSE '@'||b.digest END AS body,
+                    2*coalesce(b.size,octet_length(c.payload)) AS wire_size
+                FROM changes c LEFT JOIN media_blobs b USING(cursor)")?;
+            Ok(Self {
+                expired: 0,
+                insert: "INSERT INTO changes(id,payload) VALUES(?1,unhex(?2))",
+                matches: "SELECT CASE WHEN b.cursor IS NULL THEN c.payload=unhex(?2)
+                    ELSE unhex(b.digest)=sync_hash(unhex(?2)) END
+                    FROM changes c LEFT JOIN media_blobs b USING(cursor) WHERE c.id=?1",
             })
         } else if packed(db)? {
             db.execute_batch(

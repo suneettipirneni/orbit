@@ -29,12 +29,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = match args.as_slice() {
         [flag, from, to] if flag.as_os_str() == "--backup" => return backup::create(from, to).await,
         [flag, from, to, options @ ..] if flag.as_os_str() == "--restore" || flag.as_os_str() == "--restore-packed" => {
-            return backup::restore(from, to, flag.as_os_str() == "--restore-packed", options);
+            return backup::restore(from, to, flag.as_os_str() == "--restore-packed", options).await;
         }
         [flag, from] if flag.as_os_str() == "--publish-blobs" => return snapshot::publish(from).await,
         [flag, from] if flag.as_os_str() == "--verify" => return backup::verify(from),
         [root] if !root.as_os_str().to_string_lossy().starts_with("--") => root,
-        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --publish-blobs DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | (--restore | --restore-packed) BACKUP NEW_DIRECTORY [--retain-from RECEIPT | --expire-through EXPIRATION_PROOF] [--revocations-from STOPPED_RELAY_DIRECTORY]".into()),
+        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --publish-blobs DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | (--restore | --restore-packed) BACKUP NEW_DIRECTORY [--retain-from RECEIPT | --expire-through EXPIRATION_PROOF] [--offload-media] [--revocations-from STOPPED_RELAY_DIRECTORY]".into()),
     };
     let access = access::Access::open(root)?;
     let log = log::Log::open_schema_with_archive(

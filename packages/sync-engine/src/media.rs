@@ -109,7 +109,7 @@ impl Hints {
             };
             let mut stmt = db
                 .prepare_cached(
-                    "SELECT cursor,id,body FROM media_parts JOIN changes USING(cursor)
+                    "SELECT cursor,id,body,wire_size FROM media_parts JOIN wire_changes USING(cursor)
                  WHERE label=?1 AND transfer=?2 AND cursor<=?3 ORDER BY cursor LIMIT ?4",
                 )
                 .map_err(storage_error)?;
@@ -119,7 +119,9 @@ impl Hints {
             let mut entries = Vec::new();
             while let Some(row) = rows.next().map_err(storage_error)? {
                 let body: String = row.get(2).map_err(storage_error)?;
-                if entries.len() == MAX_PARTS || body.len() > 256 * 1024 {
+                if entries.len() == MAX_PARTS
+                    || row.get::<_, usize>(3).map_err(storage_error)? > 256 * 1024
+                {
                     entries.clear();
                     break;
                 }
@@ -155,7 +157,7 @@ mod tests {
     #[test]
     fn unknown_uploads_hide_earlier_previews() {
         let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE changes(cursor INTEGER PRIMARY KEY,id TEXT,body TEXT);
+        db.execute_batch("CREATE TABLE changes(cursor INTEGER PRIMARY KEY,id TEXT,body TEXT); CREATE VIEW wire_changes AS SELECT *,length(body) AS wire_size FROM changes;
             INSERT INTO changes VALUES(1,'first','ciphertext'),(2,'legacy','other'),(3,'new','replacement');").unwrap();
         install(&db).unwrap();
         let label = "a".repeat(LABEL);
@@ -176,7 +178,7 @@ mod tests {
     #[test]
     fn a_preview_never_returns_only_the_first_parts_of_a_large_asset() {
         let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE changes(cursor INTEGER PRIMARY KEY,id TEXT,body TEXT)")
+        db.execute_batch("CREATE TABLE changes(cursor INTEGER PRIMARY KEY,id TEXT,body TEXT); CREATE VIEW wire_changes AS SELECT *,length(body) AS wire_size FROM changes;")
             .unwrap();
         install(&db).unwrap();
         let label = "a".repeat(LABEL);

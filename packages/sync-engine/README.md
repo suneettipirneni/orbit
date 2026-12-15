@@ -37,6 +37,13 @@ uploads succeed, a single publisher calls `inventory::save(root, &ids)`.
 Backups can use `inventory::read(root)` to recover missing files without
 listing a bucket. Later publications must include every previous ID.
 
+For a private packed attachment log, [Log::offload_media](src/log/blobs.rs)
+moves large historical packets to a `BlobStore`. Use `prepare_exchange`
+inside the grant check. Its result can produce a local page immediately
+or require `resolve` after releasing the writer. Recheck access after
+awaiting storage. Call `Log::hydrate_media` on a frozen backup copy before
+sealing it so that recovery works without the original store.
+
 ## Where to change behavior
 
 - Add application markers in the consuming server. Existing markers are

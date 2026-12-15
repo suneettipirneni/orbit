@@ -372,7 +372,9 @@ The publisher verifies each local digest and uploads the sealed bytes at
 that digest. Running it again writes the same keys and may create new
 versions in a versioned bucket. The relay checks each downloaded digest
 before returning the bytes. A configured bucket is required for those reads.
-Unset `ORBIT_BLOB_URL` and restart to serve the local files again.
+For seed-only publication, unset `ORBIT_BLOB_URL` and restart to serve
+the local files again. If you also [offloaded media](#offload-attachment-history),
+restore a complete backup before switching to local storage.
 
 Keep `blob-inventory.sha256` in the relay directory. Each successful
 publication records the encrypted object IDs there. Run one publisher
@@ -383,7 +385,7 @@ manifests or unrelated files in a bucket.
 
 Keep the local objects for offline backups. The bucket alone cannot
 restore a profile. The access registry and ordered changes, including new
-media edits, still live in the relay databases. Keep old blobs available
+media edits, still rely on the relay databases. Keep old blobs available
 for devices resuming interrupted downloads.
 
 ### Join from another device
@@ -1055,6 +1057,37 @@ as long as the backup includes the history it already saw.
 **Keep using a relay version that supports packed restores.** Older binaries
 cannot append to packed logs. A normal backup and restore of a packed relay
 preserves that format. Devices use the same wire protocol throughout.
+
+### Offload attachment history
+
+Hosts with large recordings can move existing encrypted media packets to
+[private object storage](#optional-cloud-storage-for-encrypted-objects).
+Configure a dedicated bucket prefix and read/write credentials for the
+restore process. Follow the normal restore procedure using this command
+in step 2. Keep the original backup until you have tested the new copy.
+
+```sh
+orbit-sync --restore-packed /srv/backups/before-upgrade /srv/orbit/recovered --offload-media
+```
+
+The command publishes the seed, then uploads and reads back each encrypted
+media packet of at least 32 KiB. The threshold applies to individual
+packets. Smaller packets stay inline to avoid a network request for every
+small change. SQLite retains the order, byte counts and digests for retry
+checks. A failed conversion leaves access disabled. Uploaded objects may
+remain in the bucket. Never delete a prefix still used by a live relay.
+
+Run the restored relay and future backups with the same `ORBIT_BLOB_URL`
+and read access. A bucket outage interrupts historical downloads. A device
+already caught up can keep uploading new files. New packets commit to
+SQLite immediately and stay there until another packed restore with
+`--offload-media`. This is an explicit maintenance operation.
+
+Allow space for the full history during backup. The backup process reads
+offloaded packets back into the private SQLite copy and checks their
+digests before sealing it. To return to local storage, restore this
+backup without `--offload-media` and start the new copy without
+`ORBIT_BLOB_URL`. Never start an older relay binary on offloaded data.
 
 ### Archive older collection packets during restore
 

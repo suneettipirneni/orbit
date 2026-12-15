@@ -19,6 +19,8 @@
 //! even when intervening edits have changed the resource heads.
 
 mod append;
+mod blobs;
+pub use blobs::PendingPage;
 mod archive;
 mod capacity;
 mod packing;
@@ -117,6 +119,19 @@ impl Log {
         window: Window,
         hints: crate::media::Hints,
     ) -> Result<Page, StatusCode> {
+        self.prepare_exchange(request, window, hints)?
+            .into_local()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+    }
+
+    /// Keep authorization and the SQLite commit together. Resolve external
+    /// bodies only after releasing both the access guard and the writer.
+    pub fn prepare_exchange(
+        &self,
+        request: Exchange,
+        window: Window,
+        hints: crate::media::Hints,
+    ) -> Result<PendingPage, StatusCode> {
         // A non-HTTP consumer must meet the same bounds and encoding
         // guarantees before the parser can safely slice a header.
         if !request.valid(window)
@@ -146,6 +161,7 @@ impl Log {
             &hints,
             committed,
         )
+        .map(PendingPage)
     }
 }
 

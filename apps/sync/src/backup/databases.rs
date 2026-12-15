@@ -142,6 +142,37 @@ pub(super) fn pack(target: &Path, proof: Option<super::retention::Policy<'_>>) -
     Ok(())
 }
 
+// Only private copies go through these conversions. Readers can keep
+// using the live relay even if storage is slow or unavailable.
+pub(super) async fn hydrate(source: &Path, archive: &Path) -> Result<()> {
+    let path = archive.join("media.sqlite");
+    let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    if crate::log::Log::has_external_media(&copy)? {
+        let crate::snapshot::Objects::Cloud(store) = crate::snapshot::Objects::open(source)? else {
+            return Err("Set ORBIT_BLOB_URL to back up offloaded media.".into());
+        };
+        crate::log::Log::hydrate_media(&mut copy, &store)
+            .await
+            .map_err(|_| "Could not recover offloaded media. Check the bucket and credentials.")?;
+        copy.close().map_err(|(_, e)| e)?;
+        files::sync(&path)?;
+    }
+    Ok(())
+}
+
+pub(super) async fn offload(target: &Path) -> Result<()> {
+    let crate::snapshot::Objects::Cloud(store) = crate::snapshot::Objects::open(target)? else {
+        return Err("Set ORBIT_BLOB_URL to offload media.".into());
+    };
+    let path = target.join("media.sqlite");
+    let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    crate::log::Log::offload_media(&mut copy, &store)
+        .await
+        .map_err(|_| "Could not offload media. Keep the original backup.")?;
+    copy.close().map_err(|(_, e)| e)?;
+    files::sync(&path)
+}
+
 pub(super) fn restrict_access(path: &Path, registry: Option<&Path>) -> Result<()> {
     let mut db = open(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let mut source = registry
