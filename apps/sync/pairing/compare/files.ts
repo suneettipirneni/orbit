@@ -8,7 +8,7 @@ import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 import { mediaNames } from "../source.ts";
-import { Identities } from "./identity.ts";
+import { Identities } from "@orbit/collection/native/replica";
 
 export async function fingerprint(path: string, copy?: string) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);

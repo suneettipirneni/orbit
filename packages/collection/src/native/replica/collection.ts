@@ -7,7 +7,7 @@
 import { cardKey } from "@orbit/contracts";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { deckFold } from "../../../../packages/anki-renderer/src/node/package/deck-collation.ts";
+import { deckFold } from "@orbit/anki-renderer/node/snapshot";
 import { Identities } from "./identity.ts";
 
 function hash(value: unknown) {

@@ -7,6 +7,7 @@
     ".": "./src/index.tsx",
     "./node": "./src/node/index.ts",
     "./types": "./src/types.ts",
+    "./node/snapshot": "./src/node/package/snapshot.ts",
     "./node/template": "./src/node/template/index.ts",
     "./node/field-text": "./src/node/template/html.ts"
   },

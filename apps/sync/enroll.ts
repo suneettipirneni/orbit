@@ -16,7 +16,8 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { credential, provision } from "./pairing/grants.ts";
 import { endpoint } from "./pairing/format.ts";
-import { stageDatabase, stageMedia } from "./pairing/source.ts";
+import { stageDatabase } from "@orbit/collection/native/replica";
+import { stageMedia } from "./pairing/source.ts";
 import { publishSeed } from "./pairing/publish.ts";
 
 // Enrollment always forks into a new, private root. Never grant the old

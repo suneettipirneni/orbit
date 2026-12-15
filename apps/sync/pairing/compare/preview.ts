@@ -12,40 +12,24 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { DatabaseSync } from "node:sqlite";
-import { enableSnapshotMetadataScans } from "../../../../packages/anki-renderer/src/node/package/snapshot-collation.ts";
-import { readStudySeed } from "../../../../packages/collection/src/native/study-set-storage.ts";
-import { Identities } from "./identity.ts";
+import {
+  Identities,
+  snapshotSource,
+  prepareComparison,
+  compareSnapshots,
+} from "@orbit/collection/native/replica";
 import { digest } from "../format.ts";
-import { snapshotSource } from "../source.ts";
-import { readCollection } from "./collection.ts";
 import { fingerprint, inventory } from "./files.ts";
-import { compareStudy } from "./selection.ts";
 import { exportUnique, planPackage, type ExportRequest } from "./export.ts";
 
 async function snapshot(source: string, file: string) {
   if (basename(source) !== "collection.anki2") throw Error("Choose a collection.anki2 file.");
   await snapshotSource(source, file);
   const hash = await fingerprint(file);
-  using db = new DatabaseSync(file, { allowExtension: false });
-  db.exec("PRAGMA trusted_schema=OFF");
-  enableSnapshotMetadataScans(db);
-  // Study sets live beside a local collection. Bind this specific
-  // membership to the preview too. Enrollment uses only the sets of
-  // the chosen seed. Never fold another profile's sets into the APKG.
-  const created = Number(db.prepare("SELECT crt FROM col").get()!.crt);
-  const sets = readStudySeed(source, created);
+  const sets = prepareComparison(source, file);
   const groups = new Identities<string>();
   for (const { id, name, refs } of sets) groups.add(id, JSON.stringify([name, refs]));
   return { signature: digest(Buffer.from(JSON.stringify([hash, sets]))), groups };
-}
-
-function study(left: string, right: string, only?: readonly number[]) {
-  const options = { readOnly: true, allowExtension: false };
-  using a = new DatabaseSync(left, options);
-  using b = new DatabaseSync(right, options);
-  for (const db of [a, b]) db.exec("PRAGMA trusted_schema=OFF");
-  return compareStudy(readCollection(a), readCollection(b), only);
 }
 
 export async function compareLibraries(
@@ -61,7 +45,7 @@ export async function compareLibraries(
     const leftProfile = await snapshot(first, left);
     const rightProfile = await snapshot(second, right);
     const studySets = leftProfile.groups.compare(rightProfile.groups, (x, y) => x === y);
-    const { ids, summary } = study(left, right, only);
+    const { ids, summary } = compareSnapshots(left, right, only);
     const base = join(dirname(first), "collection.media");
     const incoming = join(dirname(second), "collection.media");
     const a = await inventory(base);

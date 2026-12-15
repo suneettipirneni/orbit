@@ -21,7 +21,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { openCollection, openMediaJournal } from "@orbit/anki-core";
+import { verifyReplicaSeed } from "@orbit/collection/native/replica";
 import { downloadSeed, validate } from "./pairing/download.ts";
 import { claim } from "./pairing/claim.ts";
 import type { Invite } from "./pairing/format.ts";
@@ -54,27 +54,7 @@ export async function joinReplica(
       signal,
       options.allMedia,
     );
-    {
-      using db = openCollection(join(stage, "collection.anki2"));
-      const stream = db.query("SELECT cursor FROM orbit_stream");
-      if (
-        stream.length !== 1 ||
-        stream[0][0] !== 0 ||
-        db.query("PRAGMA quick_check")[0]?.[0] !== "ok"
-      )
-        throw Error("Invalid snapshot database.");
-      const status = db.invoke<{ pending: number; conflicts: number }>("OrbitSync", {
-        action: "enable",
-        key: config.key,
-      });
-      if (status.pending || status.conflicts) throw Error("A seed must have a clean outbox.");
-    }
-    if (remaining) {
-      const journal = openMediaJournal(join(stage, "collection.media"), config.key);
-      const status = await journal<{ seedRemaining?: number }>("status");
-      if (status.seedRemaining !== remaining)
-        throw Error("This native engine cannot resume the initial attachments.");
-    }
+    await verifyReplicaSeed(stage, config.key, remaining);
     await writeFile(join(stage, "orbit-sync.json"), JSON.stringify(config), {
       mode: 0o600,
       flag: "wx",
