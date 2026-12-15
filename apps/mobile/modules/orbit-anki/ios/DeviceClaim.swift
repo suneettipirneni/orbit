@@ -34,6 +34,6 @@ extension OrbitInvite {
         guard (response as? HTTPURLResponse)?.statusCode == 204 else {
             throw OrbitError("Couldn’t pair. Check account approval and whether the invitation is still valid.")
         }
-        return (OrbitInvite(version: version, url: url, token: key, manifest: manifest, secret: secret), id)
+        return (OrbitInvite(version: version, url: url, token: key, manifest: manifest, secret: secret, base: base), id)
     }
 }

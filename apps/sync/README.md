@@ -234,10 +234,10 @@ cached ciphertext and fetch missing or corrupt objects. They verify the files an
 the native database in staging before installing it. The first connection then replays
 all later changes. Pairing leaves existing profiles in place and does not merge them.
 
-### Start a new desktop from a confirmed snapshot
+### Start a new replica from a confirmed snapshot
 
-This optional shortcut is for a **new Mac or web workspace** on the current
-build. Use the ordinary invitation for iOS and older clients. Leave existing
+This optional shortcut is for a **new Mac, web workspace or iOS installation**
+on the current build. Use the ordinary invitation for older clients. Leave existing
 replicas in place, especially when they have unsent changes.
 
 On the trusted enrollment desktop, choose a new output directory. The builder
@@ -255,11 +255,12 @@ invitations, retries and the new manifest still depend on the original media.
 Use the manifest digest printed by your own builder to issue a fresh invitation.
 
 ```sh
-node apps/sync/devices.ts .orbit-data/pair invite /private/path/desktop.orbit SNAPSHOT_DIGEST
+node apps/sync/devices.ts .orbit-data/pair invite /private/path/join.orbit SNAPSHOT_DIGEST
 ```
 
-Deliver the invitation privately and use the usual `join.ts` command. The
-joining desktop checks the database and asks the active relay to verify its
+Deliver the invitation privately. On iOS select the file in the pairing screen.
+On Mac or web use the usual `join.ts` command. Each client checks the staged
+database and asks the active relay to verify its
 cursor and history digest before installation. A shorter or divergent history
 stops the join. Repair the relay before retrying the same invitation.
 
@@ -1265,7 +1266,10 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   The owner credential and invitation cannot access the data routes directly.
 - `GET /v1/objects/{digest}` requires the same bearer token as the log. Objects are
   addressed by SHA-256 of their sealed bytes. The encrypted manifest lists file names,
-  byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
+  byte lengths, plaintext hashes and ordered 1 MiB chunks. The original seed starts
+  at zero. A [confirmed snapshot](#start-a-new-replica-from-a-confirmed-snapshot)
+  carries a collection cursor, checkpoint and original manifest digest in `confirmed`.
+  The invitation repeats that digest in `base`. Media still starts at zero. The manifest
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
 - `POST /v1/changes` accepts a bearer token and JSON `{protocol: 6, cursor, checkpoint, packets, wait}`. Each packet has

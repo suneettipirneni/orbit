@@ -1,5 +1,6 @@
-// The snapshot is the starting copy, before log entry 1. Its manifest
-// lists the pieces needed to build the database and each attachment.
+// A new device starts with the original database or a confirmed copy
+// through a later log position. Both use the original attachment list.
+// The manifest describes the ordered pieces needed to rebuild each file.
 // An object ID identifies an encrypted piece. The final file digest
 // identifies the assembled file. Check both so a damaged or incomplete
 // download cannot become the database used for the first review.
@@ -13,10 +14,12 @@ struct OrbitInvite: Decodable, Sendable {
     let token: String
     let manifest: String
     let secret: Data
+    let base: String?
 
     func validate() throws {
         try OrbitLink.validate(url, token: token)
-        guard version == 1 || version == 2, secret.count == 32, OrbitLink.validID(manifest) else {
+        guard version == 1 || version == 2, secret.count == 32, OrbitLink.validID(manifest),
+              base.map(OrbitLink.validID) ?? true else {
             throw OrbitError("Invalid Orbit invitation.")
         }
     }
@@ -29,7 +32,16 @@ struct OrbitInvite: Decodable, Sendable {
         let chunks: [String]
     }
 
+    // A later collection snapshot retains the original media seed. The
+    // parent digest connects the owner-issued invitation to that enrollment.
+    struct Confirmed: Decodable, Sendable {
+        let base: String
+        let cursor: Int
+        let checkpoint: String
+    }
+
     struct Manifest: Decodable, Sendable {
+        let confirmed: Confirmed?
         let version: Int
         let key: String
         let predecessor: String?
@@ -111,6 +123,14 @@ struct SnapshotDownload {
     func manifestAndLink() async throws -> (OrbitInvite.Manifest, OrbitLink) {
         let bytes = try await object(invite.manifest, kind: "manifest")
         let manifest = try JSONDecoder().decode(OrbitInvite.Manifest.self, from: bytes)
+        guard manifest.confirmed?.base == invite.base else {
+            throw OrbitError("The snapshot belongs to another enrollment.")
+        }
+        if let receipt = manifest.confirmed {
+            guard receipt.cursor > 0, OrbitLink.validID(receipt.checkpoint) else {
+                throw OrbitError("Invalid snapshot receipt.")
+            }
+        }
         guard manifest.version == 1, manifest.database.background != true, manifest.database.name == "collection.anki2" else {
             throw OrbitError("Unsupported Orbit snapshot.")
         }
@@ -121,7 +141,7 @@ struct SnapshotDownload {
         return (manifest, link)
     }
 
-    func restore(in folder: URL, previous: RotationHistory? = nil) async throws -> OrbitLink {
+    func restore(in folder: URL, previous: RotationHistory? = nil) async throws -> (OrbitLink, OrbitInvite.Confirmed?) {
         let (manifest, link) = try await manifestAndLink()
         try previous?.verify(manifest)
         let deferred = manifest.media.filter { $0.background == true }
@@ -146,6 +166,6 @@ struct SnapshotDownload {
         if !deferred.isEmpty {
             try await OrbitMedia(folder: folder).verifySeed(link, count: deferred.count)
         }
-        return link
+        return (link, manifest.confirmed)
     }
 }

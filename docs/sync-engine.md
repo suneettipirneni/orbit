@@ -29,7 +29,10 @@ the next grade on the original replica after the browser has closed.
 
 The current experiment includes a [framework-independent TypeScript client and React bindings](../packages/sync-client/README.md)
 and a [self-hosted Rust sync server](../apps/sync/README.md). An owner can now fork a schema-18
-collection and its media into an encrypted seed at cursor zero. The receiving device verifies
+collection and its media into an encrypted seed at cursor zero. To shorten first sync, an
+owner can publish a later confirmed collection while retaining the original media seed.
+[Simulator coverage](../apps/mobile/modules/orbit-anki/tests/ConfirmedSnapshotTests.swift)
+checks a fork, a later review and an offline grade across restart. The receiving device verifies
 the private invitation, installs a separate copy, then follows independent collection and
 [media logs](../apps/sync/README.md#attachment-sync). The native owner [snapshots available attachments](../packages/anki-core/native/src/media/snapshot.rs)
 and records jobs in the note transaction. The [media worker](../packages/anki-core/native/src/media/handoff.rs)
@@ -1062,7 +1065,7 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   preview and rollover, compare direct iOS answers too. For custom scheduling the
   reference applies the same explicit rule to Anki's proposed answer. Only the Mac
   runs the script. The phone must receive its result without acquiring the script.
-  A third desktop now joins from a [confirmed snapshot](../apps/sync/README.md#start-a-new-desktop-from-a-confirmed-snapshot)
+  A third desktop now joins from a [confirmed snapshot](../apps/sync/README.md#start-a-new-replica-from-a-confirmed-snapshot)
   taken after the answer. Its starting schedule and later undo must match both reference
   states. Retention and recovery of existing devices with unsent edits remain separate work.
 - The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes

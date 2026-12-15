@@ -48,12 +48,14 @@ actor OrbitPairing {
         var published = false
         defer { if !published { try? files.removeItem(at: stage) } }
         let (device, pending) = try await invite.claim(at: target)
-        let link = try await SnapshotDownload(invite: device, cache: cache).restore(in: stage, previous: previous)
+        let download = SnapshotDownload(invite: device, cache: cache)
+        let (link, confirmed) = try await download.restore(in: stage, previous: previous)
         let id = UUID().uuidString
         try LinkKeychain.save(link, id: id)
         do {
             try Data(id.utf8).write(to: stage.appending(path: "orbit-account"), options: .atomic)
-            try await Collection(folder: stage).checkSeed()
+            try await Collection(folder: stage).checkSeed(confirmed)
+            try await confirmed?.verifyHistory(link)
             try Task.checkCancellation()
             if let previous {
                 // Recheck after downloading. Swap both directory entries
@@ -79,17 +81,5 @@ actor OrbitPairing {
         }
         if let pending { LinkKeychain.remove(pending) }
         try? files.removeItem(at: cache)
-    }
-}
-
-extension Collection {
-    fileprivate func checkSeed() throws {
-        let state = try call("OrbitSync", ["action": "status"])
-        guard state["cursor"] as? Int == 0, state["pending"] as? Int == 0,
-              state["conflicts"] as? Int == 0,
-              try rows("PRAGMA quick_check", []).first?.first as? String == "ok" else {
-            throw OrbitError("The snapshot is damaged or contains unconfirmed changes.")
-        }
-        try call("CloseCollection")
     }
 }

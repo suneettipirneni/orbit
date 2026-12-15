@@ -14,6 +14,7 @@ import { studyPreferenceCommands } from "../../../packages/collection/src/native
 import { importDeck } from "./import-fixture.ts";
 import { bind } from "../accounts/registry.ts";
 import { accounts } from "./account-fixture.ts";
+import { iosSnapshot } from "./ios-snapshot.ts";
 import { iosRotation } from "./ios-rotation.ts";
 import { grade } from "./fixture.ts";
 import { skipStockAnki } from "./stock-anki.ts";
@@ -124,9 +125,15 @@ test(
     await approve(recovery.token);
     let recovered = false;
     const rotation = await iosRotation(t);
+    const confirmed = await iosSnapshot(t);
     const route = "/" + randomUUID();
     let served = false;
     const seed = createServer((req, res) => {
+      if (req.url === route + "/confirmed" || req.url === route + "/fork") {
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify(req.url === route + "/fork" ? confirmed.fork : confirmed.invite));
+        return;
+      }
       if (req.url === route + "/original") {
         res.setHeader("Cache-Control", "no-store");
         res.end(JSON.stringify(rotation.first));
@@ -205,6 +212,7 @@ test(
     );
     scheduling?.verify();
     rotation.verify();
+    await confirmed.verify();
     assert.ok(served, "Simulator did not fetch the disposable collection");
     assert(recovered);
     const sessions = await manage(owner, { action: "list" });

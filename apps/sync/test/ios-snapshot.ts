@@ -1,0 +1,50 @@
+// Two disposable relays share an enrollment but disagree about review 1.
+// Both serve the same encrypted manifest. A phone that checks only the
+// cursor or the file hash would happily install from the wrong relay.
+import assert from "node:assert/strict";
+import { cpSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { TestContext } from "node:test";
+import { devices } from "../devices.ts";
+import { snapshot } from "../snapshot.ts";
+import { fixture, grade, startRelay } from "./fixture.ts";
+import { publishOriginal } from "./snapshot-fixture.ts";
+
+export async function iosSnapshot(t: TestContext) {
+  const group = fixture(t);
+  const { mac, phone, relay, config, connect, cleanup, phoneConfig } = group;
+  const earlier = join(dirname(relay), "fork");
+  cpSync(relay, earlier, { recursive: true });
+  const fork = await startRelay(cleanup, earlier);
+  config.url = fork.url;
+  const offline = connect(phone);
+  grade(offline.db, "good");
+  await offline.step(false, AbortSignal.timeout(5000));
+  assert.equal(offline.status().cursor, 1);
+  config.url = (await group.startRelay()).url;
+  const { root, objects } = await publishOriginal(group);
+  const writer = connect(mac);
+  grade(writer.db, "easy");
+  await writer.step(false, AbortSignal.timeout(5000));
+  const prefix = await snapshot(root, objects);
+  assert.equal(prefix.cursor, 1);
+  cpSync(objects, join(relay, "objects"), { recursive: true });
+  cpSync(join(relay, "objects"), join(earlier, "objects"), { recursive: true });
+  const file = join(root, "confirmed.orbit");
+  await devices(root, "invite", file, prefix.manifest);
+  const invite = JSON.parse(readFileSync(file, "utf8"));
+  // A second answer arrives after publication. The phone must apply it
+  // exactly once and still be able to grade the last card offline.
+  grade(writer.db, "easy");
+  await writer.step(false, AbortSignal.timeout(5000));
+  assert.equal(writer.status().cursor, 2);
+  return {
+    invite,
+    fork: { ...invite, version: 1, url: fork.url, token: phoneConfig.token },
+    async verify() {
+      await writer.step(false, AbortSignal.timeout(5000));
+      assert.equal(writer.status().cursor, 3);
+      assert.deepEqual(writer.db.query("SELECT ease FROM revlog ORDER BY id"), [[4], [4], [4]]);
+    },
+  };
+}
