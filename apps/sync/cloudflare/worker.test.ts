@@ -206,3 +206,14 @@ test("a changed retry rolls back earlier rows and stale checkpoints fence the wh
   assert.equal((await step(a)).cursor, 1);
   assert.equal(a.status().conflicts, 0);
 });
+
+test("an empty deployment answers health checks and refuses sync until enrolled", async (t) => {
+  const { mf } = await worker(t);
+  const host = "https://empty.example";
+  assert.equal((await mf.dispatchFetch(host + "/healthz")).status, 204);
+  assert.equal((await mf.dispatchFetch(host + "/v1/service")).status, 401);
+  const response = await mf.dispatchFetch(host + "/v1/service", {
+    headers: { authorization: "Bearer " + credential() },
+  });
+  assert.equal(response.status, 503);
+});

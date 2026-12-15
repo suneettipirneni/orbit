@@ -9,13 +9,22 @@ import { decode } from "../dist/orbit_sync.js";
 type Env = { COLLECTIONS: DurableObjectNamespace<Collection>; BLOBS: R2Bucket };
 
 export default {
-  fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
     if (url.pathname === "/healthz") return new Response(null, { status: 204 });
     if (!url.pathname.startsWith("/v1/")) return new Response(null, { status: 404 });
+    // Anonymous probes should never start an object or read the bucket.
+    // The collection still verifies the credential and its role on every request.
+    if (!request.headers.has("authorization")) return new Response(null, { status: 401 });
     // Pairing clients use absolute /v1 paths. Give each collection its
     // own hostname so every route (including media) has the same owner.
-    return env.COLLECTIONS.getByName(url.hostname).fetch(request);
+    try {
+      return await env.COLLECTIONS.getByName(url.hostname).fetch(request);
+    } catch {
+      // Initialization can fail before Collection.fetch runs, for example
+      // between deploying the Worker and uploading the first enrollment.
+      return new Response(null, { status: 503, headers: { "cache-control": "no-store" } });
+    }
   },
 } satisfies ExportedHandler<Env>;
 
