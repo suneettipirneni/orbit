@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CoreCollection } from "@orbit/anki-core";
+import { noteSelectionSnapshot } from "../editor/selection.ts";
 import { branch } from "./branches.ts";
 import { canUndo, ticketBook, undo, undoStatus, type Applied } from "./tickets.ts";
 
@@ -17,10 +18,10 @@ function impact(core: CoreCollection, id: number) {
   let deletedCards = 0,
     returnedCards = 0,
     lentCards = 0;
-  const hash = createHash("sha256").update(JSON.stringify(source));
+  const affected = new Set<number>();
   for (const row of rows) {
     const [, nid, did, odid] = row.map(Number);
-    hash.update(JSON.stringify(row));
+    affected.add(nid);
     if (ids.has(odid || did)) {
       removed.add(nid);
       deletedCards++;
@@ -31,6 +32,17 @@ function impact(core: CoreCollection, id: number) {
     }
   }
   const deletedNotes = [...removed].filter((n) => !surviving.has(n)).length;
+  // A sync can finish while the confirmation dialog is open.
+  //
+  //   preview v1 -> receive grade v2 -> confirm using the old preview
+  //                                         |
+  //                     relay would see a valid deletion based on v2
+  //
+  // Compare the same note fields and schedules as bulk note deletion.
+  // Include siblings because they decide whether the note survives.
+  // The selection helper reads bounded batches even for a large branch.
+  const selection = noteSelectionSnapshot(core, [...affected]);
+  const hash = createHash("sha256").update(JSON.stringify(source)).update(selection.digest);
   return {
     digest: hash.digest("hex"),
     result: {

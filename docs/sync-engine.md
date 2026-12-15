@@ -659,6 +659,15 @@ edit carries its field names and optional Anki IDs. A unique surviving ID
 can identify the current value across positions. If the layout changed,
 the old row stays available for inspection without an automatic overwrite.
 
+**Deck deletion.** The desktop and web confirmation dialog may stay open
+while the collection catches up. If a phone grade arrives in that window,
+a deletion submitted now would already cite the new schedule version.
+The relay cannot tell which version the person saw. The [preview](../packages/collection/src/native/decks/delete.ts)
+therefore checks affected notes and sibling schedules again before deleting.
+When the grade is still offline, the relay orders the competing operations.
+[Tests](../apps/sync/test/writer-deletion.test.ts) cover both arrival orders,
+a grade outside the branch and undo while a filtered deck borrows a card.
+
 **Scheduling presets.** Changing a preset can rewrite several cards and
 add a history row for each. A reschedule entry records an interval change.
 It must never count as another answer. [The row audit](../apps/sync/test/writer-preset.test.ts)

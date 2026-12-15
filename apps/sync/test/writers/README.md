@@ -77,6 +77,8 @@ a normal Anki backup.
 | Browser commands     | [Bulk cards and tags](../writer-browser.test.ts)                                                                                                                                                            | Move and undo, flag, suspend and bury mixed selections. Check tag branches, note membership and cleanup.                  |
 | Manual scheduling    | [Bulk actions, undo and races](../writer-schedule.test.ts)                                                                                                                                                  | Compare due dates, counts and history. Reject stale selections and check that a losing batch leaves no partial grade.     |
 | Deck branches        | [Moves and custom study](../writer-deck.test.ts)                                                                                                                                                            | Check child paths, limit extensions, temporary membership and undo.                                                       |
+| Deck deletion        | [Confirmation, borrowing and undo](../writer-deletion.test.ts)                                                                                                                                              | Reject a preview after a downloaded grade or edit. Check both server orders when the grade is still offline.              |
+| Preferences          | [Local graph and script settings](../writer-preferences.test.ts)                                                                                                                                            | Only the study-day cutoff and learn-ahead interval in this save travel. Check private values after reopening.             |
 | Batch optimization   | [Staging, save and retry](../writer-optimization.test.ts)                                                                                                                                                   | Keep the preview private. Verify fitted parameters, unchanged due dates, undo and redo on both devices.                   |
 | Scheduling presets   | [Reschedule and undo](../writer-preset.test.ts), [assignments](../preset-membership.test.ts) and [older writes](../preset-compatibility.test.ts)                                                            | Keep grades separate from rescheduling history. Reject a stale batch and preserve every preset reference through restart. |
 | Study queues         | [Day changes and filtered decks](../writer-queue.test.ts)                                                                                                                                                   | Restore each buried card independently. Compare membership after building, emptying and rebuilding a filtered deck.       |
@@ -102,7 +104,7 @@ separate tests. An external SQLite connection has no access to the paired
 owner's temporary triggers and cannot safely edit this database.
 
 **Still open.** Map remaining app commands and maintenance paths to the
-independent audit, including deleting a deck branch with borrowed cards and
-distinguishing shared preferences from local graph settings and custom scripts.
+independent audit. Cross-check the command lists on each host against
+the cases above, including commands that bypass the desktop editor.
 Include both equal and distinct values when extending the field tests.
 Equal text hides an identity change from a comparison by position alone.
