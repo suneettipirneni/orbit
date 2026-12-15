@@ -89,3 +89,21 @@ test("access denial on a later upload preserves the old cursor and both pending 
   assert.equal(f.applied.length, 1);
   assert.deepEqual(f.queue, [first, second]);
 });
+
+test("a concurrent upload can extend the tip but cannot move a reader's checkpoint", async () => {
+  const { combineUpload } = await import("../src/relay/upload-window.ts");
+  const prefix = { head: 7, changes: [first], checkpoints: { end: "saved", head: "old" } };
+  const receipt = { head: 9, changes: [second], checkpoints: { end: "elsewhere", head: "new" } };
+  for (const [read, upload] of [
+    [prefix, receipt],
+    [receipt, prefix],
+  ]) {
+    const result = await combineUpload(Promise.resolve(read), Promise.resolve(upload), {
+      cursor: 0,
+      packets: [second],
+    });
+    assert.deepEqual(result.checkpoints, { end: read.checkpoints.end, head: "new" });
+    assert.equal(result.head, 9);
+    assert.equal(result.changes, read.changes);
+  }
+});

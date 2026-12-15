@@ -218,3 +218,13 @@ test("the server can fill an empty poll with the requested object and older serv
     assert.equal(result.more, false);
   }
 });
+
+test("a face without attachments never subscribes to the media journal", async () => {
+  const { mediaView } = await import("../src/index.ts");
+  const { store } = await import("../src/store.ts");
+  const media = store({ revision: 0 });
+  const view = mediaView(media, new Set());
+  const detach = view.subscribe(() => assert.fail("unrelated attachment"));
+  assert.equal(media.observed, false);
+  detach();
+});

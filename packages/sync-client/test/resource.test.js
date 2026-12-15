@@ -112,3 +112,50 @@ test("a discarded first read cannot take away the retry screen or replace a warm
   assert.equal(library.getError(), undefined);
   assert.deepEqual(snapshots, [null, saved, visible, visible, saved, updated]);
 });
+
+test("a throwing optimistic projection releases its layer before the next update", async (t) => {
+  const client = createSyncClient({ capacity: 1 });
+  t.after(() => client.dispose());
+  const page = client.preload({ key: "count", load: () => 1 });
+  await page.ready;
+  const failure = Error("invalid count");
+  assert.throws(
+    () =>
+      page.optimistic(() => {
+        throw failure;
+      }),
+    failure,
+  );
+  assert.equal(page.getSnapshot(), 1);
+  page.update((value) => value + 1);
+  assert.equal(page.getSnapshot(), 2);
+  await client.read({ key: "other", load: () => 0 });
+  assert.throws(() => page.getSnapshot(), /expired/);
+});
+
+test("a failed speculative read can be invalidated during settlement and recovered later", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const first = Promise.withResolvers();
+  const errors = [Error("busy"), Error("still busy")];
+  let reads = 0;
+  const page = client.preload({
+    key: "speculative",
+    dependencies: ["items"],
+    load() {
+      reads++;
+      if (reads === 1) return first.promise;
+      if (reads === 2) throw errors[1];
+      return "available";
+    },
+  });
+  // Notify after load() handles the failure but before its finally
+  // releases the shared promise. The second read has no awaiting screen.
+  first.reject(errors[0]);
+  queueMicrotask(() => client.invalidate(["items"]));
+  await assert.rejects(page.ready, errors[0]);
+  assert.equal(page.getError(), errors[1]);
+  await page.refresh();
+  assert.equal(page.getSnapshot(), "available");
+  assert.equal(page.getError(), undefined);
+});

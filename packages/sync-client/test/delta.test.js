@@ -106,3 +106,14 @@ test("short commits and fragments resume from the first unapplied cursor", async
   assert(single.includes(1) && single.includes(22));
   assert.deepEqual(page.keys, ["collection", "notes", "cards"]);
 });
+
+test("legacy entries survive a modern reader catching up from an older log", async () => {
+  const row = { ...packet, cursor: 1, verdict: "legacy" };
+  const adapter = createRelayAdapter({
+    url,
+    token,
+    store: { pending: () => ({ cursor: 0, packets: [] }) },
+    fetch: async () => Response.json({ head: 1, changes: [row] }),
+  });
+  assert.deepEqual((await adapter.exchange(AbortSignal.timeout(2000))).changes, [row]);
+});

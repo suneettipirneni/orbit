@@ -7,30 +7,9 @@
 
 import type { Packet, LogEntry } from "./types.ts";
 
-// Detect host capabilities without importing Node or requiring its globals
-// in a browser or React Native bundle. Both codecs must round-trip Base64.
-interface Binary {
-  toHex(): string;
-  toBase64(): string;
-}
-interface TypedCodec {
-  fromHex(value: string): Binary;
-  fromBase64(value: string): Binary;
-  prototype: Binary;
-}
-interface BufferCodec {
-  from(value: string, encoding: "hex" | "base64"): { toString(format: "base64" | "hex"): string };
-}
-const arrays = Uint8Array as typeof Uint8Array & Partial<TypedCodec>;
-const typed =
-  typeof arrays.fromHex === "function" &&
-  typeof arrays.fromBase64 === "function" &&
-  typeof arrays.prototype.toHex === "function" &&
-  typeof arrays.prototype.toBase64 === "function"
-    ? (arrays as TypedCodec)
-    : undefined;
-const buffer = (globalThis as { Buffer?: BufferCodec }).Buffer;
-export const supportsBase64 = !!typed || typeof buffer?.from === "function";
+import { binaryCodec } from "./binary-codec.ts";
+
+export const supportsBase64 = !!binaryCodec;
 
 // The persistent queue and native bridge always use lowercase hex. Convert
 // only the HTTP copy. Hosts without a native codec keep using hex.
@@ -38,9 +17,7 @@ export function pack({ id, body }: Packet): Packet {
   // Buffer.from(hex) silently drops a malformed suffix.
   if (typeof body !== "string" || body.length % 2 || !/^[a-f0-9]+$/.test(body))
     throw Error("Invalid sync packet.");
-  const encoded = typed
-    ? typed.fromHex(body).toBase64()
-    : buffer?.from(body, "hex").toString("base64");
+  const encoded = binaryCodec?.encode(body);
   if (!encoded) throw Error("Missing sync packet encoder.");
   return { id, body: encoded };
 }
@@ -50,17 +27,8 @@ export function unpack(body: unknown, limit = 8 * 1024 * 1024): string {
     throw Error("Invalid encoded sync body.");
   // Both native decoders accept non-canonical input. Reject whitespace,
   // alternate alphabets, missing padding and non-zero trailing bits.
-  let hex: string;
-  if (typed) {
-    const bytes = typed.fromBase64(body);
-    if (bytes.toBase64() !== body) throw Error("Invalid encoded sync body.");
-    hex = bytes.toHex();
-  } else {
-    const bytes = buffer?.from(body, "base64");
-    if (!bytes || bytes.toString("base64") !== body) throw Error("Invalid encoded sync body.");
-    hex = bytes.toString("hex");
-  }
-  if (hex.length > limit) throw Error("Invalid encoded sync body.");
+  const hex = binaryCodec?.decode(body);
+  if (hex === undefined || hex.length > limit) throw Error("Invalid encoded sync body.");
   return hex;
 }
 

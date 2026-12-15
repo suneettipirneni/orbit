@@ -33,6 +33,10 @@ cargo test --release --locked --manifest-path apps/sync/Cargo.toml
 cargo build --release --locked --manifest-path apps/sync/Cargo.toml
 pnpm build
 
+# Run from the package directory so the coverage glob includes both
+# public entry points and leaves the other hosts out of the denominator.
+pnpm --filter @orbit/sync-client run coverage
+
 # Keep a few spare cores for the simulator, Chrome and Electron. Local
 # deadlines in the tests should measure the behavior of the client
 # instead of how many browser instances can start at the same instant.
@@ -41,7 +45,6 @@ node --test --test-concurrency=3 \
   apps/api/test/{server,template-frame,browser-toggles,card-preview}.test.ts \
   packages/study-sync/test/*.test.ts \
   apps/mobile/test/*.test.ts \
-  packages/sync-client/test/*.test.js \
   packages/anki-core/test/*.test.ts \
   packages/anki-renderer/test/{study,browser,custom-study}.test.ts \
   packages/collection/test/native-sync*.test.ts \

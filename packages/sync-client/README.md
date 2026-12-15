@@ -730,3 +730,18 @@ a grade is pending and preserves a valid turn's start time and revealed face.
 
 See [mobile library reads](../../apps/mobile/src/use-library.ts) and
 [review actions](../../apps/mobile/app/review.tsx).
+
+## Testing the client
+
+Run `pnpm --filter @orbit/sync-client run coverage` with Node 24. The sync
+verification script runs this suite with a 100% line and function threshold.
+Node also reports branch coverage separately. The tests mount the public
+React subpath in Strict Mode with React DOM and jsdom. Both are development
+dependencies. The imperative entry point remains usable without React.
+
+A cold query should render a Suspense fallback until its first local result.
+Prefetching the same key before navigation should skip that fallback. After
+a successful read, a failed refresh should preserve the last snapshot and
+publish the error through `useQueryError`. See the [React tests](test/react.test.js)
+for all three paths and the separate [browser fixture](../../apps/web/test/async-sync.tsx)
+for navigation with React Compiler enabled and disabled.
