@@ -71,7 +71,13 @@ export function NoteTable({
       data-loaded-rows={result.rows.length}
       onScrollCapture={virtual.scroll}
     >
-      <Table ref={table} className="browser-table" aria-label="Notes" style={sizing.table}>
+      <Table
+        ref={table}
+        className="browser-table select-none"
+        aria-label="Notes"
+        aria-description="Drag up or down to check or clear rows."
+        style={sizing.table}
+      >
         <colgroup>
           <col style={{ width: 32 }} />
           {columns.map((c) => (
@@ -190,24 +196,26 @@ const NoteRow = memo(function NoteRow({
     <TableRow
       ref={measure}
       data-index={index}
-
       data-browser-row={row.id}
       data-state={checked ? "selected" : undefined}
       data-inspected={inspected || undefined}
-      onClick={() => events.current.select(row.id)}
+      onPointerDown={(event) => {
+        if (event.target instanceof Element && event.target.closest("[data-column]"))
+          events.current.rowDrag.start(event, index);
+      }}
+      onClick={(event) => {
+        if (events.current.rowDrag.click(event.detail)) events.current.select(row.id);
+      }}
     >
       <TableCell className="batch-check-cell py-0" onClick={(e) => e.stopPropagation()}>
         <Checkbox
           aria-label={"Select " + row.title}
           disabled={disabled}
           checked={checked}
-          onPointerDown={(event) => events.current.rowDrag.start(event, index)}
-          onPointerMove={(e) => events.current.rowDrag.move(e)}
-          onPointerUp={(event) => events.current.rowDrag.end(event)}
-          onPointerCancel={(event) => events.current.rowDrag.end(event, true)}
-          onLostPointerCapture={(event) => events.current.rowDrag.end(event)}
+          onPointerDown={(event) => events.current.rowDrag.start(event, index, true)}
           onClick={(event) => {
-            if (events.current.rowDrag.click()) events.current.checkRow(index, event.shiftKey);
+            if (events.current.rowDrag.click(event.detail))
+              events.current.checkRow(index, event.shiftKey);
           }}
         />
       </TableCell>
@@ -217,7 +225,10 @@ const NoteRow = memo(function NoteRow({
             <TableHead className="h-table-row px-2 py-0" key={key} data-column={key} scope="row">
               <Button
                 draggable={draggable}
-                onDragStart={(e) => events.current.deckDrag?.row(row.id).onDragStart(e)}
+                onDragStart={(e) => {
+                  if (events.current.rowDrag.active()) e.preventDefault();
+                  else events.current.deckDrag?.row(row.id).onDragStart(e);
+                }}
                 onDragEnd={() => events.current.deckDrag?.row(row.id).onDragEnd()}
                 title={row.title}
                 variant="ghost"

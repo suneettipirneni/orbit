@@ -5,7 +5,13 @@ import { browserActionShortcuts } from "@orbit/contracts";
 export function useBrowserToggleKeys() {
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || event.repeat) return;
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.repeat ||
+        event.isComposing ||
+        event.defaultPrevented
+      )
+        return;
       if (document.querySelector('[role="dialog"][data-open], [role="alertdialog"][data-open]'))
         return;
       const key =
@@ -16,23 +22,11 @@ export function useBrowserToggleKeys() {
         (binding) =>
           binding.key === key && binding.alt === event.altKey && binding.shift === event.shiftKey,
       );
-      const id =
-        binding?.command ??
-        (event.altKey
-          ? undefined
-          : key === "j"
-            ? event.shiftKey
-              ? "browser-toggle-bury"
-              : "browser-toggle-suspend"
-            : !event.shiftKey && /^[1-7]$/.test(key)
-              ? "browser-toggle-flag-" + key
-              : !event.shiftKey && key === "k"
-                ? "toggle-note-mark"
-                : undefined);
+      const id = binding?.command;
       if (!id) return;
       const target = [
         ...document.querySelectorAll<HTMLButtonElement>(
-          ".browser-workspace button[data-workspace-command]:enabled",
+          ".browser-workspace button[data-workspace-command]:enabled:not([inert] *)",
         ),
       ].find((button) => (button.dataset.workspaceCommand || button.id) === id);
       if (!target) return;

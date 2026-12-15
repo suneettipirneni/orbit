@@ -330,6 +330,7 @@ export function CardBrowser({
   }
   const inspector = {
     navigation: nav,
+    previewCommand: !batch.ids.size,
     focusCommands: focus.commands,
     returnFocus: focus.returnFocus,
     wide,
@@ -355,11 +356,7 @@ export function CardBrowser({
     <CardDeckDrag batch={batch} disabled={!!(editing || batch.panel)}>
       <div className="browser-workspace" data-workspace-events={focus.commands}>
         <BrowserPanelCommands batch={batch} disabled={!!(editing || searchesOpen)} />
-        <BrowserToggleCommands
-          batch={batch}
-          current={entry?.id}
-          disabled={!!(editing || searchesOpen || batch.panel || !desktop)}
-        />
+        <BrowserToggleCommands batch={batch} current={entry?.id} disabled={browserBlocked} />
         <BrowserSources
           sets={sets}
           refresh={onChanged}
@@ -384,6 +381,15 @@ export function CardBrowser({
           aria-busy={switchingMode || undefined}
         >
           <div hidden>
+            {batch.ids.size === 1 && (
+              <Button
+                data-workspace-command="browser-card-info"
+                disabled={browserBlocked}
+                onClick={() => openCardInfo([...batch.ids][0])}
+              >
+                Selected card info
+              </Button>
+            )}
             <Button
               id="browser-toggle-mode"
               data-workspace-command=""
