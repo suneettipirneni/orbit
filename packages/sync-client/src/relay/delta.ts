@@ -157,11 +157,8 @@ export async function applyDeltas(
       for (const key of result.changed) keys.add(key);
       index++;
     } catch (error) {
-      // Keep every earlier invalidation. A valid rename at 41 should
-      // appear even when an unreadable grade at 42 stops this page.
-      // Both logs are ordered. If a picture was installed at 41, keep
-      // its filename in keys so a visible card can refresh even though
-      // the recording at 42 needs repair. Never skip ahead to 43.
+      // If 41 installed a picture and 42 failed verification, refresh
+      // the picture and pause at 42. Skipping to 43 would lose a change.
       if (error instanceof InvalidSyncPacket)
         return { keys, invalidPacket: cursor, complete: false };
       // Return only the durable prefix. The next page starts at the failed

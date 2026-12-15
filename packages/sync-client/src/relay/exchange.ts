@@ -44,26 +44,25 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
       // cannot tell us which incoming changes this device verified.
       // Drop both shortcuts so Retry rereads the durable queue.
       pipeline.reset();
-      return {
-        ...(await store.status()),
-        invalidPacket,
-        changed: keys.size > 0,
-        keys: keys.size ? [channel, ...keys] : [],
-        more: false,
-      };
-    }
-    // After a local write failure, report files already installed before
-    // asking the same disk to stage a preview. The journal can reach head
-    // before the last rename succeeds, so incomplete replay needs a retry
-    // even when the saved cursor looks current.
-    if (!collection && complete)
+    } else if (!collection && complete) {
+      // A failed local write may still need a rename even at the server
+      // head. Finish that repair before attempting any optional previews.
       await installAttachments(options, pipeline.endpoint, result, keys, signal);
+    }
+
+    // Even a paused page can have committed changes. Always report the
+    // keys that made it to disk alongside the cursor read back from disk.
     const status = await store.status();
-    pipeline.finish(status.cursor, end, signal);
-    return {
+    const progress = {
       ...status,
       changed: keys.size > 0,
       keys: keys.size ? [channel, ...keys] : [],
+    };
+    if (invalidPacket !== undefined) return { ...progress, invalidPacket, more: false };
+
+    pipeline.finish(status.cursor, end, signal);
+    return {
+      ...progress,
       more:
         !complete ||
         status.cursor < head ||
