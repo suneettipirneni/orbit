@@ -4,7 +4,7 @@
 
 **63.2% verified · 36.8% remaining**
 
-48 of 76 checks verified. Of the 28 remaining, 10 are partial and 18 are open.
+48 of 76 checks verified. Of the 28 remaining, 11 are partial and 17 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -12,7 +12,7 @@
 | 1. Local client and React    | 10/12    | 2       | 0    | 83.3%    |
 | 2. Two replicas              | 12/13    | 0       | 1    | 92.3%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
-| 4. Coverage and scale        | 6/19     | 6       | 7    | 31.6%    |
+| 4. Coverage and scale        | 6/19     | 7       | 6    | 31.6%    |
 | 5. Opt-in rollout            | 2/9      | 1       | 6    | 22.2%    |
 
 <!-- /sync:summary -->
@@ -47,7 +47,7 @@ It never awards credit based on a test count.
 - [x] Share a [stable snapshot and one cold read](../packages/sync-client/test/client.test.js) across subscribers.
 - [x] Keep later optimistic changes when [an earlier action rolls back](../packages/sync-client/test/client.test.js).
 - [x] Recover a [failed first library read and retain visible results on refresh failure](../apps/sync/test/library-read.test.ts).
-- [x] Follow peer changes in [mounted React views](../apps/sync/test/browser.test.ts) through the [shared provider](../packages/react-hooks/src/sync-provider.ts).
+- [x] Follow peer changes in [mounted React views](../apps/sync/test/browser.test.ts) through the [shared provider](../packages/react-hooks/src/sync-provider.ts). [Overlapping edits](../apps/sync/test/live-library.test.ts) exercise a slow library read.
 - [x] Keep [review and quit responsive during a stuck upload](../apps/sync/test/worker.test.ts).
 - [x] Grade and undo [offline in the web reviewer](../apps/sync/test/web-review.test.ts), then reconcile after reload.
 - [x] Protect a revealed question when a peer changes the queue in [Electron](../apps/sync/test/review-window.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
@@ -109,7 +109,7 @@ It never awards credit based on a test count.
 - [ ] **Partial** Show a usable prewarmed text card within 80 ms at p95 and report motion separately. [Chrome results](sync-measurements.md#keyboard-grading-in-chrome).
 - [ ] Populate the warm library and browser within 100 ms at p95 and measure cold launch, search and Statistics separately.
 - [ ] **Partial** Limit sync overhead to 5 ms at p95 with no sync UI task over 50 ms. [Mac comparison](sync-measurements.md).
-- [ ] Show peer edits within 500 ms at p95 and 2 s at p99 over a 50 ms round trip.
+- [ ] **Partial** Show peer edits within 500 ms at p95 and 2 s at p99 over a 50 ms round trip. [Mac measurements](sync-measurements.md#visible-peer-updates) cover 1,000 grades and 1,000 renames. Physical devices remain open.
 - [ ] **Partial** Receive the first page within 1 s and drain 10,000 changes within 15 s while grading stays in budget at 50 ms RTT and 20 Mbps. [Reconnect measurements](sync-measurements.md#catch-up-during-study).
 
 ## 5. Opt-in rollout

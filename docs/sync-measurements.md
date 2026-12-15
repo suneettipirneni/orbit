@@ -7,6 +7,42 @@ storage, encrypted relay and production web reviewer. Physical mobile devices,
 display scanout and actual WAN variability are unmeasured. Power mode was unrecorded. Each row
 is one run. The figures below cannot establish the full [interaction budgets](sync-engine.md#budgets-to-test).
 
+## Visible peer updates
+
+The [peer benchmark](../apps/sync/benchmark-peer.ts) ran on one Apple M1 Mac
+with macOS 27.2.1 and Node 24.21.0. A native author and a production React
+workspace in headless Chrome opened separate copies of a [synthetic library](../apps/sync/test/peer-library.ts)
+with 100,000 cards, 500 decks and 1,000,000 past reviews. Each row represents
+a fresh launch and 500 sequential edits. The relay started with no backlog.
+A [loopback proxy](../apps/sync/test/relay-latency.ts) delayed bytes by 25 ms
+in each direction on both connections, including already waiting polls.
+
+| Change and run |       p50 |       p95 |       p99 |   Slowest | Statistics requests |
+| -------------- | --------: | --------: | --------: | --------: | ------------------: |
+| Grade 1        | 115.12 ms | 116.48 ms | 117.31 ms | 130.31 ms |                 501 |
+| Grade 2        | 115.12 ms | 117.07 ms | 133.70 ms | 174.00 ms |                 501 |
+| Rename 1       | 113.42 ms | 114.94 ms | 115.40 ms | 125.89 ms |                   1 |
+| Rename 2       | 113.40 ms | 115.08 ms | 115.60 ms | 130.52 ms |                   1 |
+
+Timing starts on return from the author's synchronous native save. The same
+monotonic clock stops after Chrome finds the exact new review count or deck
+title visible inside the viewport on two successive animation frames. This
+includes a paint opportunity and the automation reply. It excludes input,
+the local save itself and physical display scanout. Both copies must reach
+the same cursor with no pending edits or conflicts before the next sample.
+Each grade targets a different card. The run compares the final review rows
+and schedules on disk. Each rename targets the same deck with a unique name.
+
+All runs requested the library 501 times including startup. In two ten-rename
+pilot runs before [chart invalidation changed](../packages/collection/src/native/outlook-revision.ts),
+the page also requested statistics 11 times per run. The new version requests
+statistics at startup and reuses that result across renames. Grades still
+refresh both results. See [reproduction steps](../apps/sync/README.md#live-peer-updates).
+
+Power mode was unrecorded. This covers the healthy single-Mac path only.
+Lossy links, simultaneous edits, mobile hardware, a real display and
+background delivery need independent measurements.
+
 ## Cache retention during React transitions
 
 The [Chrome test](../apps/sync/test/cache-transition.test.ts) uses a

@@ -1057,6 +1057,27 @@ verifies all 32 MiB against the sender, and checks for accidental uploads.
 The first audio measurement is file availability after a manual priority
 request. It excludes playback, UI rendering and mobile hardware.
 
+### Live peer updates
+
+Use a release relay, the production web build and Chrome. Run each condition
+twice to measure 1,000 changes across two independent browser launches.
+
+```sh
+export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"
+pnpm --filter @orbit/web build
+for mode in grade rename; do
+  for run in 1 2; do
+    ORBIT_PEER_MODE="$mode" node --test apps/sync/benchmark-peer.ts
+  done
+done
+```
+
+[The benchmark](benchmark-peer.ts) uses temporary profiles. It checks the
+visible review total or the exact new deck title after every change, then
+verifies the two cursors and both queues before making the next edit. Set
+`ORBIT_PEER_SAMPLES=10` for a smoke test. See the [Mac measurements](../../docs/sync-measurements.md#visible-peer-updates)
+for timing boundaries and limitations.
+
 ### Reconnect benchmark
 
 The backlog benchmark runs two sequential measurements against the release
