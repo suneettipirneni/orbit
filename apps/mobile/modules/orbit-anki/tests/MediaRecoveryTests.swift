@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import OrbitAnki
@@ -187,6 +188,41 @@ struct MediaRecoveryTests {
         let resumed = try JSONDecoder().decode(Page.self, from: data).packets
         #expect(resumed.map(\.id) == queued.map(\.id))
         #expect(resumed.map(\.body) == queued.map(\.body))
+    }
+
+    @Test func localWriteFailurePublishesEarlierPicturesAndRetriesTheRecording() async throws {
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let folder = root.appending(path: "B")
+        let link = try #require(try OrbitLink.read(folder))
+        let changes = try packets(in: root.appending(path: "A/collection.media"), link: link)
+        // The second packet contains byte 2. Block only its private object
+        // path so the first install succeeds and all three packets are valid.
+        let blocked = folder.appending(path: "orbit-media/" + SHA256.hash(data: Data([2])).hex)
+        try files.createDirectory(at: blocked, withIntermediateDirectories: true)
+        let initial = try page(changes, after: 0, damaged: false)
+        let progress = try await phone.transfers.replay(initial, after: 0, link: link, owner: phone,
+                                                       scanning: false, seed: nil)
+        #expect(progress.cursor == 1 && progress.more && progress.invalidPacket == nil)
+        #expect(progress.changed && progress.keys == ["media", "media:moon.png"])
+        #expect(phone.reviewMediaReady(["moon.png"]))
+        #expect(!phone.reviewMediaReady(["sun.png"]))
+
+        // If the retry cannot save even its first row, the scheduler needs
+        // the error for backoff. Otherwise it would request this page forever.
+        let retry = try page(changes, after: 1, damaged: false)
+        await #expect(throws: OrbitError.self) {
+            try await phone.transfers.replay(retry, after: 1, link: link, owner: phone,
+                                             scanning: false, seed: nil)
+        }
+        try files.removeItem(at: blocked)
+        let finished = try await phone.transfers.replay(retry, after: 1, link: link, owner: phone,
+                                                       scanning: false, seed: nil)
+        #expect(finished.cursor == 3 && !finished.more && finished.invalidPacket == nil)
+        #expect(finished.keys == ["media", "media:sun.png", "media:voice.mp3"])
+        #expect(phone.reviewMediaReady(["moon.png", "voice.mp3", "sun.png"]))
     }
 
     @Test func anUnreadableAttachmentPausesAfterTheLastInstalledPicture() async throws {

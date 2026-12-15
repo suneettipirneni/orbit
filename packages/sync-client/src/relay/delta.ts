@@ -162,12 +162,13 @@ export async function applyDeltas(
       // Both logs are ordered. If a picture was installed at 41, keep
       // its filename in keys so a visible card can refresh even though
       // the recording at 42 needs repair. Never skip ahead to 43.
-      if (error instanceof InvalidSyncPacket) return { keys, invalidPacket: cursor };
+      if (error instanceof InvalidSyncPacket)
+        return { keys, invalidPacket: cursor, complete: false };
       // Return only the durable prefix. The next page starts at the failed
       // entry and surfaces the error if it still cannot be applied.
       if (index === 0) throw error;
       break;
     }
   }
-  return { keys, invalidPacket: undefined };
+  return { keys, invalidPacket: undefined, complete: index === changes.length };
 }

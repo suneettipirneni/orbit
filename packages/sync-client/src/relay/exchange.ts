@@ -38,7 +38,7 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
   async function replayPage(result: ExchangeResult, signal: AbortSignal): Promise<SyncPage> {
     const { head, changes, page } = result;
     const end = page.cursor + changes.length;
-    const { keys, invalidPacket } = await applyDeltas(store, changes, collection, signal);
+    const { keys, invalidPacket, complete } = await applyDeltas(store, changes, collection, signal);
     if (invalidPacket !== undefined) {
       // An HTTP receipt records that the relay stored an upload. It
       // cannot tell us which incoming changes this device verified.
@@ -52,7 +52,12 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
         more: false,
       };
     }
-    if (!collection) await installAttachments(options, pipeline.endpoint, result, keys, signal);
+    // After a local write failure, report files already installed before
+    // asking the same disk to stage a preview. The journal can reach head
+    // before the last rename succeeds, so incomplete replay needs a retry
+    // even when the saved cursor looks current.
+    if (!collection && complete)
+      await installAttachments(options, pipeline.endpoint, result, keys, signal);
     const status = await store.status();
     pipeline.finish(status.cursor, end, signal);
     return {
@@ -60,6 +65,7 @@ export function createRelayAdapter(options: RelayOptions): RelayAdapter {
       changed: keys.size > 0,
       keys: keys.size ? [channel, ...keys] : [],
       more:
+        !complete ||
         status.cursor < head ||
         (!collection && (page.scanning === true || !!(status.seedRemaining && store.seedChunk))),
     };

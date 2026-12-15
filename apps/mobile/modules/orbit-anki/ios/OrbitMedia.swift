@@ -202,20 +202,31 @@ actor OrbitMedia {
         var invalidPacket: Int?
         if let page = response {
             for row in page.changes {
-                try Task.checkCancellation()
-                let result = try command(link, "apply", [
-                    "cursor": row.cursor, "packet": ["id": row.id, "body": row.body]
-                ])
-                if result["invalidPacket"] as? Bool == true {
-                    invalidPacket = row.cursor
+                do {
+                    try Task.checkCancellation()
+                    let result = try command(link, "apply", [
+                        "cursor": row.cursor, "packet": ["id": row.id, "body": row.body]
+                    ])
+                    if result["invalidPacket"] as? Bool == true {
+                        invalidPacket = row.cursor
+                        break
+                    }
+                    let keys: [String] = try result.read("changed")
+                    changed.formUnion(keys)
+                    cursor = row.cursor
+                } catch where cursor > start {
+                    // Give React the files already installed. The next
+                    // request retries this row first. If it still fails,
+                    // let the error reach the shared scheduler for backoff.
                     break
                 }
-                let keys: [String] = try result.read("changed")
-                changed.formUnion(keys)
-                cursor = row.cursor
                 await Task.yield()
             }
-            if invalidPacket == nil, !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
+            // Leave speculative files alone after a partial write. The
+            // journal may be repairing an earlier row, so compare against
+            // this page's last position instead of the global saved cursor.
+            let complete = cursor == (page.changes.last?.cursor ?? start)
+            if complete, !Task.isCancelled, !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
                 let entries: [Object] = page.preview.map { ["cursor": $0.cursor, "id": $0.id, "body": $0.body] }
                 if let early = try? command(link, "preview", [
                     "head": page.head, "checkpoint": headCheckpoint, "entries": entries, "review": review.withLock { $0 }

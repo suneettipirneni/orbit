@@ -398,7 +398,10 @@ For an ordered attachment that fails authentication or header validation,
 throw `new InvalidSyncPacket("media")` from the media store's `apply`.
 `describeMediaRecovery` identifies the attachment position. Files installed
 earlier in that page still notify their subscribers. Collection sync continues.
-A failed optional preview falls back to ordered replay. Initial snapshot
+If a local write fails partway through an attachment page, both hosts report
+the files already installed and defer optional previews. Retry starts from
+the journal, which can have the last packet even when its file still needs
+to be moved into place. A failed preview falls back to ordered replay. Initial snapshot
 downloads have their own retry queue and no numbered log position.
 Keep the outbox intact, even if the relay already accepted an upload.
 See the [worked example](../../docs/sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).

@@ -139,3 +139,22 @@ test("a malformed seed identifier never leaves the device and a truncated object
     /Incomplete initial attachment/,
   );
 });
+
+test("an interrupted install requests another step even when all bytes are journaled", async () => {
+  let cursor = 0;
+  const media = receiver(
+    (next) => {
+      // The journal saves a durable install request before the filesystem
+      // rename. The last receipt can exist while the file is still private.
+      cursor = next;
+      if (next === 3) throw Error("cannot install recording");
+      return { changed: ["media:picture.png"] };
+    },
+    () => ({ cursor, pending: 0, conflicts: 0 }),
+    [],
+  );
+  const page = await media.step(false, AbortSignal.timeout(1000));
+  assert.equal(page.cursor, 3);
+  assert.deepEqual(page.keys, ["media", "media:picture.png"]);
+  assert.equal(page.more, true);
+});
