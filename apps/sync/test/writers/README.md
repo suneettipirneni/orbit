@@ -116,12 +116,16 @@ escape this scan entirely.
 Two examples show why the behavioral checks matter.
 
 - [Applying an exact study patch](../writer-study-patch.test.ts) can suspend
-  one card and restore another. The next device must see both changes, and
-  one undo must reverse both.
+  one card and restore another. The [scheduler command](../../../../packages/anki-core/native/patches/study_patch.rs)
+  saves both in one transaction. Force an error during restore, then another
+  during capture. In each case the rows and upload queue must stay unchanged.
+  A retry from the same preview should send one packet, and one undo should
+  reverse both changes. The [local iOS test](../../../mobile/modules/orbit-anki/tests/StudyPatchTests.swift)
+  checks retry and history with no relay configured.
 - [Rendering a formula](../writer-media.test.ts) can write a file without
   editing a note. Check the downloaded bytes and the empty collection queue.
 
-**Still open.** Exercise failure between the writes of multi-command actions
+**Still open.** Exercise failure when saving a named set alongside a patch
 and trace dynamic dispatch and direct database calls on each host. Include
 both equal and distinct values when extending the field tests. Equal text
 hides an identity change from a comparison by position alone.

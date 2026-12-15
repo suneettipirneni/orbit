@@ -86,6 +86,12 @@ ${rename.replaceAll("col.", "self.")}`,
   install("media", "media_repair", "mod service;");
   prepareMediaRepair(patch);
   prepareSchedulerReads(patch);
+  copyModule("scheduler", "study_patch", "orbit_study_patch.rs");
+  patch(
+    "scheduler/bury_and_suspend.rs",
+    "impl Card {",
+    '#[path = "orbit_study_patch.rs"]\nmod orbit_study_patch;\n\nimpl Card {',
+  );
   install("undo", "review_undo", "mod changes;");
   install("decks", "daily_progress", "mod stats;", "pub ");
   patch(

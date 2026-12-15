@@ -105,6 +105,18 @@ fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, St
     if method == "OrbitAnswerCard" {
         return sync::grade_commands::answer(backend, json).map_err(error);
     }
+    if method == "OrbitStudyPatch" {
+        #[derive(serde::Deserialize)]
+        struct Patch {
+            suspend: Vec<i64>,
+            restore: Vec<i64>,
+        }
+        let patch: Patch = serde_json::from_str(json).map_err(error)?;
+        let step = backend
+            .orbit_study_patch(patch.suspend, patch.restore)
+            .map_err(error)?;
+        return Ok(serde_json::json!({ "step": step }).to_string());
+    }
     if method == "OrbitReviewSteps" {
         let steps = backend.orbit_review_steps().map_err(error)?;
         return Ok(serde_json::json!({ "steps": steps }).to_string());

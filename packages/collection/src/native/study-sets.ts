@@ -15,7 +15,6 @@ import {
 } from "@orbit/contracts";
 import { selectedIds } from "./browser/selection.ts";
 import { studyTiming } from "./library.ts";
-import { undoStatus } from "./editor/tickets.ts";
 
 type Local = PatchCard & { id: number; title: string; deck: string };
 type Input<K extends keyof StudySetCommands> = StudySetCommands[K]["input"];
@@ -88,22 +87,9 @@ function planPatch(rows: PatchPreviewRow[], ids: number[]) {
   return { suspend, restore };
 }
 function apply(core: CoreCollection, { suspend, restore }: ReturnType<typeof planPatch>) {
-  const step = core.invoke<{ val: number }>("AddCustomUndoEntry", { val: "Apply study set" }).val;
-  try {
-    if (suspend.length) core.invoke("BuryOrSuspendCards", { cardIds: suspend, mode: "SUSPEND" });
-    if (restore.length) core.invoke("RestoreBuriedAndSuspendedCards", { cids: restore });
-    core.invoke("MergeUndoEntries", { val: step });
-  } catch (error) {
-    // Both native operations run synchronously on the serialized collection owner.
-    // Roll back only our own entry and at most the two operations above.
-    for (let i = 0; i < 3; i++) {
-      const state = undoStatus(core);
-      if (state.lastStep < step || !state.undo) break;
-      core.invoke("Undo");
-      if (state.lastStep === step) break;
-    }
-    throw error;
-  }
+  // The scheduler owns the transaction. Two separate calls would allow
+  // a failure during restore to leave the first half ready for upload.
+  core.invoke("OrbitStudyPatch", { suspend, restore });
   return suspend.length + restore.length;
 }
 

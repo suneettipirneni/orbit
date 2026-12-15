@@ -146,22 +146,18 @@ extension Collection {
         guard changes.allSatisfy({ matches[$0.card.ref] == [$0.card] && $0.card.suspended != $0.suspend }) else {
             throw OrbitError("The selection changed. Review the cards again.")
         }
-        let suspend = changes.filter(\.suspend).map { $0.card.id }
-        let restore = changes.filter { !$0.suspend }
-        let step: Int = try call("AddCustomUndoEntry", ["val": "Apply study set"]).read("val")
-        do {
-            if !suspend.isEmpty {
-                try call("BuryOrSuspendCards", ["cardIds": suspend, "mode": "SUSPEND"])
-            }
-            if !restore.isEmpty {
-                try call("RestoreBuriedAndSuspendedCards", ["cids": restore.map { $0.card.id }])
-            }
-            try call("MergeUndoEntries", ["val": step])
-        } catch {
-            try call("MergeUndoEntries", ["val": step])
-            try undo()
-            throw error
+        // StudyCard uses strings at the JS boundary. Pass the exact native
+        // integer IDs to the same atomic scheduler command as desktop.
+        // Its single undo step identifies both halves in local history.
+        var suspend: [Int64] = []
+        var restore: [Int64] = []
+        for change in changes {
+            guard let id = Int64(change.card.id) else { throw OrbitError("Invalid card ID.") }
+            if change.suspend { suspend.append(id) } else { restore.append(id) }
         }
+        let step: Int = try call("OrbitStudyPatch", [
+            "suspend": suspend, "restore": restore
+        ]).read("step")
         issued = nil
         widgetsChanged()
         try? record(changes.map {
