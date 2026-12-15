@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { join } from "node:path";
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { enrollment } from "./enrollment.ts";
 import { publishSeed } from "../pairing/publish.ts";
@@ -147,6 +147,41 @@ test("a new device joins from a sealed R2 seed, then receives a deck edit via lo
   await step(writer);
   assert.equal((await poll).cursor, 1);
   assert.deepEqual(peer.db.query("SELECT name FROM decks WHERE id=1"), [["Orbit physics"]]);
+});
+
+test("resume interrupted pairing, grade offline and deliver one review to both other profiles", async (t) => {
+  const { config, mac, phone: tablet, relay, bucket, url, connect, owner } = await worker(t);
+  const invite = await publishSeed(mac, relay, { ...config, token: credential() });
+  await manage(owner, { action: "invite", token: invite.token });
+  const target = join(relay, "..", "joining-phone");
+  const objects = join(relay, "objects");
+  const put = (id: string) =>
+    bucket.put(url.hostname + "/seed/" + id, readFileSync(join(objects, id)));
+
+  // The invitation has been claimed when the database download fails.
+  // Remove the manifest before retry so only the saved pairing state can
+  // complete the install. A fresh claim would need another invitation.
+  await put(invite.manifest);
+  await assert.rejects(joinReplica(invite, target, signal()), /404/);
+  assert.equal(existsSync(target), false);
+  await bucket.delete(url.hostname + "/seed/" + invite.manifest);
+  for (const id of readdirSync(objects)) if (id !== invite.manifest) await put(id);
+  await joinReplica(invite, target, signal());
+
+  const token = JSON.parse(readFileSync(join(target, "orbit-sync.json"), "utf8")).token;
+  const phone = connect(target, undefined, token);
+  const desktop = connect(mac);
+  const pad = connect(tablet);
+  grade(phone.db, "good");
+  assert.equal(phone.status().pending, 1);
+  for (const peer of [desktop, pad]) assert.deepEqual(peer.db.query("SELECT id FROM revlog"), []);
+  // The server commits the grade, but the phone loses the response and
+  // must retry. The tablet catches up after the desktop has already read it.
+  assert.equal((await phone.exchange(signal())).head, 1);
+  await step(desktop);
+  await checkReplicas([phone, desktop, pad], 0);
+  assert.equal(pad.status().cursor, 1);
+  assert.deepEqual(pad.db.query("SELECT ease FROM revlog"), [[3]]);
 });
 
 test("paused writes stay queued and a stale resume cannot override maintenance", async (t) => {

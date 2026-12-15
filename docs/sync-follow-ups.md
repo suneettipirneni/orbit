@@ -25,4 +25,4 @@ the following cases.
   `paper%2Epng?v=2#top`. The test compares the saved bytes with the originals
   after overwriting each live file.
 
-The [milestone tracker](sync-progress.md) retains its original acceptance checks.
+The [milestone tracker](sync-progress.md) tracks functional checks separately from [release readiness](sync-release.md).

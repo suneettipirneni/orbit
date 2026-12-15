@@ -2,7 +2,7 @@
 
 **Milestone proposal for `next` · Mac, web, iPhone and iPad · baseline `cd3efc1`**
 
-[Track the verified percentage and remaining work](sync-progress.md) or run `pnpm sync:progress`.
+[Track functionality](sync-progress.md) with `pnpm sync:progress` and review [release readiness](sync-release.md) separately.
 
 New to sync engines? [Follow one offline answer from the phone to the Mac](sync-walkthrough.md).
 The walkthrough links each step to the code and its regression tests.

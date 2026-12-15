@@ -4,11 +4,20 @@ Experimental deployment for a **fresh test collection**. Keep an independent bac
 You can also [run the native Rust relay](../README.md) or use Orbit offline.
 
 ```text
-devices -> stateless Worker -> Durable Object for the request hostname
-                                 |-- SQLite for grants, ordered changes and versions
-                                 |-- Rust/Wasm for validation and conflict decisions
-                                 +-- private R2 for encrypted seeds and large packets
+Worker deployment
+  HTTP router --> Collection Durable Object
+                    |  TypeScript calls Rust/Wasm in memory
+                    |
+                    +--> SQLite   grants, versions and ordered changes
+                    +--> R2       encrypted seeds and large packets
 ```
+
+The [build](build.sh) bundles the Rust module with the Worker. The
+[version resolver](src/versions.ts) loads it when the runtime starts.
+A grade reads the current card version, calls Rust and records the result
+in one SQLite transaction. If a second device submits a competing grade,
+its transaction sees the first decision. Only the data needs to survive
+a restart. The runtime can load the code again from the deployment.
 
 One Worker can serve many collections. Give each a distinct, stable HTTPS hostname.
 All devices for that hostname reach one SQLite writer. Different collections can

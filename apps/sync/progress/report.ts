@@ -108,7 +108,8 @@ export function summary(slices: Slice[]) {
   return [
     `**${overall.percent.toFixed(1)}% verified · ${overall.left.toFixed(1)}% remaining**`,
     "",
-    `${overall.verified} of ${overall.total} checks verified. Of the ${overall.remaining} remaining, ${overall.partial} are partial and ${overall.open} are open.`,
+    `${overall.verified} of ${overall.total} functional checks verified.` +
+      (overall.remaining ? ` ${overall.partial} partial and ${overall.open} open.` : ""),
     "",
     row(columns),
     row(widths.map((n) => "-".repeat(n))),

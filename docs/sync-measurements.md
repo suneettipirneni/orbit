@@ -884,3 +884,28 @@ ORBIT_NETEM=1 node --test apps/sync/benchmark-note.ts
 ORBIT_NETEM=1 ORBIT_REVIEW_LARGE=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=560 \
   node --test --test-name-pattern='review packet-loss reduced' apps/sync/benchmark-review.ts
 ```
+
+## Live Cloudflare sync
+
+On December 15, 2026, two independent native profiles on one Mac used the
+[Cloudflare deployment](../apps/sync/cloudflare/README.md) at commit `bc96297`,
+Worker version `748e9e5d-67ad-4d49-b027-9adb28645586`. A temporary hostname
+forwarded requests through a service binding to that deployed Worker. This
+selected a separate collection and R2 prefix while leaving the main hostname empty.
+
+- The second profile claimed an invitation and downloaded a three-card seed from R2.
+- A deck rename took 205 ms from the local command to receipt by a waiting peer.
+  This single observation includes network time and excludes UI rendering.
+- A grade survived closing and reopening the offline profile. Two competing grades
+  on another card and a discarded server response left both profiles at cursor 4
+  with one conflict, zero pending uploads and two matching review rows.
+- A 150,000-byte attachment matched byte for byte. The stored encrypted R2 object
+  matched its SHA-256 digest. Both revoked credentials returned HTTP 401.
+- The temporary forwarding Worker and four R2 objects were removed. The isolated
+  Durable Object retains its test history. The main health endpoint returned 204.
+
+The [local Worker tests](../apps/sync/cloudflare/worker.test.ts) additionally exercise
+three profiles after a failed pairing download. The test removes the manifest
+before retry to force reuse of the verified copy, then checks all three databases
+after a lost upload reply. The [media tests](../apps/sync/test/seed-cleanup.test.ts)
+verify that removing two names for one recording leaves both histories recoverable.
