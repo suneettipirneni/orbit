@@ -14,6 +14,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { preparePortableArchives } from "./prepare-portable.ts";
 
 // Keep the pinned core's transaction and exclusive collection ownership intact.
 // The callback can fail the same savepoint as AnswerCard, Undo or a note edit.
@@ -38,6 +39,8 @@ export function prepareOrbitSync(source: string) {
     if (!existsSync(path) || readFileSync(path, "utf8") !== body) writeFileSync(path, body);
     patch(domain + "/mod.rs", anchor, anchor + "\n" + visibility + "mod orbit;");
   }
+  install("collection", "portable", "pub mod backup;");
+  preparePortableArchives(source, patch);
   install("backend", "commands", "mod adding;", "pub ");
   // Reuse the pinned rename implementation, including child updates and
   // Anki's name normalization. Only the transaction wrapper differs.

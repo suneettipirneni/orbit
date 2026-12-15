@@ -1,3 +1,4 @@
+import { stripReplicaFromSnapshot } from "@orbit/anki-core";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,36 +15,7 @@ async function archiveDatabase(snapshot: string, legacy = false) {
   let version;
   try {
     db.exec("PRAGMA trusted_schema=OFF");
-    // The private copy may contain encrypted changes and plaintext pre-images
-    // for unacknowledged edits. Never ship these in a portable collection.
-    if (
-      db.prepare("SELECT 1 FROM sqlite_schema WHERE name='orbit_stream' AND type='table'").get()
-    ) {
-      db.exec(`PRAGMA secure_delete=ON;
-        DROP TABLE IF EXISTS orbit_sets;
-        DROP TABLE IF EXISTS orbit_set_cards;
-        DROP TABLE IF EXISTS orbit_set_imports;
-        DROP TABLE IF EXISTS orbit_stream;
-        DROP TABLE IF EXISTS orbit_checkpoint;
-        DROP TABLE IF EXISTS orbit_outbox;
-        DROP TABLE IF EXISTS orbit_media_jobs;
-        DROP TABLE IF EXISTS orbit_fragments;
-        DROP TABLE IF EXISTS orbit_versions;
-        DROP TABLE IF EXISTS orbit_proposals;
-        DROP TABLE IF EXISTS orbit_shadow;
-        DROP TABLE IF EXISTS orbit_conflicts;
-        DROP TABLE IF EXISTS orbit_resolutions;
-        DROP TABLE IF EXISTS orbit_review_heads;
-        DROP TABLE IF EXISTS orbit_review_slots;
-        DROP TABLE IF EXISTS orbit_grade_commands;
-        DROP TABLE IF EXISTS orbit_edit_commands;
-        DROP TABLE IF EXISTS orbit_large_reviews;
-        DROP TABLE IF EXISTS orbit_review_links;
-        DROP TABLE IF EXISTS orbit_conflict_cards;
-        DROP TABLE IF EXISTS orbit_review_restores;
-        DROP TABLE IF EXISTS orbit_decisions;
-        DROP TABLE IF EXISTS orbit_received;`);
-    }
+    stripReplicaFromSnapshot(db);
     version = db.prepare("SELECT ver FROM col").get()?.ver;
   } finally {
     db.close();

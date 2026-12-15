@@ -9,6 +9,8 @@ on:
       - "!apps/site/**"
       - packages/**
       - package.json
+      - pyproject.toml
+      - uv.lock
       - pnpm-*.yaml
       - tsconfig*.json
       - turbo.json
@@ -48,6 +50,13 @@ jobs:
           rustup update stable --no-self-update
           rustup target add aarch64-apple-ios-sim
           pnpm install --frozen-lockfile
+      - name: Prepare an independent Anki reader for backup compatibility
+        run: |
+          command -v uv || brew install uv
+          uv export --frozen --no-emit-project --output-file "$RUNNER_TEMP/stock-constraints.txt" >/dev/null
+          uv venv --python 3.13 "$RUNNER_TEMP/stock-anki"
+          uv pip install --python "$RUNNER_TEMP/stock-anki/bin/python" --constraints "$RUNNER_TEMP/stock-constraints.txt" anki
+          echo "ORBIT_STOCK_ANKI_PYTHON=$RUNNER_TEMP/stock-anki/bin/python" >> "$GITHUB_ENV"
       - run: pnpm check
       - name: Choose an available iPhone on the newest installed iOS runtime
         run: |

@@ -923,6 +923,38 @@ that is currently offline has a durable queue, even if its pending count is zero
 Treating both as "offline" would cause pointless retries for the first and risk losing
 unsent work on the second. Never remove a link file to convert a paired collection.
 
+### Portable Anki archives
+
+A backup should remember the grade a student just gave, even when that grade still
+needs a server decision. Anki can use the current card, schedule and review history.
+It has no way to replay Orbit's pending changes or reconcile a competing grade.
+
+```text
+live SQLite file + committed WAL pages
+    |
+    +-- live replica keeps its unsent grade, receipt and recovery data
+    |
+    +-- private snapshot
+           |
+           +-- remove Orbit tables and check the remaining schema
+           +-- compact away unused pages
+           +-- package today's local state for Anki
+```
+
+The [native backup and full export](../packages/anki-core/native/patches/portable.rs)
+and [desktop export](../packages/anki-renderer/src/node/package/write-collection.ts)
+apply the [same removal list](../packages/anki-core/src/strip-replica.sql).
+When adding a table, decide how to represent its user-visible content in Anki,
+then add the private table to the list. An unknown `orbit_*` object stops publication.
+Keep the original profile until its changes have reached the relay. Opening a
+portable backup creates an independent library and cannot resume the original queue.
+
+The [archive tests](../apps/sync/test/export.test.ts) inspect the SQLite bytes
+and verify the source queue after export. An [independent stock Anki reader](../apps/sync/test/stock-archive.py)
+imports the native backup and both writers' modern and legacy packages. It checks
+decks, notes, schedules and review history before and after a database check and
+reopen, including the upgrade from schema 11 to 18.
+
 ### Choosing a sync mode
 
 The [collection owner](../packages/collection/src/native/sync/mode.ts) exposes `syncOverview.mode` to desktop and browser views.

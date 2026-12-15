@@ -15,6 +15,20 @@ snapshot can include cards, review history and media. After pairing, attachments
 their own transfer queue so a large file cannot hold up an answer.
 New enrollments support [per-device access](#manage-device-access). Keep the owner file safe. There is no account recovery.
 
+## Back up a collection for Anki
+
+Orbit's collection backups and full collection exports keep the local study state,
+including grades that are still waiting for the relay. Exports can include media.
+These archives contain readable study content. Store them privately.
+
+New archives omit Orbit's pending upload queue, private study sets, device receipts
+and conflict history. Keep the original profile and its keys to continue syncing.
+Use the [server backup procedure](#back-up-a-running-server) to protect the relay.
+
+**Earlier experimental builds** could include private sync tables in native
+backups. Existing archives have not been rewritten. Keep them private and create
+a fresh export from the current collection before sharing.
+
 ## Add user accounts
 
 For multiple users on a trusted host, [set up Orbit Sync accounts](accounts/README.md).
@@ -1017,6 +1031,12 @@ and web workspace. It runs the server tests, launches temporary loopback
 servers and opens disposable profiles in Chrome, Electron and the iOS test
 host. Keep the simulator available until the Mac verifies the returned
 review history and files. The separate Anki sync checks use a local test server.
+
+The [archive compatibility test](test/export.test.ts) runs the unmodified Anki
+Python backend when the project's `.venv` exists. Run `uv sync --frozen` first or
+set `ORBIT_STOCK_ANKI_PYTHON` to a Python environment with the locked Anki wheel.
+CI sets this path explicitly so a missing Anki installation fails the test.
+The app and relay run without Python.
 
 The final [commit tests](test/commit/run.sh) build two dedicated writers in
 `packages/anki-core/.cache/commit-probe`. Each writer stops itself with
