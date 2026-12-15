@@ -128,6 +128,36 @@ clients can keep syncing. Already submitted requests can still commit, and
 a final receipt can refresh the screen. For a maintenance window across
 all devices, use the [relay control](../../apps/sync/README.md#pause-the-relay-for-maintenance).
 
+### Store the setting across restarts
+
+For a device preference, bind a [profile pause control](src/profile/pause.ts) to the local owner.
+Use one per open profile. The account service controls device approval independently.
+
+```ts
+const client = createSyncClient();
+const pause = createProfilePause({
+  read: () => owner.readPause(), // boolean for a replica, null for a local profile
+  write: (paused) => owner.savePause(paused),
+  subscribe: (refresh) => owner.watchOtherWindows(refresh),
+});
+const release = pause.connect(client, adapter);
+```
+
+A React host passes `pause` and `adapter` to `SyncProvider` and lets it manage the connection.
+Call `useProfilePause()` for the saved setting, its save action and a read retry.
+Use `useSyncPaused()` for the live gate. While resuming, the gate stays closed
+until the owner confirms the saved value. An unreadable setting also closes it.
+
+```text
+local read or grade ---------------------> local owner, even during restore
+restore setting -> paused -> resume -> verify on disk -> both streams may run
+                          -> failure -> retry read    -> respect saved setting
+```
+
+A second tab can miss a notification while asleep. The [owner](../collection/src/native/transfer-pause.ts)
+checks the same setting before admitting either transfer. [Browser notifications](../../apps/web/src/components/sync/workspace-pause.ts)
+ask other tabs to read the owner again. No card data or credentials travel in that message.
+
 ## Imperative JavaScript
 
 Run this ES module from the repository root with Node 24. The example uses memory in place of a

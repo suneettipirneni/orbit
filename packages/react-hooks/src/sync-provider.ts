@@ -11,15 +11,30 @@
 // A provider may only consume an already connected client. Passing an
 // adapter opts into managing that connection for this mount.
 
-import { createContext, createElement, use, useEffect, type ReactNode } from "react";
-import type { SyncClient, SyncAdapter } from "@orbit/sync-client";
+import {
+  createContext,
+  createElement,
+  use,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import type { SyncClient, SyncAdapter, ProfilePause } from "@orbit/sync-client";
 
 const Context = createContext<SyncClient | null>(null);
+const PauseContext = createContext<ProfilePause | null>(null);
 
 // The host owns the client lifetime. Effect cleanup detaches just this
 // connection so Strict Mode remounts can reuse the local query cache.
-export function useOrbitSync(client: SyncClient, adapter?: SyncAdapter, active = true) {
-  useEffect(() => adapter && client.connect(adapter), [client, adapter]);
+export function useOrbitSync(
+  client: SyncClient,
+  adapter?: SyncAdapter,
+  active = true,
+  pause?: ProfilePause,
+) {
+  useEffect(() => {
+    if (adapter) return pause ? pause.connect(client, adapter) : client.connect(adapter);
+  }, [client, adapter, pause]);
   useEffect(() => {
     client.setActive(active);
   }, [active, client, adapter]);
@@ -29,15 +44,29 @@ export function SyncProvider({
   client,
   adapter,
   active,
+  pause,
   children,
 }: {
   client: SyncClient;
   adapter?: SyncAdapter;
   active?: boolean;
+  pause?: ProfilePause;
   children: ReactNode;
 }) {
-  useOrbitSync(client, adapter, active);
-  return createElement(Context.Provider, { value: client }, children);
+  useOrbitSync(client, adapter, active, pause);
+  return createElement(
+    Context.Provider,
+    { value: client },
+    createElement(PauseContext.Provider, { value: pause ?? null }, children),
+  );
+}
+
+/** Observe the saved setting separately from upload progress and connection errors. */
+export function useProfilePause() {
+  const pause = use(PauseContext);
+  if (!pause) throw Error("Pass a profile pause control to SyncProvider.");
+  const state = useSyncExternalStore(pause.subscribe, pause.getSnapshot, pause.getSnapshot);
+  return { state, setPaused: pause.setPaused, retry: pause.retry };
 }
 
 export function useSyncClient() {
