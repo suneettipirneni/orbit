@@ -2,8 +2,8 @@
 // Both serve the same encrypted manifest. A phone that checks only the
 // cursor or the file hash would happily install from the wrong relay.
 import assert from "node:assert/strict";
-import { cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { approveExpiration } from "../authorize-expiration.ts";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { devices } from "../devices.ts";
@@ -51,31 +51,34 @@ export async function iosSnapshot(t: TestContext) {
   await run("--backup", relay, backup);
   await live.close();
   await run("--restore-packed", backup, fresh, "--retain-from", receipt);
-  await startRelay(cleanup, fresh, Number(new URL(config.url).port));
+  const archived = await startRelay(cleanup, fresh, Number(new URL(config.url).port));
   await devices(root, "resume", group.owner.device);
   const file = join(root, "confirmed.orbit");
   await devices(root, "invite", file, prefix.manifest);
   const invite = JSON.parse(readFileSync(file, "utf8"));
   const replacement = join(root, "replacement.orbit");
-  await devices(root, "invite", replacement, throughTwo.manifest);
-  let quarantined = false;
+  const proof = join(root, "expiration");
+  await approveExpiration(root, receipt, proof);
+  let expired = false;
   return {
-    rebuild() {
-      // The phone has pulled review two and closed its profile. Make
-      // the old history unavailable before recovery claims a new grant.
-      if (!quarantined) {
-        using db = new DatabaseSync(join(fresh, "stream.sqlite"), { readOnly: true });
-        for (const { block } of db.prepare("SELECT DISTINCT block FROM archive_index").all()) {
-          renameSync(join(fresh, "objects", String(block)), join(root, "missing-" + block));
-          quarantined = true;
-        }
-      }
+    async rebuild() {
+      // The phone has pulled review two and closed its profile. Expire
+      // the prefix on a private restore before issuing the new invitation.
+      const saved = join(root, "archived-backup"),
+        next = join(root, "expired");
+      await run("--backup", fresh, saved);
+      await archived.close();
+      await run("--restore-packed", saved, next, "--expire-through", proof);
+      await startRelay(cleanup, next, Number(new URL(config.url).port));
+      await devices(root, "resume", group.owner.device);
+      await devices(root, "invite", replacement, throughTwo.manifest);
+      expired = true;
       return JSON.parse(readFileSync(replacement, "utf8"));
     },
     invite,
     fork: { ...invite, version: 1, url: fork.url, token: phoneConfig.token },
     async verify() {
-      assert(quarantined, "Phone must request recovery after the archived reviews disappear");
+      assert(expired, "Phone must request recovery after the archived reviews disappear");
       await writer.step(false, AbortSignal.timeout(5000));
       assert.equal(writer.status().cursor, 3);
       assert.deepEqual(writer.db.query("SELECT ease FROM revlog ORDER BY id"), [[4], [4], [4]]);

@@ -203,3 +203,69 @@ fn damaged_indexes_cannot_create_a_usable_archive() {
     Log::attach_archive(&db, root).unwrap();
     assert!(Log::new(db, RULES).is_err());
 }
+
+#[test]
+fn expiration_stops_stale_writes_but_preserves_retries_and_future_archives() {
+    let (database, mut db, id) = fixture("expiration");
+    let root = &database.0;
+    let digest = checkpoint(&db, 10);
+    Log::archive_prefix(&mut db, root, 10, &digest, &id, &[&id]).unwrap();
+    assert!(Log::expire_prefix(&mut db, root, 10, "", &id, &[&id]).is_err());
+    Log::expire_prefix(&mut db, root, 10, &digest, &id, &[&id]).unwrap();
+    assert_eq!(
+        fs::read_dir(root)
+            .unwrap()
+            .filter(|f| f.as_ref().unwrap().file_name().len() == 64)
+            .count(),
+        1
+    );
+    Log::attach_archive(&db, root).unwrap();
+    Log::pack_snapshot(&mut db).unwrap();
+    let next = checkpoint(&db, 11);
+    Log::archive_prefix(&mut db, root, 11, &next, &id, &[]).unwrap();
+    drop(db);
+    let log = Log::open_schema_with_archive(database.path(), &schema(), root).unwrap();
+    assert_eq!(
+        send(&log, 9, vec![packet(13)]).err(),
+        Some(StatusCode::PRECONDITION_FAILED)
+    );
+    let page = send(&log, 10, vec![packet(1)]).unwrap();
+    assert_eq!(page.head, 12);
+    assert_eq!(page.changes[0].body.as_ref().unwrap(), &packet(11).body);
+    let collision = Packet {
+        id: packet(1).id,
+        body: packet(2).body,
+    };
+    assert_eq!(
+        send(&log, 12, vec![packet(13), collision]).err(),
+        Some(StatusCode::CONFLICT)
+    );
+    assert_eq!(send(&log, 12, vec![]).unwrap().head, 12);
+    drop(log);
+    let mut db = Connection::open(database.path()).unwrap();
+    Log::attach_archive(&db, root).unwrap();
+    let digest = checkpoint(&db, 12);
+    Log::expire_prefix(&mut db, root, 12, &digest, &id, &[]).unwrap();
+    Log::pack_snapshot(&mut db).unwrap();
+    db.execute("DELETE FROM expired_packets WHERE cursor=2", [])
+        .unwrap();
+    assert!(Log::check_archive_inventory(&db, root).is_err());
+}
+
+#[test]
+fn corrupt_range_never_removes_archive_files() {
+    let (database, mut db, id) = fixture("damaged-expiration");
+    let root = &database.0;
+    let digest = checkpoint(&db, 10);
+    Log::archive_prefix(&mut db, root, 10, &digest, &id, &[]).unwrap();
+    db.execute("UPDATE archive_index SET start=0 WHERE cursor=1", [])
+        .unwrap();
+    let block: String = db
+        .query_row("SELECT block FROM archive_index WHERE cursor=1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert!(Log::expire_prefix(&mut db, root, 10, &digest, &id, &[]).is_err());
+    assert!(root.join(block).exists());
+    assert!(!db.table_exists(None, "expired_packets").unwrap());
+}

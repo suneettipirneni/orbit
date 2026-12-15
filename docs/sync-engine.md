@@ -1077,6 +1077,9 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   Keep archived packets for other returning devices. The owner can also build
   the next snapshot from a signed receipt, verifying the prior database against the
   relay before replaying the suffix. Every generation refers to the original seed.
+  [Explicit expiration](../apps/sync/README.md#expire-older-collection-packets-during-restore)
+  requires a separate signature. Only a private restore removes packet blocks. The
+  relay checks the minimum readable cursor before writing any part of an exchange.
 - The [sync workflow](../.github/workflows/sync.yml) targets pulls into `next` and pushes
   to it that touch app, package or build paths. It runs the [Mac checks](../apps/sync/README.md#verify)
   with the Rust relay, Chrome, Electron, an [iOS simulator](../apps/mobile/README.md)

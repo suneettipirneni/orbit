@@ -50,6 +50,11 @@ pub(super) fn commit(
     if !current.accepts(request.protocol) {
         return Err(StatusCode::UPGRADE_REQUIRED);
     }
+    // The response would require discarded bytes. Stop before recording
+    // even the first upload so the device can rebuild with its queue intact.
+    if request.cursor < layout.expired {
+        return Err(StatusCode::PRECONDITION_FAILED);
+    }
     checkpoint::verify(&tx, request.cursor, old, request.checkpoint.as_deref())?;
     // A phone may have saved through 40 and received confirmation
     // that its upload was stored at 90. If a restore lost rows 81-90,

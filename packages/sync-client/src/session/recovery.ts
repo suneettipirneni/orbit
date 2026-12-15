@@ -54,7 +54,7 @@ export function describeSyncUpdate({
       ". Update Orbit and retry. If it persists, ask the server owner to check the backup.";
   } else if (historyMismatch) {
     action =
-      "Sync paused. The server history differs from this device. Ask the server owner to restore the matching history before retrying.";
+      "Sync paused. The server history differs or older changes have expired. Ask the owner for matching history or a recovery snapshot.";
   } else if (updateRequired) {
     const target = updateRequired === "app" ? "Orbit" : "the Orbit Sync server";
     action = "Update " + target + " to resume syncing.";

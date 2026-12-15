@@ -88,3 +88,12 @@ export function verifyRetention(seed: string, receipt: string, original: string)
     throw Error("Use an unmodified retention receipt signed by this enrollment.");
   return { manifest, cursor: Number(cursor), checkpoint };
 }
+
+// Keep the ordinary receipt usable for incremental snapshots. Signing a
+// different domain requires a separate owner action. A host cannot change
+// an archive request into an expiration request by changing a CLI flag.
+export function authorizeExpiration(seed: string, receipt: string, original: string) {
+  verifyRetention(seed, receipt, original);
+  const body = ["Orbit/expiration/v1", ...receipt.split("\n").slice(2)].join("\n");
+  return sign(null, Buffer.from(body), key(seed)).toString("hex") + "\n" + body;
+}

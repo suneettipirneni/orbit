@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, Error::InvalidQuery, Result, TransactionBehav
 use sha2::{Digest, Sha256};
 use std::{fs::File, io::Write, path::Path};
 
-fn storage(error: std::io::Error) -> rusqlite::Error {
+pub(super) fn storage(error: std::io::Error) -> rusqlite::Error {
     rusqlite::Error::UserFunctionError(Box::new(error))
 }
 

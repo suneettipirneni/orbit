@@ -190,3 +190,26 @@ fn packing_between_fragments_keeps_reservations_and_completed_retry_receipts() {
     assert_eq!(retry.head, 3);
     assert_eq!(retry.changes[2].verdict.as_deref(), Some("conflict"));
 }
+
+#[test]
+fn expired_fragments_keep_the_logical_id_for_later_backup_verification() {
+    let database = super::Database::new("expired-transfer");
+    let path = database.path();
+    let log = Log::open_collection(&path, RULES).unwrap();
+    send(&log, vec![part(0, 'b'), part(1, 'c')]).unwrap();
+    drop(log);
+    let mut db = Connection::open(&path).unwrap();
+    Log::pack_snapshot(&mut db).unwrap();
+    let digest: String = db
+        .query_row(
+            "SELECT lower(hex(digest)) FROM checkpoints WHERE cursor=2",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let id = "b".repeat(64);
+    std::fs::write(database.0.join(&id), b"manifest").unwrap();
+    Log::expire_prefix(&mut db, &database.0, 2, &digest, &id, &[]).unwrap();
+    Log::attach_archive(&db, &database.0).unwrap();
+    assert_eq!(Log::pack_snapshot(&mut db).unwrap(), 2);
+}

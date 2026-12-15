@@ -117,7 +117,7 @@ pub(super) fn check_inventory(target: &Path) -> Result<()> {
 
 // Application code selects the two streams and owns publication.
 // All storage layout decisions stay inside the generic engine.
-pub(super) fn pack(target: &Path, proof: Option<&Path>) -> Result<()> {
+pub(super) fn pack(target: &Path, proof: Option<super::retention::Policy<'_>>) -> Result<()> {
     for name in ["stream.sqlite", "media.sqlite"] {
         let path = target.join(name);
         let before = path.metadata()?.len();

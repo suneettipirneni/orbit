@@ -14,6 +14,8 @@
 //! Read the old bytes only for such pulls and exact retries. No snapshot
 //! ever replaces the queued work on a returning device.
 
+mod expiration;
+pub(super) use expiration::floor;
 mod inventory;
 mod writer;
 use super::Log;

@@ -131,7 +131,13 @@ test(
     const seed = createServer((req, res) => {
       if (req.url === route + "/rebuild") {
         res.setHeader("Cache-Control", "no-store");
-        res.end(JSON.stringify(confirmed.rebuild()));
+        void confirmed.rebuild().then(
+          (invite) => res.end(JSON.stringify(invite)),
+          (error) => {
+            console.error(error);
+            res.writeHead(500).end();
+          },
+        );
         return;
       }
       if (req.url === route + "/confirmed" || req.url === route + "/fork") {

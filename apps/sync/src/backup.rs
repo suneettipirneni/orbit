@@ -96,7 +96,10 @@ pub fn restore(
     // storage layout that can move its older bodies to recovery files.
     let (proof, options) = match options {
         [option, file, rest @ ..] if option.as_os_str() == "--retain-from" && pack => {
-            (Some(file.as_path()), rest)
+            (Some(retention::Policy::Archive(file)), rest)
+        }
+        [option, file, rest @ ..] if option.as_os_str() == "--expire-through" && pack => {
+            (Some(retention::Policy::Expire(file)), rest)
         }
         _ => (None, options),
     };

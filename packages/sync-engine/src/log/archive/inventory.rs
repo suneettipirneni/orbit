@@ -20,12 +20,21 @@ impl Log {
         let floor: i64 = db.query_row("SELECT max(cursor) FROM archive_snapshots", [], |r| {
             r.get(0)
         })?;
+        let expired = super::floor(db)?;
+        if expired > 0 {
+            let contiguous = "SELECT count(*)=?1 AND min(e.cursor)=1 AND max(e.cursor)=?1
+                 FROM expired_packets e JOIN changes c USING(cursor) WHERE length(c.payload)=0";
+            let valid: bool = db.query_row(contiguous, [expired], |r| r.get(0))?;
+            if !valid || expired > floor {
+                return Err(InvalidQuery);
+            }
+        }
         // A unique positive index with N rows ending at N has no holes.
         // Every hot row in that range must still retain its original ID.
         let valid: bool = db.query_row(
-            "SELECT count(*)=?1 AND min(a.cursor)=1 AND max(a.cursor)=?1
+            "SELECT count(*)=?1-?2 AND (count(*)=0 OR (min(a.cursor)=?2+1 AND max(a.cursor)=?1))
              FROM archive_index a JOIN changes c USING(cursor) WHERE length(c.payload)=0",
-            [floor],
+            [floor, expired],
             |r| r.get(0),
         )?;
         if !valid || floor <= 0 {

@@ -14,13 +14,23 @@ use crate::{access, log::Log, protocol::valid_hex};
 use rusqlite::Connection;
 use std::{io::Read, path::Path};
 
+#[derive(Clone, Copy)]
+pub(super) enum Policy<'a> {
+    Archive(&'a Path),
+    Expire(&'a Path),
+}
+
 pub(super) fn apply(
     copy: &mut Connection,
     grants: &Connection,
     objects: &Path,
-    file: &Path,
+    policy: Policy<'_>,
 ) -> Result<()> {
     const MAX: u64 = 32 * 1024 * 1024;
+    let (file, domain) = match policy {
+        Policy::Archive(file) => (file, "Orbit/retention/v1"),
+        Policy::Expire(file) => (file, "Orbit/expiration/v1"),
+    };
     let mut data = String::new();
     files::regular(file)?
         .take(MAX + 1)
@@ -33,8 +43,8 @@ pub(super) fn apply(
         .ok_or("Missing retention signature.")?;
     access::verify_retention(grants, statement.as_bytes(), &hex::decode(signature)?)?;
     let mut fields = statement.split('\n');
-    if fields.next() != Some("Orbit/retention/v1") {
-        return Err("Unknown retention receipt.".into());
+    if fields.next() != Some(domain) {
+        return Err("Receipt does not authorize this retention policy.".into());
     }
     let cursor = fields
         .next()
@@ -49,7 +59,16 @@ pub(super) fn apply(
             return Err("Incomplete snapshot inventory. Keep the original relay.".into());
         }
     }
-    Log::archive_prefix(copy, objects, cursor, digest, manifest, &required)?;
-    println!("Archived collection through verified snapshot at {cursor}");
+    match policy {
+        Policy::Archive(_) => {
+            Log::archive_prefix(copy, objects, cursor, digest, manifest, &required)?;
+            println!("Archived collection through verified snapshot at {cursor}");
+        }
+        Policy::Expire(_) => {
+            Log::expire_prefix(copy, objects, cursor, digest, manifest, &required)?;
+            files::sync_directory(objects)?;
+            println!("Expired collection packets through {cursor}. Older cursors require snapshot recovery.");
+        }
+    }
     Ok(())
 }

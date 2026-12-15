@@ -2,10 +2,11 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
+import { approveExpiration } from "../authorize-expiration.ts";
 import { devices } from "../devices.ts";
 import { joinReplica } from "../join.ts";
 import { snapshot } from "../snapshot.ts";
@@ -45,14 +46,9 @@ async function setup(t: TestContext, confirmedFirst = false) {
     fresh = join(root, "restored");
   await run("--backup", relay, backup);
   await host.close();
-  await run("--restore-packed", backup, fresh, "--retain-from", proof);
-  // Quarantine the only copy of the historical packets in this isolated
-  // relay. Any attempt to replay from position zero now fails.
-  {
-    using db = new DatabaseSync(join(fresh, "stream.sqlite"), { readOnly: true });
-    const block = String(db.prepare("SELECT block FROM archive_index WHERE cursor=1").get()?.block);
-    renameSync(join(fresh, "objects", block), join(root, "quarantine"));
-  }
+  const authorization = join(root, "expiration");
+  await approveExpiration(root, proof, authorization);
+  await run("--restore-packed", backup, fresh, "--expire-through", authorization);
   await startRelay(cleanup, fresh, Number(new URL(config.url).port));
   await devices(root, "resume", owner.device);
   const file = join(root, "fresh.orbit");
@@ -262,4 +258,34 @@ test("an owner can publish the next snapshot without the archived prefix", async
   assert.deepEqual(peer.status(), { cursor: 2, pending: 0, conflicts: 0 });
   assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
   assert.deepEqual(peer.db.query("SELECT name FROM decks WHERE id=1"), [["Astronomy"]]);
+});
+
+test("expiration requires distinct permission and stops stale writes before accepting any packet", async (t) => {
+  const { root, fresh, writer, config, recover, recovered } = await setup(t);
+  const backup = join(root, "backup");
+  const denied = join(root, "denied");
+  await assert.rejects(
+    run("--restore-packed", backup, denied, "--expire-through", join(root, "receipt")),
+    /does not authorize/,
+  );
+  assert.equal(existsSync(join(denied, "access.sqlite")), false);
+  grade(writer.db, "good");
+  const response = await fetch(config.url, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + config.token, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...writer.pending(), protocol: 6, wait: false }),
+  });
+  assert.equal(response.status, 412);
+  assert.equal(writer.status().pending, 2);
+  writer.db.close();
+  {
+    using db = new DatabaseSync(join(fresh, "stream.sqlite"), { readOnly: true });
+    assert.equal(db.prepare("SELECT max(cursor) AS head FROM changes").get()?.head, 1);
+  }
+  await recover();
+  assert.deepEqual(recovered().status(), { cursor: 2, pending: 0, conflicts: 0 });
+  const saved = join(root, "saved");
+  await run("--backup", fresh, saved);
+  await run("--restore-packed", saved, join(root, "again"));
+  await run("--verify", backup);
 });

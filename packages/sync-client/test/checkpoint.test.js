@@ -51,7 +51,10 @@ test(
     client.setActive(true);
     await delay(25);
     assert.equal(calls, 1);
-    assert.match(describeSyncUpdate(client.getSnapshot()), /history differs.*One change saved/);
+    assert.match(
+      describeSyncUpdate(client.getSnapshot()),
+      /history differs.*recovery snapshot.*One change saved/,
+    );
     assert.equal(client.pendingNotice.getSnapshot(), "");
     client.syncNow();
     while (!client.getSnapshot().updateRequired) await delay(2);

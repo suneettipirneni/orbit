@@ -897,6 +897,47 @@ same byte comparison as live uploads. **Never delete the recovery files.**
 This procedure preserves old cursors and deleted content. The server has
 no automatic expiration policy.
 
+### Expire older collection packets during restore
+
+Only use this if you can recover **every** enrolled device. Existing desktop
+and iOS installations behind the cutoff will need new snapshot invitations.
+Older builds may need updating. A client at the cutoff or later continues
+normally. Keep using a relay build that understands expiration. Keep a
+separate, verified backup with all packets for rollback.
+
+1. [Build a confirmed snapshot and receipt](#archive-older-collection-packets-during-restore),
+   publish its encrypted objects and test a fresh join. Choose the most
+   recent archived snapshot or one beyond it. Keep the receipt on the trusted
+   desktop for future incremental snapshots.
+2. On that desktop, authorize this specific cutoff. The authorization is
+   reusable for backups of this enrollment with the same prefix. Transfer
+   only the resulting proof privately to the operator.
+
+   ```sh
+   node apps/sync/authorize-expiration.ts .orbit-data/pair .orbit-data/retention.txt .orbit-data/expire.txt
+   ```
+
+3. Stop writes and make a verified backup that includes the published
+   snapshot. Restore into a **new** directory. Follow the usual revocation
+   and device approval procedure before making it available.
+
+   ```sh
+   orbit-sync --restore-packed /srv/backups/full /srv/orbit/new --expire-through /private/expire.txt
+   ```
+
+The new copy removes the old collection packet blocks. It preserves IDs,
+server decisions, checkpoints and a SHA-256 digest per packet for retries.
+This is storage compaction. Seed objects, snapshots, attachments and previous
+backups can still contain deleted material. Allow temporary space for the
+full archive during restore. Never remove files from a running relay.
+
+A request below the cutoff receives HTTP 412 before any upload is accepted.
+The same warning also covers a divergent history. Confirm the reason with
+the owner before [recovering a desktop](#recover-an-offline-desktop-from-a-confirmed-snapshot)
+or [recovering an iPhone](#recover-an-offline-iphone-from-a-confirmed-snapshot).
+Use the latest confirmed manifest for new invitations. Build future snapshots
+with `--from-receipt` since replay from the original seed is no longer possible.
+
 ### Recover an offline desktop from a confirmed snapshot
 
 Use this when a desktop can no longer read old collection packets. Ordinary
@@ -1503,7 +1544,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   verifies them as usual. A later read or another device still gets the full
   ciphertext. Every entry retains its ordered cursor and server verdict.
 - The prototype trusts the relay's ordering and all paired devices.
-  In-place key rotation, individual packet signatures, whole-directory quotas, history pruning and independent security review remain outstanding.
+  In-place key rotation, individual packet signatures, whole-directory quotas, automatic history pruning and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
   operations are retained as encrypted alternatives. The native `OrbitSync` action

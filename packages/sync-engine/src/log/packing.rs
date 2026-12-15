@@ -32,22 +32,40 @@ fn packed(db: &Connection) -> Result<bool> {
 // to omit it again in a compact acknowledgement.
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
+    pub expired: i64,
     pub insert: &'static str,
     pub matches: &'static str,
+}
+
+fn retry_hash(ctx: &rusqlite::functions::Context<'_>) -> Result<Vec<u8>> {
+    use sha2::{Digest, Sha256};
+    let bytes = ctx.get_raw(0).as_blob().map_err(|_| InvalidQuery)?;
+    Ok(Sha256::digest(bytes).to_vec())
 }
 
 impl Layout {
     pub fn open(db: &Connection) -> Result<Self> {
         if db.table_exists(None, "archive_index")? {
-            // The same view supplies the exact bytes for deduplication
-            // and paging. A retained ID alone cannot authorize a retry.
+            // Compare the original wire bytes where available. For expired
+            // IDs, hash the retry in SQLite only when the ID already exists.
+            // New uploads retain the ordinary indexed lookup.
             db.prepare("SELECT * FROM temp.restored_changes LIMIT 0")?;
             db.execute_batch(
                 "CREATE TEMP VIEW wire_changes AS SELECT * FROM temp.restored_changes;",
             )?;
+            let expired = super::archive::floor(db)?;
+            let matches = if expired > 0 {
+                let flags = rusqlite::functions::FunctionFlags::SQLITE_UTF8;
+                db.create_scalar_function("sync_hash", 1, flags, retry_hash)?;
+                "SELECT CASE WHEN e.cursor IS NULL THEN c.body=?2 ELSE e.digest=sync_hash(unhex(?2)) END
+                 FROM temp.restored_changes c LEFT JOIN expired_packets e USING(cursor) WHERE c.id=?1"
+            } else {
+                "SELECT body=?2 FROM temp.restored_changes WHERE id=?1"
+            };
             Ok(Self {
+                expired,
                 insert: "INSERT INTO changes(id,payload) VALUES(?1,unhex(?2))",
-                matches: "SELECT body=?2 FROM temp.restored_changes WHERE id=?1",
+                matches,
             })
         } else if packed(db)? {
             db.execute_batch(
@@ -55,6 +73,7 @@ impl Layout {
                 SELECT cursor,id,body,2*octet_length(payload) AS wire_size FROM main.changes",
             )?;
             Ok(Self {
+                expired: 0,
                 insert: "INSERT INTO changes(id,payload) VALUES(?1,unhex(?2))",
                 matches: "SELECT payload=unhex(?2) FROM changes WHERE id=?1",
             })
@@ -64,6 +83,7 @@ impl Layout {
                 SELECT cursor,id,body,octet_length(body) AS wire_size FROM main.changes",
             )?;
             Ok(Self {
+                expired: 0,
                 insert: "INSERT INTO changes(id,body) VALUES(?1,?2)",
                 matches: "SELECT body=?2 FROM changes WHERE id=?1",
             })
@@ -117,7 +137,10 @@ fn verify_chain(db: &Connection, head: i64) -> Result<()> {
     let collection = db.table_exists(None, "collection_format")?;
     let mut previous = [0_u8; 32];
     let mut cursor = 0;
-    let source = if db.table_exists(None, "archive_index")? {
+    let source = if super::archive::floor(db)? > 0 {
+        "(SELECT cursor,id,coalesce(e.prefix,c.body) AS body FROM temp.restored_changes c
+          LEFT JOIN expired_packets e USING(cursor))"
+    } else if db.table_exists(None, "archive_index")? {
         "temp.restored_changes"
     } else {
         "main.changes"
