@@ -4,6 +4,7 @@
 //
 //   tab A edits -> local commit -> tab B wakes uploader and rereads
 //   tab B syncs -> refresh      -> tab A rereads without waking again
+//   tab B hears its own echo    -> tab A reads only the local counters
 //
 // Keeping those messages distinct prevents each received change from
 // being announced as a brand new edit. A workspace-only change can
@@ -78,8 +79,16 @@ export const adapter = createProfileAdapter({
   collection: {
     activeChangeKey: "reviewChanged",
     local: () => request("orbitLocalStatus", {}),
-    step: (wait, signal) => request("orbitSyncStep", { wait }, signal),
-    subscribe(wake, online, visible) {
+    async step(wait, signal) {
+      const page = await request("orbitSyncStep", { wait }, signal);
+      // An ordered echo retires a queued operation without changing
+      // visible rows. Only announce new positions from the exchange,
+      // never from a count read, or two tabs could notify each other.
+      if (page && !page.changed && page.cursor > client.getSnapshot().cursor)
+        tabs?.postMessage("progress");
+      return page;
+    },
+    subscribe(wake, online, visible, progress) {
       if (!window.orbitQuit) {
         tabs = new BroadcastChannel("orbit:collection");
         window.addEventListener("orbit:localCommit", notifyLocalCommit);
@@ -87,6 +96,9 @@ export const adapter = createProfileAdapter({
           // An edit can commit in a tab whose connection is suspended.
           // Wake another uploader without bouncing incoming receipts back.
           if (data === "commit" || data === "workspaceCommit") wake();
+          else if (data === "progress") return progress();
+          else if (data === "refresh" || data === "workspace") progress();
+          else return;
           refresh(data !== "workspace" && data !== "workspaceCommit");
         };
       }

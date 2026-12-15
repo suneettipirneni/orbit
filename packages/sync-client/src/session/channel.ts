@@ -42,6 +42,19 @@ export function startSession(options: ChannelOptions) {
   let request: AbortController | undefined;
   let closed = false;
   let dirty = false;
+  // A second owner of the same local store can finish an upload while
+  // our own request is still pending. Its signal protects the local read
+  // from that older reply, without queuing another network request.
+  //
+  //   this session    request starts ---- stale response (cursor 7)
+  //   other session           commits 8
+  //   local counters          read starts -----------------> publish 8
+  let progressChanged = false;
+  function progress() {
+    if (closed || localOnly) return;
+    progressChanged = true;
+    void local.refresh();
+  }
   // A write and a reconnect both request another page, but only a
   // reconnect makes a failure from the old connection obsolete.
   //
@@ -112,6 +125,7 @@ export function startSession(options: ChannelOptions) {
     request = new AbortController();
     waiting = wait;
     dirty = false;
+    progressChanged = false;
     reconnectPending = false;
     let next = { delay: 0, wait: false };
     try {
@@ -127,7 +141,7 @@ export function startSession(options: ChannelOptions) {
       // switch. A detached session can no longer publish into this client.
       if (closed) return;
       if (!page) return disable();
-      const counts = local.received(page, dirty);
+      const counts = local.received(page, dirty || progressChanged);
       const recovery = syncRecovery(page);
       next = policy.received(page, recovery, counts.pending, dirty);
       publishPage(options, page, counts, recovery);
@@ -178,7 +192,7 @@ export function startSession(options: ChannelOptions) {
   // rejects subscription, no timers or store listeners should survive.
   let unsubscribe: (() => void) | undefined;
   try {
-    unsubscribe = adapter.subscribe?.(() => wake(), resume, visible);
+    unsubscribe = adapter.subscribe?.(() => wake(), resume, visible, progress);
   } catch (error) {
     // Some hosts call wake synchronously as they subscribe. Invalidate
     // that callback and any timer it created if installation then fails.

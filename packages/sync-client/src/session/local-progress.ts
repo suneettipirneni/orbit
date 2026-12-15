@@ -111,10 +111,10 @@ export function localProgress(
       // check covers a stalled connection even during continuous edits.
       else if (scope === "collection") timer ??= setTimeout(refresh, 100);
     },
-    received(page: SyncPage, dirty: boolean) {
-      // Writes made after the request started might be absent from the
-      // response. Keep their scheduled read and prefer newer local counts.
-      if (!dirty) cancel();
+    received(page: SyncPage, localChanged: boolean) {
+      // A local write or a different session's echo can commit after
+      // this request started. Keep any newer count read in flight.
+      if (!localChanged) cancel();
       const current = status.getSnapshot();
       return counts(scope === "collection" && older(page, current) ? current : page);
     },

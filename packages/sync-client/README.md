@@ -481,9 +481,22 @@ A relay 401 sets `accessDenied` and `offline` on the affected channel. Backgroun
 requests pause. Local writes still update the pending count and the last successful
 sync time stays intact. Once the owner confirms an expired session, call
 `client.syncNow()` to retry both channels. Transient failures back off automatically.
-Use the adapter's `subscribe(wake, online, visible)` to call `wake()` after local writes
+Use the adapter's `subscribe(wake, online, visible, progress)` to call `wake()` after local writes
 outside `mutate`. Offline writes update local counts and keep the current retry
 deadline. Call `online()` when connectivity returns to try immediately.
+
+Call `progress()` if another session sharing this database applied an
+upload acknowledgment. The client asks `local()` for fresh counters without
+interrupting a healthy poll, skipping backoff or resuming paused transfers.
+This can resolve `whenUploaded(id)` through a new receipt lookup. An event
+alone never proves delivery. Send a signal between sessions and read the
+actual counts from the owner. Do not forward counters or operation IDs.
+
+```text
+tab A grades offline -> pending 1 -> waits for confirmation
+tab B uploads        -> echo      -> signals progress to A
+tab A reads local    -> pending 0 -> checks the requested operation ID
+```
 
 A network change can reach the app before the old upload reports its
 failure. The client lets that upload finish because the relay may already

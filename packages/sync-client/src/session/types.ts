@@ -73,8 +73,15 @@ export interface SyncAdapter {
    * Subscribe to host events. A save wakes an idle poll. A network
    * change can replace a stale connection. Returning to a visible
    * window only shortens a network retry, leaving healthy polls alone.
+   * Call progress() when another session has committed to shared storage.
+   * It reads local counters without starting or interrupting an exchange.
    */
-  subscribe?(wake: () => void, online: () => void, visible: () => void): () => void;
+  subscribe?(
+    wake: () => void,
+    online: () => void,
+    visible: () => void,
+    progress: () => void,
+  ): () => void;
   changed?(keys: readonly string[], activeChanged: boolean): void;
 }
 

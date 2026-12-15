@@ -203,8 +203,12 @@ response normally includes both faces of the next card. A failed preload
 retries the read alone. Anki has one selected deck per collection, so the
 latest explicit start owns the session across tabs. A same-origin broadcast
 asks [other tabs](../apps/sync/test/tab-commits.test.ts) to reread local state
-after deck and note edits, grades, undo or incoming changes. No card content
-or credentials cross that channel. This local ownership is separate from the
+after deck and note edits, grades, undo or incoming changes. A clean
+acknowledgment can also retire an upload without changing any card.
+The receiving tab asks the shared owner for [fresh counters](../packages/sync-client/test/shared-progress.test.js)
+so an open summary can clear its notice even when its own connection
+is offline. This leaves the current card and network retry timer alone.
+No card content or credentials cross that channel. This local ownership is separate from the
 Rust server's authority over competing offline reviews.
 
 The native owner collects [local changes](../packages/anki-core/native/src/sync/local_changes.rs)

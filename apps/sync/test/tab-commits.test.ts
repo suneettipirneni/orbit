@@ -5,6 +5,7 @@ import test, { type TestContext } from "node:test";
 import type { Page } from "playwright-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
+import { activeStudyFrame } from "./active-study-frame.ts";
 import { fixture } from "./fixture.ts";
 
 const options = { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 };
@@ -119,7 +120,7 @@ test(
     const { reader, writer, engine, errors, peer, reconnect } = await tabs(t);
     await button(reader, "Start studying Default").click();
     await button(reader, "Show answer").click();
-    const frame = reader.frameLocator('iframe[title="Study card"]');
+    const frame = activeStudyFrame(reader);
     const face = frame.getByText("The Sun", { exact: true });
     await face.waitFor();
     await button(reader, "Easy").waitFor();
@@ -265,10 +266,7 @@ test(
     await button(reader, "Start studying Default").click();
     await button(reader, "Show answer").click();
     await button(reader, "Easy").click();
-    await reader
-      .frameLocator('iframe[title="Study card"]')
-      .getByText("Largest planet?", { exact: true })
-      .waitFor();
+    await activeStudyFrame(reader).getByText("Largest planet?", { exact: true }).waitFor();
     await button(reader, "End session").click();
     await button(reader, "Back to library").click();
     assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
@@ -330,6 +328,41 @@ test(
     await button(writer, "Save changes").click();
     await branch("planets").waitFor();
     assert.equal(reads, 2);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "the summary clears when another tab confirms a grade with no card changes",
+  options,
+  async (t) => {
+    const { reader, writer, peer, errors, reconnect } = await tabs(t);
+    // Keep the grading tab offline even after the relay comes back.
+    // Both tabs can still read their shared collection. Only the library
+    // tab can upload, so its echo must reach the already open summary.
+    await writer.route("**/api", async (route) => {
+      if (route.request().postDataJSON().command === "orbitSyncStep")
+        return route.fulfill({ status: 503, json: { error: "Offline" } });
+      return route.continue();
+    });
+    await button(writer, "Start studying Default").click();
+    await button(writer, "Show answer").click();
+    await button(writer, "Easy").click();
+    await activeStudyFrame(writer).getByText("Largest planet?").waitFor();
+    await button(writer, "End session").click();
+    const notice = writer.getByText(/before switching devices/);
+    await notice.waitFor();
+    const reads: string[] = [];
+    writer.on("request", (request) => {
+      if (request.url().endsWith("/api")) reads.push(request.postDataJSON().command);
+    });
+    await reconnect();
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+    await notice.waitFor({ state: "detached" });
+    assert(reads.includes("orbitLocalStatus"));
+    assert(!reads.includes("reviewSummary"));
+    assert(await button(writer, "Undo last rating").isEnabled());
+    assert(await button(reader, "Start studying Default").isVisible());
     assert.deepEqual(errors, []);
   },
 );
