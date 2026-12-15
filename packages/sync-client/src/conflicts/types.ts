@@ -20,6 +20,8 @@ export interface ConflictDecision {
 }
 
 export interface ConflictReceipt {
+  /** Collection position when both counts were measured. Older hosts may omit this. */
+  cursor?: number;
   changed: string[];
   /** Always collection-wide, even if the decision came from one record. */
   remaining: number;

@@ -570,6 +570,13 @@ the last comparison for one card leaves other notices intact. Display
 `describeRetainedAnswers(page)` next to the active log. Keep these alternatives
 out of the review count and charts until the collection reports a replacement.
 
+The owner reads `cursor`, `remaining` and `pending` together when it saves
+a decision. The caller still gets that receipt if sync acknowledges the
+decision before the reply arrives. Render live badges from the client
+snapshot so a late receipt cannot put the decision back in the pending
+count. For older owners without a receipt cursor, the client uses the
+position at command start and lets the next local read reconcile the counts.
+
 ### Independent media transfers
 
 An optional `adapter.media` implements the same one-page interface. It has a separate

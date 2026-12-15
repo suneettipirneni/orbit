@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { createSyncClient } from "../../../packages/sync-client/src/index.ts";
 import { fixture, grade } from "./fixture.ts";
 import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
 
@@ -37,6 +39,7 @@ test("recovering a competing grade replaces exactly one schedule and survives an
   assert.equal(entry.current?.rating, 4);
   assert.equal(entry.retained?.rating, 3);
   const receipt = a.resolve({ ...entry, choice: "restore" });
+  assert.equal(receipt.cursor, 2);
   assert.equal(receipt.remaining, 0);
   assert.equal(a.status().pending, 1);
   const [packet] = a.pending().packets;
@@ -57,6 +60,41 @@ test("recovering a competing grade replaces exactly one schedule and survives an
     const sql = "SELECT * FROM " + table + " ORDER BY id";
     assert.deepEqual(reopened.db.query(sql), b.db.query(sql));
   }
+});
+
+test("a grade restoration acknowledged before the bridge returns stays uploaded", async (t) => {
+  const { a, b, entry } = comparison(t, "review");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const client = createSyncClient({
+    conflicts: {
+      inspect: async (before) => a.inspect(before),
+      async resolve(input) {
+        const receipt = a.resolve(input);
+        // Let the scheduled exchange deliver the ordered echo while
+        // the caller is still waiting for the native command to return.
+        t.mock.timers.tick(0);
+        await setImmediate();
+        assert.equal(client.getSnapshot().cursor, 3);
+        return receipt;
+      },
+    },
+  });
+  t.after(() => client.dispose());
+  client.connect({
+    local: async () => a.status(),
+    async step() {
+      const [packet] = a.pending().packets;
+      for (const peer of [a, b]) peer.apply(3, { ...packet, verdict: "accepted" });
+      return { ...a.status(), more: false, changed: true };
+    },
+  });
+  await setImmediate();
+  const receipt = await client.conflicts.resolve({ ...entry, choice: "restore" });
+  assert.equal(receipt.cursor, 2);
+  assert.equal(receipt.pending, 1);
+  assert.equal(client.getSnapshot().pending, 0);
+  assert.equal(client.getSnapshot().cursor, 3);
+  assert.deepEqual(a.status(), b.status());
 });
 
 test("a stale comparison and a failed journal write leave both versions available", (t) => {
@@ -205,6 +243,10 @@ test("card history finds a grade behind ten newer edits without counting it twic
   const upgraded = connect(mac);
   assert.deepEqual(upgraded.inspect(null, cid), expected);
   const result = upgraded.resolve({ ...entry, choice: "keep" });
+  // The comparison is from 2, but the inbox counts include the eleven
+  // later conflicts too. The receipt must identify the whole snapshot.
+  assert.equal(entry.cursor, 2);
+  assert.equal(result.cursor, 13);
   assert.equal(result.remaining, 11);
   assert.equal(upgraded.inspect(null, cid).total, 0);
   assert.equal(upgraded.inspect(null).total, 11);

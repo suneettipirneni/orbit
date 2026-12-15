@@ -230,10 +230,18 @@ pub(super) fn resolve(
         )?;
     }
     journal::capture(&tx)?;
+    // The conflict may be much older than the current log position.
+    // Stamp these counts with the position read in the SAME transaction.
+    // A later upload can clear the decision before the UI gets this reply.
     let counts = status(&tx)?;
     tx.commit()?;
     Ok((
-        json!({"changed":changed,"remaining":counts["conflicts"],"pending":counts["pending"]}),
+        json!({
+            "changed": changed,
+            "cursor": counts["cursor"],
+            "remaining": counts["conflicts"],
+            "pending": counts["pending"]
+        }),
         restore,
     ))
 }

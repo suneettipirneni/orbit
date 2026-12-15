@@ -20,19 +20,22 @@ function count(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+export function validCounts(status: SyncCounts) {
+  return (
+    count(status.cursor) &&
+    count(status.pending) &&
+    count(status.conflicts) &&
+    (status.receiving === undefined || count(status.receiving)) &&
+    (status.seedRemaining === undefined || count(status.seedRemaining))
+  );
+}
+
 export function readCounts(input: unknown): SyncCounts | null {
   const value = decode(input);
   if (value === null) return null;
   if (typeof value === "object" && !Array.isArray(value)) {
     const status = value as SyncCounts;
-    if (
-      count(status.cursor) &&
-      count(status.pending) &&
-      count(status.conflicts) &&
-      (status.receiving === undefined || count(status.receiving)) &&
-      (status.seedRemaining === undefined || count(status.seedRemaining))
-    )
-      return status;
+    if (validCounts(status)) return status;
   }
   throw Error("Invalid sync counters from the local owner.");
 }

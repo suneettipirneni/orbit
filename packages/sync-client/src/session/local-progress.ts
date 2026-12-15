@@ -32,6 +32,26 @@ function older(candidate: Counts, current: Counts) {
   );
 }
 
+// Both local reads and conflict decisions cross an asynchronous bridge.
+// At an unchanged cursor, the pending count can only grow. When both
+// numbers tie and another snapshot arrived in between, keep the one
+// already on screen. There is no proof the late reply is newer.
+//
+//   start comparison      cursor 8, pending 0
+//   commit decision       cursor 8, pending 1  ---- delayed receipt ----+
+//   receive ordered echo  cursor 9, pending 0                          |
+//   show saved state      cursor 9, pending 0  <--- ignore older counts +
+export function publishLocalCounts(
+  status: WritableStore<SyncState>,
+  initial: SyncState,
+  next: Counts,
+) {
+  const current = status.getSnapshot();
+  if (older(next, current) || (current !== initial && !older(current, next))) return;
+  if ((Object.keys(next) as (keyof Counts)[]).every((key) => current[key] === next[key])) return;
+  status.publish(Object.freeze({ ...current, ...next }));
+}
+
 export function localProgress(
   status: WritableStore<SyncState>,
   adapter: SyncAdapter,
@@ -71,14 +91,7 @@ export function localProgress(
       const local = await adapter.local();
       if (local === null) return false;
       if (reading !== generation) return true;
-      const current = status.getSnapshot();
-      // A newer receipt may already have resolved a conflict at this
-      // cursor. Never replace it with a stale local read.
-      if (older(local, current) || (current !== initial && !older(current, local))) return true;
-      const next = counts(local);
-      if ((Object.keys(next) as (keyof Counts)[]).every((key) => current[key] === next[key]))
-        return true;
-      status.publish(Object.freeze({ ...current, ...next }));
+      publishLocalCounts(status, initial, counts(local));
       return true;
     } catch (error) {
       // A failed discovery tells us nothing about the profile. The

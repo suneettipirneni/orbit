@@ -12,6 +12,8 @@
 
 import type { ConflictDecision, ConflictHost, ConflictInbox } from "./types.ts";
 import type { SyncClient, SyncState } from "../types.ts";
+import { validCounts } from "../profile/progress.ts";
+import { publishLocalCounts } from "../session/local-progress.ts";
 import type { WritableStore } from "../store.ts";
 
 // The local owner authenticates the version and builds the compensating
@@ -33,11 +35,19 @@ export function createInbox(
       if (!host) throw Error("This profile has no conflict journal.");
       return submit(
         async (input: ConflictDecision) => {
+          const initial = status.getSnapshot();
           const result = await host.resolve(input);
-          const prior = status.getSnapshot();
-          status.publish(
-            Object.freeze({ ...prior, conflicts: result.remaining, pending: result.pending }),
-          );
+          // An older host has no position on the receipt. Use the one
+          // from command start so an intervening page always wins. The
+          // normal post-commit wake still requests fresh local progress.
+          const counts = {
+            cursor: result.cursor ?? initial.cursor,
+            conflicts: result.remaining,
+            pending: result.pending,
+          };
+          // The decision already committed. Bad counters must neither
+          // cause a second submission nor outrank future valid positions.
+          if (validCounts(counts)) publishLocalCounts(status, initial, counts);
           return result;
         },
         { id, version, choice },
