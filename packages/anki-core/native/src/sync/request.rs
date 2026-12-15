@@ -18,6 +18,9 @@ pub(super) enum Request {
         id: String,
     },
     InspectReplica,
+    BeginRecovery,
+    RecoveryPending,
+    FinishRecovery,
     HasPending,
     StudySetImportStatus {
         source: String,

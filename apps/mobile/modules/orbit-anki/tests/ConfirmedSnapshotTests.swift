@@ -37,13 +37,38 @@ struct ConfirmedSnapshotTests {
         try await phone.closeShelfForRestart()
         let reopened = Collection(folder: target, requiresPairing: true)
         #expect(try await reopened.snapshotReviews() == [4, 4, 4])
-        let saved = try #require(try await reopened.syncOrbit(wait: false))
-        #expect(saved.cursor == 3 && saved.pending == 0)
+        _ = try await reopened.orbitPause(true)
         try await reopened.closeShelfForRestart()
+        let image = target.appending(path: "collection.media/local.png")
+        try Data("offline".utf8).write(to: image)
+        // The replacement must submit the offline grade once and preserve
+        // the user's background pause and files that have not been scanned.
+        let (replacement, _) = try await URLSession.shared.data(from: url.appending(path: "rebuild"))
+        try await OrbitPairing.shared.install(replacement, at: target, mode: .rebuild)
+        let newID = try String(contentsOf: target.appending(path: "orbit-account"), encoding: .utf8)
+        defer { LinkKeychain.remove(newID) }
+        #expect(newID != id)
+        let archive = try #require(try files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("Orbit Archive ") })
+        let previous = Collection(folder: archive, requiresPairing: true)
+        #expect(try await previous.savedReviewCount() == 1)
+        try await previous.closeShelfForRestart()
+        #expect(try Data(contentsOf: image) == Data("offline".utf8))
+        let recovered = Collection(folder: target, requiresPairing: true)
+        #expect(try await recovered.orbitPause(nil) == true)
+        #expect(try await recovered.snapshotReviews() == [4, 4, 4])
+        _ = try await recovered.orbitPause(false)
+        let saved = try #require(try await recovered.syncOrbit(wait: false))
+        #expect(saved.cursor == 3 && saved.pending == 0)
+        try await recovered.closeShelfForRestart()
     }
 }
 
 extension Collection {
+    fileprivate func savedReviewCount() throws -> Int {
+        try call("OrbitSync", ["action": "status"]).read("pending")
+    }
+
     fileprivate func snapshotReviews() throws -> [Int] {
         try rows("SELECT ease FROM revlog ORDER BY id", []).compactMap { $0.first as? Int }
     }

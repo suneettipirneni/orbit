@@ -51,6 +51,7 @@ mod outbox;
 mod packet;
 mod preparation;
 mod reconcile;
+mod recovery;
 mod replica;
 mod request;
 mod review;

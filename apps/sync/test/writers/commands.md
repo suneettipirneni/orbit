@@ -44,8 +44,16 @@ an existing protocol also requires review.
 | Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                    | Pending Stage                               |
 | Attachment work              | MediaJobCount MediaJobs FinishMediaJobs                             | SeedChunk SeedFailed                        |
 | Conflict resolution          | Conflicts InspectConflicts ResolveConflict                          |                                             |
+| Closed profile recovery      | BeginRecovery RecoveryPending FinishRecovery                        |                                             |
 | Remote replay                | ApplyGroup BeginApply ContinueApply Apply                           | Plan Preview Apply                          |
 | Saved attachment versions    |                                                                     | ConflictPage ExportConflict RecoverConflict |
+
+`BeginRecovery` verifies a closed backup beside a private staged snapshot.
+`RecoveryPending` retires confirmed IDs from a temporary queue and reads
+the next original packet. Only normal remote replay applies study changes.
+`FinishRecovery` copies local command receipts and media jobs into the staged
+collection after the relay has decided every queued operation. These actions
+run only during installation and never target the open study profile.
 
 `ConflictPage` reads the local history. `ExportConflict` writes a verified
 copy to the share cache. `RecoverConflict` installs a separate working file

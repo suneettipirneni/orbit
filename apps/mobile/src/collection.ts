@@ -62,6 +62,7 @@ export const db = requireNativeModule<{
   needsOrbitRecovery(): boolean;
   recoverOrbit(uri: string): Promise<void>;
   canRotateOrbit(): boolean;
+  rebuildOrbit(uri: string): Promise<void>;
   rotateOrbit(uri: string): Promise<void>;
   selectOrbitProfile(paired: boolean): void;
   pairOrbit(uri: string): Promise<void>;

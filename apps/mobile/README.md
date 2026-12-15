@@ -58,6 +58,12 @@ If a device restore leaves you without your paired key, keep the app installed.
 Choose **+ → Orbit Sync** and follow the [Keychain recovery steps](../sync/README.md#recover-a-missing-ios-keychain-entry)
 with a fresh invitation from the trusted owner. The saved queue stays on the device.
 
+If older collection changes are unavailable, ask the owner for a fresh
+[confirmed snapshot invitation](../sync/README.md#recover-an-offline-iphone-from-a-confirmed-snapshot).
+Switch to **Original collection**, reopen Orbit, then choose **+ → Orbit Sync →
+Recover from snapshot**. This sends pending edits even when paused. The
+previous paired copy stays archived on the device.
+
 If the owner has rotated the keys, switch to **Original collection** and reopen
 Orbit first. Choose **+ → Orbit Sync → Switch to new keys** and follow the
 [rotation instructions](../sync/README.md#switch-an-existing-ios-installation-to-new-keys).

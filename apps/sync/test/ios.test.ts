@@ -129,6 +129,11 @@ test(
     const route = "/" + randomUUID();
     let served = false;
     const seed = createServer((req, res) => {
+      if (req.url === route + "/rebuild") {
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify(confirmed.rebuild()));
+        return;
+      }
       if (req.url === route + "/confirmed" || req.url === route + "/fork") {
         res.setHeader("Cache-Control", "no-store");
         res.end(JSON.stringify(req.url === route + "/fork" ? confirmed.fork : confirmed.invite));

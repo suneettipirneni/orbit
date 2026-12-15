@@ -85,7 +85,7 @@ struct SnapshotDownload {
                                 authenticating: Data("Orbit/seed/v1/\(kind)".utf8))
     }
 
-    private func install(_ file: OrbitInvite.File, in folder: URL) async throws {
+    func install(_ file: OrbitInvite.File, in folder: URL) async throws {
         let name = file.name
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
               !name.contains("\\"), !name.contains(":"), !name.utf8.contains(0) else {

@@ -12,7 +12,7 @@ function restart(paired: boolean) {
   );
 }
 
-async function pair(mode: "pair" | "recover" | "rotate" = "pair") {
+async function pair(mode: "pair" | "recover" | "rotate" | "rebuild" = "pair") {
   const result = await getDocumentAsync({ copyToCacheDirectory: true });
   if (result.canceled) return;
   const { uri, name } = result.assets[0];
@@ -22,7 +22,13 @@ async function pair(mode: "pair" | "recover" | "rotate" = "pair") {
   try {
     if (!name.toLowerCase().endsWith(".orbit"))
       throw Error("Choose the join.orbit file created on your Mac.");
-    if (mode === "rotate") {
+    if (mode === "rebuild") {
+      await db.rebuildOrbit(uri);
+      Alert.alert(
+        "Paired collection recovered",
+        "Close and reopen Orbit to check reviews and conflicts. The previous copy is archived on this device.",
+      );
+    } else if (mode === "rotate") {
       await db.rotateOrbit(uri);
       Alert.alert(
         "New keys installed",
@@ -90,11 +96,11 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
     );
     return;
   }
-  function rotate() {
+  function replace(mode: "rotate" | "rebuild") {
     if (!db.canRotateOrbit()) {
       Alert.alert(
         "Open your original collection first",
-        "Close and reopen Orbit after switching. Then choose + → Orbit Sync → Switch to new keys. Your paired copy will stay on this device.",
+        "Close and reopen Orbit after switching. Then return to + → Orbit Sync. Your paired copy will stay on this device.",
         [
           { text: "Cancel", style: "cancel" },
           { text: "Original collection", onPress: () => select(false) },
@@ -103,11 +109,13 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
       return;
     }
     Alert.alert(
-      "Switch to new keys?",
-      "Only use a rotation invitation from your trusted owner. Orbit checks your saved changes, downloads the new collection and keeps the previous copy in an archive. Allow space for both.",
+      mode === "rotate" ? "Switch to new keys?" : "Recover from a snapshot?",
+      mode === "rebuild"
+        ? "Use a new snapshot invitation from the owner if older changes are unavailable. This sends pending edits now, even when paused. Allow space for the new collection and an archive of this one."
+        : "Only use a rotation invitation from your trusted owner. Orbit checks your saved changes, downloads the new collection and keeps the previous copy in an archive. Allow space for both.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Choose invitation", onPress: () => begin(() => pair("rotate")) },
+        { text: "Choose invitation", onPress: () => begin(() => pair(mode)) },
       ],
     );
   }
@@ -116,7 +124,8 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
     "Choose which collection opens next time. Only the paired collection syncs.",
     [
       { text: "Paired collection", onPress: () => select(true) },
-      { text: "Switch to new keys", onPress: rotate },
+      { text: "Switch to new keys", onPress: () => replace("rotate") },
+      { text: "Recover from snapshot", onPress: () => replace("rebuild") },
       { text: "Original collection", onPress: () => select(false) },
       { text: "Cancel", style: "cancel" },
     ],

@@ -55,8 +55,8 @@ fn progress(db: &Connection, id: &str, total: usize) -> Result<usize> {
 
 // Read one range directly from SQLite. The encrypted operation remains
 // byte-identical on disk even if it predates support for fragmentation.
-pub(super) fn next(db: &Connection, seq: i64, id: String) -> Result<Packet> {
-    let blob = db.blob_open("main", "orbit_outbox", "body", seq, true)?;
+pub(super) fn next(db: &Connection, source: &str, seq: i64, id: String) -> Result<Packet> {
+    let blob = db.blob_open(source, "orbit_outbox", "body", seq, true)?;
     let total = blob.len();
     let part = progress(db, &id, total)?;
     let offset = part * SIZE;

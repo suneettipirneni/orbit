@@ -1070,8 +1070,10 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   states. [Signed retention](../apps/sync/README.md#archive-older-collection-packets-during-restore)
   moves older encrypted packets out of SQLite. A returning device can still replay each
   decision. When an archive is unavailable, [desktop recovery](../apps/sync/README.md#recover-an-offline-desktop-from-a-confirmed-snapshot)
-  checks the old receipt prefix against a confirmed snapshot and submits outstanding
-  operations through the normal relay. The attachment journal keeps its own cursor.
+  and [iOS recovery](../apps/sync/README.md#recover-an-offline-iphone-from-a-confirmed-snapshot)
+  share a [native recovery queue](../packages/anki-core/native/src/sync/recovery.rs).
+  It verifies the original receipt prefix against a confirmed snapshot and submits
+  outstanding operations through the normal relay. The attachment journal keeps its own cursor.
   Keep archived packets for other returning devices. The owner can also build
   the next snapshot from a signed receipt, verifying the prior database against the
   relay before replaying the suffix. Every generation refers to the original seed.

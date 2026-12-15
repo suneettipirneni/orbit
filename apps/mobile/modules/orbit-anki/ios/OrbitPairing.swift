@@ -23,33 +23,44 @@ actor OrbitPairing {
         try await LinkRecovery.restore(invitation, in: target)
     }
 
-    func install(_ invitation: Data, at target: URL = paired, rotating: Bool = false) async throws {
+    enum Installation { case fresh, rotate, rebuild }
+
+    func install(_ invitation: Data, at target: URL = paired, mode: Installation = .fresh) async throws {
+        let replacing = mode != .fresh
         let files = FileManager.default
-        guard !busy, files.fileExists(atPath: target.path) == rotating else {
+        guard !busy, files.fileExists(atPath: target.path) == replacing else {
             throw OrbitError("This device already has an Orbit replica or pairing is in progress.")
         }
         busy = true
         defer { busy = false }
         let invite = try JSONDecoder().decode(OrbitInvite.self, from: invitation)
         try invite.validate()
-        if rotating && invite.version != 2 { throw OrbitError("Choose a new rotation invitation.") }
-        let previous = rotating ? try await Collection(folder: target, requiresPairing: true).rotationHistory() : nil
+        if mode == .rotate && invite.version != 2 { throw OrbitError("Choose a new rotation invitation.") }
+        if mode == .rebuild {
+            guard invite.version == 2, invite.base != nil,
+                  try OrbitLink.read(target)?.url == invite.url else {
+                throw OrbitError("Choose a fresh snapshot invitation from the original relay.")
+            }
+        }
+        let previous = mode == .rotate ? try await Collection(folder: target, requiresPairing: true).rotationHistory() : nil
         let root = target.deletingLastPathComponent()
         let cache = root.appending(path: ".orbit-\(invite.manifest)")
         // A successful swap leaves the old profile in the staging slot.
         // Give that slot a permanent, unique name. A retry must never
         // clean up an archive containing a user's previous collection.
-        let stage = root.appending(path: rotating ? "Orbit Archive " + UUID().uuidString : ".orbit-install")
+        let stage = root.appending(path: replacing ? "Orbit Archive " + UUID().uuidString : ".orbit-install")
         try files.createDirectory(at: cache, withIntermediateDirectories: true)
         // A force quit may have left a partial plaintext database. Only the
         // sealed cache is reused, never the previous installation directory.
-        if !rotating, files.fileExists(atPath: stage.path) { try files.removeItem(at: stage) }
+        if !replacing, files.fileExists(atPath: stage.path) { try files.removeItem(at: stage) }
         try files.createDirectory(at: stage, withIntermediateDirectories: false)
         var published = false
         defer { if !published { try? files.removeItem(at: stage) } }
         let (device, pending) = try await invite.claim(at: target)
         let download = SnapshotDownload(invite: device, cache: cache)
-        let (link, confirmed) = try await download.restore(in: stage, previous: previous)
+        let (link, confirmed) = try await mode == .rebuild
+            ? download.restoreClosedProfile(target, in: stage)
+            : download.restore(in: stage, previous: previous)
         let id = UUID().uuidString
         try LinkKeychain.save(link, id: id)
         do {
@@ -57,6 +68,9 @@ actor OrbitPairing {
             try await Collection(folder: stage).checkSeed(confirmed)
             try await confirmed?.verifyHistory(link)
             try Task.checkCancellation()
+            if mode == .rebuild {
+                try await Collection(folder: stage, requiresPairing: true).recoverQueuedChanges()
+            }
             if let previous {
                 // Recheck after downloading. Swap both directory entries
                 // together so a crash can never leave the paired path empty.
@@ -67,6 +81,8 @@ actor OrbitPairing {
                 if previous.paused {
                     try Data().write(to: Collection.pauseMarker(in: stage), options: .atomic)
                 }
+            }
+            if replacing {
                 try Task.checkCancellation()
                 guard renamex_np(stage.path, target.path, UInt32(RENAME_SWAP)) == 0 else {
                     throw OrbitError("Couldn’t switch profiles. Your original collection is still in place.")

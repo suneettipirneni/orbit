@@ -24,7 +24,7 @@ struct RotationTests {
         try await phone.closeShelfForRestart()
         // A queued grade blocks the switch before consuming any grant.
         await #expect(throws: OrbitError.self) {
-            try await OrbitPairing.shared.install(first, at: target, rotating: true)
+            try await OrbitPairing.shared.install(first, at: target, mode: .rotate)
         }
         let reopened = Collection(folder: target, requiresPairing: true)
         #expect(try await reopened.firstChange().id == packet.id)
@@ -37,7 +37,7 @@ struct RotationTests {
         let file = "collection.media/from-phone.txt"
         try Data("answer".utf8).write(to: target.appending(path: file))
         await #expect(throws: OrbitError.self) {
-            try await OrbitPairing.shared.install(first, at: target, rotating: true)
+            try await OrbitPairing.shared.install(first, at: target, mode: .rotate)
         }
         let sending = Collection(folder: target, requiresPairing: true)
         let sentMedia = try #require(try await sending.transfers.step(wait: false, owner: sending))
@@ -59,7 +59,7 @@ struct RotationTests {
                                                ["cursor": 1, "pending": 0, "conflicts": 0])
         let other = RotationHistory(paused: true, key: history.key, collection: history.collection, media: fork)
         #expect(throws: OrbitError.self) { try other.verify(manifest) }
-        try await OrbitPairing.shared.install(second, at: target, rotating: true)
+        try await OrbitPairing.shared.install(second, at: target, mode: .rotate)
         let newID = try String(contentsOf: account, encoding: .utf8)
         defer { LinkKeychain.remove(newID) }
         #expect(newID != oldID)

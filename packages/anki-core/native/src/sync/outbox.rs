@@ -93,7 +93,7 @@ pub(super) fn pending(db: &Connection, limit: usize, after: Option<&str>) -> Res
         let size: usize = row.get(2)?;
         if size > fragments::SIZE {
             if batch.is_empty() {
-                batch.push(fragments::next(db, row.get(0)?, row.get(1)?)?);
+                batch.push(fragments::next(db, "main", row.get(0)?, row.get(1)?)?);
             }
             break;
         }

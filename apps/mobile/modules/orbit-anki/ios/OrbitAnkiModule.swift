@@ -56,6 +56,12 @@ public final class OrbitAnkiModule: Module {
         // The next-launch preference can change while a review is open.
         // Only the actor's actual folder tells us which database is live.
         Function("canRotateOrbit") { db.folder == URL.applicationSupportDirectory }
+        AsyncFunction("rebuildOrbit") { (uri: String) async throws in
+            guard db.folder == URL.applicationSupportDirectory else {
+                throw OrbitError("Open your original local collection before rebuilding.")
+            }
+            try await OrbitProfile.join(uri, mode: .rebuild)
+        }
         AsyncFunction("rotateOrbit") { (uri: String) async throws in
             guard db.folder == URL.applicationSupportDirectory else {
                 throw OrbitError("Open your original local collection before switching keys.")

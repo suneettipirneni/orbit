@@ -36,7 +36,7 @@ enum OrbitProfile {
         UserDefaults.standard.set(paired, forKey: preference)
     }
 
-    enum Installation { case pair, recover, rotate }
+    enum Installation { case pair, recover, rotate, rebuild }
 
     static func join(_ uri: String, mode: Installation = .pair) async throws {
         guard let file = URL(string: uri), file.isFileURL, file.pathExtension.lowercased() == "orbit",
@@ -47,8 +47,10 @@ enum OrbitProfile {
         switch mode {
         case .recover:
             try await OrbitPairing.shared.recover(invitation)
+        case .rebuild:
+            try await OrbitPairing.shared.install(invitation, mode: .rebuild)
         case .rotate:
-            try await OrbitPairing.shared.install(invitation, rotating: true)
+            try await OrbitPairing.shared.install(invitation, mode: .rotate)
         case .pair:
             try await OrbitPairing.shared.install(invitation)
         }

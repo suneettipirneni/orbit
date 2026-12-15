@@ -927,7 +927,25 @@ attachment queue. Both media directories must contain regular files only.
 Other local preferences stay in the original profile. Open only the new
 profile, resume sync when ready and verify reviews, decks, conflicts and
 attachments before retiring the original device grant. Keep the backup.
-This recovery command is desktop-only.
+
+### Recover an offline iPhone from a confirmed snapshot
+
+Back up the phone and issue a fresh invitation as above. Use the same
+enrollment and URL, with a snapshot at or beyond the device's saved position.
+Allow space for the previous profile, the new one and a temporary database copy.
+
+1. Choose **+ → Orbit Sync → Original collection**, then close and reopen
+   Orbit. This keeps the paired database closed throughout the transfer.
+2. Choose **+ → Orbit Sync → Recover from snapshot** and select the owner's
+   invitation. **Pending collection changes are sent even when paused.**
+   Keep the app open. If the operation stops, retry with the same invitation.
+3. Reopen Orbit and check reviews, conflicts and attachments. The previous
+   paired folder stays archived on the device. The new one keeps the pause
+   setting and resumes the same media queue when transfers are enabled.
+   Retire the previous device grant after verifying recovery.
+
+A missing Keychain item requires restoring sync access first. This procedure
+cannot repair a divergent history or a missing attachment journal.
 
 ### Recover a missing attachment journal
 

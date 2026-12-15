@@ -57,6 +57,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
         .orbit_access(hook, may_refresh, |db| {
             let result = match req {
                 Request::InspectReplica => replica::inspect(db).map(|state| (json!(state), false)),
+                Request::BeginRecovery => return super::recovery::begin(db).map(|s| (s, false)),
+                Request::RecoveryPending => super::recovery::pending(db).map(|s| (s, false)),
+                Request::FinishRecovery => super::recovery::finish(db).map(|s| (s, false)),
                 Request::HasPending => {
                     outbox::has_pending(db).map(|pending| (json!({"pending":pending}), false))
                 }
