@@ -20,10 +20,6 @@ function webPreference(): Appearance {
   return "dark";
 }
 
-function applyNative(mode: Appearance) {
-  document.documentElement.dataset.appearance = mode;
-  apply(mode);
-}
 function apply(mode: Appearance) {
   document.documentElement.dataset.theme =
     mode === "system" ? (scheme.matches ? "dark" : "light") : mode;
@@ -31,23 +27,7 @@ function apply(mode: Appearance) {
 export function trackAppearance(viewer: boolean) {
   // Electron propagates the effective native theme to each window via matchMedia.
   const native = viewer || !!window.orbitAppearance;
-  if (window.orbitAppearance) {
-    void window.orbitAppearance
-      .read()
-      .then((mode) => {
-        if (!document.documentElement.dataset.appearance) applyNative(mode);
-      })
-      .catch(() => {
-        // Keep following the native theme if preferences are unavailable.
-      });
-  }
-  const refresh = () => {
-    if (!native) apply(webPreference());
-    else {
-      const mode = document.documentElement.dataset.appearance;
-      if (!mode || mode === "system") apply("system");
-    }
-  };
+  const refresh = () => apply(native ? "system" : webPreference());
   refresh();
   scheme.addEventListener("change", refresh);
   if (!native) window.addEventListener("storage", refresh);
@@ -58,11 +38,7 @@ export async function readAppearance() {
 }
 
 export async function saveAppearance(mode: Appearance) {
-  if (window.orbitAppearance) {
-    const saved = await window.orbitAppearance.save(mode);
-    applyNative(saved);
-    return saved;
-  }
+  if (window.orbitAppearance) return window.orbitAppearance.save(mode);
   localStorage.setItem(storageKey, mode);
   apply(mode);
   return mode;

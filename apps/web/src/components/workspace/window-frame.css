@@ -2,10 +2,6 @@
 @media (width >= 48rem) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
   html[data-native-sidebar]:has(.workspace) {
     --sidebar-material: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
-    /* Keep an explicit app theme legible even over the opposite desktop appearance. */
-    &:is([data-appearance="light"], [data-appearance="dark"]) {
-      --sidebar-material: color-mix(in srgb, var(--color-sidebar) 70%, transparent);
-    }
     &,
     body,
     .workspace,

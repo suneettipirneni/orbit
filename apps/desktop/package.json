@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/main.mjs",
   "scripts": {
+    "build": "node packaging/sidebar-appearance.ts",
     "check": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.ts && node test/editor-audit.ts && node test/statistics-audit.ts && node test/filtered-deck-audit.ts",
     "start": "node packaging/cloze-helper.ts && electron .",
