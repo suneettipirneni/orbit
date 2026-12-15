@@ -2,9 +2,9 @@
 
 <!-- sync:summary -->
 
-**67.1% verified · 32.9% remaining**
+**68.4% verified · 31.6% remaining**
 
-51 of 76 checks verified. Of the 25 remaining, 9 are partial and 16 are open.
+52 of 76 checks verified. Of the 24 remaining, 8 are partial and 16 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -13,7 +13,7 @@
 | 2. Two replicas              | 12/13    | 0       | 1    | 92.3%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 6/19     | 7       | 6    | 31.6%    |
-| 5. Opt-in rollout            | 3/9      | 1       | 5    | 33.3%    |
+| 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
 <!-- /sync:summary -->
 
@@ -116,7 +116,7 @@ It never awards credit based on a test count.
 
 - [x] Document [self-hosting, backup, restore and repair](../apps/sync/README.md).
 - [x] Exercise [legacy Anki sync](../packages/collection/test/native-sync.test.ts) separately from Orbit replication.
-- [ ] **Partial** Enforce one sync mode across startup, manual commands, timers, restore and quit. [Owner routing](../packages/collection/src/native/worker.ts) guards paired profiles. Local-only checks cover the [scheduler](../packages/sync-client/test/local-only.test.js), [Mac and browser](../apps/sync/test/local-only.test.ts) and [iOS](../apps/mobile/modules/orbit-anki/tests/LocalOnlyTests.swift).
+- [x] Enforce [one sync mode](sync-engine.md#choosing-a-sync-mode) across startup, manual commands, timers, restore and quit. [Owner tests](../apps/sync/test/sync-mode.test.ts) record Anki requests through replacement and restart. [Timer tests](../packages/collection/test/native-sync-automatic.test.ts) exercise queued work across profile changes. Local-only checks cover the [scheduler](../packages/sync-client/test/local-only.test.js), [Mac and browser](../apps/sync/test/local-only.test.ts) and [iOS](../apps/mobile/modules/orbit-anki/tests/LocalOnlyTests.swift).
 - [ ] Offer a resumable opt-in Anki migration with a final sync choice, inventory, backup and verified cutover.
 - [ ] Drill rollback after new Orbit edits, preserving both the current copy and the old remote.
 - [x] Provide [redacted queue age and cursor lag](../apps/sync/test/diagnostics.test.ts) and [service-wide pause](../apps/sync/test/service.test.ts). Preserve local capture across a [profile restart](../apps/sync/test/profile-pause.test.ts), [desktop Preferences](../apps/sync/test/desktop-account.test.ts), [browser tabs](../apps/sync/test/tab-commits.test.ts) and [iOS offline grading](../apps/mobile/modules/orbit-anki/tests/ProfileRecoveryTests.swift). The [packaged simulator test](../apps/sync/test/mobile-ui/study.test.ts) checks both streams stay quiet on restart until resume.

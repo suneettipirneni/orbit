@@ -21,7 +21,12 @@ extension Backend {
         let database = folder.appending(path: "collection.anki2")
         let media = folder.appending(path: "collection.media")
         let link = try OrbitLink.read(folder)
-        if requiresPairing && link == nil {
+        // A partial restore can lose both the link and the database.
+        // The attachment journal survives separately, so it can still
+        // tell us this folder used to belong to a paired collection.
+        let journal = folder.appending(path: "orbit-media")
+        let hasJournal = FileManager.default.fileExists(atPath: journal.path)
+        if (requiresPairing || hasJournal) && link == nil {
             throw OrbitError("Restore the paired profile and its original Orbit Sync keys before studying.")
         }
         // Anki creates a new database when the path is missing or empty.
@@ -36,8 +41,7 @@ extension Backend {
         // pictures this device had. Creating an empty folder would turn
         // a missing directory into an apparent deletion of every picture.
         // A single file missing inside an intact folder is still normal.
-        let journal = folder.appending(path: "orbit-media")
-        if FileManager.default.fileExists(atPath: journal.path) {
+        if hasJournal {
             let info = try? media.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard info?.isDirectory == true, info?.isSymbolicLink == false else {
                 throw OrbitError("Restore the original collection.media folder before opening this profile.")

@@ -80,6 +80,20 @@ struct ProfileRecoveryTests {
         #expect(try await mac.reviewCount() == 1)
     }
 
+    @Test func survivingMediaJournalPreventsAccidentalLocalStartup() async throws {
+        let files = FileManager.default
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: folder) }
+        // Leave the media folder intact. Its absence would independently
+        // stop startup and hide a missing check for the journal.
+        for name in ["collection.media", "orbit-media"] {
+            try files.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+        }
+        let collection = Collection(folder: folder)
+        await #expect(throws: OrbitError.self) { try await collection.openIfNeeded() }
+        #expect(!files.fileExists(atPath: folder.appending(path: "collection.anki2").path))
+    }
+
     @Test func missingMediaRootDoesNotBecomeADeletionOfEveryFile() async throws {
         let files = FileManager.default
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)

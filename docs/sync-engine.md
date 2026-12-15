@@ -923,10 +923,41 @@ that is currently offline has a durable queue, even if its pending count is zero
 Treating both as "offline" would cause pointless retries for the first and risk losing
 unsent work on the second. Never remove a link file to convert a paired collection.
 
+### Choosing a sync mode
+
+The [collection owner](../packages/collection/src/native/sync/mode.ts) exposes `syncOverview.mode` to desktop and browser views.
+The owner checks the database before considering a saved Anki login. Keeping a second
+mode preference would let it drift from the actual collection during a restore.
+
+```text
+Open the collection
+  |
+  +-- Orbit enrollment incomplete --> stop and recover the missing files
+  +-- Orbit enrollment verified ---> orbit (also when offline or paused)
+  |
+  +-- No enrollment
+         +-- Anki credentials present --> anki
+         +-- No credentials -----------> local
+```
+
+Signing in to Anki or disconnecting changes the mode of an unpaired profile immediately.
+A paired profile never creates an Anki controller. The similarly named files serve different
+purposes. `orbit-sync.json` holds the Orbit link on desktop. `.orbit-sync.json` holds
+legacy Anki settings. A damaged legacy file cannot prevent a paired profile from opening.
+On iOS, [opening a profile](../apps/mobile/modules/orbit-anki/ios/OpenProfile.swift)
+checks for local or Orbit data. There is no Anki network controller on iOS.
+
+The [automatic sync policy](../packages/collection/src/native/sync/automatic.ts) checks
+which collection owns a timer again when the timer's work reaches the queue. Restoring
+an Anki backup suppresses startup sync, periodic media, follow-up media after a download,
+quit sync and automatic backups for the rest of that session. Manual sync stays available.
+Restarting uses the saved settings. The owner refuses to replace a paired database in
+place because that could disconnect pending grades from the history they refer to.
+
 ### Transition off Anki Cloud
 
-1. Give each profile exactly one mode, `local`, `anki` or `orbit`. Keep existing choices.
-   Enforce exclusivity in native startup, manual commands, media timers, restore and quit.
+1. Preserve [one mode per collection](#choosing-a-sync-mode) across startup, manual
+   commands, media timers, restore and quit.
 2. Offer an explicit migration. Allow a final Anki sync, resolve pending full-sync decisions,
    inventory unsent changes and media, then create a restorable backup including Orbit side
    stores. Stop Anki jobs and stage a new Orbit identity from the chosen local state. Journal
