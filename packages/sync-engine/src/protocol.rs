@@ -25,6 +25,24 @@
 use crate::encoding::Encoding;
 use serde::{Deserialize, Serialize};
 
+/// Highest collection format shared by the native and Worker hosts.
+pub const CURRENT: u8 = 6;
+
+/// Hash the wire ID on each step. The last fragment also commits its
+/// logical ID. Both hosts must produce the same digest after a retry.
+pub fn next_checkpoint(previous: &[u8], wire: &str, logical: Option<&str>) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(previous);
+    if let Some(logical) = logical {
+        hash.update(wire.min(logical));
+        hash.update(wire.max(logical));
+    } else {
+        hash.update(wire);
+    }
+    hash.finalize().into()
+}
+
 // Delta windows are independent of the collection protocol. Never send
 // a larger batch until the server confirms support.
 #[derive(Clone, Copy)]
@@ -44,14 +62,14 @@ impl Window {
 /// The client relies on more history than it has saved in order. This
 /// can be an upload awaiting its echo or an attachment preview.
 /// A backup restore must not silently invalidate either promise.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
     pub cursor: i64,
     pub checkpoint: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exchange {
     pub receipt: Option<Receipt>,
@@ -65,7 +83,7 @@ pub struct Exchange {
     pub wait: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Packet {
     pub id: String,

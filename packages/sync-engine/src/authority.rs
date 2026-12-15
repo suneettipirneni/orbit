@@ -29,18 +29,21 @@
 mod containers;
 mod header;
 
-pub(crate) use header::upload_header;
+pub use header::upload_header;
 #[cfg(test)]
 pub(crate) mod fixtures;
 use crate::policy::{resolve, Policy, Rules};
 use header::WIDTH;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::log::storage_error;
 use http::StatusCode;
+#[cfg(not(target_arch = "wasm32"))]
 use rusqlite::{params, Connection, OptionalExtension};
 
 const SEED: &str = "000000000000000000000000";
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS versions(
@@ -49,12 +52,48 @@ pub fn install(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn decide_with(
     rules: Rules,
     protocol: u8,
     db: &Connection,
     id: &str,
     header: &str,
+) -> Result<&'static str, StatusCode> {
+    let mut read = db
+        .prepare_cached("SELECT op FROM versions WHERE resource=?1")
+        .map_err(storage_error)?;
+    let mut put = db
+        .prepare_cached("INSERT OR REPLACE INTO versions VALUES(?1,?2)")
+        .map_err(storage_error)?;
+    decide_versions(
+        rules,
+        protocol,
+        id,
+        header,
+        |key| {
+            read.query_row([key], |r| r.get(0))
+                .optional()
+                .map_err(storage_error)
+        },
+        |key, value| {
+            put.execute(params![key, value])
+                .map(|_| ())
+                .map_err(storage_error)
+        },
+    )
+}
+
+/// Both SQLite hosts execute these lookups and writes inside the same
+/// transaction as the packet. A failed write rolls back the whole batch.
+/// The host must supply a validated, complete ASCII header.
+pub fn decide_versions(
+    rules: Rules,
+    protocol: u8,
+    id: &str,
+    header: &str,
+    mut read: impl FnMut(&str) -> Result<Option<String>, StatusCode>,
+    mut put: impl FnMut(&str, &str) -> Result<(), StatusCode>,
 ) -> Result<&'static str, StatusCode> {
     if id == SEED {
         return Err(StatusCode::BAD_REQUEST);
@@ -64,10 +103,7 @@ pub(crate) fn decide_with(
     if start > header.len() || !(header.len() - start).is_multiple_of(WIDTH) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let guards = containers::check(db, id, policy, &header[..start])?;
-    let mut read = db
-        .prepare_cached("SELECT op FROM versions WHERE resource=?1")
-        .map_err(storage_error)?;
+    let guards = containers::check(&mut read, id, policy, &header[..start])?;
     let mut previous = "";
     let mut stale = false;
     for offset in (start..header.len()).step_by(WIDTH) {
@@ -77,10 +113,7 @@ pub(crate) fn decide_with(
             return Err(StatusCode::BAD_REQUEST);
         }
         previous = resource;
-        let current: Option<String> = read
-            .query_row([resource], |r| r.get(0))
-            .optional()
-            .map_err(storage_error)?;
+        let current = read(resource)?;
         if current.as_deref().unwrap_or(SEED) != parent {
             stale = true;
         }
@@ -101,15 +134,11 @@ pub(crate) fn decide_with(
     if policy == Policy::CheckOnly {
         return Ok("accepted");
     }
-    let mut put = db
-        .prepare_cached("INSERT OR REPLACE INTO versions VALUES(?1,?2)")
-        .map_err(storage_error)?;
     for advance in advances {
         advance.commit(&mut put)?;
     }
     for offset in (start..header.len()).step_by(WIDTH) {
-        put.execute(params![&header[offset..offset + 32], id])
-            .map_err(storage_error)?;
+        put(&header[offset..offset + 32], id)?;
     }
     Ok(if stale { "rebased" } else { "accepted" })
 }

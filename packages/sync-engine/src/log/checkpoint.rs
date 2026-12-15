@@ -25,7 +25,6 @@ use super::storage_error;
 use crate::{fragments, protocol::Checkpoints};
 use http::StatusCode;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
-use sha2::{Digest, Sha256};
 
 pub(super) fn install(db: &Connection, collection: bool) -> Result<()> {
     let tx = db.unchecked_transaction()?;
@@ -90,18 +89,16 @@ pub(super) fn advance(
     prefix: &str,
     verdict: Option<&str>,
 ) -> Result<[u8; 32]> {
-    let mut hash = Sha256::new();
-    hash.update(previous);
-    if verdict != Some("staged") && prefix.starts_with(fragments::MAGIC) {
-        let logical = prefix
-            .get(fragments::MAGIC.len()..fragments::ID)
-            .ok_or(InvalidQuery)?;
-        hash.update(wire.min(logical));
-        hash.update(wire.max(logical));
+    let logical = if verdict != Some("staged") && prefix.starts_with(fragments::MAGIC) {
+        Some(
+            prefix
+                .get(fragments::MAGIC.len()..fragments::ID)
+                .ok_or(InvalidQuery)?,
+        )
     } else {
-        hash.update(wire);
-    }
-    Ok(hash.finalize().into())
+        None
+    };
+    Ok(crate::protocol::next_checkpoint(previous, wire, logical))
 }
 
 pub(super) fn verify(

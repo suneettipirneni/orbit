@@ -15,17 +15,20 @@
 //! The final part supplies the decision for the entire operation. Advancing
 //! a resource earlier could block a valid edit behind an abandoned upload.
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::{authority, log::storage_error, protocol::Packet};
 use http::StatusCode;
+#[cfg(not(target_arch = "wasm32"))]
 use rusqlite::{params, Connection, OptionalExtension};
 
 pub(crate) const MAGIC: &str = "4f726269742f70617274732f76310001";
-const SIZE: usize = 240 * 1024;
+pub const SIZE: usize = 240 * 1024;
 pub(crate) const ID: usize = MAGIC.len() + 24;
 const INDEX: usize = ID + 8;
 const HEADER: usize = INDEX + 8;
 const TAG: usize = 64;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS transfers(
@@ -49,6 +52,45 @@ fn number(hex: &str) -> Result<usize, StatusCode> {
     usize::from_str_radix(hex, 16).map_err(|_| StatusCode::BAD_REQUEST)
 }
 
+pub struct Fragment<'a> {
+    pub id: &'a str,
+    pub part: usize,
+    pub total: usize,
+    pub range: &'a str,
+}
+
+pub fn parse<'a>(wire: &str, body: &'a str) -> Result<Option<Fragment<'a>>, StatusCode> {
+    if !body.starts_with(MAGIC) {
+        return Ok(None);
+    }
+    // The HTTP decoder has already enforced lowercase, even-length hex.
+    if body.len() <= HEADER + TAG || body.len() > HEADER + SIZE + TAG {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let id = &body[MAGIC.len()..ID];
+    let part = number(&body[ID..INDEX])?;
+    let total = number(&body[INDEX..HEADER])?;
+    let tag = &body[body.len() - TAG..];
+    if total <= SIZE
+        || total > 1_000_000_000
+        || total % 2 != 0
+        || part >= total.div_ceil(SIZE)
+        || id == wire
+        || &tag[..24] != wire
+        || body.len() - HEADER - TAG != SIZE.min(total - part * SIZE)
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let range = &body[HEADER..body.len() - TAG];
+    Ok(Some(Fragment {
+        id,
+        part,
+        total,
+        range,
+    }))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn record<'a>(
     db: &Connection,
     packet: &'a Packet,
@@ -66,29 +108,15 @@ pub fn record<'a>(
     {
         return Err(StatusCode::CONFLICT);
     }
-    let body = &packet.body;
-    if !body.starts_with(MAGIC) {
+    let Some(Fragment {
+        id,
+        part,
+        total,
+        range,
+    }) = parse(&packet.id, &packet.body)?
+    else {
         return Ok(Record::Whole);
-    }
-    // The HTTP decoder has already enforced lowercase, even-length hex.
-    if body.len() <= HEADER + TAG || body.len() > HEADER + SIZE + TAG {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let id = &body[MAGIC.len()..ID];
-    let part = number(&body[ID..INDEX])?;
-    let total = number(&body[INDEX..HEADER])?;
-    let tag = &body[body.len() - TAG..];
-    if total <= SIZE
-        || total > 1_000_000_000
-        || total % 2 != 0
-        || part >= total.div_ceil(SIZE)
-        || id == packet.id
-        || tag[..24] != packet.id
-        || body.len() - HEADER - TAG != SIZE.min(total - part * SIZE)
-    {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let range = &body[HEADER..body.len() - TAG];
+    };
     let length = if part == 0 {
         // An old sender may already have uploaded this exact operation
         // whole. Return the original log entry when its retry catches up.

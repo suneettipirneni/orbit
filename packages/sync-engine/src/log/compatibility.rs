@@ -15,7 +15,7 @@
 
 use rusqlite::Connection;
 
-pub const CURRENT: u8 = 6;
+pub use crate::protocol::CURRENT;
 
 // The watch channel publishes both values together. An older idle reader
 // must recheck compatibility after waking and before appending any edits.

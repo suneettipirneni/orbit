@@ -15,9 +15,10 @@
 //! Return proposed advances to the caller so a failed ordinary row claim
 //! cannot leave any of these guards advanced.
 
-use super::{header::START, storage_error, SEED};
+use super::{header::START, SEED};
 use http::StatusCode;
-use rusqlite::{params, Connection, OptionalExtension};
+#[cfg(test)]
+use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
 use crate::policy::{Guards, Policy};
@@ -35,7 +36,10 @@ pub(super) fn end(policy: Policy, body: &str) -> Result<usize, StatusCode> {
         .and_then(|n| usize::from_str_radix(n, 16).ok())
         .filter(|n| *n > 0 || matches!(policy, Policy::Guarded(Guards::Optional)))
         .ok_or(StatusCode::BAD_REQUEST)?;
-    Ok(START + 8 + count * WIDTH)
+    count
+        .checked_mul(WIDTH)
+        .and_then(|n| n.checked_add(START + 8))
+        .ok_or(StatusCode::BAD_REQUEST)
 }
 
 pub(super) struct Advance<'a> {
@@ -45,7 +49,7 @@ pub(super) struct Advance<'a> {
 }
 
 pub(super) fn check<'a>(
-    db: &Connection,
+    read: &mut impl FnMut(&str) -> Result<Option<String>, StatusCode>,
     id: &str,
     policy: Policy,
     prefix: &'a str,
@@ -54,15 +58,8 @@ pub(super) fn check<'a>(
     if !matches!(policy, Policy::Guarded(_)) {
         return Ok(Some(updates));
     }
-    let mut get = db
-        .prepare_cached("SELECT op FROM versions WHERE resource=?1")
-        .map_err(storage_error)?;
     let mut version = |key: String| -> Result<String, StatusCode> {
-        Ok(get
-            .query_row([key], |r| r.get(0))
-            .optional()
-            .map_err(storage_error)?
-            .unwrap_or_else(|| SEED.to_owned()))
+        Ok(read(&key)?.unwrap_or_else(|| SEED.to_owned()))
     };
     let mut previous = "";
     let mut stale = false;
@@ -112,14 +109,14 @@ pub(super) fn check<'a>(
 }
 
 impl Advance<'_> {
-    pub(super) fn commit(self, put: &mut rusqlite::Statement<'_>) -> Result<(), StatusCode> {
+    pub(super) fn commit(
+        self,
+        put: &mut impl FnMut(&str, &str) -> Result<(), StatusCode>,
+    ) -> Result<(), StatusCode> {
         if let Some(life) = self.life {
-            put.execute(params![format!("g:{}", self.resource), life])
-                .map_err(storage_error)?;
+            put(&format!("g:{}", self.resource), &life)?;
         }
-        put.execute(params![format!("m:{}", self.resource), self.contents])
-            .map_err(storage_error)?;
-        Ok(())
+        put(&format!("m:{}", self.resource), &self.contents)
     }
 }
 

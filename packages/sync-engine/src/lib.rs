@@ -10,12 +10,16 @@
 //! Keep the log handle alive across requests. Clones share the writer
 //! lock and the committed head. Use a separate database per stream.
 
-mod authority;
+pub mod authority;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod blob;
 pub mod encoding;
-mod fragments;
+pub mod fragments;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod log;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod media;
 pub mod policy;
 pub mod protocol;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod schema;

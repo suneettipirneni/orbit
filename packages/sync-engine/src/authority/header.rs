@@ -21,7 +21,7 @@ pub(super) const WIDTH: usize = 32 + 24;
 
 // Only the prefix may have arrived. Check the declared size against the
 // complete operation before reserving space for a fragmented header.
-pub(crate) fn upload_header(
+pub fn upload_header(
     rules: Rules,
     body: &str,
     total: usize,
@@ -38,7 +38,7 @@ pub(crate) fn upload_header(
         Policy::Additive | Policy::RequireParents | Policy::Guarded(Guards::Optional) => count > 0,
         Policy::Conditional | Policy::Guarded(_) => true,
     };
-    if !valid || total < start + 32 || count > (total - start - 32) / WIDTH {
+    if !valid || start > total.saturating_sub(32) || count > (total - start - 32) / WIDTH {
         return Err(StatusCode::BAD_REQUEST);
     }
     Ok(start + count * WIDTH)

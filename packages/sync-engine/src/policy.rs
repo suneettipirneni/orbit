@@ -76,6 +76,7 @@ pub(crate) fn resolve(rules: Rules, body: &str, protocol: u8) -> Result<Policy, 
 
 // An ambiguous registry would let rule order decide a conflict. Reject
 // it before opening the stream or serving even a read-only request.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn validate(rules: &[Rule]) -> rusqlite::Result<()> {
     let mut seen = std::collections::HashSet::new();
     if rules.is_empty()
