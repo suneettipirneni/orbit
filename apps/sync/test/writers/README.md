@@ -53,6 +53,7 @@ and [offline scenarios](../offline-scenario.test.ts) for those cases.
 | Study queues         | [Day changes and filtered decks](../writer-queue.test.ts)                                                 | Restore each buried card independently. Compare membership after building, emptying and rebuilding a filtered deck. |
 | Native SQL bridge    | [Node](../writer-sql.test.ts) and [Swift](../../../mobile/modules/orbit-anki/tests/SQLCaptureTests.swift) | Commit before restart, preserve statement boundaries, roll back on failure and keep private configuration local.    |
 | Repair               | [Database check](../writer-repair.test.ts)                                                                | Move invalid note, card and history IDs together. Preserve the links and notify views of both IDs.                  |
+| Note type conversion | [Mapping, offline edits and undo](../writer-conversion.test.ts)                                           | Keep the review on the mapped card. Never publish half of a conversion that lost to a field edit.                   |
 | Templates and fields | [Field order](../writer-audit.test.ts) and [failed template swap](../writer-parts.test.ts)                | Free the old names before installing new positions. Roll back the whole operation if a replacement fails.           |
 | Schema conversion    | [Schema checks](../writer-schema.test.ts) and [archives](../export.test.ts)                               | Reject in-place conversion of a replica. Upgrade and downgrade ordinary files and export a stripped copy.           |
 | Bulk import          | [Row audit](../writer-audit.test.ts) and [fragment tests](../fragments.test.ts)                           | Check every imported row and publish only after the last fragment.                                                  |
@@ -67,7 +68,7 @@ separate tests. An external SQLite connection has no access to the paired
 owner's temporary triggers and cannot safely edit this database.
 
 **Still open.** Map remaining app commands and maintenance paths to the
-independent audit, including model conversions,
-file replacement and conflict decisions. A clean field swap does
-not prove a stale offline edit can follow its field through a conflicting
-schema change. Keep that case in the separate identity check.
+independent audit, including cloze conversion, file replacement and
+conflict decisions. The field-swapping fixture uses different text on
+each side. Equal text can hide a changed field identity from a comparison
+by position. Keep that case in the separate identity check.
