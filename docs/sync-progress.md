@@ -2,16 +2,16 @@
 
 <!-- sync:summary -->
 
-**72.4% verified · 27.6% remaining**
+**73.7% verified · 26.3% remaining**
 
-55 of 76 checks verified. Of the 21 remaining, 9 are partial and 12 are open.
+56 of 76 checks verified. Of the 20 remaining, 9 are partial and 11 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
-| 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
+| 3. Real devices and recovery | 12/15    | 0       | 3    | 80.0%    |
 | 4. Coverage and scale        | 8/19     | 8       | 3    | 42.1%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
@@ -88,7 +88,7 @@ It never awards credit based on a test count.
 - [ ] Pair a physical iPhone, interrupt setup, grade offline, reconnect to Mac and verify the result on iPad.
 - [ ] Recover a lost device key through a trusted device or recovery key, and rotate keys after revocation.
 - [ ] Verify signed device membership and reject forged or retired generations on all endpoints.
-- [ ] Preview matches and unique changes before importing a second existing library into the chosen starting collection.
+- [x] Preview [matches and unique changes](../apps/sync/README.md#compare-two-existing-libraries) before importing a second existing library into the chosen starting collection. Verify [read-only previews and selection](../apps/sync/test/compare.test.ts), [collision handling](../apps/sync/test/compare-guards.test.ts) and [import through a second replica](../apps/sync/test/compare-import.test.ts).
 
 ## 4. Coverage and scale
 

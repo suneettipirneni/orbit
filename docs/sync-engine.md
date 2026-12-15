@@ -835,6 +835,12 @@ apply. On iOS extend the current token and card-ID check with a content and sche
 - If both devices already hold data, retain both profiles. Preview matches and unique data,
   let the user choose the seed, and import reviewed changes from the second copy separately.
   Never silently replace either. An interrupted setup resumes in staging.
+  The [local comparison command](../apps/sync/README.md#compare-two-existing-libraries)
+  accepts two unlinked profiles on the same machine. It can package selected unique
+  notes with their schedules, reviews and media for a separate import into a new
+  enrolled copy. Changed matches, conflicting grades and the second profile's study
+  sets stay in the originals. This pre-pairing step is separate from ordinary
+  handoff, where the returning device resumes from its durable cursor.
 - Compact only behind a verified snapshot and a declared retention floor. Keep origin
   watermarks and deduplication evidence across compaction. A stale client stages the snapshot,
   identifies already-accepted local entries, rebases remaining work, validates and swaps.

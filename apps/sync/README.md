@@ -112,6 +112,60 @@ deck checks. New note creations, deletions and GUID changes also carry an
 encrypted identity marker. Older clients stop at this marker. Drain old
 outboxes first because earlier writes lack the extra identity check.
 
+## Compare two existing libraries
+
+Use this once if you studied independently on two devices before pairing.
+Already paired devices catch up automatically when they reconnect.
+Build the workspace as described [below](#start-from-an-existing-collection),
+back up both profiles, and quit both apps. Put both unlinked schema-18 profiles
+on the same machine with their media and study files. The comparison is a local
+command. It reads both originals through SQLite backups and contacts no server.
+
+```sh
+first="/path/to/Mac/collection.anki2"
+second="/path/to/Other/collection.anki2"
+node apps/sync/compare.ts "$first" "$second" --ids
+```
+
+The first profile is the proposed starting point. Reverse the paths to try the
+other direction. Choose the one whose existing schedules, edits, presets and
+study sets you want to keep. The JSON report omits note text and filenames.
+Omit `--ids` to hide the second profile's eligible note IDs too.
+
+- `same`, `changed`, `firstOnly` and `secondOnly` describe each library.
+  Notes match by GUID and cards by GUID plus template position. Local row
+  numbers can differ. Changed layouts and duplicate identities can leave cards
+  and grades uncertain. Reviews count actual answers. A shared timestamp alone
+  cannot establish that two grades are the same.
+- `eligible` counts new notes from the second profile and their cards and grades.
+  `excluded` explains why some second-only notes stay behind, including identical
+  fields under a different GUID or a reused review timestamp. Edits and extra
+  grades on matched notes stay in their original profiles for manual review.
+- `selected` defaults to all eligible notes. To take a subset, supply `--only`
+  with comma-separated IDs from `eligibleNoteIds`. Check the notes in the
+  second profile before continuing. Missing or conflicting references under
+  `packageMedia` block export of the selection. Repair them or narrow the list.
+
+```sh
+ids="1710000000001,1710000000002" # replace with the IDs you reviewed
+node apps/sync/compare.ts "$first" "$second" --only "$ids" --ids
+token="paste the token from this last preview"
+node apps/sync/compare.ts "$first" "$second" --only "$ids" --export-unique "$token" ./reviewed.apkg
+```
+
+For all eligible notes omit `--only "$ids"` from both commands. Export repeats
+the comparison and checks the token against both snapshots, portable study
+sets, media and selected IDs. If anything changed, review a fresh preview.
+Use a new filename outside both media directories. **The APKG is unencrypted.**
+Keep it private. It includes sibling cards, scheduling, history, deck structure
+and referenced media. The second profile's study sets and custom presets stay behind.
+
+[Enroll the first profile](#start-from-an-existing-collection), then import the
+package into the **new copy** before studying there. Enable scheduling, disable
+deck presets and note type merging, and set both note and note type updates to
+**Never**. Check the import report and review counts. Keep both originals until
+you have verified the result on the paired devices.
+
 ## Start from an existing collection
 
 Install the [build prerequisites](../../docs/source-build.md), then run

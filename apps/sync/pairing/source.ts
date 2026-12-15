@@ -31,25 +31,33 @@ const tables = new Set([
 // Only open the source through the read-only SQLite backup API. Reject
 // unknown tables rather than copying another replica's pending overlays,
 // extension data or any locally stored credentials to paired devices.
+export async function snapshotSource(source: string, scratch: string) {
+  if (!(await lstat(source)).isFile()) throw Error("Choose a regular collection file.");
+  await snapshotAnkiDatabase(source, scratch);
+  using db = new DatabaseSync(scratch, { readOnly: true, allowExtension: false });
+  db.exec("PRAGMA trusted_schema=OFF");
+  if (db.prepare("SELECT ver FROM col").get()?.ver !== 18)
+    throw Error("Pairing requires a schema-18 collection.");
+  const objects = db
+    .prepare(
+      "SELECT type,name FROM sqlite_schema WHERE type != 'index' AND name NOT GLOB 'sqlite_*'",
+    )
+    .all();
+  if (objects.some((row) => row.type !== "table" || !tables.has(String(row.name))))
+    throw Error("Choose an unlinked collection without extension tables, triggers or views.");
+  if (objects.length !== tables.size) throw Error("The collection is missing required tables.");
+}
+
 export async function stageDatabase(
   source: string,
   scratch: string,
   destination: string,
   key: string,
 ) {
-  await snapshotAnkiDatabase(source, scratch);
+  await snapshotSource(source, scratch);
   {
     using db = new DatabaseSync(scratch, { allowExtension: false });
     db.exec("PRAGMA trusted_schema=OFF");
-    if (db.prepare("SELECT ver FROM col").get()?.ver !== 18)
-      throw Error("Pairing requires a schema-18 collection.");
-    const objects = db
-      .prepare(
-        "SELECT type,name FROM sqlite_schema WHERE type != 'index' AND name NOT GLOB 'sqlite_*'",
-      )
-      .all();
-    if (objects.some((row) => row.type !== "table" || !tables.has(String(row.name))))
-      throw Error("Choose an unlinked collection without extension tables, triggers or views.");
     // Preserve scheduling inputs and library maps, discard device preferences.
     // Rebuild the database below to leave deleted data and free pages behind.
     db.exec(`DELETE FROM config WHERE key NOT IN (
@@ -80,23 +88,29 @@ export async function stageDatabase(
   return { notes, cards, reviews };
 }
 
-export async function stageMedia(source: string, destination: string) {
-  await mkdir(destination, { mode: 0o700 });
+export async function* mediaNames(source: string) {
   const stats = await lstat(source).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== "ENOENT") throw e;
     return undefined;
   });
-  if (!stats) return 0;
+  if (!stats) return;
   if (!stats.isDirectory()) throw Error("Expected a local media directory.");
-  let count = 0;
   for (const entry of await readdir(source, { withFileTypes: true })) {
     if (entry.name === ".DS_Store" || entry.name === ".trash") continue;
     checkName(entry.name);
     if (!entry.isFile()) throw Error("Remove media symlinks or subfolders before pairing.");
-    const original = join(source, entry.name);
+    yield entry.name;
+  }
+}
+
+export async function stageMedia(source: string, destination: string) {
+  await mkdir(destination, { mode: 0o700 });
+  let count = 0;
+  for await (const name of mediaNames(source)) {
+    const original = join(source, name);
     const before = await lstat(original);
     if (!before.isFile()) throw Error("Media changed during enrollment.");
-    await copyFile(original, join(destination, entry.name), constants.COPYFILE_EXCL);
+    await copyFile(original, join(destination, name), constants.COPYFILE_EXCL);
     const after = await lstat(original);
     if (before.ino !== after.ino || before.ctimeMs !== after.ctimeMs)
       throw Error("Media changed during enrollment. Close the collection and try again.");
