@@ -1,3 +1,4 @@
+import { activeStudyFrame } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,7 +45,7 @@ test(
       assert.equal(sent.pending, 0);
     };
     const { workspace, review } = await openReviewer(mac, cleanup);
-    const frame = review.frameLocator('iframe[title="Study card"]');
+    const frame = activeStudyFrame(review);
     const button = (name: string) => review.getByRole("button", { name, exact: true });
     await button("Show answer").click();
     const original = frame.getByText("The Sun", { exact: true });
@@ -177,9 +178,7 @@ test(
       confirmed(1),
       review.getByRole("button", { name: "Easy", exact: true }).click(),
     ]);
-    const question = review
-      .frameLocator('iframe[title="Study card"]')
-      .getByText("Largest planet?", { exact: true });
+    const question = activeStudyFrame(review).getByText("Largest planet?", { exact: true });
     await question.waitFor();
     const opening = app.waitForEvent("window", { timeout: 8000 });
     await app.evaluate(({ Menu }) => {
@@ -205,6 +204,42 @@ test(
     await question.waitFor();
     await peer.step(false, AbortSignal.timeout(5000));
     assert.equal(peer.status().conflicts, 0);
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+  },
+);
+
+test(
+  "the desktop summary shows offline saves and clears after a clean echo",
+  { skip: !executablePath, timeout: 50000 },
+  async (t) => {
+    const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
+    const relay = await startRelay();
+    config.url = relay.url;
+    await relay.close();
+    writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
+    const { app, workspace, review } = await openReviewer(mac, cleanup);
+    const button = (name: string) => review.getByRole("button", { name, exact: true });
+    await button("Show answer").click();
+    await button("Easy").click();
+    await activeStudyFrame(review).getByText("Largest planet?").waitFor();
+    const opening = app.waitForEvent("window", { timeout: 8000 });
+    await button("End session").click();
+    const summary = await opening;
+    summary.setDefaultTimeout(10000);
+    const notice = summary.getByText(
+      "Changes saved here. Reconnect to sync before switching devices.",
+    );
+    await notice.waitFor();
+    assert(await summary.getByRole("button", { name: "Undo last rating" }).isEnabled());
+
+    // A clean echo retires the upload without changing card content.
+    // Only the owning window has a connection. The summary must follow
+    // its status even if no other event asks for a fresh review count.
+    await startRelay(Number(new URL(config.url).port));
+    await workspace.evaluate(() => window.dispatchEvent(new Event("online")));
+    await summary.getByText(/before switching devices/).waitFor({ state: "detached" });
+    const peer = connect(phone);
+    await peer.step(false, AbortSignal.timeout(5000));
     assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
   },
 );

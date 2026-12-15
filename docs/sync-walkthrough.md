@@ -386,6 +386,36 @@ both grades can be recorded. Only the chosen grade affects the schedule.
 [The offline handoff test](../apps/sync/test/upload-receipt.test.ts)
 checks this with one device open at a time.
 
+### Can I switch devices when I finish a session?
+
+The session summary tells you when this device still has changes waiting
+for confirmation. You can leave the summary and keep working. If you
+plan to study on another device, keep Orbit open and connected until
+the notice clears. A paused transfer needs to be resumed. If Orbit asks
+you to check sync, the library explains what needs attention.
+
+```text
+Grade saved here -> session ends -> summary shows pending work
+      |                                      |
+      +-> relay records grade -> local echo -+-> notice clears
+                                                      |
+Other device opens -> reads changes since its last visit -> updates queue
+```
+
+The [shared rule](../packages/study-sync/src/review-handoff.ts) checks
+pending collection changes across the profile. It can also reflect an edit
+made before the session. It does not certify that another device has
+downloaded the changes or that all attachments have arrived. A competing
+answer can still appear separately for comparison. Local-only profiles
+have no upload queue and show no handoff message.
+
+[Web and iOS](../packages/study-sync/src/react.ts) read this status from
+the existing sync client. On Mac the [separate summary window](../apps/web/src/components/sync/review-handoff.tsx)
+asks the workspace for the current reason and listens for changes. The
+workspace keeps sole ownership of transfers. The [desktop test](../apps/sync/test/review-window.test.ts)
+reconnects while the summary is open and checks that even an acknowledgment
+with no visible card changes clears the message.
+
 ### How does the Mac learn that the phone saved a grade?
 
 While the Mac is caught up, the [HTTP handler](../apps/sync/src/http.rs) can hold its request open. It subscribes before checking the latest position. Otherwise a grade arriving between that check and the subscription could go unnoticed until the next poll.

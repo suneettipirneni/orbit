@@ -1,3 +1,4 @@
+import { BrowserHandoff, DesktopHandoff } from "../sync/review-handoff";
 import { retainedAnswerNotice } from "@orbit/contracts/study-review";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
@@ -60,6 +61,7 @@ export function ReviewSummaryScreen({ web }: { web?: WebSummary }) {
                   ) : (
                     !total && <p className="text-muted-foreground">No cards graded</p>
                   )}
+                  {web ? <BrowserHandoff /> : <DesktopHandoff />}
                 </div>
                 <dl className="session-totals">
                   <div>

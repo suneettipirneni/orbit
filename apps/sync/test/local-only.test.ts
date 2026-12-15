@@ -1,3 +1,4 @@
+import { activeStudyFrame } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,7 +96,7 @@ test(
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await page.locator('.queue button[aria-label="Default"]').first().click();
       await button("Study deck").click();
-      const frame = page.frameLocator('main:not([inert]) iframe[title="Study card"]');
+      const frame = activeStudyFrame(page);
       const face = (text: string) => frame.getByText(text, { exact: true }).waitFor();
       await face("First planet?");
       await button("Show answer").click();
@@ -104,6 +105,8 @@ test(
       await face("Second planet?");
       assert.deepEqual(grades, ["schedulerGrade", "schedulerGradeResult"]);
       await button("End session").click();
+      await button("Back to library").waitFor();
+      assert.equal(await page.getByText(/before switching devices/).count(), 0);
       await button("Back to library").click();
       await button("Card browser").click();
       await button("First planet?").click();

@@ -1,3 +1,4 @@
+import { PublishReviewHandoff } from "../sync/review-handoff";
 import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { useReportNavigation } from "../statistics/use-statistics";
 
@@ -125,6 +126,7 @@ export function Workspace({ initial }: { initial: LibraryQuery }) {
   return (
     <>
       <DesktopExit />
+      {window.orbitQuit && <PublishReviewHandoff />}
       <Suspense fallback={<CollectionLoading />}>
         <OpenWorkspace initial={initial} />
       </Suspense>

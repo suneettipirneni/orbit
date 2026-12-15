@@ -1,3 +1,4 @@
+import { handoffMessages, useReviewHandoff } from "@orbit/study-sync/react";
 import { ratingFeedbackMs, retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
@@ -340,10 +341,24 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
             {answers === 1 ? "1 answer" : answers + " answers"} this session
           </Text>
           {retained > 0 && <Text style={s.sub}>{retainedAnswerNotice(retained)}</Text>}
+          <ReviewHandoffNotice />
           <Button label="Done" press={() => router.back()} />
         </View>
       )}
     </>
+  );
+}
+
+// Mount this subscription only once the queue ends. The active card
+// does not need to render again when an upload is acknowledged.
+function ReviewHandoffNotice() {
+  const reason = useReviewHandoff();
+  return (
+    reason && (
+      <Text accessibilityLiveRegion="polite" style={s.sub}>
+        {handoffMessages[reason]}
+      </Text>
+    )
   );
 }
 

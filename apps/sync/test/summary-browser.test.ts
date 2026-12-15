@@ -1,3 +1,4 @@
+import { activeStudyFrame } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +50,7 @@ for (const choice of ["unrelated", "keep", "restore"] as const) {
       await button("Start studying Default").click();
       await button("Show answer").click();
       await button("Easy").click();
-      await page.frameLocator('iframe[title="Study card"]').getByText("Largest planet?").waitFor();
+      await activeStudyFrame(page).getByText("Largest planet?").waitFor();
       if (competing) {
         await button("More").click();
         await page.getByRole("menuitem", { name: "End session" }).click();
@@ -57,6 +58,12 @@ for (const choice of ["unrelated", "keep", "restore"] as const) {
       await button("Undo last rating").waitFor();
       assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
 
+      // A single pending save matters here even before the usual library
+      // notice. Leave the summary open through the relay decision.
+      const waiting = page.getByText(
+        "Changes saved here. Let sync finish before switching devices.",
+      );
+      await waiting.waitFor();
       using db = new DatabaseSync(databasePath, { readOnly: true });
       const local = db.prepare("SELECT id, cid, time FROM revlog").get()!;
       const [[other]] = peer.db.query("SELECT id FROM cards WHERE id<>? ORDER BY id LIMIT 1", [
@@ -76,6 +83,7 @@ for (const choice of ["unrelated", "keep", "restore"] as const) {
       );
       release();
       const summary = await (await updated).json();
+      await waiting.waitFor({ state: "detached" });
       assert.equal(summary.uniqueCards, competing ? 0 : 1);
       assert.equal(summary.canUndo, !competing);
       if (competing) {
@@ -115,10 +123,7 @@ for (const choice of ["unrelated", "keep", "restore"] as const) {
         }
       } else {
         await button("Undo last rating").click();
-        await page
-          .frameLocator('iframe[title="Study card"]')
-          .getByText("Closest star to Earth?")
-          .waitFor();
+        await activeStudyFrame(page).getByText("Closest star to Earth?").waitFor();
       }
       assert.deepEqual(
         db

@@ -1,3 +1,4 @@
+import { activeStudyFrame } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,7 +67,7 @@ test(
     // A button alone does not prove the card is usable while sync is
     // stuck. Check both rendered faces before grading and the next
     // prompt afterward. A timeout now names the exact missing step.
-    const frame = page.frameLocator('iframe[title="Study card"]');
+    const frame = activeStudyFrame(page);
     const face = (text: string) => frame.getByText(text, { exact: true }).waitFor();
     await face("Closest star to Earth?");
     await button("Show answer").click();
