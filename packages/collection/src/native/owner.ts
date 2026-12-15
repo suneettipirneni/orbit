@@ -139,6 +139,7 @@ export function openOwner(
   history.update();
   return {
     routes,
+    privateRevision: sets.privateRevision,
     outlook,
     history,
     orbit,

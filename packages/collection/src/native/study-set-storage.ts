@@ -82,7 +82,11 @@ export function migrateStudySets(core: CoreCollection) {
 
 // Paired profiles always read from the same database as the outbox. Local
 // profiles keep their existing sidecar and never acquire replica tables.
-export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
+export function setStorage(
+  core: CoreCollection,
+  local: () => DatabaseSync,
+  privateCommit: () => void,
+) {
   const { state } = inspectReplica(core);
   if (state === "incomplete")
     throw Error("Restore the original Orbit replica before editing study sets.");
@@ -151,7 +155,10 @@ export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
   function create(name: string, cards: CardRef[]) {
     const set = prepareSet(name, cards);
     if (paired) edit({ op: "create", set });
-    else insertLocal(set);
+    else {
+      insertLocal(set);
+      privateCommit();
+    }
     return set.id;
   }
 
@@ -180,6 +187,7 @@ export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
         local().prepare("DELETE FROM sets WHERE id=?").run(set.id);
         throw error;
       }
+      privateCommit();
     }
     return set;
   }
@@ -187,13 +195,18 @@ export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
     const refs = cards.map(reference);
     if (paired) return edit({ op, id, refs });
     const members = new Map(read(id).map((r) => [cardKey(r), r]));
+    const before = members.size;
     for (const ref of refs) {
       if (op === "add") members.set(cardKey(ref), ref);
       else members.delete(cardKey(ref));
     }
+    // This operation can only add or only remove. An unchanged size
+    // means every requested membership was already in the desired state.
+    if (members.size === before) return;
     local()
       .prepare("UPDATE sets SET refs=? WHERE id=?")
       .run(JSON.stringify([...members.values()]), id);
+    privateCommit();
   }
   return {
     list,
@@ -205,12 +218,15 @@ export function setStorage(core: CoreCollection, local: () => DatabaseSync) {
     rename(id: string, name: string) {
       const next = title(name, id);
       if (paired) return edit({ op: "rename", id, name: next });
+      if (local().prepare("SELECT 1 FROM sets WHERE id=? AND name=? COLLATE BINARY").get(id, next))
+        return;
       if (!local().prepare("UPDATE OR IGNORE sets SET name=? WHERE id=?").run(next, id).changes)
         throw Error("Choose a different set name.");
+      privateCommit();
     },
     remove(id: string) {
       if (paired) return edit({ op: "delete", id });
-      local().prepare("DELETE FROM sets WHERE id=?").run(id);
+      if (local().prepare("DELETE FROM sets WHERE id=?").run(id).changes) privateCommit();
     },
     restore(id: string, deletedAt: number) {
       if (!paired || !Number.isSafeInteger(deletedAt)) throw Error("Reopen Recently deleted.");

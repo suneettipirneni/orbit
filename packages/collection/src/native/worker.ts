@@ -76,6 +76,7 @@ async function dispatch(
   }
   if (command === "native" && input.action === "sync") return current.sync.start();
   if (current.sync.anki?.busy) throw Error("Wait for collection sync to finish.");
+  const before = current.privateRevision();
   try {
     if (command === "optimizeAllPresets") {
       if (!validBatchOptimization(input) || optimization?.job !== input.job)
@@ -113,12 +114,13 @@ async function dispatch(
       const history = current.history.update();
       // An undo-stack change without captured row keys has unknown scope.
       if (history && !scope) current.outlook.observe([]);
-      const set = command === "editStudySet" || command === "decideStudyPatch";
-      if (scope || history || set) {
-        const target = scope ?? (set && !history ? "workspace" : "review");
+      // Only a journal commit creates an upload. A private timeline
+      // deletion refreshes open views without interrupting the relay.
+      if (scope || history || before !== current.privateRevision()) {
+        const target = scope ?? (history ? "review" : "workspace");
         committed(target);
         notify(target === "workspace" ? "orbitWorkspaceRefresh" : "refresh");
-        current.orbit?.wake();
+        if (scope) current.orbit?.wake();
       }
     }
     if (command === "library" && owner === current) automatic.libraryReady();

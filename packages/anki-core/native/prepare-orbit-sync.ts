@@ -163,12 +163,17 @@ ${rename.replaceAll("col.", "self.")}`,
         &self,
         capture: Option<fn(&rusqlite::Connection) -> rusqlite::Result<()>>,
         may_refresh: bool,
-        work: impl FnOnce(&rusqlite::Connection) -> std::result::Result<(serde_json::Value, bool), String>,
+        work: impl FnOnce(
+            &rusqlite::Connection,
+            Option<fn(&rusqlite::Connection) -> rusqlite::Result<()>>,
+        ) -> std::result::Result<(serde_json::Value, bool), String>,
     ) -> std::result::Result<serde_json::Value, String> {
         let mut guard = self.col.lock().map_err(|_| "Collection unavailable")?;
         let col = guard.as_mut().ok_or("Collection closed")?;
         let before = may_refresh.then(|| col.orbit_review_decks());
-        let (mut value, refresh) = work(&col.storage.db)?;
+        // Commands with their own savepoint must use the same capture
+        // policy as scheduler writes on this open collection.
+        let (mut value, refresh) = work(&col.storage.db, col.state.orbit_capture)?;
         if capture.is_some() { col.state.orbit_capture = capture; }
         if refresh {
             col.orbit_after_sync(before.unwrap_or_default(), &mut value);

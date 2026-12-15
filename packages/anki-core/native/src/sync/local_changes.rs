@@ -19,6 +19,19 @@ pub(super) fn install(db: &Connection) -> Result<()> {
 }
 
 pub(super) fn record(db: &Connection, changes: &[Change]) -> Result<()> {
+    // Membership references cards without changing their scheduling.
+    // Even a very large set needs only one shelf refresh. Keep the note
+    // GUIDs off the bridge and let mixed scheduling edits fall through.
+    if changes
+        .iter()
+        .all(|c| matches!(c.table.as_str(), "orbit_sets" | "orbit_set_cards"))
+    {
+        db.execute(
+            "INSERT OR IGNORE INTO orbit_local_changes VALUES('library')",
+            [],
+        )?;
+        return Ok(());
+    }
     // An import needs one conservative refresh. Never send thousands of
     // card IDs back over the native bridge or expose tag and search names.
     const LIMIT: usize = 64;
@@ -33,6 +46,7 @@ pub(super) fn record(db: &Connection, changes: &[Change]) -> Result<()> {
     for change in changes {
         let name = change.table.as_str();
         let key = match name {
+            "orbit_sets" | "orbit_set_cards" => "library".to_owned(),
             "library" | "tags" | "config" => name.to_owned(),
             _ => format!("{name}:{}", change.key),
         };

@@ -132,10 +132,17 @@ pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) 
     Ok(json!({"imported":first}))
 }
 
-pub(in crate::sync) fn edit(db: &Connection, edit: Edit) -> Result<Value> {
+pub(in crate::sync) fn edit(
+    db: &Connection,
+    edit: Edit,
+    capture: Option<fn(&Connection) -> Result<()>>,
+) -> Result<Value> {
+    // The desktop owner observes committed keys. A phone only needs
+    // the encrypted packet. Both must roll back with this edit.
+    let capture = capture.ok_or(InvalidQuery)?;
     let tx = db.unchecked_transaction()?;
     write(&tx, edit)?;
-    journal::capture(&tx)?;
+    capture(&tx)?;
     tx.commit()?;
     Ok(json!({}))
 }

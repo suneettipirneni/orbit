@@ -97,3 +97,29 @@ test("reading CardStats before saving another note leaves the schedule available
     );
   }
 });
+
+test("standalone set edits publish one library hint only after a successful save", (t) => {
+  const { db, take, owner } = observed(fixture(t));
+  const id = "ef794e07-a55f-4c9d-a06e-a3ec7b691caa";
+  const refs = Array.from({ length: 80 }, (_, index) => ({
+    note_guid: "member" + index,
+    card_ord: 0,
+  }));
+  const edit = (edit: object) => db.invoke("OrbitSync", { action: "editStudySet", edit });
+  const create = () => edit({ op: "create", set: { id, name: "Exam", refs } });
+  db.query(
+    "CREATE TEMP TRIGGER reject_set BEFORE INSERT ON orbit_outbox BEGIN SELECT RAISE(ABORT,'disk full'); END",
+  );
+  assert.throws(create);
+  assert.deepEqual(take(), []);
+  assert.equal(owner.status().pending, 0);
+  db.query("DROP TRIGGER reject_set");
+  create();
+  assert.deepEqual(take(), ["library"]);
+  edit({ op: "add", id, refs });
+  assert.deepEqual(take(), []);
+  assert.equal(owner.status().pending, 1);
+  edit({ op: "remove", id, refs: [refs[0]] });
+  assert.deepEqual(take(), ["library"]);
+  assert.equal(owner.status().pending, 2);
+});

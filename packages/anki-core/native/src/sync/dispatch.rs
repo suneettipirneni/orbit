@@ -54,7 +54,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
             | Request::ResolveConflict { .. }
     );
     backend
-        .orbit_access(hook, may_refresh, |db| {
+        .orbit_access(hook, may_refresh, |db, capture| {
             let result = match req {
                 Request::InspectReplica => replica::inspect(db).map(|state| (json!(state), false)),
                 Request::BeginRecovery => return super::recovery::begin(db).map(|s| (s, false)),
@@ -122,7 +122,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::StudySets { id, refs } => {
                     sets::list(db, id.as_deref(), refs).map(|s| (s, false))
                 }
-                Request::EditStudySet { edit } => sets::edit(db, edit).map(|s| (s, false)),
+                Request::EditStudySet { edit } => sets::edit(db, edit, capture).map(|s| (s, false)),
                 Request::ImportStudySets { source, sets } => {
                     sets::import(db, &source, &sets).map(|s| (s, false))
                 }

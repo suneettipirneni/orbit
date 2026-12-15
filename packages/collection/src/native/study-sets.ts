@@ -91,7 +91,11 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   function check(id: string) {
     if (collectionId !== id) throw Error("The collection changed. Reopen Study sets.");
   }
-  const sets = setStorage(core, storage);
+  // Private sets and manual history live outside the collection journal.
+  // Advance only after their local write succeeds. A preview, cancellation
+  // or rejected edit must not tell other windows that a save occurred.
+  let privateRevision = 0;
+  const sets = setStorage(core, storage, () => privateRevision++);
   const { create, read } = sets;
   function edit(input: Input<"editStudySet">) {
     check(input.collectionId);
@@ -111,7 +115,8 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
     check(input.collectionId);
     switch (input.action) {
       case "clear":
-        storage().exec("DELETE FROM timeline WHERE manual=1");
+        if (storage().prepare("DELETE FROM timeline WHERE manual=1").run().changes)
+          privateRevision++;
         return null;
       case "create":
         return create(input.name, selection(core, input.ids));
@@ -242,6 +247,7 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   return {
     routes,
     tracked: timeline.tracked,
+    privateRevision: () => privateRevision,
     close() {
       database?.close();
       database = undefined;

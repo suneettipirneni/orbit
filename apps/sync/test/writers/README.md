@@ -149,6 +149,14 @@ and the data. A bound SQL update and an indirect note command each run
 against temporary replicas. Reject the journal insert, confirm the original
 rows remain intact, then retry and check the peer after relay replay.
 
+A study-set edit opens its own transaction. It must use the same capture
+hook as a normal scheduler write so the worker sees a committed change.
+The [journal tests](../local-changes.test.ts) check rollback and coalescing
+of large membership edits into one library refresh. The [owner tests](../worker-study-sets.test.ts)
+check that canceling a preview, rejecting a stale edit or adding a member
+twice leaves the relay asleep. Clearing private history refreshes the
+workspace only when rows were actually removed.
+
 Review raw calls even if a JSON call already uses the same command name.
 The filtered deck editor hashes the raw reply to reject stale saves.
 The two import paths decode raw results after writing notes and cards.
