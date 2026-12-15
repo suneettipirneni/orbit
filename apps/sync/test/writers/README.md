@@ -132,7 +132,13 @@ When reviewing a new database handle, identify the file it can change.
   can alter a private copy. In particular the metadata reader can rewrite
   collations. Verify the caller made a copy before passing a path to it.
 
-Two examples show why the behavioral checks matter.
+The behavioral checks cover writes that a command inventory can miss.
+
+- [Direct SQL](../writer-sql.test.ts) covers a deck whose ID SQLite assigns
+  during insertion. A before trigger can only see a placeholder for that ID.
+  A second case replaces a deck by name, which can silently delete a different
+  ID. Compare both keys and the final spelling on the peer. Verify that an
+  ignored collision leaves the upload queue empty.
 
 - [Applying an exact study patch](../writer-study-patch.test.ts) can suspend
   one card and restore another. The [scheduler command](../../../../packages/anki-core/native/patches/study_patch.rs)

@@ -29,7 +29,8 @@ impl Table {
             return Ok(());
         }
         let old = self.remember("old", "");
-        let new = self.remember("new", "");
+        let displaced = self.remember_name_owner();
+        let new = format!("{displaced}\n{}", self.remember("new", ""));
         // Short-circuit before any lookup on the usual path. A grade
         // changes many columns on a card but keeps the same identity.
         // Check each component of composite keys like (ntid, ord).
@@ -41,7 +42,7 @@ impl Table {
             .collect::<Vec<_>>()
             .join(" OR ");
         let destination = self.remember("new", &format!("({moved}) AND "));
-        let update = format!("{old}\n{destination}");
+        let update = format!("{displaced}\n{old}\n{destination}");
         for (event, body) in [("insert", &new), ("update", &update), ("delete", &old)] {
             // These triggers belong to the paired connection. Replay
             // disables them while publishing another device's writes.
@@ -52,7 +53,57 @@ impl Table {
                  BEGIN {body} END;"
             ))?;
         }
+        // SQLite can allocate an integer primary key *after* BEFORE INSERT.
+        // In that case the earlier lookup used a placeholder. Add the final
+        // ID as a new row only if it has no earlier image in this transaction.
+        // An explicit replacement must keep its original image for rollback.
+        if self.columns.starts_with("id,") {
+            let name = self.name;
+            db.execute_batch(&format!(
+                "CREATE TEMP TRIGGER IF NOT EXISTS orbit_{name}_assigned AFTER INSERT ON main.{name}
+                 WHEN (SELECT enabled FROM orbit_local)
+                 BEGIN
+                   INSERT INTO orbit_touched(kind,k,prior)
+                   SELECT '{name}',json_array(new.id),NULL
+                   WHERE NOT EXISTS (SELECT 1 FROM orbit_touched
+                                     WHERE kind='{name}' AND k=json_array(new.id));
+                 END;"
+            ))?;
+        }
         Ok(())
+    }
+
+    // REPLACE can silently delete a *different* primary key when a
+    // secondary unique index matches. SQLite normally skips DELETE
+    // triggers for this implicit removal. Look up the current owner
+    // using the same indexed columns and collation as the constraint.
+    //
+    //   before                 capture order             after
+    //   756 "Physics"    ->    756 then 757      ->      757 "Physics"
+    //
+    // Replay must free the spelling before inserting its new owner.
+    // If the original survives (e.g. INSERT OR IGNORE), the journal
+    // compares the snapshots and drops the unchanged row.
+    fn remember_name_owner(&self) -> String {
+        let matches = match self.name {
+            "decks" | "notetypes" => "name=new.name",
+            "fields" | "templates" => "name=new.name AND ntid=new.ntid",
+            _ => return String::new(),
+        };
+        let name = self.name;
+        let key = self
+            .columns
+            .split(',')
+            .take(self.keys)
+            .collect::<Vec<_>>()
+            .join(",");
+        let before = self.projection();
+        format!(
+            "INSERT INTO orbit_touched(kind,k,prior)
+             SELECT '{name}',json_array({key}),{before} FROM {name}
+             WHERE {matches} AND NOT EXISTS (SELECT 1 FROM orbit_touched
+                 WHERE kind='{name}' AND k=json_array({key}));"
+        )
     }
 
     fn remember(&self, alias: &str, condition: &str) -> String {

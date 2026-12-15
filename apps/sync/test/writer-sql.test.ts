@@ -68,3 +68,39 @@ test("a key crossing the config allowlist never sends the private side", async (
   await audit(() => db.query("UPDATE config SET key='privateSetting' WHERE key='fsrs'"));
   assert.deepEqual(peer.db.query("SELECT key FROM config WHERE key='privateSetting'"), []);
 });
+
+test("a deck assigned an ID by SQLite reaches the peer under its committed key", async (t) => {
+  const { db, auditRetry } = await auditPair(fixture(t));
+  await auditRetry(() =>
+    db.query(
+      "INSERT INTO decks(name,mtime_secs,usn,common,kind) SELECT 'Assigned',mtime_secs,-1,common,kind FROM decks WHERE id=1",
+    ),
+  );
+});
+
+test("replacing a deck by unique name retires the previous ID on the peer", async (t) => {
+  const { db, audit } = await auditPair(fixture(t));
+  await audit(() =>
+    db.query(
+      "INSERT INTO decks SELECT 756,'Previous',mtime_secs,-1,common,kind FROM decks WHERE id=1",
+    ),
+  );
+  await audit(() =>
+    db.query(
+      "INSERT OR REPLACE INTO decks SELECT 757,'Previous',mtime_secs,-1,common,kind FROM decks WHERE id=1",
+    ),
+  );
+});
+
+test("a case-insensitive deck collision distinguishes an ignored write from replacement", async (t) => {
+  const { db, owner, audit, auditRetry } = await auditPair(fixture(t));
+  await audit(() =>
+    db.query(
+      "INSERT INTO decks SELECT 758,'Alpha',mtime_secs,-1,common,kind FROM decks WHERE id=1 UNION ALL SELECT 759,'Beta',mtime_secs,-1,common,kind FROM decks WHERE id=1",
+    ),
+  );
+  db.query("UPDATE OR IGNORE decks SET name='BETA' WHERE id=758");
+  assert.equal(owner.status().pending, 0);
+  assert.deepEqual(db.query("SELECT * FROM orbit_touched"), []);
+  await auditRetry(() => db.query("UPDATE OR REPLACE decks SET name='BETA' WHERE id=758"));
+});

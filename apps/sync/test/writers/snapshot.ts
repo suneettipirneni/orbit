@@ -85,11 +85,36 @@ export function checkInventory(db: CoreCollection) {
     upstream,
     ["col", "config", ...tables.filter((name) => !name.startsWith("orbit_"))].sort(),
   );
+  // A new UNIQUE constraint gives REPLACE another way to remove a
+  // row without firing its delete trigger. Check the actual indexed
+  // columns so an upstream change prompts a review of remember_name_owner.
+  const unique = [...tables, "config"].flatMap((table) =>
+    db
+      .query(
+        `SELECT i.name, c.name FROM pragma_index_list(?) AS i
+       JOIN pragma_index_info(i.name) AS c
+       WHERE i."unique" = 1 AND i.origin != 'pk'
+       ORDER BY i.name, c.seqno`,
+        [table],
+      )
+      .map(([index, column]) => [table, index, column]),
+  );
+  assert.deepEqual(unique, [
+    ["decks", "idx_decks_name", "name"],
+    ["notetypes", "idx_notetypes_name", "name"],
+    ["fields", "idx_fields_name_ntid", "name"],
+    ["fields", "idx_fields_name_ntid", "ntid"],
+    ["templates", "idx_templates_name_ntid", "name"],
+    ["templates", "idx_templates_name_ntid", "ntid"],
+  ]);
   // A dropped or renamed trigger silently leaves the corresponding
   // operation invisible. Check all three events after every reopen.
   const events = [...tables, "config"].flatMap((table) =>
     ["insert", "update", "delete"].map((event) => "orbit_" + table + "_" + event),
   );
+  // A key allocated during INSERT is visible only to the AFTER hook.
+  for (const [table, key] of Object.entries(shared))
+    if (key === "id") events.push("orbit_" + table + "_assigned");
   const installed = db
     .query(
       "SELECT name FROM sqlite_temp_schema WHERE type='trigger' AND name GLOB 'orbit_*' ORDER BY name",
