@@ -71,6 +71,21 @@ retries when the connection returns. An unlinked device skips transfers even aft
 online event. A missing key on a paired profile is an error. Only the owner can confirm
 that a profile is unlinked. Dispose the old client when changing collections.
 
+## Pause a profile
+
+Call `client.setPaused(true)` to suspend both collection and attachment
+transfers for this client. Local queries and mutations keep working. Read
+`client.paused.getSnapshot()` or use `useSyncPaused()` in React. Resume with
+`client.setPaused(false)`. This respects background state and recovery
+blocks. `syncNow()` cannot override a deliberate pause.
+
+The setting survives reconnects on the same client. To restore a preference
+across process restarts, pass `{ paused: true }` to `createSyncClient` before
+attaching the adapter. Storage of the preference belongs to the host. Other
+clients can keep syncing. Already submitted requests can still commit, and
+a final receipt can refresh the screen. For a maintenance window across
+all devices, use the [relay control](../../apps/sync/README.md#pause-the-relay-for-maintenance).
+
 ## Imperative JavaScript
 
 Run this ES module from the repository root with Node 24. The example uses memory in place of a

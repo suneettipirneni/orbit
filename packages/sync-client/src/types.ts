@@ -176,6 +176,10 @@ export type SyncState = Readonly<
 >;
 export interface SyncClient extends Store<SyncState> {
   readonly conflicts: ConflictInbox;
+  /** The user's choice for this client, independent of connectivity and recovery. */
+  readonly paused: Store<boolean>;
+  /** Suspend new transfers on both channels while retaining local capture and reads. */
+  setPaused(paused: boolean): void;
   /** Quiet during fast saves. A slow or large outbox shows a live count until drained. */
   readonly pendingNotice: Store<string>;
   readonly media: Store<SyncState>;

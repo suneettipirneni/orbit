@@ -15,7 +15,7 @@ import type { Store, SyncState } from "./types.ts";
 // surface immediately. Keep the count visible until the last ordered echo.
 const delay = 10000;
 const burst = 10;
-export function createPendingNotice(status: Store<SyncState>) {
+export function createPendingNotice(status: Store<SyncState>, paused: Store<boolean>) {
   const notice = store("");
   let timer: ReturnType<typeof setTimeout> | undefined;
   function stop() {
@@ -28,17 +28,27 @@ export function createPendingNotice(status: Store<SyncState>) {
     const { pending, offline } = state;
     if (!pending || syncRecovery(state)) return notice.publish("");
     const count = pending === 1 ? "One change" : pending.toLocaleString() + " changes";
-    notice.publish((offline ? "Offline" : "Syncing") + " · " + count + " saved on this device");
+    const label = paused.getSnapshot() ? "Sync paused" : offline ? "Offline" : "Syncing";
+    notice.publish(label + " · " + count + " saved on this device");
   }
-  const detach = status.subscribe(() => {
+  function update() {
     const state = status.getSnapshot();
-    if (!state.pending || syncRecovery(state) || state.pending >= burst || notice.getSnapshot())
+    if (
+      paused.getSnapshot() ||
+      !state.pending ||
+      syncRecovery(state) ||
+      state.pending >= burst ||
+      notice.getSnapshot()
+    )
       show();
     else timer ??= setTimeout(show, delay);
-  });
+  }
+  const detach = status.subscribe(update);
+  const detachPause = paused.subscribe(update);
   return {
     view: { subscribe: notice.subscribe, getSnapshot: notice.getSnapshot },
     dispose() {
+      detachPause();
       detach();
       stop();
       notice.clear();

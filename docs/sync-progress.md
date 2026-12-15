@@ -4,7 +4,7 @@
 
 **65.8% verified · 34.2% remaining**
 
-50 of 76 checks verified. Of the 26 remaining, 9 are partial and 17 are open.
+50 of 76 checks verified. Of the 26 remaining, 10 are partial and 16 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -13,7 +13,7 @@
 | 2. Two replicas              | 12/13    | 0       | 1    | 92.3%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 6/19     | 7       | 6    | 31.6%    |
-| 5. Opt-in rollout            | 2/9      | 1       | 6    | 22.2%    |
+| 5. Opt-in rollout            | 2/9      | 2       | 5    | 22.2%    |
 
 <!-- /sync:summary -->
 
@@ -119,7 +119,7 @@ It never awards credit based on a test count.
 - [ ] **Partial** Enforce one sync mode across startup, manual commands, timers, restore and quit. [Owner routing](../packages/collection/src/native/worker.ts) guards paired profiles. Local-only checks cover the [scheduler](../packages/sync-client/test/local-only.test.js), [Mac and browser](../apps/sync/test/local-only.test.ts) and [iOS](../apps/mobile/modules/orbit-anki/tests/LocalOnlyTests.swift).
 - [ ] Offer a resumable opt-in Anki migration with a final sync choice, inventory, backup and verified cutover.
 - [ ] Drill rollback after new Orbit edits, preserving both the current copy and the old remote.
-- [ ] Provide redacted diagnostics, queue age and lag, and pause controls that preserve local capture.
+- [ ] **Partial** Provide redacted diagnostics, queue age and lag, and pause controls that preserve local capture. [Queue diagnostics](../apps/sync/test/diagnostics.test.ts), [owner maintenance](../apps/sync/test/service.test.ts) and [per-client pause](../packages/sync-client/test/pause.test.js) are tested. Profile settings still need a persistent pause control across app restarts and browser tabs.
 - [ ] Complete independent security and recovery review, including key handling, deletion and retention.
 - [ ] Validate packaged apps and internal profiles, then run the proposed 30-day invited beta without unexplained divergence or lost commits.
 - [ ] Default new links to Orbit after all release gates pass, then complete the hosted AnkiWeb sunset while preserving local-only use and file interchange.

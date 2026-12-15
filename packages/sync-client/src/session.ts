@@ -25,19 +25,20 @@
 import { syncRecovery } from "./recovery.ts";
 import { localOnlyState, localProgress } from "./local-progress.ts";
 
-import type { SyncAdapter, SyncClient, SyncState } from "./types.ts";
+import type { Store, SyncAdapter, SyncClient, SyncState } from "./types.ts";
 import type { WritableStore } from "./store.ts";
 
 export function startSession(
   status: WritableStore<SyncState>,
   invalidate: SyncClient["invalidate"],
   adapter: SyncAdapter,
+  userPause: Store<boolean>,
+  active: boolean,
   scope: "media" | "collection" = "collection",
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let request: AbortController | undefined;
-  let active = true,
-    paused = false,
+  let blocked = false,
     closed = false,
     dirty = false,
     waiting = false,
@@ -62,24 +63,41 @@ export function startSession(
     // alive because other tabs still need to hear about local edits.
     status.publish(localOnlyState);
   }
+  // Three independent reasons can prevent a transfer. Only the source
+  // of a restriction may remove it. In particular, Retry must not turn
+  // off a user's pause and Resume must not clear a history mismatch.
+  //
+  //   app foreground + user allows sync + no recovery block -> transfer
+  //   any other state                                    -> local only
+  function allowed() {
+    return !closed && !localOnly && active && !blocked && !userPause.getSnapshot();
+  }
   function schedule(delay: number, wait = false) {
-    if (closed || localOnly || paused || !active) return;
+    if (!allowed()) return;
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
   }
   function wake(reconnect = false) {
     if (closed || localOnly || !active) return;
+    // Even while paused, a late reply can predate this local save.
+    // Keep its pending count refresh alive until a fresh measurement.
+    dirty = true;
+    if (userPause.getSnapshot()) {
+      // A local grade is still durable. Keep its count visible even if
+      // the user paused before this connection first checked the link.
+      if (scope === "collection") local.written();
+      return;
+    }
     if (!checkingLink) local.written();
     // Interrupt an idle long poll on local writes. If an exchange is already
     // pushing changes, dirty schedules a second pass after that page settles.
-    dirty = true;
     if (waiting) request?.abort();
     // A saved grade adds work, but says nothing about connectivity. Keep
     // the existing retry deadline even during a burst of offline writes.
     if (!request && (!failures || reconnect)) schedule(0);
   }
   async function run(wait: boolean) {
-    if (request || closed || localOnly || !active) return;
+    if (request || !allowed()) return;
     request = new AbortController();
     waiting = wait;
     dirty = false;
@@ -91,7 +109,7 @@ export function startSession(
         if (closed) return;
         if (!linked) return disable();
         checkingLink = false;
-        if (!active || request.signal.aborted) return;
+        if (!allowed() || request.signal.aborted) return;
       }
       const page = await adapter.step(wait, request.signal);
       // Native bridges may finish a request after unmount or a profile
@@ -112,8 +130,8 @@ export function startSession(
         // mutations still refresh counts without sending more credentials.
         // An operator can upgrade a relay while the app is open. Probe
         // once a minute or on reconnect, never on every local keystroke.
-        paused = page.updateRequired !== "server";
-        if (!paused) {
+        blocked = page.updateRequired !== "server";
+        if (!blocked) {
           failures = 1;
           delay = 60000;
         }
@@ -177,30 +195,41 @@ export function startSession(
       schedule(delay, nextWait);
     }
   }
-  if (!checkingLink) void local.refresh();
+  if (!checkingLink || userPause.getSnapshot()) void local.refresh();
   const resume = () => wake(true);
+  function suspend() {
+    clearTimeout(timer);
+    // A native owner might already have saved part of a page. Continue
+    // to accept a late receipt from this same session so readers see
+    // the committed prefix. The scheduling gate prevents a second page.
+    request?.abort();
+  }
+  const detachPause = userPause.subscribe(() => {
+    if (userPause.getSnapshot()) {
+      suspend();
+      if (!localOnly) void local.refresh();
+    } else resume();
+  });
   const unsubscribe = adapter.subscribe?.(() => wake(), resume);
   schedule(0);
   return {
     wake,
     retry() {
-      paused = false;
+      if (userPause.getSnapshot()) return;
+      blocked = false;
       resume();
     },
     setActive(value: boolean) {
       if (localOnly || active === value) return;
       active = value;
       if (value) resume();
-      else {
-        clearTimeout(timer);
-        request?.abort();
-      }
+      else suspend();
     },
     close() {
       closed = true;
+      detachPause();
       local.cancel();
-      clearTimeout(timer);
-      request?.abort();
+      suspend();
       unsubscribe?.();
     },
   };

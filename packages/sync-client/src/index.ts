@@ -74,13 +74,19 @@ export { mediaKeys, reviewMediaNames } from "./review-media.ts";
 export function createSyncClient({
   capacity = 128,
   conflicts,
-}: { capacity?: number; conflicts?: ConflictHost } = {}): SyncClient {
+  paused: initiallyPaused = false,
+}: { capacity?: number; conflicts?: ConflictHost; paused?: boolean } = {}): SyncClient {
   const cache = createCache(capacity);
   const status = store<SyncState>(localOnlyState);
   // Media has independent backpressure, retries, and subscribers. A stalled
   // transfer must never delay an edit or notify every collection consumer.
   const media = store(status.getSnapshot());
-  const notice = createPendingNotice(status);
+  // Keep intent with the profile, outside the replaceable connection.
+  // An app can also construct the client paused before attaching an
+  // adapter, for example while restoring a local setting from disk.
+  const paused = store(initiallyPaused);
+  const notice = createPendingNotice(status, paused);
+  let foreground = true;
   let transfers: ReturnType<typeof startSession> | undefined;
   let session: ReturnType<typeof startSession> | undefined;
   let disposed = false;
@@ -108,6 +114,11 @@ export function createSyncClient({
   }
   return {
     pendingNotice: notice.view,
+    paused: { subscribe: paused.subscribe, getSnapshot: paused.getSnapshot },
+    setPaused(value) {
+      check();
+      paused.publish(value);
+    },
     conflicts: createInbox(conflicts, submit, status, check),
     media: { subscribe: media.subscribe, getSnapshot: media.getSnapshot },
     preload,
@@ -141,9 +152,17 @@ export function createSyncClient({
     connect(adapter) {
       check();
       disconnect();
-      const current = startSession(status, cache.invalidate, adapter);
+      const current = startSession(status, cache.invalidate, adapter, paused, foreground);
       session = current;
-      if (adapter.media) transfers = startSession(media, cache.invalidate, adapter.media, "media");
+      if (adapter.media)
+        transfers = startSession(
+          media,
+          cache.invalidate,
+          adapter.media,
+          paused,
+          foreground,
+          "media",
+        );
       return () => {
         if (session === current) disconnect();
       };
@@ -154,6 +173,7 @@ export function createSyncClient({
       transfers?.retry();
     },
     setActive(active) {
+      foreground = active;
       session?.setActive(active);
       transfers?.setActive(active);
     },
@@ -162,6 +182,7 @@ export function createSyncClient({
       disconnect();
       cache.clear();
       notice.dispose();
+      paused.clear();
       status.clear();
       media.clear();
     },

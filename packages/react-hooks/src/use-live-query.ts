@@ -47,6 +47,12 @@ export function useSyncStatus<S>(select: (status: SyncState) => S) {
   return useSelection(useSyncClient(), select);
 }
 
+/** Observe the profile's explicit pause without subscribing to every sync page. */
+export function useSyncPaused() {
+  const { paused } = useSyncClient();
+  return useSyncExternalStore(paused.subscribe, paused.getSnapshot, paused.getSnapshot);
+}
+
 /** A shared outbox deadline survives view changes and leaves fast saves silent. */
 export function usePendingNotice() {
   const notice = useSyncClient().pendingNotice;
