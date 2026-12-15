@@ -1,3 +1,4 @@
+import { FieldRecovery } from "../src/field-recovery";
 import { DraftComparison } from "../src/draft-comparison";
 import { NoteChanged, submitNote, withSavedValue, type Difference } from "../src/editor-save";
 import { useEditCommand } from "../src/use-edit-command";
@@ -83,7 +84,9 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
       />
     );
   }
-  const { pending: busy, run } = useButtonAction();
+  const { pending: saving, run } = useButtonAction();
+  const [recovering, setRecovering] = useState(false);
+  const busy = saving || recovering;
   function cancel() {
     if (!dirty) {
       router.back();
@@ -223,6 +226,20 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
                   set({ ...draft, fields: draft.fields.map((f, j) => (i === j ? v : f)) });
                 }}
               />
+              {card && /<(?:img|audio|video|source|object)\b|\[sound:/i.test(value) && (
+                <FieldRecovery
+                  html={value}
+                  disabled={busy || differences.length > 0}
+                  busy={setRecovering}
+                  change={(html) => {
+                    mark(true);
+                    set((current) => ({
+                      ...current,
+                      fields: current.fields.map((field, j) => (i === j ? html : field)),
+                    }));
+                  }}
+                />
+              )}
               {comparison(draft.labels[i], i)}
             </View>
           ))}

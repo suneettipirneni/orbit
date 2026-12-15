@@ -528,10 +528,14 @@ This history covers competing changes, not every edit. It cannot recreate
 an attachment that was lost before any device recorded it. Downloading a
 copy leaves the original filename and all existing references unchanged.
 
-To use a saved version on one note in the web or desktop editor, open
-**Edit note** and expand **Saved versions** under the rich text field.
+To use a saved version on one note on iOS, web or desktop, open
+**Edit note** and expand **Saved versions** under the field.
 Choose **Use earlier version** or **Use later version**. This works with
-local images and sound tags, including videos stored as sound tags.
+local images, sound tags and direct audio, video, source and object
+references. The [shared field parser](../packages/study-sync/src/field-attachments.ts)
+changes the filename in the original HTML. It preserves captions, URL
+fragments and unrelated markup. Files computed by scripts are outside
+this lookup.
 Every use in that field changes together. Other fields and notes keep
 their original references. All cards made from the edited field see the change.
 

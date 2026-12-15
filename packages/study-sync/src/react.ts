@@ -9,3 +9,4 @@ export function useMediaRevision(html: string) {
   return useAttachmentRevision(keys);
 }
 export * from "./use-attachment-history.ts";
+export * from "./use-field-recovery.ts";

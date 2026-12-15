@@ -15,7 +15,8 @@
   "dependencies": {
     "@orbit/contracts": "workspace:*",
     "@orbit/react-hooks": "workspace:*",
-    "@orbit/sync-client": "workspace:*"
+    "@orbit/sync-client": "workspace:*",
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

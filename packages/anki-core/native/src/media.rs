@@ -25,6 +25,7 @@ mod journal;
 mod preview;
 mod priority;
 mod receive;
+mod recovery;
 mod repair;
 mod seed;
 mod seed_chunk;
@@ -52,6 +53,11 @@ struct Request {
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Operation {
     Pending,
+    RecoverConflict {
+        cursor: i64,
+        digest: String,
+        name: String,
+    },
     ExportConflict {
         cursor: i64,
         digest: String,
@@ -92,6 +98,11 @@ enum Operation {
 fn run(req: Request) -> Result<Value> {
     let store = Store::open(req.directory, &req.key)?;
     match req.operation {
+        Operation::RecoverConflict {
+            cursor,
+            digest,
+            name,
+        } => recovery::recover(&store, cursor, &digest, &name),
         Operation::ExportConflict {
             cursor,
             digest,

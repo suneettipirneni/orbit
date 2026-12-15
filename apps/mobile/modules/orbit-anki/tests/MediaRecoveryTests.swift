@@ -41,7 +41,7 @@ struct MediaRecoveryTests {
         let files = FileManager.default
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? files.removeItem(at: root) }
-        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let (mac, phone) = try await OrbitSyncTests().replicas(at: root)
         let folder = root.appending(path: "B")
         let link = try #require(try OrbitLink.read(folder))
         let media = folder.appending(path: "collection.media")
@@ -66,7 +66,42 @@ struct MediaRecoveryTests {
         await #expect(throws: OrbitError.self) {
             _ = try await journal.exportConflict(cursor: 1, digest: row.previous, owner: phone)
         }
+        let unrelated = try await journal.conflictPage(before: nil, name: "voice.mp3", owner: phone)
+        #expect(try JSONDecoder().decode(History.self, from: Data(unrelated.utf8)).entries.isEmpty)
+        await #expect(throws: OrbitError.self) {
+            _ = try await journal.recoverConflict(cursor: 2, name: "voice.mp3", digest: row.previous, owner: phone)
+        }
+        let name = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        #expect(name == "recovered-2-\(row.previous.prefix(32)).png")
+        let copy = media.appending(path: name)
+        #expect(try Data(contentsOf: copy) == Data([1]))
+        #expect(try Data(contentsOf: live) == Data([11]))
+        let retry = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        #expect(retry == name)
+
+        // Saving still takes the normal note path while paused. The peer
+        // can receive that edit before its matching image is available.
+        let id = try #require(try await phone.search("", scope: "", deckID: nil).first)
+        var draft = try await phone.detail(id).draft
+        draft.fields[1] = "<img src=\"\(name)\">"
+        try await phone.save(draft)
+        let edit = try await phone.firstChange()
+        _ = try await mac.applyOrbit(1, id: edit.id, body: edit.body, verdict: "accepted")
+        #expect(try await mac.detail(id).draft.fields == draft.fields)
+
+        // In-place writes to a recovered file must never mutate the archive.
+        try Data([88]).write(to: copy)
+        await #expect(throws: OrbitError.self) {
+            _ = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        }
+        #expect(try Data(contentsOf: copy) == Data([88]))
+        #expect(try Data(contentsOf: folder.appending(path: "orbit-media/" + row.previous)) == Data([1]))
+        try files.removeItem(at: copy)
         try Data([99]).write(to: folder.appending(path: "orbit-media/" + row.previous))
+        await #expect(throws: OrbitError.self) {
+            _ = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        }
+        #expect(!files.fileExists(atPath: copy.path))
         await #expect(throws: OrbitError.self) {
             _ = try await journal.exportConflict(cursor: 2, digest: row.previous, owner: phone)
         }

@@ -56,14 +56,26 @@ actor OrbitMedia {
 
     // Both operations are local reads. A paused relay or a missing
     // network must never prevent access to a saved recording.
-    func conflictPage(before: Int?, owner: Collection) async throws -> String {
+    func conflictPage(before: Int?, name: String? = nil, owner: Collection) async throws -> String {
         guard let link = try await owner.attachmentLink(for: folder) else {
             return #"{"entries":[],"next":null}"#
         }
         var input: Object = [:]
         if let before { input["before"] = before }
+        if let name { input["name"] = name }
         let page = try command(link, "conflictPage", input)
         return String(decoding: try JSONSerialization.data(withJSONObject: page), as: UTF8.self)
+    }
+
+    // Keep file I/O on the existing media actor. The editor receives
+    // only a flat filename. The later note save still checks its revision.
+    func recoverConflict(cursor: Int, name: String, digest: String, owner: Collection) async throws -> String {
+        guard let link = try await owner.attachmentLink(for: folder) else {
+            throw OrbitError("Reopen the paired collection.")
+        }
+        return try command(link, "recoverConflict", [
+            "cursor": cursor, "digest": digest, "name": name
+        ]).read("name")
     }
 
     func exportConflict(cursor: Int, digest: String, owner: Collection) async throws -> URL {

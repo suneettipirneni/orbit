@@ -74,22 +74,10 @@ pub(super) fn export(
     digest: &str,
     cache: &std::path::Path,
 ) -> Result<Value> {
-    use std::fs::{self, File, OpenOptions};
-    use std::io::{self, Seek};
-
-    if !valid_digest(digest) || !cache.symlink_metadata()?.is_dir() {
+    if !cache.symlink_metadata()?.is_dir() {
         return Err("Invalid attachment export.".into());
     }
-    let name: String = store.db.query_row(
-        "SELECT name FROM conflicts WHERE cursor=?1 AND (previous=?2 OR incoming=?2)",
-        (cursor, digest),
-        |row| row.get(0),
-    )?;
-    let source = store.private.join(digest);
-    if !source.symlink_metadata()?.is_file() {
-        return Err("Missing attachment copy.".into());
-    }
-    let mut input = File::open(source)?;
+    let name = recorded_name(store, cursor, digest)?;
     // The original name may come from an untrusted package. Only carry
     // familiar media extensions across the application boundary.
     let suffix = name
@@ -104,6 +92,33 @@ pub(super) fn export(
     };
     let nonce = hex::encode(super::crypto::random()?);
     let target = cache.join(format!("attachment-{cursor}-{nonce}.{extension}"));
+    verified_copy(store, digest, &target)?;
+    Ok(json!({"path":target}))
+}
+
+pub(super) fn recorded_name(store: &Store, cursor: i64, digest: &str) -> Result<String> {
+    if !valid_digest(digest) {
+        return Err("Invalid attachment digest.".into());
+    }
+    let name: String = store.db.query_row(
+        "SELECT name FROM conflicts WHERE cursor=?1 AND (previous=?2 OR incoming=?2)",
+        (cursor, digest),
+        |row| row.get(0),
+    )?;
+    Ok(name)
+}
+
+// The share sheet and the editor both receive independent, verified
+// copies. A writable link to the archive itself could destroy history.
+pub(super) fn verified_copy(store: &Store, digest: &str, target: &std::path::Path) -> Result<()> {
+    use std::fs::{self, File, OpenOptions};
+    use std::io::{self, Seek};
+
+    let source = store.private.join(digest);
+    if !source.symlink_metadata()?.is_file() {
+        return Err("Missing attachment copy.".into());
+    }
+    let mut input = File::open(source)?;
     let mut options = OpenOptions::new();
     options.create_new(true).read(true).write(true);
     #[cfg(unix)]
@@ -111,7 +126,7 @@ pub(super) fn export(
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut output = options.open(&target)?;
+    let mut output = options.open(target)?;
     // Verify the actual exported bytes, including edits that raced the
     // copy. Both passes use bounded buffers even for a long recording.
     let result = (|| {
@@ -120,7 +135,8 @@ pub(super) fn export(
         if super::capture::hash(&mut output)? != digest {
             return Err("Damaged attachment copy.".into());
         }
-        Ok(json!({"path":target}))
+        output.sync_all()?;
+        Ok(())
     })();
     if result.is_err() {
         drop(output);

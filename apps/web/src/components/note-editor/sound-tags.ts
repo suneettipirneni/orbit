@@ -31,7 +31,7 @@ export function prepareSounds(fragment: DocumentFragment) {
   }
 }
 
-export function restoreSounds(element: ParentNode) {
+export function restoreSounds(element: HTMLElement) {
   for (const chip of element.querySelectorAll<HTMLElement>("[data-sound]"))
     chip.replaceWith(document.createTextNode("[sound:" + chip.dataset.sound + "]"));
 }

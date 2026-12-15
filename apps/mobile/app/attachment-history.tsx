@@ -33,7 +33,7 @@ export default function AttachmentHistory() {
 
 function Versions() {
   const { page, retry, newest, older } = useAttachmentHistory(async (before) =>
-    JSON.parse(await db.orbitMediaConflictPage(before)),
+    JSON.parse(await db.orbitMediaConflictPage(before, null)),
   );
   // All rows share one claim. Two quick presses on different versions
   // must never present two system share sheets over each other.

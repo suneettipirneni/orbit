@@ -1,0 +1,58 @@
+import { useAsyncRead } from "@orbit/react-hooks";
+import { useMediaStatus, useMutation } from "@orbit/sync-client/react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { Commands } from "@orbit/contracts";
+import { useAttachmentHistory } from "./use-attachment-history.ts";
+
+type Selection = Commands["copyRetainedAttachment"]["input"];
+export interface RecoveryHost {
+  read: Parameters<typeof useAttachmentHistory>[0];
+  copy: (selection: Selection) => Promise<string>;
+}
+
+export interface RecoveryField {
+  html: string;
+  disabled: boolean;
+  busy: (value: boolean) => void;
+  change: (html: string) => void;
+}
+
+async function inspect(html: string) {
+  const { fieldFiles } = await import("./field-attachments.ts");
+  return fieldFiles(html);
+}
+
+// Defer HTML parsing until the user opens the control. Never put draft
+// contents in a profile-wide query key. Only the immutable history pages
+// are shared between fields, notes and the standalone history screen.
+export function useFieldRecovery(html: string) {
+  const available = useMediaStatus((media) => media.conflicts > 0);
+  const [open, setOpen] = useState(false);
+  const { data, error } = useAsyncRead(inspect, html, undefined, { enabled: open && available });
+  return { available, open, setOpen, files: data, error };
+}
+
+export function useFieldVersions(host: RecoveryHost, field: RecoveryField, name: string) {
+  const history = useAttachmentHistory(host.read, name);
+  // Native keyboards can deliver a final text change while the field
+  // is becoming disabled. A slow disk copy must never undo that edit.
+  const latest = useRef<string | null>(field.html);
+  useLayoutEffect(() => {
+    latest.current = field.html;
+    return () => {
+      latest.current = null;
+    };
+  }, [field.html]);
+  const copy = useMutation(async (choice: Omit<Selection, "name">) => {
+    field.busy(true);
+    try {
+      const { relinkField } = await import("./field-attachments.ts");
+      const filename = await host.copy({ ...choice, name });
+      if (latest.current !== field.html) throw Error("The field changed while copying.");
+      field.change(relinkField(field.html, name, filename));
+    } finally {
+      field.busy(false);
+    }
+  });
+  return { ...history, copy };
+}

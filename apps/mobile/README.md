@@ -104,3 +104,9 @@ open a paired library with a competing attachment edit and pause sync.
 Open **Saved attachment versions**, save one version to Files and cancel
 sharing the other. Check that the live card still shows its original
 attachment and both versions remain available after reopening the library.
+
+With transfers still paused, edit one of two notes that reference the
+same image. Expand **Saved versions** below the field, choose the earlier
+version and discard the draft. Check that both notes still use the same
+image. Repeat the choice and save. Resume transfers and check that the
+second device shows the recovered image on just the edited note.

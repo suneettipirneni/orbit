@@ -65,7 +65,8 @@ export const db = requireNativeModule<{
   orbitLocalStatus(): Promise<string>;
   orbitUploadStatus(operationId: string): Promise<string>;
   orbitMediaStatus(): Promise<string>;
-  orbitMediaConflictPage(before: number | null): Promise<string>;
+  orbitMediaConflictPage(before: number | null, name: string | null): Promise<string>;
+  recoverMediaConflict(cursor: number, name: string, digest: string): Promise<string>;
   exportMediaConflict(cursor: number, digest: string): Promise<string>;
   orbitConflictPage(before: number | null, cardId: string | null): Promise<string>;
   orbitResolveConflict(id: string, version: string, choice: string): Promise<string>;

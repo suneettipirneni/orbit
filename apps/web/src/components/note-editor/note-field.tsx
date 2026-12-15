@@ -179,7 +179,7 @@ export function NoteField({
             />
           </InputGroup>
         )}
-        {recovering && !source && !hidden && /<img\b|\[sound:/i.test(html) && (
+        {recovering && !hidden && /<(?:img|audio|video|source|object)\b|\[sound:/i.test(html) && (
           <FieldRecovery
             html={html}
             disabled={disabled}
