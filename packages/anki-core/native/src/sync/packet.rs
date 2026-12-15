@@ -59,7 +59,7 @@ pub(super) fn seal(
         .map_err(|_| InvalidQuery)?;
     let mut body = versions::propose(db, &hex::encode(id), changed, intent)?;
     let mut bytes = Vec::new();
-    if body.starts_with(versions::LAYOUT) {
+    if versions::has_layouts(&body) {
         super::field_labels::encode(db, changed, &mut bytes)?;
     }
     // Historical note writes have no identity claim. Mark new ones so
@@ -122,7 +122,7 @@ pub(super) fn open(secret: &[u8], packet: &Packet) -> Result<Payload> {
     let data = key(secret)?
         .open_in_place(nonce, aad(header), &mut bytes)
         .map_err(|_| InvalidQuery)?;
-    let (labels, data) = super::field_labels::decode(data, header.starts_with(versions::LAYOUT))?;
+    let (labels, data) = super::field_labels::decode(data, versions::has_layouts(header))?;
     let tracks_guids = data.starts_with(b"G");
     let data = data.strip_prefix(b"G").unwrap_or(data);
     let projected = data.starts_with(b"R");

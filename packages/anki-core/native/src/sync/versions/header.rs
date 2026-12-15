@@ -25,7 +25,10 @@ pub(super) const ASSIGN: &str = "4f726269742f7772697465732f763101";
 pub(super) const DELTA: &str = "4f726269742f7772697465732f763200";
 pub(super) const ADD: &str = "4f726269742f7772697465732f763201";
 pub(super) const GUARDED: &str = "4f726269742f7772697465732f763300";
-pub(in crate::sync) const LAYOUT: &str = "4f726269742f7772697465732f763500";
+// Version 6 keeps the layout guard format. A preset edit that
+// changes no memberships can have a nonempty claim list and zero guards.
+pub(super) const PRESETS: &str = "4f726269742f7772697465732f763600";
+pub(super) const LAYOUT: &str = "4f726269742f7772697465732f763500";
 pub(super) const RESTORE_QUEUE: &str = "4f726269742f7772697465732f763400";
 const GUARD_WIDTH: usize = 2 + WIDTH;
 const START: usize = MAGIC.len() + 8;
@@ -39,8 +42,12 @@ pub(super) fn prefix(marker: &str, count: usize) -> String {
     format!("{marker}{count:08x}")
 }
 
+pub(in crate::sync) fn has_layouts(body: &str) -> bool {
+    body.starts_with(LAYOUT) || body.starts_with(PRESETS)
+}
+
 pub(super) fn guarded(body: &str) -> bool {
-    body.starts_with(GUARDED) || body.starts_with(LAYOUT)
+    body.starts_with(GUARDED) || has_layouts(body)
 }
 
 pub(in crate::sync) fn tag_delta(body: &str) -> bool {
@@ -80,7 +87,7 @@ fn claims_start(body: &str) -> Result<usize> {
     let count = body
         .get(START..START + 8)
         .and_then(|s| usize::from_str_radix(s, 16).ok())
-        .filter(|n| *n > 0)
+        .filter(|n| *n > 0 || body.starts_with(PRESETS))
         .ok_or(InvalidQuery)?;
     let end = START + 8 + count * GUARD_WIDTH;
     if end > body.len() {

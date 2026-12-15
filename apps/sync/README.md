@@ -44,10 +44,10 @@ finish uploading and downloading first. Upgrade the Rust server, then update eac
 app in place. Keep the original profile and its local queue, especially on devices
 returning from a long absence. Re-pairing a new copy cannot recover unsent edits.
 
-A fresh server accepts collection protocols 2 through 5. An existing collection
+A fresh server accepts collection protocols 2 through 6. An existing collection
 keeps its previous minimum. Each [new log entry](test/protocol-upgrade.test.ts)
-raises that minimum to the writer's version. Once a protocol 5 writer adds an
-entry, every device needs protocol 5 to read or upload collection changes. This includes staged
+raises that minimum to the writer's version. Once a protocol 6 writer adds an
+entry, every device needs protocol 6 to read or upload collection changes. This includes staged
 fragments and retained conflicts. A poll, duplicate receipt or failed transaction
 doesn't make the switch. The minimum survives restart in `stream.sqlite`. Keep
 the upgraded server in place. Older servers cannot enforce this minimum.
@@ -69,7 +69,16 @@ restore is disabled if the layout no longer matches. [Older unsent edits](test/f
 carry no layout claim. After a protected reorder, readers keep those edits
 for comparison instead of guessing their destination.
 
-Upgrade the relay first even if it already supports protocol 4. Current clients
+Protocol 6 protects [scheduling presets](test/writer-preset.test.ts) even when
+an edit changes no cards. The server orders edits by opaque preset ID and
+checks [deck assignments before removal](test/preset-membership.test.ts).
+It can see that two writes refer to the same resource and that one depends
+on another. Preset names, settings, deck IDs and schedules remain encrypted.
+[Older queued assignments](test/preset-compatibility.test.ts) lack those
+claims. Devices check the decrypted references before applying them. They
+retain a conflicting operation if it would leave a deck without its preset.
+
+Upgrade the relay first even if it already supports protocol 5. Current clients
 send a checkpoint with each collection and media exchange. Earlier strict relays reject
 that JSON field with HTTP 422. Orbit asks for a server update and keeps the
 queue. The first launch builds fingerprints from existing receipts on each
@@ -94,8 +103,9 @@ Ordinary grades and undos now use the smaller [packed review format](test/review
 Older clients stop at the first packet with an unfamiliar marker. Upgrade all
 clients together before grading. Current builds can replay the earlier JSON
 formats and keep their existing outbox bytes on retry. Existing recorded
-conflicts retain their original decisions. Deck creation, removal and moves into
-a deck use version 3 write headers, independent of the transport protocol. Update the server and
+conflicts retain their original decisions. Simple deck creation, removal and moves into
+a deck use version 3 write headers. Operations that also change a field layout
+or preset use a later header with the same deck checks. Update the server and
 all linked clients before making these changes. Old readers cannot apply
 the new header. A mixed fleet can still submit earlier writes without the
 deck checks. New note creations, deletions and GUID changes also carry an
@@ -896,7 +906,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
-- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 5, cursor, checkpoint, packets, wait}`. Each packet has
+- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 6, cursor, checkpoint, packets, wait}`. Each packet has
   a 96-bit hex ID and a body in lowercase hex by default. The response contains `head` and ordered
   `changes` with a cursor and server-issued `verdict` for each ID and body.
   The possible verdicts are `accepted`, `rebased`, `conflict`, `staged` and `legacy`.
@@ -961,6 +971,12 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   A removal closes the generation. An unfinished fragment cannot advance it.
   The [native client](../../packages/anki-core/native/src/sync/versions/containers.rs)
   verifies the declared references against the decrypted rows before replay.
+- Version 5 adds a replacement check (3) for field layouts. Version 6
+  uses the same two counts for combined preset, deck and layout writes.
+  It requires at least one ordinary claim and permits zero guards for
+  a preset-only edit. A preset assignment checks both the destination
+  and the deck being edited. Creating and assigning a new preset in
+  one transaction requires only one creation check for that preset.
 - The operation header carries a sorted set of opaque 128-bit IDs and their expected
   96-bit parent IDs. All-zero parent means the seeded version. AES-GCM authenticates
   this header alongside the schema and encrypted changes. The core seals an

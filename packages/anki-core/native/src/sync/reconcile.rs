@@ -28,6 +28,7 @@
 
 pub(super) mod layouts;
 mod parts;
+mod presets;
 
 use super::{apply::Decoded, conflicts, decks, merge, review_time, versions};
 use parts::PartMoves;
@@ -54,6 +55,7 @@ pub(super) fn reconcile(
         .iter()
         .any(|change| change.table == "orbit_resolutions");
     let mut plan = vec![];
+    let mut references = presets::References::default();
     // An obsolete timer has no user choice to recover. Still consume
     // its ordered echo so the pending count and shadow retire normally.
     let restores_queue = decoded.claims.restores_queue;
@@ -123,10 +125,17 @@ pub(super) fn reconcile(
                 versions::tag_delta(&packet.body),
             )
         };
-        conflict |= merged.is_none();
+        if let Some(value) = &merged {
+            references.observe(spec.name, &base, value)?;
+        } else {
+            conflict = true;
+        }
         plan.push((spec, k, live, base, merged, count));
     }
     // A conflict in one row preserves the entire operation as an alternative.
+    if !conflict && !references.valid(tx)? {
+        conflict = true;
+    }
     // Applying just the revlog or just the schedule would corrupt review history.
     if conflict && !decision {
         tx.execute(
@@ -211,10 +220,7 @@ pub(super) fn reconcile(
                     .execute(params![spec.name, k])?;
             }
             if value != live {
-                if spec.name == "decks"
-                    && value.is_null()
-                    && super::deck_overlay::hold(tx, &k, &live)?
-                {
+                if value.is_null() && super::container_overlay::hold(tx, spec.name, &k, &live)? {
                     continue;
                 }
                 changed.push(spec.invalidation(&k));
@@ -235,8 +241,6 @@ pub(super) fn reconcile(
     for card in removed_cards {
         super::tombstones::retire_grades(tx, &card, &mut changed)?;
     }
-    if !decoded.claims.decks.is_empty() {
-        super::deck_overlay::finish(tx, &decoded.claims.decks, own, !conflict, &mut changed)?;
-    }
+    super::container_overlay::finish(tx, &decoded.claims.parents, own, !conflict, &mut changed)?;
     Ok((changed, conflict))
 }

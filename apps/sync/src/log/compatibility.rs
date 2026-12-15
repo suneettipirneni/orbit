@@ -6,8 +6,8 @@
 //! differ during a rolling upgrade.
 //!
 //! ```text
-//! v4 data -> v5 reader polls      -> v4 still allowed
-//!         -> v5 operation commits -> v4 receives 426 before replay
+//! v5 data -> v6 reader polls      -> v5 still allowed
+//!         -> v6 operation commits -> v5 receives 426 before replay
 //! ```
 //!
 //! Persisting the floor prevents a restart from re-admitting an older
@@ -15,7 +15,7 @@
 
 use rusqlite::Connection;
 
-pub const CURRENT: u8 = 5;
+pub const CURRENT: u8 = 6;
 
 // The watch channel publishes both values together. An older idle reader
 // must recheck compatibility after waking and before appending any edits.

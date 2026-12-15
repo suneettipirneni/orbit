@@ -23,8 +23,13 @@ use sha2::{Digest, Sha256};
 pub(super) const MARKER: &str = "4f726269742f7772697465732f763300";
 pub(super) const LAYOUT: &str = "4f726269742f7772697465732f763500";
 
+// Version 6 can carry a preset edit with no change to a deck's
+// membership. It still carries the guard count so a combined import
+// has one unambiguous boundary before the ordinary version claims.
+pub(super) const PRESETS: &str = "4f726269742f7772697465732f763600";
+
 pub(super) fn guarded(body: &str) -> bool {
-    body.starts_with(MARKER) || body.starts_with(LAYOUT)
+    body.starts_with(MARKER) || body.starts_with(LAYOUT) || body.starts_with(PRESETS)
 }
 
 const WIDTH: usize = 2 + 32 + 24;
@@ -38,7 +43,7 @@ pub(super) fn end(body: &str) -> Result<usize, StatusCode> {
     let count = body
         .get(START..START + 8)
         .and_then(|n| usize::from_str_radix(n, 16).ok())
-        .filter(|n| *n > 0)
+        .filter(|n| *n > 0 || body.starts_with(PRESETS))
         .ok_or(StatusCode::BAD_REQUEST)?;
     Ok(START + 8 + count * WIDTH)
 }
@@ -93,7 +98,7 @@ pub(super) fn check<'a>(
             // A field layout can change in place. It has to account for
             // every earlier edit, and replaces the generation in a single
             // decision. The older deck format has no such operation.
-            "03" if prefix.starts_with(LAYOUT) => {
+            "03" if prefix.starts_with(LAYOUT) || prefix.starts_with(PRESETS) => {
                 stale |= removed || contents != expected;
                 Some(id.to_owned())
             }

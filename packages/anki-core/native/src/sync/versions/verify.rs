@@ -7,7 +7,7 @@
 //! This can happen on a worker. Only confirm() on the writer knows
 //! which parents are current after all earlier entries have committed.
 
-use super::{containers, header, policy, resources, Verdict};
+use super::{containers, header, layouts, policy, presets, resources, Verdict};
 use crate::sync::packet::Payload;
 use rusqlite::{Error::InvalidQuery, Result};
 
@@ -19,7 +19,7 @@ pub(in crate::sync) struct Claims {
     // small even if the encrypted payload is many megabytes.
     pub(super) header_len: usize,
     pub keys: Vec<String>,
-    pub decks: Vec<i64>,
+    pub parents: Vec<containers::Parent>,
     pub initial: bool,
     pub restores_queue: bool,
     pub verdict: Verdict,
@@ -49,7 +49,7 @@ pub(in crate::sync) fn verify(
         return Ok(Claims {
             header_len: 0,
             keys: vec![],
-            decks: vec![],
+            parents: vec![],
             initial: false,
             restores_queue: false,
             verdict,
@@ -57,18 +57,38 @@ pub(in crate::sync) fn verify(
     }
     // Replaying a v1 log must reproduce its original whole-column claims.
     let delta = header::tag_delta(header);
-    let mut decks = vec![];
+    let mut parents = vec![];
+    let mut keys = resources::keys(
+        secret,
+        changes,
+        delta,
+        payload.tracks_guids,
+        header::has_layouts(header),
+    )?;
     let restores_queue = header.starts_with(header::RESTORE_QUEUE);
     let expected = if restores_queue {
         super::rollover::validate(changes)?;
         header::RESTORE_QUEUE
     } else if header::guarded(header) {
-        decks = containers::verify(secret, changes, header)?;
-        if header.starts_with(header::LAYOUT) {
+        let mut guards = containers::collect(secret, changes)?;
+        let scoped = header::has_layouts(header) && layouts::collect(secret, changes, &mut guards)?;
+        // The replica must reproduce exactly the claim set of the
+        // original sender. A queued v5 import can include a preset but
+        // its authenticated header predates preset versions.
+        let marker = if header.starts_with(header::PRESETS) {
+            let presets = presets::collect(secret, changes, &mut guards)?;
+            if presets.is_empty() {
+                return Err(InvalidQuery);
+            }
+            keys.extend(presets);
+            header::PRESETS
+        } else if scoped {
             header::LAYOUT
         } else {
             header::GUARDED
-        }
+        };
+        parents = containers::verify(guards, header)?;
+        marker
     } else {
         policy::marker(changes, delta)
     };
@@ -78,15 +98,7 @@ pub(in crate::sync) fn verify(
     {
         return Err(InvalidQuery);
     }
-    let keys: Vec<_> = resources::keys(
-        secret,
-        changes,
-        delta,
-        payload.tracks_guids,
-        header.starts_with(header::LAYOUT),
-    )?
-    .into_iter()
-    .collect();
+    let keys: Vec<_> = keys.into_iter().collect();
     let pairs = header::pairs(header)?;
     if keys.len() != pairs.len() {
         return Err(InvalidQuery);
@@ -103,7 +115,7 @@ pub(in crate::sync) fn verify(
     Ok(Claims {
         header_len: header.len(),
         keys,
-        decks,
+        parents,
         initial,
         restores_queue,
         verdict,

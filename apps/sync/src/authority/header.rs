@@ -32,6 +32,7 @@ pub(super) const WIDTH: usize = 32 + 24;
 pub fn upload_header(body: &str, total: usize, protocol: u8) -> Result<usize, StatusCode> {
     if (protocol < 4 && body.starts_with(RESTORE_QUEUE))
         || (protocol < 5 && body.starts_with(containers::LAYOUT))
+        || (protocol < 6 && body.starts_with(containers::PRESETS))
     {
         return Err(StatusCode::UPGRADE_REQUIRED);
     }
@@ -55,7 +56,7 @@ pub(super) fn header_size(body: &str, total: usize) -> Result<usize, StatusCode>
     if total < start + 32
         || count > (total - start - 32) / WIDTH
         || ((body.starts_with(ASSIGN) || body.starts_with(RESTORE_QUEUE)) && count != 1)
-        || (delta && count == 0)
+        || ((delta || body.starts_with(containers::PRESETS)) && count == 0)
     {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -82,6 +83,26 @@ mod tests {
         assert_eq!(
             upload_header(&layout, 500_000, 5),
             Ok(START + 8 + 58 + WIDTH)
+        );
+    }
+
+    #[test]
+    fn preset_edits_require_v6_and_a_claim_even_when_no_deck_moves() {
+        let edit = format!("{}0000000100000000", containers::PRESETS);
+        assert_eq!(
+            upload_header(&edit, 500_000, 5),
+            Err(StatusCode::UPGRADE_REQUIRED)
+        );
+        assert_eq!(upload_header(&edit, 500_000, 6), Ok(START + 8 + WIDTH));
+        let empty = format!("{}0000000000000000", containers::PRESETS);
+        assert_eq!(
+            upload_header(&empty, 500_000, 6),
+            Err(StatusCode::BAD_REQUEST)
+        );
+        let absent = format!("{}0000000100000000", containers::LAYOUT);
+        assert_eq!(
+            upload_header(&absent, 500_000, 6),
+            Err(StatusCode::BAD_REQUEST)
         );
     }
 

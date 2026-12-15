@@ -20,7 +20,7 @@ test("a relay never receives host-only fields and a gap rejects the entire page"
     },
     fetch: async (_, request) => {
       assert.deepEqual(JSON.parse(request.body), {
-        protocol: 5,
+        protocol: 6,
         cursor: 0,
         packets: [packet],
         wait: false,

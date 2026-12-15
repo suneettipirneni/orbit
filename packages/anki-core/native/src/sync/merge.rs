@@ -45,6 +45,12 @@ pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -
     if current == base || matches!(change.table.as_str(), "config" | "library") {
         return Some(next.clone());
     }
+    // A queued pre-v6 preset deletion carries no preset version. A
+    // different confirmed definition means the sender never saw an
+    // intervening save, even if neither side rescheduled any cards.
+    if change.table == "deck_config" && next.is_null() && !current.is_null() {
+        return None;
+    }
     if next.is_null()
         || current == next && !matches!(change.table.as_str(), "revlog" | "decks" | "cards")
     {

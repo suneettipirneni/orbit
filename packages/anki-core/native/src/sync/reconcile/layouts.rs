@@ -43,7 +43,7 @@ pub(in crate::sync) struct Holds {
 impl Holds {
     pub(in crate::sync) fn prepare(db: &Connection, decoded: &Decoded, own: bool) -> Result<Self> {
         let mut holds = Self::default();
-        if !decoded.packet.body.starts_with(versions::LAYOUT)
+        if !versions::has_layouts(&decoded.packet.body)
             || (!own && decoded.claims.verdict == versions::Verdict::Conflict)
         {
             return Ok(holds);

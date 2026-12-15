@@ -161,7 +161,7 @@ test("account approvals guard owner, invite, seed, media and in-flight reads", a
   assert.equal((await seed()).status, 200);
   assert.equal((await request(device, "media", poll)).status, 200);
   await allow(config.token);
-  const idle = request(device, "changes", { ...poll, protocol: 5, wait: true });
+  const idle = request(device, "changes", { ...poll, protocol: 6, wait: true });
   await delay(80);
   await allow(device, false);
   await manage(owner, { action: "revoke", id: owner.device });

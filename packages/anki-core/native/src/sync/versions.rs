@@ -28,6 +28,7 @@ pub(super) mod containers;
 mod header;
 pub(super) mod layouts;
 mod policy;
+pub(super) mod presets;
 mod resources;
 mod verify;
 
@@ -36,7 +37,7 @@ use super::{
     rows::Change,
 };
 use header::SEED;
-pub(super) use header::{predecessor, single_claim, split, tag_delta, LAYOUT};
+pub(super) use header::{has_layouts, predecessor, single_claim, split, tag_delta};
 pub(super) use layouts::current as layout_current;
 pub(super) use resources::{schedule_resource, tracks_guids};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
@@ -65,9 +66,12 @@ pub(super) fn propose(
     let secret = super::packet::secret(db)?;
     let mut guards = containers::collect(&secret, changes)?;
     let scoped = layouts::collect(&secret, changes, &mut guards)?;
+    let preset_keys = presets::collect(&secret, changes, &mut guards)?;
     let marker = if intent == Intent::RestoreQueue {
         rollover::validate(changes)?;
         header::RESTORE_QUEUE
+    } else if !preset_keys.is_empty() {
+        header::PRESETS
     } else if scoped {
         header::LAYOUT
     } else if guards.is_empty() {
@@ -75,7 +79,8 @@ pub(super) fn propose(
     } else {
         header::GUARDED
     };
-    let keys = resources::keys(&secret, changes, tag_delta(marker), true, scoped)?;
+    let mut keys = resources::keys(&secret, changes, tag_delta(marker), true, scoped)?;
+    keys.extend(preset_keys);
     let mut header = header::prefix(marker, keys.len());
     containers::propose(db, id, guards, &mut header)?;
     let mut previous = db.prepare_cached(

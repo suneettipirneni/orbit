@@ -22,10 +22,28 @@ use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Resul
 use std::collections::BTreeMap;
 
 pub(super) const ENTER: &str = "00";
-const CREATE: &str = "01";
-const REMOVE: &str = "02";
+pub(super) const CREATE: &str = "01";
+pub(super) const REMOVE: &str = "02";
 pub(in crate::sync) const REPLACE: &str = "03";
-pub(super) type Guards = BTreeMap<String, (&'static str, Option<i64>)>;
+// A member row must always have a visible parent, including while
+// its own proposal is pending. Field layouts instead hold a group
+// of rows at one generation, so they have no single parent here.
+#[derive(Clone, Copy)]
+pub(in crate::sync) enum Parent {
+    Deck(i64),
+    Preset(i64),
+}
+
+impl Parent {
+    pub(in crate::sync) fn resource(self, secret: &[u8]) -> String {
+        match self {
+            Self::Deck(id) => resource(secret, id),
+            Self::Preset(id) => super::presets::resource(secret, "preset-life", id),
+        }
+    }
+}
+
+pub(super) type Guards = BTreeMap<String, (&'static str, Option<Parent>)>;
 
 pub(in crate::sync) fn resource(secret: &[u8], id: i64) -> String {
     let key = hmac::Key::new(hmac::HMAC_SHA256, secret);
@@ -66,7 +84,7 @@ pub(super) fn collect(secret: &[u8], changes: &[Change]) -> Result<Guards> {
     }
     Ok(decks
         .into_iter()
-        .map(|(id, kind)| (resource(secret, id), (kind, Some(id))))
+        .map(|(id, kind)| (resource(secret, id), (kind, Some(Parent::Deck(id)))))
         .collect())
 }
 
@@ -89,13 +107,13 @@ pub(super) fn propose(
     guards: Guards,
     header: &mut String,
 ) -> Result<()> {
-    if guards.is_empty() {
+    if !header::guarded(header) {
         return Ok(());
     }
     header.push_str(&format!("{:08x}", guards.len()));
     let mut enqueue =
         db.prepare_cached("INSERT INTO orbit_proposals(resource,op) VALUES(?1,?2)")?;
-    for (key, (kind, deck)) in guards {
+    for (key, (kind, target)) in guards {
         let life = format!("g:{key}");
         let members = format!("m:{key}");
         let expected = if kind == ENTER {
@@ -109,7 +127,7 @@ pub(super) fn propose(
                 Some(op) => op,
                 // A peer's reorder can arrive before the rejection of
                 // our last edit. A new edit still uses visible labels.
-                None if deck.is_none() => match super::layouts::visible(db, &key)? {
+                None if target.is_none() => match super::layouts::visible(db, &key)? {
                     Some(generation) => generation,
                     None => version(db, &life)?,
                 },
@@ -138,24 +156,19 @@ pub(super) fn propose(
 
 // Validate the complete encrypted operation against the clear routing
 // data before any write. The authentication tag covers this prefix too.
-pub(super) fn verify(secret: &[u8], changes: &[Change], header: &str) -> Result<Vec<i64>> {
-    let mut guards = collect(secret, changes)?;
-    if header.starts_with(header::LAYOUT) && !super::layouts::collect(secret, changes, &mut guards)?
-    {
-        return Err(InvalidQuery);
-    }
+pub(super) fn verify(guards: Guards, header: &str) -> Result<Vec<Parent>> {
     let advertised = header::guards(header)?;
     if advertised.len() != guards.len() {
         return Err(InvalidQuery);
     }
-    let mut decks = Vec::with_capacity(guards.len());
-    for ((key, (kind, id)), guard) in guards.into_iter().zip(advertised) {
-        decks.extend(id);
+    let mut parents = Vec::with_capacity(guards.len());
+    for ((key, (kind, target)), guard) in guards.into_iter().zip(advertised) {
+        parents.extend(target);
         if guard.kind != kind || guard.key != key {
             return Err(InvalidQuery);
         }
     }
-    Ok(decks)
+    Ok(parents)
 }
 
 // Call on the writer even if the import was staged on a worker. A

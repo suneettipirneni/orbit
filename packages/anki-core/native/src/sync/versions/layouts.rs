@@ -76,7 +76,6 @@ pub(super) fn collect(secret: &[u8], changes: &[Change], guards: &mut Guards) ->
     let types = dependencies(changes)?;
     let guarded = !types.is_empty();
     for (id, kind) in types {
-        // None means this guard has no deck to refresh on publication.
         guards.insert(resource(secret, id), (kind, None));
     }
     Ok(guarded)
@@ -131,7 +130,7 @@ pub(in crate::sync) fn current(
 // edit instead of guessing what a position meant. Use confirmed versions
 // only. Local proposals would give two readers different answers.
 pub(in crate::sync) fn superseded(db: &Connection, body: &str, changes: &[Change]) -> Result<bool> {
-    if body.starts_with(super::header::LAYOUT) {
+    if super::header::has_layouts(body) {
         return Ok(false);
     }
     let types = dependencies(changes)?;

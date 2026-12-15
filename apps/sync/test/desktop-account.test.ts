@@ -119,7 +119,7 @@ test(
       fetch(config.url, {
         method: "POST",
         headers: { authorization: "Bearer " + config.token, "content-type": "application/json" },
-        body: JSON.stringify({ protocol: 5, cursor: 0, packets: [], wait: false }),
+        body: JSON.stringify({ protocol: 6, cursor: 0, packets: [], wait: false }),
       });
     assert.equal((await read()).status, 200);
     assert.equal(

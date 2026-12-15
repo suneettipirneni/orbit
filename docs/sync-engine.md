@@ -423,9 +423,9 @@ can serve as the replication log.
 
 ## Replication protocol
 
-[Protocol 5](../apps/sync/README.md#upgrade-a-linked-collection) lets the
+[Protocol 6](../apps/sync/README.md#upgrade-a-linked-collection) lets the
 relay enforce a minimum reader version without inspecting encrypted data.
-The first new entry submitted under protocol 5 and the version change commit
+The first new entry submitted under protocol 6 and the version change commit
 together. The server rechecks compatibility inside the write transaction,
 including requests that were already waiting when another device upgraded.
 Orbit chose a collection-wide boundary because the server cannot know which
@@ -625,6 +625,36 @@ edit carries its field names and optional Anki IDs. A unique surviving ID
 can identify the current value across positions. If the layout changed,
 the old row stays available for inspection without an automatic overwrite.
 
+**Scheduling presets.** Changing a preset can rewrite several cards and
+add a history row for each. A reschedule entry records an interval change.
+It must never count as another answer. [The row audit](../apps/sync/test/writer-preset.test.ts)
+compares the original grades before and after rescheduling, undo and redo.
+If an offline grade and a reschedule claim the same card, the relay orders
+one winner. A losing batch cannot change the other cards in the batch.
+
+A preset rename needs its own version even if it leaves all schedules
+unchanged. [Protocol 6](../packages/anki-core/native/src/sync/versions/presets.rs)
+also versions the assignment of each deck and tracks use of custom presets.
+Two decks can adopt one preset while offline. Removing that preset requires
+observing both assignments. The membership check uses the same mechanism
+as a deck deletion.
+
+```text
+Mac    remove P, move known decks to Default
+phone  assign another deck D to P while offline
+
+relay order              confirmed result
+remove, then assign      P removed, D keeps its old preset
+assign, then remove      D uses P, removal retained for comparison
+```
+
+[Restart tests](../apps/sync/test/preset-membership.test.ts) stop between
+decisions. The app keeps a pending assignment usable until the second
+decision arrives. A returning older client may have queued an assignment
+before these checks existed. The [reader](../packages/anki-core/native/src/sync/reconcile/presets.rs)
+checks the final references against confirmed rows, including local rows
+hidden by pending edits. Only a removal needs to inspect all the decks.
+
 **Deck lifetime.** A deletion describes the exact cards that the user reviewed
 for removal. A new card on another device was never part of that choice. The
 [server](../apps/sync/src/authority/containers.rs) checks an opaque generation
@@ -636,7 +666,7 @@ decks. These checks apply once per destination per operation.
 [Three-device tests](../apps/sync/test/deck-lifetime.test.ts) exercise both
 arrival orders, fragmented content and restart between decisions.
 
-The [local deck overlay](../packages/anki-core/native/src/sync/deck_overlay.rs)
+The [local deck and preset overlay](../packages/anki-core/native/src/sync/container_overlay.rs)
 keeps the deck visible for provisional cards while waiting for an ordered
 rejection. If a note addition loses the race, [comparison and recovery](../apps/sync/test/deck-recovery.test.ts)
 can restore a retained note or [an entire import of new notes](../apps/sync/test/import-recovery.test.ts)
