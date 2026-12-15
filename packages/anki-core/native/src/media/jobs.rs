@@ -8,11 +8,11 @@
 //! on disk, so a long video does not have to cross the JavaScript bridge
 //! while the next card waits for the collection.
 
-use super::priority;
+use super::{priority, retired_packs};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, fs, path::Path};
+use std::collections::BTreeSet;
 
 const LIMIT: usize = 64;
 const BUDGET: u64 = 2 * 1024 * 1024;
@@ -40,7 +40,11 @@ pub(super) fn valid_pack(id: &str) -> bool {
 pub(crate) fn pending(db: &Connection, review: Vec<String>) -> Result<Value> {
     let count: usize = db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |r| r.get(0))?;
     let mut jobs = Vec::new();
-    if count > 0 {
+    if count == 0 {
+        // A previous process may have exited with no jobs left but a file
+        // still on disk. Keep retries off the active review upload path.
+        retired_packs::retry(db);
+    } else {
         let mut focus = None;
         for name in priority::references(&review) {
             if db
@@ -94,19 +98,10 @@ pub(crate) fn finish(db: &Connection, ids: Vec<String>) -> Result<Value> {
             packs.insert(pack);
         }
     }
-    tx.commit()?;
-    // Delete only after the last descriptor in a pack is retired. A
-    // priority upload can take a file from the middle of a large import.
-    let private = Path::new(db.path().ok_or(InvalidQuery)?).with_file_name("orbit-media");
     for pack in packs {
-        if valid_pack(&pack)
-            && !db
-                .prepare_cached("SELECT EXISTS(SELECT 1 FROM orbit_media_jobs WHERE pack=?1)")?
-                .query_row([&pack], |r| r.get::<_, bool>(0))?
-            && private.symlink_metadata().is_ok_and(|m| m.is_dir())
-        {
-            let _ = fs::remove_file(private.join(format!("save-{pack}.pack")));
-        }
+        retired_packs::record(&tx, &pack)?;
     }
+    tx.commit()?;
+    retired_packs::retry(db);
     Ok(json!({}))
 }

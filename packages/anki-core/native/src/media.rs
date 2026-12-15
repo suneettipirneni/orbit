@@ -27,6 +27,7 @@ mod priority;
 mod receive;
 mod recovery;
 mod repair;
+mod retired_packs;
 mod seed;
 mod seed_chunk;
 pub(crate) mod snapshot;

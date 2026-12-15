@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS orbit_stream;
 DROP TABLE IF EXISTS orbit_checkpoint;
 DROP TABLE IF EXISTS orbit_outbox;
 DROP TABLE IF EXISTS orbit_media_jobs;
+DROP TABLE IF EXISTS orbit_retired_packs;
 DROP TABLE IF EXISTS orbit_fragments;
 DROP TABLE IF EXISTS orbit_versions;
 DROP TABLE IF EXISTS orbit_proposals;

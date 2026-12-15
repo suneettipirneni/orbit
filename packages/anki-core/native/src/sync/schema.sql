@@ -23,6 +23,13 @@ CREATE TABLE IF NOT EXISTS orbit_media_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS orbit_media_by_pack ON orbit_media_jobs(pack);
+-- Only the last acknowledged job can authorize removal of its private pack.
+-- Keep this local to the profile. A restored copy has its own file lifetime.
+CREATE TABLE IF NOT EXISTS orbit_retired_packs (
+    seq INTEGER PRIMARY KEY,
+    pack TEXT UNIQUE NOT NULL
+);
+
 CREATE TEMP TABLE IF NOT EXISTS orbit_saved_media (
     name TEXT PRIMARY KEY,
     stamp TEXT NOT NULL
