@@ -508,8 +508,14 @@ If two devices replace the same file while offline, the last complete
 version in relay order becomes visible. Every note that uses this name
 sees that version. Orbit cannot infer which notes should use the other one.
 
-Open **Saved attachment versions** in the web library or under **Collection
-media** on desktop. Each change lists the earlier and later versions.
+Open **Saved attachment versions** in the iOS or web library, or under
+**Collection media** on desktop. Each change lists the earlier and later
+versions. On iOS, choose **Share earlier version** or **Share later version**
+and use **Save to Files** to keep a copy. The share sheet receives a verified
+temporary copy. Dismissing the sheet removes that copy and leaves the archive
+intact. The [shared React hook](../packages/study-sync/src/use-attachment-history.ts)
+reads one local page at a time, even when transfers are paused.
+
 Download either copy without changing the collection. A deletion has no
 download button. Even after a later deletion, the [local history](../packages/anki-core/native/src/media/history.rs)
 keeps both original digests. A download verifies the selected copy against

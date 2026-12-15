@@ -47,3 +47,72 @@ pub(super) fn page(store: &Store, before: Option<i64>) -> Result<Value> {
     }
     Ok(json!({"entries":entries, "next":next}))
 }
+
+// The iOS share sheet needs a file URL. It may hand that URL to another
+// process, so never give it the journal's only copy. The native host
+// supplies its sandbox cache directory. The UI can select a recorded
+// version, but cannot supply a source path or choose what gets overwritten.
+//
+//   conflict + digest -> private object -> new cache file -> verify -> share
+//                                               |              |
+//                                               +-- remove on failure
+pub(super) fn export(
+    store: &Store,
+    cursor: i64,
+    digest: &str,
+    cache: &std::path::Path,
+) -> Result<Value> {
+    use std::fs::{self, File, OpenOptions};
+    use std::io::{self, Seek};
+
+    if !valid_digest(digest) || !cache.symlink_metadata()?.is_dir() {
+        return Err("Invalid attachment export.".into());
+    }
+    let name: String = store.db.query_row(
+        "SELECT name FROM conflicts WHERE cursor=?1 AND (previous=?2 OR incoming=?2)",
+        (cursor, digest),
+        |row| row.get(0),
+    )?;
+    let source = store.private.join(digest);
+    if !source.symlink_metadata()?.is_file() {
+        return Err("Missing attachment copy.".into());
+    }
+    let mut input = File::open(source)?;
+    // The original name may come from an untrusted package. Only carry
+    // familiar media extensions across the application boundary.
+    let suffix = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase());
+    let extension = match suffix.as_deref() {
+        Some(
+            ext @ ("png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "mp3" | "ogg" | "wav" | "m4a"
+            | "mp4" | "webm"),
+        ) => ext,
+        _ => "bin",
+    };
+    let nonce = hex::encode(super::crypto::random()?);
+    let target = cache.join(format!("attachment-{cursor}-{nonce}.{extension}"));
+    let mut options = OpenOptions::new();
+    options.create_new(true).read(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut output = options.open(&target)?;
+    // Verify the actual exported bytes, including edits that raced the
+    // copy. Both passes use bounded buffers even for a long recording.
+    let result = (|| {
+        io::copy(&mut input, &mut output)?;
+        output.rewind()?;
+        if super::capture::hash(&mut output)? != digest {
+            return Err("Damaged attachment copy.".into());
+        }
+        Ok(json!({"path":target}))
+    })();
+    if result.is_err() {
+        drop(output);
+        let _ = fs::remove_file(target);
+    }
+    result
+}

@@ -30,8 +30,8 @@ export function SyncNotice() {
   const denied = useSyncStatus((state) => state.accessDenied);
   const mediaDenied = useMediaStatus((state) => state.accessDenied);
   const progress = useMediaStatus(describeInitialMedia);
+  const savedFiles = useMediaStatus((state) => state.conflicts);
   const media = useMediaStatus((state) => {
-    if (state.conflicts) return state.conflicts + " attachment conflicts preserved";
     if (state.seedRemaining) return "";
     if (state.offline) return "Attachment sync unavailable";
     return state.pending || state.receiving ? "Syncing attachments…" : "";
@@ -70,6 +70,13 @@ export function SyncNotice() {
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {notice}
         </Text>
+      )}
+      {savedFiles > 0 && (
+        <Button
+          secondary
+          label={"Saved attachment versions (" + savedFiles + ")"}
+          press={() => router.push("/attachment-history")}
+        />
       )}
       {count > 0 ? (
         <Button

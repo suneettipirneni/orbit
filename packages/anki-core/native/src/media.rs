@@ -52,6 +52,11 @@ struct Request {
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Operation {
     Pending,
+    ExportConflict {
+        cursor: i64,
+        digest: String,
+        cache: PathBuf,
+    },
     ConflictPage {
         before: Option<i64>,
     },
@@ -86,6 +91,11 @@ enum Operation {
 fn run(req: Request) -> Result<Value> {
     let store = Store::open(req.directory, &req.key)?;
     match req.operation {
+        Operation::ExportConflict {
+            cursor,
+            digest,
+            cache,
+        } => history::export(&store, cursor, &digest, &cache),
         Operation::ConflictPage { before } => history::page(&store, before),
         Operation::Stage { jobs } => handoff::stage(&store, jobs),
         Operation::Pending => {

@@ -78,10 +78,20 @@ test(
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
     page.setDefaultTimeout(6000);
+    // A failed cold read must stay inside the dialog. Retrying should
+    // ask the local journal again even with the relay still offline.
+    let reads = 0;
+    await page.route("**/api", async (route) => {
+      if (route.request().postDataJSON()?.command === "orbitMediaConflictPage" && ++reads === 1)
+        return route.fulfill({ status: 500, json: { error: "Read interrupted" } });
+      return route.continue();
+    });
     await page.goto(api.url);
     await page.getByRole("button", { name: /Saved attachment versions/ }).click();
     const dialog = page.getByRole("dialog", { name: "Saved attachment versions" });
+    await dialog.getByRole("button", { name: "Retry" }).click();
     await dialog.getByText(name).waitFor();
+    assert.equal(reads, 2);
     for (const [version, contents] of [
       ["earlier", "rainfall"],
       ["later", "temperature"],

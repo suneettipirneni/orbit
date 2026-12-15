@@ -86,3 +86,21 @@ bash apps/mobile/test-engine.sh <simulator-udid>
 ```
 
 The isolated Swift package runs collection tests on the simulator with temporary databases. It exercises nested decks, search, note changes, grading, stale ratings, undo and deck package transfer. Generated native projects are ignored. Keep native changes in the local Expo module and the Expo configuration.
+
+The isolated package excludes the Expo bridge. To check the bridge in an
+existing generated iOS workspace, refresh CocoaPods after adding or renaming
+Swift files. CocoaPods records the source list when it generates the project,
+so an older workspace can miss files that the isolated tests already compile.
+
+```sh
+cd apps/mobile/ios
+pod install --no-repo-update
+xcodebuild -workspace Orbit.xcworkspace -scheme Orbit -configuration Debug \
+  -destination 'id=<simulator-udid>' CODE_SIGNING_ALLOWED=NO build
+```
+
+For a manual [attachment recovery check](../../docs/sync-walkthrough.md#recovering-a-file-changed-outside-orbit),
+open a paired library with a competing attachment edit and pause sync.
+Open **Saved attachment versions**, save one version to Files and cancel
+sharing the other. Check that the live card still shows its original
+attachment and both versions remain available after reopening the library.

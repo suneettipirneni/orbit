@@ -30,6 +30,10 @@ export default function Root() {
             name="conflicts"
             options={{ presentation: "modal", title: "Compare changes" }}
           />
+          <Stack.Screen
+            name="attachment-history"
+            options={{ presentation: "modal", title: "Saved attachments" }}
+          />
           <Stack.Screen name="editor" options={{ presentation: "modal", title: "Add note" }} />
           <Stack.Screen
             name="deck-name"

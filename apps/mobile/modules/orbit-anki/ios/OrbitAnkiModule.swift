@@ -59,6 +59,12 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitMediaStatus") { () async throws -> String in
             try await db.transfers.localStatus(owner: db)
         }
+        AsyncFunction("orbitMediaConflictPage") { (before: Int?) async throws -> String in
+            try await db.transfers.conflictPage(before: before, owner: db)
+        }
+        AsyncFunction("exportMediaConflict") { (cursor: Int, digest: String) async throws -> String in
+            try await db.transfers.exportConflict(cursor: cursor, digest: digest, owner: db).absoluteString
+        }
         AsyncFunction("orbitLocalStatus") { () async throws -> String in
             try await db.orbitLocalStatus()
         }

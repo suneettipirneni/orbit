@@ -54,6 +54,30 @@ actor OrbitMedia {
         return String(decoding: bytes, as: UTF8.self)
     }
 
+    // Both operations are local reads. A paused relay or a missing
+    // network must never prevent access to a saved recording.
+    func conflictPage(before: Int?, owner: Collection) async throws -> String {
+        guard let link = try await owner.attachmentLink(for: folder) else {
+            return #"{"entries":[],"next":null}"#
+        }
+        var input: Object = [:]
+        if let before { input["before"] = before }
+        let page = try command(link, "conflictPage", input)
+        return String(decoding: try JSONSerialization.data(withJSONObject: page), as: UTF8.self)
+    }
+
+    func exportConflict(cursor: Int, digest: String, owner: Collection) async throws -> URL {
+        guard let link = try await owner.attachmentLink(for: folder) else {
+            throw OrbitError("Reopen the paired collection.")
+        }
+        // Expo can share and then remove this disposable copy. The
+        // private archive path and pairing key stay with the actor.
+        let path: String = try command(link, "exportConflict", [
+            "cursor": cursor, "digest": digest, "cache": URL.cachesDirectory.path
+        ]).read("path")
+        return URL(fileURLWithPath: path)
+    }
+
     func verifySeed(_ link: OrbitLink, count: Int) throws {
         let state = try command(link, "status")
         guard state["seedRemaining"] as? Int == count else {

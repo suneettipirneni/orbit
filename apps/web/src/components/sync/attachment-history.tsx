@@ -1,5 +1,6 @@
-import { Suspense, useState } from "react";
-import { useMediaStatus, useMutation, useSyncQuery } from "@orbit/sync-client/react";
+import { Suspense } from "react";
+import { useMediaStatus, useMutation } from "@orbit/sync-client/react";
+import { useAttachmentHistory } from "@orbit/study-sync/react";
 import { Button } from "@orbit/ui/button";
 import {
   Dialog,
@@ -28,29 +29,22 @@ export function AttachmentHistory() {
           </DialogDescription>
         </DialogHeader>
         <Suspense fallback={<p role="status">Reading saved versions…</p>}>
-          <HistoryPage count={count} />
+          <HistoryPage />
         </Suspense>
       </DialogContent>
     </Dialog>
   );
 }
 
-function HistoryPage({ count }: { count: number }) {
-  const [before, setBefore] = useState<number | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  // A conflict can arrive while an older page is open. Its cursor cannot
-  // change the records below our boundary. Only refresh the newest page.
-  const page = useSyncQuery({
-    key: "media:history:" + (before ?? "latest-" + count) + ":" + attempt,
-    dependencies: [],
-    load: (signal) => request("orbitMediaConflictPage", { before }, signal),
-    initialErrorValue: null,
-  });
+function HistoryPage() {
+  const { page, retry, newest, older } = useAttachmentHistory((before, signal) =>
+    request("orbitMediaConflictPage", { before }, signal),
+  );
   if (!page)
     return (
       <p role="alert">
         Couldn’t read saved versions.{" "}
-        <Button variant="outline" action={() => setAttempt(attempt + 1)}>
+        <Button variant="outline" action={retry}>
           Retry
         </Button>
       </p>
@@ -66,13 +60,13 @@ function HistoryPage({ count }: { count: number }) {
         </section>
       ))}
       <div className="flex gap-2">
-        {before !== null && (
-          <Button variant="outline" action={() => setBefore(null)}>
+        {newest && (
+          <Button variant="outline" action={newest}>
             Newest
           </Button>
         )}
-        {page.next !== null && (
-          <Button variant="outline" action={() => setBefore(page.next)}>
+        {older && (
+          <Button variant="outline" action={older}>
             Older
           </Button>
         )}

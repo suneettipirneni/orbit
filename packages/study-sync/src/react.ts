@@ -8,3 +8,4 @@ export function useMediaRevision(html: string) {
   const keys = mediaKeys(html);
   return useAttachmentRevision(keys);
 }
+export * from "./use-attachment-history.ts";

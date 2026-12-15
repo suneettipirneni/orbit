@@ -5,11 +5,11 @@ import Testing
 struct MediaRecoveryTests {
     // Ask the same Rust journal used by the app to seal the real bytes.
     // Keep dictionaries containing Any inside this synchronous helper.
-    private func packets(in folder: URL, link: OrbitLink) throws -> [Envelope] {
+    private func packets(in folder: URL, link: OrbitLink, offset: Int = 0) throws -> [Envelope] {
         struct Page: Decodable { let packets: [Envelope] }
         let journal = try Backend()
         return try ["moon.png", "voice.mp3", "sun.png"].enumerated().map { index, name in
-            try Data([UInt8(index + 1)]).write(to: folder.appending(path: name))
+            try Data([UInt8(index + 1 + offset)]).write(to: folder.appending(path: name))
             let data = try journal.data("OrbitMedia", [
                 "directory": folder.path, "key": link.key, "action": "pending"
             ])
@@ -28,6 +28,48 @@ struct MediaRecoveryTests {
         }
         let data = try JSONSerialization.data(withJSONObject: ["head": packets.count, "changes": rows])
         return try RelayPage(data, cursor: cursor, media: true, submitted: [:])
+    }
+
+    @Test func competingAttachmentsExportIndependentVerifiedCopiesOffline() async throws {
+        struct History: Decodable {
+            struct Entry: Decodable {
+                let cursor: Int
+                let name, previous, incoming: String
+            }
+            let entries: [Entry]
+        }
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let folder = root.appending(path: "B")
+        let link = try #require(try OrbitLink.read(folder))
+        let media = folder.appending(path: "collection.media")
+        let first = try packets(in: root.appending(path: "A/collection.media"), link: link)[0]
+        let second = try packets(in: media, link: link, offset: 10)[0]
+        let events = try page([first, second], after: 0, damaged: false)
+        let journal = await phone.transfers
+        _ = try await journal.replay(events, after: 0, link: link, owner: phone, scanning: true, seed: nil)
+        _ = try await phone.orbitPause(true)
+        let json = try await journal.conflictPage(before: nil, owner: phone)
+        let history = try JSONDecoder().decode(History.self, from: Data(json.utf8))
+        let row = try #require(history.entries.first)
+        #expect(row.name == "moon.png" && row.cursor == 2)
+        let live = media.appending(path: row.name)
+        for (digest, byte) in [(row.previous, UInt8(1)), (row.incoming, UInt8(11))] {
+            let copy = try await journal.exportConflict(cursor: 2, digest: digest, owner: phone)
+            #expect(copy.pathExtension == "png")
+            #expect(try Data(contentsOf: copy) == Data([byte]))
+            try files.removeItem(at: copy)
+            #expect(try Data(contentsOf: live) == Data([11]))
+        }
+        await #expect(throws: OrbitError.self) {
+            _ = try await journal.exportConflict(cursor: 1, digest: row.previous, owner: phone)
+        }
+        try Data([99]).write(to: folder.appending(path: "orbit-media/" + row.previous))
+        await #expect(throws: OrbitError.self) {
+            _ = try await journal.exportConflict(cursor: 2, digest: row.previous, owner: phone)
+        }
     }
 
     @Test func missingMediaJournalPreservesPendingFilesAndAllowsOfflineGrades() async throws {
