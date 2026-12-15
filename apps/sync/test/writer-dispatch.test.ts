@@ -45,7 +45,7 @@ test("desktop indirect commands and database access stay within reviewed call si
     ...Array(4).fill("collection/native/sync/collection.ts query PRAGMA"),
     // Copies used for simulation, preview, import, export and recovery.
     "collection/native/decks/fsrs-simulation.ts query VACUUM",
-    ...["join", "local-fork", "migration", "recover", "seed"].map(
+    ...["join", "local-fork", "migration", "seed"].map(
       (name) => "collection/native/replica/" + name + ".ts query PRAGMA",
     ),
     ...["file", "left", "right"].map((name) => "collection/native/replica/compare.ts open " + name),

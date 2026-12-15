@@ -12,10 +12,16 @@
 import Foundation
 
 extension Collection {
-    func checkSeed(_ confirmed: OrbitInvite.Confirmed?) throws {
+    // One actor owns the private database from its first read through replay.
+    // Only a successful close lets the caller swap it into the paired path.
+    func prepareSnapshot(_ confirmed: OrbitInvite.Confirmed?, rebuild: Bool) async throws {
         try openIfNeeded()
         do {
+            guard let link = orbitLink else { throw OrbitError("Missing pairing keys.") }
             try verifySeedContents(confirmed)
+            try await confirmed?.verifyHistory(link)
+            try Task.checkCancellation()
+            if rebuild { try await recoverQueuedChanges(link) }
         } catch {
             _ = try? call("CloseCollection")
             throw error

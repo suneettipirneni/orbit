@@ -65,12 +65,8 @@ actor OrbitPairing {
         try LinkKeychain.save(link, id: id)
         do {
             try Data(id.utf8).write(to: stage.appending(path: "orbit-account"), options: .atomic)
-            try await Collection(folder: stage).checkSeed(confirmed)
-            try await confirmed?.verifyHistory(link)
-            try Task.checkCancellation()
-            if mode == .rebuild {
-                try await Collection(folder: stage, requiresPairing: true).recoverQueuedChanges()
-            }
+            let staged = Collection(folder: stage, requiresPairing: true)
+            try await staged.prepareSnapshot(confirmed, rebuild: mode == .rebuild)
             if let previous {
                 // Recheck after downloading. Swap both directory entries
                 // together so a crash can never leave the paired path empty.

@@ -59,7 +59,11 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::InspectReplica => replica::inspect(db).map(|state| (json!(state), false)),
                 Request::BeginRecovery => return super::recovery::begin(db).map(|s| (s, false)),
                 Request::RecoveryPending => super::recovery::pending(db).map(|s| (s, false)),
-                Request::FinishRecovery => super::recovery::finish(db).map(|s| (s, false)),
+                Request::FinishRecovery => {
+                    return super::recovery::finish(db)
+                        .map(|s| (s, false))
+                        .map_err(|e| format!("Recovered collection failed verification: {e}"));
+                }
                 Request::HasPending => {
                     outbox::has_pending(db).map(|pending| (json!({"pending":pending}), false))
                 }

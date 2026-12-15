@@ -142,6 +142,14 @@ pub(super) fn finish(db: &Connection) -> Result<Value> {
         tx.execute(&format!("INSERT INTO main.{table} SELECT * FROM stranded.{table} EXCEPT SELECT * FROM main.{table}"),[])?;
     }
     tx.execute("DROP TABLE temp.recovery_queue", [])?;
+    // The seed was checked before replay. A clean queue proves that the
+    // relay decided every operation, but says nothing about the resulting
+    // SQLite file. Check the staged collection (main) before committing
+    // the handoff so a failure also restores the temporary recovery queue.
+    let result: String = tx.query_row("PRAGMA main.quick_check(1)", [], |row| row.get(0))?;
+    if result != "ok" {
+        return Err(InvalidQuery);
+    }
     tx.commit()?;
     db.execute("DETACH DATABASE stranded", [])?;
     Ok(json!({}))

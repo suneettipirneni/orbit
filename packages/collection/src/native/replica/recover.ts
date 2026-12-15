@@ -20,7 +20,6 @@ export async function recoverOutbox(
   {
     using db = openCollection(join(stage, "collection.anki2"));
     const local = replica(db, config);
-    if (local.status().pending) throw Error("A recovery snapshot must have a clean queue.");
     db.invoke("OrbitSync", { action: "beginRecovery" });
     // Rust selects the first unresolved operation using the staged
     // receipt log. Keep one bounded page until replay changes the cursor.
@@ -49,8 +48,6 @@ export async function recoverOutbox(
         throw Error("The relay did not confirm the next recovery operation.");
     }
     db.invoke("OrbitSync", { action: "finishRecovery" });
-    if (db.query("PRAGMA quick_check")[0]?.[0] !== "ok")
-      throw Error("Recovered collection failed verification.");
   }
   await rm(scratch);
 }

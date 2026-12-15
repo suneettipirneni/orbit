@@ -52,7 +52,9 @@ an existing protocol also requires review.
 `RecoveryPending` retires confirmed IDs from a temporary queue and reads
 the next original packet. Only normal remote replay applies study changes.
 `FinishRecovery` copies local command receipts and media jobs into the staged
-collection after the relay has decided every queued operation. These actions
+collection after the relay has decided every queued operation. A final
+[SQLite check](../recovery-integrity.test.ts) runs inside that transaction
+so a damaged result cannot be installed on either platform. These actions
 run only during installation and never target the open study profile.
 
 `ConflictPage` reads the local history. `ExportConflict` writes a verified

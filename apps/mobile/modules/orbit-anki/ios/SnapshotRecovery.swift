@@ -50,10 +50,7 @@ extension SnapshotDownload {
 }
 
 extension Collection {
-    func recoverQueuedChanges() async throws {
-        try openIfNeeded()
-        defer { _ = try? call("CloseCollection") }
-        guard let link = orbitLink else { throw OrbitError("Missing recovery keys.") }
+    func recoverQueuedChanges(_ link: OrbitLink) async throws {
         try call("OrbitSync", ["action": "beginRecovery"])
         // Only Rust chooses which original packet is still unresolved.
         // The ordinary replay path handles conflicts and fragmented imports.
