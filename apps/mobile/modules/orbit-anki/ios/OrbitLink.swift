@@ -4,7 +4,6 @@
 // Keychain entry so copying that folder alone does not grant access.
 
 import Foundation
-import Security
 
 struct OrbitLink: Codable, Sendable {
     let key: String
@@ -48,24 +47,8 @@ struct OrbitLink: Codable, Sendable {
 // A paired folder contains a random account reference. Never copy the
 // invitation or bearer token into the installed profile or its backups.
 enum LinkKeychain {
-    private static func item(_ id: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "app.orbitflashcards.replica.v1",
-         kSecAttrAccount as String: id]
-    }
-
     static func save(_ link: OrbitLink, id: String) throws {
         try saveData(JSONEncoder().encode(link), id: id)
-    }
-
-    static func saveData(_ data: Data, id: String) throws {
-        var query = item(id)
-        query[kSecValueData as String] = data
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(query as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw OrbitError("Couldn’t save Orbit Sync keys to Keychain (\(status)).")
-        }
     }
 
     static func load(_ id: String) throws -> Data {
@@ -73,22 +56,5 @@ enum LinkKeychain {
             throw OrbitError("This profile’s sync key is missing. Choose Add or import → Orbit Sync to restore access.")
         }
         return data
-    }
-
-    static func lookup(_ id: String) throws -> Data? {
-        var query = item(id)
-        query[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess,
-              let bytes = result as? Data else {
-            throw OrbitError("The Orbit Sync keys for this profile are unavailable.")
-        }
-        return bytes
-    }
-
-    static func remove(_ id: String) {
-        SecItemDelete(item(id) as CFDictionary)
     }
 }

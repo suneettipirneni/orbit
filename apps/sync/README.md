@@ -1760,7 +1760,15 @@ library for Swift and runs the Swift package in release mode. The Node
 test requires the stock wheel and a report for every scenario. It fails
 if Swift silently skips the comparison. The timing output identifies the
 host as `macOS` or `simulator`. Run the simulator suite below to exercise
-the iOS runtime and pairing with a test app identity.
+the iOS runtime and Keychain with a test app identity.
+
+Both runners use the [same exchange](test/swift-exchange.ts). Node hands
+Swift a disposable invitation over loopback. Swift downloads the encrypted
+collection from the Rust relay, applies changes and sends edits back. Node
+checks its own collection after receiving those edits. The host script sets
+`ORBIT_HOST_TESTS` for SwiftPM on macOS so temporary keys live only in that
+process. Reopening a profile here tests account lookup within a run. It
+cannot prove the keys survive an app restart.
 
 Each scheduling case starts with identical cards on every device. The
 [reference runner](test/scheduling/stock.py) grades its own copy using the

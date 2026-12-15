@@ -76,7 +76,7 @@ It never awards credit based on a test count.
 
 - [x] Run an [authenticated self-hosted Rust relay](../apps/sync/test/replication.test.ts) with independent device grants.
 - [x] Install a [verified encrypted starting copy](../apps/sync/test/pairing.test.ts) while preserving the original.
-- [x] Exchange [decks, content, history, progress and media between Mac and iOS simulator](../apps/sync/test/ios.test.ts).
+- [x] Exchange [decks, content, history, progress and media between Mac and iOS simulator](../apps/sync/test/ios.test.ts). The [macOS Swift runner](../apps/sync/test/swift-host.test.ts) also passed the [same relay assertions](../apps/sync/test/swift-exchange.ts) with process-local credentials. Physical device verification remains open.
 - [x] Revoke and expire [device sessions](../apps/sync/test/sessions.test.ts) and recover saved offline work.
 - [x] [Back up and restore a running relay](../apps/sync/test/backup.test.ts) and verify device access after restore.
 - [x] Protect [incomplete profiles](../apps/sync/test/profile-recovery.test.ts) and [missing iOS databases](../apps/mobile/modules/orbit-anki/tests/ProfileRecoveryTests.swift).
