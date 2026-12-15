@@ -79,12 +79,19 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   let database: DatabaseSync | undefined;
   // A profile may be replaced. Namespace by the Anki collection creation time
   // and always resolve portable identities anew, never persisted local IDs.
-  function storage() {
+  function storage(): DatabaseSync {
+    if (sets.importPending())
+      throw Error("Repair the study set file before opening local history.");
     if (!database) {
       const [[created]] = core.query("SELECT crt FROM col");
       const db = openLocalSets(core.databasePath, Number(created));
-      prepareTimeline(db);
-      database = db;
+      try {
+        prepareTimeline(db);
+        database = db;
+      } catch (error) {
+        db.close();
+        throw error;
+      }
     }
     return database;
   }
@@ -150,7 +157,8 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   const routes = {
     ...timeline.routes,
     studySets() {
-      purge();
+      // Listing synced sets needs no private history. The recent-card
+      // query below already purges old events before reading them.
       const shelf = sets.list();
       const start = new Date(studyTiming(core).cutoff * 1000);
       start.setDate(start.getDate() - 1);
@@ -246,6 +254,7 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   };
   return {
     routes,
+    prepare: sets.prepare,
     tracked: timeline.tracked,
     privateRevision: () => privateRevision,
     close() {

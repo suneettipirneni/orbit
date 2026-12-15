@@ -66,6 +66,7 @@ export function openOwner(
       if (invalidated) notify("reviewInvalidated");
       return invalidated;
     },
+    sets.prepare,
   );
   const sync = profileSync(core, profile, orbit, (event) => {
     if (event === "reopenAfterFullSync") replaced = true;

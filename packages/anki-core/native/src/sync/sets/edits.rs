@@ -18,7 +18,6 @@
 //! from Exam leaves the underlying card and its review history alone.
 
 use super::{read::titles, valid_card, valid_id, valid_title, Card};
-use crate::sync::journal;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -108,7 +107,16 @@ pub(in crate::sync) fn imported(db: &Connection, source: &str) -> Result<bool> {
 
 // On upgrade each device may have private sidecar sets. The migration
 // receipt, assignments and pending ciphertext share the same commit.
-pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) -> Result<Value> {
+pub(in crate::sync) fn import(
+    db: &Connection,
+    source: &str,
+    sets: &[SavedSet],
+    capture: Option<fn(&Connection) -> Result<()>>,
+) -> Result<Value> {
+    // An import can succeed on a retry while the uploader is asleep.
+    // Use the same hook as an ordinary edit so only committed membership
+    // changes wake that uploader, even when a read triggered the retry.
+    let capture = capture.ok_or(InvalidQuery)?;
     if !matches!(source, "desktop" | "ios") {
         return Err(InvalidQuery);
     }
@@ -125,7 +133,7 @@ pub(in crate::sync) fn import(db: &Connection, source: &str, sets: &[SavedSet]) 
     if first {
         for set in sets {
             insert(&tx, set)?;
-            journal::capture(&tx)?;
+            capture(&tx)?;
         }
     }
     tx.commit()?;

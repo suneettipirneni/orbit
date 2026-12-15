@@ -91,10 +91,29 @@ export function setStorage(
   if (state === "incomplete")
     throw Error("Restore the original Orbit replica before editing study sets.");
   const paired = state === "paired";
+  // Eager import lets another device see the sets even if this user
+  // only studies. A damaged sidecar must not block opening the library
+  // or uploading grades. Retry on the next shelf operation, which can
+  // surface the error without treating an unreadable shelf as empty.
+  let retryImport = false;
+  function prepare() {
+    try {
+      migrateStudySets(core);
+    } catch {
+      retryImport = true;
+    }
+  }
+  function ensureImported() {
+    if (!retryImport) return;
+    migrateStudySets(core);
+    retryImport = false;
+  }
   function edit(value: object) {
+    ensureImported();
     core.invoke("OrbitSync", { action: "editStudySet", edit: value });
   }
   function query(id?: string) {
+    ensureImported();
     return core.invoke<{ sets: Entry[] }>("OrbitSync", {
       action: "studySets",
       id,
@@ -209,6 +228,10 @@ export function setStorage(
     privateCommit();
   }
   return {
+    prepare,
+    // Time Machine normally creates missing tables. Do not let a grade
+    // initialize a broken legacy database before the import can retry.
+    importPending: () => retryImport,
     list,
     find,
     read,

@@ -124,7 +124,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 }
                 Request::EditStudySet { edit } => sets::edit(db, edit, capture).map(|s| (s, false)),
                 Request::ImportStudySets { source, sets } => {
-                    sets::import(db, &source, &sets).map(|s| (s, false))
+                    sets::import(db, &source, &sets, capture).map(|s| (s, false))
                 }
                 Request::TakeLocalChanges => local_changes::take(db).map(|s| (s, false)),
                 Request::DeletionPreview { target, id } => {

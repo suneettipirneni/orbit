@@ -57,14 +57,17 @@ export function replica(
   core: CoreCollection,
   config: Config,
   schedule?: <T extends ApplyResult>(work: () => T) => Promise<T>,
-  { observeLocal = false } = {},
+  { observeLocal = false, prepareSets = migrateStudySets } = {},
 ) {
   const { key, token, url } = config;
   if (!/^[0-9a-f]{64}$/.test(key) || key === token) throw Error("Invalid Orbit Sync key.");
   const rpc = <T>(action: string, input: object = {}) =>
     core.invoke<T>("OrbitSync", { action, ...input });
   rpc("enable", { key, observeLocal });
-  migrateStudySets(core);
+  prepareSets(core);
+  // Initial views and the first upload already include startup imports.
+  // Do not attribute those changes to the first unrelated worker request.
+  if (observeLocal) rpc("takeLocalChanges");
   const pending = (limit = 64) => rpc<OutboxPage>("pending", { limit });
   const pendingAfter = (after: string, limit: number) =>
     rpc<OutboxPage>("pending", { after, limit });
@@ -147,6 +150,7 @@ export function openOrbitSync(
   notify: (event: string) => void,
   enqueue: (work: () => void) => void,
   invalidateReview: (keys: string[]) => boolean,
+  prepareSets: () => void,
 ) {
   const file = replicaLinkPath(core);
   if (!file) return;
@@ -190,7 +194,7 @@ export function openOrbitSync(
       await yieldToOwner();
       return result;
     },
-    { observeLocal: true },
+    { observeLocal: true, prepareSets },
   );
   const media = openOrbitMedia(core.mediaDirectory, config, mediaJobs(core, local));
   let lastComparison = "";
