@@ -9,7 +9,8 @@
 //   requested card -----+--> prioritize its missing files
 
 import type { Commands } from "@orbit/contracts";
-import { rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";
 import type { mediaJobs } from "./orbit-media-jobs.ts";
@@ -75,8 +76,16 @@ export function openOrbitMedia(
       async seedChunk(id, bytes) {
         if (!config.seedKey) throw Error("Restore this device's initial media key.");
         const file = join(dirname(directory), "orbit-media", "seed.chunk");
-        await writeFile(file + ".tmp", bytes, { mode: 0o600 });
-        await rename(file + ".tmp", file);
+        // Never truncate a leftover path. A restored profile can have
+        // two names for the same file, including a saved attachment.
+        const temp = file + "." + randomUUID();
+        try {
+          await writeFile(temp, bytes, { flag: "wx", mode: 0o600 });
+          await rename(temp, file);
+        } catch (error) {
+          await rm(temp, { force: true });
+          throw error;
+        }
         return rpc<{ changed: string[] }>("seedChunk", { id, secret: config.seedKey });
       },
       seedFailed: (id) => rpc<void>("seedFailed", { id }),

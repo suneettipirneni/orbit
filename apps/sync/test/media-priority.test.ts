@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openMediaJournal } from "../../../packages/anki-core/src/index.ts";
+import { digest } from "../pairing/format.ts";
 import { devices } from "./media-fixture.ts";
 
 test("a review jumps a staged upload backlog without reordering a file's chunks", async (t) => {
@@ -62,6 +63,28 @@ test("a missing review image loads before its cursor and stays visible through r
   }
   assert.equal(cursor, 10);
   assert.equal((await resumed.status()).conflicts, 0);
+});
+
+test("a review preview cannot truncate a saved copy through an old scratch path", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  writeFileSync(sender.path("background.bin"), Buffer.alloc(2 * 120 * 1024));
+  await sender.step(false);
+  await sender.step(false);
+  writeFileSync(sender.path("turn.mp3"), "current recording");
+  await sender.step(false);
+
+  const receiver = open(phone);
+  await receiver.status();
+  const journal = join(phone, "orbit-media");
+  const original = Buffer.from("previous recording");
+  const saved = join(journal, digest(original));
+  writeFileSync(saved, original);
+  linkSync(saved, join(journal, "preview.tmp"));
+  receiver.prioritize(["[sound:turn.mp3]"]);
+  assert.equal((await receiver.step(false)).cursor, 1);
+  assert.equal(readFileSync(receiver.path("turn.mp3"), "utf8"), "current recording");
+  assert.deepEqual(readFileSync(saved), original);
 });
 
 test("an untrusted early read cannot publish another card, corrupted bytes or a partial asset", async (t) => {

@@ -16,10 +16,8 @@ use super::{
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{
-    fs::{self, File},
-    io::Write,
-};
+use std::io::Write;
+use tempfile::NamedTempFile;
 
 #[derive(Deserialize)]
 pub struct Entry {
@@ -127,12 +125,12 @@ pub fn stage(
         params![head, digest],
     )?;
     super::seed::discard(store, &h.name)?;
-    let staging = store.private.join("preview.tmp");
-    let mut output = File::create(&staging)?;
-    output.write_all(&content)?;
-    output.sync_all()?;
-    drop(output);
-    fs::rename(staging, store.private.join(&h.hash))?;
+    // A restored scratch name can still point to a saved recording.
+    // Write a fresh file and publish it only after all bytes are durable.
+    let mut staging = NamedTempFile::new_in(&store.private)?;
+    staging.write_all(&content)?;
+    staging.as_file().sync_all()?;
+    staging.persist(store.private.join(&h.hash))?;
     // Reuse normal crash-safe install. The verified hash becomes the
     // working copy, while confirmed still describes the ordered prefix.
     tx.execute(

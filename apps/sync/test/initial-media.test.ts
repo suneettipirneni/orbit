@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   existsSync,
+  linkSync,
   readFileSync,
   readdirSync,
   statSync,
@@ -38,6 +39,22 @@ test("missing media never gates first study, becomes a deletion or hides another
   assert.deepEqual(readFileSync(path("turn.mp3")), audio);
   assert.equal(page.more, false);
   assert.deepEqual(await receiver.status(), { cursor: 0, pending: 0, conflicts: 0, receiving: 0 });
+});
+
+test("an initial download leaves a saved copy linked to an old scratch path intact", async (t) => {
+  const { pair, target, open, path } = await seeded(t);
+  await pair();
+  const journal = join(target, "orbit-media");
+  const original = Buffer.from("previous recording");
+  const saved = join(journal, digest(original));
+  writeFileSync(saved, original);
+  linkSync(saved, join(journal, "seed.chunk.tmp"));
+
+  const receiver = open();
+  receiver.prioritize(["[sound:turn.mp3]"]);
+  await receiver.step(false);
+  assert.deepEqual(readFileSync(path("turn.mp3")), audio);
+  assert.equal(digest(readFileSync(saved)), digest(original));
 });
 
 test("a new turn interrupts a partial seed transfer and restart resumes at its authenticated prefix", async (t) => {
