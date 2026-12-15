@@ -39,8 +39,19 @@ export async function createRestoreStage(folder: string) {
   }
 }
 
+// Rollback can run on startup, before the collection owner is available
+// to check pairing. A stale restore record must never swap files under
+// a profile that has since joined Orbit. Keep the recovery files intact
+// for inspection, including when only the media journal survived.
+async function requireLocalProfile(folder: string) {
+  const entries = await readdir(folder);
+  if (entries.includes("orbit-sync.json") || entries.includes("orbit-media"))
+    throw Error("Orbit Sync protects this profile. Restore into a separate local profile.");
+}
+
 // Only run while the profile owner has released the database and media.
 export async function installCollection(folder: string, stage: string) {
+  await requireLocalProfile(folder);
   const source = join(stage, "incoming");
   const old = join(stage, "previous");
   await mkdir(old);
@@ -78,6 +89,7 @@ export async function installCollection(folder: string, stage: string) {
 
 export async function rollbackInstall(folder: string, stage: string) {
   if (!(await exists(join(stage, marker)))) return;
+  await requireLocalProfile(folder);
   const { hasMedia, withMedia } = JSON.parse(await readFile(join(stage, marker), "utf8"));
   if (typeof hasMedia !== "boolean" || typeof withMedia !== "boolean")
     throw new Error("Invalid collection recovery record.");

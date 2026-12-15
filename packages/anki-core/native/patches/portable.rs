@@ -11,6 +11,9 @@
 //! Never drop tables on the live connection, even inside a rollback.
 //! Keep the snapshot alive until the archive writer finishes reading it.
 
+#[path = "orbit_replacement.rs"]
+mod replacement;
+
 use crate::prelude::*;
 use crate::storage::{SchemaVersion, SqliteStorage};
 use rusqlite::Connection;

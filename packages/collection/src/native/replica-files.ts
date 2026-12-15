@@ -10,6 +10,7 @@
 // A directory that still exists can legitimately be empty. Individual
 // file additions and deletions continue to go through the media scanner.
 
+import type { CoreCollection } from "@orbit/anki-core";
 import { lstatSync, statSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 
@@ -31,4 +32,26 @@ export function checkReplicaFiles(database: string) {
   const media = database.slice(0, database.length - extname(database).length) + ".media";
   if (!lstatSync(media, { throwIfNoEntry: false })?.isDirectory())
     throw Error("Restore the original collection.media folder before opening this profile.");
+}
+
+// Once Anki is open we can check the other half of the pairing. Only a
+// profile with no link AND no private tables is eligible for ordinary
+// Anki sync and collection replacement. A missing cursor table alone is
+// not proof of that. A damaged file may still hold unsent grades.
+//
+//   link     database                 owner
+//   absent   no Orbit objects         local
+//   present  orbit_stream             Orbit (then verify key on open)
+//   other combinations                stop before enabling either writer
+export function replicaLinkPath(core: CoreCollection) {
+  const path = join(dirname(core.databasePath), "orbit-sync.json");
+  const linked = lstatSync(path, { throwIfNoEntry: false });
+  const [[hasReplica, enrolled]] = core.query(
+    "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name GLOB 'orbit_*')," +
+      " EXISTS(SELECT 1 FROM sqlite_schema WHERE name='orbit_stream')",
+  );
+  if (!linked && !hasReplica) return;
+  if (!enrolled) throw Error("Pair with a seeded Orbit replica before syncing.");
+  if (!linked) throw Error("Restore this replica’s orbit-sync.json before opening.");
+  return path;
 }

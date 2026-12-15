@@ -2,7 +2,7 @@ import { mkdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, resolve } from "node:path";
 
-export { stripReplicaFromSnapshot } from "./portable.ts";
+export { containsReplicaData, stripReplicaFromSnapshot } from "./portable.ts";
 
 interface NativeBackend {
   invoke(method: string, json: string): string;

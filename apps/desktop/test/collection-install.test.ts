@@ -60,3 +60,28 @@ test("restart discards an unpacked backup awaiting confirmation and preserves un
   assert.equal(await readFile(join(other, "notes"), "utf8"), "keep");
   assert.equal(await readFile(join(profile, "collection.anki2"), "utf8"), "current collection");
 });
+
+test("a stale restore cannot roll back a newly paired profile on restart", async (t) => {
+  const base = await mkdtemp(join(tmpdir(), "orbit-restore-paired-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const folder = join(base, "Profile");
+  await mkdir(folder);
+  const stage = await createRestoreStage(folder);
+  await mkdir(join(stage, "previous"));
+  await writeFile(join(stage, "previous", "collection.anki2"), "old");
+  await writeFile(
+    join(stage, "restore-v1.json"),
+    JSON.stringify({ hasMedia: false, withMedia: false }),
+  );
+  await writeFile(join(folder, "collection.anki2"), "offline grade");
+  for (const marker of ["orbit-media", "orbit-sync.json"]) {
+    const path = join(folder, marker);
+    if (marker === "orbit-media") await mkdir(path);
+    else await writeFile(path, "{}");
+    await assert.rejects(installCollection(folder, stage), /Orbit Sync/);
+    await assert.rejects(recoverCollections(base), /Orbit Sync/);
+    assert.equal(await readFile(join(folder, "collection.anki2"), "utf8"), "offline grade");
+    assert.equal(await readFile(join(stage, "previous", "collection.anki2"), "utf8"), "old");
+    await rm(path, { recursive: true });
+  }
+});

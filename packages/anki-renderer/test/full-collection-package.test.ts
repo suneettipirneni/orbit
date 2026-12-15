@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import test from "node:test";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
+import { openCollection } from "@orbit/anki-core";
 import { python } from "../../collection/test/legacy-engine.ts";
 import {
   openAnkiCollection,
@@ -281,4 +282,43 @@ finally:
     ]);
   }
   assert.ok((await readFile(path)).includes(marker), "only the private snapshot was compacted");
+});
+
+test("desktop staging and native restore reject an archive carrying another replica's queue", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-replica-archive-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { databasePath } = await unpackCollectionPackage({
+    packagePath: historical,
+    outputDirectory: join(dir, "source"),
+  });
+  {
+    using source = new DatabaseSync(databasePath);
+    source.exec("CREATE TABLE orbit_outbox(id TEXT); INSERT INTO orbit_outbox VALUES ('pending')");
+  }
+  // Build the archive independently. Orbit's normal exporter would
+  // remove this private table before either reader could see it.
+  const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
+  await zip.add("collection.anki2", new Uint8ArrayReader(await readFile(databasePath)));
+  await zip.add("media", new Uint8ArrayReader(Buffer.from("{}")));
+  const packagePath = join(dir, "foreign.colpkg");
+  await writeFile(packagePath, await zip.close());
+  const outputDirectory = join(dir, "staging");
+  await assert.rejects(unpackCollectionPackage({ packagePath, outputDirectory }), /Orbit Sync/);
+  await assert.rejects(stat(outputDirectory), { code: "ENOENT" });
+
+  const colPath = join(dir, "collection.anki2");
+  const local = openCollection(colPath, { create: true });
+  local.invoke("CloseCollection");
+  const before = await readFile(colPath);
+  assert.throws(
+    () =>
+      local.invoke("ImportCollectionPackage", {
+        colPath,
+        backupPath: packagePath,
+        mediaFolder: join(dir, "collection.media"),
+        mediaDb: join(dir, "collection.media.db2"),
+      }),
+    /Orbit Sync/,
+  );
+  assert.deepEqual(await readFile(colPath), before);
 });

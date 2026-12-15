@@ -14,8 +14,8 @@
 // authorizes HTTP requests. Pass only the token to the relay adapter.
 
 import type { ConflictDecision, ConflictPage, ConflictReceipt } from "@orbit/sync-client";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { replicaLinkPath } from "./replica-files.ts";
 import type { CoreCollection } from "@orbit/anki-core";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
@@ -146,13 +146,8 @@ export function openOrbitSync(
   enqueue: (work: () => void) => void,
   invalidateReview: (keys: string[]) => boolean,
 ) {
-  const file = join(dirname(core.databasePath), "orbit-sync.json");
-  const enrolled = !!core.query("SELECT 1 FROM sqlite_master WHERE name='orbit_stream'").length;
-  if (!existsSync(file)) {
-    if (enrolled) throw Error("Restore this replica’s orbit-sync.json before opening.");
-    return;
-  }
-  if (!enrolled) throw Error("Pair with a seeded Orbit replica before syncing.");
+  const file = replicaLinkPath(core);
+  if (!file) return;
   let closed = false,
     offline = false,
     lastSync = 0;

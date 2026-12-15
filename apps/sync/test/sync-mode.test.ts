@@ -1,47 +1,12 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { join } from "node:path";
-import test, { type TestContext } from "node:test";
+import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
+import { legacyAccount } from "./legacy-account.ts";
 import { fixture } from "./fixture.ts";
-
-// Point a valid legacy account at a recorder. A request counts as a leak
-// even if the service rejects it before the collection can be uploaded.
-async function legacyAccount(t: TestContext, folder: string) {
-  const requests: string[] = [];
-  const server = createServer((req, res) => {
-    req.resume();
-    requests.push(req.url ?? "");
-    res.writeHead(503).end();
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  t.after(() => {
-    server.closeAllConnections();
-    server.close();
-  });
-  const address = server.address();
-  assert(address && typeof address === "object");
-  const path = join(folder, ".orbit-sync.json");
-  writeFileSync(
-    path,
-    JSON.stringify({
-      account: "previous user",
-      hkey: "fixture",
-      automatic: true,
-      mediaEnabled: true,
-      periodicMinutes: 1,
-      timeoutSeconds: 30,
-      currentEndpoint: "",
-      endpoint: "http://127.0.0.1:" + address.port + "/",
-    }),
-  );
-  return { path, requests };
-}
 
 function open(folder: string, cleanup: ReturnType<typeof fixture>["cleanup"]) {
   const owner = startWorkspaceEngine({

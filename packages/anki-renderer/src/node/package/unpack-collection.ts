@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { constants, createWriteStream, type BigIntStats } from "node:fs";
 import { lstat, mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { containsReplicaData } from "@orbit/anki-core";
 import { DatabaseSync } from "node:sqlite";
 import { PassThrough, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -65,6 +66,13 @@ function checkDatabase(path: string, markSchemaModified: boolean) {
   const db = new DatabaseSync(path, { readOnly: !markSchemaModified, allowExtension: false });
   try {
     db.exec("PRAGMA trusted_schema=OFF");
+    // An old or externally produced backup can contain another device's
+    // pending edits. Installing it as a local collection would clone the
+    // device identity. Only the exporting owner can safely strip that data.
+    if (containsReplicaData(db))
+      throw Error(
+        "This backup contains Orbit Sync data. Export a portable copy from the original device.",
+      );
     if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' LIMIT 1").get())
       throw Error("The collection contains an unsupported SQLite trigger.");
     // These data tables use only built-in collations. Schema 15+ metadata indexes

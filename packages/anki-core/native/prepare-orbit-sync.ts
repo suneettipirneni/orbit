@@ -14,6 +14,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { prepareReplacementGuards } from "./prepare-replacement.ts";
 import { prepareReplicaSchema } from "./prepare-replica-schema.ts";
 import { preparePortableArchives } from "./prepare-portable.ts";
 
@@ -34,13 +35,18 @@ export function prepareOrbitSync(source: string) {
       text.slice(0, start < 0 ? end : start) + replacement + text.slice(end + anchor.length),
     );
   }
-  function install(domain: string, module: string, anchor: string, visibility = "") {
-    const path = join(source, "rslib/src", domain, "orbit.rs");
+  function copyModule(domain: string, module: string, filename: string) {
+    const path = join(source, "rslib/src", domain, filename);
     const body = readFileSync(new URL(`./patches/${module}.rs`, import.meta.url), "utf8");
     if (!existsSync(path) || readFileSync(path, "utf8") !== body) writeFileSync(path, body);
+  }
+  function install(domain: string, module: string, anchor: string, visibility = "") {
+    copyModule(domain, module, "orbit.rs");
     patch(domain + "/mod.rs", anchor, anchor + "\n" + visibility + "mod orbit;");
   }
   install("collection", "portable", "pub mod backup;");
+  copyModule("collection", "replacement", "orbit_replacement.rs");
+  prepareReplacementGuards(patch);
   preparePortableArchives(source, patch);
   prepareReplicaSchema(patch);
   install("backend", "commands", "mod adding;", "pub ");
