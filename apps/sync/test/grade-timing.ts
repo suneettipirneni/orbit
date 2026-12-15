@@ -24,6 +24,14 @@ export async function gradeTiming(page: Page) {
         attributes: true,
         attributeFilter: ["data-selected"],
       });
+      // A mounted stage can still have a transparent iframe while
+      // it waits for the sandbox. Count that as blank unless the
+      // outgoing answer is actually visible over it.
+      const visible = (stage: Element | null) =>
+        stage?.querySelector('iframe[title="Study card"]')?.checkVisibility({
+          opacityProperty: true,
+          visibilityProperty: true,
+        });
       const sample = () => {
         const now = performance.now();
         if (
@@ -35,11 +43,7 @@ export async function gradeTiming(page: Page) {
           feedbackFrame = now - pressed;
         const next = document.querySelector('.study-stage[data-rendered="question"]');
         const button = next?.querySelector('button[title="Show answer (Space)"]:enabled');
-        if (
-          button &&
-          button.getClientRects().length &&
-          next?.querySelector('iframe[title="Study card"]')
-        ) {
+        if (button && button.getClientRects().length && visible(next) && !before.isConnected) {
           if (ready) {
             observer.disconnect();
             performance.measure("orbit:sample", {
@@ -52,7 +56,7 @@ export async function gradeTiming(page: Page) {
           ready = now - pressed;
         } else {
           ready = 0;
-          if (!before.isConnected && !next) blanks++;
+          if (!visible(before) && !visible(next)) blanks++;
         }
         if (now - pressed < 5000) requestAnimationFrame(sample);
         else observer.disconnect();

@@ -240,6 +240,30 @@ size p95 and p99 both equal the maximum. The reduced-motion run caught
 two frames between the answer leaving and the question appearing. The release
 matrix still requires longer runs and physical devices.
 
+### Keeping the answer visible until the next question renders
+
+The [handoff test](../apps/sync/test/review-handoff.test.ts) delays the new
+sandbox's ready message by two animation frames. It checks that the previous
+answer stays visible and inert, sends another grade key during each frame
+and verifies exactly one grade. The reviewer releases the old answer on
+readiness or after 150 ms so a stalled sandbox cannot cover an error.
+
+The [frame sampler](../apps/sync/test/grade-timing.ts) now checks iframe
+visibility, including CSS opacity. A usable question also requires removal
+of the old answer and an enabled Show answer button. A Chrome run of 16
+grades per condition recorded all 128 rating selections and zero sampled
+blank frames, extra queue reads or fallback face requests.
+
+| Condition    | Reduced feedback p95 | Reduced ready p95 | Normal feedback p95 | Normal ready p95 |
+| ------------ | -------------------: | ----------------: | ------------------: | ---------------: |
+| Local        |              16.9 ms |           34.2 ms |             16.1 ms |         156.9 ms |
+| Offline      |              17.2 ms |           35.5 ms |             14.9 ms |         154.6 ms |
+| Note replay  |              17.1 ms |           35.2 ms |             16.1 ms |         158.2 ms |
+| Grade replay |              17.1 ms |           35.5 ms |             15.4 ms |         158.6 ms |
+
+These animation-frame observations cannot prove every physical paint.
+Several feedback samples exceeded 16.7 ms. The one-frame target remains open.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers

@@ -1,5 +1,21 @@
 @layer components {
+  /* Overlap the inert answer and the incoming sandbox without changing
+     the available width or height used to measure the next question. */
+  .study-stack {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100dvh;
+    isolation: isolate;
+  }
+  .study-review[data-retiring] {
+    z-index: 1;
+  }
+  /* A tap on the outgoing header must not hit a control underneath. */
+  .study-stack:has([data-retiring]) .study-review {
+    pointer-events: none;
+  }
   .study-review {
+    grid-area: 1 / 1;
     @apply flex h-dvh flex-col overflow-clip bg-chrome;
   }
   .study-review-header {

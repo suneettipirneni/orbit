@@ -31,9 +31,16 @@ export type StudyCard = NonNullable<Commands["studyQueue"]["output"]>;
 
 export type InitialQueue = ReturnType<typeof readResult<StudyCard | null>>;
 export type InitialFace = ReturnType<typeof prepareFace> | undefined;
+type Presentation = { card: StudyCard | null; revision: number; initialFace: InitialFace };
+type QueueView = Presentation & { retiring?: Presentation };
+
 export function useStudyQueue(id: string, initial: InitialQueue, initialFace: InitialFace) {
   const ready = use(initial);
-  const [result, setResult] = useState({ card: ready.data ?? null, revision: 0, initialFace });
+  const [result, setResult] = useState<QueueView>({
+    card: ready.data ?? null,
+    revision: 0,
+    initialFace,
+  });
   const [error, setError] = useState(ready.error ?? "");
   // A queued refresh may resolve after the prepared turn arrived but
   // before React has committed its render. Compare against the latest
@@ -72,7 +79,19 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
       // queue check must not abort it if it preserves that presentation.
       reading.current = null;
       published.current = card?.presentation;
-      setResult((previous) => ({ card, revision: previous.revision + 1, initialFace }));
+      // A prepared turn has data, but its isolated iframe still needs to
+      // render it. Keep exactly one old presentation until the new frame
+      // acknowledges the question. Never retain a superseded turn during
+      // a sync refresh, session end or manual retry.
+      setResult(({ card: old, revision, initialFace: prior }) => ({
+        card,
+        revision: revision + 1,
+        initialFace,
+        retiring:
+          prepared && old && old.presentation !== card?.presentation
+            ? { card: old, revision, initialFace: prior }
+            : undefined,
+      }));
       setError("");
     } catch (e) {
       if (!signal.aborted) setError((e as Error).message);
@@ -133,5 +152,20 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
       window.removeEventListener("orbit:refresh", changed);
     };
   }, [id]);
-  return { result, error, advance, refresh: () => refresh(undefined, true) };
+  // A slow or broken template cannot leave the previous answer covering
+  // the error UI. An old timer or ready message cannot dismiss a later turn.
+  function release(revision: number) {
+    setResult((current) =>
+      current.revision === revision && current.retiring
+        ? { ...current, retiring: undefined }
+        : current,
+    );
+  }
+  useEffect(() => {
+    if (!result.retiring) return;
+    const revision = result.revision;
+    const timer = window.setTimeout(() => release(revision), 150);
+    return () => window.clearTimeout(timer);
+  }, [result.retiring, result.revision]);
+  return { result, error, advance, release, refresh: () => refresh(undefined, true) };
 }

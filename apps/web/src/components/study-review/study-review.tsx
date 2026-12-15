@@ -43,6 +43,8 @@ function StudyTurn({
   id,
   card,
   revision,
+  retiring,
+  release,
   resume,
   initialFace,
   autoAdvance,
@@ -53,6 +55,8 @@ function StudyTurn({
   id: string;
   card: StudyCard;
   revision: number;
+  retiring: boolean;
+  release?: (revision: number) => void;
   resume: () => Promise<void>;
   initialFace: InitialFace;
   autoAdvance: boolean;
@@ -68,7 +72,7 @@ function StudyTurn({
     state.committed === "bury" ? undefined : state.committed,
   );
   const change = card.change && reviewChange[card.change];
-  const busy = pending || !!state.committed;
+  const busy = retiring || pending || !!state.committed;
   const answer = state.typed !== undefined;
   const side = answer ? "answer" : "question";
   const {
@@ -95,7 +99,7 @@ function StudyTurn({
     operation: (signal: AbortSignal) => Promise<WebStudy | null>,
     advance?: Rating | "bury",
   ) {
-    if (state.committed || change) return;
+    if (retiring || state.committed || change) return;
     return run(async (signal) => {
       if (advance && advance !== "bury") selectRating(advance);
       update({ error: "" });
@@ -153,12 +157,12 @@ function StudyTurn({
       );
   };
   const edit = () => {
-    if (web) return;
+    if (web || retiring) return;
     setAutoAdvance(false);
     void perform((signal) => request("editReviewNote", { id }, signal));
   };
   const info = (position: "current" | "previous") => {
-    if (web) return;
+    if (web || retiring) return;
     setAutoAdvance(false);
     void perform((signal) => request("showStudyInfo", { id, position }, signal));
   };
@@ -175,7 +179,7 @@ function StudyTurn({
   };
   const advance = card.autoAdvance;
   useAutoAdvance({
-    enabled: autoAdvance,
+    enabled: autoAdvance && !retiring,
     ready: ready && media.ready,
     answer,
     seconds: (answer ? advance?.answerSeconds : advance?.questionSeconds) ?? 0,
@@ -194,21 +198,27 @@ function StudyTurn({
     },
   });
   const toggleAutoAdvance = () => {
-    if (!change) setAutoAdvance(!autoAdvance);
+    if (!retiring && !change) setAutoAdvance(!autoAdvance);
   };
-  useStudyKeys((action) => {
-    if (change) return;
-    if (action === "autoAdvance") setAutoAdvance(!autoAdvance);
-    else if (action === "current" || action === "previous") info(action);
-    else if (action === "edit") edit();
-    else if (action === "replay") replay();
-    else if (action === "reveal") reveal();
-    else rate(action);
-  }, answer);
+  useStudyKeys(
+    (action) => {
+      if (change) return;
+      if (action === "autoAdvance") setAutoAdvance(!autoAdvance);
+      else if (action === "current" || action === "previous") info(action);
+      else if (action === "edit") edit();
+      else if (action === "replay") replay();
+      else if (action === "reveal") reveal();
+      else rate(action);
+    },
+    answer,
+    !retiring && !release,
+  );
 
   return (
     <main
       className="study-review"
+      inert={retiring}
+      data-retiring={retiring || undefined}
       data-responding={!!selection || (state.revealHeight !== undefined && !error) || undefined}
     >
       <StudyHeader
@@ -270,7 +280,9 @@ function StudyTurn({
                 onEdit={edit}
                 onShowInfo={info}
                 onFaceReady={(renderedFace) => {
+                  if (retiring) return;
                   update({ renderedFace, revealHeight: undefined });
+                  release?.(revision);
                   window.dispatchEvent(new Event("orbit:content"));
                 }}
                 onStudyHeight={(height) => update({ height })}
@@ -278,6 +290,7 @@ function StudyTurn({
                   update(playing ? { playing, playbackError: undefined } : { playing })
                 }
                 onPlaybackError={(message) => {
+                  if (retiring) return;
                   setAutoAdvance(false);
                   update({ playbackError: message });
                 }}
@@ -343,7 +356,7 @@ export function StudyReview({
   initialFace: InitialFace;
 }) {
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const { result, error, refresh, advance } = useStudyQueue(id, initial, initialFace);
+  const { result, error, refresh, advance, release } = useStudyQueue(id, initial, initialFace);
   useEffect(() => {
     if (!result.card && !error) web?.finish();
   }, [web, result.card, error]);
@@ -372,18 +385,29 @@ export function StudyReview({
       </main>
     );
   return (
-    <StudyTurn
-      web={web}
-      next={advance}
-      autoAdvance={autoAdvance}
-      setAutoAdvance={setAutoAdvance}
-      key={result.card.presentation}
-      id={id}
-      card={result.card}
-      revision={result.revision}
-      resume={refresh}
-      initialFace={result.initialFace}
-    />
+    <div className="study-stack">
+      {/* Stable keys keep both sandboxes in their original DOM nodes.
+          Reparenting a live iframe would restart its document and scripts. */}
+      {[result.retiring, result].map(
+        (turn) =>
+          turn?.card && (
+            <StudyTurn
+              web={web}
+              next={advance}
+              autoAdvance={autoAdvance}
+              setAutoAdvance={setAutoAdvance}
+              key={turn.card.presentation}
+              id={id}
+              card={turn.card}
+              revision={turn.revision}
+              resume={refresh}
+              initialFace={turn.initialFace}
+              retiring={turn !== result}
+              release={turn === result && result.retiring ? release : undefined}
+            />
+          ),
+      )}
+    </div>
   );
 }
 
