@@ -149,3 +149,20 @@ test("a formula generated while displaying a card travels through media alone", 
     assert.equal(owner.status().pending, 0);
   }
 });
+
+test("paired media repair changes only the URL path when a filename is normalized", async (t) => {
+  const { db, peer, audit } = await auditPair(fixture(t));
+  const [[nid]] = db.query("SELECT min(id) FROM notes");
+  const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
+  const url = "red%20star%2A.png?zoom=2&amp;lang=en#detail";
+  note.fields[1] = `<img alt="${url}" src="${url}">`;
+  await audit(() => db.invoke("UpdateNotes", { notes: [note] }));
+  writeFileSync(join(db.mediaDirectory, "red star*.png"), "image");
+  const tools = maintenanceCommands(db);
+  await audit(() => assert.deepEqual(tools.mediaCheck().missing, []));
+  const expected = `<img alt="${url}" src="red%20star.png?zoom=2&amp;lang=en#detail">`;
+  for (const core of [db, peer.db])
+    assert.equal(core.invoke<{ fields: string[] }>("GetNote", { nid }).fields[1], expected);
+  assert.equal(readFileSync(join(db.mediaDirectory, "red star.png"), "utf8"), "image");
+  assert.deepEqual(tools.mediaCheck().unused, []);
+});

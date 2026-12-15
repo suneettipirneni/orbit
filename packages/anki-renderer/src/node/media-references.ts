@@ -4,7 +4,17 @@ export function* fieldMediaReferences(field: string) {
   const tags = /<(?:img|audio|video|object|source)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gis;
   for (const [tag] of field.matchAll(tags)) {
     const match = /\b(?:src|data)=(?:"([^"]+)"|'([^']+)'|([^ >]+))/i.exec(tag);
-    if (match) yield decodeEntities(match[1] ?? match[2] ?? match[3]);
+    if (!match) continue;
+    // Split before decoding so an encoded # belongs to the filename.
+    // A [sound:...] tag below is a literal filename, never a URL.
+    const path = decodeEntities(match[1] ?? match[2] ?? match[3]).split(/[?#]/, 1)[0];
+    let name = path;
+    try {
+      name = decodeURIComponent(path);
+    } catch {
+      // Anki also permits literal percent signs in filenames.
+    }
+    if (name && !name.startsWith(".") && !/[/\\:\0]/.test(name)) yield name;
   }
   for (const [, name] of field.matchAll(/\[sound:(.+?)\]/gs)) yield decodeEntities(name);
 }

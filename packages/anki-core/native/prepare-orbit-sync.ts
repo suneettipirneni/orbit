@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prepareReplacementGuards } from "./prepare-replacement.ts";
+import { prepareFieldMedia } from "./prepare-field-media.ts";
 import { prepareImportMedia } from "./prepare-import-media.ts";
 import { prepareMediaRepair } from "./prepare-media-repair.ts";
 import { prepareSchedulerReads } from "./prepare-scheduler-reads.ts";
@@ -87,6 +88,7 @@ ${rename.replaceAll("col.", "self.")}`,
   install("media", "media_repair", "mod service;");
   prepareMediaRepair(patch);
   prepareImportMedia(patch, copyModule);
+  prepareFieldMedia(patch, copyModule);
   prepareSchedulerReads(patch);
   copyModule("scheduler", "study_patch", "orbit_study_patch.rs");
   patch(

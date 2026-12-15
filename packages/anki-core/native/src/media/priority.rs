@@ -14,11 +14,10 @@ use serde_json::Value;
 pub fn references(texts: &[String]) -> Vec<String> {
     let mut names = Vec::new();
     for text in texts {
-        anki::text::replace_media_refs(text, |name| {
+        anki::text::orbit_paths::visit(text, |name| {
             if names.len() < 8 && valid_name(name) && !names.iter().any(|s| s == name) {
                 names.push(name.to_owned());
             }
-            None
         });
         if names.len() == 8 {
             break;

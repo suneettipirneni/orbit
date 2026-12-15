@@ -19,11 +19,10 @@ use std::{
 
 pub(crate) fn references(fields: &str, names: &mut BTreeSet<String>) {
     if fields.contains(['<', '[']) {
-        anki::text::replace_media_refs(fields, |name| {
+        anki::text::orbit_paths::visit(fields, |name| {
             if valid_name(name) {
                 names.insert(name.to_owned());
             }
-            None
         });
     }
 }

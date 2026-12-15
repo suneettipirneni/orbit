@@ -296,3 +296,45 @@ test("nested stylesheets share a size limit and failed export removes the partia
   await writeDeckPackage({ databasePath, mediaDirectory, outputPath });
   assert(readFileSync(outputPath).length);
 });
+
+for (const legacy of [true, false]) {
+  test(`paired imports preserve URL suffixes and literal sound names (legacy=${legacy})`, async (t) => {
+    const group = fixture(t);
+    const databasePath = join(group.mac, "urls", "collection.anki2");
+    const outputPath = join(group.mac, "urls.apkg");
+    const url = "night%20sky.png?size=2&amp;format=png#view";
+    const image = "night sky.png";
+    const sound = "voice%20memo.mp3";
+    const bytes = (name: string) => Buffer.from("data for " + name);
+    const linked = (name: string) =>
+      contentMediaFilename(name, createHash("sha256").update(bytes(name)).digest("hex"));
+    let mediaDirectory: string;
+    {
+      using source = openCollection(databasePath, { create: true });
+      mediaDirectory = source.mediaDirectory;
+      for (const name of [image, sound, "voice memo.mp3"])
+        writeFileSync(join(mediaDirectory, name), bytes(name));
+      const { ntid } = source.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+      const note = source.invoke<{ fields: string[] }>("NewNote", { ntid });
+      note.fields = ["URL example", `[sound:${sound}] <img alt="${url}" src="${url}">`];
+      source.invoke("AddNote", { note, deckId: 1 });
+    }
+    const summary = await writeDeckPackage({ databasePath, mediaDirectory, outputPath, legacy });
+    assert.equal(summary.mediaFiles, 2);
+    const { db } = group.connect(group.phone);
+    db.invoke("ImportAnkiPackage", { packagePath: outputPath });
+    const [[fields]] = db.query("SELECT flds FROM notes WHERE sfld='URL example'");
+    const target = encodeURIComponent(linked(image)) + "?size=2&amp;format=png#view";
+    assert.equal(
+      fields,
+      `URL example\x1f[sound:${linked(sound)}] <img alt="${url}" src="${target}">`,
+    );
+    for (const name of [image, sound]) {
+      assert.deepEqual(readFileSync(join(db.mediaDirectory, linked(name))), bytes(name));
+    }
+    assert.deepEqual(db.query("SELECT name FROM orbit_media_jobs ORDER BY name"), [
+      [linked(image)],
+      [linked(sound)],
+    ]);
+  });
+}

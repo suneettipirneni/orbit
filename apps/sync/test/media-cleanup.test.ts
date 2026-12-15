@@ -100,3 +100,43 @@ test("partial or unreadable packets cannot authorize cleanup", async (t) => {
   assert.throws(() => tools.trashUnused({ ids: [id] }), /Orbit Sync/);
   assert.equal(readFileSync(path, "utf8"), "image");
 });
+
+test("HTML URLs and literal sound tags keep their own offline files through cleanup", async (t) => {
+  const { db, owner, peer } = await auditPair(fixture(t));
+  const tools = maintenanceCommands(db);
+  const files = ["night sky.png", "voice%20memo.mp3", "voice memo.mp3", "other.png"];
+  for (const file of files) writeFileSync(join(db.mediaDirectory, file), file);
+  const html = '<img src="night%20sky.png?size=2&amp;format=png#view">[sound:voice%20memo.mp3]';
+  edit(db, html);
+  assert.deepEqual(db.query("SELECT name FROM orbit_media_jobs ORDER BY name"), [
+    ["night sky.png"],
+    ["voice%20memo.mp3"],
+  ]);
+  await checkReplicas([owner, peer], 0);
+  const check = tools.mediaCheck();
+  assert.deepEqual(check.missing, []);
+  assert.deepEqual(
+    check.unused.map((file) => file.name),
+    ["other.png", "voice memo.mp3"],
+  );
+  assert.equal(check.retained, 0, "the live note must protect the files independently of the job");
+  assert.equal(
+    String(db.query("SELECT flds FROM notes ORDER BY id LIMIT 1")[0][0]).split("\x1f")[0],
+    html,
+  );
+  assert.equal(owner.status().pending, 0);
+});
+
+test("a queued HTML URL protects a late download but never expands a path", async (t) => {
+  const { db } = await auditPair(fixture(t));
+  edit(db, '<img src="night%20sky.png#view"><img src="..%2Fother.png">');
+  edit(db, "plain");
+  for (const name of ["night sky.png", "other.png"])
+    writeFileSync(join(db.mediaDirectory, name), name);
+  const check = maintenanceCommands(db).mediaCheck();
+  assert.equal(check.retained, 1);
+  assert.deepEqual(
+    check.unused.map((file) => file.name),
+    ["other.png"],
+  );
+});

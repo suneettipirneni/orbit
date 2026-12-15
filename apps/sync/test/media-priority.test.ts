@@ -44,7 +44,7 @@ test("a missing review image loads before its cursor and stays visible through r
   writeFileSync(sender.path(name), bytes);
   for (let i = 0; i < 3; i++) await sender.step(false);
   const receiver = open(phone);
-  receiver.prioritize(['<img src="Mercury &amp; Venus.png">']);
+  receiver.prioritize(['<img src="Mercury%20&amp;%20Venus.png?size=2#review">']);
   const first = await receiver.step(false);
   assert.equal(first.cursor, 1);
   assert(first.more);
