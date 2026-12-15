@@ -125,15 +125,22 @@ test("a provisional neighboring timestamp cannot change another device's chosen 
 
 test("only one answer to the same turn counts and its alternative restores beside a displaced review", async (t) => {
   const { a, b, c, ids, at } = await devices(t);
+  const progress = { action: "reviewDays", boundaries: [at, at + 2] };
   answer(a.db, ids[0], "EASY", at, 1100);
   answer(b.db, ids[1], "EASY", at, 1200);
   answer(c.db, ids[1], "GOOD", at, 1300);
+  assert.deepEqual(c.db.invoke("OrbitSync", progress), [
+    { ratings: [0, 0, 1, 0], milliseconds: 1300 },
+  ]);
   for (const peer of [a, b, c, a, b]) await peer.step(false, signal());
   for (const peer of [a, b, c]) {
     assert.equal(peer.status().conflicts, 1);
     assert.deepEqual(peer.db.query("SELECT cid,ease FROM revlog ORDER BY id"), [
       [ids[0], 4],
       [ids[1], 4],
+    ]);
+    assert.deepEqual(peer.db.invoke("OrbitSync", progress), [
+      { ratings: [0, 0, 0, 2], milliseconds: 2300 },
     ]);
     assert.deepEqual(peer.inspect(null), a.inspect(null));
   }
@@ -146,6 +153,9 @@ test("only one answer to the same turn counts and its alternative restores besid
     assert.deepEqual(peer.db.query("SELECT id,cid,ease,time FROM revlog ORDER BY id"), [
       [at, ids[0], 4, 1100],
       [at + 1, ids[1], 3, 1300],
+    ]);
+    assert.deepEqual(peer.db.invoke("OrbitSync", progress), [
+      { ratings: [0, 0, 1, 1], milliseconds: 2400 },
     ]);
   }
 });
@@ -238,6 +248,19 @@ test("late and clock-skewed offline answers keep history but only today's work c
     const library = libraryCommands(peer.db, "Study").library();
     assert.equal(library.reviewed, 1);
     assert.equal(library.reviewMinutes, 1);
+    const hour = 3600000;
+    assert.deepEqual(
+      peer.db.invoke("OrbitSync", {
+        action: "reviewDays",
+        boundaries: [+start - 24 * hour, +start - 23 * hour, +start, end, end + 25 * hour],
+      }),
+      [
+        { ratings: [0, 0, 0, 0], milliseconds: 0 },
+        { ratings: [0, 0, 0, 1], milliseconds: 12000 },
+        { ratings: [0, 0, 0, 1], milliseconds: 42000 },
+        { ratings: [0, 0, 0, 1], milliseconds: 25000 },
+      ],
+    );
     assert.deepEqual(peer.db.query("SELECT reps FROM cards"), [[1], [1], [1]]);
   }
 });

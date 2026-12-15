@@ -146,25 +146,24 @@ actor Collection {
         guard let seconds = Double(cutoff) else { throw OrbitError("Invalid study day.") }
         let end = Date(timeIntervalSince1970: seconds)
         let calendar = Calendar.current
-        var days = (-7 ... -1).compactMap { offset in
-            calendar.date(byAdding: .day, value: offset, to: end).map { Day(date: $0) }
-        }
-        // Use local calendar boundaries (including DST) and only transfer
-        // aggregate counts across the native bridge, regardless of review volume.
-        let boundaries = days.map { Int($0.date.timeIntervalSince1970 * 1000) } + [Int(seconds * 1000)]
-        for i in days.indices {
-            let records = try rows("""
-                SELECT ease, count(*), sum(time) FROM revlog
-                WHERE id >= ? AND id < ? AND ease BETWEEN 1 AND 4 GROUP BY ease
-                """, [boundaries[i], boundaries[i + 1]])
-            var milliseconds = 0
-            for record in records {
-                guard let grade = record[0] as? Int, let count = record[1] as? Int,
-                      let time = record[2] as? Int else { continue }
-                days[i].ratings[grade - 1] = count
-                milliseconds += time
+        // Send the whole week in one call. Calendar arithmetic keeps each
+        // study day aligned with the local cutoff across daylight saving.
+        let dates = try (-7 ... -1).map { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: end) else {
+                throw OrbitError("Invalid study day.")
             }
-            days[i].seconds = milliseconds / 1000
+            return date
+        }
+        struct Totals: Decodable {
+            let ratings: [Int]
+            let milliseconds: Int
+        }
+        let boundaries = (dates + [end]).map { Int($0.timeIntervalSince1970 * 1000) }
+        let totals = try JSONDecoder().decode([Totals].self, from: data("OrbitSync", [
+            "action": "reviewDays", "boundaries": boundaries,
+        ]))
+        let days = zip(dates, totals).map { date, day in
+            Day(date: date, ratings: day.ratings, seconds: day.milliseconds / 1000)
         }
         // Keep the date buckets aligned with packages/collection/src/native/forecast-search.ts.
         // Anki's DB proxy clears undo for statements that don't start with SELECT.

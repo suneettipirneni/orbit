@@ -35,9 +35,9 @@ struct Deck: Identifiable, Codable, Sendable {
 struct Day: Identifiable, Encodable, Sendable {
     let date: Date
     var id: Date { date }
-    var ratings = [0, 0, 0, 0]
+    let ratings: [Int]
     var count: Int { ratings.reduce(0, +) }
-    var seconds = 0
+    let seconds: Int
 }
 
 struct Library: Encodable, Sendable {

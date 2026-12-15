@@ -59,6 +59,7 @@ mod request;
 mod review;
 mod review_cache;
 mod review_contribution;
+mod review_days;
 mod review_decks;
 mod review_packet;
 mod review_receipts;

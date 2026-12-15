@@ -101,20 +101,18 @@ export function libraryCommands(
       const { today, cutoff } = studyTiming(core);
       const start = new Date(cutoff * 1000);
       start.setDate(start.getDate() - 1);
-      const [[count, ms]] = core.query(
-        // Match the iOS calendar buckets even when a peer's clock is
-        // ahead. Retain every answer in history, including future days.
-        "SELECT count(*), coalesce(sum(time),0) FROM revlog WHERE id>=? AND id<? AND ease BETWEEN 1 AND 4",
-        [+start, cutoff * 1000],
-      );
+      const [day] = core.invoke<{ ratings: number[]; milliseconds: number }[]>("OrbitSync", {
+        action: "reviewDays",
+        boundaries: [+start, cutoff * 1000],
+      });
       const searches = config<Record<string, string>>(core, "savedFilters", {});
       return {
         nextDayAt: cutoff,
         ...(outlook && { outlookRevision: outlook(today, cutoff) }),
         profile,
         decks,
-        reviewed: Number(count),
-        reviewMinutes: Math.round(Number(ms) / 60000),
+        reviewed: day.ratings.reduce((total, count) => total + count, 0),
+        reviewMinutes: Math.round(day.milliseconds / 60000),
         flagLabels: config(core, "flagLabels", {}),
         deckCovers: covers,
         pinnedDecks: config(core, "orbitPinnedDecks", []),

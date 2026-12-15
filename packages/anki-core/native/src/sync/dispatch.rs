@@ -126,6 +126,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::DeletionPreview { target, id } => {
                     super::deletion::preview(db, target, &id).map(|s| (s, false))
                 }
+                Request::ReviewDays { boundaries } => {
+                    super::review_days::totals(db, &boundaries).map(|days| (days, false))
+                }
                 Request::LibraryItems => library::snapshot(db).map(|s| (s, false)),
                 Request::Status => replica::status(db).map(|s| (s, false)),
                 Request::Conflicts => conflicts::raw(db).map(|s| (s, false)),

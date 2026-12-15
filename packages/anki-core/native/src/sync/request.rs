@@ -82,6 +82,9 @@ pub(super) enum Request {
     },
     TakeLocalChanges,
     LibraryItems,
+    ReviewDays {
+        boundaries: Vec<i64>,
+    },
     Status,
     MediaCleanup {
         names: Vec<String>,
