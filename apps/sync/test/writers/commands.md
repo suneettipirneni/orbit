@@ -42,7 +42,7 @@ an existing protocol also requires review.
 | Study sets                   | StudySets StudySetImportStatus ImportStudySets EditStudySet         |                                             |
 | Review and edit receipts     | AnswerTime EditReceipt GradeCommand ReviewReceipt                   |                                             |
 | Upload and local observation | HasPending Pending UploadStatus TakeLocalChanges                    | Pending Stage                               |
-| Attachment work              | MediaJobCount MediaJobs FinishMediaJobs                             | SeedChunk SeedFailed                        |
+| Attachment work              | MediaCleanup MediaJobCount MediaJobs FinishMediaJobs                | SeedChunk SeedFailed                        |
 | Conflict resolution          | Conflicts InspectConflicts ResolveConflict                          |                                             |
 | Closed profile recovery      | BeginRecovery RecoveryPending FinishRecovery                        |                                             |
 | Remote replay                | ApplyGroup BeginApply ContinueApply Apply                           | Plan Preview Apply                          |
@@ -59,3 +59,9 @@ run only during installation and never target the open study profile.
 copy to the share cache. `RecoverConflict` installs a separate working file
 for a draft without replacing the original. Saving that draft goes through
 ordinary note capture and attachment jobs.
+
+`MediaCleanup` filters Anki's unused-file candidates on the collection
+owner. It checks pending uploads, confirmed rows behind local edits, saved
+conflicts and attachment jobs. A partially received edit can reference any
+file, so cleanup waits for the last part. This check covers the local replica.
+A disconnected device can still have references this device has never seen.

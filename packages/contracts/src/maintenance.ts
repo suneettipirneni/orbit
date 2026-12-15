@@ -2,6 +2,8 @@ export interface MediaCheck {
   checked: number;
   missing: string[];
   missingNotes: number[];
+  retained: number;
+  awaitingReplay: boolean;
   unused: { id: string; name: string; size: number }[];
   haveTrash: boolean;
   report: string;

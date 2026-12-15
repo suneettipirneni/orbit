@@ -71,6 +71,9 @@ pub(super) enum Request {
     TakeLocalChanges,
     LibraryItems,
     Status,
+    MediaCleanup {
+        names: Vec<String>,
+    },
     MediaJobCount,
     MediaJobs {
         #[serde(default)]

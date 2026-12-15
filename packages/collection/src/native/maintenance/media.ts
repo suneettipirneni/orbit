@@ -14,9 +14,19 @@ interface Checked {
 
 export function checkMedia(core: CoreCollection): MediaCheck {
   const report = core.invoke<Checked>("CheckMedia");
+  // A file can disappear from the current note and still be the only
+  // copy needed to restore an offline edit. Ask the native owner while
+  // this command holds the collection queue. trashUnused runs this check
+  // again because a peer can change the recovery set after preview.
+  const { names, incomplete } = report.unused.length
+    ? core.invoke<{ names: string[]; incomplete?: boolean }>("OrbitSync", {
+        action: "mediaCleanup",
+        names: report.unused,
+      })
+    : { names: [], incomplete: false };
   const folder = core.mediaDirectory;
   const unused: MediaCheck["unused"] = [];
-  for (const name of report.unused.sort()) {
+  for (const name of names.sort()) {
     if (name !== basename(name)) continue;
     const stat = lstatSync(join(folder, name), { bigint: true, throwIfNoEntry: false });
     if (!stat?.isFile()) continue;
@@ -27,6 +37,8 @@ export function checkMedia(core: CoreCollection): MediaCheck {
   }
   return {
     unused,
+    retained: report.unused.length - names.length,
+    awaitingReplay: !!incomplete,
     missing: report.missing.sort(),
     missingNotes: report.missingMediaNotes.map(Number),
     report: report.report,

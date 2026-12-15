@@ -106,9 +106,18 @@ export function MediaResults({
         <>
           <div className="flex flex-wrap items-center gap-3">{toolbarHeader}</div>
           <CheckPassed action={data.haveTrash ? actions : undefined}>
-            No missing or unused media files found.
+            {data.retained
+              ? "No missing files or files available to trash."
+              : "No missing or unused media files found."}
           </CheckPassed>
         </>
+      )}
+      {data.retained > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {data.awaitingReplay
+            ? "Cleanup is on hold until Orbit finishes receiving an edit. Run the check again after sync."
+            : `Orbit kept ${data.retained === 1 ? "one file" : data.retained + " files"} listed as unused in the Anki report for pending changes or recovery.`}
+        </p>
       )}
       <Collapsible className="check-report">
         <CollapsibleTrigger className="group" render={<Button variant="ghost" size="sm" />}>

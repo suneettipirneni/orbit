@@ -86,6 +86,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::ReviewLog { entries } => {
                     review_receipts::resolve(db, entries).map(|s| (s, false))
                 }
+                Request::MediaCleanup { names } => {
+                    super::media_cleanup::eligible(db, names).map(|s| (s, false))
+                }
                 Request::MediaJobCount => {
                     db.query_row("SELECT count(*) FROM orbit_media_jobs", [], |row| {
                         Ok((json!({"pending":row.get::<_, i64>(0)?}), false))

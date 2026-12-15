@@ -45,6 +45,7 @@ mod journal;
 mod large_reviews;
 mod library;
 mod local_changes;
+mod media_cleanup;
 mod merge;
 mod names;
 mod outbox;
