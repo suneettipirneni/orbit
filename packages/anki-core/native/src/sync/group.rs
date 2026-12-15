@@ -18,6 +18,7 @@ use super::{
     apply::{write, Decoded},
     fragments,
     packet::{self, Packet},
+    review_scope::ReviewScope,
     versions::Verdict,
 };
 use rusqlite::{Connection, Error::InvalidQuery, Result};
@@ -44,6 +45,7 @@ pub(super) fn apply(db: &Connection, entries: Vec<Entry>) -> Result<(Value, bool
     let mut tx = db.unchecked_transaction()?;
     let secret = packet::secret(&tx)?;
     let mut last: i64 = tx.query_row("SELECT cursor FROM orbit_stream", [], |r| r.get(0))?;
+    let mut scope = ReviewScope::default();
     let mut keys = BTreeSet::new();
     let mut applied = 0;
     for Entry {
@@ -76,7 +78,7 @@ pub(super) fn apply(db: &Connection, entries: Vec<Entry>) -> Result<(Value, bool
             result => result?,
         };
         let mut save = tx.savepoint()?;
-        match write(&save, cursor, &id, decoded, false) {
+        match write(&save, cursor, &id, decoded, false, &mut scope) {
             Ok((changed, _)) => {
                 save.commit()?;
                 keys.extend(changed);
@@ -97,5 +99,9 @@ pub(super) fn apply(db: &Connection, entries: Vec<Entry>) -> Result<(Value, bool
         }
     }
     tx.commit()?;
-    Ok((json!({"applied":applied,"changed":keys}), !keys.is_empty()))
+    let mut result = json!({"applied":applied,"changed":keys});
+    if !keys.is_empty() {
+        scope.attach(&mut result);
+    }
+    Ok((result, !keys.is_empty()))
 }

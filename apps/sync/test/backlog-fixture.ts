@@ -52,10 +52,10 @@ function importedCards(db: CoreCollection) {
   );
 }
 
-export function reviewBacklog(db: CoreCollection, count: number) {
+export function reviewBacklog(db: CoreCollection, count: number, end = Date.now()) {
   const cards = importedCards(db);
   assert.equal(cards.length, count);
-  const start = Date.now() - count * 1000;
+  const start = end - count * 1000;
   for (const [i, [cid]] of cards.entries()) answer(db, cid, start + i * 1000);
   return (peer: CoreCollection) => {
     // The last timed page can contain an extra live grade whose undo

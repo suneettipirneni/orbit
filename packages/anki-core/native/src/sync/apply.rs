@@ -19,6 +19,7 @@ use super::{
     bulk, fragments,
     packet::{self, Packet},
     reconcile::reconcile,
+    review_scope::ReviewScope,
     rows::Change,
     versions, Preparation,
 };
@@ -124,11 +125,15 @@ pub(super) fn publish(
     decoded: Decoded,
     staged: bool,
 ) -> Result<(Value, bool)> {
-    let (changed, conflict) = write(&tx, cursor, wire_id, decoded, staged)?;
+    let mut scope = ReviewScope::default();
+    let (changed, conflict) = write(&tx, cursor, wire_id, decoded, staged, &mut scope)?;
     tx.commit()?;
     let refresh = !changed.is_empty();
     let mut result = json!({"conflict":conflict});
     result["changed"] = Value::Array(changed.into_iter().map(Value::String).collect());
+    if refresh {
+        scope.attach(&mut result);
+    }
     Ok((result, refresh))
 }
 
@@ -140,6 +145,7 @@ pub(super) fn write(
     wire_id: &str,
     decoded: Decoded,
     staged: bool,
+    scope: &mut ReviewScope,
 ) -> Result<(Vec<String>, bool)> {
     let Decoded {
         packet,
@@ -203,7 +209,7 @@ pub(super) fn write(
         }
     }
     let fast = staged && layouts.is_empty() && bulk::can_publish(tx, own)?;
-    let (mut changed, conflict) = reconcile(tx, cursor, &decoded, own, fast, layouts)?;
+    let (mut changed, conflict) = reconcile(tx, cursor, &decoded, own, fast, layouts, scope)?;
     if fast {
         bulk::publish(tx, own, conflict, changes, &mut changed)?;
     }

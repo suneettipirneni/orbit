@@ -42,6 +42,11 @@ impl Collection {
     // fields. Like a local note edit, a content-only prefix can keep the
     // queue. The host must still check the note behind the issued face.
     pub(crate) fn orbit_after_sync(&mut self, before: Decks, result: &mut serde_json::Value) {
+        // Consume this local proof before the bridge sees the response.
+        let separate = result
+            .as_object_mut()
+            .and_then(|map| map.remove("reviewDecks"))
+            .is_some_and(|ids| self.orbit_separate_reviews(&ids));
         let keys = &result["changed"];
         let content_only = keys.as_array().is_some_and(|rows| {
             !rows.is_empty()
@@ -63,8 +68,10 @@ impl Collection {
         });
         if !content_only {
             self.clear_caches();
-            self.clear_study_queues();
-            self.state.scheduler_info = None;
+            if !separate {
+                self.clear_study_queues();
+                self.state.scheduler_info = None;
+            }
         }
         // A note edit can expire an earlier answer's inverse even when
         // the next card stays put. In that case refresh the undo controls.
@@ -72,9 +79,44 @@ impl Collection {
         // AnswerCard steps are reachable from the review controls.
         let reviews = self.orbit_review_counters().count();
         self.orbit_refresh_undo(before, keys);
-        if content_only && self.orbit_review_counters().count() == reviews {
+        if (content_only || separate) && self.orbit_review_counters().count() == reviews {
             result["queueUnchanged"] = true.into();
         }
+    }
+
+    // Siblings can share parent limits. Require different top-level
+    // names, using the same separator and case folding as deck lookup.
+    // Missing decks or filtered study require full scheduler validation.
+    fn orbit_separate_reviews(&self, ids: &serde_json::Value) -> bool {
+        let Some(ids) = ids.as_array() else {
+            return false;
+        };
+        let Ok(Some(active)) = self.storage.get_deck(self.get_current_deck_id()) else {
+            return false;
+        };
+        fn root(deck: &Deck) -> unicase::UniCase<&str> {
+            unicase::UniCase::new(
+                deck.name
+                    .as_native_str()
+                    .split('\x1f')
+                    .next()
+                    .unwrap_or_default(),
+            )
+        }
+        !active.is_filtered()
+            && !ids.is_empty()
+            && ids.iter().all(|value| {
+                let Some(id) = value.as_i64() else {
+                    return false;
+                };
+                id != active.id.0
+                    && self
+                        .storage
+                        .get_deck(DeckId(id))
+                        .ok()
+                        .flatten()
+                        .is_some_and(|other| !other.is_filtered() && root(&other) != root(&active))
+            })
     }
 
     // Called under the same collection lock as the incoming write. Read only

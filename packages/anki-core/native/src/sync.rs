@@ -61,6 +61,7 @@ mod review_contribution;
 mod review_decks;
 mod review_packet;
 mod review_receipts;
+mod review_scope;
 mod review_time;
 mod rollover;
 mod rows;

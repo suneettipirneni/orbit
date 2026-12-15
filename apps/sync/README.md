@@ -1870,7 +1870,9 @@ saved version and the replacement.
 The [keyboard benchmark](benchmark-review.ts) uses installed Google Chrome, the
 production web bundle, a local native worker and disposable profiles. It runs
 16 grades per case, verifies the question and answer text, and checks that
-each keypress commits once. See [measurements](../../docs/sync-measurements.md)
+each keypress commits once. The two catch-up workloads replay either
+10,000 edits to a later note or 10,000 grades in a separate deck tree.
+Both check for redundant queue and card face reads. See [measurements](../../docs/sync-measurements.md)
 for the viewport, motion settings and timing boundaries.
 
 The native benchmark calls the review scheduler on a temporary 500-deck,

@@ -217,6 +217,29 @@ p95 with reduced motion and 16.6 ms with normal motion. These timings cover
 grading. [Summary tests](../apps/sync/test/summary-browser.test.ts) check
 counts and undo after replay separately.
 
+### Study during replay of grades in another deck
+
+The Chrome keyboard benchmark also queues 10,000 answers from a previous
+study day in Astronomy::Planets. The receiving device starts studying
+Default before replay begins. Each incoming page waits 120 ms to keep
+replay active during the run. This measures overlap with real scheduler
+writes. Use the network benchmark below for total drain time.
+
+Before the [deck check](../packages/anki-core/native/src/sync/review_scope.rs),
+one reduced-motion run made six extra queue reads. Afterward both runs
+made zero extra queue or face requests. [Integration tests](../apps/sync/test/review-scope.test.ts)
+check that studying the affected parent or child still requires revalidation.
+
+| Chrome on Mac      | Grades during replay | Feedback frame p95 | Next usable p95 | Sampled blank frames |
+| ------------------ | -------------------: | -----------------: | --------------: | -------------------: |
+| 390 × 790, reduced |             14 of 16 |            13.5 ms |         35.2 ms |                    2 |
+| 1100 × 740, normal |             15 of 16 |            14.1 ms |        158.7 ms |                    0 |
+
+Each run verified all 16 prompts, answers and local grades. At this sample
+size p95 and p99 both equal the maximum. The reduced-motion run caught
+two frames between the answer leaving and the question appearing. The release
+matrix still requires longer runs and physical devices.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers

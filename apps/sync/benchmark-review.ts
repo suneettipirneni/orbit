@@ -10,16 +10,16 @@ import { gradeTiming } from "./test/grade-timing.ts";
 function distribution(values: number[]) {
   const sorted = values.slice().sort((a, b) => a - b);
   const at = (p: number) => Math.round(sorted[Math.ceil(p * sorted.length) - 1] * 10) / 10;
-  return { p50: at(0.5), p95: at(0.95), max: at(1) };
+  return { p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1) };
 }
 
-for (const mode of ["local", "offline", "catch-up"] as const)
+for (const mode of ["local", "offline", "catch-up", "grades"] as const)
   for (const motion of [false, true]) {
     test(
       "review " + mode + " " + (motion ? "motion" : "reduced"),
       { timeout: 90000 },
       async (t) => {
-        const busy = mode === "catch-up";
+        const busy = mode === "catch-up" || mode === "grades";
         const { engine, cleanup, answers, api, release, backlog } = await reviewFixture(t, mode);
         const browser = await chromium.launch({ channel: "chrome", headless: true });
         cleanup.push(() => browser.close());
@@ -48,7 +48,10 @@ for (const mode of ["local", "offline", "catch-up"] as const)
         });
         await page.goto(api.url);
         assert.equal(new URL(page.url()).origin, new URL(api.url).origin);
-        await page.getByRole("button", { name: "Start studying Default" }).click();
+        if (mode === "grades") {
+          await page.locator('.queue button[aria-label="Default"]').first().click();
+          await page.getByRole("button", { name: "Study deck", exact: true }).click();
+        } else await page.getByRole("button", { name: "Start studying Default" }).click();
         const qa = page.frameLocator('iframe[title="Study card"]').locator("#qa");
         await qa.waitFor();
         await page
@@ -119,7 +122,7 @@ for (const mode of ["local", "offline", "catch-up"] as const)
               ),
           );
           assert.deepEqual(unexpected, []);
-          // The peer edits only a note beyond the 16 measured turns.
+          // Peer edits touch a later note or grades in a separate deck tree.
           // Nothing in this backlog should invalidate a grade's next face.
           assert.equal(requests.filter((c) => c === "studyQueue").length, 0);
           assert.equal(requests.filter((c) => c === "previewFace").length, 0);

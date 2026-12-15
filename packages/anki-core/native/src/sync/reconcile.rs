@@ -44,6 +44,7 @@ pub(super) fn reconcile(
     own: bool,
     fast: bool,
     layouts: layouts::Holds,
+    scope: &mut super::review_scope::ReviewScope,
 ) -> Result<(Vec<String>, bool)> {
     let packet = &decoded.packet;
     let changes = &decoded.changes;
@@ -157,6 +158,9 @@ pub(super) fn reconcile(
             conflicts::remember(tx, changes, packet)?;
         }
     }
+    if !decoded.projected || own || conflict || fast || !layouts.is_empty() {
+        scope.invalidate();
+    }
     let mut changed = vec![];
     let mut removed_cards = vec![];
     let mut moves = PartMoves::default();
@@ -168,6 +172,11 @@ pub(super) fn reconcile(
         } else {
             merged.ok_or(InvalidQuery)?
         };
+        if count > 0 {
+            scope.invalidate();
+        } else {
+            scope.observe(spec.name, &live, &value);
+        }
         if spec.name == "revlog" {
             if own {
                 review_time::release(tx, spec, &k, &mut changed)?;

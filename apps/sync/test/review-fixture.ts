@@ -6,14 +6,19 @@ import { openCollection } from "@orbit/anki-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
 import { fixture } from "./fixture.ts";
-import { editBacklog } from "./backlog-fixture.ts";
+import { importDeck } from "./import-fixture.ts";
+import { editBacklog, reviewBacklog } from "./backlog-fixture.ts";
 
-export async function reviewFixture(t: TestContext, mode: "local" | "offline" | "catch-up") {
+export async function reviewFixture(
+  t: TestContext,
+  mode: "local" | "offline" | "catch-up" | "grades",
+) {
   const { mac, phone, config, connect, startRelay, cleanup } = fixture(t);
   const local = mode === "local";
   const directory = local ? join(mac, "local") : mac;
   if (local) mkdirSync(directory);
   const databasePath = join(directory, "collection.anki2");
+  const backlog = mode === "catch-up" || mode === "grades" ? 10000 : 0;
   const answers = new Map<string, string>();
   {
     // Create the baseline from note fields only. A paired collection
@@ -35,8 +40,8 @@ export async function reviewFixture(t: TestContext, mode: "local" | "offline" | 
       const [question, answer] = String(fields).split("\x1f");
       answers.set(question, answer);
     }
+    if (mode === "grades") importDeck(db, mac, backlog, 1);
   }
-  const backlog = mode === "catch-up" ? 10000 : 0;
   if (!local) {
     const server = await startRelay();
     config.url = server.url;
@@ -44,7 +49,11 @@ export async function reviewFixture(t: TestContext, mode: "local" | "offline" | 
     if (backlog) {
       copyFileSync(databasePath, join(phone, "collection.anki2"));
       const peer = connect(phone);
-      editBacklog(peer.db, backlog);
+      // The returning device studied a different deck two days ago.
+      // Keep these answers outside today's count so the library proves
+      // every new grade was saved exactly once during replay.
+      if (mode === "grades") reviewBacklog(peer.db, backlog, Date.now() - 2 * 86400000);
+      else editBacklog(peer.db, backlog);
       while (peer.status().pending) await peer.step(false, AbortSignal.timeout(8000));
     } else await server.close();
   }
