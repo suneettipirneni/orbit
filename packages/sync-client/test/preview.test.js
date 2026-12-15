@@ -17,22 +17,35 @@ for (const fails of [false, true]) {
         token: "e".repeat(64),
         channel: "media",
         store: {
-          pending: () => ({ cursor, packets: [], want: "f".repeat(32) }),
+          pending: () => ({
+            cursor,
+            checkpoint: "0".repeat(64),
+            packets: [],
+            want: "f".repeat(32),
+          }),
           status: () => ({ cursor, pending: 0, conflicts: 0 }),
           apply(position) {
             cursor = position;
             return { changed: ["ordered"] };
           },
-          preview(head, entries) {
-            requests.push({ head, entries, cursor });
+          preview(head, entries, checkpoint) {
+            requests.push({ head, entries, cursor, checkpoint });
             if (fails) throw Error("obsolete");
             return { changed: ["visible"] };
           },
         },
-        fetch: async () => Response.json({ head: 3, changes: [row], preview: [later] }),
+        fetch: async () =>
+          Response.json({
+            head: 3,
+            changes: [row],
+            checkpoints: { end: "1".repeat(64), head: "3".repeat(64) },
+            preview: [later],
+          }),
       });
       const result = await adapter.step(false, AbortSignal.timeout(2000));
-      assert.deepEqual(requests, [{ head: 3, entries: [later], cursor: 1 }]);
+      assert.deepEqual(requests, [
+        { head: 3, entries: [later], cursor: 1, checkpoint: "3".repeat(64) },
+      ]);
       assert.equal(result.cursor, 1);
       assert.deepEqual(result.keys, fails ? ["media", "ordered"] : ["media", "ordered", "visible"]);
     },

@@ -198,3 +198,14 @@ test("a custom active-view flag must be boolean on the native bridge", async () 
   value = "false";
   await assert.rejects(read, /Invalid sync page/);
 });
+
+test("a malformed transfer count cannot stand in for an unlinked profile", async () => {
+  const adapter = createProfileAdapter({
+    collection: {
+      local: async () => ({ ...local, receiving: -1 }),
+      step: async () => "null",
+    },
+  });
+  await assert.rejects(adapter.local(), /Invalid sync counters/);
+  assert.equal(await adapter.step(false, AbortSignal.timeout(1000)), null);
+});

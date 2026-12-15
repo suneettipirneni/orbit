@@ -155,3 +155,41 @@ test(
     assert.equal(attempts, 2);
   },
 );
+
+test("inconsistent local proofs stop before any packets leave the device", async () => {
+  const receipt = { cursor: 5, checkpoint };
+  for (const proof of [
+    { checkpoint: "broken" },
+    { receipt },
+    { checkpoint, receipt: { ...receipt, cursor: 4 } },
+    { checkpoint, receipt: { ...receipt, checkpoint: "broken" } },
+  ]) {
+    const client = createRelayAdapter({
+      url,
+      token,
+      channel: "media",
+      store: { pending: () => ({ cursor: 4, packets: [packet], ...proof }) },
+      fetch: async () => assert.fail("unexpected upload"),
+    });
+    await assert.rejects(
+      client.exchange(AbortSignal.timeout(1000)),
+      /Invalid (local sync checkpoint|sync receipt)/,
+    );
+  }
+});
+
+test("an empty response must prove the exact local history at the current cursor", async () => {
+  const other = "c".repeat(64);
+  for (const page of [null, { head: 4, changes: [], checkpoints: { end: other, head: other } }]) {
+    const client = createRelayAdapter({
+      url,
+      token,
+      store: { pending: () => ({ cursor: 4, checkpoint, packets: [] }) },
+      fetch: async () => Response.json(page),
+    });
+    await assert.rejects(
+      client.exchange(AbortSignal.timeout(1000)),
+      /Invalid sync (checkpoints|page)/,
+    );
+  }
+});

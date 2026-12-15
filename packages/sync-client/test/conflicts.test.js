@@ -97,3 +97,29 @@ test("a late local count cannot restore a conflict at the same cursor during a w
   await Promise.resolve();
   assert.equal(client.getSnapshot().conflicts, 0);
 });
+
+test("an unpaired client has an empty inbox and cannot invent a conflict decision", async () => {
+  const client = createSyncClient();
+  assert.deepEqual(await client.conflicts.inspect(), { entries: [], next: null, total: 0 });
+  assert.throws(
+    () => client.conflicts.resolve({ id: "old", version: "1", choice: "keep" }),
+    /no conflict journal/,
+  );
+  client.dispose();
+  await assert.rejects(client.conflicts.inspect(), /closed/);
+});
+
+test("scoped conflict pagination preserves the owner's boundary and filter", async (t) => {
+  const page = { entries: [{ id: "old", cursor: 3, version: "2" }], total: 2, next: null };
+  const client = createSyncClient({
+    conflicts: {
+      async inspect(before, scope) {
+        assert.equal(before, 9);
+        assert.equal(scope, "item:42");
+        return page;
+      },
+    },
+  });
+  t.after(() => client.dispose());
+  assert.equal(await client.conflicts.inspect(9, "item:42"), page);
+});

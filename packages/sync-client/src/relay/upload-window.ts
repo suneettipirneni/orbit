@@ -14,6 +14,8 @@
 // a conflict. The next launch can resend identical bytes because the
 // relay recognizes a retry by ID and checks that its bytes match.
 
+import { checkSharedHistory } from "./checkpoints.ts";
+import { RelayPause } from "./response.ts";
 import { deltaWindow, standardWindow } from "./delta.ts";
 
 import type { ReadAhead, Transfer } from "./read-ahead.ts";
@@ -123,8 +125,21 @@ export async function combineUpload(
   page: OutboxPage,
 ): Promise<Transfer> {
   const [prefix, receipt] = await Promise.allSettled([read, upload]);
+  // A transport failure on one request cannot cancel an explicit
+  // refusal on the other. In particular, a temporary upload outage
+  // must never turn a history mismatch into an automatic retry.
+  // Prefer a refusal that needs intervention over a server upgrade
+  // notice, since the latter automatically retries once a minute.
+  if (
+    receipt.status === "rejected" &&
+    receipt.reason instanceof RelayPause &&
+    receipt.reason.reason.updateRequired !== "server"
+  )
+    throw receipt.reason;
+  if (prefix.status === "rejected" && prefix.reason instanceof RelayPause) throw prefix.reason;
   if (receipt.status === "rejected") throw receipt.reason;
   if (prefix.status === "rejected") throw prefix.reason;
+  checkSharedHistory(prefix.value, receipt.value);
   // The read supplies the end of the next replayable page. Whichever
   // response saw the longer log supplies the starting point for uploads.
   const tip = receipt.value.head >= prefix.value.head ? receipt.value : prefix.value;

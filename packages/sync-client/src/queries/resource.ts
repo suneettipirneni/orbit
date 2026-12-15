@@ -47,11 +47,19 @@ export function resource<T>(
   let snapshot: { base: T; view: T } | undefined;
   let failure: unknown, inflight: Promise<void> | undefined;
   let dirty = false;
-  function publish() {
-    if (!snapshot) return;
-    let next = snapshot.base;
-    for (const project of layers.values()) next = project(next);
-    snapshot.view = next;
+  function baseForEdit() {
+    if (!snapshot || signal.aborted) throw Error("Load a local snapshot before editing.");
+    return snapshot.base;
+  }
+  function publish(base: T) {
+    // A peer edit may make a pending prediction impossible to apply.
+    // Save the new durable base for rollback, but leave the previous
+    // view intact until every prediction succeeds. Subscribers should
+    // never see an intermediate value with the predictions stripped.
+    if (snapshot) snapshot.base = base;
+    let view = base;
+    for (const project of layers.values()) view = project(view);
+    snapshot = { base, view };
     state.publish(state.getSnapshot() + 1);
   }
   async function load() {
@@ -63,9 +71,8 @@ export function resource<T>(
         const result = await query.load(signal);
         if (signal.aborted) throw signal.reason;
         if (dirty) continue;
-        snapshot = { base: result, view: result };
         failure = undefined;
-        publish();
+        publish(result);
       } catch (error) {
         if (signal.aborted) throw error;
         if (dirty) continue;
@@ -81,8 +88,7 @@ export function resource<T>(
         // Keep a successful snapshot's exact reference on failure. Readers
         // subscribed only to data should not rerender for an error change.
         if (!snapshot && query.initialErrorValue !== undefined) {
-          snapshot = { base: query.initialErrorValue, view: query.initialErrorValue };
-          publish();
+          publish(query.initialErrorValue);
           continue;
         }
         state.publish(state.getSnapshot() + 1);
@@ -108,10 +114,9 @@ export function resource<T>(
   // A command can return enough data to update the view without another
   // read. Any older read must be discarded before it can overwrite this.
   function update(project: Projection<T>) {
-    if (!snapshot || signal.aborted) throw Error("Load a local snapshot before editing.");
-    snapshot.base = project(snapshot.base);
+    const base = project(baseForEdit());
     if (inflight) dirty = true;
-    publish();
+    publish(base);
   }
   // A speculative preload may never acquire a reader.
   void ready.catch(() => {});
@@ -160,11 +165,11 @@ export function resource<T>(
       state.clear();
     },
     optimistic(project) {
-      if (!snapshot || signal.aborted) throw Error("Load a local snapshot before editing.");
+      const base = baseForEdit();
       const id = Symbol();
       layers.set(id, project);
       try {
-        publish();
+        publish(base);
       } catch (error) {
         layers.delete(id);
         released();
@@ -174,7 +179,7 @@ export function resource<T>(
         if (!layers.delete(id)) return;
         try {
           if (commit) update(commit);
-          else publish();
+          else publish(baseForEdit());
         } finally {
           released();
         }

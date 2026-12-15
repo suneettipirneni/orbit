@@ -100,3 +100,15 @@ test("missing, unrelated and malformed receipts never count as delivery", async 
     client.dispose();
   }
 });
+
+test("a late journal failure cannot replace an aborted receipt wait", async () => {
+  const read = Promise.withResolvers();
+  const client = createSyncClient({ uploadStatus: () => read.promise });
+  const controller = new AbortController();
+  const waiting = client.whenUploaded(operationId, { signal: controller.signal });
+  controller.abort();
+  read.reject(Error("Owner closed"));
+  await assert.rejects(waiting, { name: "AbortError" });
+  await setImmediate();
+  client.dispose();
+});

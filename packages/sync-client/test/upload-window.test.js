@@ -92,8 +92,18 @@ test("access denial on a later upload preserves the old cursor and both pending 
 
 test("a concurrent upload can extend the tip but cannot move a reader's checkpoint", async () => {
   const { combineUpload } = await import("../src/relay/upload-window.ts");
-  const prefix = { head: 7, changes: [first], checkpoints: { end: "saved", head: "old" } };
-  const receipt = { head: 9, changes: [second], checkpoints: { end: "elsewhere", head: "new" } };
+  const prefix = {
+    page: { cursor: 0 },
+    head: 7,
+    changes: [first],
+    checkpoints: { end: "saved", head: "old" },
+  };
+  const receipt = {
+    page: { cursor: 4 },
+    head: 9,
+    changes: [second],
+    checkpoints: { end: "elsewhere", head: "new" },
+  };
   for (const [read, upload] of [
     [prefix, receipt],
     [receipt, prefix],
@@ -106,4 +116,28 @@ test("a concurrent upload can extend the tip but cannot move a reader's checkpoi
     assert.equal(result.head, 9);
     assert.equal(result.changes, read.changes);
   }
+});
+
+test("a longer upload can disagree with the pull at an intermediate position", async () => {
+  const { combineUpload } = await import("../src/relay/upload-window.ts");
+  const pull = {
+    page: { cursor: 1 },
+    head: 5,
+    changes: [first],
+    checkpoints: { end: "two", head: "five" },
+    encoded: true,
+  };
+  const push = {
+    page: { cursor: 4 },
+    head: 6,
+    changes: [second],
+    checkpoints: { end: "other five", head: "six" },
+    encoded: false,
+  };
+  const join = () => combineUpload(Promise.resolve(pull), Promise.resolve(push), pull.page);
+  await assert.rejects(join(), (error) => error.reason.historyMismatch);
+  push.checkpoints.end = "five";
+  const result = await join();
+  assert.equal(result.encoded, false);
+  assert.deepEqual(result.checkpoints, { end: "two", head: "six" });
 });

@@ -124,3 +124,29 @@ test("short tails, disabled pipelining and failed seeks leave replay alone", asy
     assert.equal((await step()).pending, 0);
   }
 });
+
+test("cancellation during the host yield leaves the next batch on disk", async () => {
+  const { createUploadWindow } = await import("../src/relay/upload-window.ts");
+  const pendingAfter = () => assert.fail("seek after cancellation");
+  const uploads = createUploadWindow({ pendingAfter });
+  const packets = Array.from({ length: 64 }, (_, i) => packet(i + 1));
+  uploads.stored(packets, packets.length);
+  const stop = new AbortController();
+  const work = uploads.pipeline({ packets, cursor: 0 }, packets, {}, stop.signal, false);
+  stop.abort();
+  await work;
+  assert.equal(uploads.head, packets.length);
+});
+
+test("hosts without setImmediate still replay and pipeline full pages", async () => {
+  const original = globalThis.setImmediate;
+  try {
+    globalThis.setImmediate = undefined;
+    const { step, calls } = fixture();
+    assert.equal((await step()).cursor, 64);
+    assert.equal(calls.length, 2);
+    assert.equal((await step()).pending, 0);
+  } finally {
+    globalThis.setImmediate = original;
+  }
+});

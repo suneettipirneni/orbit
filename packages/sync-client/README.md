@@ -456,6 +456,13 @@ attachment recovery action. Editing still works. Once the server owner
 call `client.syncNow()`. A checked request rejected with HTTP 422 produces
 the server update notice. The adapter never retries without the fingerprint.
 
+An upload can overlap the next download. If both responses report a
+fingerprint at the same log position, the fingerprints must match.
+[Parallel history tests](test/parallel-history.test.js) check that a
+mismatch pauses before applying either reply. A temporary error on the
+other request cannot turn an explicit refusal into an automatic retry.
+The local outbox stays intact until ordered replay confirms each edit.
+
 A collection 426 sets `updateRequired` to `"app"` or `"server"`. Subscribe with
 `useSyncStatus(describeSyncUpdate)` or call `describeSyncUpdate(client.getSnapshot())`.
 The notice includes the pending count. Reads and edits continue locally and
@@ -758,8 +765,8 @@ See [mobile library reads](../../apps/mobile/src/use-library.ts) and
 ## Testing the client
 
 Run `pnpm --filter @orbit/sync-client run coverage` with Node 24. The sync
-verification script runs this suite with a 100% line and function threshold.
-Node also reports branch coverage separately. The tests mount the public
+verification script requires 100% line, function and branch coverage for
+the TypeScript client. The tests mount the public
 React subpath in Strict Mode with React DOM and jsdom. Both are development
 dependencies. The imperative entry point remains usable without React.
 

@@ -180,3 +180,25 @@ test("cold and expired pages reject edits, and a settled optimistic edit cannot 
   assert.throws(() => page.update(increment), /Load a local snapshot/);
   assert.throws(() => page.optimistic(increment), /Load a local snapshot/);
 });
+
+test("a failed projection during refresh retains the last fully computed snapshot", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  let source = 1;
+  const page = client.preload({ key: "counter", load: () => source });
+  await page.ready;
+  const rollback = page.optimistic((base) => {
+    if (base === 3) throw Error("Incompatible change");
+    return base + 1;
+  });
+  source = 3;
+  await page.refresh();
+  assert.match(page.getError().message, /Incompatible/);
+  assert.equal(page.getSnapshot(), 2);
+  rollback();
+  // The database write is durable even though its prediction failed.
+  assert.equal(page.getSnapshot(), 3);
+  await page.refresh();
+  assert.equal(page.getSnapshot(), 3);
+  assert.equal(page.getError(), undefined);
+});

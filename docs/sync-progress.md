@@ -43,7 +43,7 @@ It never awards credit based on a test count.
 
 ## 1. Local client and React
 
-- [x] Use the [TypeScript client as plain JavaScript](../apps/sync/test/client-esm.test.ts) without React or Node.
+- [x] Use the [TypeScript client as plain JavaScript](../apps/sync/test/client-esm.test.ts) without React or Node. The [client coverage check](../packages/sync-client/README.md#testing-the-client) requires 100% line, function and branch coverage.
 - [x] Share a [stable snapshot and one cold read](../packages/sync-client/test/client.test.js) across subscribers.
 - [x] Keep later optimistic changes when [an earlier action rolls back](../packages/sync-client/test/client.test.js).
 - [x] Recover a [failed first library read and retain visible results on refresh failure](../apps/sync/test/library-read.test.ts).
@@ -66,7 +66,7 @@ It never awards credit based on a test count.
 - [x] Reconcile [clock collisions and late reviews](../apps/sync/test/review-time.test.ts) without double counting.
 - [x] Preserve unrelated [review undo and redo](../apps/sync/test/review-undo.test.ts) and invalidate stale actions.
 - [x] Resume [paged catch-up across repeated outages](../apps/sync/test/offline.test.ts) and [overlapping uploads](../apps/sync/test/upload-ahead.test.ts). A [reconnect during a lost reply](../apps/sync/test/reconnect-race.test.ts) retries both saved grades immediately and verifies each once on the peer.
-- [x] Refuse uploads to a restored or rewritten [collection log](../apps/sync/test/checkpoint.test.ts) or [attachment log](../apps/sync/test/media-checkpoint.test.ts).
+- [x] Refuse uploads to a restored or rewritten [collection log](../apps/sync/test/checkpoint.test.ts) or [attachment log](../apps/sync/test/media-checkpoint.test.ts). [Parallel transfer checks](../packages/sync-client/test/parallel-history.test.js) also pause when overlapping reads and uploads disagree at the same log position.
 - [x] Pause incompatible clients and servers [without losing the queued grade](../apps/sync/test/update-browser.test.ts).
 - [x] Compare offline grades, note edits and renames with an [independent three-device model](../apps/sync/test/offline-scenario.test.ts).
 - [x] Compare [normalized state](../apps/sync/test/convergence.ts) at every drained prefix, including tombstones, conflicts and media references. [Batch and single-entry replay](../apps/sync/test/replay-prefix.ts) cover the nine concurrent writes. [Creation and deletion](../apps/sync/test/offline-attachment.ts) cover the last two positions in each seeded round.

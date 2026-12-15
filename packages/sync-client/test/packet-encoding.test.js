@@ -96,3 +96,10 @@ test("media preview decoding is independent of committed entries", async () => {
     assert.deepEqual(result.preview, good ? [{ ...packet, cursor: 2 }] : undefined);
   }
 });
+
+test("invalid preview positions and noncanonical hex discard the entire shortcut", async () => {
+  const { unpackPreview } = await import("../src/relay/packet-encoding.ts");
+  const row = { ...packet, cursor: 1 };
+  for (const invalid of [{ cursor: 0 }, { id: "missing" }, { body: "ab1" }, { body: "AB" }])
+    assert.equal(unpackPreview([row, { ...row, ...invalid }], false), undefined);
+});

@@ -96,3 +96,46 @@ test("a local attachment write failure can retry without a relay repair warning"
     (error) => error === localError,
   );
 });
+
+test("initial download counts distinguish temporary outages from required updates", () => {
+  assert.equal(
+    describeInitialMedia({ seedRemaining: 1, offline: false }),
+    "One attachment left to download",
+  );
+  assert.equal(
+    describeInitialMedia({ seedRemaining: 2, offline: true }),
+    "Download paused · 2 attachments left to download",
+  );
+  assert.equal(describeInitialMedia({ seedRemaining: 0, offline: false }), "");
+  assert.equal(
+    describeInitialMedia({ seedRemaining: 1, offline: true, updateRequired: "app" }),
+    "",
+  );
+  assert.equal(
+    describeMediaRecovery({ updateRequired: "app" }),
+    "Update Orbit to resume attachment sync.",
+  );
+  assert.equal(
+    describeMediaRecovery({ updateRequired: "server" }),
+    "Update the Orbit Sync server to resume attachment sync.",
+  );
+});
+
+test("a malformed seed identifier never leaves the device and a truncated object is never installed", async () => {
+  const { fetchSeedObject } = await import("../src/relay/seed.ts");
+  const send = async () => assert.fail("unexpected download");
+  const read = (id, response) =>
+    fetchSeedObject(
+      send,
+      new URL("https://example.test"),
+      "token",
+      id,
+      AbortSignal.timeout(1000),
+      response,
+    );
+  await assert.rejects(read("invalid"), /Invalid initial attachment identifier/);
+  await assert.rejects(
+    read("a".repeat(64), new Response(new Uint8Array(29), { headers: { "content-length": "30" } })),
+    /Incomplete initial attachment/,
+  );
+});

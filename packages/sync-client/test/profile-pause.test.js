@@ -126,3 +126,13 @@ test("a remount during a save waits for the owner's decision before attaching", 
   assert.equal(await calls(), 2);
   release();
 });
+
+test("an unpaired profile does not save a pause preference", async (t) => {
+  const write = t.mock.fn();
+  const { control } = setup(t, { read: async () => null, write });
+  await setImmediate();
+  assert.equal(control.getSnapshot(), "unpaired");
+  await control.setPaused(true);
+  await control.setPaused(false);
+  assert.equal(write.mock.callCount(), 0);
+});
