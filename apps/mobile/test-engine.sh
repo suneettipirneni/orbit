@@ -1,7 +1,12 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-: "${1:?Pass the UDID of an available iOS simulator}"
+: "${1:?Pass the target UDID}"
+if [[ -n "${ORBIT_RECEIPT_FIXTURE:-}" ]]; then
+  : "${DEVELOPMENT_TEAM:?Supply the team for signing the isolated device test host}"
+  PLATFORM_NAME=iphoneos bash build-engine.sh
+  exec bash modules/orbit-anki/test-host/run.sh "$1"
+fi
 PLATFORM_NAME=iphonesimulator bash build-engine.sh
 lib="$PWD/../../packages/anki-core/native/target/aarch64-apple-ios-sim/release"
 cd modules/orbit-anki

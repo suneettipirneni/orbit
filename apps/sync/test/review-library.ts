@@ -50,13 +50,7 @@ export function installReviewImage(directory: string) {
   );
 }
 
-export function prepareCards(
-  db: CoreCollection,
-  mac: string,
-  local: boolean,
-  turns: number,
-  library?: ReviewLibrary,
-) {
+export function prepareReviewLimits(db: CoreCollection, turns: number) {
   if (turns >= 20) {
     const limits = limitCommands(db);
     const { ticket, overrides } = limits.deckLimits({ deckId: 1 });
@@ -65,6 +59,16 @@ export function prepareCards(
       overrides: { ...overrides, deckNew: turns + 1, deckReview: turns + 1 },
     });
   }
+}
+
+export function prepareCards(
+  db: CoreCollection,
+  mac: string,
+  local: boolean,
+  turns: number,
+  library?: ReviewLibrary,
+) {
+  prepareReviewLimits(db, turns);
   if (library) return library.answers;
 
   const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });

@@ -20,4 +20,4 @@ cd ../../apps/mobile/modules/orbit-anki
 link="$PWD/.build/swift-host/$(shasum -a 256 "$archive" | cut -d ' ' -f1)"
 mkdir -p "$link"
 ln -sf "$archive" "$link/liborbit_anki.a"
-exec swift test -c release -Xswiftc -DORBIT_HOST_TESTS -Xlinker -L"$link" --no-parallel
+exec swift test -c release -Xswiftc -DORBIT_HOST_TESTS -Xlinker -L"$link" --no-parallel "$@"

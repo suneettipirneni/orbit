@@ -1,5 +1,5 @@
 # SwiftPM's unhosted test process cannot add Keychain items. Generate a
-# simulator-only host from the same engine and tests without pulling in Expo.
+# separate host from the same engine and tests without pulling in Expo.
 require 'xcodeproj'
 
 root = File.expand_path('..', __dir__)
@@ -7,6 +7,8 @@ project = Xcodeproj::Project.new(File.join(root, '.build', 'Pairing.xcodeproj'))
 host = project.new_target(:application, 'PairingHost', :ios, '18.0')
 tests = project.new_target(:unit_test_bundle, 'CollectionTests', :ios, '18.0')
 tests.add_dependency(host)
+fixture = ENV['ORBIT_RECEIPT_FIXTURE']
+host.resources_build_phase.add_file_reference(project.new_file(fixture)) if fixture
 
 [host, tests].each do |target|
   target.build_configurations.each do |config|
@@ -15,8 +17,9 @@ tests.add_dependency(host)
     settings['GENERATE_INFOPLIST_FILE'] = 'YES'
     settings['SWIFT_VERSION'] = '6.0'
     settings['SWIFT_INCLUDE_PATHS'] = [File.join(root, 'COrbit')]
-    settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = 'DEBUG SWIFT_PACKAGE'
-    settings['SUPPORTED_PLATFORMS'] = 'iphonesimulator'
+    settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = fixture ? 'SWIFT_PACKAGE' : 'DEBUG SWIFT_PACKAGE'
+    settings['SUPPORTED_PLATFORMS'] = fixture ? 'iphoneos' : 'iphonesimulator'
+    settings['TARGETED_DEVICE_FAMILY'] = '1,2'
     if target == host
       settings['PRODUCT_MODULE_NAME'] = 'OrbitAnki'
       settings['ENABLE_TESTABILITY'] = 'YES'

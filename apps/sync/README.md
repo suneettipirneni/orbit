@@ -1938,6 +1938,39 @@ reopens the profile and synchronizes with a second copy. After an ordinary
 Mac and simulator build, rerun only these tests with
 `ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" bash apps/sync/test/commit/run.sh`.
 
+### Mobile grade and note timings
+
+Run the [native workload](benchmark-mobile.ts) from the repository root
+after building the Node addon. It generates a disposable database with
+500 decks, 100,000 cards and one million earlier reviews. The first run
+uses the release Swift host on macOS.
+
+```sh
+node --test apps/sync/benchmark-mobile.ts
+```
+
+For physical devices, complete Xcode setup, install the Rust
+`aarch64-apple-ios` target and use a connected development device with
+a configured signing team. Repeat on iPhone and iPad. Record the model,
+OS, display refresh rate and power mode with each result.
+
+```sh
+ORBIT_TEST_DEVICE="<device UDID>" DEVELOPMENT_TEAM="<team ID>" \
+  node --test apps/sync/benchmark-mobile.ts
+```
+
+The device command builds and installs a separate Release test host.
+It embeds only the generated fixture. The [Swift test](../mobile/modules/orbit-anki/tests/MobileReceiptTests.swift)
+copies it into two temporary profiles, first local and then paired offline.
+It grades 1,000 different cards and edits each answer. It reopens each
+profile, checks the answer against its graded card and verifies the queue.
+A missing result for either operation or profile fails the command.
+
+These timings start at the Swift collection call and stop when it returns.
+They exclude the React Native bridge, rendering, input feedback and network.
+Use the [release workload matrix](../../docs/sync-engine.md#budgets-to-test)
+for those separate measurements.
+
 ### Packaged iPhone review
 
 The Swift test host above exercises the native bridge. To also run the

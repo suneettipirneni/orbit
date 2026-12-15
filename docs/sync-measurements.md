@@ -773,6 +773,30 @@ These are native bridge timings on macOS. The run excluded pairing,
 Keychain operations, UI rendering and network latency. Simulator and
 physical iPhone and iPad performance remain separate checks.
 
+### Mobile collection receipts on Mac
+
+On December 15 the [release Swift host](../apps/sync/benchmark-mobile.ts)
+ran the mobile collection actor on an Apple M1 running macOS 27.2.1 on AC
+power. Both runs copied the same 500-deck, 100,000-card database with
+one million historical reviews. Each mode graded 1,000 distinct cards Easy
+and edited the answer on each graded card. Values are milliseconds.
+
+| Profile        | Grade p95 | Grade p99 | Note save p95 | Note save p99 |
+| -------------- | --------: | --------: | ------------: | ------------: |
+| Local only     |      0.77 |      2.35 |          6.49 |          7.16 |
+| Paired offline |      0.94 |      1.44 |          6.67 |          7.21 |
+
+The [test](../apps/mobile/modules/orbit-anki/tests/MobileReceiptTests.swift)
+timed the Swift grade and save calls, including command receipts. After
+closing and reopening each database, it matched all 1,000 answer texts to
+the original graded card IDs. The paired profile had 2,000 pending operations.
+The local profile had no outbox table.
+
+This measures the collection actor. The React Native bridge, display,
+network activity and physical device storage are outside the timing window.
+Repeat the [device run](../apps/sync/README.md#mobile-grade-and-note-timings)
+on a physical iPhone and iPad before evaluating mobile budgets.
+
 ### Scheduler and durable command receipts
 
 The updated [local benchmark](../apps/sync/benchmark.ts) ran on the same M1
