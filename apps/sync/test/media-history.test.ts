@@ -55,12 +55,13 @@ test(
       entries: [{ cursor: 3, name, previous, incoming }],
       next: null,
     });
-    // The field can also see the ordinary deletion that followed
-    // the conflict. Both kinds of history share the same cursor.
+    // The field also sees the original before the ordered overwrite
+    // and the recording removed after the conflict.
     assert.deepEqual(await engine.call("orbitMediaConflictPage", { before: null, name }), {
       entries: [
         { cursor: 4, name, previous: incoming, incoming: null },
         { cursor: 3, name, previous, incoming },
+        { cursor: 2, name, previous: digest(Buffer.from("base")), incoming: null },
       ],
       next: null,
     });

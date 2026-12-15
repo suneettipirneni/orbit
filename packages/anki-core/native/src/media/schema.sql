@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS previews(name TEXT PRIMARY KEY, through INTEGER NOT N
 CREATE TABLE IF NOT EXISTS conflicts(cursor INTEGER PRIMARY KEY,name TEXT,previous TEXT,incoming TEXT);
 CREATE INDEX IF NOT EXISTS conflicts_by_file ON conflicts(name,cursor);
 
--- A peer can delete the working file while a disconnected device is
+-- A peer can replace or delete a file while an offline device is
 -- writing a note that uses it. Keep the old digest addressable from
 -- that field without manufacturing an unresolved media conflict.
 CREATE TABLE IF NOT EXISTS removed_versions(
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS removed_versions(
 );
 CREATE INDEX IF NOT EXISTS removed_by_file ON removed_versions(name,cursor);
 
--- Move deleted, unfinished seed downloads out of the install queue.
+-- Move superseded, unfinished seed downloads out of the install queue.
 -- Even an older client reading "initial" must never publish these files.
 CREATE TABLE IF NOT EXISTS archived_seed(
     name TEXT PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL,

@@ -8,7 +8,7 @@
 //!
 //! Page by position instead of offset so a new conflict at the front
 //! cannot move an already displayed row onto the next page. An empty
-//! digest means a deletion. A zero-byte file has a real SHA-256 digest.
+//! digest means that side has no saved copy. A zero-byte file has a real SHA-256 digest.
 
 use super::{crypto::valid_digest, state::Store, valid_name, Result};
 use serde_json::{json, Value};
@@ -20,7 +20,8 @@ pub(super) fn page(store: &Store, before: Option<i64>, filter: Option<&str>) -> 
     // last changed thousands of conflicts ago. The (name, cursor) index
     // lets the editor jump straight to it without draining global history.
     let sql = if filter.is_some() {
-        // A normal deletion belongs in the field's version picker.
+        // An ordered replacement or deletion contributes only the old
+        // version. The field already points at the working filename.
         // The global inbox remains limited to competing edits. One log
         // position can occur in only one arm of this ordered union.
         "SELECT cursor,name,previous,incoming FROM conflicts

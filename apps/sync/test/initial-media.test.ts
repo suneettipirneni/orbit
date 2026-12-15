@@ -88,12 +88,20 @@ test("ordered edits and tombstones supersede initial files, including a partiall
   assert.equal(result.cursor, 2);
   assert.equal(result.conflicts, 0);
   assert.equal(result.pending, 0);
-  // The replacement supersedes the live download. Only the deleted
-  // recording remains queued, and its bytes are for private history.
-  assert.equal(result.seedRemaining, 1);
+  // Both originals now belong to private history. The working image is
+  // immediately usable while its predecessor finishes in the background.
+  assert.equal(readFileSync(path("background.bin"), "utf8"), "replacement");
+  assert.equal(result.seedRemaining, 2);
   assert.equal(result.more, true);
   assert.deepEqual((await receiver.conflicts(null, "turn.mp3")).entries, []);
+  // Two remaining image chunks plus one audio chunk. A fresh download
+  // would still be missing the image after these three steps.
+  await receiver.step(false);
+  await receiver.step(false);
   assert.equal((await receiver.step(false)).seedRemaining, undefined);
+  const image = await receiver.conflicts(null, "background.bin");
+  assert.equal(image.entries[0].previous, digest(photo));
+  assert.deepEqual(readFileSync(join(target, "orbit-media", digest(photo))), photo);
   const history = await receiver.conflicts(null, "turn.mp3");
   assert.equal(history.entries[0].previous, digest(audio));
   assert.equal(history.entries[0].incoming, null);
@@ -104,14 +112,23 @@ test("ordered edits and tombstones supersede initial files, including a partiall
 });
 
 test("an offline attachment added before restore survives the initial download", async (t) => {
-  const { pair, open, host, path } = await seeded(t);
+  const { pair, open, host, path, target } = await seeded(t);
   await pair();
   const receiver = open();
   writeFileSync(path("turn.mp3"), "mine");
   receiver.prioritize(["[sound:turn.mp3]"]);
   const page = await receiver.step(false);
   assert.equal(page.cursor, 1);
-  assert.equal(page.seedRemaining, 1);
+  assert.equal(page.seedRemaining, 2);
+  assert.equal(page.conflicts, 1);
+  for (let step = 0; step < 4; step++) await receiver.step(false);
+  assert.equal((await receiver.status()).seedRemaining, undefined);
+  assert.deepEqual(readFileSync(join(target, "orbit-media", digest(audio))), audio);
+  // The recovered original is the earlier side of the conflict. Showing
+  // another entry for the same cursor would duplicate it in the editor.
+  assert.deepEqual((await receiver.conflicts(null, "turn.mp3")).entries, [
+    { cursor: 1, name: "turn.mp3", previous: digest(audio), incoming: digest(Buffer.from("mine")) },
+  ]);
   const sender = open(true);
   await sender.step(false);
   assert.equal(readFileSync(join(host, "turn.mp3"), "utf8"), "mine");

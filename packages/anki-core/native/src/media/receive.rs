@@ -19,7 +19,7 @@ use super::{
     state::Store,
     Result,
 };
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use std::fs::{self, File};
 
 fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
@@ -124,27 +124,37 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
         // The sender may have checked every local note correctly and
         // still missed a reference written offline on another device.
         //
-        //   media: A -> delete A    (ordered, no competing file edit)
+        //   media: A -> B or delete A   (no competing file edit)
         //   notes:       offline note using A -> reaches us later
         //
         // Record the prior digest before advancing confirmed. Conflicting
-        // deletes already have a record below. An untouched remote seed
+        // changes already have a record below. An untouched remote seed
         // has only a promise of bytes. Publish its history entry only
         // after the private download verifies the entire file.
-        if h.hash.is_empty() && !h.base.is_empty() {
-            super::seed_queue::archive(store, cursor, &h.name, &h.base)?;
-            tx.execute(
-                "INSERT INTO removed_versions
-                 SELECT ?1,name,confirmed FROM files
-                 WHERE name=?2 AND confirmed=?3
-                 AND NOT EXISTS(SELECT 1 FROM archived_seed WHERE cursor=?1)",
-                params![cursor, h.name, h.base],
-            )?;
+        // Use the server-ordered predecessor. A device that added a file
+        // before its first download has an empty base, even if a different
+        // recording was already confirmed under the same name.
+        let previous: Option<String> = tx
+            .query_row(
+                "SELECT confirmed FROM files WHERE name=?1 AND confirmed!='' AND confirmed!=?2",
+                params![h.name, h.hash],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(previous) = previous {
+            super::seed_queue::archive(store, cursor, &h.name, &previous)?;
+            if previous == h.base {
+                tx.execute(
+                    "INSERT INTO removed_versions SELECT ?1,?2,?3
+                     WHERE NOT EXISTS(SELECT 1 FROM archived_seed WHERE cursor=?1)",
+                    params![cursor, h.name, previous],
+                )?;
+            }
         }
         // The first completed change supersedes the pairing baseline.
         // A pending recovery now owns its own copy of the manifest.
-        tx.execute("DELETE FROM seed_fallback WHERE name=?1", [&h.name])?;
         super::seed::discard(store, &h.name)?;
+        tx.execute("DELETE FROM seed_fallback WHERE name=?1", [&h.name])?;
         tx.execute("DELETE FROM partial_seek WHERE transfer=?1", [&h.transfer])?;
         tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;
         tx.execute(

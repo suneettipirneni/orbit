@@ -114,11 +114,17 @@ pub fn next(store: &Store, names: &[String]) -> Result<Option<String>> {
 // A local addition or an ordered replacement always supersedes the seed.
 // The staging path is derived locally and cannot address a working file.
 pub fn discard(store: &Store, name: &str) -> Result<()> {
-    if store
-        .db
-        .execute("DELETE FROM initial WHERE name=?1", [name])?
-        > 0
+    // Local edits and previews can arrive before ordered replay decides
+    // which version won. Stop installing, but preserve the original chunk
+    // IDs so replay can still recover the other side of a conflict.
+    if store.db.execute(
+        "INSERT INTO seed_fallback SELECT name,hash,size,chunks FROM initial WHERE name=?1",
+        [name],
+    )? > 0
     {
+        store
+            .db
+            .execute("DELETE FROM initial WHERE name=?1", [name])?;
         let _ = fs::remove_file(part(store, name));
     }
     Ok(())
@@ -234,7 +240,7 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<Option<String>>
         }
         fs::rename(path, store.private.join(&hash))?;
         queue.finish(&tx, &name, &hash)?;
-        // The deletion already advanced the ordered cursor. Only now
+        // The change already advanced the ordered cursor. Only now
         // can an editor read its saved version, potentially many pages
         // back. Use a separate key from "media:<name>" so a reviewer
         // never mistakes private history for a newly installed file.

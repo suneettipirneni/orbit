@@ -209,61 +209,68 @@ test("the operator can invite a second installation, identify its session and re
 });
 
 for (const role of ["publisher", "receiver"]) {
-  test(`external deletion on the ${role} recovers a private copy after restart`, async (t) => {
-    const { root, cleanup, source, name, media } = original(t);
-    const { mac, relay, invitation } = await enroll(source, join(root, "pair"), local);
-    const { url } = await startRelay(cleanup, relay);
-    const folder = role === "publisher" ? mac : join(root, "receiver");
-    if (role === "receiver") {
-      const invite = JSON.parse(readFileSync(invitation, "utf8"));
-      // Small libraries download eagerly. This device starts with the
-      // whole file and has no unfinished download to resume.
-      assert.equal(await joinReplica({ ...invite, url }, folder), 0);
-    }
-    const config = JSON.parse(readFileSync(join(folder, "orbit-sync.json"), "utf8"));
-    const directory = join(folder, "collection.media");
-    const live = join(directory, name);
-    const journal = join(folder, "orbit-media");
-    const open = () => {
-      const client = openOrbitMedia(directory, { ...config, url });
-      cleanup.push(() => client.close());
-      return client;
-    };
-    const client = open();
-    assert.deepEqual(readFileSync(live), media);
-    assert.equal((await client.status()).seedRemaining, undefined);
-    unlinkSync(live);
-    const deletion = await client.step(false);
-    assert.equal(deletion.cursor, 1);
-    assert.deepEqual((await client.conflicts(null, name)).entries, []);
-    assert.equal(deletion.seedRemaining, 1);
-    if (role === "receiver") {
-      // The publisher can still read the original. Replaying this same
-      // deletion must retain the local bytes without fetching them again.
-      const owner = JSON.parse(readFileSync(join(mac, "orbit-sync.json"), "utf8"));
-      const peer = openOrbitMedia(join(mac, "collection.media"), { ...owner, url });
-      cleanup.push(() => peer.close());
-      const replay = await peer.step(false);
-      assert.equal(replay.cursor, 1);
-      assert.equal(replay.seedRemaining, undefined);
-      assert.deepEqual(readFileSync(join(mac, "orbit-media", digest(media))), media);
-      assert(!existsSync(join(mac, "collection.media", name)));
-    }
-    assert(!readFileSync(join(journal, "seed.json")).includes(config.seedKey));
-    // First chunk is durable, but it cannot yet satisfy a history read.
-    assert.equal((await client.step(false)).seedRemaining, 1);
-    client.close();
+  for (const change of ["deletion", "replacement"]) {
+    test(`external ${change} on the ${role} recovers a private copy after restart`, async (t) => {
+      const { root, cleanup, source, name, media } = original(t);
+      const { mac, relay, invitation } = await enroll(source, join(root, "pair"), local);
+      const { url } = await startRelay(cleanup, relay);
+      const folder = role === "publisher" ? mac : join(root, "receiver");
+      if (role === "receiver") {
+        const invite = JSON.parse(readFileSync(invitation, "utf8"));
+        // Small libraries download eagerly. This device starts with the
+        // whole file and has no unfinished download to resume.
+        assert.equal(await joinReplica({ ...invite, url }, folder), 0);
+      }
+      const config = JSON.parse(readFileSync(join(folder, "orbit-sync.json"), "utf8"));
+      const directory = join(folder, "collection.media");
+      const live = join(directory, name);
+      const journal = join(folder, "orbit-media");
+      const open = () => {
+        const client = openOrbitMedia(directory, { ...config, url });
+        cleanup.push(() => client.close());
+        return client;
+      };
+      const client = open();
+      assert.deepEqual(readFileSync(live), media);
+      assert.equal((await client.status()).seedRemaining, undefined);
+      const checkLive = (path: string) => {
+        if (change === "deletion") assert(!existsSync(path));
+        else assert.equal(readFileSync(path, "utf8"), "new recording");
+      };
+      if (change === "deletion") unlinkSync(live);
+      else writeFileSync(live, "new recording");
+      const result = await client.step(false);
+      assert.equal(result.cursor, 1);
+      assert.deepEqual((await client.conflicts(null, name)).entries, []);
+      assert.equal(result.seedRemaining, 1);
+      if (role === "receiver") {
+        // The publisher can still read the original. Replaying this same
+        // change must retain the local bytes without fetching them again.
+        const owner = JSON.parse(readFileSync(join(mac, "orbit-sync.json"), "utf8"));
+        const peer = openOrbitMedia(join(mac, "collection.media"), { ...owner, url });
+        cleanup.push(() => peer.close());
+        const replay = await peer.step(false);
+        assert.equal(replay.cursor, 1);
+        assert.equal(replay.seedRemaining, undefined);
+        assert.deepEqual(readFileSync(join(mac, "orbit-media", digest(media))), media);
+        checkLive(join(mac, "collection.media", name));
+      }
+      assert(!readFileSync(join(journal, "seed.json")).includes(config.seedKey));
+      // First chunk is durable, but it cannot yet satisfy a history read.
+      assert.equal((await client.step(false)).seedRemaining, 1);
+      client.close();
 
-    const resumed = open();
-    const page = await resumed.step(false);
-    assert.equal(page.seedRemaining, undefined);
-    assert.equal(page.cursor, 1);
-    assert(page.keys?.includes("media-history:" + name));
-    assert.deepEqual((await resumed.conflicts(null, name)).entries, [
-      { cursor: 1, name, previous: digest(media), incoming: null },
-    ]);
-    assert.deepEqual(readFileSync(join(journal, digest(media))), media);
-    assert(!existsSync(live));
-    assert.deepEqual((await resumed.pending()).packets, []);
-  });
+      const resumed = open();
+      const page = await resumed.step(false);
+      assert.equal(page.seedRemaining, undefined);
+      assert.equal(page.cursor, 1);
+      assert(page.keys?.includes("media-history:" + name));
+      assert.deepEqual((await resumed.conflicts(null, name)).entries, [
+        { cursor: 1, name, previous: digest(media), incoming: null },
+      ]);
+      assert.deepEqual(readFileSync(join(journal, digest(media))), media);
+      checkLive(live);
+      assert.deepEqual((await resumed.pending()).packets, []);
+    });
+  }
 }

@@ -455,8 +455,8 @@ still need to catch up on changes made since enrollment.
   cannot become a deletion. New local files and ordered replacements supersede
   outstanding downloads for the working folder. A failed chunk moves behind other work and retries
   with backoff. If a seed object is missing, restore it from a relay backup.
-- When a peer deletes a file before its initial download finishes, Orbit
-  keeps the checkpoint and finishes the download privately. A disconnected
+- When a peer replaces or deletes a file before its initial download
+  finishes, Orbit keeps the checkpoint and finishes the original privately. A disconnected
   device may still have a note referencing that file. The download counts
   toward the remaining files and yields to current attachments. Once verified,
   the old version appears in **Saved versions** for that field. Recovery
@@ -464,9 +464,12 @@ still need to catch up on changes made since enrollment.
   Finish these downloads before rotating to a new relay generation.
 - New pairings also keep the encrypted chunk IDs for nonempty attachments
   already present at pairing, including on the publishing Mac. If another
-  app deletes the original before Orbit archives it, Orbit can download
-  the original privately after the deletion syncs. An intact local copy
-  takes priority. Only verified bytes appear in **Saved versions**.
+  app overwrites or deletes the original before Orbit archives it, Orbit
+  can download the original privately after the change syncs. An intact
+  local copy takes priority. For ordered edits, the previous version appears in
+  **Saved versions** once its bytes have been verified. A competing edit
+  has one entry for both versions. If the original is still downloading,
+  wait for attachment sync to finish before recovering it.
   Keep the initial relay objects available. Older inventories that recorded
   only the file digest cannot reconstruct a lost original this way.
 - If a referenced local image or recording is missing, the reviewer offers

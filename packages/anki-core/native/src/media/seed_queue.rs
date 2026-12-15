@@ -1,16 +1,16 @@
-//! A deletion may arrive while a new device has only the first chunk.
+//! A change can supersede a file after just one chunk has arrived.
 //! Keep the authenticated manifest and its partial file together. The
-//! same download can now finish without ever restoring the deleted path.
+//! same download can now finish without touching the newer working file.
 //!
 //!   initial -------- verified digest -------> install
 //!      |
-//!      +-- ordered delete --> archived_seed --> removed_versions
+//!      +-- replace/delete --> archived_seed --> removed_versions
 //!                               (private)       (field history)
 //!                                  ^
 //!   seed_fallback -- original lost before local archival
 //!
 //! Keeping the queues separate also protects a profile opened by a build
-//! that only understands initial downloads. It cannot install a deleted
+//! that only understands initial downloads. It cannot install an obsolete
 //! seed. The only SQL identifiers below come from this closed enum.
 
 use rusqlite::{params, Connection, OptionalExtension, Result};
@@ -49,10 +49,13 @@ impl Queue {
 
     pub(super) fn finish(self, db: &Connection, name: &str, hash: &str) -> Result<()> {
         match self {
-            Self::Live => db.execute("INSERT INTO install VALUES(?1,?2)", params![name,hash])?,
+            Self::Live => db.execute("INSERT INTO install VALUES(?1,?2)", params![name, hash])?,
+            // A competing edit already has a history row with both digests.
+            // Finishing its download must not add a second picker entry.
             Self::Archive => db.execute(
-                "INSERT INTO removed_versions SELECT cursor,name,hash FROM archived_seed WHERE name=?1 AND hash=?2",
-                params![name,hash],
+                "INSERT INTO removed_versions SELECT cursor,name,hash FROM archived_seed
+                 WHERE name=?1 AND hash=?2 AND cursor NOT IN (SELECT cursor FROM conflicts)",
+                params![name, hash],
             )?,
         };
         db.execute(
@@ -69,16 +72,14 @@ pub(super) fn archive(
     store: &super::state::Store,
     cursor: i64,
     name: &str,
-    base: &str,
+    previous: &str,
 ) -> Result<()> {
     let db = &store.db;
     let moved = db.execute(
         "INSERT INTO archived_seed(name,hash,size,chunks,next,position,offset,failures,cursor)
          SELECT name,hash,size,chunks,next,position,offset,failures,?1 FROM initial
-         WHERE name=?2 AND hash=?3 AND EXISTS(
-           SELECT 1 FROM files WHERE name=?2 AND confirmed=?3
-         )",
-        params![cursor, name, base],
+         WHERE name=?2 AND hash=?3",
+        params![cursor, name, previous],
     )?;
     if moved == 1 {
         db.execute("DELETE FROM initial WHERE name=?1", [name])?;
@@ -89,15 +90,12 @@ pub(super) fn archive(
     // the file. Prefer a verified private or working copy. Finder may
     // have removed the only working copy before the first media scan.
     // In that case recover privately from the original encrypted chunks.
-    // Compare the confirmed digest too, so a stale deletion cannot claim
-    // a newer recording that happens to share the same filename.
     let fallback = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM seed_fallback JOIN files USING(name)
-         WHERE name=?1 AND hash=?2 AND confirmed=?2)",
-        params![name, base],
+        "SELECT EXISTS(SELECT 1 FROM seed_fallback WHERE name=?1 AND hash=?2)",
+        params![name, previous],
         |row| row.get::<_, bool>(0),
     )?;
-    if fallback && super::archive::retain(store, name, base).is_err() {
+    if fallback && super::archive::retain(store, name, previous).is_err() {
         db.execute(
             "INSERT INTO archived_seed(name,hash,size,chunks,next,position,offset,failures,cursor)
              SELECT name,hash,size,chunks,json_extract(chunks,'$[0]'),0,0,0,?2
