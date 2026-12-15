@@ -144,7 +144,12 @@ export function startSession(
         }),
       );
       if (page.changed) {
-        invalidate(page.keys ?? [scope]);
+        // Row hints narrow the work for detail screens. They cannot
+        // replace the channel itself. A library watching "collection"
+        // must refresh even when a bridge returns only "notes:[1]".
+        // The cache deduplicates handles watching both dependencies.
+        const keys = page.keys ?? [];
+        invalidate(keys.includes(scope) ? keys : [scope, ...keys]);
         adapter.changed?.(page.keys ?? [scope], reviewChanged);
       }
       if (recovery) {

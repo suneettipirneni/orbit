@@ -21,6 +21,7 @@ import { libraryCommands, studyTiming } from "./library.ts";
 import { maintenanceCommands } from "./maintenance/index.ts";
 import { createSyncController } from "./sync/index.ts";
 import { checkReplicaFiles } from "./replica-files.ts";
+import { outlookRevision } from "./outlook-revision.ts";
 import { openOrbitSync } from "./orbit-sync.ts";
 import { backupFolder } from "./transfers/backups.ts";
 import { transferCommands } from "./transfers/index.ts";
@@ -48,6 +49,7 @@ export function openOwner(
     if (event === "reopenAfterFullSync") replaced = true;
     else notify(event);
   });
+  const outlook = outlookRevision(collectionId);
   const orbit = openOrbitSync(
     core,
     (event) => {
@@ -60,6 +62,9 @@ export function openOwner(
     },
     enqueue,
     (keys) => {
+      // Both locally captured writes and each committed replay prefix
+      // pass through here before another command can read the library.
+      outlook.observe(keys);
       const invalidated = invalidateReview(keys);
       if (invalidated) notify("reviewInvalidated");
       return invalidated;
@@ -96,7 +101,7 @@ export function openOwner(
         released = true;
       },
     }),
-    ...libraryCommands(browser, profile, legacySidebar),
+    ...libraryCommands(browser, profile, legacySidebar, orbit ? outlook.read : undefined),
     ...study,
     applyCollectionHistory: history.apply,
     collectionReadContext(input: Commands["collectionReadContext"]["input"]) {
@@ -127,6 +132,7 @@ export function openOwner(
   history.update();
   return {
     routes,
+    outlook,
     history,
     sync,
     orbit,

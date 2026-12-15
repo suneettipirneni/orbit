@@ -104,7 +104,9 @@ export function DeckLibrary({
   const ready = (d: DeckRow) => d.new + d.learning + d.review > 0;
   const nextDeck = deck && ready(deck) ? deck : top.find(ready);
   useIdleReviewer(data.desktop && active && !!nextDeck);
-  const outlook = useStatistics(7, undefined, data.fetchedAt);
+  // A paired owner can prove that only deck names or note text
+  // changed. Older and unpaired owners still refresh on each fetch.
+  const outlook = useStatistics(7, undefined, data.outlookRevision ?? data.fetchedAt);
   const scheduled = useScheduledCards(
     deck ? deckQuery(data.decks, deck.id) : "",
     data.fetchedAt,

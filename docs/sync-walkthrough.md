@@ -175,6 +175,31 @@ The [TypeScript client](../packages/sync-client/src/index.ts) separates local co
 
 In React, [useLiveQuery](../packages/react-hooks/src/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
 
+### When will an open library reflect the answer?
+
+A laptop with the same collection usually has a request waiting at the server.
+As soon as the server records a decision, it can return that request. The laptop
+checks the encrypted change and commits it before notifying React.
+
+```text
+                      local read A
+                       +---------+
+Mac receives rename -->|         |  result already stale, discard
+Mac receives grade -------->|    |
+                                 +---- local read B ----+
+React shows            old name, old total              new name, new total
+```
+
+Why discard A? A redraw showing a new name with yesterday's review count could
+make a student wonder whether the grade got lost. A second local read covers
+both edits. The old screen stays usable while it runs. A [browser test](../apps/sync/test/live-library.test.ts)
+controls exactly when each local read returns.
+
+[The React hook](../packages/sync-client/README.md#from-a-peer-edit-to-a-react-render)
+can subscribe to just one number. The library itself also tracks whether
+the whole-collection chart needs to be rebuilt. A deck rename by itself
+keeps the chart, while a grade or a study-day change refreshes it.
+
 ## 3. What if both devices answered the card?
 
 The server has a numbered list of changes, called the **log**. It also remembers the most recent accepted edit for each independently editable value. That edit's ID is the **version** of that value. The card's version might be P even though the whole collection is at position 41.

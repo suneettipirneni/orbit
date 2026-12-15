@@ -21,7 +21,12 @@ export function studyTiming(core: CoreCollection) {
   return { today: daysElapsed, cutoff: Number(nextDayAt) };
 }
 
-export function libraryCommands(core: CoreCollection, profile: string, legacySidebar = false) {
+export function libraryCommands(
+  core: CoreCollection,
+  profile: string,
+  legacySidebar = false,
+  outlook?: (today: number, cutoff: number) => string,
+) {
   // Persist by ID so artwork follows a deck through moves and renames. Review
   // windows and the card browser only have canonical paths, so resolve on read.
   function savedCovers() {
@@ -93,7 +98,7 @@ export function libraryCommands(core: CoreCollection, profile: string, legacySid
         null,
         0,
       );
-      const { cutoff } = studyTiming(core);
+      const { today, cutoff } = studyTiming(core);
       const start = new Date(cutoff * 1000);
       start.setDate(start.getDate() - 1);
       const [[count, ms]] = core.query(
@@ -105,6 +110,7 @@ export function libraryCommands(core: CoreCollection, profile: string, legacySid
       const searches = config<Record<string, string>>(core, "savedFilters", {});
       return {
         nextDayAt: cutoff,
+        ...(outlook && { outlookRevision: outlook(today, cutoff) }),
         profile,
         decks,
         reviewed: Number(count),

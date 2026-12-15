@@ -413,6 +413,64 @@ never fetches attachments. The [web host](../../apps/web/src/components/sync/rev
 listens to installation events from the primary window. The [iOS host](../../apps/mobile/src/review-media-notice.tsx)
 subscribes to the same client's media store.
 
+## From a peer edit to a React render
+
+Say a phone grades a card while a laptop displays the library. The laptop
+already has a copy of that collection. A live query reads the copy. Its
+subscription tells React when the result of that read might have changed.
+
+```text
+Phone              Rust relay             Laptop
+local grade -----> order the edit ------> waiting request returns
+                   check its version                |
+                                                    v
+                                         apply decision in SQLite
+                                                    |
+                                         refresh affected queries
+                                                    |
+                                         publish the new snapshot
+                                                    |
+                                         React reads the selection
+```
+
+The idle request is a long poll. The server can reply as soon as a change
+arrives. The timeout lets a quiet device renew the request. The timeout
+does not set the normal delay between an edit and its arrival.
+
+```tsx
+// Prepare once per open profile. readLibrary reads this device's database.
+const library = client.preload({
+  key: "library",
+  dependencies: ["collection"],
+  load: readLibrary,
+});
+
+function ReviewedToday() {
+  const reviewed = useLiveQuery(library, (view) => view.reviewed);
+  return <span>{reviewed} reviewed today</span>;
+}
+```
+
+The key shares a cached read. The dependencies tell the client which
+committed changes to follow. Use `collection` for a whole-library view or
+when the host cannot always identify individual rows. A narrower query
+can watch `notes:[1]` if its adapter reliably reports that key. A page
+matching two dependencies still runs the loader once. An acknowledgement
+with no changed rows leaves the query alone. The selector above returns a
+number, so a deck rename alone does not change its selected snapshot.
+
+A warm query stays visible during a local reread. If another update arrives
+mid-read, discard that result and read again before publishing. The
+[Chrome regression test](../../apps/sync/test/live-library.test.ts) holds
+a rename result until a later grade has arrived. The [web workspace](../../apps/web/src/components/workspace/use-library.ts)
+also accepts owner and other-tab notifications. The [mobile library](../../apps/mobile/src/use-library.ts)
+subscribes directly to `collection`.
+
+An offline or suspended client catches up on reconnect or resume. A server
+decision can preserve a competing answer for comparison without replacing
+the accepted grade. The [active reviewer](../../apps/sync/test/review-window.test.ts)
+protects the face someone is already reading.
+
 ## React 19
 
 Create the client, adapter and local query handle once per collection, outside render.

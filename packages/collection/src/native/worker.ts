@@ -153,6 +153,8 @@ async function dispatch(
       // writes, and local profiles have no Orbit journal at all.
       const scope = current.orbit?.localCommit();
       const history = current.history.update();
+      // An undo-stack change without captured row keys has unknown scope.
+      if (history && !scope) current.outlook.observe([]);
       const set = command === "editStudySet" || command === "decideStudyPatch";
       if (scope || history || set) {
         const target = scope ?? (set && !history ? "workspace" : "review");

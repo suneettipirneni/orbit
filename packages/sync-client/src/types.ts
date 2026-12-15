@@ -23,6 +23,12 @@ export interface Store<T> {
  */
 export type LiveQuery<T> = {
   key: string;
+  /**
+   * "collection" matches every changed collection page. "media"
+   * matches completed attachment changes. Narrower keys only match
+   * when the adapter supplies them. A query key alone does not create
+   * a subscription to remote changes.
+   */
   dependencies?: readonly string[];
   load: (signal: AbortSignal) => Promise<T> | T;
   /**
@@ -95,6 +101,7 @@ export interface SyncPage extends SyncRecovery {
   more: boolean;
   /** True when readers need fresh data. An echo can advance cursor with changed=false. */
   changed: boolean;
+  /** Additional local dependencies to refresh, such as "notes:[1]". */
   keys?: readonly string[];
 }
 

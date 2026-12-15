@@ -10,7 +10,11 @@ function loadReport(input: Commands["statistics"]["input"], signal: AbortSignal)
 function loadHours(input: Commands["hourlyReviews"]["input"], signal: AbortSignal) {
   return request("hourlyReviews", input, signal);
 }
-export function useStatistics(days: StatisticsDays, deckId: number | undefined, revision: number) {
+export function useStatistics(
+  days: StatisticsDays,
+  deckId: number | undefined,
+  revision: number | string,
+) {
   const input = useMemo(() => ({ days, deckId }), [days, deckId]);
   return useAsyncRead(loadReport, input, revision, { reuseOnResume: true });
 }

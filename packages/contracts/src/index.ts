@@ -148,6 +148,8 @@ export interface DeckRow {
 }
 
 export interface Library {
+  /** Identity of the whole collection's history and forecast, independent of deck names. */
+  outlookRevision?: string;
   /** Next study-day boundary, as Unix seconds from the active scheduler. */
   nextDayAt: number;
   savedSearches: SavedSearch[];
