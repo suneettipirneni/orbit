@@ -98,7 +98,8 @@ pub(super) fn export(
     };
     let nonce = hex::encode(super::crypto::random()?);
     let target = cache.join(format!("attachment-{cursor}-{nonce}.{extension}"));
-    verified_copy(store, digest, &target)?;
+    super::archive::verified_stage(&store.private.join(digest), cache, digest)?
+        .persist_noclobber(&target)?;
     Ok(json!({"path":target}))
 }
 
@@ -113,10 +114,4 @@ pub(super) fn recorded_name(store: &Store, cursor: i64, digest: &str) -> Result<
         |row| row.get(0),
     )?;
     Ok(name)
-}
-
-// The share sheet and the editor both receive independent, verified
-// copies. A writable link to the archive itself could destroy history.
-pub(super) fn verified_copy(store: &Store, digest: &str, target: &std::path::Path) -> Result<()> {
-    super::archive::copy_verified(&store.private.join(digest), target, digest)
 }

@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { linkSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import { digest } from "../pairing/format.ts";
+import { devices } from "./media-fixture.ts";
+
+test("a download after interrupted publication cannot overwrite the previous recording", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  const receiver = open(phone);
+  const first = receiver.path("answer.mp3");
+  writeFileSync(sender.path("answer.mp3"), "the original recording");
+  await sender.step(false);
+  assert.equal((await receiver.step(false)).cursor, 1);
+  receiver.close();
+
+  // Recreate a crash on an older build between hard_link and unlink.
+  // Both names point to one inode. SQLite still says to install the
+  // recording because the process never reached its final transaction.
+  const journal = join(phone, "orbit-media");
+  linkSync(first, join(journal, "publish.tmp"));
+  {
+    using db = new DatabaseSync(join(journal, "state.sqlite"));
+    db.exec(`INSERT INTO install SELECT name,confirmed FROM files WHERE name='answer.mp3';
+             UPDATE files SET local='',stamp=NULL WHERE name='answer.mp3'`);
+  }
+  const restarted = open(phone);
+  assert.deepEqual((await restarted.pending()).packets, []);
+  assert.equal(readFileSync(first, "utf8"), "the original recording");
+
+  writeFileSync(sender.path("question.mp3"), "a different recording");
+  await sender.step(false);
+  assert.equal((await restarted.step(false)).cursor, 2);
+  assert.equal(readFileSync(restarted.path("question.mp3"), "utf8"), "a different recording");
+  assert.equal(readFileSync(first, "utf8"), "the original recording");
+  assert.deepEqual((await restarted.pending()).packets, []);
+});
+
+test("a damaged replacement leaves the live file intact and can resume after repair", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  const receiver = open(phone);
+  const name = "chart.png";
+  writeFileSync(sender.path(name), "original");
+  await sender.step(false);
+  await receiver.step(false);
+  receiver.close();
+
+  // SQLite accepted an install intent, but the object on disk lost
+  // bytes before the installer could copy it. Repair only that object.
+  const journal = join(phone, "orbit-media");
+  const replacement = Buffer.from("replacement");
+  const hash = digest(replacement);
+  const object = join(journal, hash);
+  writeFileSync(object, replacement.subarray(0, 3));
+  {
+    using db = new DatabaseSync(join(journal, "state.sqlite"));
+    db.prepare("UPDATE files SET confirmed=? WHERE name=?").run(hash, name);
+    db.prepare("INSERT INTO install VALUES(?,?)").run(name, hash);
+  }
+  // SQLite may create or retire its own journal files on open. Every
+  // other directory entry should survive unchanged after failed staging.
+  const objects = () =>
+    readdirSync(journal)
+      .filter((name) => !name.startsWith("state.sqlite"))
+      .sort();
+  const before = objects();
+  const restarted = open(phone);
+  await assert.rejects(restarted.pending(), /Damaged attachment copy/);
+  assert.equal(readFileSync(restarted.path(name), "utf8"), "original");
+  assert.deepEqual(objects(), before);
+
+  writeFileSync(object, replacement);
+  assert.deepEqual((await restarted.pending()).packets, []);
+  assert.deepEqual(readFileSync(restarted.path(name)), replacement);
+  // Subsequent edits must never reach the recovery object.
+  writeFileSync(restarted.path(name), "later edit");
+  assert.deepEqual(readFileSync(object), replacement);
+});

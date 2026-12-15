@@ -13,7 +13,7 @@
 
 use super::{capture, state::Store, valid_name, Result};
 use rusqlite::params;
-use std::fs::{self, File};
+use std::fs;
 
 pub fn recover(store: &Store) -> Result<Vec<String>> {
     let mut changed = vec![];
@@ -47,15 +47,15 @@ pub fn recover(store: &Store) -> Result<Vec<String>> {
                 capture::record(store, &name)?;
                 continue;
             }
-            let staged = store.private.join("publish.tmp");
-            if !hash.is_empty() {
-                fs::copy(store.private.join(&hash), &staged)?;
-                let mut file = File::open(&staged)?;
-                if capture::hash(&mut file)? != hash {
-                    return Err("Damaged media object.".into());
-                }
-                file.sync_all()?;
-            }
+            let staged = if hash.is_empty() {
+                None
+            } else {
+                Some(super::archive::verified_stage(
+                    &store.private.join(&hash),
+                    &store.private,
+                    &hash,
+                )?)
+            };
             // Save the previous file before swapping. This also retains
             // deleted seed content, which was never sent over the media log.
             if !actual.is_empty() {
@@ -64,14 +64,15 @@ pub fn recover(store: &Store) -> Result<Vec<String>> {
             if capture::inspect(&live)?.0 != actual {
                 return Err("Media changed during install.".into());
             }
-            if hash.is_empty() {
-                fs::remove_file(&live)?;
-            } else if actual.is_empty() {
-                // Publish new files without overwriting a simultaneous add.
-                fs::hard_link(&staged, &live)?;
-                fs::remove_file(staged)?;
-            } else {
-                fs::rename(staged, &live)?;
+            match staged {
+                None => fs::remove_file(&live)?,
+                Some(file) if actual.is_empty() => {
+                    // An editor may have added this file since the last check.
+                    file.persist_noclobber(&live)?;
+                }
+                Some(file) => {
+                    file.persist(&live)?;
+                }
             }
             changed.push(format!("media:{name}"));
         }

@@ -12,9 +12,12 @@
 use super::{capture, crypto, state::Store, valid_name, Result};
 use rusqlite::OptionalExtension;
 use std::{
-    fs,
+    fs::File,
+    io::{self, Seek},
     path::{Path, PathBuf},
 };
+
+use tempfile::NamedTempFile;
 
 pub(crate) fn before_trash(media: PathBuf, key: &str, names: &[String]) -> Result<()> {
     let store = Store::open(media, key)?;
@@ -45,49 +48,36 @@ pub(super) fn retain(store: &Store, name: &str, digest: &str) -> Result<()> {
     if capture::inspect(&target)?.0 == digest {
         return Ok(());
     }
-    let stage = store
-        .private
-        .join(format!("retain-{}.tmp", hex::encode(crypto::random()?)));
-    copy_verified(&store.media.join(name), &stage, digest)?;
-    if let Err(error) = fs::rename(&stage, target) {
-        let _ = fs::remove_file(stage);
-        return Err(error.into());
-    }
+    verified_stage(&store.media.join(name), &store.private, digest)?.persist(target)?;
     Ok(())
 }
 
-// The working path and any exported copy must be independent of the
-// archive. A hard link would let a later in-place edit rewrite history.
-pub(super) fn copy_verified(source: &Path, target: &Path, digest: &str) -> Result<()> {
-    use std::fs::{self, File, OpenOptions};
-    use std::io::{self, Seek};
-
+// Each publication gets a fresh file. Reusing even a private scratch
+// pathname is unsafe after an interrupted hard-link publication:
+//
+//     publish.tmp ---+
+//                    +--> same bytes on disk
+//     answer.mp3 ----+
+//
+// Opening the old scratch name for writing would truncate the answer.
+// A newly created inode also keeps a later edit to the working file
+// independent of the archived version. The caller chooses the directory
+// so publishing the result never requires a cross-volume rename.
+pub(super) fn verified_stage(source: &Path, folder: &Path, digest: &str) -> Result<NamedTempFile> {
     if !source.symlink_metadata()?.is_file() {
         return Err("Missing attachment copy.".into());
     }
     let mut input = File::open(source)?;
-    let mut options = OpenOptions::new();
-    options.create_new(true).read(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+    let mut stage = NamedTempFile::new_in(folder)?;
+    let output = stage.as_file_mut();
+    // Verify the actual copied bytes, including edits racing the copy.
+    // Both passes use bounded buffers even for a long recording. Dropping
+    // the stage removes the partial copy on every error path.
+    io::copy(&mut input, output)?;
+    output.rewind()?;
+    if capture::hash(output)? != digest {
+        return Err("Damaged attachment copy.".into());
     }
-    let mut output = options.open(target)?;
-    // Verify the actual exported bytes, including edits that raced the
-    // copy. Both passes use bounded buffers even for a long recording.
-    let result = (|| {
-        io::copy(&mut input, &mut output)?;
-        output.rewind()?;
-        if super::capture::hash(&mut output)? != digest {
-            return Err("Damaged attachment copy.".into());
-        }
-        output.sync_all()?;
-        Ok(())
-    })();
-    if result.is_err() {
-        drop(output);
-        let _ = fs::remove_file(target);
-    }
-    result
+    output.sync_all()?;
+    Ok(stage)
 }

@@ -4,14 +4,14 @@
 //!
 //!   archive -> verified temporary file -> new working name -> draft
 //!                        |                      |
-//!                 always unlink          never overwrite
+//!                 discard on error          never overwrite
 //!
 //! Saving the draft later uses ordinary note capture and its media jobs.
 //! Discarding it may leave an unused copy but cannot redirect other notes.
 
-use super::{capture, crypto, history, state::Store, Result};
+use super::{archive, capture, history, state::Store, Result};
 use serde_json::{json, Value};
-use std::{fs, io::ErrorKind};
+use std::io::ErrorKind;
 
 pub(super) fn recover(store: &Store, cursor: i64, digest: &str, original: &str) -> Result<Value> {
     if history::recorded_name(store, cursor, digest)? != original {
@@ -36,17 +36,10 @@ pub(super) fn recover(store: &Store, cursor: i64, digest: &str, original: &str) 
     };
     let name = format!("{prefix}{stem}{}.{ext}", &digest[..32]);
     let target = store.media.join(&name);
-    let stage = store
-        .private
-        .join(format!("recover-{}.tmp", hex::encode(crypto::random()?)));
-    history::verified_copy(store, digest, &stage)?;
-    // Both folders belong to the same profile. A hard link publishes the
-    // completed copy atomically and fails if another writer got there first.
-    let published = fs::hard_link(&stage, &target);
-    fs::remove_file(stage)?;
-    match published {
-        Ok(()) => {}
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+    let stage = archive::verified_stage(&store.private.join(digest), &store.private, digest)?;
+    match stage.persist_noclobber(&target) {
+        Ok(_) => {}
+        Err(error) if error.error.kind() == ErrorKind::AlreadyExists => {
             if capture::inspect(&target)?.0 != digest {
                 return Err("A different file already uses this name.".into());
             }
