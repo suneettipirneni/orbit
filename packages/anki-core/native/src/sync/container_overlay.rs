@@ -13,7 +13,7 @@
 //! local deletion has hidden P. Keeping a row visible never changes the
 //! server's version. The hold and its release are durable parts of replay.
 
-use super::{decks, packet, rows::TABLES, versions::containers::Parent};
+use super::{names, packet, rows::TABLES, versions::containers::Parent};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde_json::Value;
 
@@ -111,7 +111,7 @@ pub(super) fn finish(
         if value != live {
             if matches!(parent, Parent::Deck(_)) {
                 let confirmed = value.clone();
-                decks::resolve(db, &confirmed, &mut value, true, changed)?;
+                names::resolve(table, db, &confirmed, &mut value, true, changed)?;
             }
             spec.write(db, &key, &value)?;
             changed.push(spec.invalidation(&key));

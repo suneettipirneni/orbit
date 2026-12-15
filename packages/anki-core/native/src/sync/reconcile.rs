@@ -30,7 +30,7 @@ pub(super) mod layouts;
 mod parts;
 mod presets;
 
-use super::{apply::Decoded, conflicts, decks, merge, review_time, versions};
+use super::{apply::Decoded, conflicts, merge, names, review_time, versions};
 use parts::PartMoves;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 
@@ -186,8 +186,8 @@ pub(super) fn reconcile(
             count += layouts.hold(tx, spec, &k, &base, &value)?;
         }
         let publish = count <= i64::from(own);
-        if spec.name == "decks" && (value[1] != base[1] || value[1] != live[1]) {
-            decks::resolve(tx, &base, &mut value, publish, &mut changed)?;
+        if value[1] != base[1] || value[1] != live[1] {
+            names::resolve(spec.name, tx, &base, &mut value, publish, &mut changed)?;
         }
         if !publish {
             tx.prepare_cached(

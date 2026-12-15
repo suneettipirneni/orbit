@@ -486,10 +486,22 @@ The writer checks the full digest before reusing a file. No server request
 is involved. The [two-replica test](../apps/sync/test/media-collision.test.ts)
 restarts both authors and sends the notes and files in different orders.
 
-This rule applies to new editor uploads and desktop file picks. Existing
-references stay intact. Local-only profiles retain Anki's naming behavior.
-Replacing a file in place still changes every reference to that filename.
-Concurrent external replacements require a separate recovery decision.
+The [paired deck importer](../packages/anki-core/native/patches/import_media.rs)
+also hashes each ordinary attachment before Anki rewrites the note fields.
+It reads decoded bytes so a legacy deck, a compressed deck and the editor
+agree on the same filename. This costs an extra streaming read per file.
+If the destination already holds different bytes, the import stops before
+saving notes. Local-only imports retain Anki's original naming behavior.
+
+Two decks can also carry different note types with the same name. Each
+note points to its type by ID, so the [name resolver](../packages/anki-core/native/src/sync/names.rs)
+keeps both IDs and uses relay order to decide which type gets a suffix.
+All devices derive the same names without sending those names to the server.
+
+Static assets such as `_logo.png` may be referenced literally in a template
+or CSS. They keep Anki's original handling because rewriting note fields
+alone would break those references. Replacing a file in place also changes
+every reference to that filename. Both cases still need collision handling.
 
 ### What if the picture is the question?
 

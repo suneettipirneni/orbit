@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
+import { contentMediaFilename } from "../../../packages/anki-renderer/src/node/media-filename.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { mediaJobs } from "../../../packages/collection/src/native/orbit-media-jobs.ts";
@@ -57,6 +61,22 @@ test("offline attachments with identical input names retain the bytes each note 
     db.invoke("UpdateNotes", { notes: [note] });
     db.close();
   }
+  const peers = await exchange(group);
+  for (const { db } of peers) {
+    const notes = db.query("SELECT id FROM notes ORDER BY id LIMIT 2");
+    for (const [i, [nid]] of notes.entries()) {
+      const { fields } = db.invoke<{ fields: string[] }>("GetNote", { nid });
+      assert.equal(fields[1], saved[i].html);
+      assert.deepEqual(readFileSync(join(db.mediaDirectory, saved[i].picture)), saved[i].image);
+      assert.deepEqual(readFileSync(join(db.mediaDirectory, saved[i].audio)), saved[i].sound);
+    }
+  }
+});
+
+// Publish notes first, then files in reverse device order. The outcome
+// must not depend on the relay processing both streams in lockstep.
+async function exchange(group: ReturnType<typeof fixture>) {
+  const folders = [group.mac, group.phone];
   group.config.url = (await group.startRelay()).url;
   const peers = folders.map((folder) => group.connect(folder));
   await checkReplicas(peers, 0);
@@ -77,13 +97,82 @@ test("offline attachments with identical input names retain the bytes each note 
       if (!page.more && !page.pending) break;
     }
   }
-  for (const { db } of peers) {
-    const notes = db.query("SELECT id FROM notes ORDER BY id LIMIT 2");
-    for (const [i, [nid]] of notes.entries()) {
-      const { fields } = db.invoke<{ fields: string[] }>("GetNote", { nid });
-      assert.equal(fields[1], saved[i].html);
-      assert.deepEqual(readFileSync(join(db.mediaDirectory, saved[i].picture)), saved[i].image);
-      assert.deepEqual(readFileSync(join(db.mediaDirectory, saved[i].audio)), saved[i].sound);
+  return peers;
+}
+
+async function deck(folder: string, label: string, legacy: boolean) {
+  const databasePath = join(folder, "source", "collection.anki2");
+  const outputPath = join(folder, "example.apkg");
+  const image = Buffer.from("chart of " + label);
+  const original = "Chart.PNG";
+  const name = contentMediaFilename(original, createHash("sha256").update(image).digest("hex"));
+  let mediaDirectory: string;
+  {
+    using db = openCollection(databasePath, { create: true });
+    mediaDirectory = db.mediaDirectory;
+    writeFileSync(join(mediaDirectory, original), image);
+    const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+    const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
+    note.fields = [label, '<img src="' + original + '">'];
+    db.invoke("AddNote", { note, deckId: 1 });
+  }
+  await writeDeckPackage({ databasePath, mediaDirectory, outputPath, legacy });
+  return { label, name, image, original, packagePath: outputPath };
+}
+
+test("offline legacy and compressed deck imports keep each note's own chart after exchange", async (t) => {
+  const group = fixture(t);
+  const saved = [];
+  for (const folder of [group.mac, group.phone]) {
+    const legacy = folder === group.mac;
+    const item = await deck(folder, legacy ? "rainfall" : "temperature", legacy);
+    const { db } = group.connect(folder);
+    db.invoke("ImportAnkiPackage", { packagePath: item.packagePath });
+    const [[id, name]] = db.query(
+      "SELECT t.id,t.name FROM notes n JOIN notetypes t ON n.mid=t.id WHERE n.sfld=?",
+      [item.label],
+    );
+    db.close();
+    saved.push({ ...item, typeId: id, typeName: name });
+  }
+  // Both packages also bring their own Basic type. The first accepted
+  // type keeps its display name. The other must keep its ID so the card
+  // continues to use its own fields and templates on both replicas.
+  assert.equal(saved[0].typeName, saved[1].typeName);
+  assert.notEqual(saved[0].typeId, saved[1].typeId);
+  for (const { db } of await exchange(group)) {
+    assert.deepEqual(
+      db.query(
+        "SELECT n.mid,t.name FROM notes n JOIN notetypes t ON n.mid=t.id WHERE n.sfld IN (?,?) ORDER BY n.sfld",
+        saved.map((item) => item.label),
+      ),
+      [
+        [saved[0].typeId, saved[0].typeName],
+        [saved[1].typeId, saved[1].typeName + " (" + saved[1].typeId + ")"],
+      ],
+    );
+    for (const { label, name, image } of saved) {
+      assert.deepEqual(db.query("SELECT flds FROM notes WHERE sfld=?", [label]), [
+        [label + '\x1f<img src="' + name + '">'],
+      ]);
+      assert.deepEqual(readFileSync(join(db.mediaDirectory, name)), image);
     }
   }
+});
+
+test("local imports keep original names and paired imports protect externally replaced bytes", async (t) => {
+  const group = fixture(t);
+  const { packagePath, name, original, image, label } = await deck(group.mac, "altitude", false);
+  using local = openCollection(join(group.mac, "local", "collection.anki2"), { create: true });
+  local.invoke("ImportAnkiPackage", { packagePath });
+  assert.deepEqual(readFileSync(join(local.mediaDirectory, original)), image);
+  const { db } = group.connect(group.mac);
+  const target = join(db.mediaDirectory, name);
+  writeFileSync(target, "replacement");
+  assert.throws(
+    () => db.invoke("ImportAnkiPackage", { packagePath }),
+    /does not match its content name/,
+  );
+  assert.equal(readFileSync(target, "utf8"), "replacement");
+  assert.deepEqual(db.query("SELECT id FROM notes WHERE sfld=?", [label]), []);
 });
