@@ -20,6 +20,7 @@
 
 mod append;
 mod capacity;
+mod storage;
 mod usage;
 pub use capacity::storage_error;
 pub use usage::Usage;

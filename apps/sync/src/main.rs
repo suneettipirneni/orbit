@@ -19,7 +19,6 @@ use sync_engine::{encoding, log, media, protocol};
 mod http;
 mod snapshot;
 
-use rusqlite::Connection;
 use std::{env, io::Write, path::PathBuf};
 
 #[tokio::main]
@@ -35,11 +34,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | --restore BACKUP NEW_DIRECTORY".into()),
     };
     let access = access::Access::open(root)?;
-    let log = log::Log::new(
-        Connection::open(root.join("stream.sqlite"))?,
-        policies::COLLECTION,
-    )?;
-    let media = log::Log::media(Connection::open(root.join("media.sqlite"))?)?;
+    let log = log::Log::open_collection(root.join("stream.sqlite"), policies::COLLECTION)?;
+    let media = log::Log::open_media(root.join("media.sqlite"))?;
     capacity::configure(&log, "ORBIT_COLLECTION_MAX_BYTES")?;
     capacity::configure(&media, "ORBIT_MEDIA_MAX_BYTES")?;
     let router = http::router(log, media, access, root.join("objects"));

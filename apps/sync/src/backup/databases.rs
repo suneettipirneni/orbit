@@ -96,15 +96,7 @@ pub(super) fn save(root: &Path, archive: &Path) -> Result<()> {
                 return Err("Missing access registry owner.".into());
             }
         } else {
-            let cursor: i64 =
-                copy.query_row("SELECT coalesce(max(cursor),0) FROM changes", [], |r| {
-                    r.get(0)
-                })?;
-            let last: i64 =
-                copy.query_row("SELECT max(cursor) FROM checkpoints", [], |r| r.get(0))?;
-            if cursor != last {
-                return Err("Log and checkpoint positions disagree.".into());
-            }
+            let cursor = crate::log::Log::backup_position(&copy)?;
             println!("{name} through position {cursor}");
         }
         copy.close().map_err(|(_, error)| error)?;
