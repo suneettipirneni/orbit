@@ -103,8 +103,25 @@ Time Machine and device queues are private. Sidecar files and media use
 separate tests. An external SQLite connection has no access to the paired
 owner's temporary triggers and cannot safely edit this database.
 
-**Still open.** Map remaining app commands and maintenance paths to the
-independent audit. Cross-check the command lists on each host against
-the cases above, including commands that bypass the desktop editor.
-Include both equal and distinct values when extending the field tests.
-Equal text hides an identity change from a comparison by position alone.
+## Keeping the inventory current
+
+The [command table](commands.md) groups the app's native calls by host
+and review area. [The inventory test](../writer-inventory.test.ts) compares
+it with quoted RPC names in the collection, renderer, core and iOS sources,
+plus the two Rust request enums. When a command moves to a new host, check
+how that host opens the collection and records writes before updating the
+table. A label can match an RPC name. Computed names and direct SQL can
+escape this scan entirely.
+
+Two examples show why the behavioral checks matter.
+
+- [Applying an exact study patch](../writer-study-patch.test.ts) can suspend
+  one card and restore another. The next device must see both changes, and
+  one undo must reverse both.
+- [Rendering a formula](../writer-media.test.ts) can write a file without
+  editing a note. Check the downloaded bytes and the empty collection queue.
+
+**Still open.** Exercise failure between the writes of multi-command actions
+and trace dynamic dispatch and direct database calls on each host. Include
+both equal and distinct values when extending the field tests. Equal text
+hides an identity change from a comparison by position alone.

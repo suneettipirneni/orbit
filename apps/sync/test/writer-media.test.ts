@@ -52,17 +52,7 @@ test("failed media repair retries the same note and image across a filename coll
     () => sender.close(),
     () => receiver.close(),
   );
-  async function exchange() {
-    for (const device of [sender, receiver]) {
-      for (let i = 0; ; i++) {
-        assert(i < 12, "media transfer did not settle");
-        const state = await device.step(false);
-        assert.equal(state.conflicts, 0);
-        if (!state.pending && !state.more) break;
-      }
-    }
-  }
-  await exchange();
+  await exchange(sender, receiver);
   const remote = (name: string) => join(peer.db.mediaDirectory, name);
   assert.equal(readFileSync(remote(match[1]), "utf8"), "intended image");
   assert.equal(readFileSync(remote("star.png"), "utf8"), "other image");
@@ -72,11 +62,11 @@ test("failed media repair retries the same note and image across a filename coll
     ["star.png"],
   );
   maintenance.trashUnused({ ids: [unused[0].id] });
-  await exchange();
+  await exchange(sender, receiver);
   assert(!existsSync(remote("star.png")));
   assert.equal(readFileSync(remote(match[1]), "utf8"), "intended image");
   maintenance.restoreMediaTrash();
-  await exchange();
+  await exchange(sender, receiver);
   assert.equal(readFileSync(remote("star.png"), "utf8"), "other image");
   assert.deepEqual(snapshot(peer.db), snapshot(db));
 });
@@ -113,4 +103,49 @@ test("rolling back an outer transaction leaves a media repair retryable after re
   assert(!existsSync(old));
   assert.equal(readFileSync(join(reopened.db.mediaDirectory, "sky.mp3"), "utf8"), "recording");
   assert.equal(reopened.status().pending, pending + 1);
+});
+
+async function exchange(...devices: ReturnType<typeof openOrbitMedia>[]) {
+  for (const device of devices) {
+    for (let i = 0; ; i++) {
+      assert(i < 12, "media transfer did not settle");
+      const state = await device.step(false);
+      assert.equal(state.conflicts, 0);
+      if (!state.pending && !state.more) break;
+    }
+  }
+}
+
+test("a formula generated while displaying a card travels through media alone", async (t) => {
+  const group = fixture(t);
+  const { db, peer, owner } = await auditPair(group);
+  const before = snapshot(db);
+  // The renderer asks Anki for the cache key. Stand in for the external
+  // TeX compiler only. The filename, file write and transfer are real.
+  const {
+    latex: [formula],
+  } = db.invoke<{ latex: { filename: string }[] }>("ExtractLatex", {
+    text: "[latex]x[/latex]",
+    svg: false,
+    expandClozes: false,
+  });
+  const image = Buffer.from("generated image");
+  const render = () =>
+    db.invoke<{ val: string }>("AddMediaFile", {
+      desiredName: formula.filename,
+      data: image.toString("base64"),
+    }).val;
+  const sender = openOrbitMedia(db.mediaDirectory, group.config);
+  const receiver = openOrbitMedia(peer.db.mediaDirectory, group.configFor(group.phone));
+  group.cleanup.push(
+    () => sender.close(),
+    () => receiver.close(),
+  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal(render(), formula.filename);
+    await exchange(sender, receiver);
+    assert.deepEqual(readFileSync(join(peer.db.mediaDirectory, formula.filename)), image);
+    assert.deepEqual(snapshot(db), before);
+    assert.equal(owner.status().pending, 0);
+  }
 });
