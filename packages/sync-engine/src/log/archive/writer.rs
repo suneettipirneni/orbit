@@ -5,7 +5,7 @@
 use super::{load, Log, HEADER, LIMIT};
 use crate::log::checkpoint;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result, TransactionBehavior};
-use sha2::{Digest, Sha256};
+
 use std::{fs::File, io::Write, path::Path};
 
 pub(super) fn storage(error: std::io::Error) -> rusqlite::Error {
@@ -13,7 +13,7 @@ pub(super) fn storage(error: std::io::Error) -> rusqlite::Error {
 }
 
 fn save(root: &Path, block: &[u8]) -> Result<String> {
-    let id = hex::encode(Sha256::digest(block));
+    let id = crate::blob::digest(block);
     let mut options = File::options();
     options.write(true).create_new(true);
     #[cfg(unix)]

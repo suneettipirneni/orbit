@@ -6,6 +6,7 @@ COPY apps/sync/src ./src
 RUN cargo build --locked --release
 
 FROM debian:bookworm-slim
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /build/apps/sync/target/release/orbit-sync /usr/local/bin/orbit-sync
 ENV ORBIT_BIND=0.0.0.0:4181
 USER 65532:65532

@@ -42,6 +42,7 @@ export async function seeded(t: TestContext) {
     assert(!readFileSync(join(target, "orbit-media", "seed.json")).includes(installed().seedKey));
   }
   return {
+    owner,
     host,
     config,
     open,

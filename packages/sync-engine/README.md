@@ -19,6 +19,18 @@ caller                 application                  library
   +<--- bounded page -------+<--- ordered rows --------+
 ```
 
+## Blob storage
+
+[BlobStore](src/blob.rs) stores sealed chunks up to 8 MiB. Use
+`BlobStore::cloud(url, options)` for S3, Google Cloud Storage or Azure,
+or pass any Apache `object_store` implementation to `BlobStore::new`.
+The host controls credentials and the bucket prefix. The writer calls
+`put(bytes).await` and records the returned SHA-256 ID in its encrypted
+manifest. A reader calls `get(&id).await` before authenticating and
+decrypting that chunk. The same content produces the same storage key.
+Keep ordering and conflict decisions in the log. Downloading one chunk
+never advances that log's cursor.
+
 ## Where to change behavior
 
 - Add application markers in the consuming server. Existing markers are

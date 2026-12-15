@@ -19,34 +19,18 @@ pub(super) use expiration::floor;
 mod inventory;
 mod writer;
 use super::Log;
+use crate::blob;
 use rusqlite::{functions::FunctionFlags, Connection, Error, Result};
-use sha2::{Digest, Sha256};
-use std::{fs::File, io::Read, path::Path};
+use std::path::Path;
 
-const LIMIT: usize = 8 * 1024 * 1024;
+use blob::LIMIT;
 // Domain separation also ensures the smallest block is larger than the
 // minimum sealed object size. There are no filenames or secrets inside.
 const HEADER: &[u8] = b"Sync/archive/v1\0";
 
 fn load(root: &Path, id: &str) -> Result<Vec<u8>> {
-    if id.len() != 64 || !crate::protocol::valid_hex(id) {
-        return Err(Error::InvalidQuery);
-    }
-    let path = root.join(id);
-    let io = |e| Error::UserFunctionError(Box::new(e));
-    if !path.symlink_metadata().map_err(io)?.is_file() {
-        return Err(Error::InvalidQuery);
-    }
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(io)?
-        .take((LIMIT + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(io)?;
-    if bytes.len() > LIMIT
-        || !bytes.starts_with(HEADER)
-        || hex::encode(Sha256::digest(&bytes)) != id
-    {
+    let bytes = blob::read_file(root, id).map_err(writer::storage)?;
+    if !bytes.starts_with(HEADER) || blob::digest(&bytes) != id {
         return Err(Error::InvalidQuery);
     }
     Ok(bytes)

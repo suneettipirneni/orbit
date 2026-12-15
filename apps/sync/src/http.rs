@@ -29,7 +29,8 @@ use axum::{
     Json, Router,
 };
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use crate::snapshot::Objects;
+use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 
 const MAX_BODY: usize = 8 * 1024 * 1024;
@@ -41,7 +42,7 @@ struct Relay {
     management: Arc<Semaphore>,
 }
 
-pub fn router(log: Log, media: Log, access: Arc<Access>, objects: PathBuf) -> Router {
+pub fn router(log: Log, media: Log, access: Arc<Access>, objects: Objects) -> Router {
     let relay = Relay {
         access,
         permits: Arc::new(Semaphore::new(32)),
@@ -112,7 +113,7 @@ async fn authenticate(
 async fn changes(
     State(log): State<Log>,
     axum::Extension(user): axum::Extension<Credential>,
-    axum::Extension(objects): axum::Extension<PathBuf>,
+    axum::Extension(objects): axum::Extension<Objects>,
     headers: HeaderMap,
     Json(mut input): Json<Exchange>,
 ) -> Result<Response, StatusCode> {
@@ -158,27 +159,25 @@ async fn changes(
     let compact = headers
         .get("orbit-accept-packets")
         .is_some_and(|v| v == "base64");
-    tokio::task::spawn_blocking(move || {
-        // Normalize outside the SQLite critical section. Decisions and
-        // duplicate checks always see the original sealed bytes.
+    let (user, page) = tokio::task::spawn_blocking(move || {
         encoding::unpack(&mut input, MAX_BODY)?;
-        user.authorized(|| {
-            let mut page = log.exchange(input, window, hints)?;
-            if page.changes.is_empty() && page.preview.is_empty() {
-                if let Some(id) = seed {
-                    if let Ok(bytes) =
-                        crate::snapshot::read(&objects, id.to_str().unwrap_or_default())
-                    {
-                        return Ok(([("orbit-seed", id)], bytes).into_response());
-                    }
-                }
-            }
-            if compact {
-                encoding::pack(&mut page)?;
-            }
-            Ok(Json(page).into_response())
-        })
+        let mut page = user.authorized(|| log.exchange(input, window, hints))?;
+        if compact {
+            encoding::pack(&mut page)?;
+        }
+        Ok::<_, StatusCode>((user, page))
     })
     .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??;
+    if page.changes.is_empty() && page.preview.is_empty() {
+        if let Some(id) = seed {
+            let key = id.to_str().unwrap_or_default().to_owned();
+            match objects.read(user, key).await {
+                Ok(bytes) => return Ok(([("orbit-seed", id)], bytes).into_response()),
+                Err(StatusCode::NOT_FOUND) => {}
+                Err(status) => return Err(status),
+            }
+        }
+    }
+    Ok(Json(page).into_response())
 }

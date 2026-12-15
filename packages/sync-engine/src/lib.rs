@@ -11,6 +11,7 @@
 //! lock and the committed head. Use a separate database per stream.
 
 mod authority;
+pub mod blob;
 pub mod encoding;
 mod fragments;
 pub mod log;

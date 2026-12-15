@@ -7,13 +7,13 @@
 //! existing backup, overwrite a live collection, or follow a link.
 
 use super::Result;
-use crate::{protocol::valid_hex, snapshot};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{self, Write},
     path::Path,
 };
+use sync_engine::blob;
 
 #[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -101,13 +101,10 @@ pub(super) fn objects(source: &Path, destination: Option<&Path>) -> Result<Vec<S
             .file_name()
             .into_string()
             .map_err(|_| "Invalid object ID.")?;
-        if id.len() != 64 || !valid_hex(&id) {
+        if !blob::valid_id(&id) {
             return Err("Unexpected file in seed directory.".into());
         }
-        let bytes = snapshot::read(source, &id).map_err(|_| "Unreadable seed object.")?;
-        if hex::encode(Sha256::digest(&bytes)) != id {
-            return Err("Damaged seed object.".into());
-        }
+        let bytes = crate::snapshot::verified(source, &id)?;
         if let Some(folder) = destination {
             let mut file = new_file(&folder.join(&id))?;
             file.write_all(&bytes)?;

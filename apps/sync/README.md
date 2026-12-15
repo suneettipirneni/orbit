@@ -344,6 +344,41 @@ apart from Finder metadata and the media trash.
   and change the collection.** The first invitation lasts 24 hours from initial server
   startup. Delete it after installation. Keep all invitations out of shared storage.
 
+### Optional cloud storage for encrypted objects
+
+By default the relay reads pairing snapshots and initial attachments from
+`objects/`. To serve these immutable blobs from a private bucket, use a
+dedicated prefix for each relay. Only the relay and publisher need provider
+credentials. Devices keep using their existing relay URL and device grants.
+
+| Provider             | Example `ORBIT_BLOB_URL`  | Host settings                                                                                         |
+| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Amazon S3            | `s3://my-bucket/orbit`    | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` for temporary keys |
+| S3-compatible        | `s3://my-bucket/orbit`    | Same settings plus `AWS_ENDPOINT_URL_S3` pointing at the provider's HTTPS endpoint                    |
+| Google Cloud Storage | `gs://my-bucket/orbit`    | `GOOGLE_SERVICE_ACCOUNT_PATH` pointing to a private service account file                              |
+| Azure Blob Storage   | `az://my-container/orbit` | `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_ACCOUNT_KEY`                                          |
+
+From `apps/sync`, configure the credentials in the service environment.
+Use a writer for publication and a read-only identity when serving.
+
+```sh
+export ORBIT_BLOB_URL=s3://my-bucket/orbit
+./target/release/orbit-sync --publish-blobs /path/to/pair/relay
+./target/release/orbit-sync /path/to/pair/relay
+```
+
+Publish before switching readers and repeat after adding a new snapshot.
+The publisher verifies each local digest and uploads the sealed bytes at
+that digest. Running it again writes the same keys and may create new
+versions in a versioned bucket. The relay checks each downloaded digest
+before returning the bytes. A configured bucket is required for those reads.
+Unset `ORBIT_BLOB_URL` and restart to serve the local files again.
+
+Keep the local objects for backup and restore. The bucket alone cannot
+restore a profile. The access registry and ordered changes, including new
+media edits, still live in the relay databases. Keep old blobs available
+for devices resuming interrupted downloads.
+
 ### Join from another device
 
 On iPhone or iPad, use a native build from this branch. From the library's **+** menu
