@@ -50,3 +50,8 @@ CREATE TABLE IF NOT EXISTS seed_fallback(
 CREATE TABLE IF NOT EXISTS seed_prefix(
     name TEXT PRIMARY KEY, next TEXT NOT NULL, position INTEGER NOT NULL, offset INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+-- Only a committed replacement can retire a partial pairing download.
+CREATE TABLE IF NOT EXISTS retired_seed(
+    seq INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL
+);

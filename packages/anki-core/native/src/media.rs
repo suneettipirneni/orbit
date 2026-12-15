@@ -29,6 +29,7 @@ mod receive;
 mod recovery;
 mod repair;
 mod retired_packs;
+mod retirement;
 mod seed;
 mod seed_chunk;
 mod seed_queue;
@@ -100,6 +101,10 @@ enum Operation {
 
 fn run(req: Request) -> Result<Value> {
     let store = Store::open(req.directory, &req.key)?;
+    // Retry interrupted cleanup before a network wait, including offline.
+    if matches!(req.operation, Operation::Pending | Operation::Plan { .. }) {
+        seed::retry_cleanup(&store);
+    }
     match req.operation {
         Operation::RecoverConflict {
             cursor,

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {
   existsSync,
+  lstatSync,
+  renameSync,
+  symlinkSync,
   readFileSync,
   readdirSync,
   statSync,
@@ -43,6 +46,12 @@ test("an offline replacement keeps the downloaded prefix of the original through
   const manifest = JSON.parse(readFileSync(join(journal, "seed.json"), "utf8"));
   const original = manifest.find((file: { name: string }) => file.name === name);
   unlinkSync(join(objects, original.chunks[0]));
+  // A restored checkpoint takes precedence over a stale cleanup request,
+  // both before the relay replies and after the private archive takes over.
+  {
+    using db = new DatabaseSync(join(journal, "state.sqlite"));
+    db.prepare("INSERT INTO retired_seed(name) VALUES(?)").run(name);
+  }
   const resumed = open();
   assert.equal((await resumed.step(false)).conflicts, 1);
   for (let i = 0; i < 3; i++) await resumed.step(false);
@@ -50,6 +59,11 @@ test("an offline replacement keeps the downloaded prefix of the original through
   assert.deepEqual(readFileSync(path(name)), mine);
   assert.deepEqual(readFileSync(join(journal, digest(photo))), photo);
   assert(!existsSync(prefix));
+  await resumed.pending();
+  {
+    using db = new DatabaseSync(join(journal, "state.sqlite"));
+    assert.equal(db.prepare("SELECT count(*) AS count FROM retired_seed").get()?.count, 0);
+  }
   assert.deepEqual((await resumed.conflicts(null, name)).entries, [
     { cursor: 1, name, previous: digest(photo), incoming: digest(mine) },
   ]);
@@ -77,4 +91,26 @@ test("a redundant prefix is released only after the replacement commits", async 
   assert(!existsSync(prefix));
   assert.deepEqual(readFileSync(path(name)), mine);
   assert.deepEqual(readFileSync(saved), photo);
+});
+
+test("restart retries blocked prefix cleanup without touching another recording", async (t) => {
+  const { open, journal, prefix, name, path, mine } = await replaceDuringPairing(t);
+  const saved = join(journal, digest(photo));
+  writeFileSync(saved, photo);
+  // A restored profile can have a different entry at the staging path.
+  // Neither a successful receipt nor a later retry may unlink a symlink.
+  renameSync(prefix, prefix + ".saved");
+  symlinkSync(saved, prefix);
+  const receiver = open();
+  assert.equal((await receiver.step(false)).cursor, 1);
+  assert(lstatSync(prefix).isSymbolicLink());
+  receiver.close();
+
+  unlinkSync(prefix);
+  renameSync(prefix + ".saved", prefix);
+  const resumed = open();
+  assert.deepEqual((await resumed.pending()).packets, []);
+  assert(!existsSync(prefix));
+  assert.deepEqual(readFileSync(saved), photo);
+  assert.deepEqual(readFileSync(path(name)), mine);
 });

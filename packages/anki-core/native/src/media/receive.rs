@@ -120,7 +120,7 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
     )? {
         return Err("Unexpected media acknowledgement.".into());
     }
-    let mut obsolete = None;
+    let mut cleanup = false;
     if append(store, &h, &data)? {
         // Collection and attachment changes have independent clocks.
         // The sender may have checked every local note correctly and
@@ -155,7 +155,7 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
         }
         // The first completed change supersedes the pairing baseline.
         // A pending recovery now owns its own copy of the manifest.
-        obsolete = super::seed::retire(store, &h.name)?;
+        cleanup = super::seed::retire(store, &h.name)?;
         tx.execute("DELETE FROM partial_seek WHERE transfer=?1", [&h.transfer])?;
         tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;
         tx.execute(
@@ -197,8 +197,8 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
     crate::checkpoint::Stream::Media.advance(&tx, cursor, &packet.id, &packet.id)?;
     tx.execute("DELETE FROM preview_receipt WHERE cursor<=?1", [cursor])?;
     tx.commit()?;
-    if let Some(path) = obsolete {
-        let _ = fs::remove_file(path);
+    if cleanup {
+        super::seed::retry_cleanup(store);
     }
     Ok(Outcome::Applied)
 }

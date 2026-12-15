@@ -132,31 +132,48 @@ pub fn hold(store: &Store, name: &str) -> Result<()> {
     Ok(())
 }
 
-// Replay has either moved the download into private history or found a
-// complete copy. Only the latter makes a partial file redundant. Return
-// its path so a rolled-back receipt can never strand a saved checkpoint.
-pub fn retire(store: &Store, name: &str) -> Result<Option<std::path::PathBuf>> {
+const PREFIXES: super::retirement::Retirement = super::retirement::Retirement {
+    record: "INSERT OR REPLACE INTO retired_seed(name) VALUES(?1)",
+    ready: "SELECT name FROM retired_seed r
+            WHERE NOT EXISTS (SELECT 1 FROM initial WHERE name=r.name)
+              AND NOT EXISTS (SELECT 1 FROM seed_prefix WHERE name=r.name)
+              AND NOT EXISTS (SELECT 1 FROM archived_seed WHERE name=r.name)
+            ORDER BY seq LIMIT ?1",
+    forget: "DELETE FROM retired_seed WHERE name=?1",
+    filename: |name| valid_name(name).then(|| part_name(name)),
+};
+
+// A private recovery may still own the prefix after ordered replay.
+// Only retire the file when the receipt makes it redundant.
+pub fn retire(store: &Store, name: &str) -> Result<bool> {
     let db = &store.db;
     let live = db.execute("DELETE FROM initial WHERE name=?1", [name])?;
     let held = db.execute("DELETE FROM seed_fallback WHERE name=?1", [name])?;
     let prefix = held > 0 && db.execute("DELETE FROM seed_prefix WHERE name=?1", [name])? > 0;
-    if live > 0
-        || (prefix
-            && !db.query_row(
-                "SELECT EXISTS(SELECT 1 FROM archived_seed WHERE name=?1)",
-                [name],
-                |r| r.get::<_, bool>(0),
-            )?)
-    {
-        return Ok(Some(part(store, name)));
+    if live == 0 && !prefix {
+        return Ok(false);
     }
-    Ok(None)
+    if db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM archived_seed WHERE name=?1)",
+        [name],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return Ok(false);
+    }
+    PREFIXES.record(db, name)?;
+    Ok(true)
+}
+
+pub fn retry_cleanup(store: &Store) {
+    PREFIXES.retry(&store.db, &store.private);
+}
+
+fn part_name(name: &str) -> String {
+    format!("seed-{}.part", crypto::digest(name.as_bytes()))
 }
 
 fn part(store: &Store, name: &str) -> std::path::PathBuf {
-    store
-        .private
-        .join(format!("seed-{}.part", crypto::digest(name.as_bytes())))
+    store.private.join(part_name(name))
 }
 
 // Recovery must restart an interrupted file from zero if its partial bytes
