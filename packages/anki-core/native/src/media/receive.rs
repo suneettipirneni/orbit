@@ -14,7 +14,7 @@
 //! unconfirmed suffix is safe because it is still in private staging.
 
 use super::{
-    capture,
+    archive, capture,
     crypto::{self, Header, Packet},
     state::Store,
     Result,
@@ -46,11 +46,7 @@ fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
     let object = store.private.join(&h.hash);
     // The file can be one chunk ahead of SQLite after a crash. Replay at
     // exactly the committed offset. Never create a sparse file across a gap.
-    if !part.try_exists()?
-        && next == h.size
-        && object.try_exists()?
-        && capture::hash(&mut File::open(&object)?)? == h.hash
-    {
+    if !part.try_exists()? && next == h.size && archive::reusable(store, &h.hash)? {
         return Ok(true);
     }
     super::staging::append(&part, h.offset, data)?;

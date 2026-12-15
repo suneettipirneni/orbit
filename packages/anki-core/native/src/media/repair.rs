@@ -18,7 +18,7 @@
 //! full-file checksum and install, once. No history is undone.
 
 use super::{
-    capture,
+    archive,
     crypto::{self, Packet, CHUNK},
     receive::Outcome,
     staging,
@@ -50,8 +50,7 @@ fn first_gap(store: &Store) -> Result<Option<(i64, Vec<u8>)>> {
         // that verified object without downloading the whole file again.
         if length == 0 && !path.try_exists()? && row.get::<_, u64>(2)? - saved <= CHUNK as u64 {
             let hash: String = row.get(3)?;
-            let object = store.private.join(&hash);
-            if object.try_exists()? && capture::hash(&mut std::fs::File::open(object)?)? == hash {
+            if archive::reusable(store, &hash)? {
                 continue;
             }
         }

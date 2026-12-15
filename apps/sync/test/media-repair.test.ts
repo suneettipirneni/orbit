@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import {
+  copyFileSync,
   existsSync,
   linkSync,
+  lstatSync,
   readFileSync,
   readdirSync,
   statSync,
+  symlinkSync,
   truncateSync,
   unlinkSync,
   writeFileSync,
@@ -175,3 +178,50 @@ test("resuming a hard-linked prefix keeps the archived recording independent", a
   assert.equal(statSync(saved).size, prefix.length);
   assert.deepEqual(readFileSync(saved), prefix);
 });
+
+for (const [chunks, restore] of [
+  [1, symlinkSync],
+  [2, symlinkSync],
+  [2, linkSync],
+  [2, copyFileSync],
+] as const) {
+  test(`restart after ${restore.name} reuses only an independent archive (chunks=${chunks})`, async (t) => {
+    const { mac, phone, open } = await devices(t);
+    const sender = open(mac);
+    const name = "recording.mp3";
+    const recording = Buffer.alloc(chunk * chunks, 5);
+    writeFileSync(sender.path(name), recording);
+    await sender.step(false);
+    const folder = join(phone, "orbit-media");
+    const receiver = open(phone);
+    await receiver.status();
+    if (chunks === 2) {
+      await receiver.step(false);
+      await sender.step(false);
+      const part = readdirSync(folder).find((file) => file.endsWith(".part"));
+      assert(part);
+      unlinkSync(join(folder, part));
+    }
+    receiver.close();
+
+    // All three paths have identical bytes. A genuine copy means the
+    // rename survived a crash and only the final receipt needs replay.
+    // Linked paths must be rebuilt before accepting that receipt.
+    const object = join(folder, digest(recording));
+    const other = join(phone, "independent.mp3");
+    writeFileSync(other, recording);
+    restore(other, object);
+    const resumed = open(phone);
+    if (chunks === 2 && restore !== copyFileSync) {
+      const repair = await resumed.step(false);
+      assert.equal(repair.cursor, 1);
+      assert.equal(repair.changed, false);
+    }
+    assert.equal((await resumed.step(false)).cursor, chunks);
+    assert(lstatSync(object).isFile());
+    assert.deepEqual(readFileSync(resumed.path(name)), recording);
+    assert.deepEqual(readFileSync(other), recording);
+    writeFileSync(other, "unrelated change");
+    assert.deepEqual(readFileSync(object), recording);
+  });
+}

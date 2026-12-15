@@ -38,16 +38,40 @@ pub(crate) fn before_trash(media: PathBuf, key: &str, names: &[String]) -> Resul
     Ok(())
 }
 
-pub(super) fn retain(store: &Store, name: &str, digest: &str) -> Result<()> {
+// A crash between rename and SQLite commit leaves an intact object
+// but no .part file. Both the repair planner and the final packet must
+// agree on when this is enough to skip replaying the missing prefix.
+//
+//   owned regular file + matching digest -> finish the interrupted commit
+//   absent, linked or damaged object     -> rebuild from trusted bytes
+//
+// Opening a symlink would verify someone else's file. A hard link can
+// pass the same checksum today and change with a later edit elsewhere.
+pub(super) fn reusable(store: &Store, digest: &str) -> Result<bool> {
     if !crypto::valid_digest(digest) {
         return Err("Invalid attachment digest.".into());
     }
-    let target = store.private.join(digest);
-    // Most files arrived through the log and already have an object.
-    // Verify it before giving up the last known working copy.
-    if capture::inspect(&target)?.0 == digest {
+    let path = store.private.join(digest);
+    let metadata = match path.symlink_metadata() {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => return Err(err.into()),
+    };
+    if !metadata.is_file() {
+        return Ok(false);
+    }
+    #[cfg(unix)]
+    if std::os::unix::fs::MetadataExt::nlink(&metadata) > 1 {
+        return Ok(false);
+    }
+    Ok(capture::inspect(&path)?.0 == digest)
+}
+
+pub(super) fn retain(store: &Store, name: &str, digest: &str) -> Result<()> {
+    if reusable(store, digest)? {
         return Ok(());
     }
+    let target = store.private.join(digest);
     verified_stage(&store.media.join(name), &store.private, digest)?.persist(target)?;
     Ok(())
 }
