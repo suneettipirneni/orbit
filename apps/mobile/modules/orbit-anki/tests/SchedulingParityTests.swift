@@ -19,7 +19,7 @@ private struct SchedulingSample: Decodable {
         let folder = root.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try database.write(to: folder.appending(path: "collection.anki2"))
-        // The actor needs a paired profile to use OrbitAnswerCard. No
+        // Pair so each answer also produces an encrypted operation. No
         // worker contacts this placeholder endpoint during the test.
         let link = ["key": key, "token": String(repeating: "b", count: 64),
                     "url": "http://127.0.0.1:4181/v1/changes"]

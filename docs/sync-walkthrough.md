@@ -75,7 +75,7 @@ This is the first point where the answer can survive a restart. A prediction dra
 
 ### What if I tap Good and never get a reply?
 
-There are two conversations, even when the phone has no internet.
+A paired phone has two conversations, even if it starts offline.
 The screen asks a local collection owner to save your answer. Later
 the owner sends an encrypted operation to the relay. A reply can get
 lost in either conversation.
@@ -197,28 +197,34 @@ exercise both kinds of edit after a newer change arrives.
 
 ### What if I never turn on sync?
 
-The editor still talks to a separate collection owner. If the owner saves a
-note but the reply gets lost, the editor asks that same owner about the ticket.
+The reviewer and editor still talk to a separate collection owner. If a
+reply gets lost after a save, the screen asks that owner about the ticket.
 
 ```text
-Save note or rename deck
+Grade a card, save a note or rename a deck
    |
-   +-- local only --> fields in the collection + temporary receipt
-   |                  close collection --> fields remain, proof expires
+   +-- local only --> saved change + temporary receipt
+   |                  close collection --> change remains, proof expires
    |
-   +-- paired ------> fields + durable receipt + encrypted operation
+   +-- paired ------> saved change + durable receipt + encrypted operation
                       close collection --> all three survive
 ```
 
-The [local receipt store](../packages/anki-core/native/src/sync/edit_commands/store.rs)
-keeps the last 128 ticketed note edits and deck renames on that connection.
-SQLite rolls back both the edit and any receipt eviction if saving fails.
-Closing the collection or evicting a ticket makes the old outcome unknown.
-The editor must preserve the original error in that case. Comparing current
-text alone could mistake a later change for the original save.
+The [local receipt store](../packages/anki-core/native/src/sync/command_receipts.rs)
+keeps the latest 128 ticketed grades and, separately, 128 note edits and
+deck renames combined. Saving many notes cannot evict a grade ticket.
+SQLite rolls back the change and any receipt eviction together on failure.
+Closing the collection, pairing it or evicting a ticket ends that proof.
+If the outcome is unknown, keep the original error. Guessing from the
+current card could count the same tap twice.
+
+A [grade receipt](../apps/sync/test/local-grade.test.ts) confirms that a
+particular answer was saved once. Even after undo, a retry with the same
+ticket must never apply it again. Undo still requires the matching current
+step. A local grade has no upload ID because there is nothing to send.
 
 The [browser check](../apps/sync/test/local-only.test.ts) drops the success
-response after commit. The editor recovers without an account or relay.
+replies after commit. Both screens recover without an account or relay.
 A paired collection that has yet to load its key cannot use this fallback.
 
 ## 2. Why can the user keep reviewing?

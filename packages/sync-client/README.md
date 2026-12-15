@@ -303,9 +303,9 @@ Only a matching local receipt can resolve the original failure. The
 shows why reading the current note would be ambiguous.
 
 The owner chooses how long it can prove a command succeeded. Orbit's
-[local-only editor](../../docs/sync-walkthrough.md#what-if-i-never-turn-on-sync)
-can confirm the last 128 ticketed edits while the collection stays open.
-Paired edit receipts survive reopening. Once proof expires, return `null`
+[local-only collection](../../docs/sync-walkthrough.md#what-if-i-never-turn-on-sync)
+can confirm the last 128 ticketed grades and 128 ticketed edits independently
+until close or pairing. Paired receipts survive reopening. Once proof expires, return `null`
 so the caller retains its original error.
 
 ## Confirm one upload

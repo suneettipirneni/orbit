@@ -51,9 +51,12 @@ impl Backend {
         save: impl FnOnce(&Connection, usize) -> rusqlite::Result<Value>,
     ) -> std::result::Result<Value, String> {
         self.with_col(|col| {
-            // Grades require an outbox operation ID. Note and deck
-            // edits can use a temporary receipt on a local collection.
-            if col.state.orbit_capture.is_none() && matches!(command, Command::Grade(_)) {
+            // Lookup also checks the storage mode under this lock. A
+            // replica missing its capture hook must never receive a
+            // temporary receipt in place of an encrypted operation.
+            if col.state.orbit_capture.is_some()
+                != col.storage.db.table_exists(Some("temp"), "orbit_local")?
+            {
                 return Err(rusqlite::Error::InvalidQuery.into());
             }
             if let Some(result) = lookup(&col.storage.db)? {

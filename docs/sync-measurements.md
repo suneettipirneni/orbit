@@ -560,6 +560,13 @@ Time Machine and the network. The timer includes more work than the earlier
 native measurements below, so subtracting the two would overstate the cost
 of adding receipts.
 
+A follow-up run with temporary receipts enabled for local grades measured
+0.307 ms median, 0.828 ms p95 and 1.214 ms p99 for the local save. Undo
+measured 0.234 ms p95. The run used the same 1,000 cycles and collection
+size, so it includes eviction once the 128-ticket window fills. The local
+row above predates that change. These separate runs do not isolate the
+cost of writing a receipt.
+
 ### Earlier direct native calls
 
 The earlier benchmark ran 1,000 grade and undo cycles

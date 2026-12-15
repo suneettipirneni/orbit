@@ -151,10 +151,14 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         answeredAtMillis: String(answeredAt),
         millisecondsTaken: Math.min(elapsedMs, 0xffffffff),
       };
-      const saved = paired
+      // A local renderer can lose the IPC reply just as a paired one
+      // can. Give every identified tap a receipt. Unticketed local
+      // callers still use Anki's ordinary synchronous command.
+      const ticketed = paired || commandId !== undefined;
+      const saved = ticketed
         ? core.invoke<StudyLogEntry>("OrbitAnswerCard", { ...answer, commandId: commandId ?? turn })
         : undefined;
-      if (!paired) core.invoke("AnswerCard", answer);
+      if (!ticketed) core.invoke("AnswerCard", answer);
       issued = undefined;
       return log.record(answeredAt, cardId, rating, saved);
     },

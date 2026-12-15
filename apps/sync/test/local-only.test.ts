@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
-import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
+import {
+  startWorkspaceEngine,
+  type WorkspaceCall,
+} from "../../../packages/collection/src/native/engine.ts";
 
 // Deliberately avoid the paired fixture. No invitation, sync key, Anki
 // account or relay exists at any point in this collection's lifetime.
@@ -35,7 +38,16 @@ test(
       }
     }
     const engine = startWorkspaceEngine(source);
-    const api = await listen(engine.call, false);
+    // Interrupt the worker reply after a successful local grade. The
+    // review session must recover the original ticket and advance once.
+    const grades: string[] = [];
+    const bridge: WorkspaceCall = async (command, input) => {
+      const result = await engine.call(command, input);
+      if (command === "schedulerGrade" || command === "schedulerGradeResult") grades.push(command);
+      if (command === "schedulerGrade") throw Error("Lost local grade reply");
+      return result;
+    };
+    const api = await listen(Object.assign(bridge, engine.call), false);
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     try {
       const page = await browser.newPage({ reducedMotion: "reduce" });
@@ -83,13 +95,14 @@ test(
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await page.locator('.queue button[aria-label="Default"]').first().click();
       await button("Study deck").click();
-      const frame = page.frameLocator('iframe[title="Study card"]');
+      const frame = page.frameLocator('main:not([inert]) iframe[title="Study card"]');
       const face = (text: string) => frame.getByText(text, { exact: true }).waitFor();
       await face("First planet?");
       await button("Show answer").click();
       await face("Mercury");
       await button("Easy").click();
       await face("Second planet?");
+      assert.deepEqual(grades, ["schedulerGrade", "schedulerGradeResult"]);
       await button("End session").click();
       await button("Back to library").click();
       await button("Card browser").click();

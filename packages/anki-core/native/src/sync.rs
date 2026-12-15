@@ -32,6 +32,7 @@
 
 mod apply;
 mod bulk;
+mod command_receipts;
 mod conflicts;
 mod container_overlay;
 mod deletion;

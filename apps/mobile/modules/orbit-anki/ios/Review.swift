@@ -122,7 +122,10 @@ extension Collection {
             "millisecondsTaken": min(ms, 60_000)
         ]
         let operation: String?
-        if orbitLink != nil {
+        // A React session can lose the bridge reply even when the
+        // user has never paired this collection. Only paired commands
+        // produce an upload ID, but both can recover the local answer.
+        if orbitLink != nil || session != nil {
             answer["commandId"] = token.gradeTicket
             operation = try call("OrbitAnswerCard", answer)["operationId"] as? String
         } else {
@@ -132,7 +135,7 @@ extension Collection {
         // A receipt lookup failure must never invite retrying a committed grade.
         let steps = (try? reviewSteps()) ?? []
         if let session {
-            rememberRating(session: session, step: steps.first, stamp: stamp, card: turn.cardID,
+            rememberRating(session: session, token: token, step: steps.first, stamp: stamp, card: turn.cardID,
                            grade: grade, operation: operation)
         }
         if let step = steps.first, let ref = try? studyCards(ids: [turn.cardID]).first?.ref {

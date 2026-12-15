@@ -55,7 +55,7 @@ test(
     });
     page.setDefaultTimeout(6000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    const frame = page.frameLocator('iframe[title="Study card"]');
+    const frame = page.frameLocator('main:not([inert]) iframe[title="Study card"]');
     const text = (name: string) => frame.getByText(name, { exact: true });
     await page.goto(api.url);
     assert.equal(new URL(page.url()).origin, new URL(api.url).origin);

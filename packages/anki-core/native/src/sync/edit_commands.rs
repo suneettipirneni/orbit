@@ -14,7 +14,7 @@
 //! Storing the draft itself would retain every previous version of a note.
 //! This local table needs only a digest and the result returned by the host.
 
-mod store;
+use super::command_receipts::{Kind, Store};
 
 use super::command_input;
 use crate::Backend;
@@ -22,7 +22,6 @@ use anki::backend::orbit::Command;
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use store::Store;
 
 pub(super) fn install(db: &Connection) -> Result<()> {
     db.execute_batch(
@@ -72,12 +71,12 @@ impl Ticket {
     }
 
     pub(super) fn status(&self, db: &Connection) -> Result<Value> {
-        let store = Store::open(db)?;
+        let store = Store::open(db, Kind::Edit)?;
         let mut result = self
             .lookup(db, &store)?
             .unwrap_or_else(|| json!({"saved":false}));
-        result["paired"] = matches!(store, Store::Paired).into();
-        result["sessionReceipts"] = matches!(store, Store::Session).into();
+        result["paired"] = store.paired.into();
+        result["sessionReceipts"] = (!store.paired).into();
         Ok(result)
     }
 
@@ -93,7 +92,7 @@ impl Ticket {
                 )
             })
             .transpose()?;
-        let store = Store::open(db)?;
+        let store = Store::open(db, Kind::Edit)?;
         store.prepare_insert(db)?;
         let inserted = db.execute(
             &format!("INSERT INTO {} VALUES(?1,?2,?3,?4)", store.table()),
@@ -144,7 +143,7 @@ pub(crate) fn apply(backend: &Backend, json: &str) -> std::result::Result<String
     backend
         .orbit_command(
             command,
-            |db| edit.lookup(db, &Store::open(db)?),
+            |db| edit.lookup(db, &Store::open(db, Kind::Edit)?),
             |db, _| edit.record(db, deck),
         )
         .map(|result| result.to_string())

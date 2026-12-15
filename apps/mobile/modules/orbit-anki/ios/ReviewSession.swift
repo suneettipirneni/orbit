@@ -10,6 +10,7 @@ struct ReviewProgress: Encodable, Sendable {
 struct ReviewSession {
     let id: String
     var complete = true
+    var lastLocalTurn: UUID?
     var receipts: [(step: Int?, entry: Object)] = []
 }
 
@@ -20,25 +21,40 @@ extension UUID {
 }
 
 extension Collection {
-    // nil means this ticket and rating did not commit here. An empty
+    // nil means we cannot prove this tap committed. Temporary proof
+    // can expire even when the answer is still on disk. An empty
     // list means they did, but this owner cannot offer an undo. A new
     // process may already have reused the old step for a different card.
     func gradeResult(_ token: UUID, _ grade: Grade, session: String) throws -> [Int]? {
         let result = try call("OrbitSync", ["action": "gradeCommand", "commandId": token.gradeTicket])
         guard let entry = result["entry"] as? Object,
               let index = Grade.allCases.firstIndex(of: grade),
-              entry["rating"] as? Int == index + 1,
-              let operation = entry["operationId"] as? String else { return nil }
+              entry["rating"] as? Int == index + 1 else { return nil }
+        guard let operation = entry["operationId"] as? String else {
+            // A temporary receipt proves the grade, but it can only
+            // offer Undo for the latest turn in this exact reviewer.
+            guard orbitLink == nil, reviewSession?.id == session,
+                  reviewSession?.lastLocalTurn == token, let step = entry["step"] as? Int,
+                  let steps = try? reviewSteps(), steps.first == step else { return [] }
+            return steps
+        }
         guard let current = reviewSession, current.id == session,
               let latest = current.receipts.last, latest.entry["operationId"] as? String == operation,
               let step = latest.step, let steps = try? reviewSteps(), steps.first == step else { return [] }
         return steps
     }
 
-    func rememberRating(session: String, step: Int?, stamp: Int, card: String, grade: Grade, operation: String?) {
-        guard orbitLink != nil, let cardID = Int(card),
-              let index = Grade.allCases.firstIndex(of: grade) else { return }
+    func rememberRating(session: String, token: UUID, step: Int?, stamp: Int, card: String,
+                        grade: Grade, operation: String?) {
         if reviewSession?.id != session { reviewSession = ReviewSession(id: session) }
+        if orbitLink == nil {
+            // The local reviewer already owns its running count. Keep
+            // just one token for recovery and skip remote recounts.
+            reviewSession?.lastLocalTurn = token
+            reviewSession?.complete = false
+            return
+        }
+        guard let cardID = Int(card), let index = Grade.allCases.firstIndex(of: grade) else { return }
         var entry: Object = ["id": stamp, "cardId": cardID, "rating": index + 1]
         // The paired answer returns the exact packet saved in its own
         // transaction. A later upload can retire it without losing its ID.
