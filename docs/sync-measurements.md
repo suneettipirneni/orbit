@@ -432,10 +432,12 @@ and the same locally installed 460 × 84 lunar-phase PNG. The other
 cards were outside the due queue. Each row pools two launches of 500
 Easy grades. Values are p95 / p99 in milliseconds.
 
-| Condition          | Reveal through image decode | Grade feedback frame | Local receipt | Next usable question |
-| ------------------ | --------------------------: | -------------------: | ------------: | -------------------: |
-| Local only         |                 65.9 / 77.6 |          16.2 / 17.6 |     4.4 / 6.2 |          34.7 / 35.4 |
-| Healthy, 50 ms RTT |                 68.3 / 79.9 |          15.4 / 17.6 |     4.9 / 7.3 |          34.4 / 35.5 |
+| Condition           | Reveal through image decode | Grade feedback frame | Local receipt | Next usable question |
+| ------------------- | --------------------------: | -------------------: | ------------: | -------------------: |
+| Local only          |                 65.9 / 77.6 |          16.2 / 17.6 |     4.4 / 6.2 |          34.7 / 35.4 |
+| Healthy, 50 ms RTT  |                 68.3 / 79.9 |          15.4 / 17.6 |     4.9 / 7.3 |          34.4 / 35.5 |
+| Offline             |                 66.7 / 83.3 |          16.0 / 17.4 |     4.8 / 6.7 |          34.4 / 35.5 |
+| Lost reply, 2 s RTT |                 66.8 / 79.8 |          15.9 / 17.4 |     4.7 / 6.5 |          34.7 / 35.4 |
 
 [Reveal timing](../apps/sync/test/review-run.ts) includes Playwright
 dispatching Space, waiting for the Easy button and a visible image in
@@ -443,8 +445,18 @@ the card iframe, and awaiting the image's decode promise. It excludes
 physical display latency. The next question is plain text. Each answer
 matched its full expected text. Chrome sampled every grade selection,
 zero blank frames and zero long tasks. The peer verified each paired grade.
-The largest observed p95 increase was 2.4 ms on reveal. These runs reuse
-a warm image and leave cold downloads, audio and physical devices open.
+The largest observed p95 increase over local study was 2.4 ms on reveal.
+
+Each [offline restart](../apps/sync/test/review-restart.ts) recovered 500
+queued grades and the next question before reconnecting. The peer also
+received the extra grade after reconnect, outside the timed samples.
+In each lost-reply launch, the [proxy](../apps/sync/test/review-network.ts)
+dropped the first successful upload response after commit and observed a
+retry with the same operation ID. The peer saw every grade exactly once.
+
+These timings use a warm image. A [separate Chrome test](../apps/sync/test/review-media-browser.test.ts)
+checks image and audio delivery during review. Cold download latency and
+physical device performance remain unmeasured here.
 
 ### Storage during offline study
 
