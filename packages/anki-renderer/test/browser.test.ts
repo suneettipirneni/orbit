@@ -1,3 +1,4 @@
+import { silentWav } from "./fixtures/silence.ts";
 import { schedulingProgram } from "../src/scheduling/program.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -325,21 +326,7 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
   await qa.getByText("Region one").waitFor();
   assert.notDeepEqual(await maskPixel(), masked, "the mask changes on reveal");
 
-  // A valid 0.1-second PCM WAV exercises browser decoding without external codecs.
-  const wav = Buffer.alloc(844, 128);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(836, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(8000, 24);
-  wav.writeUInt32LE(8000, 28);
-  wav.writeUInt16LE(1, 32);
-  wav.writeUInt16LE(8, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(800, 40);
-  const sound = await col.writeMedia("lecture sample.wav", wav);
+  const sound = await col.writeMedia("lecture sample.wav", silentWav(800));
   const basic = await col.addNote({
     deckId: 1,
     noteTypeId: id("Basic"),

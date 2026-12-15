@@ -1,3 +1,4 @@
+import { silentWav } from "../../../packages/anki-renderer/test/fixtures/silence.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-me
 import { fixture } from "./fixture.ts";
 
 test(
-  "a missing picture pauses timed grades, can arrive in place or be deferred without a rating",
+  "missing media pauses timed grades until the card is deferred or all files arrive in place",
   { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 40000 },
   async (t) => {
     const { mac, phone, config, configFor, startRelay, cleanup, connect } = fixture(t);
@@ -32,7 +33,7 @@ test(
     // The renderer extracts this sound into a playlist. The question
     // has no media and must not check the hidden answer ahead of time.
     const audio = author.db.invoke<{ fields: string[] }>("GetNote", { nid: ids[2][1] });
-    audio.fields[1] += "[sound:answer.wav]";
+    audio.fields[1] += '<img src="answer.svg">[sound:answer.wav]';
     author.db.invoke("UpdateNotes", { notes: [audio] });
     const presets = presetCommands(author.db),
       view = presets.deckPresets({ deckId: 1 });
@@ -87,13 +88,16 @@ test(
     await image.waitFor({ state: "attached" });
     const original = await image.elementHandle();
     assert.deepEqual(reads[0], ["missing 0.svg"]);
-    // Wait beyond both configured deadlines. Manual reveal is still
-    // available, and enabling the timer cannot invent an answer.
-    await page.keyboard.press("Shift+A");
-    await page.getByText(/Auto advance paused/).waitFor();
-    await sleep(600);
-    assert(await button("Show answer").isVisible());
-    await button("Auto advance on").click();
+    // Wait beyond both configured deadlines. The same manual action
+    // should still be available even with auto advance enabled.
+    const verifyPaused = async (action: string) => {
+      await page.keyboard.press("Shift+A");
+      await page.getByText(/Auto advance paused/).waitFor();
+      await sleep(600);
+      assert(await button(action).isVisible());
+      await button("Auto advance on").click();
+    };
+    await verifyPaused("Show answer");
     writeFileSync(
       join(phone, "collection.media", "missing 0.svg"),
       '<svg xmlns="http://www.w3.org/2000/svg" width="74" height="36"/>',
@@ -112,28 +116,64 @@ test(
     await defer.waitFor();
     await button("Show answer").click();
     await button("Good").waitFor();
-    await page.keyboard.press("Shift+A");
-    await page.getByText(/Auto advance paused/).waitFor();
-    await sleep(600);
-    assert(await button("Good").isVisible());
-    await button("Auto advance on").click();
+    await verifyPaused("Good");
     await defer.click();
     await frame.getByText("Earth’s natural satellite?", { exact: true }).waitFor();
     assert.equal(await defer.count(), 0);
     assert(reads.every((names) => names.length === 1 && names[0].startsWith("missing ")));
     await button("Show answer").click();
     await defer.waitFor();
-    assert.deepEqual(reads.at(-1), ["answer.wav"]);
-    await button("Replay audio").waitFor();
-    // Bury travels as a schedule edit. The peer sees one answer and a
-    // separate deferred card, even though two questions advanced.
+    assert.deepEqual(reads.at(-1), ["answer.svg", "answer.wav"]);
+    const replay = button("Replay audio");
+    await replay.waitFor();
+
+    // The picture arrives while the answer is visible. The recording
+    // is still missing, so the timer must remain blocked on this turn.
+    const answer = frame.locator(".orbit-answer");
+    const originalAnswer = await answer.elementHandle();
+    writeFileSync(
+      join(phone, "collection.media", "answer.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48"/>',
+    );
+    await media.step(false);
+    const card = await originalAnswer.ownerFrame();
+    assert(card);
+    await card.waitForFunction(
+      () => document.querySelector<HTMLImageElement>(".orbit-answer img")?.naturalWidth === 96,
+    );
+    await answer.locator("img").evaluate((el) => (el as HTMLImageElement).decode());
+    assert(await defer.isVisible());
+    await verifyPaused("Good");
+
+    writeFileSync(join(phone, "collection.media", "answer.wav"), silentWav(800));
+    await media.step(false);
+    await defer.waitFor({ state: "detached" });
+    await replay.click();
+    await card.waitForFunction(() => {
+      const audio = document.querySelector<HTMLAudioElement>("#orbit-playback audio");
+      return audio?.ended && audio.duration === 0.1;
+    });
+    assert(await originalAnswer.evaluate((el) => el.isConnected));
+
+    // Wait for the local grade before checking the outbox. An empty
+    // outbox before the write would let us check the peer too early.
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api") &&
+        response.request().postDataJSON().command === "gradeStudyCard",
+    );
+    await button("Good").click();
+    assert((await saved).ok());
     const deadline = Date.now() + 8000;
     while ((await engine.call("orbitLocalStatus", {}))?.pending) {
       assert(Date.now() < deadline, "timed out waiting for the queue edit");
       await sleep(40);
     }
     await peer.step(false, AbortSignal.timeout(5000));
-    assert.deepEqual(peer.db.query("SELECT cid,ease FROM revlog"), [[ids[0][0], 3]]);
+    assert.deepEqual(peer.db.query("SELECT cid,ease FROM revlog ORDER BY id"), [
+      [ids[0][0], 3],
+      [ids[2][0], 3],
+    ]);
     assert.deepEqual(peer.db.query("SELECT queue,reps FROM cards WHERE id=?", [ids[1][0]]), [
       [-3, 0],
     ]);

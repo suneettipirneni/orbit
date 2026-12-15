@@ -81,7 +81,7 @@ It never awards credit based on a test count.
 - [x] [Back up and restore a running relay](../apps/sync/test/backup.test.ts) and verify device access after restore.
 - [x] Protect [incomplete profiles](../apps/sync/test/profile-recovery.test.ts) and [missing iOS databases](../apps/mobile/modules/orbit-anki/tests/ProfileRecoveryTests.swift).
 - [x] Persist [attachment jobs with note edits](../apps/sync/test/attachment-jobs.test.ts) and [prioritize review files](../apps/sync/test/media-priority.test.ts).
-- [x] Study during [initial media downloads](../apps/sync/test/initial-media.test.ts) and [prevent timed grades on missing questions](../apps/sync/test/review-media-browser.test.ts).
+- [x] Study during [initial media downloads](../apps/sync/test/initial-media.test.ts) and [pause timed grades while media is missing](../apps/sync/test/review-media-browser.test.ts). Chrome verifies that an open answer gains its image and audio separately, plays the recording, and syncs the grade to a second profile.
 - [x] Pause at unreadable encrypted [collection](../apps/sync/test/replay-recovery.test.ts) and [media](../apps/sync/test/media-recovery.test.ts) changes, then retry after repair.
 - [x] Keep grades queued on a [full relay and isolate attachment storage limits](../apps/sync/test/capacity.test.ts).
 - [x] Rebuild [missing, truncated or corrupted local attachment chunks](../apps/sync/test/media-repair.test.ts) during incremental transfer while [checking history before uploads](../apps/sync/test/media-checkpoint.test.ts).
