@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { reconnectCycle, verifyDelivery } from "./review-delivery.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
@@ -53,9 +53,11 @@ export async function runReview(
   assert.match(await page.title(), /Study/);
   const samples = [],
     seen = new Set<string>();
+  const cycle = mode === "storm" ? reconnectCycle(engine, network, page, turns) : undefined;
   let during = 0;
   try {
     for (let i = 0; i < turns; i++) {
+      if (cycle) await cycle(i);
       const question = (await qa.locator(".orbit-question").innerText()).trim();
       assert(question && !seen.has(question), question);
       seen.add(question);
@@ -90,6 +92,7 @@ export async function runReview(
       const next = (await qa.locator(".orbit-question").innerText()).trim();
       assert(answers.has(next) && !seen.has(next), next);
     }
+    if (cycle) await cycle(turns);
     assert.equal(await page.locator("vite-error-overlay,nextjs-portal").count(), 0);
     assert.equal(requests.filter((c) => c === "gradeStudyCard").length, samples.length);
     assert.equal((await engine.call("library", {})).reviewed, samples.length);
@@ -97,11 +100,11 @@ export async function runReview(
     else if (mode === "offline" || mode === "stalled")
       assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, samples.length);
     else if (mode === "local") assert.equal(await engine.call("orbitLocalStatus", {}), null);
-    else await verifyDelivery(engine, openPeer(), turns);
+    else await verifyDelivery(engine, openPeer(), seen);
     network?.check();
     for (const command of failed)
       assert(
-        ["offline", "stalled", "lost-reply"].includes(mode) &&
+        ["offline", "stalled", "lost-reply", "storm"].includes(mode) &&
           ["orbitSyncStep", "orbitMediaStep"].includes(command),
         command,
       );
@@ -130,31 +133,4 @@ export async function runReview(
   } finally {
     release();
   }
-}
-
-// A responsive screen alone cannot prove that uploads kept running.
-// Wait outside the timed section, then read with the other credential.
-// The second scheduler must show one Easy answer per distinct card.
-type ReviewFixture = Awaited<ReturnType<typeof reviewFixture>>;
-async function verifyDelivery(
-  engine: ReviewFixture["engine"],
-  peer: ReturnType<ReviewFixture["openPeer"]>,
-  turns: number,
-) {
-  const deadline = AbortSignal.timeout(30000);
-  let status = await engine.call("orbitLocalStatus", {});
-  while (status?.pending) {
-    await sleep(50, undefined, { signal: deadline });
-    status = await engine.call("orbitLocalStatus", {});
-  }
-  assert.equal(status?.cursor, turns);
-  assert.equal(status?.conflicts, 0);
-  while (peer.status().cursor < turns) {
-    const result = await peer.step(false, deadline);
-    assert(result.changed);
-    assert.equal(result.conflicts, 0);
-  }
-  assert.deepEqual(peer.db.query("SELECT count(*),count(DISTINCT cid),sum(ease=4) FROM revlog"), [
-    [turns, turns, turns],
-  ]);
 }

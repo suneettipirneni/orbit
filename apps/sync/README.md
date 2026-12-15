@@ -1890,6 +1890,7 @@ alongside `feedbackFrame`, which can only time visible selections.
 | `healthy`    | Delay traffic by 25 ms per direction. Verify every answer on the peer.                                                                                         |
 | `offline`    | Shut down the relay and check the local queue.                                                                                                                 |
 | `stalled`    | Accept requests without replying. Check that study continues and all grades stay queued.                                                                       |
+| `storm`      | Disconnect up to four times per launch. Check queued grades, signal reconnect eight times per outage and verify the exact prompts graded on the peer.          |
 | `lost-reply` | Delay traffic by 1 s per direction and discard the first successful grade response. Check the retried operation ID and verify one answer per card on the peer. |
 | `catch-up`   | Replay 10,000 edits to a later note.                                                                                                                           |
 | `grades`     | Replay 10,000 grades in a separate deck tree.                                                                                                                  |

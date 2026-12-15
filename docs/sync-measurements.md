@@ -278,14 +278,23 @@ The healthy run delayed each direction of the loopback connection by 25 ms.
 | Healthy relay             |      17.0 ms |      17.8 ms |         34.3 ms |         35.5 ms |
 | Stalled endpoint          |      16.9 ms |      18.0 ms |         34.6 ms |         35.3 ms |
 | 2 s RTT with a lost reply |      16.3 ms |      18.1 ms |         34.7 ms |         35.3 ms |
+| Repeated disconnects      |      16.9 ms |      17.9 ms |         34.5 ms |         35.5 ms |
 
-The sampler observed all 4,000 selections, zero blank frames and no extra
+The sampler observed all 5,000 selections, zero blank frames and no extra
 queue or face requests. With the endpoint silent, all 1,000 grades stayed
 in the local queue. In the [lost reply case](../apps/sync/test/review-network.ts)
 the proxy delayed each direction by one second and discarded the first
 successful grade response in each launch. Each retry carried the same ID.
 The peer verified one Easy answer per card for both connected conditions
 after the timed section. Random transport packet loss needs a separate test.
+
+The [reconnect test](../apps/sync/test/review-delivery.ts) cut the relay for
+25 grades and restored it for 25 grades, four times per launch. Each recovery
+sent eight browser online events together. All 500 offline grades were queued
+at the expected boundaries. The reviewer caught up after each outage and
+the second replica matched all 1,000 prompts with one Easy grade each.
+Only relay traffic was interrupted. The local collection stayed available.
+The waits for delivery between cycles are excluded from the frame timings.
 
 The 1.3 ms difference in feedback
 p95 leaves the healthy case just over a nominal 60 Hz frame. The 0.2 ms

@@ -13,13 +13,19 @@ import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
-export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply") {
+export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply" | "storm") {
   const upstream = new URL(url);
   assert.equal(upstream.hostname, "127.0.0.1");
+  let online = true;
+  const latency = mode === "storm" ? 25 : 1000;
   let attempts = 0;
   let dropped: string | undefined;
   let retried = false;
   const proxy = createServer(async (input, output) => {
+    if (!online) {
+      output.destroy();
+      return;
+    }
     const cancel = new AbortController();
     const { signal } = cancel;
     output.on("close", () => cancel.abort());
@@ -34,7 +40,7 @@ export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply")
         ? JSON.parse(payload.toString()).packets.map((packet: { id: string }) => packet.id)
         : [];
       if (dropped && ids.includes(dropped)) retried = true;
-      await sleep(1000, undefined, { signal });
+      await sleep(latency, undefined, { signal });
       const relay = request({
         hostname: upstream.hostname,
         port: upstream.port,
@@ -51,8 +57,8 @@ export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply")
       const [reply] = await response;
       const body: Buffer[] = [];
       for await (const chunk of reply) body.push(chunk);
-      await sleep(1000, undefined, { signal });
-      if (!dropped && ids.length && reply.statusCode === 200) {
+      await sleep(latency, undefined, { signal });
+      if (mode === "lost-reply" && !dropped && ids.length && reply.statusCode === 200) {
         dropped = ids[0];
         output.destroy();
         return;
@@ -69,6 +75,12 @@ export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply")
   assert(address && typeof address !== "string");
   return {
     url: "http://127.0.0.1:" + address.port + upstream.pathname,
+    setOnline(connected: boolean) {
+      // Drop both long polls and in-flight uploads. Cutting Chromium's
+      // network here would also disconnect the local collection bridge.
+      online = connected;
+      if (!connected) proxy.closeAllConnections();
+    },
     check() {
       assert(attempts > 0, "No collection request reached the proxy");
       if (mode === "lost-reply") {

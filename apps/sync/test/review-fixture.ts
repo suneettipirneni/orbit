@@ -16,6 +16,7 @@ export const conditions = [
   "local",
   "healthy",
   "stalled",
+  "storm",
   "lost-reply",
   "offline",
   "catch-up",
@@ -72,9 +73,9 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     // The verification peer talks directly to the relay. Only the
     // reviewer goes through the simulated network.
     let url = server.url;
-    if (mode === "healthy" || mode === "lost-reply")
+    if (mode === "healthy" || mode === "lost-reply" || mode === "storm")
       copyFileSync(databasePath, join(phone, "collection.anki2"));
-    if (mode === "stalled" || mode === "lost-reply") {
+    if (mode === "stalled" || mode === "lost-reply" || mode === "storm") {
       network = await reviewNetwork(server.url, mode);
       url = network.url;
       cleanup.push(network.close);
