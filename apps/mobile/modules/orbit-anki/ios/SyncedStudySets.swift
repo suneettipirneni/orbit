@@ -13,12 +13,14 @@ extension Collection {
         struct Receipt: Decodable { let imported: Bool }
         let status = try handle.data("OrbitSync", ["action": "studySetImportStatus", "source": "ios"])
         guard try !JSONDecoder().decode(Receipt.self, from: status).imported else { return }
-        let shelf = try JSONDecoder().decode(StudyShelf.self, from: Data(contentsOf: shelfFile))
+        let shelf = try decodeShelf()
         let sets: [Object] = shelf.sets.map { item in
             ["id": UUID().uuidString.lowercased(), "name": item.name,
              "refs": item.refs.map { $0.object }]
         }
         _ = try handle.data("OrbitSync", ["action": "importStudySets", "source": "ios", "sets": sets])
+        // Avoid decoding a large shelf twice during the first launch.
+        checkedLegacyHistory = shelf.recent.isEmpty
     }
 
     func pairedSets(id: String? = nil, includeRefs: Bool = true) throws -> [StudySet] {

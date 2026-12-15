@@ -34,9 +34,18 @@ struct StudyShelf: Codable, Sendable {
 extension Collection {
     var shelfFile: URL { folder.appending(path: "study-sets.json") }
 
+    func decodeShelf() throws -> StudyShelf {
+        try JSONDecoder().decode(StudyShelf.self, from: Data(contentsOf: shelfFile))
+    }
+
     private func readShelf() throws -> StudyShelf {
         guard FileManager.default.fileExists(atPath: shelfFile.path) else { return StudyShelf() }
-        var shelf = try JSONDecoder().decode(StudyShelf.self, from: Data(contentsOf: shelfFile))
+        var shelf = try decodeShelf()
+        try migrateHistory(&shelf)
+        return shelf
+    }
+
+    private func migrateHistory(_ shelf: inout StudyShelf) throws {
         let cutoff = Date.now.addingTimeInterval(-30 * 86400)
         if !shelf.recent.isEmpty {
             try record(shelf.recent.filter { $0.value >= cutoff }.map {
@@ -46,7 +55,6 @@ extension Collection {
             shelf.recent.removeAll()
             try writeShelf(shelf)
         }
-        return shelf
     }
 
     private func writeShelf(_ value: StudyShelf) throws {
@@ -58,9 +66,14 @@ extension Collection {
         try openIfNeeded()
         var shelf: StudyShelf
         if orbitLink != nil {
-            // Only the one-time history conversion still needs the legacy JSON.
+            // Opening a paired profile already checked the Rust import
+            // receipt. The old file may now be missing or damaged. Only
+            // private activity history can still need it. Never write an
+            // empty shelf over unreadable data, or hide a migration failure.
             if !checkedLegacyHistory {
-                _ = try readShelf()
+                if var legacy = try? decodeShelf() {
+                    try migrateHistory(&legacy)
+                }
                 checkedLegacyHistory = true
             }
             shelf = StudyShelf(sets: try pairedSets(includeRefs: includeRefs))

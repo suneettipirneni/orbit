@@ -92,7 +92,7 @@ It never awards credit based on a test count.
 
 ## 4. Coverage and scale
 
-- [x] Sync [study sets and membership](../apps/sync/test/study-sets.test.ts) and [restore a deleted set offline](../apps/sync/test/study-sets-browser.test.ts).
+- [x] Sync [study sets and membership](../apps/sync/test/study-sets.test.ts) and [restore a deleted set offline](../apps/sync/test/study-sets-browser.test.ts). [Swift upgrade tests](../apps/mobile/modules/orbit-anki/tests/StudyShelfRecoveryTests.swift) cover a damaged legacy shelf before and after import, private history and local-only preservation.
 - [x] Sync [saved searches, covers and flag names](../apps/sync/test/library.test.ts) and [scheduling settings](../apps/sync/test/settings.test.ts).
 - [x] Merge [independent tag changes](../apps/sync/test/note-tags.test.ts) and protect [deck moves against stale deletions](../apps/sync/test/deck-lifetime.test.ts).
 - [x] Compare and restore [competing answers](../apps/sync/test/review-branch.test.ts) and [retained changes in React](../apps/sync/test/conflict-browser.test.ts).
