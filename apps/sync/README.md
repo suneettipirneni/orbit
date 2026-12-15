@@ -944,6 +944,36 @@ reopens the profile and synchronizes with a second copy. After an ordinary
 Mac and simulator build, rerun only these tests with
 `ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" bash apps/sync/test/commit/run.sh`.
 
+### Packaged iPhone review
+
+The Swift test host above exercises the native bridge. To also run the
+[React Native screens](test/mobile-ui/StudyTests.swift), build the release
+relay and Node bridge as above. Generate the Expo workspace if needed.
+
+```sh
+(cd apps/mobile && pnpm exec expo prebuild --platform ios --no-install)
+(cd apps/mobile/ios && pod install)
+bash apps/sync/test/mobile-ui/run.sh
+```
+
+This requires the iPhone 17 simulator device type and an installed iOS
+runtime. It builds a Release simulator app with an embedded Hermes bundle.
+The [driver](test/mobile-ui/study.test.ts) creates its own simulator, installs
+the app and provisions a throwaway replica using the existing manual test
+format. It removes that simulator after the test. No invitation, account,
+Metro server or existing app data is needed. Rerun with `--skip-build` only
+when reusing the same binary.
+
+[The shared scenario](test/stalled-study.ts) accepts connections and leaves
+them unanswered. Each UI renames a deck and completes a grade, undo and second grade.
+Inspect the database after closing the app. Four pending operations must
+represent one visible grade. After restart, the Rust relay takes over the
+same port. The Mac must receive the rename and one grade, and a subsequent
+Mac rename must appear in the open library. The [Chrome and Electron tests](test/stalled-study.test.ts)
+use the same queue and database assertions.
+
+### Smaller runs
+
 For a smaller run, choose the relevant commands below. The Node tests
 default to the debug relay built by the sync-server test script. To reuse
 the release relay, export `ORBIT_SYNC_BINARY` as shown below first.
@@ -953,7 +983,7 @@ pnpm --filter @orbit/sync-client test
 pnpm --filter @orbit/sync-server test
 ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/*.test.ts
 ORBIT_SYNC_SIMULATOR="$SIMULATOR_UDID" node --test apps/sync/test/ios.test.ts
-ORBIT_TEST_ELECTRON="$PWD/apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" node --test apps/sync/test/review-window.test.ts
+ORBIT_TEST_ELECTRON="$PWD/apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" node --test apps/sync/test/{review-window,stalled-study}.test.ts
 node apps/sync/benchmark.ts
 node apps/sync/benchmark-attachments.ts
 export ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync"

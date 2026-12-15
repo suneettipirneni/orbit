@@ -2,14 +2,14 @@
 
 <!-- sync:summary -->
 
-**63.2% verified · 36.8% remaining**
+**65.8% verified · 34.2% remaining**
 
-48 of 76 checks verified. Of the 28 remaining, 11 are partial and 17 are open.
+50 of 76 checks verified. Of the 26 remaining, 9 are partial and 17 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
-| 1. Local client and React    | 10/12    | 2       | 0    | 83.3%    |
+| 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 12/13    | 0       | 1    | 92.3%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 6/19     | 7       | 6    | 31.6%    |
@@ -52,8 +52,8 @@ It never awards credit based on a test count.
 - [x] Grade and undo [offline in the web reviewer](../apps/sync/test/web-review.test.ts), then reconcile after reload.
 - [x] Protect a revealed question when a peer changes the queue in [Electron](../apps/sync/test/review-window.test.ts) and [Swift](../apps/mobile/modules/orbit-anki/tests/OrbitSyncTests.swift).
 - [x] Protect drafts from [incoming field and deck edits on iOS](../apps/mobile/modules/orbit-anki/tests/EditorSyncTests.swift).
-- [ ] **Partial** Verify shared review and rename hooks end to end in the packaged mobile UI. [Swift tests](../apps/mobile/modules/orbit-anki/tests/RelayTests.swift) cover the native bridge.
-- [ ] **Partial** Run the complete browse, save, grade, undo and restart flow with a never-settling network on every host. [Worker tests](../apps/sync/test/worker.test.ts) cover a subset.
+- [x] Verify shared review and rename hooks end to end in the packaged mobile UI. [The Release app test](../apps/sync/test/mobile-ui/StudyTests.swift) uses the screens and waits for a Mac rename in the open library.
+- [x] Run the complete browse, save, grade, undo and restart flow with a never-settling network on every host. [Chrome and Electron](../apps/sync/test/stalled-study.test.ts) and [the iPhone simulator](../apps/sync/test/mobile-ui/study.test.ts) use [shared database checks](../apps/sync/test/stalled-study.ts) for four pending operations, one review and two-way convergence.
 - [x] Demonstrate bounded cache memory under rapid navigation and repeated profile changes with active React transitions. [Chrome measurements](sync-measurements.md#cache-retention-during-react-transitions) track live snapshots across [12 profiles](../apps/sync/test/cache-transition.test.ts).
 
 ## 2. Two replicas

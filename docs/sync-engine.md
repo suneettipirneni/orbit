@@ -294,17 +294,80 @@ Shared Rust adapter → local SQLite transaction ──┘
   remain the only writers. The [desktop worker](../packages/collection/src/native/worker.ts)
   rejects commands while Anki sync is busy. Preserve that guard for the legacy provider.
   Orbit transport runs independently and never occupies the command queue across a network wait.
-- Add a shared Rust replication module beside [the native bridge](../packages/anki-core/native/src/lib.rs)
-  with deterministic codecs, change capture, merge and apply. Use one implementation through
-  Node-API and the [iOS bridge](../packages/anki-core/native/src/ios.rs). Put typed operations,
-  query descriptors, events and golden wire fixtures in `packages/contracts`.
-- Add a platform-neutral `packages/sync-client` for query identity, preloading, subscriptions
-  and command receipts. Bind through [@orbit/react-hooks](../packages/react-hooks/src/index.ts).
-  Each renderer has a small cache. One transport per open profile serves all desktop windows.
-- Propose a separate `apps/sync` service with Postgres and object storage. Keep the desktop
-  loopback API private. One authenticated device talks to the service without a running Mac.
-  Start with HTTPS batches and a foreground WebSocket carrying high-water marks. Support
-  interval polling with jitter and immediate checks on resume or reconnection.
+- [Shared Rust replication](../packages/anki-core/native/src/sync/mod.rs) handles change
+  capture, encryption and replay through [Node-API](../packages/anki-core/native/src/lib.rs)
+  and the [iOS bridge](../packages/anki-core/native/src/ios.rs).
+- [The TypeScript client](../packages/sync-client/README.md) owns query identity,
+  preloading, subscriptions and command receipts. Each renderer has its own cache.
+  [The primary desktop window](../apps/web/src/components/sync/workspace-sync.ts)
+  drives the session for the other windows.
+- [The self-hosted Rust relay](../apps/sync/README.md) orders changes and checks
+  versions in SQLite. A phone can connect directly while the Mac is asleep.
+  An idle client [leaves a request open](../apps/sync/src/http.rs) for up to ten
+  seconds. A new commit can wake that request immediately. The timeout lets an
+  idle client renew its request without setting a ten-second delay on updates.
+
+### How much does a React screen need to know?
+
+A screen needs a local query or a command and the shared React bindings.
+It can subscribe to a library, submit a grade or show pending work without
+choosing a URL, decoding a packet or deciding when to reconnect. For
+example, [the phone's deck editor](../apps/mobile/app/deck-name.tsx)
+saves through [the shared client](../apps/mobile/src/use-collection-write.ts).
+[Review](../apps/mobile/app/review.tsx) uses `useMutation` to grade a card.
+For a paired profile the database saves the grade and outgoing operation together,
+so quitting the app after a save cannot separate them.
+
+```text
+         React DOM                       React Native
+              +---------------+---------------+
+                              |
+                   @orbit/react-hooks
+                 useLiveQuery / useMutation
+                              |
+                   @orbit/sync-client
+                 cache, commands, retries
+                              |
+                        SyncAdapter
+              +---------------+---------------+
+              |                               |
+       local workspace API              Expo native module
+       Node collection owner            iOS Collection actor
+              |                               |
+              +---------------+---------------+
+                              |
+                     shared Rust code
+             scheduler, SQLite, encryption, replay
+```
+
+[The provider](../packages/react-hooks/src/sync-provider.ts) attaches the adapter
+while the profile is mounted. [The TypeScript session](../packages/sync-client/src/session.ts) schedules
+the next exchange, remembers local edits during a request, applies retry delays and
+publishes changes. This works for an imperative client without React too.
+
+Consider a rename on the Mac while the phone is showing the library.
+After Rust has saved the edit, the client invalidates affected queries.
+For example, [the library](../apps/mobile/src/use-library.ts) reads the new
+deck name from local storage and publishes a new snapshot.
+[`useLiveQuery`](../packages/react-hooks/src/use-live-query.ts) subscribes
+with `useSyncExternalStore`. It can suspend for the first local read.
+During a refresh, the existing deck list stays visible. A paused or
+offline device catches up when its connection resumes.
+
+The last part of the exchange currently differs across platforms. The Mac and
+browser workspace run [the TypeScript relay adapter](../packages/sync-client/src/relay.ts)
+in the local owner. On iOS, [the Expo adapter](../apps/mobile/src/sync.ts) asks
+[Swift](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) to exchange one page.
+The native actor can suspend during HTTP while a grade runs, read credentials
+from Keychain and give Rust the encrypted packets without passing their bytes
+through the React Native bridge.
+
+That choice duplicates some protocol logic, including page validation and
+speculative transfers. Maintaining the same behavior in both implementations
+requires cross-platform tests. Keep view state and connection scheduling in the
+shared client. Preserve native access to credentials and local transactions when
+moving protocol decisions across this boundary. A Swift UI test that taps
+a button runs in a separate process and ships no sync code in the app.
 
 ### The first engineering risk is atomic capture
 
