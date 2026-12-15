@@ -27,6 +27,7 @@ unicode-normalization = "0.1"
 rusqlite = { version = "0.36", features = ["blob", "backup"] }
 ring = "0.17"
 hex = "0.4"
+html5ever = "0.39"
 serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(not(target_os = "ios"))'.dependencies]

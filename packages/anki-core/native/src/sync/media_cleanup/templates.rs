@@ -9,7 +9,7 @@
 //! can be restored against different values later. Protect every plausible
 //! expansion, without executing card scripts or rendering the collection.
 
-use super::{identity, Candidates};
+use super::{identity, scripts, Candidates};
 use anki_proto::notetypes::notetype::template::Config;
 use prost::Message;
 use rusqlite::{Connection, Error::InvalidQuery, Result};
@@ -42,16 +42,22 @@ fn protect(bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
         config.q_format_browser,
         config.a_format_browser,
     ] {
+        if scripts::template(&face) {
+            candidates.hold_for_script();
+            return Ok(());
+        }
         anki::text::orbit_paths::visit(&mask_fields(&face), |name| {
             let Some((prefix, rest)) = name.split_once("{{") else {
-                candidates.remove(&identity(name));
+                candidates.files.remove(&identity(name));
                 return;
             };
             // Ignore everything between the first and last substitution.
             // Filters, optional sections and empty fields can all change
             // the middle. With no fixed edges any file could be needed.
             let suffix = rest.rsplit_once("}}").map_or("", |(_, tail)| tail);
-            candidates.retain(|file| !possible(file, prefix, suffix));
+            candidates
+                .files
+                .retain(|file| !possible(file, prefix, suffix));
         });
     }
     Ok(())

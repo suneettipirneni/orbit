@@ -630,8 +630,23 @@ checks both reviewer faces and both browser previews, including in
 local-only collections. It protects matching names even if no current
 note uses them. For instance, the template above protects `map-Mars.png`
 too. With `src="{{Front}}"` any file could be needed, so cleanup keeps
-all candidates. This check understands direct media tags. It cannot
-predict names assembled by arbitrary JavaScript.
+all candidates.
+
+Custom scripts can select a different file each time you review.
+Orbit [reads the HTML](../packages/anki-core/native/src/sync/media_cleanup/scripts.rs)
+without running the code. When it finds a script tag, an inline event
+handler, an embedded HTML document in `srcdoc` or a JavaScript URL,
+cleanup keeps the entire set of possible files. This can keep extra files
+even if the code never loads media. Anki's standard image occlusion setup
+only draws the supplied image. Orbit recognizes that specific block and
+still scans the rest of the template.
+
+The [script tests](../apps/sync/test/media-script-cleanup.test.ts) show
+why a preview can become stale. A new script may have arrived since
+the check. A temporary offline edit can also hold cleanup until replay
+removes the last copy of that script. This protects direct script markup.
+It cannot discover every script assembled from multiple fields or
+rewrite filenames inside arbitrary programs during package imports.
 
 A paired collection also checks confirmed templates, queued edits and
 recoverable conflicts. A late download may belong to a template that

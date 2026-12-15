@@ -18,12 +18,12 @@ export function checkMedia(core: CoreCollection): MediaCheck {
   // can also need an older attachment. Ask the native owner while
   // this command holds the collection queue. trashUnused runs this check
   // again because a peer can change the recovery set after preview.
-  const { names, incomplete } = report.unused.length
-    ? core.invoke<{ names: string[]; incomplete?: boolean }>("OrbitSync", {
+  const { names, incomplete, scriptedMedia } = report.unused.length
+    ? core.invoke<{ names: string[]; incomplete?: boolean; scriptedMedia?: boolean }>("OrbitSync", {
         action: "mediaCleanup",
         names: report.unused,
       })
-    : { names: [], incomplete: false };
+    : { names: [], incomplete: false, scriptedMedia: false };
   const folder = core.mediaDirectory;
   const unused: MediaCheck["unused"] = [];
   for (const name of names.sort()) {
@@ -39,6 +39,7 @@ export function checkMedia(core: CoreCollection): MediaCheck {
     unused,
     retained: report.unused.length - names.length,
     awaitingReplay: !!incomplete,
+    scriptedMedia: !!scriptedMedia,
     missing: report.missing.sort(),
     missingNotes: report.missingMediaNotes.map(Number),
     report: report.report,

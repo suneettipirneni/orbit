@@ -4,6 +4,8 @@ export interface MediaCheck {
   missingNotes: number[];
   retained: number;
   awaitingReplay: boolean;
+  /** A script in a live or recoverable card could reference any file. */
+  scriptedMedia: boolean;
   unused: { id: string; name: string; size: number }[];
   haveTrash: boolean;
   report: string;

@@ -11,6 +11,7 @@
 //! the collection key across the bridge. Only explicit maintenance pays
 //! for this scan. No additional index must be kept in sync on each grade.
 
+mod scripts;
 mod templates;
 
 use super::{
@@ -24,7 +25,17 @@ use std::collections::{BTreeSet, HashSet};
 use unicase::UniCase;
 use unicode_normalization::UnicodeNormalization;
 
-type Candidates = HashSet<UniCase<String>>;
+struct Candidates {
+    files: HashSet<UniCase<String>>,
+    scripted: bool,
+}
+
+impl Candidates {
+    fn hold_for_script(&mut self) {
+        self.scripted = true;
+        self.files.clear();
+    }
+}
 
 // A spelling difference is not proof that these are different files.
 // On a case-sensitive volume this may retain an extra copy. On a Mac
@@ -34,7 +45,10 @@ fn identity(name: &str) -> UniCase<String> {
 }
 
 pub(super) fn eligible(db: &Connection, mut names: Vec<String>) -> Result<Value> {
-    let mut candidates = names.iter().map(|name| identity(name)).collect();
+    let mut candidates = Candidates {
+        files: names.iter().map(|name| identity(name)).collect(),
+        scripted: false,
+    };
     templates::live(db, &mut candidates)?;
     match inspect(db)? {
         ReplicaState::Local => {}
@@ -47,14 +61,27 @@ pub(super) fn eligible(db: &Connection, mut names: Vec<String>) -> Result<Value>
             protect_history(db, &mut candidates)?;
         }
     }
-    names.retain(|name| candidates.contains(&identity(name)));
-    Ok(json!({"names": names}))
+    // CheckMedia already looked for literal filenames. Scan remaining
+    // live HTML here too, including local collections with no history.
+    // A hold in history means there is no need for a second note scan.
+    if !candidates.files.is_empty() {
+        let mut query = db.prepare("SELECT flds FROM notes WHERE instr(flds, '<') > 0")?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            if scripts::fields(row.get_ref(0)?.as_str().map_err(|_| InvalidQuery)?) {
+                candidates.hold_for_script();
+                break;
+            }
+        }
+    }
+    names.retain(|name| candidates.files.contains(&identity(name)));
+    Ok(json!({"names": names, "scriptedMedia": candidates.scripted}))
 }
 
 fn protect_history(db: &Connection, candidates: &mut Candidates) -> Result<()> {
     let mut jobs = db.prepare("SELECT DISTINCT name FROM orbit_media_jobs")?;
     for name in jobs.query_map([], |row| row.get::<_, String>(0))? {
-        candidates.remove(&identity(&name?));
+        candidates.files.remove(&identity(&name?));
     }
 
     let mut shadow =
@@ -73,7 +100,7 @@ fn protect_history(db: &Connection, candidates: &mut Candidates) -> Result<()> {
         "SELECT id,body FROM orbit_conflicts UNION ALL SELECT id,body FROM orbit_outbox",
     )?;
     let mut rows = query.query([])?;
-    while !candidates.is_empty() {
+    while !candidates.files.is_empty() {
         let Some(row) = rows.next()? else { break };
         let packet = Packet {
             id: row.get(0)?,
@@ -99,9 +126,14 @@ fn protect(table: &str, row: &Value, candidates: &mut Candidates) -> Result<()> 
     // The note row uses the same field slot and media parser as journal
     // capture. A malformed row must stop cleanup, never imply zero uses.
     let mut files = BTreeSet::new();
-    references(row[6].as_str().ok_or(InvalidQuery)?, &mut files);
+    let fields = row[6].as_str().ok_or(InvalidQuery)?;
+    if scripts::fields(fields) {
+        candidates.hold_for_script();
+        return Ok(());
+    }
+    references(fields, &mut files);
     for name in files {
-        candidates.remove(&identity(&name));
+        candidates.files.remove(&identity(&name));
     }
     Ok(())
 }

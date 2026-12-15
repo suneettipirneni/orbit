@@ -1989,6 +1989,7 @@ dependencies = [
  "anki_proto",
  "anki_proto_gen",
  "hex",
+ "html5ever",
  "libc",
  "napi",
  "napi-build",
