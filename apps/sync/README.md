@@ -1167,6 +1167,16 @@ marker was written. Keep the original profile until you verify pending
 uploads and the restored files on another device. See the
 [recovery tests](test/media-journal.test.ts).
 
+### Interrupted attachment downloads
+
+Orbit can [rebuild a damaged partial download](test/media-repair.test.ts)
+from the original relay. If the local file is short, Orbit resumes at the
+first incomplete chunk. If the length looks right but the final checksum
+fails, Orbit discards the temporary file and fetches the chunks again on
+retry. The existing attachment stays usable until the replacement verifies.
+Leave the attachment journal in place. Its receipts identify the chunks
+to request, even after restarting Orbit.
+
 ### Recover from a history mismatch
 
 Orbit checks collection and attachment history independently. If a server

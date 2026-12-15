@@ -58,6 +58,11 @@ fn append(store: &Store, h: &Header, data: &[u8]) -> Result<bool> {
         return Ok(false);
     }
     if capture::hash(&mut File::open(&part)?)? != h.hash {
+        // A damaged prefix can have the expected length. Retrying just
+        // this final chunk would reuse it forever. Remove only the staging
+        // file. SQLite rolls back this packet, so repair sees the missing
+        // prefix and can fetch it using the existing chunk receipts.
+        fs::remove_file(part)?;
         return Err("Media checksum mismatch.".into());
     }
     fs::rename(part, object)?;

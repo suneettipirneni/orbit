@@ -102,3 +102,43 @@ test("a matching public receipt cannot authorize damaged bytes during repair", a
   await receiver.step(false);
   assert.deepEqual(readFileSync(path), Buffer.alloc(chunk, 7));
 });
+
+test("a full-length corrupt prefix is fetched again without replacing the live recording early", async (t) => {
+  const { mac, phone, open } = await devices(t);
+  const sender = open(mac);
+  const receiver = open(phone);
+  const name = "answer.mp3";
+  writeFileSync(sender.path(name), "old answer");
+  await sender.step(false);
+  await receiver.step(false);
+
+  const replacement = Buffer.concat([Buffer.alloc(chunk, 1), Buffer.alloc(chunk, 2)]);
+  writeFileSync(sender.path(name), replacement);
+  await sender.step(false);
+  assert.equal((await receiver.step(false)).cursor, 2);
+  receiver.close();
+
+  // A restored prefix can have exactly the expected length. Only the
+  // whole-file digest, checked on the final packet, exposes this damage.
+  const dir = join(phone, "orbit-media");
+  const part = readdirSync(dir).find((file) => file.endsWith(".part"));
+  assert(part);
+  writeFileSync(join(dir, part), Buffer.alloc(chunk, 9));
+  await sender.step(false);
+  const damaged = open(phone);
+  await assert.rejects(damaged.step(false), /Media checksum mismatch/);
+  assert.equal((await damaged.status()).cursor, 2);
+  assert.equal(readFileSync(damaged.path(name), "utf8"), "old answer");
+  damaged.close();
+
+  const resumed = open(phone);
+  const repair = await resumed.step(false);
+  assert.equal(repair.cursor, 2);
+  assert.equal(repair.changed, false);
+  assert.equal(readFileSync(resumed.path(name), "utf8"), "old answer");
+  const installed = await resumed.step(false);
+  assert.equal(installed.cursor, 3);
+  assert.deepEqual(installed.keys, ["media", "media:" + name]);
+  assert.deepEqual(readFileSync(resumed.path(name)), replacement);
+  assert.deepEqual((await resumed.pending()).packets, []);
+});
