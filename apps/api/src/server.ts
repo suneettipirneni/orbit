@@ -45,7 +45,7 @@ import { validExport } from "./export.ts";
 import { validFilteredDraft } from "./filtered-deck.ts";
 import { noteImage } from "./note-image.ts";
 import { reviewMediaReady } from "./collection-media.ts";
-import { serveRetainedAttachment } from "./retained-attachment.ts";
+import { copyRetainedAttachment, serveRetainedAttachment } from "./retained-attachment.ts";
 import { serveNoteMedia } from "./note-media.ts";
 import { workspaceServer, reviewChanged } from "./commit-notices.ts";
 import { randomBytes } from "node:crypto";
@@ -431,9 +431,12 @@ export async function listen(
         result = await call(command, { operationId: input.operationId });
       else if (
         command === "orbitMediaConflictPage" &&
+        (input?.name === undefined || typeof input.name === "string") &&
         (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0))
       )
-        result = await call(command, { before: input.before });
+        result = await call(command, { before: input.before, name: input.name });
+      else if (command === "copyRetainedAttachment")
+        result = await copyRetainedAttachment(call, input);
       else if (command === "downloadRetainedAttachment") {
         await serveRetainedAttachment(call, input, res);
         return;

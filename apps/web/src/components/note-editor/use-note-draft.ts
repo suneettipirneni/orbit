@@ -28,7 +28,8 @@ export function useNoteDraft({
     note.fields.some((f, i) => (entry?.baseline.values[i] ?? f.html) !== draft.values[i]);
   const { pending, run } = useButtonAction();
   const [pinning, showPinning] = useOptimistic(false);
-  const busy = pending || draft.uploading;
+  const uploading = !!draft.transfer;
+  const busy = pending || uploading;
   function cancel() {
     if (busy) return;
     if (dirty || hasOtherDrafts) dispatch({ type: "discard", confirm: true });
@@ -41,7 +42,7 @@ export function useNoteDraft({
       )
     : !!draft.values[0]?.trim();
   async function save() {
-    if ((destination ? !ready : !dirty) || draft.uploading || draft.discarding) return;
+    if ((destination ? !ready : !dirty) || uploading || draft.discarding) return;
     return run(async (signal) => {
       dispatch({ type: "save" });
       try {
@@ -106,7 +107,7 @@ export function useNoteDraft({
     });
   }
   async function pin(name: string, pinned: boolean) {
-    if (!entry || draft.uploading) return;
+    if (!entry || uploading) return;
     return run(async (signal) => {
       showPinning(true);
       try {
@@ -117,7 +118,7 @@ export function useNoteDraft({
     });
   }
   return {
-    draft: { ...draft, saving: pending && !pinning, pinning },
+    draft: { ...draft, uploading, saving: pending && !pinning, pinning },
     dispatch,
     busy,
     dirty,

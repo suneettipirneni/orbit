@@ -3,7 +3,7 @@ import { useMediaStatus, useSyncQuery } from "@orbit/sync-client/react";
 import { startTransition, useDeferredValue, useState } from "react";
 
 type Page = Commands["orbitMediaConflictPage"]["output"];
-type ReadPage = (before: number | null, signal: AbortSignal) => Promise<Page>;
+type ReadPage = (before: number | null, signal: AbortSignal, name?: string) => Promise<Page>;
 
 // Each conflict records two immutable versions at a position in the log.
 // The first page moves as conflicts arrive. All pages below an explicit
@@ -15,21 +15,30 @@ type ReadPage = (before: number | null, signal: AbortSignal) => Promise<Page>;
 // Defer the count so a live notification does not replace an open list
 // with a Suspense fallback. Paging is a transition for the same reason.
 // The query cache belongs to the profile, shared by every screen.
-export function useAttachmentHistory(read: ReadPage) {
+export function useAttachmentHistory(read: ReadPage, name?: string) {
   const count = useDeferredValue(useMediaStatus((media) => media.conflicts));
-  const [before, setBefore] = useState<number | null>(null);
+  // A filename changes the meaning of a cursor. Never start a newly
+  // selected file halfway through the previous file's history.
+  const [position, setPosition] = useState<{ name?: string; before: number }>();
+  const before = position && position.name === name ? position.before : null;
   const [attempt, setAttempt] = useState(0);
   const page = useSyncQuery<Page | null>({
-    key: "media:history:" + (before ?? "latest-" + count) + ":" + attempt,
+    key: "media:history:" + JSON.stringify([name, before ?? "latest-" + count, attempt]),
     dependencies: [],
-    load: (signal) => read(before, signal),
+    load: async (signal) => {
+      const page = await read(before, signal, name);
+      if (name !== undefined && page.entries.some((entry) => entry.name !== name))
+        throw Error("The collection did not isolate this attachment.");
+      return page;
+    },
     initialErrorValue: null,
   });
   const next = page?.next;
   return {
     page,
     retry: () => startTransition(() => setAttempt((value) => value + 1)),
-    newest: before === null ? undefined : () => startTransition(() => setBefore(null)),
-    older: next == null ? undefined : () => startTransition(() => setBefore(next)),
+    newest: before === null ? undefined : () => startTransition(() => setPosition(undefined)),
+    older:
+      next == null ? undefined : () => startTransition(() => setPosition({ name, before: next })),
   };
 }

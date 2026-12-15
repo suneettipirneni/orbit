@@ -59,6 +59,7 @@ enum Operation {
     },
     ConflictPage {
         before: Option<i64>,
+        name: Option<String>,
     },
     Stage {
         jobs: Vec<jobs::Job>,
@@ -96,7 +97,7 @@ fn run(req: Request) -> Result<Value> {
             digest,
             cache,
         } => history::export(&store, cursor, &digest, &cache),
-        Operation::ConflictPage { before } => history::page(&store, before),
+        Operation::ConflictPage { before, name } => history::page(&store, before, name.as_deref()),
         Operation::Stage { jobs } => handoff::stage(&store, jobs),
         Operation::Pending => {
             install::recover(&store)?;

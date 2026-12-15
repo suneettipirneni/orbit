@@ -498,9 +498,11 @@ note points to its type by ID, so the [name resolver](../packages/anki-core/nati
 keeps both IDs and uses relay order to decide which type gets a suffix.
 All devices derive the same names without sending those names to the server.
 
-Static assets such as `_logo.png` may be referenced literally in a template
-or CSS. They keep Anki's original handling because rewriting note fields
-alone would break those references.
+The [template importer](../packages/anki-core/native/patches/template_media.rs)
+also looks for literal references such as `_logo.png` in card templates,
+browser previews and note type CSS. It updates those references using
+the same content names. Names computed by scripts and dependencies inside
+other stylesheets can escape that scan.
 
 ### Recovering a file changed outside Orbit
 
@@ -525,6 +527,26 @@ that received the same changes and still has its copy.
 This history covers competing changes, not every edit. It cannot recreate
 an attachment that was lost before any device recorded it. Downloading a
 copy leaves the original filename and all existing references unchanged.
+
+To use a saved version on one note in the web or desktop editor, open
+**Edit note** and expand **Saved versions** under the rich text field.
+Choose **Use earlier version** or **Use later version**. This works with
+local images and sound tags, including videos stored as sound tags.
+Every use in that field changes together. Other fields and notes keep
+their original references. All cards made from the edited field see the change.
+
+```text
+history entry -> verify bytes -> publish a separate file -> update draft
+                                                           |          |
+                                                   Save changes    Discard
+                                                           |          |
+                                                    regular edit   no edit
+```
+
+A discarded draft can leave an unused file in collection media. Another
+attempt can reuse it. Orbit checks the bytes again before reuse.
+Recovery works with transfers paused. The saved note and media can reach
+the next device independently when transfers resume.
 
 ### What if the picture is the question?
 

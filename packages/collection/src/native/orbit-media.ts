@@ -118,8 +118,8 @@ export function openOrbitMedia(
       review = texts;
       wake();
     },
-    conflicts(before: number | null) {
-      return rpc<Commands["orbitMediaConflictPage"]["output"]>("conflictPage", { before });
+    conflicts(before: number | null, name?: string) {
+      return rpc<Commands["orbitMediaConflictPage"]["output"]>("conflictPage", { before, name });
     },
     status,
     pending,

@@ -226,7 +226,12 @@ export function NoteForm({
                         index={index}
                         pinDisabled={busy || draft.discarding}
                         pin={entry ? () => pin(field.name, !field.sticky) : undefined}
-                        disabled={draft.saving || draft.discarding}
+                        disabled={draft.saving || draft.discarding || draft.transfer === "recovery"}
+                        recovering={
+                          destination || draft.transfer === "upload"
+                            ? undefined
+                            : (busy) => dispatch({ type: "recovery", busy })
+                        }
                         activate={setActive}
                         change={(value) => dispatch({ type: "field", index, value })}
                       >

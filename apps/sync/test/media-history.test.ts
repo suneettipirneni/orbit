@@ -74,6 +74,21 @@ test(
       assert.equal(response.ok, false);
       assert.notEqual(response.status, 403);
     }
+    // A matching digest alone must not let one field claim another
+    // file's history, even if both copies are present in the archive.
+    const mismatched = await fetch(new URL("/api", url), {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + url.hash.slice(1),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        command: "copyRetainedAttachment",
+        input: { cursor: 3, digest: previous, name: "other.png" },
+      }),
+    });
+    assert.equal(mismatched.status, 400);
+    assert.match(await mismatched.text(), /Reopen the saved version/);
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
@@ -149,6 +164,9 @@ test("older conflicts keep their page boundary when new attachments arrive", asy
     [2],
   );
   assert.equal(older.next, null);
+  // The field editor can jump past a full page of unrelated files.
+  assert.deepEqual(await a.conflicts(null, "1.wav"), older);
+  assert.deepEqual(await a.conflicts(2, "1.wav"), { entries: [], next: null });
   assert.equal((await a.conflicts(null)).entries[0].cursor, 44);
 });
 

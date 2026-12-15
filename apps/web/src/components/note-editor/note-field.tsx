@@ -5,6 +5,7 @@ import { InputGroup } from "@orbit/ui/components/ui/input-group";
 import { Field, FieldDescription } from "@orbit/ui/components/ui/field";
 import { fieldColor } from "../../lib/item-color";
 import { prepareSounds } from "./sound-tags";
+import { FieldRecovery } from "./field-recovery";
 import { AttachmentPlayer } from "./attachment-player";
 import { FieldHeading } from "./field-heading";
 import type { EditableNote } from "@orbit/contracts";
@@ -27,6 +28,7 @@ interface Props {
   html: string;
   index: number;
   disabled: boolean;
+  recovering?: (busy: boolean) => void;
   expanded: boolean;
   hidden: boolean;
   onExpand: () => void;
@@ -41,6 +43,7 @@ export function NoteField({
   html,
   index,
   disabled,
+  recovering,
   expanded,
   hidden,
   onExpand,
@@ -56,6 +59,9 @@ export function NoteField({
       collapsed: !!initial.collapsed,
     }),
   );
+  // Rich fields own their DOM while typing. Recreate only this field
+  // when an explicit version choice supplies new HTML from outside it.
+  const [generation, refresh] = useReducer((n: number) => n + 1, 0);
   const setPreview = (preview?: string) => patch({ preview });
   const fieldId = "note-field-" + index;
   function switchMode() {
@@ -128,6 +134,7 @@ export function NoteField({
             className="h-auto items-stretch has-[[data-slot=input-group-control]:focus-visible]:ring-0"
           >
             <div
+              key={generation}
               data-slot="input-group-control"
               aria-disabled={disabled || undefined}
               id={fieldId}
@@ -171,6 +178,19 @@ export function NoteField({
               onDrop={(e) => e.preventDefault()}
             />
           </InputGroup>
+        )}
+        {recovering && !source && !hidden && /<img\b|\[sound:/i.test(html) && (
+          <FieldRecovery
+            html={html}
+            disabled={disabled}
+            busy={recovering}
+            change={(value) => {
+              activate(null);
+              setPreview(undefined);
+              change(value);
+              refresh();
+            }}
+          />
         )}
         {preview && !hidden && (!collapsed || expanded) && (
           <AttachmentPlayer

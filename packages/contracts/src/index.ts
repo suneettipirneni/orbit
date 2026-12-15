@@ -497,7 +497,7 @@ export interface Commands
   };
   reviewMediaReady: { input: { names: string[] }; output: boolean };
   orbitMediaConflictPage: {
-    input: { before: number | null };
+    input: { before: number | null; name?: string };
     output: {
       entries: { cursor: number; name: string; previous: string | null; incoming: string | null }[];
       next: number | null;

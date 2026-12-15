@@ -13,6 +13,8 @@ import { requireFilename } from "./filename.ts";
 interface MediaWriteOptions {
   /** Paired profiles must choose a name before knowing what peers have saved. */
   naming?: "anki" | "content";
+  /** A retained copy must still match its journal receipt after streaming. */
+  expectedDigest?: string;
   /** Uploads with a size limit must also contain at least one byte. */
   limit?: number;
   /** Recheck the active profile immediately before publishing. */
@@ -65,7 +67,7 @@ export async function writeCollectionMedia(
   mediaDirectory: string,
   name: string,
   data: Uint8Array | Iterable<Uint8Array> | AsyncIterable<Uint8Array>,
-  { limit, beforeCommit, naming }: MediaWriteOptions = {},
+  { limit, beforeCommit, naming, expectedDigest }: MediaWriteOptions = {},
 ): Promise<string> {
   requireFilename(name);
   const directory = resolve(mediaDirectory);
@@ -96,6 +98,8 @@ export async function writeCollectionMedia(
     }
     const sha1 = hash.digest("hex");
     const digest = content?.digest("hex");
+    if (expectedDigest !== undefined && expectedDigest !== digest)
+      throw Error("The saved attachment changed while copying.");
     for (let attempt = 0; attempt < 4; attempt++) {
       const target = await chooseName(directory, filename, sha1, digest);
       await beforeCommit?.();

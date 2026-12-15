@@ -15,12 +15,24 @@ use serde_json::{json, Value};
 
 const PAGE_SIZE: usize = 20;
 
-pub(super) fn page(store: &Store, before: Option<i64>) -> Result<Value> {
-    let mut query = store.db.prepare(
+pub(super) fn page(store: &Store, before: Option<i64>, filter: Option<&str>) -> Result<Value> {
+    // Filter before applying the limit. A note can reference a file that
+    // last changed thousands of conflicts ago. The (name, cursor) index
+    // lets the editor jump straight to it without draining global history.
+    let sql = if filter.is_some() {
         "SELECT cursor,name,previous,incoming FROM conflicts
-         WHERE cursor < ?1 ORDER BY cursor DESC LIMIT ?2",
-    )?;
-    let mut rows = query.query((before.unwrap_or(i64::MAX), (PAGE_SIZE + 1) as i64))?;
+         WHERE cursor < ?1 AND name = ?3 ORDER BY cursor DESC LIMIT ?2"
+    } else {
+        "SELECT cursor,name,previous,incoming FROM conflicts
+         WHERE cursor < ?1 ORDER BY cursor DESC LIMIT ?2"
+    };
+    let mut query = store.db.prepare(sql)?;
+    let end = before.unwrap_or(i64::MAX);
+    let limit = (PAGE_SIZE + 1) as i64;
+    let mut rows = match filter {
+        Some(name) => query.query((end, limit, name))?,
+        None => query.query((end, limit))?,
+    };
     let mut entries = Vec::new();
     let mut next = None;
     while let Some(row) = rows.next()? {
