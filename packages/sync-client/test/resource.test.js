@@ -230,3 +230,23 @@ test("a read during cold recovery joins the latest local attempt", async (t) => 
   await page.refresh();
   assert.equal(page.ready, ready);
 });
+
+test("a commit signaled inside the first local read invalidates that read", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  let due = 2;
+  const page = client.preload({
+    key: "due",
+    dependencies: ["cards"],
+    load() {
+      const count = due;
+      if (due === 2) {
+        due = 1;
+        client.invalidate(["cards"]);
+      }
+      return count;
+    },
+  });
+  await page.ready;
+  assert.equal(page.getSnapshot(), 1);
+});

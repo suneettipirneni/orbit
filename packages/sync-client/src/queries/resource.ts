@@ -101,10 +101,12 @@ export function resource<T>(
   function refresh() {
     if (signal.aborted) return Promise.reject(signal.reason);
     if (!inflight) {
-      // Check before calling load. A synchronous throw can publish the
-      // configured initialErrorValue before load returns its promise.
-      const cold = !snapshot;
-      inflight = load().finally(() => {
+      // A local loader can synchronously announce a commit. Give that
+      // invalidation the current promise to join before calling load().
+      let start!: (read: Promise<void>) => void;
+      inflight = new Promise<void>((resolve) => {
+        start = resolve;
+      }).finally(() => {
         // An edit can arrive after load leaves its loop but before this
         // promise settles. Release the old read before starting another.
         inflight = undefined;
@@ -119,12 +121,11 @@ export function resource<T>(
       //
       // React and client.read() must join that retry. Once a snapshot
       // exists, background work must never suspend the screen again.
-      if (cold) ready = inflight;
+      if (!snapshot) ready = inflight;
+      start(load());
     }
     return inflight;
   }
-  // A speculative preload may never acquire a reader.
-  void refresh().catch(() => {});
   // A command can return enough data to update the view without another
   // read. Any older read must be discarded before it can overwrite this.
   function update(project: Projection<T>) {
