@@ -180,7 +180,13 @@ test(
     await page.getByText(/Download paused · 2 attachments left/).waitFor();
     assert(!existsSync(path("background.bin")));
     const input = page.getByRole("searchbox", { name: "Find deck" });
-    await input.fill("Def");
+    // Type into the live React input and verify it before reconnecting.
+    // That distinguishes a missed keystroke during initial focus from
+    // a field being cleared or replaced as attachments finish.
+    await input.focus();
+    await input.pressSequentially("Def");
+    assert.equal(await input.inputValue(), "Def", "search text before reconnect");
+    assert(await input.evaluate((node) => node === document.activeElement));
     await startRelay(Number(new URL(server.url).port));
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.getByText(/attachments? left to download/).waitFor({ state: "hidden" });
