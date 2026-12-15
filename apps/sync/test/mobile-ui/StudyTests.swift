@@ -52,6 +52,9 @@ final class StudyTests: XCTestCase {
         _ = try find("0 reviewed,")
         try rate()
         try tap("End session")
+        try tap("Add or import")
+        try tap("Pause sync")
+        _ = try find("Resume sync")
         try find("Default, 3 cards, 2 available").press(forDuration: 0.8)
         try tap("Rename deck")
         let name = try find("Deck name", in: app.textFields)
@@ -71,6 +74,9 @@ final class StudyTests: XCTestCase {
         try await signal("restart")
         app.launch()
         _ = try find("Planets, 3 cards, 2 available")
+        _ = try find("Resume sync")
+        try await signal("paused")
+        try tap("Resume sync")
         try await signal("reconnect")
         // The Mac renames the deck after it sees the saved grade. The
         // open React Native library must receive it without navigation.

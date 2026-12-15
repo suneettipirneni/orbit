@@ -86,6 +86,7 @@ actor OrbitMedia {
         running = true
         defer { running = false }
         let moreJobs = try await stage(link, owner: owner)
+        guard try await !owner.transfersPaused() else { throw OrbitError("Transfers paused.") }
         let pending = try command(link, "plan", ["review": review.withLock { $0 }, "deferScan": moreJobs])
         let seed = pending["seed"] as? String
         let accepted = encoded
@@ -153,7 +154,7 @@ actor OrbitMedia {
             }
             // Apply replacements and deletions before filling a missing
             // file from the original snapshot. Fetch one bounded chunk.
-            if let id = seed, page.changes.isEmpty, changed.isEmpty {
+            if let id = seed, page.changes.isEmpty, changed.isEmpty, try await !owner.transfersPaused() {
                 do {
                     try await InitialAttachment.fetch(id, inline: page.initial, link: link, folder: folder)
                     let keys: [String] = try command(link, "seedChunk", [

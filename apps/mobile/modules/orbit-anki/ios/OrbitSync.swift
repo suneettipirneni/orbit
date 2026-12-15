@@ -20,6 +20,7 @@ extension Collection {
     func syncOrbit(wait: Bool) async throws -> OrbitProgress? {
         try openIfNeeded()
         guard let link = orbitLink else { return nil }
+        guard try !transfersPaused() else { throw OrbitError("Transfers paused.") }
         guard !exchanging else { throw OrbitError("Sync is in progress.") }
         exchanging = true
         defer { exchanging = false }
@@ -55,13 +56,16 @@ extension Collection {
         // Don't start a redundant pull when a grade entered the outbox
         // during the request and the next step can already upload it.
         let end = page.changes.last?.cursor ?? cursor
-        if page.compact, end < page.head, !Task.isCancelled {
+        // A pause can arrive while waiting for this response. Finish
+        // committing it, but never launch a speculative upload afterwards.
+        let mayPrefetch = !Task.isCancelled && (try? transfersPaused()) == false
+        if page.compact, end < page.head, mayPrefetch {
             let pulling = end < orbitUploads.head
             if pulling || (try? call("OrbitSync", ["action": "status"])["pending"] as? Int) == 0 {
                 orbitReadAhead.start(link: link, after: end, checkpoint: page.checkpoints?.end,
                                      receipt: orbitUploads.receipt(after: end))
             }
-        } else if page.compact, end == page.head, !Task.isCancelled, exchange.canPipeline(page),
+        } else if page.compact, end == page.head, mayPrefetch, exchange.canPipeline(page),
                   let next = try? call("OrbitSync", orbitUploads.request(limit: orbitWindow)),
                   next["cursor"] as? Int == cursor,
                   let packets = next["packets"] as? [Object], packets.count > 1 {

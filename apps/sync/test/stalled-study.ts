@@ -18,7 +18,9 @@ import { fixture } from "./fixture.ts";
 export async function studyFixture(t: TestContext) {
   const { mac, phone, connect, config, configFor, cleanup, startRelay } = fixture(t);
   let attempts = 0;
+  let transfers = 0;
   const stalled = createServer((req) => {
+    transfers++;
     if (req.url === "/v1/changes") attempts++;
   });
   stalled.listen(0, "127.0.0.1");
@@ -57,6 +59,9 @@ export async function studyFixture(t: TestContext) {
     async stalled() {
       for (let n = 0; n < 100 && !attempts; n++) await sleep(50);
       assert(attempts > 0, "The sync client never contacted the stalled endpoint");
+    },
+    get transfers() {
+      return transfers;
     },
     restart() {
       using db = new DatabaseSync(path, { readOnly: true });

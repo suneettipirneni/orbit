@@ -11,6 +11,34 @@ private extension Collection {
 }
 
 struct ProfileRecoveryTests {
+    @Test func pauseBelongsToOneReplicaAndPreservesOfflineGrades() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await OrbitSyncTests().replicas(at: root)
+        #expect(try await phone.orbitPause(true) == true)
+        #expect(try await mac.orbitPause(nil) == false)
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let turn = try #require(try await phone.next(deck.deckId))
+        try await phone.grade(turn.id, .easy)
+        let queued = try await phone.firstChange()
+        try await phone.closeProfile()
+
+        let reopened = Collection(folder: root.appending(path: "B"), requiresPairing: true)
+        // Exercise both native entry points before the React provider
+        // has a chance to restore the setting or stop its timers.
+        await #expect(throws: OrbitError.self) { _ = try await reopened.syncOrbit(wait: false) }
+        await #expect(throws: OrbitError.self) {
+            _ = try await reopened.transfers.step(wait: false, owner: reopened)
+        }
+        #expect(try await reopened.orbitPause(nil) == true)
+        #expect(try await reopened.detail(turn.cardID).history.count == 1)
+        #expect(try await reopened.orbitPause(false) == false)
+        let saved = try await reopened.firstChange()
+        #expect(saved.id == queued.id && saved.body == queued.body)
+        #expect(try await mac.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted"))
+        #expect(try await mac.detail(turn.cardID).history.count == 1)
+    }
+
     @Test func missingDatabaseOrLinkKeepsTheOfflineGradeRecoverable() async throws {
         let files = FileManager.default
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)

@@ -10,6 +10,7 @@ import {
   describeSyncUpdate,
   useMediaStatus,
   usePendingNotice,
+  useProfilePause,
   useSyncClient,
   useSyncStatus,
 } from "@orbit/react-hooks";
@@ -19,6 +20,7 @@ import { Button, s } from "./ui";
 
 // Keep transfer progress outside the list and the review subscription.
 export function SyncNotice() {
+  const pause = useProfilePause();
   const client = useSyncClient();
   const update = useSyncStatus(describeSyncUpdate);
   const mediaRecovery = useMediaStatus(describeMediaRecovery);
@@ -34,9 +36,26 @@ export function SyncNotice() {
   });
   const count = useSyncStatus((state) => state.conflicts);
   const notice = usePendingNotice();
+  const held = pause.state === "paused" || pause.state === "error" || pause.state === "saving";
   return (
     <>
-      {(recovery || denied || mediaDenied) && (
+      {pause.state === "error" && (
+        <>
+          <Text accessibilityLiveRegion="polite" style={s.sub}>
+            Couldn’t verify the sync setting. Transfers are paused.
+          </Text>
+          <Button secondary label="Check sync setting" press={pause.retry} />
+        </>
+      )}
+      {pause.state === "paused" && (
+        <>
+          <Text accessibilityLiveRegion="polite" style={s.sub}>
+            {notice || "Sync paused. Changes stay on this device."}
+          </Text>
+          <Button secondary label="Resume sync" press={() => void pause.setPaused(false)} />
+        </>
+      )}
+      {!held && (recovery || denied || mediaDenied) && (
         <>
           <Text accessibilityLiveRegion="polite" style={s.sub}>
             {recovery || "Sync paused. Changes are saved here. Check device approval."}
@@ -44,8 +63,8 @@ export function SyncNotice() {
           <Button secondary label="Retry sync" press={() => client.syncNow()} />
         </>
       )}
-      {!!progress && !recovery && !denied && <Text style={s.sub}>{progress}</Text>}
-      {!!notice && !denied && !mediaDenied && (
+      {!held && !!progress && !recovery && !denied && <Text style={s.sub}>{progress}</Text>}
+      {!held && !!notice && !denied && !mediaDenied && (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {notice}
         </Text>
@@ -56,7 +75,7 @@ export function SyncNotice() {
           label={count === 1 ? "Compare one saved change" : "Compare " + count + " saved changes"}
           press={() => router.push("/conflicts")}
         />
-      ) : !recovery && !denied && !mediaDenied && !notice && media ? (
+      ) : !held && !recovery && !denied && !mediaDenied && !notice && media ? (
         <Text accessibilityLiveRegion="polite" style={s.sub}>
           {media}
         </Text>

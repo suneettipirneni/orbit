@@ -35,7 +35,8 @@ test("packaged iPhone study and live updates survive a stalled relay and restart
     await simctl("shutdown", device).catch(() => {});
     await simctl("delete", device);
   });
-  const stages = ["install", "stalled", "restart", "reconnect"];
+  const stages = ["install", "stalled", "restart", "paused", "reconnect"];
+  let beforeLaunch = 0;
   const path = "/" + randomUUID();
   let failure: unknown;
   const driver = createServer(async (req, res) => {
@@ -51,8 +52,13 @@ test("packaged iPhone study and live updates survive a stalled relay and restart
         assert(container.includes(device));
         study.install(join(container, "Library", "Application Support"));
       } else if (stage === "stalled") await study.stalled();
-      else if (stage === "restart") study.restart();
-      else await study.reconnect();
+      else if (stage === "restart") {
+        study.restart();
+        beforeLaunch = study.transfers;
+      } else if (stage === "paused") {
+        // Include both channels. Even an empty media poll would violate a saved pause.
+        assert.equal(study.transfers, beforeLaunch);
+      } else await study.reconnect();
       console.log("Completed " + stage);
       stages.shift();
       res.writeHead(204).end();

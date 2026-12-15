@@ -45,3 +45,37 @@ enum OrbitProfile {
         try choose(true)
     }
 }
+
+// The picker changes the *next* profile. Keep the setting beside the
+// database that is actually open so switching to the original collection
+// cannot resume a paired copy. Only this actor knows the private folder.
+// Scheduling, retry and the React subscription live in TypeScript.
+extension Collection {
+    private var pauseFile: URL { folder.appending(path: "orbit-sync.paused") }
+
+    func orbitPause(_ value: Bool?) async throws -> Bool? {
+        try openIfNeeded()
+        guard orbitLink != nil else { return nil }
+        if let value {
+            if value {
+                try Data().write(to: pauseFile, options: .atomic)
+                idleRequest?.cancel()
+                orbitReadAhead.discard()
+                await transfers.wake()
+            } else {
+                do { try FileManager.default.removeItem(at: pauseFile) }
+                catch CocoaError.fileNoSuchFile { }
+            }
+        }
+        return try transfersPaused()
+    }
+
+    // A locked or unreadable folder cannot grant permission to send.
+    func transfersPaused() throws -> Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: pauseFile.path)
+            return true
+        } catch CocoaError.fileReadNoSuchFile { return false }
+          catch CocoaError.fileNoSuchFile { return false }
+    }
+}

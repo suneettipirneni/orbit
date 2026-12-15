@@ -53,6 +53,9 @@ public final class OrbitAnkiModule: Module {
         // "2 changes saved" in airplane mode after a cold start. The
         // step calls below can wait for another device without blocking
         // these reads. A null step means this profile has no such link.
+        AsyncFunction("orbitPause") { (paused: Bool?) async throws -> Bool? in
+            try await db.orbitPause(paused)
+        }
         AsyncFunction("orbitMediaStatus") { () async throws -> String in
             try await db.transfers.localStatus(owner: db)
         }

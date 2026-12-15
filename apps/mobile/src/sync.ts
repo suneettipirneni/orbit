@@ -11,7 +11,7 @@
 // owner reports the saved position again so the JavaScript view does
 // not have to reconstruct which operations finished in the background.
 
-import { createProfileAdapter, createSyncClient } from "@orbit/react-hooks";
+import { createProfileAdapter, createProfilePause, createSyncClient } from "@orbit/react-hooks";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { db } from "./collection";
@@ -24,6 +24,13 @@ export const syncClient = createSyncClient({
       JSON.parse(await db.orbitConflictPage(before, cardId ?? null)),
     resolve: async ({ id, version, choice }) =>
       JSON.parse(await db.orbitResolveConflict(id, version, choice)),
+  },
+});
+export const mobilePause = createProfilePause({
+  read: () => db.orbitPause(null),
+  async write(paused) {
+    if ((await db.orbitPause(paused)) !== paused)
+      throw Error("Could not save the sync preference.");
   },
 });
 export const mobileAdapter = createProfileAdapter({

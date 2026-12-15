@@ -2,7 +2,7 @@ import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
 import { SyncNotice } from "./sync-notice";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, useProfilePause } from "@orbit/react-hooks";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
 import { router, Stack } from "expo-router";
@@ -29,6 +29,7 @@ export function LibraryScreen({ library = false }: { library?: boolean }) {
 
 function Decks({ library }: { library: boolean }) {
   const write = useCollectionWrite();
+  const pause = useProfilePause();
   const { data, error, refresh } = useLibrary();
   const { wide, pad } = useStudyLayout();
   const [selection, select] = useState("today");
@@ -148,6 +149,14 @@ function Decks({ library }: { library: boolean }) {
           >
             Orbit Sync
           </Stack.Toolbar.MenuAction>
+          {(pause.state === "running" || pause.state === "paused") && (
+            <Stack.Toolbar.MenuAction
+              icon={pause.state === "paused" ? "play.circle" : "pause.circle"}
+              onPress={() => void pause.setPaused(pause.state === "running")}
+            >
+              {pause.state === "paused" ? "Resume sync" : "Pause sync"}
+            </Stack.Toolbar.MenuAction>
+          )}
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
     </>

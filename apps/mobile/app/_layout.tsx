@@ -1,4 +1,4 @@
-import { syncClient, mobileAdapter, useAppActive } from "../src/sync";
+import { syncClient, mobileAdapter, mobilePause, useAppActive } from "../src/sync";
 import { SyncProvider } from "@orbit/react-hooks";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -12,7 +12,7 @@ export default function Root() {
   const active = useAppActive();
   const theme = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
   return (
-    <SyncProvider client={syncClient} adapter={mobileAdapter} active={active}>
+    <SyncProvider client={syncClient} adapter={mobileAdapter} pause={mobilePause} active={active}>
       <ThemeProvider value={theme}>
         <StatusBar style="auto" />
         <Stack

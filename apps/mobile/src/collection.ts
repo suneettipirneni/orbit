@@ -61,6 +61,7 @@ export const db = requireNativeModule<{
   hasOrbitProfile(): boolean;
   selectOrbitProfile(paired: boolean): void;
   pairOrbit(uri: string): Promise<void>;
+  orbitPause(paused: boolean | null): Promise<boolean | null>;
   orbitLocalStatus(): Promise<string>;
   orbitMediaStatus(): Promise<string>;
   orbitConflictPage(before: number | null, cardId: string | null): Promise<string>;

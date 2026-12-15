@@ -13,6 +13,8 @@ struct LocalOnlyTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let local = Collection(folder: folder)
+        #expect(try await local.orbitPause(nil) == nil)
+        #expect(try await local.orbitPause(true) == nil)
         #expect(try await local.orbitLocalStatus() == "null")
         #expect(try await local.transfers.localStatus(owner: local) == "null")
         let deck = try await local.saveDeck("Local")
@@ -37,7 +39,7 @@ struct LocalOnlyTests {
         #expect(card.draft.fields[1] == "Venus")
         #expect(card.history.count == 1)
         #expect(try await !reopened.hasSyncTables())
-        for path in ["orbit-account", "orbit-sync.json", "orbit-media"] {
+        for path in ["orbit-account", "orbit-sync.json", "orbit-sync.paused", "orbit-media"] {
             #expect(!FileManager.default.fileExists(atPath: folder.appending(path: path).path))
         }
     }
