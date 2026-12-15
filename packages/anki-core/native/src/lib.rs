@@ -4,6 +4,7 @@ mod checkpoint;
 #[cfg(target_os = "ios")]
 mod ios;
 mod media;
+mod queue_time;
 mod sync;
 #[cfg(target_os = "ios")]
 use ios::{Error, Result};

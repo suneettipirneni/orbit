@@ -123,7 +123,7 @@ fn enqueue(db: &Connection, changes: &mut [Change]) -> Result<()> {
         super::conflicts::index_restore(db, &packet, changes)?;
     }
     let inserted = db.execute(
-        "INSERT INTO orbit_outbox(id,body) VALUES(?1,?2)",
+        "INSERT INTO orbit_outbox(id,body,queued_at) VALUES(?1,?2,unixepoch())",
         params![packet.id, packet.body],
     )?;
     // Do not commit a local change that a later sync cannot discover.

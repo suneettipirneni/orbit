@@ -230,6 +230,34 @@ indexes. Reserve extra disk space for write-ahead logs, temporary files, grants
 and initial snapshots. These numbers describe the server. An offline phone
 can have changes the server has never seen.
 
+## Inspect a local queue without syncing
+
+The [diagnostic command](diagnose.ts) opens a paired profile's databases
+read-only. It needs neither a key nor a network connection. Use a profile
+directory containing `collection.anki2`. To compare positions, save a fresh
+owner report for **that same collection** and pass it as the second argument.
+
+```sh
+node apps/sync/diagnose.ts ".orbit-data/pair/mac/User 1"
+node apps/sync/service.ts .orbit-data/pair status > .orbit-data/status.json
+node apps/sync/diagnose.ts ".orbit-data/pair/mac/User 1" .orbit-data/status.json
+```
+
+- `pending` counts local changes waiting for their ordered echoes. Under
+  `savedFiles` it counts attachment jobs. Under `media` it counts sealed
+  chunks. A handoff can briefly appear in both queues. Keep these counts separate.
+- `oldestAgeSeconds` measures time since the oldest pending save. A null age
+  means an empty queue, an older entry with no timestamp or a clock discrepancy.
+  Retrying and restarting preserve known times.
+- `cursorLag` subtracts this device's applied position from the supplied
+  server position for that stream. A negative number can mean an older report
+  or a restored server. Check the collection and take another sample. Matching
+  positions alone cannot verify history. A missing report leaves the gap unknown.
+- A null media sample means the local attachment journal is absent. The
+  [shared TypeScript report](../../packages/sync-client/src/diagnostics.ts)
+  omits names, content, credentials, identifiers and paths. Only share the
+  report itself. It still reveals activity counts.
+
 ## Start a sample pair instead
 
 From the Orbit repository root, install the [build prerequisites](../../docs/source-build.md).

@@ -94,7 +94,7 @@ fn append(
     let id = hex::encode(crypto::random()?);
     let hash = hex::encode(digest.finish());
     db.prepare_cached(
-        "INSERT INTO orbit_media_jobs(id,name,hash,size,pack,offset) VALUES(?1,?2,?3,?4,?5,?6)",
+        "INSERT INTO orbit_media_jobs(id,name,hash,size,pack,offset,queued_at) VALUES(?1,?2,?3,?4,?5,?6,unixepoch())",
     )?
     .execute(params![id, name, hash, size, pack.id, pack.offset])?;
     db.prepare_cached("INSERT OR REPLACE INTO orbit_saved_media VALUES(?1,?2)")?

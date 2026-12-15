@@ -206,6 +206,8 @@ fn enable(db: &Connection, secret: &str, seed: &[sets::SavedSet]) -> Result<Valu
     }
     tx.execute("DELETE FROM orbit_local", [])?;
     tx.execute("INSERT INTO orbit_local VALUES(1,?1)", [key])?;
+    crate::queue_time::Queue::Collection.install(&tx)?;
+    crate::queue_time::Queue::SavedFiles.install(&tx)?;
     crate::checkpoint::Stream::Collection.install(&tx)?;
     large_reviews::install(&tx)?;
     conflicts::install(&tx)?;

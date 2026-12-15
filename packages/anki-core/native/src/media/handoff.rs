@@ -58,7 +58,15 @@ pub(super) fn stage(store: &Store, jobs: Vec<Job>) -> Result<Value> {
             if hash != job.hash {
                 return Err(error);
             }
-            capture::queue(store, &job.name, &local, &hash, job.size, file.as_mut())?;
+            capture::queue(
+                store,
+                &job.name,
+                &local,
+                &hash,
+                job.size,
+                file.as_mut(),
+                job.queued_at,
+            )?;
         }
         attempt.commit()?;
         // Never claim to have observed the working path. A replacement or
@@ -88,5 +96,6 @@ fn seal_saved(store: &Store, job: &Job, local: &str) -> Result<()> {
         &job.hash,
         job.size,
         Some(&mut file),
+        job.queued_at,
     )
 }

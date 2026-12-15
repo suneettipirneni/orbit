@@ -96,7 +96,18 @@ pub fn record(store: &Store, name: &str) -> Result<()> {
             .map(|f| f.metadata().map(|m| m.len()))
             .transpose()?
             .unwrap_or(0);
-        queue(store, name, &local, &current, size, file.as_mut())?;
+        // A change discovered by scanning has no earlier saved job.
+        // Read the clock once so all chunks start at the same time.
+        let now = tx.query_row("SELECT unixepoch()", [], |row| row.get(0))?;
+        queue(
+            store,
+            name,
+            &local,
+            &current,
+            size,
+            file.as_mut(),
+            Some(now),
+        )?;
     }
     if let Some(f) = file {
         if Some(stamp(&f.metadata()?)) != observed
@@ -123,6 +134,7 @@ pub(super) fn queue(
     current: &str,
     size: u64,
     mut file: Option<&mut File>,
+    queued_at: Option<i64>,
 ) -> Result<()> {
     super::seed::discard(store, name)?;
     let mut digest = digest::Context::new(&digest::SHA256);
@@ -145,8 +157,8 @@ pub(super) fn queue(
         }
         let packet = crypto::seal(&store.key, &header, &buf[..n])?;
         store.db.execute(
-            "INSERT INTO outbox(id,body,name) VALUES(?1,?2,?3)",
-            params![packet.id, packet.body, name],
+            "INSERT INTO outbox(id,body,name,queued_at) VALUES(?1,?2,?3,?4)",
+            params![packet.id, packet.body, name, queued_at],
         )?;
         header.offset += n as u64;
         if header.offset == size {

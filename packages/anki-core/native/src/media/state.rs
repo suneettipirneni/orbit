@@ -67,6 +67,7 @@ impl Store {
         if tx.query_row("SELECT identity FROM stream", [], |r| r.get::<_, String>(0))? != identity {
             return Err("Media belongs to a different collection.".into());
         }
+        crate::queue_time::Queue::Media.install(&tx)?;
         Media.install(&tx)?;
         tx.commit()?;
         Ok(Self {

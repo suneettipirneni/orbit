@@ -25,6 +25,10 @@ pub(crate) struct Job {
     pub pack: String,
     pub offset: u64,
     pub size: u64,
+    // Keep the original save time even if the media worker comes back
+    // days later and splits this file into many outgoing chunks.
+    #[serde(rename = "queuedAt", default)]
+    pub queued_at: Option<i64>,
 }
 
 pub(super) fn valid_pack(id: &str) -> bool {
@@ -48,9 +52,9 @@ pub(crate) fn pending(db: &Connection, review: Vec<String>) -> Result<Value> {
             }
         }
         let mut stmt = db.prepare_cached(if focus.is_some() {
-            "SELECT id,name,hash,size,pack,offset FROM orbit_media_jobs WHERE name=?1 ORDER BY seq LIMIT ?2"
+            "SELECT id,name,hash,size,pack,offset,queued_at FROM orbit_media_jobs WHERE name=?1 ORDER BY seq LIMIT ?2"
         } else {
-            "SELECT id,name,hash,size,pack,offset FROM orbit_media_jobs ORDER BY seq LIMIT ?2"
+            "SELECT id,name,hash,size,pack,offset,queued_at FROM orbit_media_jobs ORDER BY seq LIMIT ?2"
         })?;
         let mut rows = stmt.query(params![focus, LIMIT])?;
         let mut bytes = 0u64;
@@ -62,6 +66,7 @@ pub(crate) fn pending(db: &Connection, review: Vec<String>) -> Result<Value> {
                 size: r.get(3)?,
                 pack: r.get(4)?,
                 offset: r.get(5)?,
+                queued_at: r.get(6)?,
             });
             bytes = bytes.saturating_add(r.get::<_, u64>(3)?);
             if bytes >= BUDGET {

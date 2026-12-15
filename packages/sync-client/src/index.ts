@@ -58,6 +58,13 @@ export { submitCommand, submitCommand as submitGrade } from "./command.ts";
 export { selectSnapshot } from "./store.ts";
 export { describeSyncUpdate, syncRecovery } from "./recovery.ts";
 export { InvalidSyncPacket } from "./delta.ts";
+export {
+  syncDiagnostics,
+  type QueueSample,
+  type StreamSample,
+  type DeviceSample,
+  type RelaySample,
+} from "./diagnostics.ts";
 export { createProfileAdapter, type ProfileChannel } from "./profile-adapter.ts";
 export { createRelayAdapter } from "./relay.ts";
 export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media.ts";
