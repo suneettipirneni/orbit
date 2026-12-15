@@ -909,3 +909,30 @@ three profiles after a failed pairing download. The test removes the manifest
 before retry to force reuse of the verified copy, then checks all three databases
 after a lost upload reply. The [media tests](../apps/sync/test/seed-cleanup.test.ts)
 verify that removing two names for one recording leaves both histories recoverable.
+
+### Packaged Mac app and iOS Simulator
+
+On December 15, 2026, the packaged Mac app and the full iOS debug app on a
+fresh iPhone 18 Pro simulator (iOS 27) used the same deployed Worker version
+through a new temporary service binding. The iOS app used Metro for its
+JavaScript bundle. Sync traffic went to Cloudflare. Both apps used disposable
+profiles. The simulator used the Files picker and a single-use invitation.
+
+1. Publish a three-card encrypted seed. In the Mac library rename Default to
+   Astronomy **after** publication. Verify the Mac and the server reach cursor 1.
+2. In Orbit on iOS, open Add or import, choose Orbit Sync, select the invitation
+   and restart the app. The library showed Astronomy and three available cards.
+   This required both the R2 seed and the subsequent change.
+3. Keep the phone library open. Rename Astronomy to Solar System on Mac.
+   The phone changed to Solar System without a manual refresh.
+4. Keep the Mac library open. On the phone, reveal the answer to the first
+   card and choose Easy. Both libraries showed two available and one reviewed.
+   After closing both apps, read the two databases and the owner service status.
+   All three cursors were 3. Each database had an empty outbox and one review
+   with the same card ID and ease 4.
+
+The two UIs displayed elapsed study time at different precision (one minute on
+Mac and 50 seconds on iOS). This run checked the review and counts. It did
+not measure physical-device performance. The test grants were revoked, the
+temporary Worker and its three R2 objects were deleted, and the main health
+endpoint returned 204. The isolated Durable Object retains the test log.
