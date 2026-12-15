@@ -103,7 +103,7 @@ async fn declarations_isolate_publications_and_apply_the_same_checks_on_disk_and
     let id = digest(bytes);
     fs::write(folder.join(&id), bytes).unwrap();
     let deadline = std::time::Duration::from_secs(2);
-    let local = BlobSource::from_env(root, "SYNC_ENGINE_TEST_UNCONFIGURED_BUCKET").unwrap();
+    let local = BlobSource::Local(root.to_owned());
     assert_eq!(
         local.read(files, id.clone(), deadline).await.unwrap(),
         bytes
@@ -140,4 +140,58 @@ async fn declarations_isolate_publications_and_apply_the_same_checks_on_disk_and
     assert_eq!(files.remote(&store, &digest(bytes)).await.unwrap(), bytes);
     fs::write(folder.join("unexpected"), b"unrelated").unwrap();
     assert!(files.ids(root).is_err());
+}
+
+// Each process gets a private environment. Changing the parent's SDK
+// variables would race other tests that build storage clients in parallel.
+#[test]
+fn host_selects_the_blob_provider() {
+    use std::process::Command;
+    use sync_engine::blob::BlobSource;
+    const SETTING: &str = "TEST_BUCKET_URL";
+    if let Ok(expected) = std::env::var("TEST_BUCKET_EXPECT") {
+        let source = BlobSource::from_env(std::path::Path::new("."), SETTING);
+        match expected.as_str() {
+            "cloud" => assert!(matches!(source, Ok(BlobSource::Cloud(_)))),
+            "local" => assert!(matches!(source, Ok(BlobSource::Local(_)))),
+            _ => assert!(source.is_err()),
+        }
+        return;
+    }
+    let check = |url: Option<&std::ffi::OsStr>, expected: &str| {
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        // Keep the test runner and LLVM settings, but never inherit a
+        // developer's provider credentials, endpoints or SDK overrides.
+        for (key, _) in std::env::vars_os() {
+            if ["AWS_", "GOOGLE_", "AZURE_"]
+                .iter()
+                .any(|prefix| key.to_string_lossy().starts_with(prefix))
+            {
+                child.env_remove(key);
+            }
+        }
+        child
+            .args(["--exact", std::thread::current().name().unwrap()])
+            .env("TEST_BUCKET_EXPECT", expected)
+            .env("AWS_REGION", "us-east-1")
+            .env("GOOGLE_SKIP_SIGNATURE", "true")
+            .env("AZURE_STORAGE_ACCOUNT_NAME", "example")
+            .env_remove(SETTING);
+        if let Some(url) = url {
+            child.env(SETTING, url);
+        }
+        assert!(child.status().unwrap().success());
+    };
+    check(None, "local");
+    for url in ["s3://bucket", "gs://bucket", "az://container"] {
+        check(Some(url.as_ref()), "cloud");
+    }
+    for url in ["", "file:///tmp", "s3://user@bucket"] {
+        check(Some(url.as_ref()), "invalid");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        check(Some(std::ffi::OsStr::from_bytes(&[0xff])), "invalid");
+    }
 }
