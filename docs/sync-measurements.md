@@ -421,6 +421,26 @@ were unavailable. The test uses plain text prompts and unrelated remote
 changes. It leaves rich cards, physical devices and edits to the card on
 screen outside these figures.
 
+### Storage during offline study
+
+On December 15, the [restart tests](../apps/sync/test/review-restart.test.ts)
+measured [collection storage](../apps/sync/test/review-storage.ts) on the
+M1 before launching the owner and after it closed while still offline.
+Both queues started empty. Each row is a separate run. Units are bytes.
+
+| Collection                | Grades |     Before |      After |  Growth | Queued body bytes |
+| ------------------------- | -----: | ---------: | ---------: | ------: | ----------------: |
+| New cards                 |     20 |    315,392 |    327,680 |  12,288 |             9,836 |
+| One million prior reviews |    200 | 94,101,504 | 94,326,784 | 225,280 |            96,950 |
+
+Growth includes collection records, receipts and indexes. The SQLite
+write-ahead log contributed zero bytes at both measurement points.
+Queued body bytes are the lengths of stored encrypted text, already
+inside the database. File growth depends on reusable SQLite pages.
+These figures exclude media and temporary files and cannot predict
+peak space or network traffic. Each run verified one pending packet
+per grade, resumed offline and delivered every grade after reconnect.
+
 ### From grade input to local receipt
 
 A second run of the large collection above added a [receipt timer](../apps/sync/test/grade-receipts.ts)
@@ -781,6 +801,7 @@ node --test apps/sync/benchmark-note.ts
 for run in 1 2 3; do node apps/sync/benchmark-stock.ts; done
 # Requires Google Chrome
 pnpm --filter @orbit/web build
+ORBIT_SYNC_BROWSER=1 node --test apps/sync/test/review-restart.test.ts
 node --test apps/sync/benchmark-review.ts
 ORBIT_REVIEW_LARGE=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=560 \
   node --test --test-name-pattern='review .* reduced' apps/sync/benchmark-review.ts

@@ -18,7 +18,13 @@ export async function verifyOfflineRestart(
   seen: Set<string>,
   next: string,
 ) {
-  await fixture.restartOwner();
+  const { baseline, saved } = await fixture.restartOwner();
+  assert(baseline);
+  assert.equal(baseline.packets, 0);
+  assert.equal(saved.packets, seen.size);
+  assert(saved.bodyBytes > 0);
+  const growthBytes = saved.database + saved.wal - baseline.database - baseline.wal;
+  console.log(JSON.stringify({ offlineGrades: seen.size, baseline, saved, growthBytes }));
   const { engine, api, answers } = fixture;
   const status = await engine.call("orbitLocalStatus", {});
   assert.equal(status?.cursor, 0);
@@ -49,13 +55,13 @@ export async function verifyOfflineRestart(
   // Being able to see an answer is insufficient if the original turn
   // became stale. Grade it through the UI and verify its own receipt
   // separately from the timed samples collected before the restart.
-  const saved = page.waitForResponse(
+  const gradeReply = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api") &&
       response.request().postDataJSON().command === "gradeStudyCard",
   );
   await page.getByRole("button", { name: "Easy", exact: true }).click();
-  assert((await saved).ok());
+  assert((await gradeReply).ok());
   const resumed = new Set([...seen, next]);
   assert.equal((await engine.call("library", {})).reviewed, resumed.size);
   await verifyDelivery(fixture, resumed, false);

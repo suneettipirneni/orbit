@@ -9,6 +9,7 @@ import { gradeReceipts } from "./grade-receipts.ts";
 import { listen } from "../../api/src/server.ts";
 import { prepareCards, type ReviewLibrary } from "./review-library.ts";
 import { modes, reviewNetwork, type Condition } from "./review-network.ts";
+import { reviewStorage } from "./review-storage.ts";
 import { reconnectClock } from "./review-reconnect.ts";
 import { delayRelay } from "./relay-latency.ts";
 import { fixture } from "./fixture.ts";
@@ -81,6 +82,7 @@ export async function reviewFixture(
       while (peer.status().pending) await peer.step(false, AbortSignal.timeout(8000));
     } else if (mode === "offline") await server.close();
   }
+  const baseline = mode === "offline" ? reviewStorage(databasePath) : undefined;
   const launch = () => startWorkspaceEngine({ databasePath, profile: "Review" });
   let engine = launch();
   // Start both clocks when the first answer is visible. The default
@@ -132,8 +134,10 @@ export async function reviewFixture(
       // owned the scheduler, subscriptions and in-memory sync state.
       engine.close();
       await engine.closed;
+      const saved = reviewStorage(databasePath);
       engine = launch();
       await engine.ready;
+      return { baseline, saved };
     },
     restoreRelay: () => startRelay(Number(new URL(config.url).port)),
     cleanup,
