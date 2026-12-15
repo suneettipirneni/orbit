@@ -13,23 +13,62 @@ import { manage, verifier } from "../pairing/grants.ts";
 import { grade, startRelay } from "./fixture.ts";
 import { audio, photo, seeded } from "./initial-media-fixture.ts";
 
-// Exercise the SDK's real S3 transport on loopback. The test endpoint sees
-// only signed requests for digest keys. No cloud account or real data.
-async function published(t: TestContext, beforeRead: (key: string) => Promise<number>) {
+// The SDK sends real provider requests to a disposable loopback server.
+// The Google emulator omits OAuth. No test requires cloud credentials.
+function providers(endpoint: string): Record<"s3" | "gs" | "az", Record<string, string>> {
+  return {
+    s3: {
+      ORBIT_BLOB_URL: "s3://private/orbit",
+      AWS_ENDPOINT_URL_S3: endpoint,
+      AWS_REGION: "us-east-1",
+      AWS_ALLOW_HTTP: "true",
+      AWS_ACCESS_KEY_ID: "fixture",
+      AWS_SECRET_ACCESS_KEY: "local-only",
+    },
+    gs: {
+      ORBIT_BLOB_URL: "gs://private/orbit",
+      GOOGLE_BASE_URL: endpoint,
+      GOOGLE_SERVICE_ACCOUNT_KEY: JSON.stringify({
+        private_key: "unused",
+        private_key_id: "unused",
+        client_email: "fixture@example.invalid",
+        disable_oauth: true,
+      }),
+    },
+    az: {
+      ORBIT_BLOB_URL: "az://private/orbit",
+      AZURE_STORAGE_ENDPOINT: endpoint,
+      AZURE_STORAGE_ACCOUNT_NAME: "fixture",
+      AZURE_STORAGE_ACCOUNT_KEY: Buffer.alloc(32, 7).toString("base64"),
+      AZURE_ALLOW_HTTP: "true",
+    },
+  };
+}
+
+async function published(
+  t: TestContext,
+  beforeRead: (key: string) => Promise<number>,
+  provider: keyof ReturnType<typeof providers> = "s3",
+) {
   const seed = await seeded(t);
   const { server, cleanup, objects, pair } = seed;
   await server.close();
   const relay = dirname(objects);
   const bucket = new Map<string, Buffer>();
   const endpoint = createServer(async (req, res) => {
-    assert.match(req.headers.authorization ?? "", /^AWS4-HMAC-SHA256 Credential=fixture\//);
-    const key = req.url!;
+    if (provider === "s3")
+      assert.match(req.headers.authorization ?? "", /^AWS4-HMAC-SHA256 Credential=fixture\//);
+    if (provider === "az") assert.match(req.headers.authorization ?? "", /^SharedKey fixture:/);
+    // Google's XML API escapes the slash between prefix and digest.
+    const key = decodeURIComponent(req.url!);
     assert.match(key, /^\/private\/orbit\/[a-f0-9]{64}$/);
     if (req.method === "PUT") {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       bucket.set(key, Buffer.concat(chunks));
-      res.writeHead(200, { ETag: '"test"' }).end();
+      res
+        .writeHead(provider === "az" ? 201 : 200, { "x-goog-generation": "1", ETag: '"test"' })
+        .end();
       return;
     }
     assert.equal(req.method, "GET");
@@ -38,9 +77,14 @@ async function published(t: TestContext, beforeRead: (key: string) => Promise<nu
       res.writeHead(status).end();
       return;
     }
-    const bytes = bucket.get(key)!;
+    const bytes = bucket.get(key);
+    if (!bytes) {
+      res.writeHead(404).end();
+      return;
+    }
     res
       .writeHead(200, {
+        "x-goog-generation": "1",
         "Content-Length": bytes.length,
         "Last-Modified": new Date().toUTCString(),
         ETag: '"test"',
@@ -55,15 +99,7 @@ async function published(t: TestContext, beforeRead: (key: string) => Promise<nu
   });
   const address = endpoint.address();
   assert(address && typeof address !== "string");
-  const blobs = {
-    ORBIT_BLOB_URL: "s3://private/orbit",
-    AWS_ENDPOINT: "http://127.0.0.1:" + address.port,
-    AWS_ENDPOINT_URL_S3: "http://127.0.0.1:" + address.port,
-    AWS_REGION: "us-east-1",
-    AWS_ALLOW_HTTP: "true",
-    AWS_ACCESS_KEY_ID: "fixture",
-    AWS_SECRET_ACCESS_KEY: "local-only",
-  };
+  const blobs = providers("http://127.0.0.1:" + address.port)[provider];
   const binary =
     process.env.ORBIT_SYNC_BINARY ??
     fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
@@ -76,6 +112,23 @@ async function published(t: TestContext, beforeRead: (key: string) => Promise<nu
   await pair();
   const run = (...args: string[]) => promisify(execFile)(binary, args, { env: blobs });
   return { ...seed, relay, bucket, run };
+}
+
+for (const provider of ["gs", "az"] as const) {
+  test(
+    provider + " serves the encrypted seed and attachments with no local objects",
+    { timeout: 15000 },
+    async (t) => {
+      const { open, path } = await published(t, async () => 200, provider);
+      const receiver = open();
+      for (let i = 0; i < 5 && (await receiver.status()).seedRemaining; i++) {
+        await receiver.step(false);
+      }
+      assert.equal((await receiver.status()).seedRemaining, undefined);
+      assert.deepEqual(readFileSync(path("turn.mp3")), audio);
+      assert.deepEqual(readFileSync(path("background.bin")), photo);
+    },
+  );
 }
 
 test(
