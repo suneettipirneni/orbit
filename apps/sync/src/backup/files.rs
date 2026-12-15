@@ -45,7 +45,7 @@ pub(super) fn sync_directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn prepare(from: &Path, to: &Path) -> Result<()> {
+pub(super) fn outside<'a>(from: &Path, to: &'a Path) -> Result<&'a Path> {
     let parent = to.parent().ok_or("Expected a new directory.")?;
     let parent = if parent.as_os_str().is_empty() {
         Path::new(".")
@@ -55,6 +55,11 @@ pub(super) fn prepare(from: &Path, to: &Path) -> Result<()> {
     if parent.canonicalize()?.starts_with(from.canonicalize()?) {
         return Err("Place the new directory outside the source.".into());
     }
+    Ok(parent)
+}
+
+pub(super) fn prepare(from: &Path, to: &Path) -> Result<()> {
+    let parent = outside(from, to)?;
     mkdir(to)?;
     sync_directory(parent)?;
     mkdir(&to.join("objects"))

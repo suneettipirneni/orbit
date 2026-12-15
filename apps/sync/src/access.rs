@@ -14,6 +14,7 @@
 //! while the device was still authorized.
 
 mod account;
+pub(crate) mod recovery;
 pub mod service;
 mod store;
 use crate::{log::storage_error, protocol::valid_hex};

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -13,18 +12,12 @@ import {
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { credential, manage, verifier } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
 import { fixture, grade, startRelay } from "./fixture.ts";
 import { step, signal } from "./deck-fixture.ts";
-
-const binary =
-  process.env.ORBIT_SYNC_BINARY ??
-  fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
-const run = (...args: string[]) => promisify(execFile)(binary, args, { timeout: 10000 });
+import { run } from "./relay-command.ts";
 
 for (const restore of ["--restore", "--restore-packed"]) {
   test(

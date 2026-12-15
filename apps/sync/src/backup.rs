@@ -84,7 +84,10 @@ pub fn verify(archive: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn restore(archive: &Path, target: &Path, pack: bool) -> Result<()> {
+pub fn restore(archive: &Path, target: &Path, pack: bool, registry: Option<&Path>) -> Result<()> {
+    if let Some(root) = registry {
+        files::outside(root, target)?;
+    }
     files::prepare(archive, target)?;
     // Hash the copy before SQLite opens any database. Only the three
     // fixed files and checked seed objects travel to this directory.
@@ -95,7 +98,7 @@ pub fn restore(archive: &Path, target: &Path, pack: bool) -> Result<()> {
         databases::pack(target)?;
     }
     let grants = target.join("grants.sqlite");
-    databases::restrict_access(&grants)?;
+    databases::restrict_access(&grants, registry)?;
     files::sync_directory(target)?;
     fs::rename(grants, target.join("access.sqlite"))?;
     files::sync_directory(target)?;

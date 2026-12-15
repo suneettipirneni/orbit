@@ -123,18 +123,21 @@ pub(super) fn pack(target: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn restrict_access(path: &Path) -> Result<()> {
-    // A backup taken Monday cannot know about a phone lost Tuesday.
-    // Expire every device so the owner must confirm each one. Preserve
-    // permanent revocations. Retire old invitations, including ones
-    // that might have been used after this backup was taken.
-    let db = open(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    db.execute_batch(
-        "BEGIN IMMEDIATE;
-         UPDATE grants SET seen=0 WHERE role='device' AND revoked IS NULL;
-         UPDATE grants SET revoked=unixepoch() WHERE role='invite' AND revoked IS NULL;
-         COMMIT;",
-    )?;
+pub(super) fn restrict_access(path: &Path, registry: Option<&Path>) -> Result<()> {
+    let mut db = open(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let mut source = registry
+        .map(|root| {
+            open(
+                &root.join("access.sqlite"),
+                OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
+        })
+        .transpose()?;
+    let carried = crate::access::recovery::restrict(&mut db, source.as_mut())?;
     db.close().map_err(|(_, error)| error)?;
-    files::sync(path)
+    files::sync(path)?;
+    if registry.is_some() {
+        println!("Carried forward {carried} additional device revocations.");
+    }
+    Ok(())
 }

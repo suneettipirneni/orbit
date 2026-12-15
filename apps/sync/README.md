@@ -592,6 +592,8 @@ per-device access. A manual copy of a live SQLite directory can miss commits.
    in a one-off container with the backup and new parent mounted. The destination
    must be outside the backup and must not exist. A failed command can leave a
    partial directory. Keep it separate and use a fresh name on retry.
+   When the original access registry survives, [carry forward later revocations](#keep-later-device-revocations)
+   during this step.
 
    ```sh
    orbit-sync --restore /srv/backups/before-upgrade /srv/orbit/recovered
@@ -611,7 +613,8 @@ per-device access. A manual copy of a live SQLite directory can miss commits.
    owner can use the management endpoint through a trusted route. The backup
    itself is never a runnable server. Restore pauses every device, disables
    existing invitations and preserves recorded revocations. A device revoked
-   **after** this backup can still appear paused. Revoke it again. Confirm
+   **after** this backup can still appear paused if the supplied records
+   predate its revocation. Revoke it again. Confirm
    each remaining device by its original ID before resuming it. A device
    enrolled after the backup needs separate recovery. Preserve its local work.
 4. Use the [owner commands](#manage-device-access) from the operator machine,
@@ -622,6 +625,35 @@ per-device access. A manual copy of a live SQLite directory can miss commits.
 
 The [restore tests](test/backup.test.ts) cover a lost upload reply, competing
 offline grades, revoked access, damaged files and an older backup missing a grade.
+
+### Keep later device revocations
+
+Suppose Monday’s backup is the last usable collection and you revoked a lost
+phone on Tuesday. If the original relay’s access database survived, use it
+during step 2 to keep the phone revoked. The same option works with
+`--restore-packed`.
+
+```sh
+orbit-sync --restore /srv/backups/monday /srv/orbit/recovered \
+  --revocations-from /srv/orbit/stopped-relay
+```
+
+Stop the original relay first and keep its directory intact, including
+`access.sqlite` and any SQLite sidecars. Point the option at that directory.
+Use a new destination outside both sources. The restore reads the access
+registry even if the original collection or media log is unusable.
+
+- A device revoked in either registry stays revoked. Every other archived
+  device starts paused. All archived invitations are disabled.
+- Devices and invitations issued after the backup receive no access. Recover
+  those devices separately, preserving their local work.
+- A missing registry, different owner or missing archived device stops the
+  restore before the new relay can serve requests.
+
+The [restore checks](test/restore-access.test.ts) cannot establish that the
+supplied directory is the newest copy. Reconcile the list with the owner’s
+records before resuming devices. This option concerns relay device grants.
+Back up and recover the optional account service separately.
 
 ### Pack encrypted logs during restore
 
