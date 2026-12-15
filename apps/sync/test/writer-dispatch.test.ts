@@ -109,9 +109,11 @@ test("iOS keeps raw dispatch and SQL behind the literal-only collection bridge",
     "Backend.swift orbit_call",
     "Backend.swift rows StaticString",
     "Collection.swift call StaticString",
+    "Collection.swift data StaticString",
     "Collection.swift rows StaticString",
   ]);
   assert.deepEqual(sites.sort(), [
+    "Collection.swift data method",
     "Collection.swift data method",
     "Collection.swift rows sql",
     "Collection.swift rows sql",

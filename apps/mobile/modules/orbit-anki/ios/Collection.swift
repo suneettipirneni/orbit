@@ -74,14 +74,21 @@ actor Collection {
         return handle
     }
 
-    @discardableResult
-    func call(_ method: StaticString, _ input: Object = [:]) throws -> Object {
+    // Typed readers can decode the Rust reply directly. Keep the wake-up
+    // here so choosing a different decoder never changes upload behavior.
+    func data(_ method: StaticString, _ input: Object) throws -> Data {
         let handle = try engine()
         let data = try handle.data(method, input)
         if idleRequest != nil && method.description != "OrbitSync" {
             wakeIfPending(handle)
         }
-        guard let object = try JSONSerialization.jsonObject(with: data) as? Object else {
+        return data
+    }
+
+    @discardableResult
+    func call(_ method: StaticString, _ input: Object = [:]) throws -> Object {
+        let reply = try data(method, input)
+        guard let object = try JSONSerialization.jsonObject(with: reply) as? Object else {
             throw OrbitError("Invalid response to \(method).")
         }
         return object

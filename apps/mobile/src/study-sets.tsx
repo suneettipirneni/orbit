@@ -112,7 +112,7 @@ export function StudySets({
       sets: sets.slice(1).filter((item) => !item.deletedAt),
       events: events.map((e) => {
         const card = current.get(cardKey(e.ref));
-        return { ...e, id: card?.id, title: card?.title, deck: card?.deck };
+        return { ...e, id: card?.id, title: card?.title, deck: card?.deck.replaceAll("::", " › ") };
       }),
     });
   }
@@ -408,7 +408,7 @@ export function StudySets({
                   <Row
                     item={{
                       id: card?.id ?? "",
-                      deck: card?.deck ?? "Unavailable",
+                      deck: card?.deck.replaceAll("::", " › ") ?? "Unavailable",
                       title: card?.title || item.ref.note_guid,
                       marked: false,
                       queue: card?.suspended ? -1 : 0,

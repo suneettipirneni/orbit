@@ -125,16 +125,10 @@ extension Collection {
         } else {
             input["refs"] = refs.map { ["note_guid": $0.note_guid, "card_ord": $0.card_ord] as Object }
         }
-        let cards: [Object] = try call("OrbitSync", input).read("cards")
-        return try cards.map { card in
-            let ref: Object = try card.read("ref")
-            let deck: String = try card.read("deck")
-            return try StudyCard(
-                ref: StudyRef(note_guid: ref.read("note_guid"), card_ord: ref.read("card_ord")),
-                id: card.read("id"), title: card.read("title"),
-                deck: deck.replacingOccurrences(of: "::", with: " › "), suspended: card.read("suspended")
-            )
-        }
+        // Keep the original deck path for the stale-selection check. A
+        // literal “A › B” and a child deck “A::B” can look identical in UI.
+        struct Selection: Decodable { let cards: [StudyCard] }
+        return try JSONDecoder().decode(Selection.self, from: data("OrbitSync", input)).cards
     }
 
     func changeStudyCards(_ changes: [StudyChange], incoming: Bool) throws -> Int {

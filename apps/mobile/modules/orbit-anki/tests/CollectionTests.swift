@@ -32,6 +32,27 @@ struct CollectionTests {
         #expect(try await db.history().isEmpty)
         #expect(try await db.studySets().last?.refs == refs)
     }
+    @Test func studySelectionRejectsLookalikeDeckRename() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = Collection(folder: folder)
+        let deck = try await db.saveDeck("Science::Stars")
+        try await db.save(NoteDraft(deckID: deck, fields: ["Nearest star", "Sun"], tags: ""))
+        let ids = try await db.search("", scope: "", deckID: deck)
+        let cards = try await db.studyCards(ids: ids)
+        let selected = try #require(cards.first)
+        #expect(selected.deck == "Science::Stars")
+
+        // The preview is still open when a nested deck becomes a single
+        // deck with the exact same visible breadcrumb.
+        try await db.saveDeck("Science › Stars", id: deck)
+        let change = StudyChange(card: selected, suspend: true)
+        await #expect(throws: OrbitError.self) { try await db.changeStudyCards([change], incoming: true) }
+        let current = try await db.studyCards(refs: [selected.ref])
+        #expect(current.first?.deck == "Science › Stars")
+        #expect(current.first?.suspended == false)
+    }
+
     @Test func compactHistory() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
