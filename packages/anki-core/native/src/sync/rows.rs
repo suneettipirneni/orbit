@@ -46,7 +46,7 @@ const fn table(
 
 // Generated from the server's sync declarations. The same projection
 // drives capture, validation and replay, including unpaired local builds.
-include!("rows/generated.inc");
+include!("rows/generated.rs");
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Change {

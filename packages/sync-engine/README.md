@@ -80,7 +80,7 @@ A single command can edit several tables. The server selects its conflict
 rule by operation marker. Devices verify that decrypted edits qualify for
 that rule. Registering a table does not migrate a physical database.
 
-Orbit's [schema](../../apps/sync/src/schema/mod.rs) is split by domain.
+Orbit's [schema](../../apps/sync/src/schema.rs) is split by domain.
 Run `cargo run --locked --manifest-path apps/sync/Cargo.toml --example bindings`
 to update the checked-in bindings. Append `-- --check` to verify them without
 writing files. The generated files ship with each client for offline use.

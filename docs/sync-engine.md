@@ -330,7 +330,7 @@ Shared Rust adapter → local SQLite transaction ──┘
   remain the only writers. The [desktop worker](../packages/collection/src/native/worker.ts)
   rejects commands while Anki sync is busy. Preserve that guard for the legacy provider.
   Orbit transport runs independently and never occupies the command queue across a network wait.
-- [Shared Rust replication](../packages/anki-core/native/src/sync/mod.rs) handles change
+- [Shared Rust replication](../packages/anki-core/native/src/sync.rs) handles change
   capture, encryption and replay through [Node-API](../packages/anki-core/native/src/lib.rs)
   and the [iOS bridge](../packages/anki-core/native/src/ios.rs).
 - [The TypeScript client](../packages/sync-client/README.md) owns query identity,

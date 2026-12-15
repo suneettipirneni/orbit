@@ -104,5 +104,5 @@ test("new sync and media actions require review even when the outer RPC stays th
     return Array.from(body.matchAll(/^    ([A-Z]\w*)[ ,{(]/gm), (match) => match[1]);
   }
   check(tables[1], 0, "OrbitSync", variants("sync/request.rs", "Request"));
-  check(tables[1], 1, "OrbitMedia", variants("media/mod.rs", "Operation"));
+  check(tables[1], 1, "OrbitMedia", variants("media.rs", "Operation"));
 });

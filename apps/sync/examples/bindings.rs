@@ -1,9 +1,6 @@
 //! Regenerate offline bindings with cargo run --example bindings.
 //! Normal builds consume checked-in files, including on iOS and Docker.
-#[path = "../src/policies.rs"]
-mod policies;
-#[path = "../src/schema/mod.rs"]
-mod schema;
+use orbit_sync::schema;
 use std::{fs, path::Path};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -11,9 +8,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages");
     let check = std::env::args().any(|arg| arg == "--check");
     for (file, data) in [
-        ("anki-core/native/src/sync/rows/generated.inc", output.rows),
+        ("anki-core/native/src/sync/rows/generated.rs", output.rows),
         (
-            "anki-core/native/src/sync/versions/markers.inc",
+            "anki-core/native/src/sync/versions/markers.rs",
             output.markers,
         ),
         ("study-sync/src/topics.generated.ts", output.typescript),

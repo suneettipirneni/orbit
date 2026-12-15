@@ -14,8 +14,7 @@
 mod access;
 mod backup;
 mod capacity;
-mod policies;
-mod schema;
+use orbit_sync::schema;
 use sync_engine::{encoding, log, media, protocol};
 mod http;
 mod snapshot;

@@ -18,7 +18,7 @@ use rusqlite::{Error::InvalidQuery, Result};
 
 // Hex header: marker, u32 count, then (128-bit opaque resource, 96-bit
 // predecessor operation) pairs in lexical order. Zero denotes the seed.
-include!("markers.inc");
+include!("markers.rs");
 const GUARD_WIDTH: usize = 2 + WIDTH;
 const START: usize = MAGIC.len() + 8;
 const KEY_WIDTH: usize = 32;

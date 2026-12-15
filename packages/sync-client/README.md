@@ -13,7 +13,7 @@ a diagram of how the pieces fit together.
 ## Share a query between JavaScript and React
 
 A [query group](src/query-group.ts) describes which local views to refresh
-and which commands must run in order. The [server schema](../../apps/sync/src/schema/mod.rs)
+and which commands must run in order. The [server schema](../../apps/sync/src/schema.rs)
 owns the portable records and operation rules. A view can combine many records.
 
 ```ts
@@ -358,7 +358,7 @@ commit order. Respect the caller's limit or use the standard maximum of 64.
 `store.apply(cursor, packet)` authenticates and applies one entry, commits
 the cursor with it, and returns `{ changed: ["decks"] }` with affected keys. Acknowledge
 local packets when their echoes apply. `store.status()` returns `{ cursor, pending, conflicts }`.
-The [native implementation](../anki-core/native/src/sync/mod.rs) and
+The [native implementation](../anki-core/native/src/sync.rs) and
 [collection adapter](../collection/src/native/orbit-sync.ts) implement this contract.
 
 A host may implement `store.applyGroup(entries)` to share a short transaction

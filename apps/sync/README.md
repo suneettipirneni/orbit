@@ -9,7 +9,7 @@ One process serves one private collection. It stores encrypted changes and makes
 version decisions in SQLite.
 
 The [engine library](../../packages/sync-engine/README.md) owns the ordered log,
-version comparisons and retry behavior. This app owns the [record schema](src/schema/mod.rs), [Orbit policy registry](src/policies.rs),
+version comparisons and retry behavior. This app owns the [record schema](src/schema.rs), [Orbit policy registry](src/policies.rs),
 [HTTP routes](src/http.rs), access control, deployment settings and backup tools.
 The native collection owner translates actual edits into opaque claims before upload.
 
