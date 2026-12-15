@@ -202,3 +202,31 @@ test("a failed projection during refresh retains the last fully computed snapsho
   assert.equal(page.getSnapshot(), 3);
   assert.equal(page.getError(), undefined);
 });
+
+test("a read during cold recovery joins the latest local attempt", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const first = Error("collection opening");
+  const next = Promise.withResolvers();
+  let reads = 0;
+  const query = {
+    key: "progress",
+    dependencies: ["reviews"],
+    load() {
+      if (++reads === 1) throw first;
+      return next.promise;
+    },
+  };
+  const page = client.preload(query);
+  const failed = page.ready;
+  await assert.rejects(failed, first);
+  client.invalidate(["reviews"]);
+  const pending = client.read(query);
+  next.resolve(12);
+  assert.equal(await pending, 12);
+  assert.equal(reads, 2);
+  assert.notEqual(page.ready, failed);
+  const ready = page.ready;
+  await page.refresh();
+  assert.equal(page.ready, ready);
+});

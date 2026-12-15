@@ -229,7 +229,9 @@ client.dispose();
   for a local read. During refresh, the previous value remains readable. Check
   `deck.getError()` for a background failure. By default a failed cold read rejects `ready`.
   Call `await client.retry(query)` and get the replacement handle with `preload`.
-  Concurrent retries join a pending read. Retrying a warm query refreshes it
+  If a peer update already started a new local read, `handle.ready`,
+  `client.read(query)` and Suspense all join that attempt. A promise saved
+  from the failed attempt stays rejected. Retrying a warm query refreshes it
   in place, so readers keep the same subscription.
 - If a screen has its own retry UI, set `initialErrorValue: null` and include `null`
   in the query's result type. The first failure now resolves `ready` with a readable

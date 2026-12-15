@@ -181,37 +181,51 @@ test("a route prefetched outside React commits without rendering the fallback", 
   assert.equal(fallbacks(), 0);
 });
 
-test("a boundary can remount a recovered cold query without replaying its first failure", async (t) => {
-  const failure = Error("local read failed");
-  const query = {
-    key: "details",
-    load: () => {
-      throw failure;
-    },
-  };
-  class Boundary extends Component {
-    state = { failed: false };
-    static getDerivedStateFromError() {
-      return { failed: true };
+for (const timing of ["during", "after"]) {
+  test(`a boundary remounts ${timing} cold recovery without replaying the first failure`, async (t) => {
+    const failure = Error("local read failed");
+    const query = {
+      key: "details",
+      dependencies: ["items"],
+      load: () => {
+        throw failure;
+      },
+    };
+    class Boundary extends Component {
+      state = { failed: false };
+      static getDerivedStateFromError() {
+        return { failed: true };
+      }
+      render() {
+        return this.state.failed ? "unavailable" : this.props.children;
+      }
     }
-    render() {
-      return this.state.failed ? "unavailable" : this.props.children;
+    function Detail() {
+      return useSyncQuery(query);
     }
-  }
-  function Detail() {
-    return useSyncQuery(query);
-  }
-  let attempt = 0;
-  function Screen() {
-    return createElement(Boundary, { key: attempt }, createElement(Detail));
-  }
-  const { client, caught, text, render } = await mount(t, Screen);
-  assert.equal(text(), "unavailable");
-  assert.deepEqual(caught, [failure]);
-  query.load = () => "back";
-  await client.preload(query).refresh();
-  attempt++;
-  await render();
-  assert.equal(text(), "back");
-  assert.deepEqual(caught, [failure]);
-});
+    let attempt = 0;
+    function Screen() {
+      return createElement(Boundary, { key: attempt }, createElement(Detail));
+    }
+    const { client, caught, text, render } = await mount(t, Screen);
+    assert.equal(text(), "unavailable");
+    assert.deepEqual(caught, [failure]);
+    // A peer commit starts recovery before the boundary is reset. Until
+    // that read finishes Suspense owns the loading state.
+    const source = Promise.withResolvers();
+    query.load = () => source.promise;
+    client.invalidate(["items"]);
+    if (timing === "after") {
+      source.resolve("back");
+      await client.preload(query).ready;
+    }
+    attempt++;
+    await render();
+    if (timing === "during") {
+      assert.equal(text(), "Reading");
+      await act(async () => source.resolve("back"));
+    }
+    assert.equal(text(), "back");
+    assert.deepEqual(caught, [failure]);
+  });
+}

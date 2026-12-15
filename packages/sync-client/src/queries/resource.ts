@@ -46,6 +46,7 @@ export function resource<T>(
   const { signal } = controller;
   let snapshot: { base: T; view: T } | undefined;
   let failure: unknown, inflight: Promise<void> | undefined;
+  let ready: Promise<void>;
   let dirty = false;
   function baseForEdit() {
     if (!snapshot || signal.aborted) throw Error("Load a local snapshot before editing.");
@@ -99,18 +100,30 @@ export function resource<T>(
   function refresh() {
     if (signal.aborted) return Promise.reject(signal.reason);
     if (!inflight) {
-      // A subscriber can invalidate after the last publish but before this
-      // promise settles. At that point load() has left its loop. Check dirty
-      // again after releasing inflight or that invalidation has no reader.
+      // Check before calling load. A synchronous throw can publish the
+      // configured initialErrorValue before load returns its promise.
+      const cold = !snapshot;
       inflight = load().finally(() => {
+        // An edit can arrive after load leaves its loop but before this
+        // promise settles. Release the old read before starting another.
         inflight = undefined;
         if (dirty && !signal.aborted) void refresh().catch(() => {});
         else if (!signal.aborted) released();
       });
+      // A rejected promise stays rejected forever. A peer commit can
+      // start another read on this same handle before the screen opens.
+      //
+      //   first read fails -> retry in progress -> first usable value
+      //   ready = rejected    ready = retry        keep it through refreshes
+      //
+      // React and client.read() must join that retry. Once a snapshot
+      // exists, background work must never suspend the screen again.
+      if (cold) ready = inflight;
     }
     return inflight;
   }
-  const ready = refresh();
+  // A speculative preload may never acquire a reader.
+  void refresh().catch(() => {});
   // A command can return enough data to update the view without another
   // read. Any older read must be discarded before it can overwrite this.
   function update(project: Projection<T>) {
@@ -118,12 +131,12 @@ export function resource<T>(
     if (inflight) dirty = true;
     publish(base);
   }
-  // A speculative preload may never acquire a reader.
-  void ready.catch(() => {});
   return {
     key: query.key,
     current,
-    ready,
+    get ready() {
+      return ready;
+    },
     refresh,
     update,
     dependencies: new Set(query.dependencies ?? []),

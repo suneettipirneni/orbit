@@ -35,9 +35,6 @@ function readiness<T>(page: Resource<T>) {
   if (observed.has(ready)) return ready;
   if (page.hasValue) return fulfilled;
   observed.add(ready);
-  // A later invalidation can recover the same resource after a failed
-  // initial read. Never replay that rejection over a usable snapshot.
-  void ready.catch(() => observed.delete(ready));
   return ready;
 }
 

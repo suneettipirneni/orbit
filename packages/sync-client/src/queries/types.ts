@@ -32,7 +32,7 @@ export interface Resource<T> extends Store<T> {
   readonly key: string;
   /** Resolve a retained route handle after eviction. A closed profile stays closed. */
   current(): Resource<T>;
-  /** Shared cold-read promise. Background refreshes never replace it. */
+  /** Shared promise for the current cold read. Stable once a snapshot exists. */
   readonly ready: Promise<void>;
   readonly hasValue: boolean;
   /** The latest read error. A subsequent successful read clears it. */
