@@ -1,8 +1,8 @@
 //! Optional routing hints for the existing encrypted media log. A lookup
 //! never moves a cursor or authorizes a write. Old peers omit both headers.
 //!
-//! The current card can need a file far beyond the next ordered page.
-//! The client sends opaque labels to find candidates without sharing HTML.
+//! The current view can need a file far beyond the next ordered page.
+//! The client sends opaque labels to find candidates without sharing content.
 //!
 //! ```text
 //! ordered page  [41 ... 56] ---------> durable replay
@@ -16,7 +16,7 @@ use crate::{
     log::storage_error,
     protocol::{valid_hex, Entry},
 };
-use axum::http::{HeaderMap, StatusCode};
+use http::{HeaderMap, StatusCode};
 use rusqlite::{params, Connection, OptionalExtension};
 
 const LABEL: usize = 32;
@@ -45,7 +45,7 @@ impl Hints {
         let entries = read("orbit-media-index")?;
         let wants = read("orbit-media-want")?;
         if (!entries.is_empty()
-            && (entries.len() != count * WIDTH
+            && (count.checked_mul(WIDTH) != Some(entries.len())
                 || entries
                     .as_bytes()
                     .as_chunks::<WIDTH>()
@@ -60,7 +60,12 @@ impl Hints {
         Ok(Self { entries, wants })
     }
 
-    pub fn record(&self, db: &Connection, i: usize, cursor: i64) -> rusqlite::Result<()> {
+    pub(crate) fn valid_for(&self, count: usize, media: bool) -> bool {
+        (media || self.wants.is_empty())
+            && (self.entries.is_empty() || (media && self.entries.len() / WIDTH == count))
+    }
+
+    pub(crate) fn record(&self, db: &Connection, i: usize, cursor: i64) -> rusqlite::Result<()> {
         if self.entries.is_empty() {
             // An old sender could have replaced or deleted any filename.
             // Do not offer an older preview across that boundary.
@@ -85,7 +90,7 @@ impl Hints {
 
     // Return one complete small asset ahead of the normal page. A large
     // recording still follows the resumable path, with a bounded response.
-    pub fn preview(&self, db: &Connection, through: i64) -> Result<Vec<Entry>, StatusCode> {
+    pub(crate) fn preview(&self, db: &Connection, through: i64) -> Result<Vec<Entry>, StatusCode> {
         for start in (0..self.wants.len()).step_by(LABEL) {
             let label = &self.wants[start..start + LABEL];
             let latest: Option<(i64, String)> = db
@@ -134,7 +139,7 @@ impl Hints {
     }
 }
 
-pub fn install(db: &Connection) -> rusqlite::Result<()> {
+pub(crate) fn install(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS media_parts(
         cursor INTEGER PRIMARY KEY, label TEXT NOT NULL, transfer TEXT NOT NULL, complete INTEGER NOT NULL
     ) STRICT;

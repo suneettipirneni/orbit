@@ -2,7 +2,7 @@
 //! Replacing it requires observing every previously accepted admission.
 //! Only keyed resource IDs and operation IDs cross this boundary.
 //!
-//! Two versions prevent a deck deletion from stranding a concurrent note.
+//! Two versions prevent a deletion from stranding a concurrent addition.
 //!
 //! ```text
 //! life      L ------------------------------ unchanged by admissions
@@ -16,34 +16,24 @@
 //! cannot leave any of these guards advanced.
 
 use super::{header::START, storage_error, SEED};
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
-pub(super) const MARKER: &str = "4f726269742f7772697465732f763300";
-pub(super) const LAYOUT: &str = "4f726269742f7772697465732f763500";
-
-// Version 6 can carry a preset edit with no change to a deck's
-// membership. It still carries the guard count so a combined import
-// has one unambiguous boundary before the ordinary version claims.
-pub(super) const PRESETS: &str = "4f726269742f7772697465732f763600";
-
-pub(super) fn guarded(body: &str) -> bool {
-    body.starts_with(MARKER) || body.starts_with(LAYOUT) || body.starts_with(PRESETS)
-}
+use crate::policy::{Guards, Policy};
 
 const WIDTH: usize = 2 + 32 + 24;
 
 // A large import can fragment inside the header. The first packet only
 // needs to contain the two counts. Validate entries once fully assembled.
-pub(super) fn end(body: &str) -> Result<usize, StatusCode> {
-    if !guarded(body) {
+pub(super) fn end(policy: Policy, body: &str) -> Result<usize, StatusCode> {
+    if !matches!(policy, Policy::Guarded(_)) {
         return Ok(START);
     }
     let count = body
         .get(START..START + 8)
         .and_then(|n| usize::from_str_radix(n, 16).ok())
-        .filter(|n| *n > 0 || body.starts_with(PRESETS))
+        .filter(|n| *n > 0 || matches!(policy, Policy::Guarded(Guards::Optional)))
         .ok_or(StatusCode::BAD_REQUEST)?;
     Ok(START + 8 + count * WIDTH)
 }
@@ -57,10 +47,11 @@ pub(super) struct Advance<'a> {
 pub(super) fn check<'a>(
     db: &Connection,
     id: &str,
+    policy: Policy,
     prefix: &'a str,
 ) -> Result<Option<Vec<Advance<'a>>>, StatusCode> {
     let mut updates = Vec::new();
-    if !guarded(prefix) {
+    if !matches!(policy, Policy::Guarded(_)) {
         return Ok(Some(updates));
     }
     let mut get = db
@@ -95,10 +86,10 @@ pub(super) fn check<'a>(
                 stale |= (!removed && life != SEED) || contents != expected;
                 Some(id.to_owned())
             }
-            // A field layout can change in place. It has to account for
+            // A container can change in place. It has to account for
             // every earlier edit, and replaces the generation in a single
-            // decision. The older deck format has no such operation.
-            "03" if prefix.starts_with(LAYOUT) || prefix.starts_with(PRESETS) => {
+            // decision. The membership-only format has no such operation.
+            "03" if matches!(policy, Policy::Guarded(Guards::Replace | Guards::Optional)) => {
                 stale |= removed || contents != expected;
                 Some(id.to_owned())
             }
@@ -135,7 +126,7 @@ impl Advance<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::authority::{decide, header::header_size, install};
+    use crate::authority::{decide, fixtures::*, header::header_size, install};
 
     #[test]
     fn invalid_container_sections_are_rejected_before_storing_versions() {

@@ -5,7 +5,7 @@
 //! It excludes temporary files, registry storage and seed objects.
 
 use super::{storage_error, Log};
-use axum::http::StatusCode;
+use http::StatusCode;
 use serde::Serialize;
 
 #[derive(Serialize)]

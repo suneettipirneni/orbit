@@ -356,12 +356,12 @@ name = "orbit-sync"
 version = "0.1.0"
 dependencies = [
  "axum",
- "base64",
  "hex",
  "rusqlite",
  "serde",
  "sha2",
  "subtle",
+ "sync-engine",
  "tokio",
 ]
 
@@ -532,6 +532,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "sync-engine"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "hex",
+ "http",
+ "rusqlite",
+ "serde",
+ "sha2",
+ "tokio",
 ]
 
 [[package]]

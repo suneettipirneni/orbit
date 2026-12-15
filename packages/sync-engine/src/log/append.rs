@@ -16,7 +16,7 @@ use crate::{
     media::Hints,
     protocol::{Exchange, Packet},
 };
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 /// Positions before and after this transaction, equal for a pure read
@@ -28,7 +28,7 @@ pub(super) struct Commit {
 
 pub(super) fn commit(
     db: &mut Connection,
-    collection: bool,
+    rules: Option<crate::policy::Rules>,
     request: &Exchange,
     hints: &Hints,
 ) -> Result<Commit, StatusCode> {
@@ -40,7 +40,8 @@ pub(super) fn commit(
     // Check inside the same transaction that assigns server order.
     let current = Head {
         cursor: old,
-        minimum: collection
+        minimum: rules
+            .is_some()
             .then(|| compatibility::minimum(&tx))
             .transpose()
             .map_err(storage_error)?,
@@ -57,7 +58,7 @@ pub(super) fn commit(
         checkpoint::verify(&tx, receipt.cursor, old, Some(&receipt.checkpoint))?;
     }
     for (i, packet) in request.packets.iter().enumerate() {
-        record(&tx, request.protocol, packet, hints, i)?;
+        record(&tx, rules, request.protocol, packet, hints, i)?;
     }
     let through = head(&tx).map_err(storage_error)?;
     if through > old && request.protocol > current.minimum {
@@ -76,6 +77,7 @@ pub(super) fn commit(
 // that adds no log row occupies a slot in the parallel media hints.
 fn record(
     tx: &Transaction<'_>,
+    rules: Option<crate::policy::Rules>,
     protocol: Option<u8>,
     packet: &Packet,
     hints: &Hints,
@@ -95,13 +97,23 @@ fn record(
         None => {}
     }
     let verdict = if let Some(version) = protocol {
-        match fragments::record(tx, packet, version)? {
+        let rules = rules.ok_or(StatusCode::UPGRADE_REQUIRED)?;
+        match fragments::record(tx, packet, version, rules)? {
             fragments::Record::AlreadyStored => return Ok(()),
-            fragments::Record::Complete { id, header } => Some(authority::decide(tx, id, &header)?),
+            fragments::Record::Complete { id, header } => {
+                Some(authority::decide_with(rules, version, tx, id, &header)?)
+            }
             fragments::Record::Partial => Some("staged"),
             fragments::Record::Whole => {
-                let length = authority::upload_header(&packet.body, packet.body.len(), version)?;
-                Some(authority::decide(tx, &packet.id, &packet.body[..length])?)
+                let length =
+                    authority::upload_header(rules, &packet.body, packet.body.len(), version)?;
+                Some(authority::decide_with(
+                    rules,
+                    version,
+                    tx,
+                    &packet.id,
+                    &packet.body[..length],
+                )?)
             }
         }
     } else {

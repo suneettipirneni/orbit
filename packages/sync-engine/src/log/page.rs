@@ -19,7 +19,7 @@ use crate::{
     media::Hints,
     protocol::{Entry, Exchange, Page, Window},
 };
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 
@@ -159,7 +159,11 @@ mod tests {
 
     #[test]
     fn compact_pages_match_full_reads_at_each_checkpoint() {
-        let log = Log::new(Connection::open_in_memory().unwrap()).unwrap();
+        let log = Log::new(
+            Connection::open_in_memory().unwrap(),
+            crate::authority::fixtures::RULES,
+        )
+        .unwrap();
         let db = log.db.lock().unwrap();
         let ids: Vec<_> = (1..=7).map(|i| format!("{i:024x}")).collect();
         for (i, id) in ids.iter().enumerate() {

@@ -6,8 +6,8 @@
 //! the byte budget to the expanded form too, before opening a transaction.
 
 use crate::protocol::{Exchange, Page};
-use axum::http::StatusCode;
 use base64::{engine::general_purpose::STANDARD, Engine};
+use http::StatusCode;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]

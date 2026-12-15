@@ -27,6 +27,7 @@ test -x "$ORBIT_TEST_ELECTRON"
 # The relay decides order and versions. The native engine opens the
 # encrypted changes and updates the local collection. Build both from
 # this checkout before testing how they behave together.
+cargo test --release --locked --manifest-path packages/sync-engine/Cargo.toml --target-dir apps/sync/target
 cargo test --release --locked --manifest-path apps/sync/Cargo.toml
 cargo build --release --locked --manifest-path apps/sync/Cargo.toml
 pnpm build

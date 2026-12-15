@@ -12,14 +12,11 @@
 //! SQLite mutex. Neither log's cursor has meaning in the other database.
 
 mod access;
-mod authority;
 mod backup;
-mod encoding;
-mod fragments;
+mod capacity;
+mod policies;
+use sync_engine::{encoding, log, media, protocol};
 mod http;
-mod log;
-mod media;
-mod protocol;
 mod snapshot;
 
 use rusqlite::Connection;
@@ -38,10 +35,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | --restore BACKUP NEW_DIRECTORY".into()),
     };
     let access = access::Access::open(root)?;
-    let log = log::Log::new(Connection::open(root.join("stream.sqlite"))?)?;
+    let log = log::Log::new(
+        Connection::open(root.join("stream.sqlite"))?,
+        policies::COLLECTION,
+    )?;
     let media = log::Log::media(Connection::open(root.join("media.sqlite"))?)?;
-    log.configure_capacity()?;
-    media.configure_capacity()?;
+    capacity::configure(&log, "ORBIT_COLLECTION_MAX_BYTES")?;
+    capacity::configure(&media, "ORBIT_MEDIA_MAX_BYTES")?;
     let router = http::router(log, media, access, root.join("objects"));
     let bind = env::var("ORBIT_BIND").unwrap_or_else(|_| "127.0.0.1:4181".into());
     let listener = tokio::net::TcpListener::bind(bind).await?;

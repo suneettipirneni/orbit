@@ -1,4 +1,4 @@
-//! A relay cannot inspect encrypted review markers. The first new write
+//! A relay cannot inspect encrypted payloads. The first new write
 //! therefore raises the minimum for the entire collection, atomically with
 //! its cursor. Polls, duplicate receipts and failed batches never raise it.
 //!

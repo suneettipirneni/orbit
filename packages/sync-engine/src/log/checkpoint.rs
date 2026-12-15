@@ -23,7 +23,7 @@
 
 use super::storage_error;
 use crate::{fragments, protocol::Checkpoints};
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
 use sha2::{Digest, Sha256};
 

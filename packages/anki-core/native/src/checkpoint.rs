@@ -13,7 +13,7 @@
 //!
 //! The row 2 difference survives even though both lists end with C.
 //! Only 32 bytes have to survive between steps. The server independently
-//! does the same computation in apps/sync/src/log/checkpoint.rs.
+//! does the same computation in packages/sync-engine/src/log/checkpoint.rs.
 //!
 //! Never copy a digest from an HTTP reply into this table. Only the
 //! transaction saving the corresponding changes knows how far replay

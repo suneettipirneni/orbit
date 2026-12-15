@@ -42,7 +42,7 @@ impl Window {
 }
 
 /// The client relies on more history than it has saved in order. This
-/// can be an upload awaiting its echo or a picture shown early on a card.
+/// can be an upload awaiting its echo or an attachment preview.
 /// A backup restore must not silently invalidate either promise.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

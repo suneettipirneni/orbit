@@ -11,7 +11,7 @@
 //! ```
 //!
 //! Count excludes guards, which have their own count and layout.
-//! Keep this format in step with apps/sync/src/authority.rs. Old entries
+//! Keep this format in step with packages/sync-engine/src/authority.rs. Old entries
 //! stay in the log, so a new reader must still find their exact boundary.
 
 use rusqlite::{Error::InvalidQuery, Result};

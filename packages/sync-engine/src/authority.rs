@@ -5,35 +5,38 @@
 //!
 //! A log position answers "what came next across the whole collection?"
 //! A resource version answers "has this particular value changed since I
-//! read it?" A rename in another deck can advance the log without making
-//! this card's grade stale.
+//! read it?" An unrelated edit can advance the log without making
+//! this resource stale.
 //!
-//! Example with a conditional claim on a card's scheduling state. Each
-//! letter stands for an opaque token. No rating or card text is needed.
+//! Example with a conditional claim on one resource. Each
+//! letter stands for an opaque token. No plaintext is needed.
 //!
 //! ```text
 //! initial head P
-//!    +-- Mac proposes A(parent P)   -> accepted   head A
-//!    +-- iOS proposes B(parent P)   -> conflict   head A
+//!    +-- writer A proposes A(parent P)   -> accepted   head A
+//!    +-- writer B proposes B(parent P)   -> conflict   head A
 //!              +-- C(parent B)      -> conflict   head A
 //! ```
 //!
 //! All three decisions advance the log cursor. Only A advances this
-//! resource. Accepting C against A would silently apply a schedule computed
-//! from a different review history. Devices retain B and C for comparison.
+//! resource. Accepting C against A would silently apply a value computed
+//! from a different history. Devices retain B and C for comparison.
 //!
 //! The relay checks declared dependencies. Only a replica with the key
 //! can verify that these claims describe the decrypted changes. Keep this
-//! decision logic aligned with the replica's sync/versions module.
+//! decision logic aligned with the replica's version verifier.
 
 mod containers;
 mod header;
 
-pub use header::upload_header;
-use header::{ADD, ASSIGN, RESTORE_QUEUE, WIDTH};
+pub(crate) use header::upload_header;
+#[cfg(test)]
+pub(crate) mod fixtures;
+use crate::policy::{resolve, Policy, Rules};
+use header::WIDTH;
 
 use crate::log::storage_error;
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
 
 const SEED: &str = "000000000000000000000000";
@@ -46,12 +49,22 @@ pub fn install(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, StatusCode> {
+pub(crate) fn decide_with(
+    rules: Rules,
+    protocol: u8,
+    db: &Connection,
+    id: &str,
+    header: &str,
+) -> Result<&'static str, StatusCode> {
     if id == SEED {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let start = containers::end(header)?;
-    let guards = containers::check(db, id, &header[..start])?;
+    let policy = resolve(rules, header, protocol)?;
+    let start = containers::end(policy, header)?;
+    if start > header.len() || (header.len() - start) % WIDTH != 0 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let guards = containers::check(db, id, policy, &header[..start])?;
     let mut read = db
         .prepare_cached("SELECT op FROM versions WHERE resource=?1")
         .map_err(storage_error)?;
@@ -80,19 +93,12 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
     let Some(advances) = guards else {
         return Ok("conflict");
     };
-    if stale && !header.starts_with(ASSIGN) && !header.starts_with(ADD) {
+    if stale && !matches!(policy, Policy::Assign | Policy::Additive) {
         return Ok("conflict");
     }
-    // A day boundary expires a temporary queue state. Two devices
-    // can notice the same boundary without consuming two review turns.
-    // Both check P above, and the next grade must still name P.
-    //
-    //   restore(P) -> accepted, P    grade(P) -> accepted, G
-    //   restore(P) -> conflict, G    grade(P) -> conflict, G
-    //
-    // Each reader independently checks the encrypted edit is only a
-    // queue restoration. The server never sees the actual card or grade.
-    if header.starts_with(RESTORE_QUEUE) {
+    // A check-only command depends on the current version but does
+    // not consume it. A later exclusive write can still cite that head.
+    if policy == Policy::CheckOnly {
         return Ok("accepted");
     }
     let mut put = db
@@ -109,16 +115,21 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
 }
 
 #[cfg(test)]
+fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, StatusCode> {
+    decide_with(fixtures::RULES, 6, db, id, header)
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use header::{DELTA, MAGIC};
+    use fixtures::*;
 
     #[test]
-    fn day_changes_check_the_parent_but_only_one_grade_can_advance_it() {
+    fn checks_share_the_parent_but_only_one_exclusive_write_can_advance_it() {
         let db = Connection::open_in_memory().unwrap();
         install(&db).unwrap();
         let claim = format!("00000001{:032x}{SEED}", 1);
-        let wake = format!("{RESTORE_QUEUE}{claim}");
+        let wake = format!("{CHECK}{claim}");
         let answer = format!("{MAGIC}{claim}");
         for (n, header, expected) in [
             (1, &wake, "accepted"),

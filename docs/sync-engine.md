@@ -568,7 +568,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    the server can still decide each grade in sequence. This encoding is specific
    to Orbit. [Reconnect measurements](sync-measurements.md#packed-reviews)
    compare it with the earlier JSON format.
-   The [server read path](../apps/sync/src/log/page.rs) uses the stored byte
+   The [server read path](../packages/sync-engine/src/log/page.rs) uses the stored byte
    lengths for new echoes and reads through the transaction's exact head.
    The [TypeScript adapter](../packages/sync-client/src/relay/read-ahead.ts) and
    [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
@@ -582,7 +582,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    [retries from disk](../apps/sync/test/upload-ahead.test.ts).
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
-   The [Rust server](../apps/sync/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
+   The [Rust server](../packages/sync-engine/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
    and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.
@@ -644,7 +644,7 @@ An ordinary edit cites the layout generation. The relay folds the operation
 ID into a running digest of accepted edits. Replacing the layout checks
 that digest, then advances the generation. A rejected swap cannot become
 the parent of an accepted edit. These two clocks use the same [server
-transaction](../apps/sync/src/authority/containers.rs) as deck membership.
+transaction](../packages/sync-engine/src/authority/containers.rs) as deck membership.
 Version 5 identifies their combined header. A reader reconstructs both sets
 of guards after decryption.
 
@@ -705,7 +705,7 @@ hidden by pending edits. Only a removal needs to inspect all the decks.
 
 **Deck lifetime.** A deletion describes the exact cards that the user reviewed
 for removal. A new card on another device was never part of that choice. The
-[server](../apps/sync/src/authority/containers.rs) checks an opaque generation
+[server](../packages/sync-engine/src/authority/containers.rs) checks an opaque generation
 on entry and a rolling version on removal. A concurrent admission changes the
 version even when the deleting device subsequently uploads its own admission.
 Renames leave the generation intact. An undo that recreates a removed deck

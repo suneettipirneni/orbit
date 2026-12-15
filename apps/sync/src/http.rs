@@ -162,9 +162,6 @@ async fn changes(
         // Normalize outside the SQLite critical section. Decisions and
         // duplicate checks always see the original sealed bytes.
         encoding::unpack(&mut input, MAX_BODY)?;
-        if !input.valid(window) {
-            return Err(StatusCode::BAD_REQUEST);
-        }
         user.authorized(|| {
             let mut page = log.exchange(input, window, hints)?;
             if page.changes.is_empty() && page.preview.is_empty() {

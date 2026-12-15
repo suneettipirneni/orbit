@@ -7,6 +7,12 @@ without provisioning a server or credentials. Keep a backup of that device's col
 This experimental Rust service runs independently of the desktop app, AnkiWeb and Node.
 One process serves one private collection. It stores encrypted changes and makes
 version decisions in SQLite.
+
+The [engine library](../../packages/sync-engine/README.md) owns the ordered log,
+version comparisons and retry behavior. This app owns the [Orbit policy registry](src/policies.rs),
+[HTTP routes](src/http.rs), access control, deployment settings and backup tools.
+The native collection owner translates actual edits into opaque claims before upload.
+
 Devices keep the working collection, its encryption key, and their pending operations.
 Clients send changes immediately and use a 10-second long poll while idle.
 
@@ -424,12 +430,12 @@ with a fresh enrollment or a legacy token.
 
 ### Container option
 
-From `apps/sync`, build the included image. The example overrides the image user to the
+From `apps/sync`, use the repository root as the build context so Cargo can read the shared engine. The example overrides the image user to the
 unprivileged user who owns the relay directory. Mount the whole directory to persist SQLite
 and its write-ahead log. Publish only to loopback on the host.
 
 ```sh
-docker build -t orbit-sync .
+docker build -f Dockerfile -t orbit-sync ../..
 docker run -d --name orbit-sync --restart unless-stopped \
   --user "$(id -u):$(id -g)" -p 127.0.0.1:4181:4181 \
   -v /absolute/path/to/pair/relay:/data \
@@ -928,7 +934,7 @@ a grade on an imported card and competing offline learning steps.
 | Two decisions about one conflict                      | Only the first matching decision advances its version.                                                           |
 | Incomplete import                                     | Store the validated packet sequence. Decide the whole operation when its last piece arrives.                     |
 
-The [server](src/authority.rs) checks all declared versions before advancing any of
+The [server](../../packages/sync-engine/src/authority.rs) checks all declared versions before advancing any of
 them. A rejected proposal advances the log cursor while leaving the accepted resource
 versions intact. The [native core](../../packages/anki-core/native/src/sync/versions/resources.rs)
 derives each resource ID from a keyed digest. The server sees operation IDs, equality
@@ -984,7 +990,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
 - A collection client can request the next page while committing the current
   page. This read contains no packets and never waits for future writes.
   The request cursor is a read offset. Only a device's local transaction
-  records what it has applied. The [server](src/log/page.rs) bounds the
+  records what it has applied. The [server](../../packages/sync-engine/src/log/page.rs) bounds the
   response at the head of its transaction and counts the expanded bytes of
   newly accepted echoes without loading those bodies again.
 - Collection and media clients can request smaller responses with
@@ -1014,7 +1020,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   before applying changes. Historical unmarked packets replay with their
   original claims. This check arbitrates concurrent writes and does not
   deduplicate existing notes or enforce a unique index on the seed.
-- Version 3 adds [deck checks](src/authority/containers.rs) before the ordinary
+- Version 3 adds [deck checks](../../packages/sync-engine/src/authority/containers.rs) before the ordinary
   claims. The prefix contains two big-endian 32-bit counts for ordinary claims
   and deck checks respectively. Each check contains one byte for reference
   (0), creation (1) or removal (2), a keyed 128-bit ID and a 96-bit expected

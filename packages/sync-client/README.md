@@ -50,7 +50,7 @@ For storage changes, start at the [native command definitions](../anki-core/nati
 then [dispatch](../anki-core/native/src/sync/dispatch.rs). [Profile startup](../anki-core/native/src/sync/replica.rs)
 installs the [schema](../anki-core/native/src/sync/schema.sql) in a transaction.
 The [relay](../../apps/sync/src/http.rs) receives sealed operations. Its
-[ordering decisions](../../apps/sync/src/authority.rs) happen independently of React.
+[ordering decisions](../../packages/sync-engine/src/authority.rs) happen independently of React.
 
 ## Use the same client without a server
 

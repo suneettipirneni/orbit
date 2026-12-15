@@ -14,44 +14,20 @@
 //! checkpoint tables. This bounds the main file, including those tables.
 //! It does not reserve free space or cap temporary files, WALs or seeds.
 
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{Connection, ErrorCode};
-use std::env;
-
-pub(crate) fn configure(
-    db: &Connection,
-    collection: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let name = if collection {
-        "ORBIT_COLLECTION_MAX_BYTES"
-    } else {
-        "ORBIT_MEDIA_MAX_BYTES"
-    };
-    let Some(raw) = env::var_os(name) else {
-        return Ok(());
-    };
-    let bytes = raw
-        .to_str()
-        .and_then(|s| s.parse::<u64>().ok())
-        .filter(|n| *n > 0)
-        .ok_or_else(|| format!("{name} requires a positive byte count."))?;
-    let effective = limit(db, bytes)?;
-    eprintln!("{name} effective database limit: {effective} bytes");
-    Ok(())
-}
-
-fn limit(db: &Connection, bytes: u64) -> rusqlite::Result<u64> {
+pub(super) fn limit(db: &Connection, bytes: u64) -> rusqlite::Result<u64> {
     let size: u64 = db.pragma_query_value(None, "page_size", |r| r.get(0))?;
     // Apply the limit after schema initialization. A smaller setting
     // freezes further growth at the existing size. It must never truncate
-    // earlier grades or prevent readers from opening a restored database.
+    // earlier operations or prevent readers from opening a restored database.
     // Zero asks SQLite for its current limit, so request at least one page.
     let pages = (bytes / size).clamp(1, u32::MAX as u64 - 1);
     let effective: u64 = db.pragma_update_and_check(None, "max_page_count", pages, |r| r.get(0))?;
     Ok(effective * size)
 }
 
-pub(crate) fn storage_error(e: rusqlite::Error) -> StatusCode {
+pub fn storage_error(e: rusqlite::Error) -> StatusCode {
     let code = e.sqlite_error_code();
     eprintln!("SQLite operation failed: {code:?}");
     // A busy writer can finish by itself. More network retries cannot

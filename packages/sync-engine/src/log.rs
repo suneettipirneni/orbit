@@ -21,7 +21,7 @@
 mod append;
 mod capacity;
 mod usage;
-pub(crate) use capacity::storage_error;
+pub use capacity::storage_error;
 pub use usage::Usage;
 mod checkpoint;
 mod compatibility;
@@ -31,7 +31,7 @@ use crate::{
     authority, fragments,
     protocol::{Exchange, Page, Window},
 };
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::Connection;
 use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
@@ -40,7 +40,7 @@ use tokio::sync::watch;
 pub struct Log {
     db: Arc<Mutex<Connection>>,
     head: watch::Sender<Head>,
-    collection: bool,
+    rules: Option<crate::policy::Rules>,
 }
 
 fn head(db: &Connection) -> rusqlite::Result<i64> {
@@ -52,23 +52,22 @@ fn head(db: &Connection) -> rusqlite::Result<i64> {
 impl Log {
     // Set the page limit on the connection that owns every append.
     // Initialization and migrations must finish before we measure size.
-    pub fn configure_capacity(&self) -> Result<(), Box<dyn std::error::Error>> {
-        let db = self
-            .db
-            .lock()
-            .map_err(|_| "Cannot configure sync storage.")?;
-        capacity::configure(&db, self.collection)
+    pub fn limit(&self, bytes: u64) -> rusqlite::Result<u64> {
+        let db = self.db.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
+        capacity::limit(&db, bytes)
     }
 
-    pub fn new(db: Connection) -> rusqlite::Result<Self> {
-        Self::open(db, true)
+    pub fn new(db: Connection, rules: crate::policy::Rules) -> rusqlite::Result<Self> {
+        crate::policy::validate(rules)?;
+        Self::open(db, Some(rules))
     }
 
     pub fn media(db: Connection) -> rusqlite::Result<Self> {
-        Self::open(db, false)
+        Self::open(db, None)
     }
 
-    fn open(db: Connection, collection: bool) -> rusqlite::Result<Self> {
+    fn open(db: Connection, rules: Option<crate::policy::Rules>) -> rusqlite::Result<Self> {
+        let collection = rules.is_some();
         db.execute_batch(
             "PRAGMA journal_mode=WAL;
             PRAGMA synchronous=FULL;
@@ -97,7 +96,7 @@ impl Log {
         Ok(Self {
             db: Arc::new(Mutex::new(db)),
             head,
-            collection,
+            rules,
         })
     }
 
@@ -113,20 +112,35 @@ impl Log {
         window: Window,
         hints: crate::media::Hints,
     ) -> Result<Page, StatusCode> {
+        // A non-HTTP consumer must meet the same bounds and encoding
+        // guarantees before the parser can safely slice a header.
+        if !request.valid(window)
+            || request.encoding.is_some()
+            || !hints.valid_for(request.packets.len(), self.rules.is_none())
+        {
+            return Err(StatusCode::BAD_REQUEST);
+        }
         let mut db = self
             .db
             .lock()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         // Keep the lock through publication and the bounded read. A
         // second writer must not move the head between these stages.
-        let committed = append::commit(&mut db, self.collection, &request, &hints)?;
+        let committed = append::commit(&mut db, self.rules, &request, &hints)?;
         if committed.through > committed.previous {
             self.head.send_replace(Head {
                 cursor: committed.through,
                 minimum: request.protocol,
             });
         }
-        page::response(&db, self.collection, &request, window, &hints, committed)
+        page::response(
+            &db,
+            self.rules.is_some(),
+            &request,
+            window,
+            &hints,
+            committed,
+        )
     }
 }
 
@@ -147,7 +161,7 @@ mod tests {
                     .iter()
                     .map(|(id, body)| Packet {
                         id: format!("{id:024x}"),
-                        body: format!("4f726269742f7772697465732f76310000000000{body:032x}"),
+                        body: format!("1111111111111111111111111111111100000000{body:032x}"),
                     })
                     .collect(),
             },
@@ -158,7 +172,11 @@ mod tests {
 
     #[test]
     fn waiters_only_see_new_committed_positions() {
-        let log = Log::new(Connection::open_in_memory().unwrap()).unwrap();
+        let log = Log::new(
+            Connection::open_in_memory().unwrap(),
+            crate::authority::fixtures::RULES,
+        )
+        .unwrap();
         let mut listener = log.subscribe();
         send(&log, &[(1, 1)]).unwrap();
         assert!(listener.has_changed().unwrap());
@@ -182,7 +200,11 @@ mod tests {
 
     #[test]
     fn failed_batch_is_atomic_and_retry_has_no_cursor_gaps() {
-        let r = Log::new(Connection::open_in_memory().unwrap()).unwrap();
+        let r = Log::new(
+            Connection::open_in_memory().unwrap(),
+            crate::authority::fixtures::RULES,
+        )
+        .unwrap();
         assert_eq!(send(&r, &[(1, 1), (1, 1)]).unwrap().head, 1);
         assert_eq!(
             send(&r, &[(2, 2), (1, 3)]).err(),

@@ -219,7 +219,7 @@ Mac sends B based on P first     -> log 42   accepted   schedule version B
 Phone sends A based on P second  -> log 43   conflict   schedule version B
 ```
 
-Both devices read both positions. Only B counts toward the active schedule. The phone's answer A stays available for comparison. If a later phone answer depended on A, it belongs with that alternative. See the [server comparison](../apps/sync/src/authority.rs), [local reconciliation](../packages/anki-core/native/src/sync/reconcile.rs) and [linked answer tests](../apps/sync/test/review-branch.test.ts).
+Both devices read both positions. Only B counts toward the active schedule. The phone's answer A stays available for comparison. If a later phone answer depended on A, it belongs with that alternative. See the [server comparison](../packages/sync-engine/src/authority.rs), [local reconciliation](../packages/anki-core/native/src/sync/reconcile.rs) and [linked answer tests](../apps/sync/test/review-branch.test.ts).
 
 The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/native/src/sync/versions/verify.rs).
 The [edit rules](../packages/anki-core/native/src/sync/versions/policy.rs) explain
@@ -279,7 +279,7 @@ The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) rememb
 
 ## 4. Why is a sent grade still waiting?
 
-In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay write transaction](../apps/sync/src/log/append.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
+In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay write transaction](../packages/sync-engine/src/log/append.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
 
 ### Did my last answer reach the server?
 
@@ -320,7 +320,7 @@ phone retries A    relay finds A at 42       phone receives its echo
                          +--> no new position, Mac keeps waiting
 ```
 
-The [log](../apps/sync/src/log.rs) wakes readers only after a successful commit advances the latest position. The [page builder](../apps/sync/src/log/page.rs) then selects the changes that fit in each response. A wake tells the Mac to read the log. Its [local subscribers](../packages/sync-client/src/session/publication.ts) hear about the grade after the Mac saves it. If the Mac is asleep or offline, it picks up from its saved position when it reconnects.
+The [log](../packages/sync-engine/src/log.rs) wakes readers only after a successful commit advances the latest position. The [page builder](../packages/sync-engine/src/log/page.rs) then selects the changes that fit in each response. A wake tells the Mac to read the log. Its [local subscribers](../packages/sync-client/src/session/publication.ts) hear about the grade after the Mac saves it. If the Mac is asleep or offline, it picks up from its saved position when it reconnects.
 
 If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay/pipeline.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
 
@@ -361,7 +361,7 @@ Restored server         add note  ->  edit tag ->  rename
                           Asking for row 43 skips this difference.
 ```
 
-A **checkpoint** pairs the position with a short fingerprint of all the IDs that led there. Each new ID changes the fingerprint. The [device](../packages/anki-core/native/src/checkpoint.rs) and [server](../apps/sync/src/log/checkpoint.rs) calculate it independently. The server checks the phone's fingerprint before accepting the next batch. In this example it refuses the batch. The phone keeps the grades you saved offline and tells you why sync paused.
+A **checkpoint** pairs the position with a short fingerprint of all the IDs that led there. Each new ID changes the fingerprint. The [device](../packages/anki-core/native/src/checkpoint.rs) and [server](../packages/sync-engine/src/log/checkpoint.rs) calculate it independently. The server checks the phone's fingerprint before accepting the next batch. In this example it refuses the batch. The phone keeps the grades you saved offline and tells you why sync paused.
 
 There can be two positions to check. Imagine the phone has applied through 42 and the server has already stored its newest grade at 90. The phone can skip uploading that grade again while it downloads rows 43 through 90. If the server loses row 90, checking 42 alone would leave the phone waiting for a grade that will never arrive. That's why the next request also includes the server's receipt for 90. See the [restore tests](../apps/sync/test/checkpoint.test.ts) and [operator recovery steps](../apps/sync/README.md#recover-from-a-history-mismatch).
 
@@ -524,12 +524,12 @@ should receive its 17-day interval and card data without running the rule.
 
 ## 7. What else can go wrong?
 
-| Situation                                               | Where to follow the decision                                                                                                           | Test                                                                   |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Two different cards were graded in the same millisecond | [History row placement](../packages/anki-core/native/src/sync/review_time.rs)                                                          | [Timestamp collisions and undo](../apps/sync/test/review-time.test.ts) |
-| A review happened yesterday and arrives today           | [Daily progress](../packages/anki-core/native/patches/daily_progress.rs)                                                               | [Late answers](../apps/sync/test/review-time.test.ts)                  |
-| An offline device added a note to a deleted deck        | [Deck versions](../apps/sync/src/authority/containers.rs) and [recovery](../packages/anki-core/native/src/sync/conflicts/additions.rs) | [Restoring a retained note](../apps/sync/test/deck-recovery.test.ts)   |
-| A question arrives before its image                     | [Independent media queue](../packages/anki-core/native/src/media/mod.rs)                                                               | [Current card priority](../apps/sync/test/media-priority.test.ts)      |
-| A device has never seen the collection                  | [Pairing and initial copy](../apps/sync/join.ts)                                                                                       | [Mac and iOS exchange](../apps/sync/test/ios.test.ts)                  |
+| Situation                                               | Where to follow the decision                                                                                                                      | Test                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Two different cards were graded in the same millisecond | [History row placement](../packages/anki-core/native/src/sync/review_time.rs)                                                                     | [Timestamp collisions and undo](../apps/sync/test/review-time.test.ts) |
+| A review happened yesterday and arrives today           | [Daily progress](../packages/anki-core/native/patches/daily_progress.rs)                                                                          | [Late answers](../apps/sync/test/review-time.test.ts)                  |
+| An offline device added a note to a deleted deck        | [Deck versions](../packages/sync-engine/src/authority/containers.rs) and [recovery](../packages/anki-core/native/src/sync/conflicts/additions.rs) | [Restoring a retained note](../apps/sync/test/deck-recovery.test.ts)   |
+| A question arrives before its image                     | [Independent media queue](../packages/anki-core/native/src/media/mod.rs)                                                                          | [Current card priority](../apps/sync/test/media-priority.test.ts)      |
+| A device has never seen the collection                  | [Pairing and initial copy](../apps/sync/join.ts)                                                                                                  | [Mac and iOS exchange](../apps/sync/test/ios.test.ts)                  |
 
 For the API, start with the [client examples](../packages/sync-client/README.md). For the full design, see [Orbit Sync](sync-engine.md).

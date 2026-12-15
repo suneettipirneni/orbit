@@ -16,7 +16,7 @@
 //! a resource earlier could block a valid edit behind an abandoned upload.
 
 use crate::{authority, log::storage_error, protocol::Packet};
-use axum::http::StatusCode;
+use http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
 
 pub(crate) const MAGIC: &str = "4f726269742f70617274732f76310001";
@@ -53,6 +53,7 @@ pub fn record<'a>(
     db: &Connection,
     packet: &'a Packet,
     protocol: u8,
+    rules: crate::policy::Rules,
 ) -> Result<Record<'a>, StatusCode> {
     // A logical operation ID is reserved as soon as its first part arrives.
     if db
@@ -101,7 +102,7 @@ pub fn record<'a>(
         {
             return Ok(Record::AlreadyStored);
         }
-        let length = authority::upload_header(range, total, protocol)?;
+        let length = authority::upload_header(rules, range, total, protocol)?;
         if db
             .execute(
                 "INSERT OR IGNORE INTO transfers VALUES(?1,?2,1,?3)",
