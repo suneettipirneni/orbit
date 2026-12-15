@@ -11,7 +11,7 @@ const signal = () => AbortSignal.timeout(5000);
 // Enroll the third copy separately, so server session scope is exercised
 // even when all three profiles originate from the same closed seed.
 export async function devices(t: TestContext, extraCards = 0) {
-  const { config, owner, mac, phone, connect, startRelay, relay } = fixture(t);
+  const { config, configFor, owner, mac, phone, connect, startRelay, relay } = fixture(t);
   owner.url = config.url = (await startRelay()).url;
   if (extraCards) studySeed(mac, phone, extraCards);
   const tablet = join(relay, "..", "tablet");
@@ -32,5 +32,6 @@ export async function devices(t: TestContext, extraCards = 0) {
     c = connect(tablet, undefined, token);
   const ids = a.db.query("SELECT id FROM cards ORDER BY id").map(([id]) => Number(id));
   const at = Date.now() - 10000;
-  return { a, b, c, ids, at, key: config.key, reopen: () => connect(phone) };
+  const mediaConfig = { Mac: config, phone: configFor(phone), tablet: { ...config, token } };
+  return { a, b, c, ids, at, key: config.key, mediaConfig, reopen: () => connect(phone) };
 }

@@ -382,6 +382,33 @@ Show the card immediately
 
 The [shared hook](../packages/react-hooks/src/use-review-media.ts) asks only about files the student has reached. A sound on the back should stay hidden until reveal. At that point a missing picture on the front still matters, even if the back only displays text. The student decides whether the picture is necessary. **Bury until tomorrow** removes this card from today's queue on the paired devices. The [browser test](../apps/sync/test/review-media-browser.test.ts) verifies that the other device receives the queue change without a new review.
 
+### How can we tell if the copies agree?
+
+Imagine a rename to “Plants” followed by a rename to “Botany”. A device
+that skipped the first change can still show the correct final name.
+That's why the [three-device test](../apps/sync/test/offline-scenario.test.ts)
+checks intermediate results. A **prefix** means everything from the
+beginning of the log through one particular position.
+
+```text
+position                    1                 2
+continuous reader   seed -> Plants ---------> Botany
+                              ^                 ^
+fresh reader        seed -> Plants, reopen      |
+fresh reader        seed -> apply both ------> Botany, reopen
+```
+
+We wait for the readers to reach the same position and finish local
+uploads. Then we compare the shared data in a fixed order. A local undo
+step or a thumbnail cache can legitimately differ. A card's due date,
+a review ID and the alternative grade retained after a conflict must agree.
+
+Each round also adds a note with a recording, then removes both from
+another device. The note stores a file name, so checking its fields
+alone would miss a damaged recording. We compare the file bytes too.
+After deletion, we check that the card and note are gone and that their
+deletion records, called **tombstones**, remain.
+
 ## 7. What else can go wrong?
 
 | Situation                                               | Where to follow the decision                                                                                                           | Test                                                                   |

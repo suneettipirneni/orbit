@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { answer } from "./fixture.ts";
 import { devices } from "./three-devices.ts";
+import { assertConverged } from "./convergence.ts";
+import { attachmentRound } from "./offline-attachment.ts";
+import { replayFrom } from "./replay-prefix.ts";
 import { scenario } from "./offline-scenario.ts";
 
 // CI runs a short fixed list. Pass the reported number to reproduce
@@ -12,7 +15,7 @@ const signal = () => AbortSignal.timeout(5000);
 for (const seed of seeds) {
   test(`offline grades, fields and renames survive partial replay (seed ${seed})`, async (t) => {
     assert(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, "Use a 32-bit unsigned seed");
-    const { a, b, c, reopen, ids, at } = await devices(t);
+    const { a, b, c, reopen, ids, at, mediaConfig } = await devices(t);
     const peers = { Mac: a, phone: b, tablet: c };
     const plan = scenario(seed);
     const reviews: number[][] = [];
@@ -22,7 +25,10 @@ for (const seed of seeds) {
       const { order, finish, expected } = plan(round);
       const [[nid]] = a.db.query("SELECT nid FROM cards WHERE id=?", [cid]);
       const written = new Set<number>();
-      const start = round * 9;
+      // Nine concurrent actions followed by one creation and one deletion.
+      const start = round * 11;
+      const checkPrefixes = replayFrom(a, mediaConfig.Mac);
+      let expectedState;
       if (process.env.ORBIT_SYNC_SEEDS) t.diagnostic(JSON.stringify({ round, order, finish }));
 
       // No device sees any other writer until all nine edits are on
@@ -54,6 +60,7 @@ for (const seed of seeds) {
         const peer = peers[writer.device];
         const page = await peer.exchange(signal());
         assert.equal(page.head, start + (index + 1) * 3);
+        if (index === order.length - 1) expectedState = await checkPrefixes(page.changes);
         for (const row of page.changes.slice(0, writer.take)) {
           peer.apply(row.cursor, row);
           assert.deepEqual(peer.apply(row.cursor, row).changed, []);
@@ -96,6 +103,11 @@ for (const seed of seeds) {
         assert.deepEqual(peers.phone.db.query(sql), a.db.query(sql));
         assert.deepEqual(c.db.query(sql), a.db.query(sql));
       }
+      // Compare the writers, who all had provisional edits, against
+      // a reader that only ever saw the relay's ordered decisions.
+      assert(expectedState);
+      assertConverged(Object.values(peers), start + 9, expectedState);
+      await attachmentRound(peers, mediaConfig, finish, round);
     }
   });
 }

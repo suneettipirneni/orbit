@@ -969,6 +969,16 @@ predicts a winning grade, the merged note fields and the deck title before
 reading any server decision. Every round also checks the retained alternatives
 and compares schedules and daily counters across all three devices.
 
+One seed exercises three rounds of eleven collection changes each. For
+positions 1 through 9, a [second reader](test/replay-prefix.ts) starts each
+time from the same snapshot, replays through that position in batches and
+reopens. At positions 10 and 11, the writers [add and remove a note and its
+recording](test/offline-attachment.ts) and finish both sync queues. The
+[comparison](test/convergence.ts) reports the first mismatched group of
+rows and its collection position. For example, a failure in `schedules`
+with matching `reviews` means the saved answers agree but at least one
+card has different scheduling data or deck membership.
+
 The normal test suite runs three seeds. If a failure reports seed 4083,
 repeat that ordering with the following command after building the server.
 

@@ -2,15 +2,15 @@
 
 <!-- sync:summary -->
 
-**61.8% verified · 38.2% remaining**
+**63.2% verified · 36.8% remaining**
 
-47 of 76 checks verified. Of the 29 remaining, 11 are partial and 18 are open.
+48 of 76 checks verified. Of the 28 remaining, 10 are partial and 18 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
 | 1. Local client and React    | 10/12    | 2       | 0    | 83.3%    |
-| 2. Two replicas              | 11/13    | 1       | 1    | 84.6%    |
+| 2. Two replicas              | 12/13    | 0       | 1    | 92.3%    |
 | 3. Real devices and recovery | 11/15    | 0       | 4    | 73.3%    |
 | 4. Coverage and scale        | 6/19     | 6       | 7    | 31.6%    |
 | 5. Opt-in rollout            | 2/9      | 1       | 6    | 22.2%    |
@@ -69,7 +69,7 @@ It never awards credit based on a test count.
 - [x] Refuse uploads to a restored or rewritten [collection log](../apps/sync/test/checkpoint.test.ts) or [attachment log](../apps/sync/test/media-checkpoint.test.ts).
 - [x] Pause incompatible clients and servers [without losing the queued grade](../apps/sync/test/update-browser.test.ts).
 - [x] Compare offline grades, note edits and renames with an [independent three-device model](../apps/sync/test/offline-scenario.test.ts).
-- [ ] **Partial** Compare normalized state at every drained prefix, including tombstones, conflicts and media references. [Current model](../apps/sync/test/offline-scenario.ts) covers selected operations.
+- [x] Compare [normalized state](../apps/sync/test/convergence.ts) at every drained prefix, including tombstones, conflicts and media references. [Batch and single-entry replay](../apps/sync/test/replay-prefix.ts) cover the nine concurrent writes. [Creation and deletion](../apps/sync/test/offline-attachment.ts) cover the last two positions in each seeded round.
 - [ ] Compare native golden fixtures across Swift, Node and unmodified Anki for FSRS, custom scheduling, filtered decks and rollover.
 
 ## 3. Real devices and recovery

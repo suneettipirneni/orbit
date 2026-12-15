@@ -63,9 +63,16 @@ test(
     assert.equal(sends, 1);
     await page.locator('.queue button[aria-label="Default"]').first().click();
     await button("Study deck").click();
+    // A button alone does not prove the card is usable while sync is
+    // stuck. Check both rendered faces before grading and the next
+    // prompt afterward. A timeout now names the exact missing step.
+    const frame = page.frameLocator('iframe[title="Study card"]');
+    const face = (text: string) => frame.getByText(text, { exact: true }).waitFor();
+    await face("Closest star to Earth?");
     await button("Show answer").click();
+    await face("The Sun");
     await button("Easy").click();
-    await page.frameLocator('iframe[title="Study card"]').getByText("Largest planet?").waitFor();
+    await face("Largest planet?");
     await button("End session").click();
     await button("Back to library").click();
     await notice.filter({ hasText: "2 changes" }).waitFor();

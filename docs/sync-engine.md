@@ -820,8 +820,13 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   failures with [the seed from the test name](../apps/sync/README.md#replay-an-offline-failure).
   Extend the model to cover out-of-order pages, stale epochs, concurrent offline chains, partial downloads,
   corrupt chunks, clock skew, disk-full errors and crashes at each durable boundary.
-  Compare normalized domain hashes including schedules, review IDs, tombstones, counters,
-  conflicts and media references. Exclude device-local IDs and caches. Save failing seeds.
+  The [replay test](../apps/sync/test/replay-prefix.ts) compares an uninterrupted
+  reader with a fresh batch replay at every position in the concurrent history.
+  The [attachment test](../apps/sync/test/offline-attachment.ts) adds and removes
+  a note, card and sound on different devices. At each drained position compare
+  [domain hashes](../apps/sync/test/convergence.ts) including schedules, review
+  IDs, tombstones, counters, conflicts, media references and actual file bytes.
+  Keep device-local IDs and caches out of the comparison. Save failing seeds.
 - Run native golden fixtures through Rust, Node and Swift. Compare no-conflict replay to a
   directly operated Anki collection, including FSRS, custom scheduling, rollover, undo and
   filtered decks. Include a third device joining from a compacted snapshot.
