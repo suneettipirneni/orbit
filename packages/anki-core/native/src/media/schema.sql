@@ -28,3 +28,12 @@ CREATE TABLE IF NOT EXISTS removed_versions(
     previous TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS removed_by_file ON removed_versions(name,cursor);
+
+-- Move deleted, unfinished seed downloads out of the install queue.
+-- Even an older client reading "initial" must never publish these files.
+CREATE TABLE IF NOT EXISTS archived_seed(
+    name TEXT PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL,
+    chunks TEXT NOT NULL, next TEXT UNIQUE NOT NULL, position INTEGER NOT NULL,
+    offset INTEGER NOT NULL, failures INTEGER NOT NULL, cursor INTEGER UNIQUE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS archived_seed_order ON archived_seed(failures);

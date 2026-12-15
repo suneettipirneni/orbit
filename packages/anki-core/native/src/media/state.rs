@@ -100,7 +100,8 @@ impl Store {
             "pending":count("SELECT count(*) FROM outbox")?,
             "conflicts":count("SELECT count(*) FROM conflicts")?,
             "receiving":count("SELECT count(*) FROM partial")?});
-        let remaining = count("SELECT count(*) FROM initial")?;
+        let remaining =
+            count("SELECT (SELECT count(*) FROM initial) + (SELECT count(*) FROM archived_seed)")?;
         if remaining > 0 {
             state["seedRemaining"] = remaining.into()
         }

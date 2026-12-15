@@ -101,7 +101,13 @@ export function confirmedMedia(profile: string, source: RotationSource) {
     JOIN orbit_checkpoint c ON s.cursor=c.cursor WHERE s.singleton=1 AND c.singleton=1`)
     .get();
   match("attachment", source.media, row?.cursor, row?.digest);
+  // Older journals have no archive queue. Once present, let its downloads
+  // finish while the current generation still serves the encrypted chunks.
+  const hasArchives = db
+    .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='archived_seed'")
+    .get();
   if (
+    (hasArchives && db.prepare("SELECT 1 FROM archived_seed LIMIT 1").get()) ||
     db
       .prepare(`SELECT 1 FROM outbox UNION ALL SELECT 1 FROM partial UNION ALL SELECT 1 FROM initial
     UNION ALL SELECT 1 FROM install UNION ALL SELECT 1 FROM conflicts

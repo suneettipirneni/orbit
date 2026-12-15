@@ -9,9 +9,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection, openMediaJournal } from "@orbit/anki-core";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
+import { digest } from "../pairing/format.ts";
 import { joinReplica } from "../join.ts";
 import { credential, manage } from "../pairing/grants.ts";
 import { publishSeed } from "../pairing/publish.ts";
@@ -125,7 +126,16 @@ test("ordered edits and tombstones supersede initial files, including a partiall
   assert.equal(result.cursor, 2);
   assert.equal(result.conflicts, 0);
   assert.equal(result.pending, 0);
-  assert.equal(result.seedRemaining, undefined);
+  // The replacement supersedes the live download. Only the deleted
+  // recording remains queued, and its bytes are for private history.
+  assert.equal(result.seedRemaining, 1);
+  assert.equal(result.more, true);
+  assert.deepEqual((await receiver.conflicts(null, "turn.mp3")).entries, []);
+  assert.equal((await receiver.step(false)).seedRemaining, undefined);
+  const history = await receiver.conflicts(null, "turn.mp3");
+  assert.equal(history.entries[0].previous, digest(audio));
+  assert.equal(history.entries[0].incoming, null);
+  assert.deepEqual((await receiver.conflicts(null)).entries, []);
   assert(!existsSync(path("turn.mp3")));
   assert.equal(readFileSync(path("background.bin"), "utf8"), "replacement");
   assert(!readdirSync(join(target, "orbit-media")).some((f) => f.endsWith(".part")));
@@ -245,4 +255,76 @@ test("a missing initial file prefix restarts that file without losing another co
   assert.deepEqual(readFileSync(path("turn.mp3")), audio);
   assert.deepEqual(readFileSync(path("background.bin")), photo);
   assert.deepEqual(await restarted.status(), { cursor: 0, conflicts: 0, pending: 0, receiving: 0 });
+});
+
+test("a deleted seed resumes privately after restart and never replaces newer working bytes", async (t) => {
+  const { pair, open, host, path, target, installed } = await seeded(t);
+  await pair();
+  const name = "background.bin";
+  const receiver = open();
+  await receiver.step(false);
+  const sender = open(true);
+  unlinkSync(join(host, name));
+  await sender.step(false);
+  const deletion = await receiver.step(false);
+  assert.equal(deletion.cursor, 1);
+  assert.equal(deletion.seedRemaining, 2);
+  assert(!existsSync(path(name)));
+  receiver.close();
+
+  // Even a review hint for the old name must yield to a live file.
+  const resumed = open();
+  resumed.prioritize(['<img src="background.bin">']);
+  assert.equal((await resumed.step(false)).seedRemaining, 1);
+  assert.deepEqual(readFileSync(path("turn.mp3")), audio);
+  assert(!existsSync(path(name)));
+  writeFileSync(path(name), "new image");
+  await resumed.step(false);
+  assert.equal((await resumed.step(false)).seedRemaining, 1);
+  assert.deepEqual((await resumed.conflicts(null, name)).entries, []);
+  // Only two chunks remain after the committed prefix. A fresh download
+  // would still be incomplete here.
+  const last = await resumed.step(false);
+  assert.equal(last.seedRemaining, undefined);
+  assert.equal(last.pending, 0);
+  assert.equal(last.conflicts, 0);
+  assert.equal(readFileSync(path(name), "utf8"), "new image");
+  const choice = { cursor: 1, name, digest: digest(photo) };
+  const journal = openMediaJournal(join(target, "collection.media"), installed().key);
+  const copy = await journal<{ name: string }>("recoverConflict", choice);
+  assert.deepEqual(readFileSync(path(copy.name)), photo);
+  assert.equal(readFileSync(path(name), "utf8"), "new image");
+});
+
+test("a broken live download cannot starve recovery and damaged archive bytes stay out of history", async (t) => {
+  const { pair, host, open, sound, path, target } = await seeded(t);
+  await pair();
+  const name = "background.bin";
+  const receiver = open();
+  await receiver.step(false);
+  const sender = open(true);
+  unlinkSync(join(host, name));
+  await sender.step(false);
+  await receiver.step(false);
+  const sealed = readFileSync(sound);
+  writeFileSync(sound, Buffer.alloc(sealed.length));
+  await assert.rejects(receiver.step(false), /Corrupt initial/);
+
+  // Lose the first private chunk across a restart. Failure should rewind
+  // this checkpoint only, leaving the ordered deletion acknowledged.
+  const folder = join(target, "orbit-media");
+  const part = readdirSync(folder).find((n) => n.endsWith(".part"));
+  assert(part);
+  unlinkSync(join(folder, part));
+  await assert.rejects(receiver.step(false), /Missing initial media prefix/);
+  assert.deepEqual((await receiver.conflicts(null, name)).entries, []);
+  assert.equal((await receiver.status()).cursor, 1);
+  receiver.close();
+  const resumed = open();
+  writeFileSync(sound, sealed);
+  for (let i = 0; i < 4; i++) await resumed.step(false);
+  assert.deepEqual(readFileSync(path("turn.mp3")), audio);
+  assert(!existsSync(path(name)));
+  assert.equal((await resumed.conflicts(null, name)).entries[0].previous, digest(photo));
+  assert.equal((await resumed.status()).seedRemaining, undefined);
 });

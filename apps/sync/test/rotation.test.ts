@@ -158,3 +158,16 @@ test("a concurrent journal commit invalidates a staged rotation", async (t) => {
     /profile changed during maintenance/,
   );
 });
+
+test("rotation waits for private downloads that still need this generation's seed", async (t) => {
+  const { prepare, mac, next, owner } = await source(t);
+  await setServicePaused(owner, true, 0);
+  {
+    using journal = new DatabaseSync(join(mac, "orbit-media", "state.sqlite"));
+    journal.exec(
+      "INSERT INTO archived_seed(name,hash,size,chunks,next,position,offset,failures,cursor) VALUES('old.png','digest',1,'[]','chunk',0,0,0,1)",
+    );
+  }
+  await assert.rejects(prepare(), /Finish attachment transfers/);
+  assert(!existsSync(next));
+});

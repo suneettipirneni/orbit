@@ -30,6 +30,7 @@ mod repair;
 mod retired_packs;
 mod seed;
 mod seed_chunk;
+mod seed_queue;
 pub(crate) mod snapshot;
 mod staging;
 mod state;

@@ -453,8 +453,15 @@ still need to catch up on changes made since enrollment.
   about twice the original media size before subsequent edits or conflicts.
 - The scanner tracks which files have actually arrived. A missing initial file
   cannot become a deletion. New local files and ordered replacements supersede
-  outstanding seed downloads. A failed chunk moves behind other work and retries
+  outstanding downloads for the working folder. A failed chunk moves behind other work and retries
   with backoff. If a seed object is missing, restore it from a relay backup.
+- When a peer deletes a file before its initial download finishes, Orbit
+  keeps the checkpoint and finishes the download privately. A disconnected
+  device may still have a note referencing that file. The download counts
+  toward the remaining files and yields to current attachments. Once verified,
+  the old version appears in **Saved versions** for that field. Recovery
+  creates a separate copy so a newer file with the same name stays intact.
+  Finish these downloads before rotating to a new relay generation.
 - If a referenced local image or recording is missing, the reviewer offers
   **Bury until tomorrow**. This changes the queue on synced devices without
   recording a grade. Manual reveal and grading remain available. Mac and web

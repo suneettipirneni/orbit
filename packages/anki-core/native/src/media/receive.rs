@@ -129,7 +129,8 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
         //
         // Record the prior digest before advancing confirmed. Conflicting
         // deletes already have a record below. An untouched remote seed
-        // has only a promise of bytes, so do not offer it for recovery.
+        // has only a promise of bytes. Publish its history entry only
+        // after the private download verifies the entire file.
         if h.hash.is_empty() && !h.base.is_empty() {
             tx.execute(
                 "INSERT INTO removed_versions
@@ -138,6 +139,7 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
                  AND NOT EXISTS(SELECT 1 FROM initial WHERE name=?2)",
                 params![cursor, h.name, h.base],
             )?;
+            super::seed_queue::archive(&tx, cursor, &h.name, &h.base)?;
         }
         super::seed::discard(store, &h.name)?;
         tx.execute("DELETE FROM partial_seek WHERE transfer=?1", [&h.transfer])?;

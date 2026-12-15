@@ -8,7 +8,7 @@
 //! installed and then removed". Only the second is evidence of a deletion.
 //! Getting this wrong could delete the original while a new phone sets up.
 
-use super::{capture, crypto, state::Store, valid_name, Result};
+use super::{capture, crypto, seed_queue::Queue, state::Store, valid_name, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use std::{fs, path::Path};
@@ -72,6 +72,17 @@ pub fn next(store: &Store, names: &[String]) -> Result<Option<String>> {
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
         )
         .optional()?;
+    // Live files win ties. If the only live file keeps failing, give
+    // private recovery a turn instead of starving it behind a broken URL.
+    let failures = first.as_ref().map_or(i64::MAX, |(_, failures)| *failures);
+    if failures > 0 {
+        if let Some(id) = db.query_row(
+            "SELECT next FROM archived_seed WHERE failures < ?1 ORDER BY failures,rowid LIMIT 1",
+            [failures], |row| row.get(0),
+        ).optional()? {
+            return Ok(Some(id));
+        }
+    }
     let Some((id, failures)) = first else {
         return Ok(None);
     };
@@ -113,20 +124,28 @@ fn part(store: &Store, name: &str) -> std::path::PathBuf {
 // disappeared. Keep every other file's checkpoint and the ordered cursor.
 pub fn failed(store: &Store, id: &str) -> Result<()> {
     let tx = store.db.unchecked_transaction()?;
+    let Some(queue) = Queue::lookup(&tx, id)? else {
+        return Ok(());
+    };
+    let table = queue.table();
     if let Some(name) = tx
-        .query_row("SELECT name FROM initial WHERE next=?1", [id], |r| {
-            r.get::<_, String>(0)
-        })
+        .query_row(
+            &format!("SELECT name FROM {table} WHERE next=?1"),
+            [id],
+            |r| r.get::<_, String>(0),
+        )
         .optional()?
     {
-        let offset = tx.query_row("SELECT offset FROM initial WHERE name=?1", [&name], |r| {
-            r.get::<_, u64>(0)
-        })?;
+        let offset = tx.query_row(
+            &format!("SELECT offset FROM {table} WHERE name=?1"),
+            [&name],
+            |r| r.get::<_, u64>(0),
+        )?;
         if offset > 0 && fs::metadata(part(store, &name)).map_or(true, |m| m.len() < offset) {
-            tx.execute("UPDATE initial SET offset=0,position=0,next=json_extract(chunks,'$[0]') WHERE name=?1",[&name])?;
+            tx.execute(&format!("UPDATE {table} SET offset=0,position=0,next=json_extract(chunks,'$[0]') WHERE name=?1"),[&name])?;
         }
         tx.execute(
-            "UPDATE initial SET failures=failures+1 WHERE name=?1",
+            &format!("UPDATE {table} SET failures=failures+1 WHERE name=?1"),
             [name],
         )?;
     }
@@ -136,9 +155,13 @@ pub fn failed(store: &Store, id: &str) -> Result<()> {
 
 pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
     let tx = store.db.unchecked_transaction()?;
+    let Some(queue) = Queue::lookup(&tx, id)? else {
+        return Ok(());
+    };
+    let table = queue.table();
     let row = tx
         .query_row(
-            "SELECT name,hash,size,offset,position,chunks FROM initial WHERE next=?1",
+            &format!("SELECT name,hash,size,offset,position,chunks FROM {table} WHERE next=?1"),
             [id],
             |r| {
                 Ok((
@@ -164,7 +187,11 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
     }
     // A new local file may arrive during the network wait. Don't even
     // create an install intent if the user has already supplied the path.
-    if store.media.join(&name).symlink_metadata().is_ok() || store.has_pending(&name)? {
+    // An archive never touches the working path, even when a new file
+    // with the same name arrives while a chunk is in flight.
+    if queue == Queue::Live
+        && (store.media.join(&name).symlink_metadata().is_ok() || store.has_pending(&name)?)
+    {
         discard(store, &name)?;
         tx.commit()?;
         return Ok(());
@@ -184,7 +211,9 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
     super::staging::append(&path, offset, &bytes)?;
     if let Some(next) = next {
         tx.execute(
-            "UPDATE initial SET offset=?2,position=position+1,next=?3,failures=0 WHERE name=?1",
+            &format!(
+                "UPDATE {table} SET offset=?2,position=position+1,next=?3,failures=0 WHERE name=?1"
+            ),
             params![name, end, next],
         )?;
     } else {
@@ -193,8 +222,7 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<()> {
             return Err("Initial attachment checksum mismatch.".into());
         }
         fs::rename(path, store.private.join(&hash))?;
-        tx.execute("INSERT INTO install VALUES(?1,?2)", params![name, hash])?;
-        tx.execute("DELETE FROM initial WHERE name=?1", [name])?;
+        queue.finish(&tx, &name, &hash)?;
     }
     tx.commit()?;
     Ok(())
