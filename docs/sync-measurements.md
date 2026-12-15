@@ -264,6 +264,37 @@ blank frames, extra queue reads or fallback face requests.
 These animation-frame observations cannot prove every physical paint.
 Several feedback samples exceeded 16.7 ms. The one-frame target remains open.
 
+### Repeated keyboard grading across launches
+
+On an Apple M1 Mac running macOS 27.2.1 and headless Chrome 159.0.8154.59,
+each condition ran five fresh launches of 200 grades. The production web
+bundle used a 390 × 790 viewport with reduced motion. The [runner](../apps/sync/benchmark-review.ts)
+pools all 1,000 observations per condition before computing percentiles.
+The healthy run delayed each direction of the loopback connection by 25 ms.
+
+| Condition                 | Feedback p95 | Feedback p99 | Next usable p95 | Next usable p99 |
+| ------------------------- | -----------: | -----------: | --------------: | --------------: |
+| Local only                |      15.7 ms |      18.1 ms |         34.5 ms |         35.3 ms |
+| Healthy relay             |      17.0 ms |      17.8 ms |         34.3 ms |         35.5 ms |
+| Stalled endpoint          |      16.9 ms |      18.0 ms |         34.6 ms |         35.3 ms |
+| 2 s RTT with a lost reply |      16.3 ms |      18.1 ms |         34.7 ms |         35.3 ms |
+
+The sampler observed all 4,000 selections, zero blank frames and no extra
+queue or face requests. With the endpoint silent, all 1,000 grades stayed
+in the local queue. In the [lost reply case](../apps/sync/test/review-network.ts)
+the proxy delayed each direction by one second and discarded the first
+successful grade response in each launch. Each retry carried the same ID.
+The peer verified one Easy answer per card for both connected conditions
+after the timed section. Random transport packet loss needs a separate test.
+
+The 1.3 ms difference in feedback
+p95 leaves the healthy case just over a nominal 60 Hz frame. The 0.2 ms
+difference in next-card p95 is too small to infer a speedup.
+
+These results use small text collections. Headless animation frames do
+not measure physical display refresh, and power mode was unavailable.
+The large collection and physical-device workloads remain open.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers

@@ -1867,13 +1867,36 @@ resumes the file and sends another attachment back. It also saves a note with a
 new audio reference and overwrites the file before upload. The Mac verifies the
 saved version and the replacement.
 
-The [keyboard benchmark](benchmark-review.ts) uses installed Google Chrome, the
-production web bundle, a local native worker and disposable profiles. It runs
-16 grades per case, verifies the question and answer text, and checks that
-each keypress commits once. The two catch-up workloads replay either
-10,000 edits to a later note or 10,000 grades in a separate deck tree.
-Both check for redundant queue and card face reads. See [measurements](../../docs/sync-measurements.md)
-for the viewport, motion settings and timing boundaries.
+The [keyboard benchmark](benchmark-review.ts) uses installed Google Chrome,
+the production web bundle and disposable profiles. It checks every prompt,
+answer and local grade. By default it runs 16 grades per condition with and
+without motion. To collect 1,000 reduced-motion observations per condition
+across independent launches, run the following after building the web app
+and release relay.
+
+```sh
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" \
+ORBIT_REVIEW_LAUNCHES=5 ORBIT_REVIEW_TURNS=200 \
+node --test --test-name-pattern='review .* reduced' apps/sync/benchmark-review.ts
+```
+
+Each launch opens a fresh profile, worker and browser. The benchmark pools
+individual samples before computing percentiles. Check `missingFeedback`
+alongside `feedbackFrame`, which can only time visible selections.
+
+| Condition    | What happens during study                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `local`      | Open a collection without pairing.                                                                                                                             |
+| `healthy`    | Delay traffic by 25 ms per direction. Verify every answer on the peer.                                                                                         |
+| `offline`    | Shut down the relay and check the local queue.                                                                                                                 |
+| `stalled`    | Accept requests without replying. Check that study continues and all grades stay queued.                                                                       |
+| `lost-reply` | Delay traffic by 1 s per direction and discard the first successful grade response. Check the retried operation ID and verify one answer per card on the peer. |
+| `catch-up`   | Replay 10,000 edits to a later note.                                                                                                                           |
+| `grades`     | Replay 10,000 grades in a separate deck tree.                                                                                                                  |
+
+The two replay workloads deliberately pace incoming pages to overlap study.
+Use the [reconnect benchmark](#reconnect-benchmark) for throughput. See
+[measurements](../../docs/sync-measurements.md) for timing boundaries.
 
 The native benchmark calls the review scheduler on a temporary 500-deck,
 100,000-card collection. It includes validating the issued turn and recording

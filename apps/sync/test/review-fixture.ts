@@ -5,14 +5,25 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { openCollection } from "@orbit/anki-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
+import { limitCommands } from "../../../packages/collection/src/native/decks/limits.ts";
+import { reviewNetwork } from "./review-network.ts";
+import { delayRelay } from "./relay-latency.ts";
 import { fixture } from "./fixture.ts";
 import { importDeck } from "./import-fixture.ts";
 import { editBacklog, reviewBacklog } from "./backlog-fixture.ts";
 
-export async function reviewFixture(
-  t: TestContext,
-  mode: "local" | "offline" | "catch-up" | "grades",
-) {
+export const conditions = [
+  "local",
+  "healthy",
+  "stalled",
+  "lost-reply",
+  "offline",
+  "catch-up",
+  "grades",
+] as const;
+export type ReviewMode = (typeof conditions)[number];
+
+export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16) {
   const { mac, phone, config, connect, startRelay, cleanup } = fixture(t);
   const local = mode === "local";
   const directory = local ? join(mac, "local") : mac;
@@ -35,17 +46,44 @@ export async function reviewFixture(
       for (const [fields] of seed.query("SELECT flds FROM notes ORDER BY id"))
         add(String(fields).split("\x1f"));
     }
-    for (let n = 2; n < 26; n++) add(["What is " + n + " squared?", String(n ** 2)]);
+    // Keep another prompt beyond the final sample. Raising the limit
+    // through the ordinary editor before pairing avoids testing a queue
+    // that ends after Anki's default daily allowance.
+    if (turns >= 20) {
+      const limits = limitCommands(db);
+      const { ticket, overrides } = limits.deckLimits({ deckId: 1 });
+      limits.saveDeckLimits({
+        ticket,
+        overrides: { ...overrides, deckNew: turns + 1, deckReview: turns + 1 },
+      });
+    }
+    for (let n = 2; n < Math.max(26, turns + 3); n++)
+      add(["What is " + n + " squared?", String(n ** 2)]);
     for (const [fields] of db.query("SELECT flds FROM notes")) {
       const [question, answer] = String(fields).split("\x1f");
       answers.set(question, answer);
     }
     if (mode === "grades") importDeck(db, mac, backlog, 1);
   }
+  let network: Awaited<ReturnType<typeof reviewNetwork>> | undefined;
   if (!local) {
     const server = await startRelay();
     config.url = server.url;
-    writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
+    // The verification peer talks directly to the relay. Only the
+    // reviewer goes through the simulated network.
+    let url = server.url;
+    if (mode === "healthy" || mode === "lost-reply")
+      copyFileSync(databasePath, join(phone, "collection.anki2"));
+    if (mode === "stalled" || mode === "lost-reply") {
+      network = await reviewNetwork(server.url, mode);
+      url = network.url;
+      cleanup.push(network.close);
+    } else if (mode === "healthy") {
+      const delayed = await delayRelay(server.url, 50);
+      url = delayed.url;
+      cleanup.push(delayed.close);
+    }
+    writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify({ ...config, url }));
     if (backlog) {
       copyFileSync(databasePath, join(phone, "collection.anki2"));
       const peer = connect(phone);
@@ -55,7 +93,7 @@ export async function reviewFixture(
       if (mode === "grades") reviewBacklog(peer.db, backlog, Date.now() - 2 * 86400000);
       else editBacklog(peer.db, backlog);
       while (peer.status().pending) await peer.step(false, AbortSignal.timeout(8000));
-    } else await server.close();
+    } else if (mode === "offline") await server.close();
   }
   const engine = startWorkspaceEngine({ databasePath, profile: "Review" });
   // Release incoming pages after the first answer. Pace them to keep
@@ -72,7 +110,9 @@ export async function reviewFixture(
   const api = await listen(async (command, input) => {
     if (command === "orbitSyncStep" && backlog) {
       await gate;
-      await sleep(120);
+      // Keep longer runs interleaved with replay. This delay is test
+      // pacing only. The backlog benchmark measures real drain time.
+      await sleep(120 * Math.max(1, turns / 16));
     }
     return engine.call(command, input);
   }, false);
@@ -80,5 +120,14 @@ export async function reviewFixture(
     release();
     await api.close();
   });
-  return { engine, cleanup, answers, api, release, backlog };
+  return {
+    engine,
+    cleanup,
+    answers,
+    api,
+    release,
+    backlog,
+    network,
+    openPeer: () => connect(phone),
+  };
 }
