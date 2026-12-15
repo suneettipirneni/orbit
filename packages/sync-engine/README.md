@@ -84,3 +84,16 @@ Orbit's [schema](../../apps/sync/src/schema.rs) is split by domain.
 Run `cargo run --locked --manifest-path apps/sync/Cargo.toml --example bindings`
 to update the checked-in bindings. Append `-- --check` to verify them without
 writing files. The generated files ship with each client for offline use.
+
+## Recovery tests and coverage
+
+Run `cargo test --locked --manifest-path packages/sync-engine/Cargo.toml` from
+the repository root. The [recovery tests](tests/recovery.rs) simulate a relay
+restart, a backup missing an acknowledged edit, conflicting uploads, and
+failed SQLite writes. They use temporary databases and need no HTTP server.
+
+Install `rustup component add llvm-tools-preview` once, then run
+`bash packages/sync-engine/coverage.sh`. CI requires every line and function
+reported by LLVM under `src` to execute. See `target/coverage/lines.txt` in
+this package for per-line counts. The report lists region coverage separately.
+A line with several conditions can run without exercising every outcome.

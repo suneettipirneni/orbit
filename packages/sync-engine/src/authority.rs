@@ -61,7 +61,7 @@ pub(crate) fn decide_with(
     }
     let policy = resolve(rules, header, protocol)?;
     let start = containers::end(policy, header)?;
-    if start > header.len() || (header.len() - start) % WIDTH != 0 {
+    if start > header.len() || !(header.len() - start).is_multiple_of(WIDTH) {
         return Err(StatusCode::BAD_REQUEST);
     }
     let guards = containers::check(db, id, policy, &header[..start])?;
@@ -123,6 +123,23 @@ fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, Statu
 mod tests {
     use super::*;
     use fixtures::*;
+
+    #[test]
+    fn invalid_claims_cannot_establish_a_version() {
+        let db = Connection::open_in_memory().unwrap();
+        install(&db).unwrap();
+        let id = "1".repeat(24);
+        let prefix = format!("{MAGIC}00000001");
+        let claim = format!("{prefix}{:032x}", 1);
+        for (writer, header) in [
+            (SEED, format!("{claim}{SEED}")),
+            (&id, format!("{claim}{id}")),
+            (&id, format!("{claim}00")),
+        ] {
+            assert_eq!(decide(&db, writer, &header), Err(StatusCode::BAD_REQUEST));
+        }
+        assert_eq!(decide(&db, &id, &format!("{claim}{SEED}")), Ok("accepted"));
+    }
 
     #[test]
     fn checks_share_the_parent_but_only_one_exclusive_write_can_advance_it() {

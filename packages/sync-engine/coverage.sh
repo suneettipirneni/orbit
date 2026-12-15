@@ -26,4 +26,15 @@ PY
 )
 args=("${objects[@]}" -instr-profile="$run/results.profdata" "$PWD/src")
 "$tools/llvm-cov" show "${args[@]}" >"$out/lines.txt"
-"$tools/llvm-cov" report "${args[@]}"
+"$tools/llvm-cov" report "${args[@]}" | tee "$out/report.txt"
+
+# Check exact missed counts. A percentage rounded to 100.00 can hide
+# untested code as the library grows. Fail closed if LLVM changes format.
+"$tools/llvm-cov" export -summary-only "${args[@]}" | python3 -c '
+import json, sys
+totals = json.load(sys.stdin)["data"][0]["totals"]
+for name in ("lines", "functions"):
+    stats = totals[name]
+    if not stats["count"] or stats["covered"] != stats["count"]:
+        sys.exit(f"Expected full {name} coverage. See target/coverage/lines.txt")
+'

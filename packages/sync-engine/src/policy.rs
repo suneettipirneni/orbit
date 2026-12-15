@@ -99,6 +99,15 @@ mod tests {
     const A: Rule = Rule::new("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 2, Conditional);
 
     #[test]
+    fn naming_a_binding_preserves_its_wire_contract() {
+        let named = A.named("EDIT");
+        assert_eq!(named.name, "EDIT");
+        assert_eq!(named.marker, A.marker);
+        assert_eq!(named.minimum, A.minimum);
+        assert_eq!(named.policy, A.policy);
+    }
+
+    #[test]
     fn ambiguous_or_unusable_registries_are_rejected_before_open() {
         assert!(validate(&[]).is_err());
         assert!(validate(&[A, Rule::new(A.marker, 3, Assign)]).is_err());

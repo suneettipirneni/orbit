@@ -174,6 +174,29 @@ mod tests {
     }
 
     #[test]
+    fn a_preview_never_returns_only_the_first_parts_of_a_large_asset() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE changes(cursor INTEGER PRIMARY KEY,id TEXT,body TEXT)")
+            .unwrap();
+        install(&db).unwrap();
+        let label = "a".repeat(LABEL);
+        let transfer = "b".repeat(TRANSFER);
+        let mut hints = Hints {
+            wants: label.clone(),
+            ..Hints::default()
+        };
+        for index in 0..=MAX_PARTS {
+            let cursor = index as i64 + 1;
+            db.execute("INSERT INTO changes VALUES(?1,?1,'body')", [cursor])
+                .unwrap();
+            let final_part = u8::from(index == MAX_PARTS);
+            hints.entries = format!("{label}{transfer}{final_part}");
+            hints.record(&db, 0, cursor).unwrap();
+        }
+        assert!(hints.preview(&db, 0).unwrap().is_empty());
+    }
+
+    #[test]
     fn invalid_labels_and_misaligned_indices_fail_closed() {
         let mut headers = HeaderMap::new();
         headers.insert("orbit-media-want", "private.png".parse().unwrap());

@@ -50,6 +50,10 @@ jobs:
           rustup update stable --no-self-update
           rustup target add aarch64-apple-ios-sim
           pnpm install --frozen-lockfile
+      - name: Verify Rust sync engine line and function coverage
+        run: |
+          rustup component add llvm-tools-preview
+          bash packages/sync-engine/coverage.sh
       - name: Prepare an independent Anki reader for backup compatibility
         run: |
           command -v uv || brew install uv

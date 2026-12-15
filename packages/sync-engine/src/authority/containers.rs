@@ -129,6 +129,20 @@ mod tests {
     use crate::authority::{decide, fixtures::*, header::header_size, install};
 
     #[test]
+    fn a_second_creator_cannot_replace_a_live_generation() {
+        let db = Connection::open_in_memory().unwrap();
+        install(&db).unwrap();
+        let key = "a".repeat(32);
+        let create = format!("{MARKER}000000000000000101{key}{SEED}");
+        let first = "1".repeat(24);
+        assert_eq!(decide(&db, &first, &create), Ok("accepted"));
+        assert_eq!(decide(&db, &"2".repeat(24), &create), Ok("conflict"));
+        // A later member still cites the original creator.
+        let join = format!("{MARKER}000000000000000100{key}{first}");
+        assert_eq!(decide(&db, &"3".repeat(24), &join), Ok("accepted"));
+    }
+
+    #[test]
     fn invalid_container_sections_are_rejected_before_storing_versions() {
         let db = Connection::open_in_memory().unwrap();
         install(&db).unwrap();

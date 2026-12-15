@@ -61,8 +61,10 @@ pub(super) fn commit(
         record(&tx, rules, request.protocol, packet, hints, i)?;
     }
     let through = head(&tx).map_err(storage_error)?;
-    if through > old && request.protocol > current.minimum {
-        if let Some(version) = request.protocol {
+    // Media has no protocol floor. A read or duplicate upload must
+    // never force another client to upgrade.
+    if let (Some(version), Some(minimum)) = (request.protocol, current.minimum) {
+        if through > old && version > minimum {
             compatibility::advance(&tx, version).map_err(storage_error)?;
         }
     }
