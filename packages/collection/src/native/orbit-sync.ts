@@ -13,7 +13,12 @@
 // The key opens encrypted content inside the native owner. The token
 // authorizes HTTP requests. Pass only the token to the relay adapter.
 
-import type { ConflictDecision, ConflictPage, ConflictReceipt } from "@orbit/sync-client";
+import type {
+  ConflictDecision,
+  ConflictPage,
+  ConflictReceipt,
+  UploadStatus,
+} from "@orbit/sync-client";
 import { readFileSync } from "node:fs";
 import { replicaLinkPath } from "./replica-files.ts";
 import type { CoreCollection } from "@orbit/anki-core";
@@ -133,6 +138,7 @@ export function replica(
     pending,
     pendingAfter,
     status,
+    uploadStatus: (operationId: string) => rpc<UploadStatus>("uploadStatus", { operationId }),
     inspect,
     resolve,
   };
@@ -249,6 +255,7 @@ export function openOrbitSync(
         ? "workspace"
         : "review";
     },
+    uploadStatus: client.uploadStatus,
     inspect: client.inspect,
     resolve(input: ConflictDecision) {
       const receipt = client.resolve(input);

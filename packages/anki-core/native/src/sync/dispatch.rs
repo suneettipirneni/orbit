@@ -64,6 +64,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 Request::Pending { limit, after } => {
                     outbox::pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
                 }
+                Request::UploadStatus { operation_id } => {
+                    outbox::upload_status(db, &operation_id).map(|s| (s, false))
+                }
                 Request::AnswerTime { now } => grade_commands::prepare(db, now).map(|s| (s, false)),
                 Request::EditReceipt { edit } => edit.status(db).map(|s| (s, false)),
                 Request::GradeCommand { command_id } => grade_commands::lookup(db, &command_id)

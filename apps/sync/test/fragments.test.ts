@@ -15,6 +15,12 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
   importDeck(a.db, mac, count, 210);
   assert(Number(a.db.query("SELECT count(*) FROM orbit_proposals")[0][0]) * 56 > 240 * 1024);
   assert.equal(a.status().pending, 1);
+  // The command has one logical ID. Every fragment travels under a
+  // different wire ID. Even a durable acknowledgement of part one
+  // cannot tell the importer that its entire deck was delivered.
+  const operationId = String(a.db.query("SELECT id FROM orbit_outbox")[0][0]);
+  const queued = { state: "pending", operationId };
+  assert.deepEqual(a.uploadStatus(operationId), queued);
   assert(Number(a.db.query("SELECT octet_length(body) FROM orbit_outbox")[0][0]) > 8 * 1024 * 1024);
   const step = (peer: typeof a) => peer.step(false, AbortSignal.timeout(5000));
 
@@ -22,6 +28,7 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
   // without publishing a partial deck or advancing past unverified data.
   const lost = await a.exchange(AbortSignal.timeout(5000));
   assert.equal(lost.head, 1);
+  assert.deepEqual(a.uploadStatus(operationId), queued);
   assert.equal((await step(b)).changed, false);
   assert.equal(staged(b.db), 1);
   assert.equal(imported(b.db), 0);
@@ -33,6 +40,7 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
   b = connect(phone);
   assert.deepEqual(a.pending(), lost.page);
   assert.equal((await step(a)).cursor, 1);
+  assert.deepEqual(a.uploadStatus(operationId), queued);
   assert.equal(staged(b.db), 1);
   grade(a.db, "easy");
   assert.equal(a.status().pending, 2);
@@ -45,6 +53,7 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
   b.db.invoke("UpdateNotes", { notes: [edit] });
   await step(b);
   for (let page = 0; page < 80 && a.status().pending; page++) {
+    if (!imported(b.db)) assert.deepEqual(a.uploadStatus(operationId), queued);
     if (page === 6) {
       const next = a.pending();
       a.db.close();
@@ -72,6 +81,10 @@ test("an import beyond the HTTP limit survives a lost receipt, two restarts and 
       1,
     );
   }
+  const receipt = a.uploadStatus(operationId);
+  assert.equal(receipt.state, "recorded");
+  assert(receipt.cursor > 1);
+  assert.deepEqual(receipt, b.uploadStatus(operationId));
   assert.deepEqual(a.status(), b.status());
   for (const table of ["cards", "decks", "notes", "revlog"]) {
     const sql = "SELECT * FROM " + table + " ORDER BY id";

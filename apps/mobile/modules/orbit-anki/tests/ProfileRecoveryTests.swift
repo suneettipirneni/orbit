@@ -35,8 +35,19 @@ struct ProfileRecoveryTests {
         #expect(try await reopened.orbitPause(false) == false)
         let saved = try await reopened.firstChange()
         #expect(saved.id == queued.id && saved.body == queued.body)
+        // Rust must still see the unsent operation after the app restarts.
+        // The other device receiving it cannot retire the sender's copy.
+        let pending = try await reopened.orbitUploadStatus(saved.id)
+        #expect(pending.contains("\"pending\""))
         #expect(try await mac.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted"))
         #expect(try await mac.detail(turn.cardID).history.count == 1)
+        #expect(try await reopened.orbitUploadStatus(saved.id).contains("\"pending\""))
+        _ = try await reopened.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted")
+        let recorded = try await reopened.orbitUploadStatus(saved.id)
+        let receipt = try #require(JSONSerialization.jsonObject(with: Data(recorded.utf8)) as? [String: Any])
+        #expect(receipt["state"] as? String == "recorded")
+        #expect(receipt["operationId"] as? String == saved.id)
+        #expect(receipt["cursor"] as? Int == 1)
     }
 
     @Test func missingDatabaseOrLinkKeepsTheOfflineGradeRecoverable() async throws {

@@ -13,12 +13,6 @@ extension Collection {
         String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self)
     }
 
-    func orbitLocalStatus() throws -> String {
-        try openIfNeeded()
-        guard orbitLink != nil else { return "null" }
-        return try encoded(call("OrbitSync", ["action": "status"]))
-    }
-
     func orbitConflictPage(_ before: Int?, cardId: String? = nil) throws -> String {
         try openIfNeeded()
         guard orbitLink != nil else { throw OrbitError("No paired collection.") }

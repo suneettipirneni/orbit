@@ -962,9 +962,9 @@ function SyncIndicator() {
 ### Actions with local semantics
 
 `useMutation(command)` exposes a typed `run(input)`, local `pending` and recoverable `error`.
-`run` resolves to `{ opId, localRevision, result }` after local commit and cache publication.
-A separate `client.whenUploaded(opId, { signal })` is available for diagnostics and explicit
-handoff. A “ready on iPhone” claim additionally requires that phone's applied checkpoint and
+`client.mutate` resolves with the local command’s result. A paired scheduler grade can
+return a log entry with an `operationId`. For diagnostics or an explicit handoff, pass it to
+[`client.whenUploaded(operationId, { signal })`](../packages/sync-client/README.md#confirm-one-upload). A “ready on iPhone” claim additionally requires that phone's applied checkpoint and
 relevant media receipts. Neither wait belongs in a normal Action.
 
 - Build on [`useButtonAction`](../packages/react-hooks/src/use-button-action.ts) for synchronous

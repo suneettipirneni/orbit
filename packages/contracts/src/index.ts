@@ -1,4 +1,10 @@
-import type { ConflictPage, ConflictDecision, ConflictReceipt, SyncPage } from "@orbit/sync-client";
+import type {
+  ConflictPage,
+  ConflictDecision,
+  ConflictReceipt,
+  SyncPage,
+  UploadStatus,
+} from "@orbit/sync-client";
 import type { DeckArt } from "./deck-art.ts";
 export * from "./deck-art.ts";
 export { submitCommand } from "@orbit/sync-client";
@@ -486,6 +492,10 @@ export interface Commands
   orbitConflictPage: { input: { before: number | null; cardId?: number }; output: ConflictPage };
   orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
   orbitPause: { input: { paused?: boolean }; output: boolean | null };
+  orbitUploadStatus: {
+    input: { operationId: string };
+    output: UploadStatus | null;
+  };
   orbitLocalStatus: {
     input: Record<string, never>;
     output: OrbitSyncStatus | null;

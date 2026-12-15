@@ -100,3 +100,39 @@ pub(super) fn pending(db: &Connection, limit: usize, after: Option<&str>) -> Res
     let (cursor, checkpoint) = crate::checkpoint::Stream::Collection.current(db)?;
     Ok(json!({"packets":batch,"cursor":cursor,"checkpoint":checkpoint}))
 }
+
+// A grade can finish locally before its upload even starts. The queue
+// length cannot prove that this particular operation reached the relay.
+// Look up the logical ID from the command receipt in one SQLite snapshot.
+//
+//   local commit     send / lost reply / part 1     final echo committed
+//   outbox X   ------------ still X ----------------> received X at 42
+//
+// apply.rs records X even for a retained alternative. The cursor proves
+// delivery, not which grade won or whether another device has read it.
+// Use the original ID, never the separate transport ID of a fragment.
+pub(super) fn upload_status(db: &Connection, id: &str) -> Result<Value> {
+    if id.len() != 24
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
+        return Err(InvalidQuery);
+    }
+    let (pending, cursor) = db
+        .prepare_cached(
+            "SELECT EXISTS(SELECT 1 FROM orbit_outbox WHERE id=?1),
+                    (SELECT cursor FROM orbit_received WHERE id=?1)",
+        )?
+        .query_row([id], |row| {
+            Ok((row.get::<_, bool>(0)?, row.get::<_, Option<i64>>(1)?))
+        })?;
+    match (pending, cursor) {
+        (true, None) => Ok(json!({"operationId": id, "state": "pending"})),
+        (false, Some(n)) if n > 0 => {
+            Ok(json!({"operationId": id, "state": "recorded", "cursor": n}))
+        }
+        (false, None) => Ok(json!({"operationId": id, "state": "unknown"})),
+        _ => Err(InvalidQuery),
+    }
+}

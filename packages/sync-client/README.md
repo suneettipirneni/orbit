@@ -276,6 +276,46 @@ Only a matching local receipt can resolve the original failure. The
 [walkthrough](../../docs/sync-walkthrough.md#what-if-someone-edited-the-note-before-i-retried)
 shows why reading the current note would be ambiguous.
 
+## Confirm one upload
+
+A local command ticket answers “did the tap save?” A paired grade also has
+an operation ID for the encrypted change it created. Use that second ID for
+an explicit handoff or diagnostics. Keep the next card independent of this wait.
+
+```ts
+import { createSyncClient } from "@orbit/sync-client";
+
+const client = createSyncClient({
+  uploadStatus: (operationId) => owner.call("orbitUploadStatus", { operationId }),
+});
+client.connect(adapter);
+
+// Run from an explicit check after the study command has completed.
+async function checkDelivery(entry, signal) {
+  if (!entry.operationId) return;
+  const { cursor } = await client.whenUploaded(entry.operationId, { signal });
+  return cursor;
+}
+```
+
+The host reads local storage. The client checks immediately, then once
+per observed change in the collection's saved position until the matching
+receipt exists. A pending wait creates no timer or network request. It
+can span a pause or reconnect. Pass an `AbortSignal` to stop waiting if
+the caller leaves. Disposing the client releases all waits. Neither action
+deletes the saved change. A missing host, unpaired profile, unknown ID or
+unreadable receipt rejects the wait.
+
+The receipt means this replica replayed the operation at the given position
+in the relay's log. A retained alternative has a position too. Check the
+review log to learn whether the grade counts. Media and other devices can
+still be catching up. For a large operation pass the original logical ID
+from its local save. Fragment IDs identify only individual transfers.
+
+[Client tests](test/upload.test.js) cover cancellation and slow reads.
+[Replica tests](../../apps/sync/test/upload-receipt.test.ts) cover shutdown
+before upload, lost replies and separate study sessions.
+
 ## Background replication
 
 ```js

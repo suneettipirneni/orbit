@@ -58,7 +58,7 @@ It never awards credit based on a test count.
 
 ## 2. Two replicas
 
-- [x] Deduplicate [retries after a lost response and relay restart](../apps/sync/test/replication.test.ts).
+- [x] Deduplicate [retries after a lost response and relay restart](../apps/sync/test/replication.test.ts). Verify [individual upload receipts](../apps/sync/test/upload-receipt.test.ts) across shutdown, conflicting answers and a lost reply.
 - [x] Let the [server order competing grades and reject stale edits](../apps/sync/test/authority.test.ts) using opaque versions.
 - [x] Merge [offline edits to different note fields in either order](../apps/sync/test/note-fields.test.ts).
 - [x] Retain [conflicting edits and reject stale resolutions](../apps/sync/test/conflicts.test.ts).

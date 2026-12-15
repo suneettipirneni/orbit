@@ -12,6 +12,13 @@ import {
 export async function typeContract(adapter: SyncAdapter, store: RelayStore) {
   const client = createSyncClient();
   client.connect(adapter);
+  const upload = await client.whenUploaded("a".repeat(24), {
+    signal: new AbortController().signal,
+  });
+  const position: number = upload.cursor;
+  // @ts-expect-error Delivery cannot say if the answer won a conflict.
+  void upload.accepted;
+  void position;
   const collection = {
     local: async () => ({ cursor: 0, pending: 0, conflicts: 0 }),
     step: async () => null,

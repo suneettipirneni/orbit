@@ -36,6 +36,10 @@ pub(super) enum Request {
         limit: Option<usize>,
         after: Option<String>,
     },
+    UploadStatus {
+        #[serde(rename = "operationId")]
+        operation_id: String,
+    },
     AnswerTime {
         now: i64,
     },

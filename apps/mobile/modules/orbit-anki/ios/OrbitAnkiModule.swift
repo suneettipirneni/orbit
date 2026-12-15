@@ -62,6 +62,9 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitLocalStatus") { () async throws -> String in
             try await db.orbitLocalStatus()
         }
+        AsyncFunction("orbitUploadStatus") { (operationId: String) async throws -> String in
+            try await db.orbitUploadStatus(operationId)
+        }
         AsyncFunction("orbitConflictPage") { (before: Int?, cardId: String?) async throws -> String in
             try await db.orbitConflictPage(before, cardId: cardId)
         }

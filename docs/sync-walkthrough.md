@@ -281,6 +281,31 @@ The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) rememb
 
 In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay write transaction](../apps/sync/src/log/append.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
 
+### Did my last answer reach the server?
+
+Suppose you answered two cards on the train. Your phone saved both grades
+and then went offline. The next time it connects, the server stores both, but
+the phone loses the reply. The **pending count** still reads two. To check a
+specific grade, use its operation ID from the local receipt.
+
+```text
+phone's local evidence        first grade A      second grade B
+after closing offline         queued             queued
+after losing the reply        queued             queued
+after replay through 42       recorded at 42     queued
+after replay through 43       recorded at 42     recorded at 43
+```
+
+[The client](../packages/sync-client/src/commands/upload.ts) can confirm A
+while B is still waiting. [The database lookup](../packages/anki-core/native/src/sync/outbox.rs)
+uses the original operation ID, so restart and retry give the same answer.
+A missing ID might belong to a different profile. Treat it as unknown.
+
+If you studied the same card on the Mac before the phone reconnected,
+both grades can be recorded. Only the chosen grade affects the schedule.
+[The offline handoff test](../apps/sync/test/upload-receipt.test.ts)
+checks this with one device open at a time.
+
 ### How does the Mac learn that the phone saved a grade?
 
 While the Mac is caught up, the [HTTP handler](../apps/sync/src/http.rs) can hold its request open. It subscribes before checking the latest position. Otherwise a grade arriving between that check and the subscription could go unnoticed until the next poll.

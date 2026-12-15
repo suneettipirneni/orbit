@@ -52,6 +52,7 @@ function observeConnection(online: () => void, visible: () => void) {
 // Only the primary workspace starts a session. Auxiliary windows share
 // the collection owner and receive its invalidations through Electron.
 export const client = createSyncClient({
+  uploadStatus: (operationId) => request("orbitUploadStatus", { operationId }),
   conflicts: {
     inspect: (before, cardId) =>
       request("orbitConflictPage", {

@@ -11,6 +11,7 @@ import { createInbox } from "./conflicts/inbox.ts";
 import { localOnlyState } from "./session/local-progress.ts";
 import { createConnection } from "./session/connection.ts";
 import { createCache } from "./queries/cache.ts";
+import { trackUploads, type ReadUploadStatus } from "./commands/upload.ts";
 import { createMutations } from "./commands/mutations.ts";
 import { createPendingNotice } from "./session/pending-notice.ts";
 import { store } from "./store.ts";
@@ -19,8 +20,14 @@ import { store } from "./store.ts";
 export function createSyncClient({
   capacity = 128,
   conflicts,
+  uploadStatus,
   paused: initiallyPaused = false,
-}: { capacity?: number; conflicts?: ConflictHost; paused?: boolean } = {}): SyncClient {
+}: {
+  capacity?: number;
+  conflicts?: ConflictHost;
+  uploadStatus?: ReadUploadStatus;
+  paused?: boolean;
+} = {}): SyncClient {
   const cache = createCache(capacity);
   const status = store<SyncState>(localOnlyState);
   // Media has independent backpressure, retries, and subscribers. A stalled
@@ -30,6 +37,7 @@ export function createSyncClient({
   // An app can also construct the client paused before attaching an
   // adapter, for example while restoring a local setting from disk.
   const paused = store(initiallyPaused);
+  const uploads = trackUploads(status, uploadStatus);
   const notice = createPendingNotice(status, paused);
   const connection = createConnection({ status, media, paused, invalidate: cache.invalidate });
   let disposed = false;
@@ -51,6 +59,7 @@ export function createSyncClient({
   }
   return {
     pendingNotice: notice.view,
+    whenUploaded: uploads.whenUploaded,
     paused: { subscribe: paused.subscribe, getSnapshot: paused.getSnapshot },
     setPaused(value) {
       check();
@@ -97,6 +106,7 @@ export function createSyncClient({
       disposed = true;
       connection.disconnect();
       cache.clear();
+      uploads.dispose();
       notice.dispose();
       paused.clear();
       status.clear();

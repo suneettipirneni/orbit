@@ -422,6 +422,12 @@ export async function listen(
         (input?.paused === undefined || typeof input.paused === "boolean")
       )
         result = await call("orbitPause", { paused: input?.paused });
+      else if (
+        command === "orbitUploadStatus" &&
+        typeof input?.operationId === "string" &&
+        /^[a-f0-9]{24}$/.test(input.operationId)
+      )
+        result = await call(command, { operationId: input.operationId });
       else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
         result = await call(command, {});
       else if (
