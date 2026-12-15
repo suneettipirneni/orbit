@@ -8,24 +8,18 @@ import type { Commands } from "@orbit/contracts";
 import { gradeReceipts } from "./grade-receipts.ts";
 import { listen } from "../../api/src/server.ts";
 import { prepareCards, type ReviewLibrary } from "./review-library.ts";
-import { reviewNetwork } from "./review-network.ts";
+import { modes, reviewNetwork, type Condition } from "./review-network.ts";
 import { reconnectClock } from "./review-reconnect.ts";
 import { delayRelay } from "./relay-latency.ts";
 import { fixture } from "./fixture.ts";
 import { importDeck } from "./import-fixture.ts";
 import { editBacklog, reviewBacklog } from "./backlog-fixture.ts";
+import { lossyRelay } from "./lossy-relay.ts";
 
-export const conditions = [
-  "local",
-  "healthy",
-  "stalled",
-  "storm",
-  "lost-reply",
-  "offline",
-  "catch-up",
-  "grades",
-] as const;
-export type ReviewMode = (typeof conditions)[number];
+export type ReviewMode = Condition | "catch-up" | "grades";
+export const conditions: readonly ReviewMode[] = modes.includes("packet-loss")
+  ? modes
+  : [...modes, "catch-up", "grades"];
 
 export async function reviewFixture(
   t: TestContext,
@@ -52,6 +46,7 @@ export async function reviewFixture(
   let peer: ReturnType<typeof connect> | undefined;
   let checkBacklog: ReturnType<typeof reviewBacklog> | undefined;
   let pacing = true;
+  let loss: ReturnType<typeof lossyRelay> | undefined;
   let network: Awaited<ReturnType<typeof reviewNetwork>> | undefined;
   if (!local) {
     const server = await startRelay();
@@ -64,6 +59,10 @@ export async function reviewFixture(
       network = await reviewNetwork(server.url, mode);
       url = network.url;
       cleanup.push(network.close);
+    } else if (mode === "packet-loss") {
+      loss = lossyRelay(server.url);
+      url = loss.url;
+      cleanup.push(loss.close);
     } else if (mode === "healthy" || clock) {
       const delayed = await delayRelay(server.url, 50, clock ? 20 : undefined);
       url = delayed.url;
@@ -124,6 +123,7 @@ export async function reviewFixture(
     await api.close();
   });
   return {
+    loss,
     get engine() {
       return engine;
     },

@@ -105,6 +105,9 @@ export async function runReview(
     // pages in verifyDelivery. Require keyboard activity through drain.
     const transfer = fixture.clock?.result();
     const longTasks = await finishTasks();
+    // Sample before draining so a drop after the last grade cannot
+    // qualify a run that saw no packet loss while studying.
+    fixture.loss?.check();
     if (cycle) await cycle(turns);
     assert.equal(await page.locator("vite-error-overlay,nextjs-portal").count(), 0);
     assert.equal(requests.filter((c) => c === "gradeStudyCard").length, samples.length);
@@ -120,7 +123,7 @@ export async function runReview(
     network?.check();
     for (const command of failed)
       assert(
-        ["offline", "stalled", "lost-reply", "storm"].includes(mode) &&
+        ["offline", "stalled", "lost-reply", "storm", "packet-loss"].includes(mode) &&
           ["orbitSyncStep", "orbitMediaStep"].includes(command),
         command,
       );

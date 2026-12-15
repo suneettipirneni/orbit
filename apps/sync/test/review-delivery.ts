@@ -69,7 +69,9 @@ export async function verifyDelivery(
   fixture.finishTiming();
   const peer = fixture.openPeer();
   const cursor = fixture.backlog + seen.size;
-  const deadline = AbortSignal.timeout(30000);
+  // The lossy link stays active while queued pages drain. Allow time
+  // for TCP retries here without changing the client's request timeout.
+  const deadline = AbortSignal.timeout(fixture.loss ? 180000 : 30000);
   await waitForDelivery(fixture.engine, cursor, deadline);
   while (peer.status().cursor < cursor) {
     const result = await peer.step(false, deadline);

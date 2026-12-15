@@ -8,11 +8,8 @@ import { openCollection } from "@orbit/anki-core";
 import { seedBrowserLibrary } from "../../../../packages/collection/test/fixtures/browser-library.ts";
 import type { fixture } from "../fixture.ts";
 import { lossyRelay } from "../lossy-relay.ts";
-import { reviewNetwork } from "../review-network.ts";
-
-const standard = ["local", "healthy", "offline", "stalled", "lost-reply", "storm"] as const;
-type Mode = (typeof standard)[number] | "packet-loss";
-export const modes: readonly Mode[] = process.env.ORBIT_NETEM === "1" ? ["packet-loss"] : standard;
+import { reviewNetwork, type Condition } from "../review-network.ts";
+export { modes } from "../review-network.ts";
 
 export function seed(folder: string, historyEnd = Date.now()) {
   const path = join(folder, "baseline.anki2");
@@ -36,7 +33,7 @@ export function seed(folder: string, historyEnd = Date.now()) {
   return path;
 }
 
-export async function profile(group: ReturnType<typeof fixture>, source: string, mode: Mode) {
+export async function profile(group: ReturnType<typeof fixture>, source: string, mode: Condition) {
   const folder = join(group.mac, mode);
   mkdirSync(folder);
   const path = join(folder, "collection.anki2");

@@ -9,16 +9,16 @@ import { openCollection } from "@orbit/anki-core";
 import { fixture } from "./test/fixture.ts";
 import { seed } from "./test/navigation/profile.ts";
 import { drafts, verifySaved } from "./test/note-save/drafts.ts";
-import { session, type Condition } from "./test/note-save/session.ts";
-import { reviewNetwork } from "./test/review-network.ts";
+import { session } from "./test/note-save/session.ts";
+import { lossyRelay } from "./test/lossy-relay.ts";
+import { modes, reviewNetwork } from "./test/review-network.ts";
 
-const conditions: Condition[] = ["local", "healthy", "offline", "stalled", "lost-reply", "storm"];
 const batch = 500;
 
 test("ordinary note saves survive network faults and process restarts", async (t) => {
   const source = seed(fixture(t).mac);
   const edits = drafts(source, 2 * batch);
-  for (const mode of conditions)
+  for (const mode of modes)
     await t.test(mode, async (t) => {
       const group = fixture(t);
       const { phone, config, connect } = group;
@@ -32,6 +32,8 @@ test("ordinary note saves survive network faults and process restarts", async (t
           ? await reviewNetwork(server!.url, mode)
           : undefined;
       if (network) group.cleanup.push(network.close);
+      const loss = server && mode === "packet-loss" ? lossyRelay(server.url) : undefined;
+      if (loss) group.cleanup.push(loss.close);
       if (server) {
         using db = openCollection(databasePath);
         db.invoke("OrbitSync", { action: "enable", key: config.key });
@@ -39,7 +41,7 @@ test("ordinary note saves survive network faults and process restarts", async (t
         if (mode === "offline") await server.close();
         writeFileSync(
           join(mac, "orbit-sync.json"),
-          JSON.stringify({ ...config, url: network?.url ?? server.url }),
+          JSON.stringify({ ...config, url: loss?.url ?? network?.url ?? server.url }),
           { mode: 0o600 },
         );
       }
@@ -58,6 +60,7 @@ test("ordinary note saves survive network faults and process restarts", async (t
         verifySaved(db, edits.slice(0, i + batch), !!server);
       }
       network?.check();
+      loss?.check();
       if (server) {
         // Restore the direct link. Replaying a lost response must not add a
         // second operation. Check the peer's fields and exact log position.

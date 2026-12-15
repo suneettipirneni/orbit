@@ -13,6 +13,13 @@ import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
+// Packet loss needs Docker privileges. Keep it opt-in across all three
+// workloads so the everyday test suite still runs without Docker.
+const standard = ["local", "healthy", "offline", "stalled", "lost-reply", "storm"] as const;
+export type Condition = (typeof standard)[number] | "packet-loss";
+export const modes: readonly Condition[] =
+  process.env.ORBIT_NETEM === "1" ? ["packet-loss"] : standard;
+
 export async function reviewNetwork(url: string, mode: "stalled" | "lost-reply" | "storm") {
   const upstream = new URL(url);
   assert.equal(upstream.hostname, "127.0.0.1");

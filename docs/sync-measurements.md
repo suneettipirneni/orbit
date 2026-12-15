@@ -322,7 +322,7 @@ in the local queue. In the [lost reply case](../apps/sync/test/review-network.ts
 the proxy delayed each direction by one second and discarded the first
 successful grade response in each launch. Each retry carried the same ID.
 The peer verified one Easy answer per card for both connected conditions
-after the timed section. Random transport packet loss needs a separate test.
+after the timed section. See the [large collection run](#from-grade-input-to-local-receipt) for random TCP loss.
 
 For the [offline restart check](../apps/sync/test/review-restart.ts), the
 relay was stopped for all 200 timed grades per launch. After closing the
@@ -425,7 +425,7 @@ screen outside these figures.
 
 A second run of the large collection above added a [receipt timer](../apps/sync/test/grade-receipts.ts)
 and a [browser long task observer](../apps/sync/test/review-tasks.ts). Each
-condition used two launches of 560 Easy grades. The first six rows include
+condition used two launches of 560 Easy grades. The first seven rows include
 all grades. The last two include only grades while the cursor was partway
 through the 10,000 remote changes. All times are in milliseconds.
 
@@ -436,6 +436,7 @@ through the 10,000 remote changes. All times are in milliseconds.
 | Silent endpoint      |   1,120 |         4.7 |        13.7 |                   2.8 |               13.7 |            34.3 |
 | Repeated disconnects |   1,120 |         4.8 |        11.0 |                   2.9 |               13.2 |            34.5 |
 | 2 s RTT, lost reply  |   1,120 |         4.7 |         9.7 |                   2.8 |               13.5 |            34.4 |
+| 2 s RTT, packet loss |   1,120 |         4.9 |        10.4 |                   2.9 |               13.2 |            34.7 |
 | Offline              |   1,120 |         4.7 |        12.8 |                   2.9 |               13.5 |            34.2 |
 | Note replay          |   1,046 |         4.6 |         8.7 |                   2.6 |               13.7 |            34.6 |
 | Grade replay         |   1,049 |         5.0 |        11.2 |                   2.9 |               12.5 |            35.2 |
@@ -455,7 +456,16 @@ verified all 560 pending grades after each restart, then verified the
 extra answer after reconnect separately. These tests cover process
 restarts. They do not simulate sudden power loss.
 
-Across all 8,960 timed grades, Chrome reported no long tasks during the
+The separate packet loss run used the same [Linux network simulator](../apps/sync/test/lossy-relay.ts)
+as navigation. Before the final drain, it reported 305 packets sent and
+10 dropped in one launch, then 307 sent and 20 dropped in the other.
+Feedback p99 was 15.0 ms and next-card p99 was 35.9 ms. The reviewer
+stayed on the impaired link through delivery. The test allowed up to
+180 seconds for verification without changing client timeouts. A direct
+peer verified one Easy grade per prompt and a million earlier reviews
+in each launch.
+
+Across all 10,080 timed grades, Chrome reported no long tasks during the
 study loops and sampled all selections with zero blank frames. The
 [observer test](../apps/sync/test/review-tasks.test.ts) separately
 detected an intentional 80 ms stall. This covers tasks visible to
@@ -612,6 +622,7 @@ the timer. Times are in milliseconds across both launches.
 | Offline                               | 3.647 | 4.273 | 4.963 |   9.014 |
 | Stalled                               | 3.681 | 4.453 | 5.056 |  12.939 |
 | Two-second round trip with lost reply | 3.647 | 4.344 | 5.232 |  13.735 |
+| Two-second round trip with 5% loss    | 3.774 | 4.612 | 5.462 |   8.544 |
 | Repeated reconnects                   | 3.430 | 4.917 | 6.498 |  16.010 |
 
 All seven conditions stayed within the 30 ms p95 and 75 ms p99 save
@@ -625,7 +636,10 @@ added one second each way and dropped the first successful upload reply.
 The proxy required a retry with the same operation ID. The reconnect
 condition alternated disconnected and connected periods every 50 edits
 with a 50 ms round trip while online. The offline condition stopped the
-relay before the first save.
+relay before the first save. The separate packet loss run recorded 45
+packets sent and one dropped. At process exit 499 edits were pending
+after the first batch and 999 after the second. The direct link below
+completed delivery.
 
 After each process exited, the [restart check](../apps/sync/test/note-save/drafts.ts)
 reopened the database and verified every edited field and, for paired
@@ -775,4 +789,7 @@ node --test apps/sync/benchmark-navigation.ts
 # container needs NET_ADMIN to configure its own loopback interface.
 docker build -t orbit-sync-netem:local - < apps/sync/test/netem.Dockerfile
 ORBIT_NETEM=1 node --test apps/sync/benchmark-navigation.ts
+ORBIT_NETEM=1 node --test apps/sync/benchmark-note.ts
+ORBIT_NETEM=1 ORBIT_REVIEW_LARGE=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=560 \
+  node --test --test-name-pattern='review packet-loss reduced' apps/sync/benchmark-review.ts
 ```

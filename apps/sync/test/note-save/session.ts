@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { startWorkspaceEngine } from "../../../../packages/collection/src/native/engine.ts";
 import { createSyncClient } from "../../../../packages/sync-client/src/index.ts";
-import type { reviewNetwork } from "../review-network.ts";
+import type { reviewNetwork, Condition } from "../review-network.ts";
 import type { Draft } from "./drafts.ts";
 
-export type Condition = "local" | "healthy" | "offline" | "stalled" | "lost-reply" | "storm";
 type Network = Awaited<ReturnType<typeof reviewNetwork>>;
 
 //   time this  |-- shared mutation -> owner IPC -> local commit -> reply --|
