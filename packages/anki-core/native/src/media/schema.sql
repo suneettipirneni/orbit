@@ -18,3 +18,13 @@ CREATE TABLE IF NOT EXISTS preview_receipt(singleton INTEGER PRIMARY KEY CHECK(s
 CREATE TABLE IF NOT EXISTS previews(name TEXT PRIMARY KEY, through INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS conflicts(cursor INTEGER PRIMARY KEY,name TEXT,previous TEXT,incoming TEXT);
 CREATE INDEX IF NOT EXISTS conflicts_by_file ON conflicts(name,cursor);
+
+-- A peer can delete the working file while a disconnected device is
+-- writing a note that uses it. Keep the old digest addressable from
+-- that field without manufacturing an unresolved media conflict.
+CREATE TABLE IF NOT EXISTS removed_versions(
+    cursor INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    previous TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS removed_by_file ON removed_versions(name,cursor);

@@ -26,7 +26,13 @@ async function inspect(html: string) {
 // contents in a profile-wide query key. Only the immutable history pages
 // are shared between fields, notes and the standalone history screen.
 export function useFieldRecovery(html: string) {
-  const available = useMediaStatus((media) => media.conflicts > 0);
+  // An ordered deletion can still have an earlier version on disk.
+  // Use a cheap markup check until the user requests the full parser.
+  const available = useMediaStatus(
+    (media) =>
+      media.conflicts > 0 ||
+      (media.cursor > 0 && /<(?:img|audio|video|source|object)\b|\[sound:/i.test(html)),
+  );
   const [open, setOpen] = useState(false);
   const { data, error } = useAsyncRead(inspect, html, undefined, { enabled: open && available });
   return { available, open, setOpen, files: data, error };

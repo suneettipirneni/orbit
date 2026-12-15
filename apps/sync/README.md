@@ -223,6 +223,20 @@ deck presets and note type merging, and set both note and note type updates to
 **Never**. Check the import report and review counts. Keep both originals until
 you have verified the result on the paired devices.
 
+## Recover a file removed on another device
+
+A device can remove a file while another device is offline editing a note
+that uses it. When the deletion arrives, open the affected note and choose
+**Saved versions** in that field. If this device retained the earlier bytes,
+choose **Use earlier version**, check the draft, and save the note. Orbit
+makes a separate file, so other notes keep their existing references.
+Recovery works while sync is paused.
+
+An ordinary removal appears in that file's history only. The global
+attachment conflict list covers competing changes. Earlier installations
+did not record ordinary removals, and a device that never received the
+original bytes may have no local copy to offer.
+
 ## Migrate a closed Anki profile to Orbit
 
 This opt-in desktop command creates a separate Orbit profile. The original

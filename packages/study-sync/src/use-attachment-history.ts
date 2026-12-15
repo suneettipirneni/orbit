@@ -16,7 +16,11 @@ type ReadPage = (before: number | null, signal: AbortSignal, name?: string) => P
 // with a Suspense fallback. Paging is a transition for the same reason.
 // The query cache belongs to the profile, shared by every screen.
 export function useAttachmentHistory(read: ReadPage, name?: string) {
-  const count = useDeferredValue(useMediaStatus((media) => media.conflicts));
+  // Ordinary deletions advance the media cursor without increasing the
+  // conflict count. Only a field's history includes those saved copies.
+  const count = useDeferredValue(
+    useMediaStatus((media) => (name === undefined ? media.conflicts : media.cursor)),
+  );
   // A filename changes the meaning of a cursor. Never start a newly
   // selected file halfway through the previous file's history.
   const [position, setPosition] = useState<{ name?: string; before: number }>();

@@ -20,7 +20,13 @@ pub(super) fn page(store: &Store, before: Option<i64>, filter: Option<&str>) -> 
     // last changed thousands of conflicts ago. The (name, cursor) index
     // lets the editor jump straight to it without draining global history.
     let sql = if filter.is_some() {
+        // A normal deletion belongs in the field's version picker.
+        // The global inbox remains limited to competing edits. One log
+        // position can occur in only one arm of this ordered union.
         "SELECT cursor,name,previous,incoming FROM conflicts
+         WHERE cursor < ?1 AND name = ?3
+         UNION ALL
+         SELECT cursor,name,previous,'' FROM removed_versions
          WHERE cursor < ?1 AND name = ?3 ORDER BY cursor DESC LIMIT ?2"
     } else {
         "SELECT cursor,name,previous,incoming FROM conflicts
@@ -101,7 +107,8 @@ pub(super) fn recorded_name(store: &Store, cursor: i64, digest: &str) -> Result<
         return Err("Invalid attachment digest.".into());
     }
     let name: String = store.db.query_row(
-        "SELECT name FROM conflicts WHERE cursor=?1 AND (previous=?2 OR incoming=?2)",
+        "SELECT name FROM conflicts WHERE cursor=?1 AND (previous=?2 OR incoming=?2)
+         UNION ALL SELECT name FROM removed_versions WHERE cursor=?1 AND previous=?2",
         (cursor, digest),
         |row| row.get(0),
     )?;

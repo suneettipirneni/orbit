@@ -30,6 +30,55 @@ struct MediaRecoveryTests {
         return try RelayPage(data, cursor: cursor, media: true, submitted: [:])
     }
 
+    @Test func orderedDeletionCanBeRecoveredFromAFieldWhilePaused() async throws {
+        struct History: Decodable {
+            struct Entry: Decodable {
+                let cursor: Int
+                let previous: String
+                let incoming: String?
+            }
+            let entries: [Entry]
+        }
+        let files = FileManager.default
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let (_, phone) = try await OrbitSyncTests().replicas(at: root)
+        let folder = root.appending(path: "B")
+        let link = try #require(try OrbitLink.read(folder))
+        let source = root.appending(path: "A/collection.media")
+        let media = folder.appending(path: "collection.media")
+        let name = "missing.mp3"
+        let bytes = Data([1, 2, 3])
+        let sender = try Backend()
+        func pending() throws -> [Envelope] {
+            struct Batch: Decodable { let packets: [Envelope] }
+            let data = try sender.data("OrbitMedia", [
+                "directory": source.path, "key": link.key, "action": "pending"
+            ])
+            return try JSONDecoder().decode(Batch.self, from: data).packets
+        }
+        try bytes.write(to: source.appending(path: name))
+        try #require(try pending().count == 1)
+        try files.removeItem(at: source.appending(path: name))
+        // One replay page can contain the complete lifetime of the file.
+        // The phone might never have shown it in the working directory.
+        let batch = try pending()
+        try #require(batch.count == 2)
+        let journal = await phone.transfers
+        let events = try page(batch, after: 0, damaged: false)
+        _ = try await journal.replay(events, after: 0, link: link, owner: phone, scanning: true, seed: nil)
+        _ = try await phone.orbitPause(true)
+        let global = try await journal.conflictPage(before: nil, owner: phone)
+        #expect(try JSONDecoder().decode(History.self, from: Data(global.utf8)).entries.isEmpty)
+        let local = try await journal.conflictPage(before: nil, name: name, owner: phone)
+        let history = try JSONDecoder().decode(History.self, from: Data(local.utf8))
+        let entry = try #require(history.entries.first)
+        #expect(entry.cursor == 2 && entry.incoming == nil)
+        let copy = try await journal.recoverConflict(cursor: 2, name: name, digest: entry.previous, owner: phone)
+        #expect(try Data(contentsOf: media.appending(path: copy)) == bytes)
+        #expect(!files.fileExists(atPath: media.appending(path: name).path))
+    }
+
     @Test func competingAttachmentsExportIndependentVerifiedCopiesOffline() async throws {
         struct History: Decodable {
             struct Entry: Decodable {

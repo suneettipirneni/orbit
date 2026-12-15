@@ -55,12 +55,22 @@ test(
       entries: [{ cursor: 3, name, previous, incoming }],
       next: null,
     });
+    // The field can also see the ordinary deletion that followed
+    // the conflict. Both kinds of history share the same cursor.
+    assert.deepEqual(await engine.call("orbitMediaConflictPage", { before: null, name }), {
+      entries: [
+        { cursor: 4, name, previous: incoming, incoming: null },
+        { cursor: 3, name, previous, incoming },
+      ],
+      next: null,
+    });
     // A digest in the archive is insufficient. The requested version must
     // belong to the selected conflict, even for a valid local API session.
     const url = new URL(api.url);
     for (const input of [
       { cursor: 3, digest: digest(Buffer.from("base")) },
       { cursor: 4, digest: previous },
+      { cursor: 4, digest: incoming },
       { cursor: 3, digest: "../state.sqlite" },
     ]) {
       const response = await fetch(new URL("/api", url), {

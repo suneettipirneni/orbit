@@ -120,6 +120,25 @@ pub fn apply(store: &Store, cursor: i64, packet: Packet) -> Result<Outcome> {
         return Err("Unexpected media acknowledgement.".into());
     }
     if append(store, &h, &data)? {
+        // Collection and attachment changes have independent clocks.
+        // The sender may have checked every local note correctly and
+        // still missed a reference written offline on another device.
+        //
+        //   media: A -> delete A    (ordered, no competing file edit)
+        //   notes:       offline note using A -> reaches us later
+        //
+        // Record the prior digest before advancing confirmed. Conflicting
+        // deletes already have a record below. An untouched remote seed
+        // has only a promise of bytes, so do not offer it for recovery.
+        if h.hash.is_empty() && !h.base.is_empty() {
+            tx.execute(
+                "INSERT INTO removed_versions
+                 SELECT ?1,name,confirmed FROM files
+                 WHERE name=?2 AND confirmed=?3
+                 AND NOT EXISTS(SELECT 1 FROM initial WHERE name=?2)",
+                params![cursor, h.name, h.base],
+            )?;
+        }
         super::seed::discard(store, &h.name)?;
         tx.execute("DELETE FROM partial_seek WHERE transfer=?1", [&h.transfer])?;
         tx.execute("DELETE FROM partial WHERE transfer=?1", [h.transfer])?;

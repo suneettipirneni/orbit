@@ -9,7 +9,11 @@ import { writeCollectionMedia } from "@orbit/anki-renderer/node";
 import type { Call, Commands } from "@orbit/contracts";
 import { requireCurrentMedia } from "./media-context.ts";
 
-async function retainedVersion(call: Call, input: { cursor: number; digest: string }) {
+async function retainedVersion(
+  call: Call,
+  input: { cursor: number; digest: string },
+  name?: string,
+) {
   if (
     !Number.isSafeInteger(input?.cursor) ||
     input.cursor < 1 ||
@@ -19,11 +23,16 @@ async function retainedVersion(call: Call, input: { cursor: number; digest: stri
   )
     throw Error("Choose a retained attachment.");
 
+  // A field can recover a deletion that was never a file conflict.
+  // Only field copies supply a filename. A generic download must still
+  // match a row from the global conflict list.
   const { cursor, digest } = input;
   const context = await call("noteMediaContext", {});
   const {
     entries: [record],
-  } = await call("orbitMediaConflictPage", { before: cursor + 1 });
+  } = await call("orbitMediaConflictPage", { before: cursor + 1, name });
+  if (name !== undefined && (record?.cursor !== cursor || record.name !== name))
+    throw Error("Reopen the saved version for this attachment.");
   if (record?.cursor !== cursor || (record.previous !== digest && record.incoming !== digest))
     throw Error("This version is unavailable in this collection.");
 
@@ -37,7 +46,7 @@ export async function copyRetainedAttachment(
   call: Call,
   input: Commands["copyRetainedAttachment"]["input"],
 ) {
-  const { context, record } = await retainedVersion(call, input);
+  const { context, record } = await retainedVersion(call, input, input.name);
   if (context.naming !== "content" || record.name !== input.name)
     throw Error("Reopen the saved version for this attachment.");
   const { file } = await openArchivedAttachment(context.directory, input.digest);
