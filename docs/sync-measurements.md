@@ -11,26 +11,33 @@ is one run. The figures below cannot establish the full [interaction budgets](sy
 
 On December 15, the [navigation benchmark](../apps/sync/benchmark-navigation.ts)
 ran the production web app in headless Chrome 159.0.8154.59 on the M1 above
-at 1360 × 900 with reduced motion. Each condition started with a copy of the
-[same library](../apps/sync/test/navigation/profile.ts) containing 500 decks,
-100,000 Basic cards in Default and 1,000,000 synthetic reviews. Each of two
-fresh browser and collection process launches per condition made 500 round
-trips after the first open and return. Warm figures pool 1,000 visits per
+at 1360 × 900 with reduced motion. The Mac was on AC power with a 60 Hz
+main display. Headless Chrome does not measure physical display latency.
+Each condition seeded a [library](../apps/sync/test/navigation/profile.ts) with 500 decks,
+100,000 Basic cards in Default and 1,000,000 synthetic reviews. Each condition ran twice. Each launch opened a fresh copy in new browser
+and collection processes and made 500 round trips after the first open and return. Warm figures pool 1,000 visits per
 destination per condition. All times are milliseconds.
 
-| Condition | Library p50 / p95 / p99 | Browser p50 / p95 / p99 |
-| --------- | ----------------------: | ----------------------: |
-| Local     |      29.5 / 33.5 / 34.9 |      38.8 / 58.0 / 59.4 |
-| Healthy   |      29.7 / 32.8 / 34.7 |      37.5 / 58.0 / 59.3 |
-| Offline   |      29.7 / 33.2 / 34.6 |      37.4 / 57.2 / 59.0 |
-| Stalled   |      29.7 / 32.9 / 34.8 |      37.4 / 57.6 / 58.8 |
+| Condition  | Library p50 / p95 / p99 | Browser p50 / p95 / p99 |
+| ---------- | ----------------------: | ----------------------: |
+| Local      |      29.7 / 33.1 / 34.7 |      37.7 / 56.3 / 59.1 |
+| Healthy    |      29.7 / 32.5 / 34.6 |      37.1 / 57.3 / 58.8 |
+| Offline    |      29.8 / 33.0 / 34.8 |      37.0 / 55.0 / 58.5 |
+| Stalled    |      29.8 / 32.6 / 34.6 |      37.0 / 54.5 / 55.7 |
+| Lost reply |      29.6 / 32.1 / 34.4 |      37.1 / 55.2 / 58.3 |
+| Reconnects |      29.7 / 31.9 / 34.2 |      37.0 / 55.0 / 58.7 |
+
+All six conditions met the 100 ms warm navigation target on this Mac.
+The largest p95 increase over local was 1.0 ms for the healthy browser.
+These comparisons cover navigation only. They do not measure time spent
+in individual sync tasks on the UI thread.
 
 Each launch read the sidebar catalog once across the first visit, 500 returns
-and the search visit. Before sharing the read across visits, each launch
-issued 502 catalog requests. Browser p95 was 55.0–56.7 ms before and
-57.2–58.0 ms after. The improvement is fewer requests. Both runs read the
-unfiltered opening grid once. The cached catalog expires when the collection
-revision changes, including after an edit in another tab.
+and the search visit. In an earlier four-condition comparison,
+sharing that read reduced catalog requests from 502 to one per launch.
+All twelve launches here read the unfiltered opening grid once. The cached
+catalog expires when the collection revision changes, including after an
+edit in another tab.
 
 The [timer](../apps/sync/test/navigation/timing.ts) starts at a DOM click
 without hover preload. It checks the active destination, visible populated
@@ -38,12 +45,14 @@ row and a hit test at the row button center, then waits one more frame for
 a paint opportunity. Inspector details and previews can continue loading.
 This excludes hardware input and display scanout.
 
-| Condition |  Cold library | First browser |   Statistics | Search median |
-| --------- | ------------: | ------------: | -----------: | ------------: |
-| Local     | 886.9 / 882.2 | 103.6 / 108.5 |  98.8 / 87.5 |          75.9 |
-| Healthy   | 872.7 / 890.2 | 109.0 / 109.8 | 100.0 / 99.2 |          77.6 |
-| Offline   | 876.5 / 876.2 | 109.1 / 108.7 |  95.6 / 99.9 |          77.6 |
-| Stalled   | 875.9 / 880.2 | 105.3 / 109.5 |  98.9 / 99.9 |          78.8 |
+| Condition  |  Cold library | First browser |   Statistics | Search median |
+| ---------- | ------------: | ------------: | -----------: | ------------: |
+| Local      | 870.2 / 895.0 |  83.5 / 110.3 |  95.5 / 87.4 |          77.5 |
+| Healthy    | 879.0 / 877.3 |  106.5 / 93.7 |  87.3 / 87.2 |          78.3 |
+| Offline    | 881.2 / 893.7 | 108.5 / 109.4 |  86.3 / 87.9 |          74.8 |
+| Stalled    | 893.9 / 889.4 | 107.0 / 106.2 | 87.7 / 100.0 |          79.3 |
+| Lost reply | 879.3 / 885.1 | 107.7 / 108.3 |  98.0 / 87.6 |          77.4 |
+| Reconnects | 876.5 / 893.1 | 105.0 / 106.6 |  87.0 / 87.5 |          78.1 |
 
 Cold library starts at page navigation, excluding Chrome and API process
 startup. The OS disk cache was left intact. Statistics ends when the Card
@@ -55,8 +64,21 @@ These smaller samples are exploratory.
 Local runs issued no sync steps. Healthy runs observed successful exchanges
 with a loopback Rust relay. Offline runs targeted a stopped relay and verified
 failed exchanges. Stalled runs held both media and collection steps at the
-API until measurement ended. These runs leave WAN latency, reconnect backlogs,
-full motion and physical mobile devices unmeasured.
+API until measurement ended.
+
+Two additional conditions use the [review proxy](../apps/sync/test/review-network.ts).
+The lost-reply run starts with a single queued card flag change. The proxy adds
+one second each way and discards the first successful upload response.
+The test requires a retry with the same operation ID, one confirmed change
+and an empty queue. Random packet loss remains unmeasured.
+
+The reconnect run alternates four outages and four connected intervals
+per launch, with 50 ms simulated round trips while online. Each reconnection
+fires eight online events. The benchmark checks for a failed exchange in
+each outage and a successful one in each connected interval. It switches
+the connection between timed visits and leaves the local API reachable.
+These runs leave actual WAN variability, large reconnect backlogs during
+navigation, full motion and physical mobile devices unmeasured.
 
 ## Visible peer updates
 

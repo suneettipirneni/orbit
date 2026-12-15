@@ -7,8 +7,10 @@ import { join } from "node:path";
 import { openCollection } from "@orbit/anki-core";
 import { seedBrowserLibrary } from "../../../../packages/collection/test/fixtures/browser-library.ts";
 import type { fixture } from "../fixture.ts";
+import { reviewNetwork } from "../review-network.ts";
 
-export type Mode = "local" | "healthy" | "offline" | "stalled";
+export const modes = ["local", "healthy", "offline", "stalled", "lost-reply", "storm"] as const;
+type Mode = (typeof modes)[number];
 
 export function seed(folder: string, historyEnd = Date.now()) {
   const path = join(folder, "baseline.anki2");
@@ -38,15 +40,24 @@ export async function profile(group: ReturnType<typeof fixture>, source: string,
   const path = join(folder, "collection.anki2");
   copyFileSync(source, path);
   const server = mode === "local" ? undefined : await group.startRelay();
+  const network =
+    server && (mode === "lost-reply" || mode === "storm")
+      ? await reviewNetwork(server.url, mode)
+      : undefined;
+  if (network) group.cleanup.push(network.close);
   if (server) {
-    if (mode !== "healthy") await server.close();
+    if (mode === "offline" || mode === "stalled") await server.close();
     using db = openCollection(path);
     db.invoke("OrbitSync", { action: "enable", key: group.config.key });
+    // Give the proxy a real upload to acknowledge. Change one flag before
+    // launch so a retry cannot invalidate the grid during navigation.
+    if (mode === "lost-reply")
+      db.query("UPDATE cards SET flags=1 WHERE id=(SELECT max(id) FROM cards)");
     writeFileSync(
       join(folder, "orbit-sync.json"),
-      JSON.stringify({ ...group.config, url: server.url }),
+      JSON.stringify({ ...group.config, url: network?.url ?? server.url }),
       { mode: 0o600 },
     );
   }
-  return { databasePath: path, close: server?.close };
+  return { databasePath: path, network };
 }

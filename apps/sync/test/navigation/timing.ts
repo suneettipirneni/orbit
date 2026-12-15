@@ -43,7 +43,20 @@ export function navigation(page: Page, repetitions: number) {
     const firstReturn = await library();
     const browser: number[] = [],
       decks: number[] = [];
+    // Only the reconnect trial exposes this control. Split the visits
+    // into four offline/online pairs. Keep the Playwright bridge call
+    // outside both timed clicks so its latency cannot affect a sample.
+    const { setRelayOnline } = window as typeof window & {
+      setRelayOnline?: (online: boolean) => Promise<void>;
+    };
+    let phase = -1;
     for (let i = 0; i < count; i++) {
+      if (setRelayOnline && phase !== Math.floor((8 * i) / count)) {
+        phase++;
+        const online = phase % 2 === 1;
+        await setRelayOnline(online);
+        if (online) for (let n = 0; n < 8; n++) window.dispatchEvent(new Event("online"));
+      }
       browser.push(await browse());
       decks.push(await library());
     }

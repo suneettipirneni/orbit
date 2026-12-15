@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 import { startWorkspaceEngine } from "../../packages/collection/src/native/engine.ts";
 import { listen } from "../api/src/server.ts";
 import { fixture } from "./test/fixture.ts";
-import { profile, seed } from "./test/navigation/profile.ts";
+import { modes, profile, seed } from "./test/navigation/profile.ts";
 import { navigation, search } from "./test/navigation/timing.ts";
 
 const repetitions = Number(process.env.ORBIT_NAV_SAMPLES ?? 500);
@@ -16,14 +16,13 @@ function summary(values: number[]) {
   return { n: ordered.length, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1) };
 }
 
-test("navigation through the production workspace", async (t) => {
-  const group = fixture(t);
-  const source = seed(group.mac);
-  for (const mode of ["local", "healthy", "offline", "stalled"] as const) {
-    const { databasePath, close } = await profile(group, source, mode);
+for (const mode of modes) {
+  test("navigation " + mode, async (t) => {
+    const source = seed(fixture(t).mac);
     const runs = [];
     const searches: number[] = [];
     for (let i = 0; i < launches; i++) {
+      const { databasePath, network } = await profile(fixture(t), source, mode);
       const engine = startWorkspaceEngine({ databasePath, profile: "Benchmark" });
       // Hold both exchange calls past the final frame. No retry timeout
       // can make a blocked render look responsive under this condition.
@@ -69,7 +68,30 @@ test("navigation through the production workspace", async (t) => {
         });
         await page.goto(api.url, { waitUntil: "domcontentloaded" });
         await page.locator('[data-destination="Deck library"]').first().waitFor();
+        const phases: number[] = [];
+        if (mode === "storm") {
+          await page.exposeFunction("setRelayOnline", (online: boolean) => {
+            phases.push(replies.length);
+            network!.setOnline(online);
+          });
+        }
         const result = await navigation(page, repetitions);
+        network?.check();
+        if (mode === "storm") {
+          // A healthy first read and one later failure cannot prove that
+          // the client recovered each time. Check each interval separately.
+          assert.equal(phases.length, 8);
+          phases.forEach((start, index) => {
+            const observed = replies.slice(start, phases[index + 1]);
+            assert(observed.includes(index % 2 ? 200 : 400), JSON.stringify({ index, observed }));
+          });
+        }
+        if (mode === "lost-reply") {
+          assert(replies.includes(400) && replies.includes(200), JSON.stringify(replies));
+          const status = await engine.call("orbitLocalStatus", {});
+          assert.equal(status?.cursor, 1);
+          assert.equal(status.pending, 0);
+        }
         const grids = requests.browseCardGrid;
         searches.push(...(await search(page)));
         // Searches use a different result set but the same sidebar. No
@@ -96,6 +118,7 @@ test("navigation through the production workspace", async (t) => {
             stats: result.stats,
             grids,
             replies: replies.length,
+            failed: replies.filter((status) => status === 400).length,
             requests,
           }),
         );
@@ -107,7 +130,6 @@ test("navigation through the production workspace", async (t) => {
         await engine.closed;
       }
     }
-    await close?.();
     console.log(
       JSON.stringify({
         mode,
@@ -116,5 +138,5 @@ test("navigation through the production workspace", async (t) => {
         library: summary(runs.flatMap((r) => r.decks)),
       }),
     );
-  }
-});
+  });
+}
