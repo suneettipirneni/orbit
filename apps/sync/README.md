@@ -44,13 +44,21 @@ finish uploading and downloading first. Upgrade the Rust server, then update eac
 app in place. Keep the original profile and its local queue, especially on devices
 returning from a long absence. Re-pairing a new copy cannot recover unsent edits.
 
-The new server initially accepts collection protocols 2 and 3. The first
-[protocol 3 upload that adds to the log](test/protocol-upgrade.test.ts) requires
-protocol 3 for all subsequent collection reads and writes. This includes staged
+A fresh server accepts collection protocols 2 through 4. An existing collection
+keeps its previous minimum. Each [new log entry](test/protocol-upgrade.test.ts)
+raises that minimum to the writer's version. Once a protocol 4 writer adds an
+entry, every device needs protocol 4 to read or upload collection changes. This includes staged
 fragments and retained conflicts. A poll, duplicate receipt or failed transaction
 doesn't make the switch. The minimum survives restart in `stream.sqlite`. Keep
 the upgraded server in place. Older servers cannot enforce this minimum.
 Attachment transfers keep their own protocol.
+
+Protocol 4 adds [automatic unburying](test/writer-queue.test.ts). When two
+devices wake offline, both can restore a card and the next grade still uses
+the original schedule version. The relay sees the type of operation, a
+pseudonymous schedule identifier and a version. Card contents, queue values
+and grades stay encrypted. A late timer cannot reverse a newer suspension
+or grade.
 
 Upgrade the relay first even if it already supports protocol 3. Current clients
 send a checkpoint with each collection and media exchange. Earlier strict relays reject
@@ -879,7 +887,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   byte lengths, plaintext hashes and ordered 1 MiB chunks at cursor zero. The manifest
   has an 8 MiB sealed size limit. A separate invitation key protects the manifest and
   chunks with AES-256-GCM. Keep this initial seed with every relay backup.
-- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 3, cursor, checkpoint, packets, wait}`. Each packet has
+- `POST /v1/changes` accepts a bearer token and JSON `{protocol: 4, cursor, checkpoint, packets, wait}`. Each packet has
   a 96-bit hex ID and a body in lowercase hex by default. The response contains `head` and ordered
   `changes` with a cursor and server-issued `verdict` for each ID and body.
   The possible verdicts are `accepted`, `rebased`, `conflict`, `staged` and `legacy`.

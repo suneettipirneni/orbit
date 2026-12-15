@@ -75,6 +75,15 @@ ${rename}
     pub(crate) fn orbit_rename_deck_inner(&mut self, did: DeckId, new_human_name: &str) -> Result<()> {
 ${rename.replaceAll("col.", "self.")}`,
   );
+  // Automatic unburying is one of the few scheduler writes performed
+  // by a read. Keep the original implementation for local collections.
+  const rollover = readFileSync(new URL("./patches/rollover.rs", import.meta.url), "utf8");
+  const unbury = "    pub(crate) fn unbury_on_day_rollover(&mut self, today: u32) -> Result<()> {";
+  patch(
+    "scheduler/bury_and_suspend.rs",
+    unbury + "\n        self.for_each_card_in_search(StateKind::Buried,",
+    unbury + "\n" + rollover + "        self.for_each_card_in_search(StateKind::Buried,",
+  );
   install("undo", "review_undo", "mod changes;");
   install("decks", "daily_progress", "mod stats;", "pub ");
   patch(

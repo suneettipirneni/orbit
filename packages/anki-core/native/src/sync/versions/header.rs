@@ -25,6 +25,7 @@ pub(super) const ASSIGN: &str = "4f726269742f7772697465732f763101";
 pub(super) const DELTA: &str = "4f726269742f7772697465732f763200";
 pub(super) const ADD: &str = "4f726269742f7772697465732f763201";
 pub(super) const GUARDED: &str = "4f726269742f7772697465732f763300";
+pub(super) const RESTORE_QUEUE: &str = "4f726269742f7772697465732f763400";
 const GUARD_WIDTH: usize = 2 + WIDTH;
 const START: usize = MAGIC.len() + 8;
 const KEY_WIDTH: usize = 32;
@@ -42,7 +43,11 @@ pub(in crate::sync) fn tag_delta(body: &str) -> bool {
 }
 
 pub(in crate::sync) fn split(body: &str) -> Result<(&str, &str)> {
-    if !body.starts_with(MAGIC) && !body.starts_with(ASSIGN) && !tag_delta(body) {
+    if !body.starts_with(MAGIC)
+        && !body.starts_with(ASSIGN)
+        && !tag_delta(body)
+        && !body.starts_with(RESTORE_QUEUE)
+    {
         return Ok(("", body));
     }
     let count = usize::from_str_radix(body.get(MAGIC.len()..START).ok_or(InvalidQuery)?, 16)

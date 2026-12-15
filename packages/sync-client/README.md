@@ -342,7 +342,7 @@ may span many pages. Its intermediate packets return an empty `changed` list, so
 the visible review turn and cached queries stay intact. Only its final packet
 can publish content or retire the local operation.
 
-The collection adapter uses [protocol 3](../../apps/sync/README.md#upgrade-a-linked-collection).
+The collection adapter uses [protocol 4](../../apps/sync/README.md#upgrade-a-linked-collection).
 The server supplies `verdict` on received packets. Outbound submissions contain
 only an ID and authenticated body. A successful push lets the client remember
 the last stored packet ID and the server checkpoint. A restart can safely

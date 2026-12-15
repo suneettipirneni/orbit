@@ -98,7 +98,7 @@ It never awards credit based on a test count.
 - [x] Compare and restore [competing answers](../apps/sync/test/review-branch.test.ts) and [retained changes in React](../apps/sync/test/conflict-browser.test.ts).
 - [x] Resume [fragmented imports](../apps/sync/test/fragments.test.ts) and [recover a competing import atomically](../apps/sync/test/import-recovery.test.ts).
 - [x] Keep [portable exports free of replica state](../apps/sync/test/export.test.ts).
-- [ ] **Partial** Audit every writer against captured changes. The [writer inventory](../apps/sync/test/writers/README.md) covers direct SQL, database repair, schema conversion, bulk imports and common study and editing commands. Expand the independent row checks to the remaining paths.
+- [ ] **Partial** Audit every writer against captured changes. The [writer inventory](../apps/sync/test/writers/README.md) covers direct SQL, database repair, schema conversion, bulk imports, [automatic unburying and filtered decks](../apps/sync/test/writer-queue.test.ts) and common study and editing commands. Expand the independent row checks to the remaining paths.
 - [ ] **Partial** Preserve field identity through note type changes, reordering and incompatible schema conversions. [Ordered field moves](../apps/sync/test/writer-audit.test.ts) and [template swap recovery](../apps/sync/test/writer-parts.test.ts) pass. Concurrent reordering and offline edits still need identity checks.
 - [x] Verify [backup privacy](../apps/sync/test/export.test.ts) and [stock Anki import, database check and reopen](../apps/sync/test/stock-archive.py) for native backups and modern and legacy collection exports.
 - [ ] Compact behind a verified snapshot and recover an expired cursor with pending edits and previously accepted uploads.

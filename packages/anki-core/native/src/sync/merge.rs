@@ -58,6 +58,12 @@ pub fn merge(change: &Change, current: &Value, rebased: bool, tag_delta: bool) -
     if !base.is_array() || !current.is_array() {
         return None;
     }
+    let prior_queue = if change.table == "cards" && review::changed_schedule(base, next) {
+        super::rollover::before_schedule_edit(base, current)
+    } else {
+        None
+    };
+    let current = prior_queue.as_ref().unwrap_or(current);
     let mut result = current.clone();
     let ignore: &[usize] = match change.table.as_str() {
         "notes" => {

@@ -6,7 +6,8 @@ import { createSyncClient, createRelayAdapter, describeSyncUpdate } from "../src
 for (const [version, target] of [
   [undefined, "server"],
   ["2", "server"],
-  ["4", "app"],
+  ["3", "server"],
+  ["5", "app"],
 ]) {
   test(
     "protocol mismatch with " +
@@ -37,7 +38,7 @@ for (const [version, target] of [
         fetch: async (_, init) => {
           attempts++;
           const body = JSON.parse(init.body);
-          assert.equal(body.protocol, 3);
+          assert.equal(body.protocol, 4);
           if (!allowed)
             return new Response(null, {
               status: 426,

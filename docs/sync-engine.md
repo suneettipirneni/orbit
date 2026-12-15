@@ -423,14 +423,34 @@ can serve as the replication log.
 
 ## Replication protocol
 
-[Protocol 3](../apps/sync/README.md#upgrade-a-linked-collection) lets the
+[Protocol 4](../apps/sync/README.md#upgrade-a-linked-collection) lets the
 relay enforce a minimum reader version without inspecting encrypted data.
-The first new entry submitted under protocol 3 and the version change commit
+The first new entry submitted under protocol 4 and the version change commit
 together. The server rechecks compatibility inside the write transaction,
 including requests that were already waiting when another device upgraded.
 Orbit chose a collection-wide boundary because the server cannot know which
 sealed operation first needs a newer reader. A [browser test](../apps/sync/test/update-browser.test.ts)
 covers a grade and reload while the server is outdated, then recovery on retry.
+
+A [new study day](../packages/anki-core/native/src/sync/rollover.rs) can
+restore a buried card while both devices are offline. The server checks the
+schedule version for each card separately. A timer cannot overwrite a later
+grade and a second timer cannot invalidate the first grade of the day.
+
+```text
+ordered operation       schedule version    visible result
+bury card                     P             buried
+Mac restores P                P             available
+phone restores P              P             available
+phone grades P                G             one review
+tablet restores P             G             obsolete timer ignored
+```
+
+The [replica tests](../apps/sync/test/writer-queue.test.ts) cover restart,
+a failed second restore and suspension in either order. The [iOS test](../apps/mobile/modules/orbit-anki/tests/RolloverTests.swift)
+starts at the library read. [Packet verification](../apps/sync/test/rollover-format.test.ts)
+rejects changes to other schedule columns under this marker. A rejected timer
+leaves no choice for a person to resolve. Two competing grades still do.
 
 The [history checkpoint](sync-walkthrough.md#5-what-if-the-server-lost-a-change-while-i-was-away)
 adds an ordered fingerprint to a position. A restored server may have the same

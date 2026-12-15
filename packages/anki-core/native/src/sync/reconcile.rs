@@ -51,7 +51,10 @@ pub(super) fn reconcile(
         .iter()
         .any(|change| change.table == "orbit_resolutions");
     let mut plan = vec![];
-    let mut conflict = rejected;
+    // An obsolete timer has no user choice to recover. Still consume
+    // its ordered echo so the pending count and shadow retire normally.
+    let restores_queue = decoded.claims.restores_queue;
+    let mut conflict = rejected && !restores_queue;
     for change in changes {
         if fast && super::bulk::staged(change) {
             continue;
@@ -87,7 +90,9 @@ pub(super) fn reconcile(
         // Compare decisions to their original rows. A correction owns only
         // its schedule and contribution to deck totals. A later answer
         // or competing decision invalidates the entire replacement.
-        let merged = if rejected {
+        let merged = if restores_queue {
+            Some(super::rollover::apply(&base, rejected))
+        } else if rejected {
             None
         } else if decoded.projected && change.table == "revlog" && base != change.before {
             // A different card can already own this millisecond. Leave its

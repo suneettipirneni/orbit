@@ -106,7 +106,7 @@ test("a client cannot choose its own verdict, skip a fragment or partially commi
   const { mac, connect, config, startRelay } = fixture(t);
   config.url = (await startRelay()).url;
   const a = connect(mac);
-  const send = async (packets: unknown[], protocol = 3) =>
+  const send = async (packets: unknown[], protocol = 4) =>
     fetch(config.url, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + config.token },

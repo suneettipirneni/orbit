@@ -16,7 +16,7 @@ struct RelayEncodingTests {
             let rows = try #require(raw["packets"] as? [[String: String]])
             #expect(rows == [["id": id, "body": compact ? base64 : hex]])
             #expect(raw["encoding"] as? String == (compact ? "base64" : nil))
-            #expect(raw["protocol"] as? Int == 3)
+            #expect(raw["protocol"] as? Int == 4)
         }
         #expect(try RelayEncoding.unpack(base64) == hex)
         #expect(throws: OrbitError.self) { try RelayEncoding.unpack(base64, limit: 30) }
@@ -59,7 +59,8 @@ struct RelayEncodingTests {
     @Test func protocolMismatchPreservesLocalStatus() throws {
         #expect(RelayUpdate.target(serverVersion: nil) == .server)
         #expect(RelayUpdate.target(serverVersion: "2") == .server)
-        #expect(RelayUpdate.target(serverVersion: "4") == .app)
+        #expect(RelayUpdate.target(serverVersion: "3") == .server)
+        #expect(RelayUpdate.target(serverVersion: "5") == .app)
         let progress = OrbitProgress(cursor: 5, changed: false, more: false, pending: 2,
                                      conflicts: 1, updateRequired: .server)
         let raw = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(progress)) as? Object)

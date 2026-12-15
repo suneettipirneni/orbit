@@ -21,6 +21,7 @@ pub(in crate::sync) struct Claims {
     pub keys: Vec<String>,
     pub decks: Vec<i64>,
     pub initial: bool,
+    pub restores_queue: bool,
     pub verdict: Verdict,
 }
 
@@ -50,13 +51,18 @@ pub(in crate::sync) fn verify(
             keys: vec![],
             decks: vec![],
             initial: false,
+            restores_queue: false,
             verdict,
         });
     }
     // Replaying a v1 log must reproduce its original whole-column claims.
     let delta = header::tag_delta(header);
     let mut decks = vec![];
-    let expected = if header.starts_with(header::GUARDED) {
+    let restores_queue = header.starts_with(header::RESTORE_QUEUE);
+    let expected = if restores_queue {
+        super::rollover::validate(changes)?;
+        header::RESTORE_QUEUE
+    } else if header.starts_with(header::GUARDED) {
         decks = containers::verify(secret, changes, header)?;
         header::GUARDED
     } else {
@@ -77,7 +83,7 @@ pub(in crate::sync) fn verify(
     }
     // The bulk writer may insert all keys at once only when each parent
     // names the seed. A mixed batch still needs per-key comparisons.
-    let mut initial = verdict == Verdict::Accepted;
+    let mut initial = !restores_queue && verdict == Verdict::Accepted;
     for (key, (advertised, parent)) in keys.iter().zip(pairs) {
         if advertised != key {
             return Err(InvalidQuery);
@@ -89,6 +95,7 @@ pub(in crate::sync) fn verify(
         keys,
         decks,
         initial,
+        restores_queue,
         verdict,
     })
 }

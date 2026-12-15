@@ -17,6 +17,7 @@
 use super::{
     fragments, library,
     packet::{seal, Packet},
+    rollover::Intent,
     rows::{Change, TABLES},
 };
 use rusqlite::{params, Connection, Error::InvalidQuery, Result};
@@ -33,12 +34,19 @@ pub(super) fn capture_observed(db: &Connection) -> Result<()> {
 }
 
 fn collect(db: &Connection, observe: bool) -> Result<()> {
+    let mut intent = Intent::Edit;
     let mut changed: Vec<Change> = vec![];
     let mut attachments = std::collections::BTreeSet::new();
     let mut stmt = db.prepare_cached("SELECT kind,k,prior FROM orbit_touched ORDER BY rowid")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let table: String = row.get(0)?;
+        // Only the automatic day boundary sets this transaction-local
+        // marker. A person explicitly unburying a card is a normal edit.
+        if table == "rollover" {
+            intent = Intent::RestoreQueue;
+            continue;
+        }
         let k: String = row.get(1)?;
         let prior: Option<String> = row.get(2)?;
         let before: Value =
@@ -101,18 +109,19 @@ fn collect(db: &Connection, observe: bool) -> Result<()> {
     }
     // Let independent preferences rebase separately. If a preset or card
     // changed too, retain the original all-or-nothing scheduling operation.
-    if changed.iter().all(|c| c.table == "config") {
-        for setting in &mut changed {
-            enqueue(db, std::slice::from_mut(setting))?;
+    // A stale restore for one card must never block a different card.
+    if intent == Intent::RestoreQueue || changed.iter().all(|c| c.table == "config") {
+        for change in &mut changed {
+            enqueue(db, std::slice::from_mut(change), intent)?;
         }
     } else {
-        enqueue(db, &mut changed)?;
+        enqueue(db, &mut changed, intent)?;
     }
     crate::media::snapshot::save(db, attachments)
 }
 
-fn enqueue(db: &Connection, changes: &mut [Change]) -> Result<()> {
-    let packet = seal(db, changes)?;
+fn enqueue(db: &Connection, changes: &mut [Change], intent: Intent) -> Result<()> {
+    let packet = seal(db, changes, intent)?;
     if packet.body.len() > fragments::SIZE && super::review_time::eligible(changes) {
         super::large_reviews::save(db, &packet.id, changes)?;
     }

@@ -49,7 +49,11 @@ fn number(hex: &str) -> Result<usize, StatusCode> {
     usize::from_str_radix(hex, 16).map_err(|_| StatusCode::BAD_REQUEST)
 }
 
-pub fn record<'a>(db: &Connection, packet: &'a Packet) -> Result<Record<'a>, StatusCode> {
+pub fn record<'a>(
+    db: &Connection,
+    packet: &'a Packet,
+    protocol: u8,
+) -> Result<Record<'a>, StatusCode> {
     // A logical operation ID is reserved as soon as its first part arrives.
     if db
         .query_row(
@@ -97,7 +101,7 @@ pub fn record<'a>(db: &Connection, packet: &'a Packet) -> Result<Record<'a>, Sta
         {
             return Ok(Record::AlreadyStored);
         }
-        let length = authority::header_size(range, total)?;
+        let length = authority::upload_header(range, total, protocol)?;
         if db
             .execute(
                 "INSERT OR IGNORE INTO transfers VALUES(?1,?2,1,?3)",

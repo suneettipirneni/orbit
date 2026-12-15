@@ -27,19 +27,15 @@
 //! decision logic aligned with the replica's sync/versions module.
 
 mod containers;
+mod header;
+
+pub use header::upload_header;
+use header::{ADD, ASSIGN, RESTORE_QUEUE, WIDTH};
 
 use crate::log::storage_error;
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
 
-const MAGIC: &str = "4f726269742f7772697465732f763100";
-const ASSIGN: &str = "4f726269742f7772697465732f763101";
-// Version two addresses individual note memberships. Only additive
-// transactions can advance multiple stale heads together.
-const DELTA: &str = "4f726269742f7772697465732f763200";
-const ADD: &str = "4f726269742f7772697465732f763201";
-const START: usize = MAGIC.len() + 8;
-const WIDTH: usize = 32 + 24;
 const SEED: &str = "000000000000000000000000";
 
 pub fn install(db: &Connection) -> rusqlite::Result<()> {
@@ -48,31 +44,6 @@ pub fn install(db: &Connection) -> rusqlite::Result<()> {
         resource TEXT PRIMARY KEY, op TEXT NOT NULL
     ) STRICT;",
     )
-}
-
-// Lowercase hex and packet length were validated by the HTTP boundary.
-// Reject unversioned writes. Pre-upgrade log entries remain readable.
-pub fn header_size(body: &str, total: usize) -> Result<usize, StatusCode> {
-    let delta = body.starts_with(DELTA) || body.starts_with(ADD);
-    if (!body.starts_with(MAGIC)
-        && !body.starts_with(ASSIGN)
-        && !delta
-        && !body.starts_with(containers::MARKER))
-        || body.len() < START
-    {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let count = usize::from_str_radix(&body[MAGIC.len()..START], 16)
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
-    let start = containers::end(body)?;
-    if total < start + 32
-        || count > (total - start - 32) / WIDTH
-        || (body.starts_with(ASSIGN) && count != 1)
-        || (delta && count == 0)
-    {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    Ok(start + count * WIDTH)
 }
 
 pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, StatusCode> {
@@ -112,6 +83,18 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
     if stale && !header.starts_with(ASSIGN) && !header.starts_with(ADD) {
         return Ok("conflict");
     }
+    // A day boundary expires a temporary queue state. Two devices
+    // can notice the same boundary without consuming two review turns.
+    // Both check P above, and the next grade must still name P.
+    //
+    //   restore(P) -> accepted, P    grade(P) -> accepted, G
+    //   restore(P) -> conflict, G    grade(P) -> conflict, G
+    //
+    // Each reader independently checks the encrypted edit is only a
+    // queue restoration. The server never sees the actual card or grade.
+    if header.starts_with(RESTORE_QUEUE) {
+        return Ok("accepted");
+    }
     let mut put = db
         .prepare_cached("INSERT OR REPLACE INTO versions VALUES(?1,?2)")
         .map_err(storage_error)?;
@@ -128,19 +111,23 @@ pub fn decide(db: &Connection, id: &str, header: &str) -> Result<&'static str, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use header::{DELTA, MAGIC};
 
     #[test]
-    fn only_additive_or_conditional_headers_can_have_multiple_claims() {
-        for (marker, count, valid) in [
-            (ASSIGN, 2, false),
-            (ADD, 0, false),
-            (DELTA, 0, false),
-            (ADD, 2, true),
-            (DELTA, 2, true),
+    fn day_changes_check_the_parent_but_only_one_grade_can_advance_it() {
+        let db = Connection::open_in_memory().unwrap();
+        install(&db).unwrap();
+        let claim = format!("00000001{:032x}{SEED}", 1);
+        let wake = format!("{RESTORE_QUEUE}{claim}");
+        let answer = format!("{MAGIC}{claim}");
+        for (n, header, expected) in [
+            (1, &wake, "accepted"),
+            (2, &wake, "accepted"),
+            (3, &answer, "accepted"),
+            (4, &wake, "conflict"),
+            (5, &answer, "conflict"),
         ] {
-            let prefix = format!("{marker}{count:08x}");
-            let size = START + count * WIDTH;
-            assert_eq!(header_size(&prefix, size + 32).is_ok(), valid);
+            assert_eq!(decide(&db, &format!("{n:024x}"), header).unwrap(), expected);
         }
     }
 

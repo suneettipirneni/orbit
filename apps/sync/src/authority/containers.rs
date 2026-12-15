@@ -15,7 +15,7 @@
 //! Return proposed advances to the caller so a failed ordinary row claim
 //! cannot leave any of these guards advanced.
 
-use super::{storage_error, SEED, START};
+use super::{header::START, storage_error, SEED};
 use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
@@ -117,7 +117,7 @@ impl Advance<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::authority::{decide, header_size, install};
+    use crate::authority::{decide, header::header_size, install};
 
     #[test]
     fn invalid_container_sections_are_rejected_before_storing_versions() {

@@ -30,7 +30,10 @@ mod policy;
 mod resources;
 mod verify;
 
-use super::rows::Change;
+use super::{
+    rollover::{self, Intent},
+    rows::Change,
+};
 use header::SEED;
 pub(super) use header::{predecessor, single_claim, split, tag_delta};
 pub(super) use resources::{schedule_resource, tracks_guids};
@@ -51,10 +54,18 @@ pub enum Verdict {
 // Called inside the transaction that saved the local edit. Prefer the
 // latest pending proposal over the confirmed parent. This preserves the
 // order of consecutive offline answers even if the app restarts.
-pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<String> {
+pub(super) fn propose(
+    db: &Connection,
+    id: &str,
+    changes: &[Change],
+    intent: Intent,
+) -> Result<String> {
     let secret = super::packet::secret(db)?;
     let guards = containers::collect(&secret, changes)?;
-    let marker = if guards.is_empty() {
+    let marker = if intent == Intent::RestoreQueue {
+        rollover::validate(changes)?;
+        header::RESTORE_QUEUE
+    } else if guards.is_empty() {
         policy::marker(changes, true)
     } else {
         header::GUARDED
@@ -73,7 +84,11 @@ pub(super) fn propose(db: &Connection, id: &str, changes: &[Change]) -> Result<S
         let parent: String = previous.query_row(params![key, SEED], |r| r.get(0))?;
         header.push_str(&key);
         header.push_str(&parent);
-        enqueue.execute(params![key, id])?;
+        // A day boundary checks the schedule but never becomes the
+        // parent of a grade. See rollover.rs for the two-device case.
+        if intent == Intent::Edit {
+            enqueue.execute(params![key, id])?;
+        }
     }
     Ok(header)
 }
@@ -109,7 +124,9 @@ pub(super) fn confirm(
                 return Err(InvalidQuery);
             }
         }
-        put.execute(params![key, id])?;
+        if !claims.restores_queue {
+            put.execute(params![key, id])?;
+        }
     }
     Ok(())
 }

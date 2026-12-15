@@ -57,7 +57,7 @@ pub(super) fn commit(
         checkpoint::verify(&tx, receipt.cursor, old, Some(&receipt.checkpoint))?;
     }
     for (i, packet) in request.packets.iter().enumerate() {
-        record(&tx, collection, packet, hints, i)?;
+        record(&tx, request.protocol, packet, hints, i)?;
     }
     let through = head(&tx).map_err(storage_error)?;
     if through > old && request.protocol > current.minimum {
@@ -76,7 +76,7 @@ pub(super) fn commit(
 // that adds no log row occupies a slot in the parallel media hints.
 fn record(
     tx: &Transaction<'_>,
-    collection: bool,
+    protocol: Option<u8>,
     packet: &Packet,
     hints: &Hints,
     i: usize,
@@ -94,13 +94,13 @@ fn record(
         Some(true) => return Ok(()),
         None => {}
     }
-    let verdict = if collection {
-        match fragments::record(tx, packet)? {
+    let verdict = if let Some(version) = protocol {
+        match fragments::record(tx, packet, version)? {
             fragments::Record::AlreadyStored => return Ok(()),
             fragments::Record::Complete { id, header } => Some(authority::decide(tx, id, &header)?),
             fragments::Record::Partial => Some("staged"),
             fragments::Record::Whole => {
-                let length = authority::header_size(&packet.body, packet.body.len())?;
+                let length = authority::upload_header(&packet.body, packet.body.len(), version)?;
                 Some(authority::decide(tx, &packet.id, &packet.body[..length])?)
             }
         }
@@ -116,7 +116,11 @@ fn record(
     // last_insert_rowid belongs to the most recent INSERT, which
     // could otherwise be a row in a completely different table.
     let cursor = tx.last_insert_rowid();
-    let prefix = if collection { packet.body.as_str() } else { "" };
+    let prefix = if protocol.is_some() {
+        packet.body.as_str()
+    } else {
+        ""
+    };
     checkpoint::append(tx, cursor, &packet.id, prefix, verdict).map_err(storage_error)?;
     if let Some(value) = verdict {
         tx.execute(

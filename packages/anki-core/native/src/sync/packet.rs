@@ -46,7 +46,11 @@ fn aad(header: &str) -> aead::Aad<Vec<u8>> {
 
 // A fresh random 96-bit nonce identifies each immutable operation. Retries
 // always resend the already sealed bytes, even after process death.
-pub(super) fn seal(db: &Connection, changed: &mut [Change]) -> Result<Packet> {
+pub(super) fn seal(
+    db: &Connection,
+    changed: &mut [Change],
+    intent: super::rollover::Intent,
+) -> Result<Packet> {
     // Keep the projection version inside the authenticated ciphertext.
     // Old builds must stop before applying a new review with old rules.
     let mut bytes = Vec::new();
@@ -78,7 +82,7 @@ pub(super) fn seal(db: &Connection, changed: &mut [Change]) -> Result<Packet> {
     SystemRandom::new()
         .fill(&mut id)
         .map_err(|_| InvalidQuery)?;
-    let mut body = versions::propose(db, &hex::encode(id), changed)?;
+    let mut body = versions::propose(db, &hex::encode(id), changed, intent)?;
     key(&secret(db)?)?
         .seal_in_place_append_tag(
             aead::Nonce::assume_unique_for_key(id),
