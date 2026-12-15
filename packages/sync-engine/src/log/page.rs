@@ -103,9 +103,9 @@ fn read(
     };
     let mut stmt = db
         .prepare_cached(
-            "SELECT cursor,id,octet_length(body),verdict,
+            "SELECT cursor,id,wire_size,verdict,
                 CASE WHEN cursor<=?3 THEN body END
-         FROM changes LEFT JOIN decisions USING(cursor)
+         FROM wire_changes LEFT JOIN decisions USING(cursor)
          WHERE cursor>?1 AND cursor<=?2 ORDER BY cursor LIMIT ?4",
         )
         .map_err(storage_error)?;

@@ -160,3 +160,33 @@ fn failing_to_persist_the_protocol_floor_rolls_back_the_edit() {
     db.execute_batch("DROP TRIGGER block").unwrap();
     assert_eq!(send(&log, vec![edit(OP)]).unwrap().head, 1);
 }
+
+#[test]
+fn packing_between_fragments_keeps_reservations_and_completed_retry_receipts() {
+    let db = super::Database::new("packed-transfer");
+    let path = db.path();
+    let log = Log::open_collection(&path, RULES).unwrap();
+    send(&log, vec![part(0, 'b')]).unwrap();
+    drop(log);
+    let original = std::fs::metadata(&path).unwrap().len();
+    let pack = || Log::pack_snapshot(&mut Connection::open(&path).unwrap()).unwrap();
+    assert_eq!(pack(), 1);
+    let size = std::fs::metadata(&path).unwrap().len();
+    println!("One staged fragment: {original} -> {size} bytes");
+    assert!(size < original);
+    let log = Log::open_collection(&path, RULES).unwrap();
+    let page = send(&log, vec![part(0, 'b'), part(1, 'c')]).unwrap();
+    assert_eq!(page.head, 2);
+    assert_eq!(page.changes[1].verdict.as_deref(), Some("accepted"));
+    assert_eq!(
+        page.changes[0].body.as_deref(),
+        Some(part(0, 'b').body.as_str())
+    );
+    drop(log);
+    // Repack a later backup. The final part contributes two IDs.
+    assert_eq!(pack(), 2);
+    let log = Log::open_collection(&path, RULES).unwrap();
+    let retry = send(&log, vec![part(1, 'c'), edit("dddddddddddddddddddddddd")]).unwrap();
+    assert_eq!(retry.head, 3);
+    assert_eq!(retry.changes[2].verdict.as_deref(), Some("conflict"));
+}

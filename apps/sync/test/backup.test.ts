@@ -11,7 +11,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
@@ -25,7 +26,14 @@ const binary =
   fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
 const run = (...args: string[]) => promisify(execFile)(binary, args, { timeout: 10000 });
 
-test("a live backup restores seed, attachments, server decisions and exactly one accepted grade per turn", async (t) => {
+for (const restore of ["--restore", "--restore-packed"]) {
+  test(
+    restore + " retains the seed, attachments, decisions and exactly one accepted grade per turn",
+    (t) => checkRestore(t, restore),
+  );
+}
+
+async function checkRestore(t: TestContext, restore: string) {
   const { relay, mac, phone, config, configFor, owner, cleanup, connect } = fixture(t);
   const backup = join(relay, "..", "backup");
   const fresh = join(relay, "..", "restore");
@@ -79,7 +87,11 @@ test("a live backup restores seed, attachments, server decisions and exactly one
   // Preserve the endpoint so each device retries with its original ID,
   // key and outbox. Starting the restored relay never resumes old devices
   // automatically. The operator can verify each ID before admitting it.
-  await run("--restore", backup, fresh);
+  const result = await run(restore, backup, fresh);
+  if (restore === "--restore-packed") {
+    assert.match(result.stdout, /Packed stream.sqlite through position 2/);
+    assert.match(result.stdout, /Packed media.sqlite through position 1/);
+  }
   await startRelay(cleanup, fresh, Number(new URL(config.url).port));
   assert.equal((await step(offline)).accessDenied, true);
   assert.deepEqual(offline.pending(), saved);
@@ -122,7 +134,7 @@ test("a live backup restores seed, attachments, server decisions and exactly one
   bytes[0] ^= 1;
   writeFileSync(object, bytes);
   await assert.rejects(run("--verify", backup), /Damaged seed object/);
-});
+}
 
 test("a damaged backup cannot publish a server, overwrite a relay or silently restore access", async (t) => {
   const { relay, config, owner, phoneConfig, startRelay: serve, cleanup } = fixture(t);
@@ -147,6 +159,9 @@ test("a damaged backup cannot publish a server, overwrite a relay or silently re
   await assert.rejects(run("--verify", backup), /damaged/);
   const incomplete = join(relay, "..", "incomplete");
   await assert.rejects(run("--restore", backup, incomplete), /damaged/);
+  const packed = incomplete + "-packed";
+  await assert.rejects(run("--restore-packed", backup, packed), /damaged/);
+  assert(!existsSync(join(packed, "access.sqlite")));
   assert(!existsSync(join(incomplete, "access.sqlite")));
   await assert.rejects(run(incomplete));
 
@@ -193,4 +208,26 @@ test("a device ahead of a restored backup cannot upload a dependent edit or lose
   assert.equal(progress.pending, 0);
   assert.equal(progress.historyMismatch, undefined);
   assert.deepEqual(peer.db.query("SELECT ease FROM revlog ORDER BY cid"), [[3], [4]]);
+});
+
+test("invalid media history prevents publication even after the collection was packed", async (t) => {
+  const { relay, startRelay: serve } = fixture(t);
+  const live = await serve();
+  await live.close();
+  // Damage the source before taking a backup. The seal will correctly
+  // describe the copied bytes, but devices cannot trust this history.
+  const media = new DatabaseSync(join(relay, "media.sqlite"));
+  try {
+    media.exec("UPDATE checkpoints SET digest=randomblob(32) WHERE cursor=0");
+  } finally {
+    media.close();
+  }
+  const archive = join(relay, "..", "archive");
+  const target = join(relay, "..", "partial");
+  await run("--backup", relay, archive);
+  await run("--verify", archive);
+  await assert.rejects(run("--restore-packed", archive, target), /Cannot pack media.sqlite/);
+  assert(!existsSync(join(target, "access.sqlite")));
+  await assert.rejects(run(target));
+  await run("--verify", archive);
 });

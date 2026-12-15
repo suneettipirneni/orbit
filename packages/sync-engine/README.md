@@ -85,6 +85,20 @@ Run `cargo run --locked --manifest-path apps/sync/Cargo.toml --example bindings`
 to update the checked-in bindings. Append `-- --check` to verify them without
 writing files. The generated files ship with each client for offline use.
 
+## Packing an offline copy
+
+Call `Log::pack_snapshot(&mut connection)` with exclusive access to a disposable
+copy of one log after verifying its backup seal. The host owns the source,
+destination and publication step. Publish only after every log succeeds.
+Discard the copy on error because SQLite reclaims space after committing the
+table change. The return value is the last verified cursor, including zero
+for an empty log.
+
+The [storage code](src/log/packing.rs) checks the receipt chain and preserves
+each packet ID, cursor and wire body. It keeps the full replay history.
+Opening a log selects the matching writer automatically. Hosts need a
+packed-aware engine for all subsequent writes, including after another restore.
+
 ## Recovery tests and coverage
 
 Run `cargo test --locked --manifest-path packages/sync-engine/Cargo.toml` from

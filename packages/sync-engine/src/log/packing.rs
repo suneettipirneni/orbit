@@ -1,0 +1,140 @@
+//! Lossless storage compaction for a private, verified restore. Nothing
+//! expires here. A device can still request position zero, or retry the
+//! very last upload whose response disappeared before the backup.
+//!
+//! ```text
+//!     old row                 packed row                  reader
+//!     "01ff" (4 bytes) --->   0x01ff (2 bytes)  --->      "01ff"
+//!        |                        |                          |
+//!        +------- compare ID, position and exact text --------+
+//! ```
+//!
+//! A virtual column reconstructs the wire representation on demand.
+//! Existing reads, preview queries and retry checks see the same body.
+//! Future appends use the physical column. Changing the representation
+//! never changes the bytes an encrypted operation authenticates.
+
+use super::{checkpoint, Log};
+use crate::{fragments, protocol::valid_hex};
+use rusqlite::{Connection, Error::InvalidQuery, Result, TransactionBehavior};
+
+fn packed(db: &Connection) -> Result<bool> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_xinfo('changes') WHERE name='payload')",
+        [],
+        |r| r.get(0),
+    )
+}
+
+// A live log never changes its own storage format. Select the writer
+// once and expose one read layout to the pager. Counting the encoded
+// bytes from the physical column avoids expanding a large upload just
+// to omit it again in a compact acknowledgement.
+#[derive(Clone, Copy)]
+pub(super) struct Layout {
+    pub insert: &'static str,
+    pub matches: &'static str,
+}
+
+impl Layout {
+    pub fn open(db: &Connection) -> Result<Self> {
+        if packed(db)? {
+            db.execute_batch(
+                "CREATE TEMP VIEW wire_changes AS
+                SELECT cursor,id,body,2*octet_length(payload) AS wire_size FROM main.changes",
+            )?;
+            Ok(Self {
+                insert: "INSERT INTO changes(id,payload) VALUES(?1,unhex(?2))",
+                matches: "SELECT payload=unhex(?2) FROM changes WHERE id=?1",
+            })
+        } else {
+            db.execute_batch(
+                "CREATE TEMP VIEW wire_changes AS
+                SELECT cursor,id,body,octet_length(body) AS wire_size FROM main.changes",
+            )?;
+            Ok(Self {
+                insert: "INSERT INTO changes(id,body) VALUES(?1,?2)",
+                matches: "SELECT body=?2 FROM changes WHERE id=?1",
+            })
+        }
+    }
+}
+
+impl Log {
+    /// Call on an isolated copy after checking the backup seal and before
+    /// publishing the restored directory. The original is never opened by
+    /// this operation. Requires room for a second table and SQLite VACUUM.
+    pub fn pack_snapshot(copy: &mut Connection) -> Result<i64> {
+        let tx = copy.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let head = Self::backup_position(&tx)?;
+        verify_chain(&tx, head)?;
+        if !packed(&tx)? {
+            tx.execute_batch(
+                "CREATE TABLE packed_changes(
+                    cursor INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL,
+                    payload BLOB NOT NULL,
+                    body TEXT GENERATED ALWAYS AS (lower(hex(payload))) VIRTUAL
+                 ) STRICT;
+                 INSERT INTO packed_changes(cursor,id,payload)
+                    SELECT cursor,id,unhex(body) FROM changes ORDER BY cursor;",
+            )?;
+            // unhex also accepts uppercase. Require an exact round trip
+            // before discarding even this private copy of the old table.
+            let mut difference = tx.prepare(
+                "SELECT 1 FROM changes c LEFT JOIN packed_changes p USING(cursor)
+                    WHERE c.id IS NOT p.id OR c.body IS NOT p.body",
+            )?;
+            if difference.exists([])? {
+                return Err(InvalidQuery);
+            }
+            drop(difference);
+            tx.execute_batch("DROP TABLE changes; ALTER TABLE packed_changes RENAME TO changes;")?;
+        }
+        tx.commit()?;
+        // Reclaim the old table's pages before the restored log is
+        // measured against its host's database growth limit.
+        copy.execute_batch("VACUUM")?;
+        Ok(head)
+    }
+}
+
+// The backup seal covers ciphertext and verdicts. Independently verify
+// the receipt chain devices use when reconnecting. The final fragment
+// of an import contributes both a physical ID and a logical ID, whereas
+// media bytes are opaque even if they happen to begin with that marker.
+fn verify_chain(db: &Connection, head: i64) -> Result<()> {
+    let collection = db.table_exists(None, "collection_format")?;
+    let mut previous = [0_u8; 32];
+    let mut cursor = 0;
+    let mut stmt = db.prepare(
+        "SELECT cursor,id,substr(body,1,?1),verdict,digest FROM changes
+         LEFT JOIN decisions USING(cursor) LEFT JOIN checkpoints USING(cursor)
+         ORDER BY cursor",
+    )?;
+    let mut rows = stmt.query([if collection { fragments::ID } else { 0 }])?;
+    while let Some(row) = rows.next()? {
+        cursor += 1;
+        let wire: String = row.get(1)?;
+        let prefix: String = row.get(2)?;
+        let verdict: Option<String> = row.get(3)?;
+        let digest: Vec<u8> = row.get(4)?;
+        previous = checkpoint::advance(&previous, &wire, &prefix, verdict.as_deref())?;
+        if row.get::<_, i64>(0)? != cursor
+            || wire.len() != 24
+            || !valid_hex(&wire)
+            || digest != previous
+        {
+            return Err(InvalidQuery);
+        }
+    }
+    if cursor != head
+        || !db.query_row(
+            "SELECT digest=zeroblob(32) FROM checkpoints WHERE cursor=0",
+            [],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Err(InvalidQuery);
+    }
+    Ok(())
+}

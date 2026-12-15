@@ -20,6 +20,7 @@
 
 mod append;
 mod capacity;
+mod packing;
 mod storage;
 mod usage;
 pub use capacity::storage_error;
@@ -41,6 +42,7 @@ use tokio::sync::watch;
 pub struct Log {
     db: Arc<Mutex<Connection>>,
     head: watch::Sender<Head>,
+    layout: packing::Layout,
     rules: Option<crate::policy::Rules>,
 }
 
@@ -95,6 +97,7 @@ impl Log {
                 .transpose()?,
         });
         Ok(Self {
+            layout: packing::Layout::open(&db)?,
             db: Arc::new(Mutex::new(db)),
             head,
             rules,
@@ -127,7 +130,7 @@ impl Log {
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         // Keep the lock through publication and the bounded read. A
         // second writer must not move the head between these stages.
-        let committed = append::commit(&mut db, self.rules, &request, &hints)?;
+        let committed = append::commit(&mut db, self.rules, &request, &hints, self.layout)?;
         if committed.through > committed.previous {
             self.head.send_replace(Head {
                 cursor: committed.through,

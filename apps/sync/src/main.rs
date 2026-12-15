@@ -28,10 +28,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args_os().skip(1).map(PathBuf::from).collect();
     let root = match args.as_slice() {
         [flag, from, to] if flag.as_os_str() == "--backup" => return backup::create(from, to),
-        [flag, from, to] if flag.as_os_str() == "--restore" => return backup::restore(from, to),
+        [flag, from, to] if flag.as_os_str() == "--restore" => return backup::restore(from, to, false),
+        [flag, from, to] if flag.as_os_str() == "--restore-packed" => return backup::restore(from, to, true),
         [flag, from] if flag.as_os_str() == "--verify" => return backup::verify(from),
         [root] if !root.as_os_str().to_string_lossy().starts_with("--") => root,
-        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | --restore BACKUP NEW_DIRECTORY".into()),
+        _ => return Err("Usage: orbit-sync DATA_DIRECTORY | --backup DATA_DIRECTORY NEW_BACKUP | --verify BACKUP | --restore BACKUP NEW_DIRECTORY | --restore-packed BACKUP NEW_DIRECTORY".into()),
     };
     let access = access::Access::open(root)?;
     let log = log::Log::open_schema(root.join("stream.sqlite"), &schema::schema()?)?;

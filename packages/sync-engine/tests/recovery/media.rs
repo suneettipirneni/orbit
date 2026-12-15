@@ -193,3 +193,86 @@ fn an_id_cannot_be_reused_with_different_bytes() {
     assert_eq!(original.head, 1);
     assert_eq!(original.changes[0].body.as_ref(), Some(&packet(1).body));
 }
+
+#[test]
+fn packed_snapshot_preserves_binary_bodies_and_rejects_broken_history() {
+    let db = super::Database::new("packed-media");
+    let path = db.path();
+    let log = Log::open_media(&path).unwrap();
+    let upload = || Exchange {
+        packets: vec![
+            // A media body that resembles a fragmented collection operation.
+            Packet {
+                id: packet(1).id,
+                body: "4f726269742f70617274732f7631000100ff".into(),
+            },
+            packet(2),
+        ],
+        ..request()
+    };
+    let first = exchange(&log, upload()).unwrap();
+    drop(log);
+    let mut copy = Connection::open(&path).unwrap();
+    for damage in [
+        "UPDATE checkpoints SET digest=zeroblob(32) WHERE cursor=1",
+        "UPDATE checkpoints SET digest=randomblob(32) WHERE cursor=0",
+        "UPDATE changes SET body=upper(body) WHERE cursor=1",
+        "DELETE FROM changes WHERE cursor=1",
+        "DELETE FROM checkpoints WHERE cursor=0",
+        "DROP TABLE decisions",
+    ] {
+        // Damage a disposable clone. The conversion must fail before it
+        // publishes a new table, even if the tail positions still agree.
+        let broken = db.0.join("broken.sqlite");
+        copy.execute("VACUUM INTO ?1", [broken.to_str().unwrap()])
+            .unwrap();
+        let mut other = Connection::open(&broken).unwrap();
+        other.execute_batch(damage).unwrap();
+        assert!(Log::pack_snapshot(&mut other).is_err());
+        assert!(!other.table_exists(None, "packed_changes").unwrap());
+        drop(other);
+        std::fs::remove_file(broken).unwrap();
+    }
+    assert_eq!(Log::pack_snapshot(&mut copy).unwrap(), 2);
+    let log = Log::media(copy).unwrap();
+    let retry = exchange(&log, upload()).unwrap();
+    assert_eq!(retry.head, 2);
+    assert_eq!(
+        first.checkpoints.unwrap().head,
+        retry.checkpoints.unwrap().head
+    );
+    assert_eq!(first.changes[0].body, retry.changes[0].body);
+    assert_eq!(
+        exchange(
+            &log,
+            Exchange {
+                packets: vec![packet(1)],
+                ..request()
+            }
+        )
+        .err(),
+        Some(StatusCode::CONFLICT)
+    );
+}
+
+#[test]
+fn a_connection_cannot_substitute_an_unrelated_wire_view() {
+    for packed in [false, true] {
+        let db = super::Database::new(if packed {
+            "packed-shadow"
+        } else {
+            "plain-shadow"
+        });
+        let path = db.path();
+        drop(Log::open_media(&path).unwrap());
+        let mut copy = Connection::open(path).unwrap();
+        if packed {
+            assert_eq!(Log::pack_snapshot(&mut copy).unwrap(), 0);
+        }
+        // A connection supplied by a host can already have temporary
+        // objects. Reusing this view would silently page unrelated rows.
+        copy.execute_batch("CREATE TEMP VIEW wire_changes AS SELECT 1 AS cursor")
+            .unwrap();
+        assert!(Log::media(copy).is_err());
+    }
+}

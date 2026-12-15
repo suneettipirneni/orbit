@@ -105,6 +105,24 @@ pub(super) fn save(root: &Path, archive: &Path) -> Result<()> {
     Ok(())
 }
 
+// Application code selects the two streams and owns publication.
+// All storage layout decisions stay inside the generic engine.
+pub(super) fn pack(target: &Path) -> Result<()> {
+    for name in ["stream.sqlite", "media.sqlite"] {
+        let path = target.join(name);
+        let before = path.metadata()?.len();
+        let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let cursor = crate::log::Log::pack_snapshot(&mut copy).map_err(|error| {
+            format!("Cannot pack {name} due to invalid log history or a storage error ({error})")
+        })?;
+        copy.close().map_err(|(_, error)| error)?;
+        files::sync(&path)?;
+        let after = path.metadata()?.len();
+        println!("Packed {name} through position {cursor} ({before} -> {after} bytes)");
+    }
+    Ok(())
+}
+
 pub(super) fn restrict_access(path: &Path) -> Result<()> {
     // A backup taken Monday cannot know about a phone lost Tuesday.
     // Expire every device so the owner must confirm each one. Preserve

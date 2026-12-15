@@ -31,6 +31,7 @@ pub(super) fn commit(
     rules: Option<crate::policy::Rules>,
     request: &Exchange,
     hints: &Hints,
+    layout: super::packing::Layout,
 ) -> Result<Commit, StatusCode> {
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -58,7 +59,7 @@ pub(super) fn commit(
         checkpoint::verify(&tx, receipt.cursor, old, Some(&receipt.checkpoint))?;
     }
     for (i, packet) in request.packets.iter().enumerate() {
-        record(&tx, rules, request.protocol, packet, hints, i)?;
+        record(&tx, rules, request.protocol, packet, hints, i, layout)?;
     }
     let through = head(&tx).map_err(storage_error)?;
     // Media has no protocol floor. A read or duplicate upload must
@@ -84,11 +85,12 @@ fn record(
     packet: &Packet,
     hints: &Hints,
     i: usize,
+    layout: super::packing::Layout,
 ) -> Result<(), StatusCode> {
     // Compare retries in SQLite without copying the ciphertext
     // back into the request handler.
     let prior: Option<bool> = tx
-        .prepare_cached("SELECT body=?2 FROM changes WHERE id=?1")
+        .prepare_cached(layout.matches)
         .map_err(storage_error)?
         .query_row(params![packet.id, packet.body], |r| r.get(0))
         .optional()
@@ -121,11 +123,8 @@ fn record(
     } else {
         None
     };
-    tx.execute(
-        "INSERT INTO changes(id,body) VALUES(?1,?2)",
-        params![packet.id, packet.body],
-    )
-    .map_err(storage_error)?;
+    tx.execute(layout.insert, params![packet.id, packet.body])
+        .map_err(storage_error)?;
     // Capture the position before inserting the digest. SQLite's
     // last_insert_rowid belongs to the most recent INSERT, which
     // could otherwise be a row in a completely different table.

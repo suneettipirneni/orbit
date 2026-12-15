@@ -503,7 +503,8 @@ each log and the number of seed objects. Keep that output with the backup.
 The [SQLite readers](src/backup/databases.rs) briefly reserve all three writers,
 then release them before copying pages. New writes continue and belong to the
 next backup. Allow extra disk space for the copy and SQLite's write-ahead logs
-during a large backup. Both logs still grow without compaction.
+during a large backup. Both logs retain their full history. You can
+[pack them during restore](#pack-encrypted-logs-during-restore).
 
 Keep the whole backup private. Verify it again after moving it off the host.
 The checksum detects missing or damaged archived files. It cannot prove the
@@ -556,6 +557,31 @@ per-device access. A manual copy of a live SQLite directory can miss commits.
 
 The [restore tests](test/backup.test.ts) cover a lost upload reply, competing
 offline grades, revoked access, damaged files and an older backup missing a grade.
+
+### Pack encrypted logs during restore
+
+To save disk space, substitute this command in step 2 of the restore procedure.
+Keep the original backup and follow the same device checks before resuming sync.
+
+```sh
+orbit-sync --restore-packed /srv/backups/before-upgrade /srv/orbit/recovered
+```
+
+The relay checks the backup seal, then verifies the sequence of receipts for
+both logs in the private copy. It stores encrypted packets as binary and checks
+that each one reproduces the exact text originally sent. If either log fails,
+the restore stops before enabling access. Allow temporary space for the restored
+copy, a second packet table and SQLite's database rebuild.
+
+Binary packets use half the space of hexadecimal text. Actual savings depend on
+the share of the database occupied by packets. The relay prints both sizes.
+All history stays available, including deleted content and old upload IDs.
+A phone can return after months offline and resume at its previous position
+as long as the backup includes the history it already saw.
+
+**Keep using a relay version that supports packed restores.** Older binaries
+cannot append to packed logs. A normal backup and restore of a packed relay
+preserves that format. Devices use the same wire protocol throughout.
 
 ### Recover a missing attachment journal
 
@@ -1111,7 +1137,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   ciphertext. Every entry retains its ordered cursor and server verdict.
 - The prototype trusts the relay's ordering and all paired devices.
   Key rotation, signed device
-  membership, whole-directory quotas, compaction and independent security review remain outstanding.
+  membership, whole-directory quotas, history pruning and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting
   operations are retained as encrypted alternatives. The native `OrbitSync` action

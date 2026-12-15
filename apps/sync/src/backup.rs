@@ -84,11 +84,16 @@ pub fn verify(archive: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn restore(archive: &Path, target: &Path) -> Result<()> {
+pub fn restore(archive: &Path, target: &Path, pack: bool) -> Result<()> {
     files::prepare(archive, target)?;
     // Hash the copy before SQLite opens any database. Only the three
     // fixed files and checked seed objects travel to this directory.
     check(archive, Some(target))?;
+    // The seal must match before either stream changes. A failure in
+    // the second conversion still leaves access.sqlite unpublished.
+    if pack {
+        databases::pack(target)?;
+    }
     let grants = target.join("grants.sqlite");
     databases::restrict_access(&grants)?;
     files::sync_directory(target)?;

@@ -78,8 +78,20 @@ pub(super) fn append(
     prefix: &str,
     verdict: Option<&str>,
 ) -> Result<()> {
+    let next = advance(&at(db, cursor - 1)?, wire, prefix, verdict)?;
+    db.prepare_cached("INSERT INTO checkpoints VALUES(?1,?2)")?
+        .execute(params![cursor, &next[..]])?;
+    Ok(())
+}
+
+pub(super) fn advance(
+    previous: &[u8],
+    wire: &str,
+    prefix: &str,
+    verdict: Option<&str>,
+) -> Result<[u8; 32]> {
     let mut hash = Sha256::new();
-    hash.update(at(db, cursor - 1)?);
+    hash.update(previous);
     if verdict != Some("staged") && prefix.starts_with(fragments::MAGIC) {
         let logical = prefix
             .get(fragments::MAGIC.len()..fragments::ID)
@@ -89,9 +101,7 @@ pub(super) fn append(
     } else {
         hash.update(wire);
     }
-    db.prepare_cached("INSERT INTO checkpoints VALUES(?1,?2)")?
-        .execute(params![cursor, &hash.finalize()[..]])?;
-    Ok(())
+    Ok(hash.finalize().into())
 }
 
 pub(super) fn verify(
