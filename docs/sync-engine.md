@@ -186,6 +186,14 @@ last-review times from the log on linked replicas. Anki normally caches that
 value in the schedule during the read. A later edit could otherwise capture
 that cache write and compete with a genuine grade on a different device.
 
+[Opening preset settings](../apps/sync/test/writer-queue.test.ts) also reads
+the hour when the next study day begins. Anki normally saves 4 AM if the
+collection has no value yet. On a paired device, simply opening settings
+could then compete with a deliberate change from another device. The
+[scheduler adapter](../packages/anki-core/native/prepare-scheduler-reads.ts)
+uses the same default in memory. Explicit saves still sync, including a
+change back to 4 AM. Unpaired profiles keep Anki's original behavior.
+
 [Upgraded replicas](../apps/sync/test/review-cache.test.ts) may already have this
 local timestamp. During replay of a server-accepted grade, Orbit treats a missing
 timestamp and a cached one as equivalent only if confirmed history reproduces

@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prepareReplacementGuards } from "./prepare-replacement.ts";
+import { prepareSchedulerReads } from "./prepare-scheduler-reads.ts";
 import { prepareReplicaSchema } from "./prepare-replica-schema.ts";
 import { preparePortableArchives } from "./prepare-portable.ts";
 
@@ -81,15 +82,7 @@ ${rename}
     pub(crate) fn orbit_rename_deck_inner(&mut self, did: DeckId, new_human_name: &str) -> Result<()> {
 ${rename.replaceAll("col.", "self.")}`,
   );
-  // Automatic unburying is one of the few scheduler writes performed
-  // by a read. Keep the original implementation for local collections.
-  const rollover = readFileSync(new URL("./patches/rollover.rs", import.meta.url), "utf8");
-  const unbury = "    pub(crate) fn unbury_on_day_rollover(&mut self, today: u32) -> Result<()> {";
-  patch(
-    "scheduler/bury_and_suspend.rs",
-    unbury + "\n        self.for_each_card_in_search(StateKind::Buried,",
-    unbury + "\n" + rollover + "        self.for_each_card_in_search(StateKind::Buried,",
-  );
+  prepareSchedulerReads(patch);
   install("undo", "review_undo", "mod changes;");
   install("decks", "daily_progress", "mod stats;", "pub ");
   patch(
@@ -128,16 +121,6 @@ ${rename.replaceAll("col.", "self.")}`,
                 }
                 // then commit`,
     "                if let Some(capture) = self.state.orbit_capture",
-  );
-  // CardStats lazily caches a timestamp outside Anki's transaction. On
-  // a replica the next unrelated save would claim that card's schedule.
-  // Keep computing the same value, but leave the row for an actual grade.
-  patch(
-    "stats/card.rs",
-    "            self.storage.update_card(&new_card)?;",
-    `            if self.state.orbit_capture.is_none() {
-                self.storage.update_card(&new_card)?;
-            }`,
   );
   patch(
     "backend/mod.rs",

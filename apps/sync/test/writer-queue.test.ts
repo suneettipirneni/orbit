@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { join } from "node:path";
+import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { devices } from "./three-devices.ts";
 import { checkReplicas, step } from "./deck-fixture.ts";
 import { answer, fixture } from "./fixture.ts";
@@ -141,4 +143,27 @@ test("new, review and learning cards return to the scheduler's original queues",
     b.db.query("SELECT queue FROM cards ORDER BY id LIMIT ?", [cases.length]),
     cases.map(({ queue }) => [queue]),
   );
+});
+
+test("reading the default day boundary cannot leave a change for the next unrelated write", async (t) => {
+  const { db, owner, peer, audit } = await auditPair(fixture(t));
+  const clock = "SELECT CAST(val AS TEXT) FROM config WHERE key='rollover'";
+  assert.deepEqual(db.query(clock), []);
+  db.invoke("GetDeckConfigsForUpdate", { did: 1 });
+  db.invoke("SchedTimingToday");
+  assert.deepEqual(db.query("SELECT kind,k FROM orbit_touched"), []);
+  assert.deepEqual(db.query(clock), []);
+  assert.equal(owner.status().pending, 0);
+  await audit(() => setConfig(db, "rollover", 7));
+  assert.deepEqual(peer.db.query(clock), [["7"]]);
+  await audit(() => setConfig(db, "rollover", 4));
+  assert.equal(config(peer.db, "rollover", 0), 4);
+});
+
+test("an independent Anki profile still fills a missing day boundary on first use", (t) => {
+  const { mac } = fixture(t);
+  using db = openCollection(join(mac, "..", "unpaired", "collection.anki2"), { create: true });
+  assert.deepEqual(db.query("SELECT key FROM config WHERE key='rollover'"), []);
+  db.invoke("SchedTimingToday");
+  assert.equal(config(db, "rollover", 0), 4);
 });
