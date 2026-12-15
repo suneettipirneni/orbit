@@ -47,12 +47,6 @@ pub(crate) fn template_references(
     }
 }
 
-pub(crate) fn css_references(css: &str, names: &mut BTreeSet<String>) {
-    super::css::visit(css, |name| {
-        names.insert(name.to_owned());
-    });
-}
-
 // The caller still owns the savepoint. Until it commits, no job can
 // expose this file to the uploader. Hard links would alias in-place edits.
 pub(crate) fn save(db: &Connection, names: BTreeSet<String>) -> Result<()> {

@@ -41,7 +41,7 @@ pub(super) fn saved(table: &str, row: &Value, candidates: &mut Candidates) -> Re
 fn protect(table: &str, bytes: &[u8], candidates: &mut Candidates) -> Result<()> {
     if table == "notetypes" {
         let config = notetype::Config::decode(bytes).map_err(|_| InvalidQuery)?;
-        let complete = crate::media::css::visit(&config.css, |name| {
+        let complete = candidates.imports.visit(&config.css, |name| {
             candidates.files.remove(&identity(name));
         });
         if !complete {

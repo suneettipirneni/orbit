@@ -74,6 +74,7 @@ fn read_changes(db: &Connection) -> Result<Captured> {
     let mut intent = Intent::Edit;
     let mut changed: Vec<Change> = vec![];
     let mut attachments = BTreeSet::new();
+    let mut imports = crate::media::css::Imports::new(db)?;
     let mut stmt = db.prepare_cached("SELECT kind,k,prior FROM orbit_touched ORDER BY rowid")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
@@ -102,7 +103,7 @@ fn read_changes(db: &Connection) -> Result<Captured> {
         if before == after && !restored {
             continue;
         }
-        collect_attachments(&table, &before, &after, &mut attachments)?;
+        collect_attachments(&table, &before, &after, &mut attachments, &mut imports)?;
         let key: Value = serde_json::from_str(&k).map_err(|_| InvalidQuery)?;
         if table == "config" {
             let group = key[0].as_str().ok_or(InvalidQuery)?;
@@ -144,6 +145,7 @@ fn collect_attachments(
     before: &Value,
     after: &Value,
     names: &mut BTreeSet<String>,
+    imports: &mut crate::media::css::Imports,
 ) -> Result<()> {
     use anki_proto::notetypes::notetype;
     use prost::Message;
@@ -169,7 +171,9 @@ fn collect_attachments(
         "notetypes" if before[4] != after[4] => {
             let config =
                 notetype::Config::decode(bytes(4)?.as_slice()).map_err(|_| InvalidQuery)?;
-            crate::media::snapshot::css_references(&config.css, names);
+            imports.visit(&config.css, |name| {
+                names.insert(name.to_owned());
+            });
         }
         _ => {}
     }

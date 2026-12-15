@@ -1,24 +1,28 @@
 # Orbit sync follow-ups
 
-These findings are deferred for separate threads. The [milestone tracker](sync-progress.md)
-keeps its original acceptance checks.
+## Resolved on next — imported stylesheet dependencies
 
-## Cleanup can list an imported stylesheet as unused
+Reproduced on `e037bcf` in disposable collections. Cleanup offered
+`print theme.CSS` for deletion, a competing edit failed to protect the sheet
+and its image after restart, and an offline save queued only `_theme.css`.
 
-Reproduced locally on `01c916f` with a fresh collection and no relay. Avoid
-trashing dependencies of imported stylesheets until this is resolved.
+The [native CSS scanner](../packages/anki-core/native/src/media/css.rs) now
+follows local imports once per scan, including cycles. Cleanup reads the files
+again at confirmation. Missing sheets can arrive later. If an existing sheet
+cannot be read or the scan exceeds its 16 MiB imported text budget, cleanup
+stops and saves still archive known references.
 
-1. Set the Basic note type CSS to `@import "_theme.css";`.
-2. Put `@import url("print%20theme.CSS?v=1");` in `_theme.css` in the media directory.
-3. Add `print theme.CSS` containing `@import "_theme.css";` and two files named
-   `paper.png` and `spare.png`.
-4. Run `maintenanceCommands(db).mediaCheck()`. It lists both images **and**
-   `print theme.CSS` as unused. Only the images should be eligible.
+The [regression tests](../apps/sync/test/media-template-cleanup.test.ts) cover
+the following cases.
 
-The [CSS scanner](../packages/anki-core/native/src/media/css.rs) reads the note
-type's own CSS. It does not open imported files. Extend the
-[template cleanup tests](../apps/sync/test/media-template-cleanup.test.ts)
-to cover the cycle above. Change the imported sheet to reference
-`url(paper.png)` after preview and verify that confirming the old selection
-keeps the image. Also check recovery after a competing stylesheet edit and
-whether offline saves preserve nested files. Those cases remain unverified.
+- Basic imports `_theme.css`, which imports `url("print%20theme.CSS?v=1")`.
+  The second sheet imports the first. Only `paper.png` and `spare.png` appear
+  in the preview. Adding `url(paper.png)` to the second sheet invalidates the
+  old selection and leaves the image intact. Unreadable CSS also blocks trash.
+- A competing stylesheet protects both nested files arriving after restart.
+  An intermediate offline edit protects late files until replay.
+- An offline save captures both sheets and the image referenced by
+  `paper%2Epng?v=2#top`. The test compares the saved bytes with the originals
+  after overwriting each live file.
+
+The [milestone tracker](sync-progress.md) retains its original acceptance checks.

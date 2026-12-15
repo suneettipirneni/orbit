@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -201,4 +201,96 @@ test("legacy delimiters protect matching filenames without blocking unrelated fi
       .unused.map((file) => file.name),
     ["other.png"],
   );
+});
+
+const theme = '@import "_theme.css";';
+
+function importedSheets(db: CoreCollection, extra = "") {
+  writeFileSync(join(db.mediaDirectory, "_theme.css"), '@import url("print%20theme.CSS?v=1");');
+  writeFileSync(join(db.mediaDirectory, "print theme.CSS"), theme + extra);
+  for (const name of ["paper.png", "spare.png"]) writeFileSync(join(db.mediaDirectory, name), name);
+}
+
+test("cyclic imports are rescanned when confirming a cleanup preview", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-import-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using db = openCollection(join(dir, "collection.anki2"), { create: true });
+  stylesheet(db, theme);
+  importedSheets(db);
+  const tools = maintenanceCommands(db);
+  const preview = tools.mediaCheck().unused;
+  assert.deepEqual(
+    preview.map((file) => file.name),
+    ["paper.png", "spare.png"],
+  );
+  writeFileSync(join(db.mediaDirectory, "print theme.CSS"), ".card { background: url(paper.png) }");
+  assert.throws(() => tools.trashUnused({ ids: [preview[0].id] }), /now in use/);
+  assert.equal(readFileSync(join(db.mediaDirectory, "paper.png"), "utf8"), "paper.png");
+  assert.deepEqual(
+    tools.mediaCheck().unused.map((file) => file.name),
+    ["spare.png"],
+  );
+});
+
+const background = ".card { background: url(paper%2Epng?v=2#top) }";
+
+test("offline saves queue both imported sheets and their nested image", async (t) => {
+  const group = fixture(t);
+  const { db } = await auditPair(group);
+  importedSheets(db, background);
+  stylesheet(db, theme);
+  const jobs = db.query("SELECT name,pack,offset,size FROM orbit_media_jobs ORDER BY name");
+  assert.deepEqual(
+    jobs.map(([name]) => name),
+    ["_theme.css", "paper.png", "print theme.CSS"],
+  );
+  for (const [name, pack, offset, size] of jobs) {
+    const file = join(db.mediaDirectory, String(name));
+    const original = readFileSync(file);
+    writeFileSync(file, "replacement");
+    const saved = readFileSync(join(group.mac, "orbit-media", `save-${pack}.pack`));
+    assert.deepEqual(saved.subarray(Number(offset), Number(offset) + Number(size)), original);
+  }
+});
+
+test("an offline import protects late dependencies only until replay", async (t) => {
+  const { db, owner, peer } = await auditPair(fixture(t));
+  stylesheet(db, theme);
+  stylesheet(db, ".card { color: blue }");
+  importedSheets(db, background);
+  const unused = () =>
+    maintenanceCommands(db)
+      .mediaCheck()
+      .unused.map((file) => file.name);
+  assert.deepEqual(unused(), ["spare.png"]);
+  await checkReplicas([owner, peer], 0);
+  assert.deepEqual(unused(), ["paper.png", "print theme.CSS", "spare.png"]);
+});
+
+test("a competing stylesheet protects late nested files after restart", async (t) => {
+  const group = fixture(t);
+  const { db, owner, peer } = await auditPair(group);
+  stylesheet(db, ".card { color: blue }");
+  stylesheet(peer.db, theme);
+  await checkReplicas([owner, peer], 1);
+  db.close();
+  const reopened = group.connect(group.mac);
+  importedSheets(reopened.db, background);
+  assert.deepEqual(
+    maintenanceCommands(reopened.db)
+      .mediaCheck()
+      .unused.map((file) => file.name),
+    ["spare.png"],
+  );
+});
+
+test("an unreadable imported sheet blocks confirmation of an earlier preview", async (t) => {
+  const { db } = await auditPair(fixture(t));
+  stylesheet(db, theme);
+  importedSheets(db);
+  const tools = maintenanceCommands(db);
+  const [{ id }] = tools.mediaCheck().unused;
+  writeFileSync(join(db.mediaDirectory, "print theme.CSS"), Buffer.from([0xff]));
+  assert.throws(() => tools.trashUnused({ ids: [id] }), /Orbit Sync/);
+  assert.equal(readFileSync(join(db.mediaDirectory, "paper.png"), "utf8"), "paper.png");
 });

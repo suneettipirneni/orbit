@@ -27,6 +27,7 @@ use unicase::UniCase;
 use unicode_normalization::UnicodeNormalization;
 
 struct Candidates {
+    imports: crate::media::css::Imports,
     files: HashSet<UniCase<String>>,
     scripted: bool,
 }
@@ -47,6 +48,7 @@ fn identity(name: &str) -> UniCase<String> {
 
 pub(super) fn eligible(db: &Connection, mut names: Vec<String>) -> Result<Value> {
     let mut candidates = Candidates {
+        imports: crate::media::css::Imports::new(db)?,
         files: names.iter().map(|name| identity(name)).collect(),
         scripted: false,
     };
