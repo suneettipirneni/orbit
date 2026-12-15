@@ -38,8 +38,15 @@ final class StudyTests: XCTestCase {
         try await signal("stalled")
         try find("Browse", in: app.tabBars.buttons).tap()
         _ = try find("Closest star to Earth?")
-        try find("Decks", in: app.tabBars.buttons).tap()
-        try tap("Study Default")
+        let decks = try find("Decks", in: app.tabBars.buttons)
+        decks.tap()
+        // The native tab bar can expose the cached deck list before
+        // the transition finishes. Existence alone doesn't tell us the
+        // play button will receive a tap. Send exactly one study action.
+        XCTAssertTrue(decks.wait(for: \.isSelected, toEqual: true, timeout: 12))
+        let study = try find("Study Default", in: app.buttons)
+        XCTAssertTrue(study.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        study.tap()
         try rate()
         try tap("Undo rating")
         _ = try find("0 reviewed,")
