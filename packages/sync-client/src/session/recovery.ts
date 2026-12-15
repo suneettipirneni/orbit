@@ -8,7 +8,7 @@
 //   server needs an upgrade     check again in a minute
 //   app or data needs repair    wait for Retry sync or a new session
 
-import type { SyncRecovery, SyncState } from "./types.ts";
+import type { SyncRecovery, SyncState } from "../types.ts";
 
 /**
  * Copy only the fields that explain a pause. A network page can contain

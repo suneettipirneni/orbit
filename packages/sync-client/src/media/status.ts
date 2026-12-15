@@ -9,9 +9,9 @@
 // Filtering only the latest page during render could miss cat.jpg if
 // React batched both notifications. A new face gets its own view.
 
-import type { Store, SyncState, SyncRecovery } from "./types.ts";
-import { syncRecovery } from "./recovery.ts";
-import { mediaKeys } from "./review-media.ts";
+import type { Store, SyncState, SyncRecovery } from "../types.ts";
+import { syncRecovery } from "../session/recovery.ts";
+import { mediaKeys } from "./review.ts";
 
 // Keep a per-face snapshot, including when unrelated pages commit before
 // React renders. Subscribers observe only completed files for this face.

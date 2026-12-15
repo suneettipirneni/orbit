@@ -9,7 +9,7 @@
 // HTTP length checks detect truncation. They cannot establish identity
 // or authorize a file write. Both download paths go through seedChunk.
 
-import { checkRelayAccess } from "./relay-response.ts";
+import { checkRelayAccess } from "./response.ts";
 
 // The private journal supplies a digest from the verified seed manifest.
 // A relay response may never choose a download URL or a destination file.

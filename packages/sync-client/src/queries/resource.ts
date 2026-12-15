@@ -17,9 +17,9 @@
 // Projections must therefore be pure and safe to run repeatedly. Commands
 // that depend on each other's receipts should share a mutation lane.
 
-import { store } from "./store.ts";
+import { store } from "../store.ts";
 
-import type { LiveQuery, Resource } from "./types.ts";
+import type { LiveQuery, Resource } from "../types.ts";
 
 type Projection<T> = (current: T) => T;
 export interface CachedResource<T> extends Resource<T> {

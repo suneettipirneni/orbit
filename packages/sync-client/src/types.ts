@@ -1,4 +1,4 @@
-import type { ConflictInbox } from "./conflict-types.ts";
+import type { ConflictInbox } from "./conflicts/types.ts";
 
 /**
  * A store holds one current value, called its snapshot. A notification

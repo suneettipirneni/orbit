@@ -31,8 +31,8 @@
 //                   v                            |
 //              durable outbox --> relay --> ordered replay
 //
-// Read mutations.ts for the part before the local result (the receipt),
-// resource.ts for how the view is drawn, and session.ts for how a saved
+// Read commands/mutations.ts for the part before the local result (the receipt),
+// queries/resource.ts for how the view is drawn, and session/channel.ts for how a saved
 // edit reaches the relay. The host owns the database. The TypeScript
 // client coordinates these pieces without needing a React component.
 //
@@ -41,23 +41,23 @@
 // cannot give the next profile a previous user's cached data.
 
 import type { LiveQuery, SyncClient, SyncState } from "./types.ts";
-import type { ConflictHost } from "./conflict-types.ts";
-import { createInbox } from "./conflicts.ts";
-import { localOnlyState } from "./local-progress.ts";
-import { startSession } from "./session.ts";
-import { createCache } from "./cache.ts";
-import { createMutations } from "./mutations.ts";
-import { createPendingNotice } from "./pending-notice.ts";
+import type { ConflictHost } from "./conflicts/types.ts";
+import { createInbox } from "./conflicts/inbox.ts";
+import { localOnlyState } from "./session/local-progress.ts";
+import { startSession } from "./session/channel.ts";
+import { createCache } from "./queries/cache.ts";
+import { createMutations } from "./commands/mutations.ts";
+import { createPendingNotice } from "./session/pending-notice.ts";
 import { store } from "./store.ts";
 
 export type * from "./types.ts";
-export type * from "./relay-types.ts";
-export type * from "./conflict-types.ts";
-export { describeRating, describeConflict, describeRetainedAnswers } from "./conflicts.ts";
-export { submitCommand, submitCommand as submitGrade } from "./command.ts";
+export type * from "./relay/types.ts";
+export type * from "./conflicts/types.ts";
+export { describeRating, describeConflict, describeRetainedAnswers } from "./conflicts/inbox.ts";
+export { submitCommand, submitCommand as submitGrade } from "./commands/receipt.ts";
 export { selectSnapshot } from "./store.ts";
-export { describeSyncUpdate, syncRecovery } from "./recovery.ts";
-export { InvalidSyncPacket } from "./delta.ts";
+export { describeSyncUpdate, syncRecovery } from "./session/recovery.ts";
+export { InvalidSyncPacket } from "./relay/delta.ts";
 export {
   syncDiagnostics,
   type QueueSample,
@@ -65,10 +65,10 @@ export {
   type DeviceSample,
   type RelaySample,
 } from "./diagnostics.ts";
-export { createProfileAdapter, type ProfileChannel } from "./profile-adapter.ts";
-export { createRelayAdapter } from "./relay.ts";
-export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media.ts";
-export { mediaKeys, reviewMediaNames } from "./review-media.ts";
+export { createProfileAdapter, type ProfileChannel } from "./profile/adapter.ts";
+export { createRelayAdapter } from "./relay/exchange.ts";
+export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media/status.ts";
+export { mediaKeys, reviewMediaNames } from "./media/review.ts";
 
 /** Create a framework-independent client. Pass its bound methods directly to views. */
 export function createSyncClient({

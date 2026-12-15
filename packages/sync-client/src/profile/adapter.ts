@@ -14,8 +14,8 @@
 // strings. Normalize them here so neither React nor the retry loop has
 // to know which process owns the collection.
 
-import type { SyncAdapter, SyncCounts, SyncPage } from "./types.ts";
-import { readCounts, readPage } from "./profile-progress.ts";
+import type { SyncAdapter, SyncCounts, SyncPage } from "../types.ts";
+import { readCounts, readPage } from "./progress.ts";
 
 export interface ProfileChannel extends Pick<SyncAdapter, "subscribe" | "changed"> {
   /** Return null only for an unlinked profile. Throw if storage is unavailable. */

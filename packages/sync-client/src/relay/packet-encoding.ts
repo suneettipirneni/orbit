@@ -5,7 +5,7 @@
 // Keep conversion at the edge so retries and echo comparisons always
 // refer to exactly the bytes sealed by the collection owner.
 
-import type { Packet, LogEntry } from "./relay-types.ts";
+import type { Packet, LogEntry } from "./types.ts";
 
 // Detect host capabilities without importing Node or requiring its globals
 // in a browser or React Native bundle. Both codecs must round-trip Base64.

@@ -10,7 +10,7 @@
 // Returning from apply must mean that the data changes and cursor are
 // durable together. An HTTP receipt alone cannot satisfy this contract.
 
-import type { SyncCounts, SyncPage } from "./types.ts";
+import type { SyncCounts, SyncPage } from "../types.ts";
 
 /**
  * The owner encrypts a change once, assigns it an ID and saves the

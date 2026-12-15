@@ -72,7 +72,7 @@ back in ten minutes, the new question gets a different ticket. The
 connects that original ticket to the encrypted operation. A failed
 receipt write rolls back the whole grade.
 
-The [shared client](../packages/sync-client/src/command.ts) asks about the
+The [shared client](../packages/sync-client/src/commands/receipt.ts) asks about the
 same ticket after a failure. A matching receipt lets the UI continue.
 If the owner is unavailable or has no match, the caller sees the original
 error. The client never guesses from the next card or resubmits an answer.
@@ -171,9 +171,9 @@ exercise both kinds of edit after a newer change arrives.
 
 ## 2. Why can the user keep reviewing?
 
-The [TypeScript client](../packages/sync-client/src/index.ts) separates local commands from the [background session](../packages/sync-client/src/session.ts). On a failed connection the session waits progressively longer between attempts. Saving another grade does not restart that timer. [Swift on iOS](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) and the [desktop and web collection owner](../packages/collection/src/native/orbit-sync.ts) give local commands time between small batches of incoming changes.
+The [TypeScript client](../packages/sync-client/src/index.ts) separates local commands from the [background session](../packages/sync-client/src/session/channel.ts). On a failed connection the session waits progressively longer between attempts. Saving another grade does not restart that timer. [Swift on iOS](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) and the [desktop and web collection owner](../packages/collection/src/native/orbit-sync.ts) give local commands time between small batches of incoming changes.
 
-In React, [useLiveQuery](../packages/react-hooks/src/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
+In React, [useLiveQuery](../packages/react-hooks/src/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/queries/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
 
 ### When will an open library reflect the answer?
 
@@ -262,7 +262,7 @@ The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) rememb
 
 In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay log](../apps/sync/src/log.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
 
-If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
+If the server has reached 90 and the phone has only applied through 42, the phone must still ask for 43. The [transfer code](../packages/sync-client/src/relay/exchange.ts) explains why it can start another download early without changing that saved position. The [lost reply test](../apps/sync/test/live-writes.test.ts) covers another tap while this is happening.
 
 ### What happens if the server runs out of space?
 
@@ -283,7 +283,7 @@ Retry sync    --->  commit A, note, B     --->  sees all three in order
 empty         <---  phone applies those three decisions
 ```
 
-The [client](../packages/sync-client/src/session.ts) waits for an explicit
+The [client](../packages/sync-client/src/session/channel.ts) waits for an explicit
 retry or a new session. A Wi-Fi reconnect can't free up space on the server.
 If only the recording database reaches its limit, the phone can keep
 sending grades through the separate collection log.
@@ -339,7 +339,7 @@ Collection log   41 answer        42 new answer     43 deck rename
 
 The [Rust reader](../packages/anki-core/native/src/media/receive.rs)
 verifies each piece before saving its position. A damaged piece leaves
-the attachment cursor at 1. The [shared client](../packages/sync-client/src/delta.ts)
+the attachment cursor at 1. The [shared client](../packages/sync-client/src/relay/delta.ts)
 still tells React that the moon picture arrived. After repair, **Retry sync**
 starts with the recording. A failed disk write on the phone can also delay
 the recording. That error follows the ordinary retry path because it says

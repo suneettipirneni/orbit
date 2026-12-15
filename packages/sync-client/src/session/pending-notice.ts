@@ -7,9 +7,9 @@
 // a connection could fix missing server history.
 
 import { syncRecovery } from "./recovery.ts";
-import { store } from "./store.ts";
+import { store } from "../store.ts";
 
-import type { Store, SyncState } from "./types.ts";
+import type { Store, SyncState } from "../types.ts";
 
 // One deadline per continuous backlog, shared across views. A burst can
 // surface immediately. Keep the count visible until the last ordered echo.

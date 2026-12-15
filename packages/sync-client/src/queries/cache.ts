@@ -18,7 +18,7 @@
 // leaving the recent set. Recheck it as soon as the last user lets go.
 // Waiting for another call to preload would keep the entire burst alive.
 
-import type { LiveQuery } from "./types.ts";
+import type { LiveQuery } from "../types.ts";
 import { resource, type CachedResource } from "./resource.ts";
 
 // The index only needs lifecycle operations, independent of the

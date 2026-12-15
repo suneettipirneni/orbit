@@ -32,7 +32,7 @@ test(
     await page.route("**/*", (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/") return route.fulfill({ contentType: "text/html", body: "<!doctype html>" });
-      if (!/^\/[\w-]+\.js$/.test(path)) return route.abort();
+      if (!/^\/(?:[\w-]+\/)*[\w-]+\.js$/.test(path)) return route.abort();
       return route.fulfill({ path: join(dir, path.slice(1)), contentType: "text/javascript" });
     });
     await page.goto("https://orbit.test/");

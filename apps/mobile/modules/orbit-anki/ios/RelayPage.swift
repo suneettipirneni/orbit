@@ -2,7 +2,7 @@
 // saved through 40, the first row must be 41 even if the server already
 // has 90 rows. Accepting a gap would make the phone skip an edit forever.
 // Rebuild an omitted body only from the exact upload that produced this
-// reply. Match the checks in sync-client/src/delta.ts on desktop.
+// reply. Match the checks in sync-client/src/relay/delta.ts on desktop.
 
 import Foundation
 

@@ -57,7 +57,7 @@ test(
     const source = Buffer.from(
       stripTypeScriptTypes(
         readFileSync(
-          new URL("../../../packages/sync-client/src/packet-encoding.ts", import.meta.url),
+          new URL("../../../packages/sync-client/src/relay/packet-encoding.ts", import.meta.url),
           "utf8",
         ),
       ),

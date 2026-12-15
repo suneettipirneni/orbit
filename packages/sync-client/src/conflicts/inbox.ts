@@ -18,9 +18,9 @@ import type {
   ConflictInbox,
   ConflictPage,
   ConflictRating,
-} from "./conflict-types.ts";
-import type { SyncClient, SyncState } from "./types.ts";
-import type { WritableStore } from "./store.ts";
+} from "./types.ts";
+import type { SyncClient, SyncState } from "../types.ts";
+import type { WritableStore } from "../store.ts";
 
 // The local owner authenticates the version and builds the compensating
 // changes. UI code never gets a generic write primitive or the replica key.

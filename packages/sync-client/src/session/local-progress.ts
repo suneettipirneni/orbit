@@ -10,8 +10,8 @@
 // order the remaining samples against transport replies. Neither clock
 // time nor promise completion order establishes which state is newer.
 
-import type { SyncAdapter, SyncCounts as Counts, SyncPage, SyncState } from "./types.ts";
-import type { WritableStore } from "./store.ts";
+import type { SyncAdapter, SyncCounts as Counts, SyncPage, SyncState } from "../types.ts";
+import type { WritableStore } from "../store.ts";
 
 // Unpaired profiles stay at this snapshot. Reusing its identity also
 // means confirming the default mode doesn't trigger a React render.

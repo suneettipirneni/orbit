@@ -19,7 +19,7 @@ edits on disk. The client cache alone does not persist them.
 
 ## Connect a profile that might be local
 
-Use [`createProfileAdapter`](src/profile-adapter.ts) when the app can open both
+Use [`createProfileAdapter`](src/profile/adapter.ts) when the app can open both
 paired and unpaired profiles. The owner is the process with access to the
 database. Give it two operations per channel. The client checks for a stored
 link before the first transfer on each channel, including media.
@@ -46,7 +46,7 @@ const disconnect = client.connect(adapter);
 [React Native](../../apps/mobile/src/sync.ts) receives JSON strings from Expo.
 [Desktop and web](../../apps/web/src/components/sync/workspace-sync.ts) receive
 typed objects and pass the second argument to `step`, an `AbortSignal`, to
-their local request. Both use the same [runtime checks](src/profile-progress.ts).
+their local request. Both use the same [runtime checks](src/profile/progress.ts).
 An app without attachments can omit `media`.
 
 ```text
@@ -250,7 +250,7 @@ Keep the outbox intact, even if the relay already accepted an upload.
 See the [worked example](../../docs/sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
 
 When the relay negotiates compact deltas and there is more history to read,
-`step()` can [request one more page](src/read-ahead.ts) while the host applies
+`step()` can [request one more page](src/relay/read-ahead.ts) while the host applies
 the current one. By default it only reads when behind the server. A new
 upload takes priority over a buffered pull. Set `readAhead: false` to
 disable these pulls.
@@ -282,7 +282,7 @@ contiguous batch **after** that ID in local commit order. Return no packets
 if the ID is missing or belongs to an incomplete operation. Stores without
 this method wait for the previous batch's checkpoint before sending again.
 
-The [upload window](src/upload-window.ts) allows one follow-up upload
+The [upload window](src/relay/upload-window.ts) allows one follow-up upload
 alongside a buffered read. The upload asks for changes from the last known
 server head to avoid downloading the same history twice. Only the contiguous
 read reaches `apply`. Even if the upload already returned a conflict, the

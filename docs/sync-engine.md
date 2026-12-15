@@ -231,12 +231,12 @@ comparative measurements of Linear.
   and unsaved text. Keep a revealed card visually stable. If its content or schedule changed,
   invalidate its turn, reject stale grades and offer the updated card.
 - **Stay offline.** A local write updates the pending count without restarting
-  a failed network request. The [session loop](../packages/sync-client/src/session.ts)
+  a failed network request. The [session loop](../packages/sync-client/src/session/channel.ts)
   retries with jitter. Browser connectivity, app resume and manual retry can
   shorten that wait. Only explicit retry can resume a denied session.
 - **Know when attention matters.** Show last successful sync, pending changes, media readiness
   and device progress on demand. Following [Linear's backlog indicator](https://linear.app/docs/get-the-app),
-  the shared [client notice](../packages/sync-client/src/pending-notice.ts) stays quiet
+  the shared [client notice](../packages/sync-client/src/session/pending-notice.ts) stays quiet
   for ordinary saves. Orbit's thresholds are ten operations or ten seconds with
   unsent work. The [React hook](../packages/react-hooks/src/use-live-query.ts)
   subscribes only to the resulting message. A [browser test](../apps/sync/test/pending-browser.test.ts)
@@ -341,9 +341,9 @@ so quitting the app after a save cannot separate them.
 ```
 
 [The provider](../packages/react-hooks/src/sync-provider.ts) attaches the adapter
-while the profile is mounted. [The shared adapter](../packages/sync-client/src/profile-adapter.ts)
+while the profile is mounted. [The shared adapter](../packages/sync-client/src/profile/adapter.ts)
 checks the owner's replies for both channels. The host provides a local status
-read and one exchange per channel. [The TypeScript session](../packages/sync-client/src/session.ts) schedules
+read and one exchange per channel. [The TypeScript session](../packages/sync-client/src/session/channel.ts) schedules
 the next exchange, remembers local edits during a request, applies retry delays and
 publishes changes. This works for an imperative client without React too.
 
@@ -357,7 +357,7 @@ During a refresh, the existing deck list stays visible. A paused or
 offline device catches up when its connection resumes.
 
 The last part of the exchange currently differs across platforms. The Mac and
-browser workspace run [the TypeScript relay adapter](../packages/sync-client/src/relay.ts)
+browser workspace run [the TypeScript relay adapter](../packages/sync-client/src/relay/exchange.ts)
 in the local owner. On iOS, [the Expo adapter](../apps/mobile/src/sync.ts) asks
 [Swift](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) to exchange one page.
 The native actor can suspend during HTTP while a grade runs, read credentials
@@ -461,7 +461,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    The current protocol starts with 64 outgoing operations and permits up to 256 after
    negotiation. A compact receipt reuses only bytes from the corresponding upload.
    [Linear retries locally stored changes as connectivity returns](https://linear.app/docs/get-the-app#real-time-sync-and-offline).
-   Orbit uses one [in-memory upload position](../packages/sync-client/src/upload-window.ts)
+   Orbit uses one [in-memory upload position](../packages/sync-client/src/relay/upload-window.ts)
    per replica so another grade can reach the server during catch-up. The
    [native journal](../packages/anki-core/native/src/sync/journal.rs) locates the
    next unsent batch by the last stored ID. It retains every row until ordered
@@ -503,7 +503,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    compare it with the earlier JSON format.
    The [server read path](../apps/sync/src/log/page.rs) uses the stored byte
    lengths for new echoes and reads through the transaction's exact head.
-   The [TypeScript adapter](../packages/sync-client/src/read-ahead.ts) and
+   The [TypeScript adapter](../packages/sync-client/src/relay/read-ahead.ts) and
    [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
    can buffer one additional page while applying the current one. Orbit chose
    this bound to limit buffering. After an entire batch of at least 64 local
@@ -515,7 +515,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    [retries from disk](../apps/sync/test/upload-ahead.test.ts).
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
-   The [Rust server](../apps/sync/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/packet-encoding.ts)
+   The [Rust server](../apps/sync/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
    and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.
@@ -808,7 +808,7 @@ function SyncIndicator() {
   leaving the deck list and search in place. The [Chrome regression test](../apps/sync/test/library-read.test.ts)
   checks focus and input text through failure and recovery. For mount-only reads use the existing
   [`useAsyncRead`](../packages/react-hooks/src/use-async-read.ts) above the consuming boundary.
-- Cache by request order. The [TypeScript cache](../packages/sync-client/src/cache.ts)
+- Cache by request order. The [TypeScript cache](../packages/sync-client/src/queries/cache.ts)
   holds a bounded set of recent keys and keeps older keys only during an active
   read, subscription or optimistic edit. Releasing any of those can evict a page
   without a later navigation. React can still hold the handle in a pending
@@ -909,7 +909,7 @@ A user can keep studying indefinitely without a sync account, relay URL, encrypt
 or remote backup. The desktop and browser workspace still use a local process to own
 the database. The mobile app opens its collection directly.
 
-The [session](../packages/sync-client/src/session.ts) checks each channel's local status
+The [session](../packages/sync-client/src/session/channel.ts) checks each channel's local status
 before the first exchange. A local-only collection has no queue. A paired collection
 that is currently offline has a durable queue, even if its pending count is zero.
 Treating both as "offline" would cause pointless retries for the first and risk losing

@@ -17,7 +17,7 @@
 import { deltaWindow, standardWindow } from "./delta.ts";
 
 import type { ReadAhead, Transfer } from "./read-ahead.ts";
-import type { LogEntry, OutboxPage, Packet, RelayStore } from "./relay-types.ts";
+import type { LogEntry, OutboxPage, Packet, RelayStore } from "./types.ts";
 
 export function createUploadWindow(store: RelayStore) {
   let head = 0;

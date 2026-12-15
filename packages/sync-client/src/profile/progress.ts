@@ -4,7 +4,7 @@
 // Never turn missing data into permission to upload, a zero outbox,
 // or proof that the device has intentionally opted out of sync.
 
-import type { SyncCounts, SyncPage } from "./types.ts";
+import type { SyncCounts, SyncPage } from "../types.ts";
 
 function decode(input: unknown): unknown {
   if (typeof input !== "string") return input;

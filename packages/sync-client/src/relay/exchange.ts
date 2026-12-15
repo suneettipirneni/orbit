@@ -15,13 +15,13 @@
 import { createUploadWindow, combineUpload } from "./upload-window.ts";
 import { createReadAhead } from "./read-ahead.ts";
 import { createTransport } from "./transport.ts";
-import { RelayPause } from "./relay-response.ts";
+import { RelayPause } from "./response.ts";
 import { fetchSeedObject } from "./seed.ts";
 import { applyDeltas, deltaWindow, standardWindow } from "./delta.ts";
 
-import type { RelayAdapter, RelayOptions, OutboxPage, ExchangeResult } from "./relay-types.ts";
+import type { RelayAdapter, RelayOptions, OutboxPage, ExchangeResult } from "./types.ts";
 import type { Transfer } from "./read-ahead.ts";
-import type { SyncPage } from "./types.ts";
+import type { SyncPage } from "../types.ts";
 
 // An adapter for any host that can supply an encrypted outbox and atomic
 // apply. The browser app proxies this through its private collection owner.

@@ -12,7 +12,7 @@
 // It never lets the phone skip saving 41 through 90. Only the local
 // database advances its cursor and calculates its own new fingerprint.
 
-import type { OutboxPage, ExchangeResult } from "./relay-types.ts";
+import type { OutboxPage, ExchangeResult } from "./types.ts";
 
 function isDigest(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);

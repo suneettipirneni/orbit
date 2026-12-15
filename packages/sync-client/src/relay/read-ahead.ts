@@ -12,7 +12,7 @@
 // ordered replay, so discarding a response is safe across cancellation,
 // a partial commit, or a new local grade.
 
-import type { ExchangeResult, Packet, OutboxPage } from "./relay-types.ts";
+import type { ExchangeResult, Packet, OutboxPage } from "./types.ts";
 
 // Negotiation only takes effect once the exact buffered page is consumed.
 export interface Transfer extends ExchangeResult {

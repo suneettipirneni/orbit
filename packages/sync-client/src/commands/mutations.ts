@@ -10,10 +10,10 @@
 // its own caller, while the next edit is allowed to run. The identity check
 // in finally prevents A from removing B's place at the tail of the lane.
 
-import type { MutationOptions } from "./types.ts";
+import type { MutationOptions } from "../types.ts";
 
 // Claims expire when the local command settles. A lost local reply
-// requires a durable command receipt (see command.ts). After upload the
+// requires a durable command receipt (see receipt.ts). After upload the
 // relay independently deduplicates the encrypted operation ID.
 export function createMutations(
   onCommit: (keys: readonly string[]) => void,

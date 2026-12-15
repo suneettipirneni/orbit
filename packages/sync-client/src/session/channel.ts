@@ -25,8 +25,8 @@
 import { syncRecovery } from "./recovery.ts";
 import { localOnlyState, localProgress } from "./local-progress.ts";
 
-import type { Store, SyncAdapter, SyncClient, SyncState } from "./types.ts";
-import type { WritableStore } from "./store.ts";
+import type { Store, SyncAdapter, SyncClient, SyncState } from "../types.ts";
+import type { WritableStore } from "../store.ts";
 
 export function startSession(
   status: WritableStore<SyncState>,

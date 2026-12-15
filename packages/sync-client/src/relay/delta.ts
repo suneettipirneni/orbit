@@ -13,7 +13,7 @@
 // Only the local owner can authenticate ciphertext and commit a cursor.
 // The second case must still notify readers of the committed prefix.
 
-import type { Packet, LogEntry, ReceivedPacket, RelayStore } from "./relay-types.ts";
+import type { Packet, LogEntry, ReceivedPacket, RelayStore } from "./types.ts";
 import { readCheckpoints } from "./checkpoints.ts";
 import { supportsBase64, unpack } from "./packet-encoding.ts";
 

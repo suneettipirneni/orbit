@@ -12,13 +12,13 @@
 // distinct from a rejected edit. There is no decision to replay, and we
 // must preserve the entire queue until the operator restores the log.
 
-import type { OutboxPage, RelayOptions } from "./relay-types.ts";
+import type { OutboxPage, RelayOptions } from "./types.ts";
 import type { Transfer } from "./read-ahead.ts";
 import { pack, supportsBase64, unpackPreview } from "./packet-encoding.ts";
 import { checkpointFields } from "./checkpoints.ts";
 import { decodePage } from "./delta.ts";
 
-import { checkExchange } from "./relay-response.ts";
+import { checkExchange } from "./response.ts";
 
 const protocol = 3;
 
