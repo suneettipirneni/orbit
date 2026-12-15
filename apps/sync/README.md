@@ -1887,6 +1887,14 @@ ORBIT_REVIEW_LAUNCHES=5 ORBIT_REVIEW_TURNS=200 \
 node --test --test-name-pattern='review .* reduced' apps/sync/benchmark-review.ts
 ```
 
+Set `ORBIT_REVIEW_LARGE=1` to study mature review cards in the same
+500-deck, 100,000-card, million-review workload used for navigation.
+The runner builds a closed baseline for each condition and copies it for
+each launch. It suspends one card so incoming note edits stay outside the
+study queue. The `grades` workload adds a separate deck with 10,000 cards
+for remote grades. The baseline history ends a week before the run, so
+the peer can verify the history count separately from every new grade.
+
 Each launch opens a fresh profile, worker and browser. The benchmark pools
 individual samples before computing percentiles. Check `missingFeedback`
 alongside `feedbackFrame`, which can only time visible selections.

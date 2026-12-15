@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { conditions } from "./test/review-fixture.ts";
+import { largeLibrary } from "./test/review-library.ts";
 import { runReview } from "./test/review-run.ts";
 
 function size(name: string, fallback: number) {
@@ -12,6 +13,7 @@ function size(name: string, fallback: number) {
   );
   return value;
 }
+const large = process.env.ORBIT_REVIEW_LARGE === "1";
 const turns = size("ORBIT_REVIEW_TURNS", 16);
 const launches = size("ORBIT_REVIEW_LAUNCHES", 1);
 const timeout = 90000 + turns * 1000;
@@ -29,10 +31,11 @@ for (const mode of conditions)
       async (t) => {
         // Each child owns its renderer, database, relay and cleanup callbacks.
         // Pool raw observations. Averaging per-launch percentiles hides tails.
+        const library = large ? largeLibrary(t) : undefined;
         const runs: Awaited<ReturnType<typeof runReview>>[] = [];
         for (let launch = 1; launch <= launches; launch++) {
           await t.test("launch " + launch, { timeout }, async (child) => {
-            runs.push(await runReview(child, mode, motion, turns, launch));
+            runs.push(await runReview(child, mode, motion, turns, launch, library));
           });
           assert.equal(runs.length, launch, "No partial report after a failed launch");
         }
@@ -43,6 +46,7 @@ for (const mode of conditions)
         const visible = samples.map((s) => s.feedbackFrame).filter((n) => n > 0);
         console.log({
           mode,
+          large,
           motion,
           launches,
           turns,

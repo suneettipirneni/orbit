@@ -5,6 +5,7 @@ import type { TestContext } from "node:test";
 import { chromium } from "playwright-core";
 import { reviewFixture, type ReviewMode } from "./review-fixture.ts";
 import { verifyOfflineRestart } from "./review-restart.ts";
+import type { ReviewLibrary } from "./review-library.ts";
 import { gradeTiming } from "./grade-timing.ts";
 
 export async function runReview(
@@ -13,9 +14,10 @@ export async function runReview(
   motion: boolean,
   turns: number,
   launch: number,
+  library?: ReviewLibrary,
 ) {
   const busy = mode === "catch-up" || mode === "grades";
-  const fixture = await reviewFixture(t, mode, turns);
+  const fixture = await reviewFixture(t, mode, turns, library);
   const { engine, cleanup, answers, api, release, backlog, network } = fixture;
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   cleanup.push(() => browser.close());
@@ -46,7 +48,7 @@ export async function runReview(
     await page.locator('.queue button[aria-label="Default"]').first().click();
     await page.getByRole("button", { name: "Study deck", exact: true }).click();
   } else await page.getByRole("button", { name: "Start studying Default" }).click();
-  const qa = page.frameLocator('iframe[title="Study card"]').locator("#qa");
+  const qa = page.frameLocator('main:not([inert]) iframe[title="Study card"]').locator("#qa");
   await qa.waitFor();
   await page
     .locator('.study-stage[data-rendered="question"] button[title="Show answer (Space)"]:enabled')

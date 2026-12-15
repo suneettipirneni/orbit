@@ -347,6 +347,48 @@ one Easy grade for each prompt on the other device. The runner then closed
 the browser and collection owner, reopened the collection and compared
 both replicas, including scheduling state, review history and sync versions.
 
+### Reviewing a large collection during replay
+
+The [large review workload](../apps/sync/test/review-library.ts) starts with
+500 decks, 100,000 mature cards and a million past reviews. The last
+historical answer is a week old. One card stays suspended so repeated
+remote edits to that note never change a prompt under study. Grade replay
+adds 10,000 cards in a separate deck tree with answers from two days ago.
+
+On an Apple M1 Mac running macOS 27.2.1 and headless Chrome 159.0.8154.59,
+each condition ran two fresh launches of 560 grades with the production
+web bundle, a 390 × 790 viewport and reduced motion. Each launch started
+from a copy of its condition's closed seed. The two replay rows count only
+keypresses after the first remote change and before all 10,000 arrived.
+The runner paced incoming pages at 4.2 seconds per call to keep replay
+active throughout study. This run measures responsiveness during replay.
+See the separate network benchmark below for drain times.
+
+| Condition    | Samples | Feedback p95 | Feedback p99 | Next usable p95 | Next usable p99 |
+| ------------ | ------: | -----------: | -----------: | --------------: | --------------: |
+| Local only   |   1,120 |      13.6 ms |      15.5 ms |         34.1 ms |         35.6 ms |
+| Note replay  |   1,048 |      13.5 ms |      14.7 ms |         34.7 ms |         39.1 ms |
+| Grade replay |   1,049 |      12.5 ms |      15.6 ms |         35.3 ms |         41.0 ms |
+
+Across all 3,360 grades, including those outside the replay window, Chrome
+sampled every rating selection and zero blank frames. No extra queue or
+face requests occurred. The largest difference in next-card p95 against
+local study was 1.2 ms. The [peer check](../apps/sync/test/review-delivery.ts)
+counted the million historical entries separately and matched every
+new Easy grade to a distinct prompt. Schedules, content, review history
+and versions matched after reopening both replay workloads.
+
+The [offline restart test](../apps/sync/test/review-restart.test.ts)
+also closed the browser page and worker after 200 mature reviews with
+the relay stopped. Reopening recovered 200 pending answers and the next
+prompt. The peer received those answers and one further grade submitted
+after reconnect. This separate test does not contribute timing samples.
+
+These are animation frame samples. Actual display refresh and power mode
+were unavailable. The test uses plain text prompts and unrelated remote
+changes. It leaves rich cards, physical devices and edits to the card on
+screen outside these figures.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers
@@ -601,5 +643,7 @@ for run in 1 2 3; do node apps/sync/benchmark-stock.ts; done
 # Requires Google Chrome
 pnpm --filter @orbit/web build
 node --test apps/sync/benchmark-review.ts
+ORBIT_REVIEW_LARGE=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=560 \
+  node --test --test-name-pattern='review (local|catch-up|grades) reduced' apps/sync/benchmark-review.ts
 node --test apps/sync/benchmark-navigation.ts
 ```

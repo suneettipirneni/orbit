@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { openCollection } from "@orbit/anki-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { limitCommands } from "../../../packages/collection/src/native/decks/limits.ts";
+import { prepareCards, type ReviewLibrary } from "./review-library.ts";
 import { reviewNetwork } from "./review-network.ts";
 import { delayRelay } from "./relay-latency.ts";
 import { fixture } from "./fixture.ts";
@@ -24,47 +24,25 @@ export const conditions = [
 ] as const;
 export type ReviewMode = (typeof conditions)[number];
 
-export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16) {
+export async function reviewFixture(
+  t: TestContext,
+  mode: ReviewMode,
+  turns = 16,
+  library?: ReviewLibrary,
+) {
   const { mac, phone, config, connect, startRelay, cleanup } = fixture(t);
   const local = mode === "local";
   const directory = local ? join(mac, "local") : mac;
   if (local) mkdirSync(directory);
   const databasePath = join(directory, "collection.anki2");
   const backlog = mode === "catch-up" || mode === "grades" ? 10000 : 0;
-  const answers = new Map<string, string>();
+  if (library) copyFileSync(library.path, databasePath);
+  let answers: Map<string, string>;
   {
-    // Create the baseline from note fields only. A paired collection
-    // always requires its credentials, even when the relay is stopped.
-    using db = openCollection(databasePath, { create: local });
-    const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
-    function add(fields: string[]) {
-      const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
-      note.fields = fields;
-      db.invoke("AddNote", { note, deckId: "1" });
-    }
-    if (local) {
-      using seed = openCollection(join(mac, "collection.anki2"));
-      for (const [fields] of seed.query("SELECT flds FROM notes ORDER BY id"))
-        add(String(fields).split("\x1f"));
-    }
-    // Keep another prompt beyond the final sample. Raising the limit
-    // through the ordinary editor before pairing avoids testing a queue
-    // that ends after Anki's default daily allowance.
-    if (turns >= 20) {
-      const limits = limitCommands(db);
-      const { ticket, overrides } = limits.deckLimits({ deckId: 1 });
-      limits.saveDeckLimits({
-        ticket,
-        overrides: { ...overrides, deckNew: turns + 1, deckReview: turns + 1 },
-      });
-    }
-    for (let n = 2; n < Math.max(26, turns + 3); n++)
-      add(["What is " + n + " squared?", String(n ** 2)]);
-    for (const [fields] of db.query("SELECT flds FROM notes")) {
-      const [question, answer] = String(fields).split("\x1f");
-      answers.set(question, answer);
-    }
+    using db = openCollection(databasePath, { create: local && !library });
+    answers = prepareCards(db, mac, local, turns, library);
     if (mode === "grades") importDeck(db, mac, backlog, 1);
+    if (library && !local) db.invoke("OrbitSync", { action: "enable", key: config.key });
   }
   let peer: ReturnType<typeof connect> | undefined;
   let checkBacklog: ReturnType<typeof reviewBacklog> | undefined;
@@ -140,6 +118,7 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     restoreRelay: () => startRelay(Number(new URL(config.url).port)),
     cleanup,
     answers,
+    library,
     api,
     release,
     backlog,

@@ -10,7 +10,7 @@ import type { fixture } from "../fixture.ts";
 
 export type Mode = "local" | "healthy" | "offline" | "stalled";
 
-export function seed(folder: string) {
+export function seed(folder: string, historyEnd = Date.now()) {
   const path = join(folder, "baseline.anki2");
   using db = openCollection(path, { create: true });
   seedBrowserLibrary(db);
@@ -20,7 +20,7 @@ export function seed(folder: string) {
     `INSERT INTO revlog WITH RECURSIVE series(i) AS
     (SELECT 0 UNION ALL SELECT i+1 FROM series WHERE i<999999)
     SELECT ? - (1000000-i)*31000,(SELECT min(id) FROM cards)+i%100000,-1,3,14,7,2500,6000,1 FROM series`,
-    [Date.now()],
+    [historyEnd],
   );
   db.query("UPDATE cards SET type=2,queue=2,reps=10,ivl=14,factor=2500,due=0");
   assert.deepEqual(

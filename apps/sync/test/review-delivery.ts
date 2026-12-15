@@ -77,8 +77,18 @@ export async function verifyDelivery(
     assert.equal(result.conflicts, 0);
   }
   // Keep orphaned rows in the result so a broken card reference fails the test.
+  // Bound the result shipped across the JS bridge. Seed history ends
+  // a week ago, before both the two-day backlog and today's keypresses.
+  // Check the total too so losing old rows cannot make this pass.
+  if (fixture.library) {
+    assert.deepEqual(
+      peer.db.query("SELECT count(*) FROM revlog WHERE id<=?", [fixture.library.historyEnd]),
+      [[1000000]],
+    );
+  }
   const prompts = peer.db.query(
-    "SELECT n.flds, r.ease FROM revlog r LEFT JOIN cards c ON c.id=r.cid LEFT JOIN notes n ON n.id=c.nid",
+    "SELECT n.flds, r.ease FROM revlog r LEFT JOIN cards c ON c.id=r.cid LEFT JOIN notes n ON n.id=c.nid WHERE r.id>?",
+    [fixture.library?.historyEnd ?? 0],
   );
   assert.equal(prompts.length, seen.size + (replayingGrades ? fixture.backlog : 0));
   const remaining = new Set(seen);

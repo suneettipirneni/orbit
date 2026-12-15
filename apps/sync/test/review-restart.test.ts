@@ -12,3 +12,16 @@ test(
     await runReview(t, "offline", false, 20, 1);
   },
 );
+
+// Mature reviews have a separate daily cap and a different scheduling
+// path. Use the full history here so treating old grades as today's work
+// cannot silently pass a check on a collection of new cards.
+test(
+  "offline study reopens at the review limit with a million past answers",
+  { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 120000 },
+  async (t) => {
+    const { largeLibrary } = await import("./review-library.ts");
+    const { runReview } = await import("./review-run.ts");
+    await runReview(t, "offline", false, 200, 1, largeLibrary(t));
+  },
+);
