@@ -24,6 +24,7 @@ extension Collection {
     }
 
     func pairedSets(id: String? = nil, includeRefs: Bool = true) throws -> [StudySet] {
+        try retryShelfImportIfNeeded()
         var query: Object = ["action": "studySets", "refs": includeRefs]
         if let id { query["id"] = id }
         let result = try call("OrbitSync", query)
@@ -74,6 +75,7 @@ extension Collection {
     }
 
     private func commitSet(_ edit: Object) throws {
+        try retryShelfImportIfNeeded()
         try call("OrbitSync", ["action": "editStudySet", "edit": edit])
     }
 }

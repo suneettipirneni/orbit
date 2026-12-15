@@ -3,6 +3,37 @@ import Testing
 @testable import OrbitAnki
 
 extension OrbitSyncTests {
+    @Test func damagedFirstImportDoesNotBlockOfflineGrades() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (mac, phone) = try await replicas(at: root)
+        let folder = root.appending(path: "B")
+        let file = folder.appending(path: "study-sets.json")
+        let damaged = Data("{".utf8)
+        try damaged.write(to: file)
+
+        // Even the first operation after launch must work without the
+        // shelf. A failed shelf write must not leave a second packet.
+        let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
+        let card = try #require(try await phone.next(deck.deckId))
+        await #expect(throws: DecodingError.self) {
+            try await phone.updateSet("Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)], remove: false)
+        }
+        #expect(try await phone.pendingOperations() == 0)
+        try await phone.grade(card.id, .easy)
+        try await phone.closeShelfForRestart()
+
+        let reopened = Collection(folder: folder)
+        #expect(try await reopened.pendingOperations() == 1)
+        let upload = try await reopened.firstChange()
+        _ = try await mac.applyOrbit(1, id: upload.id, body: upload.body, verdict: "accepted")
+        _ = try await reopened.applyOrbit(1, id: upload.id, body: upload.body, verdict: "accepted")
+        #expect(try await reopened.pendingOperations() == 0)
+        #expect(try await reopened.savedGrades() == [4])
+        #expect(try await mac.savedGrades() == [4])
+        #expect(try Data(contentsOf: file) == damaged)
+    }
+
     @Test func damagedLegacyShelfCannotHideAnImportedSet() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

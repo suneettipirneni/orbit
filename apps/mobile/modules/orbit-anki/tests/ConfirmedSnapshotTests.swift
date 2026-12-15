@@ -28,10 +28,10 @@ struct ConfirmedSnapshotTests {
         let phone = Collection(folder: target, requiresPairing: true)
         // The verification read sees position two but cannot commit it.
         // Position one must be usable immediately, without any sync step.
-        #expect(try await phone.snapshotReviews() == [4])
+        #expect(try await phone.savedGrades() == [4])
         let page = try #require(try await phone.syncOrbit(wait: false))
         #expect(page.cursor == 2 && page.pending == 0)
-        #expect(try await phone.snapshotReviews() == [4, 4])
+        #expect(try await phone.savedGrades() == [4, 4])
         let turn = try #require(try await phone.next("1"))
         try await phone.grade(turn.id, .easy)
         // The grade and note share a collection queue. The recording
@@ -44,7 +44,7 @@ struct ConfirmedSnapshotTests {
         #expect(try await phone.attachmentCount() == 1)
         try await phone.closeShelfForRestart()
         let reopened = Collection(folder: target, requiresPairing: true)
-        #expect(try await reopened.snapshotReviews() == [4, 4, 4])
+        #expect(try await reopened.savedGrades() == [4, 4, 4])
         _ = try await reopened.orbitPause(true)
         try await reopened.closeShelfForRestart()
         let image = target.appending(path: "collection.media/local.png")
@@ -64,7 +64,7 @@ struct ConfirmedSnapshotTests {
         #expect(try Data(contentsOf: image) == Data("offline".utf8))
         let recovered = Collection(folder: target, requiresPairing: true)
         #expect(try await recovered.orbitPause(nil) == true)
-        #expect(try await recovered.snapshotReviews() == [4, 4, 4])
+        #expect(try await recovered.savedGrades() == [4, 4, 4])
         #expect(try await recovered.attachmentCount() == 1)
         _ = try await recovered.orbitPause(false)
         let saved = try #require(try await recovered.syncOrbit(wait: false))
@@ -75,15 +75,5 @@ struct ConfirmedSnapshotTests {
         }
         #expect(try await recovered.attachmentCount() == 0)
         try await recovered.closeShelfForRestart()
-    }
-}
-
-extension Collection {
-    fileprivate func pendingOperations() throws -> Int {
-        try call("OrbitSync", ["action": "status"]).read("pending")
-    }
-
-    fileprivate func snapshotReviews() throws -> [Int] {
-        try rows("SELECT ease FROM revlog ORDER BY id", []).compactMap { $0.first as? Int }
     }
 }

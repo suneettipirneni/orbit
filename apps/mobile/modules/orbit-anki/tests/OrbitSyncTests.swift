@@ -8,6 +8,14 @@ struct Envelope: Decodable, Sendable {
 }
 
 extension Collection {
+    func pendingOperations() throws -> Int {
+        try call("OrbitSync", ["action": "status"]).read("pending")
+    }
+
+    func savedGrades() throws -> [Int] {
+        try rows("SELECT ease FROM revlog ORDER BY id", []).map { try #require($0.first as? Int) }
+    }
+
     func firstChange() throws -> Envelope {
         let page = try call("OrbitSync", ["action":"pending"])
         let entries: [Object] = try page.read("packets")

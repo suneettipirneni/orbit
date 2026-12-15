@@ -66,7 +66,8 @@ extension Collection {
         try openIfNeeded()
         var shelf: StudyShelf
         if orbitLink != nil {
-            // Opening a paired profile already checked the Rust import
+            shelf = StudyShelf(sets: try pairedSets(includeRefs: includeRefs))
+            // The paired read above already checked the Rust import
             // receipt. The old file may now be missing or damaged. Only
             // private activity history can still need it. Never write an
             // empty shelf over unreadable data, or hide a migration failure.
@@ -76,7 +77,6 @@ extension Collection {
                 }
                 checkedLegacyHistory = true
             }
-            shelf = StudyShelf(sets: try pairedSets(includeRefs: includeRefs))
         } else {
             shelf = try readShelf()
         }

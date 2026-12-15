@@ -2,12 +2,6 @@ import Foundation
 import Testing
 @testable import OrbitAnki
 
-extension Collection {
-    fileprivate func pendingDraftCount() throws -> Int {
-        try call("OrbitSync", ["action": "status"]).read("pending")
-    }
-}
-
 extension OrbitSyncTests {
     @Test func incomingEditWhileTypingPreservesOtherFieldsAndRechecksEveryChoice() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -55,7 +49,7 @@ extension OrbitSyncTests {
                 #expect(comparison.differences.map(\.saved) == [theirs.fields[0], theirs.tags])
                 #expect(comparison.draft.fields == ["Unsaved question", theirs.fields[1]])
                 #expect(try await phone.detail(id).draft.fields == theirs.fields)
-                #expect(try await phone.pendingDraftCount() == 0)
+                #expect(try await phone.pendingOperations() == 0)
                 // Keep typing while a second peer edit arrives. The previous
                 // comparison authorizes no overwrite of that later change.
                 mine = comparison.draft
@@ -63,7 +57,7 @@ extension OrbitSyncTests {
         }
         mine.tags = "peer4"
         try await phone.save(mine)
-        #expect(try await phone.pendingDraftCount() == 1)
+        #expect(try await phone.pendingOperations() == 1)
         let final = try await phone.firstChange()
         _ = try await mac.applyOrbit(5, id: final.id, body: final.body, verdict: "accepted")
         let saved = try await mac.detail(id).draft
@@ -82,9 +76,9 @@ extension OrbitSyncTests {
             try await phone.saveDeck("Physics", id: deck.deckId, expectedPath: deck.name)
         }
         try await phone.saveDeck("Science", id: deck.deckId, expectedPath: deck.name)
-        #expect(try await phone.pendingDraftCount() == 0)
+        #expect(try await phone.pendingOperations() == 0)
         try await phone.saveDeck("Physics", id: deck.deckId, expectedPath: "Science")
-        #expect(try await phone.pendingDraftCount() == 1)
+        #expect(try await phone.pendingOperations() == 1)
     }
     @Test func missingRevisionOrChangedLayoutCannotWriteTheOriginalNote() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -104,7 +98,7 @@ extension OrbitSyncTests {
         await #expect(throws: OrbitError.self) { try await phone.save(mismatched) }
         try await phone.save(original)
         #expect(try await phone.detail(id).draft.fields == original.fields)
-        #expect(try await phone.pendingDraftCount() == 0)
+        #expect(try await phone.pendingOperations() == 0)
     }
 
     @Test func draftCannotCreateACardInADeckRemovedWhileTyping() async throws {
@@ -117,7 +111,7 @@ extension OrbitSyncTests {
         let removal = try await mac.firstChange()
         _ = try await phone.applyOrbit(1, id: removal.id, body: removal.body, verdict: "accepted")
         await #expect(throws: OrbitError.self) { try await phone.save(draft) }
-        #expect(try await phone.pendingDraftCount() == 0)
+        #expect(try await phone.pendingOperations() == 0)
         #expect(try await phone.search("New question", scope: "", deckID: nil).isEmpty)
     }
 }

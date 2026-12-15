@@ -16,6 +16,7 @@ actor Collection {
     private let requiresPairing: Bool
     private var backend: Backend?
     var orbitLink: OrbitLink?
+    private var shelfImportPending = false
     var checkedLegacyHistory = false
     var exchanging = false
     var orbitUploads = RelayUploadWindow()
@@ -67,11 +68,28 @@ actor Collection {
         // the outbox. A retry after repair must start with a fresh handle.
         let handle = try Backend()
         if let link = try handle.openProfile(in: folder, requiresPairing: requiresPairing) {
-            try importStudyShelf(handle)
+            // Import valid shelves eagerly so another device sees the sets
+            // even if the user only studies here. A legacy file failure
+            // belongs to the shelf. Profile and outbox checks above must
+            // still succeed before any card can be edited.
+            do {
+                try importStudyShelf(handle)
+            } catch {
+                shelfImportPending = true
+            }
             orbitLink = link
         }
         backend = handle
         return handle
+    }
+
+    // Every paired set read or write retries a failed import first.
+    // Rust commits the sets and receipt together. Until that succeeds,
+    // propagate the error instead of presenting an empty, editable shelf.
+    func retryShelfImportIfNeeded() throws {
+        guard shelfImportPending else { return }
+        try perform(importStudyShelf)
+        shelfImportPending = false
     }
 
     // A method name cannot tell us whether a packet was saved. OrbitSync
