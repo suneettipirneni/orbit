@@ -68,7 +68,9 @@ export function SyncScreen({ profile, revision }: { profile: string; revision: n
               <header className="mt-7 mb-5 max-w-5xl">
                 <ScreenTitle>Collection sync</ScreenTitle>
                 <p className="mt-1 text-control text-muted-foreground">
-                  Keep your study progress together across devices.
+                  {info.signedIn
+                    ? "Keep your study progress together across devices."
+                    : "This collection is local. You can study and edit without an account or sync server."}
                 </p>
               </header>
               <Card className="mb-6 max-w-5xl gap-0 py-0">

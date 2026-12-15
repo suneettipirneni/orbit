@@ -40,6 +40,11 @@ Start with a note, import an Anki deck package from Files, or choose the optiona
 
 The filter menu includes due, new, learning, review, marked, suspended and buried cards. Choose **Note types & templates** to preview a saved example or browse matching cards. Open a card to switch between Front, Back and Fields. Editing an existing note exposes its Anki HTML.
 
+The default collection works without a sync server or account. Decks, notes, reviews and
+progress are saved on this device. If you've paired a separate copy, choose
+**+ → Orbit Sync → Original collection** and reopen Orbit to study locally again.
+Switching collections keeps the two histories separate.
+
 Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export transfer copies and do not reconcile review histories.
 
 On `next`, choose **+ → Orbit Sync** to [pair a separate test copy](../sync/README.md#join-from-another-device)

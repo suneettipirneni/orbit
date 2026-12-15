@@ -2,6 +2,16 @@
 
 Orbit is a local-first Electron app for Anki collections. The workspace, editor and reviewer run in React. Electron hosts the native menus and a private TypeScript loopback API. A supervised Node utility process owns the live collection and calls Anki’s Rust engine through Node-API. Keeping the owner in its own process lets the API read committed SQLite snapshots while Anki schedules reviews.
 
+## Use Orbit without sync
+
+A fresh installation opens a local collection. Create decks, edit cards and study without
+an account or sync server. Grades, schedules, media and review history stay on that device.
+Keep a separate backup. Syncing between devices is [optional](apps/sync/README.md).
+
+On Mac, use **File → Switch Profile… → Manage profiles… → New profile** for an empty local
+collection alongside an existing linked one. The browser workspace uses Orbit's local
+collection process to read and write files. It works without the Rust sync server.
+
 ## Orbit on iPhone and iPad
 
 The [Expo and React Native app](apps/mobile/README.md) uses the same Anki engine with a separate on-device collection. Transfer decks as `.apkg` files.

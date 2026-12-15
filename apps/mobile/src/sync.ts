@@ -27,8 +27,10 @@ export const syncClient = createSyncClient({
   },
 });
 export const mobileAdapter: SyncAdapter = {
+  requireLocalLink: true,
   local: async () => JSON.parse(await db.orbitLocalStatus()),
   media: {
+    requireLocalLink: true,
     local: async () => JSON.parse(await db.orbitMediaStatus()),
     async step(wait: boolean) {
       return JSON.parse(await db.syncOrbitMedia(wait));

@@ -116,7 +116,7 @@ It never awards credit based on a test count.
 
 - [x] Document [self-hosting, backup, restore and repair](../apps/sync/README.md).
 - [x] Exercise [legacy Anki sync](../packages/collection/test/native-sync.test.ts) separately from Orbit replication.
-- [ ] **Partial** Enforce one sync mode across startup, manual commands, timers, restore and quit. [Owner routing](../packages/collection/src/native/worker.ts) guards paired profiles.
+- [ ] **Partial** Enforce one sync mode across startup, manual commands, timers, restore and quit. [Owner routing](../packages/collection/src/native/worker.ts) guards paired profiles. Local-only checks cover the [scheduler](../packages/sync-client/test/local-only.test.js), [Mac and browser](../apps/sync/test/local-only.test.ts) and [iOS](../apps/mobile/modules/orbit-anki/tests/LocalOnlyTests.swift).
 - [ ] Offer a resumable opt-in Anki migration with a final sync choice, inventory, backup and verified cutover.
 - [ ] Drill rollback after new Orbit edits, preserving both the current copy and the old remote.
 - [ ] Provide redacted diagnostics, queue age and lag, and pause controls that preserve local capture.

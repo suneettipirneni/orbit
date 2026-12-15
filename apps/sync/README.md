@@ -1,5 +1,9 @@
 # Self-host Orbit Sync
 
+**Sync is optional.** For a [local collection](../../README.md#use-orbit-without-sync),
+skip this guide. The app can store decks, media, edits and study progress on one device
+without provisioning a server or credentials. Keep a backup of that device's collection.
+
 This experimental Rust service runs independently of the desktop app, AnkiWeb and Node.
 One process serves one private collection. It stores encrypted changes and makes
 version decisions in SQLite.

@@ -43,6 +43,7 @@
 import type { LiveQuery, SyncClient, SyncState } from "./types.ts";
 import type { ConflictHost } from "./conflict-types.ts";
 import { createInbox } from "./conflicts.ts";
+import { localOnlyState } from "./local-progress.ts";
 import { startSession } from "./session.ts";
 import { createCache } from "./cache.ts";
 import { createMutations } from "./mutations.ts";
@@ -67,9 +68,7 @@ export function createSyncClient({
   conflicts,
 }: { capacity?: number; conflicts?: ConflictHost } = {}): SyncClient {
   const cache = createCache(capacity);
-  const status = store<SyncState>(
-    Object.freeze({ cursor: 0, pending: 0, conflicts: 0, offline: false, lastSync: 0 }),
-  );
+  const status = store<SyncState>(localOnlyState);
   // Media has independent backpressure, retries, and subscribers. A stalled
   // transfer must never delay an edit or notify every collection consumer.
   const media = store(status.getSnapshot());

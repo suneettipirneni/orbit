@@ -13,6 +13,16 @@
 import type { SyncAdapter, SyncPage, SyncState } from "./types.ts";
 import type { WritableStore } from "./store.ts";
 
+// Unpaired profiles stay at this snapshot. Reusing its identity also
+// means confirming the default mode doesn't trigger a React render.
+export const localOnlyState: SyncState = Object.freeze({
+  cursor: 0,
+  pending: 0,
+  conflicts: 0,
+  offline: false,
+  lastSync: 0,
+});
+
 type Counts = Pick<SyncPage, "cursor" | "pending" | "conflicts" | "receiving" | "seedRemaining">;
 
 // A local count can outrun a transport response on the way back across
@@ -51,24 +61,32 @@ export function localProgress(
       : { cursor, pending, conflicts };
   }
 
-  async function refresh() {
-    if (!adapter.local) return;
+  async function refresh(requireLink = false) {
+    if (!adapter.local) {
+      if (requireLink) throw Error("Profile discovery needs a local status reader.");
+      return;
+    }
     cancel();
     const reading = generation;
     const initial = status.getSnapshot();
     try {
       const local = await adapter.local();
-      if (!local || reading !== generation) return;
+      if (local === null) return false;
+      if (reading !== generation) return true;
       const current = status.getSnapshot();
       // A newer receipt may already have resolved a conflict at this
       // cursor. Never replace it with a stale local read.
-      if (older(local, current) || (current !== initial && !older(current, local))) return;
+      if (older(local, current) || (current !== initial && !older(current, local))) return true;
       const next = counts(local);
       if ((Object.keys(next) as (keyof Counts)[]).every((key) => current[key] === next[key]))
-        return;
+        return true;
       status.publish(Object.freeze({ ...current, ...next }));
-    } catch {
-      // Transport owns error reporting. A status read must never fail a save.
+      return true;
+    } catch (error) {
+      // A failed discovery tells us nothing about the profile. The
+      // session may retry it. Ordinary count refreshes are best effort
+      // and must never turn a successful save into a failed one.
+      if (requireLink) throw error;
     }
   }
 

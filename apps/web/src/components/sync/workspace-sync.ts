@@ -50,8 +50,10 @@ export const client = createSyncClient({
   },
 });
 export const adapter: SyncAdapter = {
+  requireLocalLink: true,
   local: () => request("orbitLocalStatus", {}),
   media: {
+    requireLocalLink: true,
     local: () => request("orbitMediaStatus", {}),
     changed: publishMedia,
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),

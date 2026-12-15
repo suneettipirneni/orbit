@@ -104,6 +104,13 @@ export interface SyncPage extends SyncRecovery {
  * saving part of a batch to give local commands a turn.
  */
 export interface SyncAdapter {
+  /**
+   * Set on a channel that can open a local-only profile. Before the
+   * first exchange, read local() to establish whether a link exists.
+   * A null result keeps the channel dormant until a new connection.
+   * A rejected read is retryable and never authorizes an exchange.
+   */
+  requireLocalLink?: boolean;
   /** Hydrate local backlog and conflict counts even when the relay is unreachable. */
   local?(): Promise<Pick<
     SyncPage,

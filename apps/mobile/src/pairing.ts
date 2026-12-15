@@ -33,7 +33,7 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
   if (!db.hasOrbitProfile()) {
     Alert.alert(
       "Pair with Orbit Sync?",
-      "Choose a private invitation from a Mac you trust. Orbit will open a separate copy of that collection after restart. Larger media libraries download while you study. Your current cards stay here. This feature is experimental.",
+      "Orbit works without an account or sync server. To try experimental sync, choose a private invitation from a Mac you trust. After restart, Orbit opens a separate copy and downloads media as you study. Your current cards stay here.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Choose invitation", onPress: () => begin(pair) },

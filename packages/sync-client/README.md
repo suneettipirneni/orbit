@@ -10,6 +10,29 @@ If you're new to sync, [follow one offline answer](../../docs/sync-walkthrough.m
 local save to the server's decision and back. The [client entry point](src/index.ts) has
 a diagram of how the pieces fit together.
 
+## Use the same client without a server
+
+For a local-only app, create one `createSyncClient()` per collection and skip `connect`.
+React can mount `<SyncProvider client={client}>` without an adapter. The hooks still
+subscribe to snapshots with `useSyncExternalStore`. The collection owner saves grades and
+edits on disk. The client cache alone does not persist them.
+
+Orbit can open either kind of profile. Each adapter (collection and media) sets
+`requireLocalLink: true` and asks the local owner once before starting transfers.
+
+```text
+local reads and mutations ----------------------> on-device collection
+                                                        |
+background session --> local() ---- null --------------> stay local
+                                 +- counts ------------> exchange pages
+                                 +- error -------------> retry local check
+```
+
+A linked device in airplane mode still returns counts. Its queue survives restart and
+retries when the connection returns. An unlinked device skips transfers even after an
+online event. A missing key on a paired profile is an error. Only the owner can confirm
+that a profile is unlinked. Dispose the old client when changing collections.
+
 ## Imperative JavaScript
 
 Run this ES module from the repository root with Node 24. The example uses memory in place of a

@@ -837,6 +837,19 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   Packaged app checks, longer fault simulations, performance runs and physical device
   traces remain separate rollout work.
 
+### Local collections
+
+Local-only is the default for a fresh installation and remains a permanent choice.
+A user can keep studying indefinitely without a sync account, relay URL, encryption key
+or remote backup. The desktop and browser workspace still use a local process to own
+the database. The mobile app opens its collection directly.
+
+The [session](../packages/sync-client/src/session.ts) checks each channel's local status
+before the first exchange. A local-only collection has no queue. A paired collection
+that is currently offline has a durable queue, even if its pending count is zero.
+Treating both as "offline" would cause pointless retries for the first and risk losing
+unsent work on the second. Never remove a link file to convert a paired collection.
+
 ### Transition off Anki Cloud
 
 1. Give each profile exactly one mode, `local`, `anki` or `orbit`. Keep existing choices.

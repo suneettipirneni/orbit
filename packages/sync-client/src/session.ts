@@ -23,7 +23,7 @@
 // ends this session.
 
 import { syncRecovery } from "./recovery.ts";
-import { localProgress } from "./local-progress.ts";
+import { localOnlyState, localProgress } from "./local-progress.ts";
 
 import type { SyncAdapter, SyncClient, SyncState } from "./types.ts";
 import type { WritableStore } from "./store.ts";
@@ -43,14 +43,33 @@ export function startSession(
     waiting = false,
     failures = 0;
   const local = localProgress(status, adapter, scope);
+  // Profile identity lasts for this connection. A missing link is a
+  // normal choice, independent of whether Wi-Fi is currently available.
+  //
+  // local status ---- null ------> no exchange, even after foreground
+  //               +-- counts ----> ordinary sync, including offline work
+  //               +-- error -----> retry discovery, never assume a link
+  //
+  // Keep local reads and mutations independent of this background check.
+  // Mounting a different profile creates a fresh connection.
+  let checkingLink = !!adapter.requireLocalLink;
+  let localOnly = false;
+  function disable() {
+    localOnly = true;
+    local.cancel();
+    clearTimeout(timer);
+    // Clear any earlier offline warning or counts. Keep the subscription
+    // alive because other tabs still need to hear about local edits.
+    status.publish(localOnlyState);
+  }
   function schedule(delay: number, wait = false) {
-    if (closed || paused || !active) return;
+    if (closed || localOnly || paused || !active) return;
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
   }
   function wake(reconnect = false) {
-    if (closed || !active) return;
-    local.written();
+    if (closed || localOnly || !active) return;
+    if (!checkingLink) local.written();
     // Interrupt an idle long poll on local writes. If an exchange is already
     // pushing changes, dirty schedules a second pass after that page settles.
     dirty = true;
@@ -60,23 +79,25 @@ export function startSession(
     if (!request && (!failures || reconnect)) schedule(0);
   }
   async function run(wait: boolean) {
-    if (request || closed || !active) return;
+    if (request || closed || localOnly || !active) return;
     request = new AbortController();
     waiting = wait;
     dirty = false;
     let delay = 0,
       nextWait = false;
     try {
+      if (checkingLink) {
+        const linked = await local.refresh(true);
+        if (closed) return;
+        if (!linked) return disable();
+        checkingLink = false;
+        if (!active || request.signal.aborted) return;
+      }
       const page = await adapter.step(wait, request.signal);
       // Native bridges may finish a request after unmount or a profile
       // switch. A detached session can no longer publish into this client.
       if (closed) return;
-      if (!page) {
-        // A local-only profile has no outbox to sample on each grade.
-        active = false;
-        local.cancel();
-        return;
-      }
+      if (!page) return disable();
       // A native idle request can wake with just local progress. Publish
       // any committed prefix without claiming a successful connection.
       const prior = status.getSnapshot();
@@ -141,7 +162,7 @@ export function startSession(
         const previous = status.getSnapshot();
         if (!previous.offline) {
           status.publish(Object.freeze({ ...previous, offline: true }));
-          void local.refresh();
+          if (!checkingLink) void local.refresh();
         }
         delay = Math.min(60000, 500 * 2 ** Math.min(failures, 7)) * (0.75 + Math.random() / 2);
       }
@@ -151,7 +172,7 @@ export function startSession(
       schedule(delay, nextWait);
     }
   }
-  void local.refresh();
+  if (!checkingLink) void local.refresh();
   const resume = () => wake(true);
   const unsubscribe = adapter.subscribe?.(() => wake(), resume);
   schedule(0);
@@ -162,7 +183,7 @@ export function startSession(
       resume();
     },
     setActive(value: boolean) {
-      if (active === value) return;
+      if (localOnly || active === value) return;
       active = value;
       if (value) resume();
       else {
