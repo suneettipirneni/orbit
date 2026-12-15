@@ -808,7 +808,14 @@ as the outbox entry. Portable exports omit them. Older unmarked operations
 still reconcile through their own ordered echoes.
 
 **History identity.** Anki stores a review under its timestamp in milliseconds.
-Two cards can have legitimate answers at the same instant. In keeping with
+Two cards can have legitimate answers at the same instant. Before saving,
+the reviewer and bulk scheduler [find a free millisecond](../packages/anki-core/native/patches/review_stamp.rs)
+starting at the local time. A batch continues after its last answer. That
+keeps today's grades together even if another device saved a review dated
+tomorrow. The [scheduling tests](../apps/sync/test/writer-schedule.test.ts)
+check both devices' daily counts and history after replay and undo.
+
+Two offline devices can still choose the same timestamp. In keeping with
 [Linear's ordered log](https://linear.app/now/rebuilding-delta-sync-read-path), the
 server's sequence determines replay order. Orbit's [history projection](../packages/anki-core/native/src/sync/review_time.rs)
 keeps the first row at that time and assigns subsequent accepted grades the next

@@ -39,7 +39,7 @@ pub(super) fn install(db: &Connection) -> Result<()> {
 }
 
 pub(super) fn prepare(db: &Connection, now: i64) -> Result<Value> {
-    let stamp = super::review_time::local_stamp(db, now)?;
+    let stamp = anki::revlog::orbit::local_stamp(db, now)?;
     Ok(json!({"stamp":stamp,"paired":db.table_exists(Some("temp"), "orbit_local")?}))
 }
 

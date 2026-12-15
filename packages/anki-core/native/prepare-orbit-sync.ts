@@ -90,6 +90,26 @@ ${rename.replaceAll("col.", "self.")}`,
   prepareImportMedia(patch, copyModule);
   prepareFieldMedia(patch, copyModule);
   prepareSchedulerReads(patch);
+  install("revlog", "review_stamp", "pub(crate) mod undo;", "pub ");
+  // One bulk grade can write hundreds of rows before the clock advances.
+  // Start each search after the previous answer to avoid scanning the
+  // same run of occupied milliseconds for every card in the selection.
+  patch(
+    "scheduler/reviews.rs",
+    "            for &card_id in cids {",
+    `            let mut next_stamp = 0;
+            for &card_id in cids {`,
+  );
+  patch(
+    "scheduler/reviews.rs",
+    "                    answered_at_millis: TimestampMillis::now().into(),",
+    `                    answered_at_millis: {
+                        let now = TimestampMillis::now().0;
+                        let stamp = crate::revlog::orbit::local_stamp(&col.storage.db, now.max(next_stamp))?;
+                        next_stamp = stamp.saturating_add(1);
+                        stamp
+                    },`,
+  );
   copyModule("scheduler", "study_patch", "orbit_study_patch.rs");
   patch(
     "scheduler/bury_and_suspend.rs",

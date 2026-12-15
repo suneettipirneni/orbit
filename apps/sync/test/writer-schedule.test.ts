@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { scheduleCommands } from "../../../packages/collection/src/native/browser/schedule.ts";
+import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
+import { studySeed } from "./backlog-fixture.ts";
 import { checkReplicas, signal, step } from "./deck-fixture.ts";
 import { answer, fixture } from "./fixture.ts";
 import { auditPair } from "./writers/audit.ts";
@@ -26,7 +28,7 @@ for (const change of [
   easy,
 ] as const) {
   test(`browser ${change.action} syncs the entire selection once, then undoes it`, async (t) => {
-    const { schedule, audit, open, db, owner, peer, cardIds } = await selection(t);
+    const { schedule, audit, auditRetry, open, db, owner, peer, cardIds } = await selection(t);
     if (change.action === "reset") {
       // A reset on brand-new cards can't show whether existing study
       // history survives. Start with real marks and review counts.
@@ -42,7 +44,10 @@ for (const change of [
     const before = history();
     const ticket = open();
     const save = () => schedule.scheduleCards({ ticket, change });
-    await audit(() => assert.deepEqual(save(), { count: cardIds.length, canUndo: true }));
+    // A journal failure must leave the whole selection untouched and
+    // the same ticket usable. After a successful retry, a repeated click
+    // must return the original result without grading the cards again.
+    await auditRetry(() => assert.deepEqual(save(), { count: cardIds.length, canUndo: true }));
     if (change.action === "grade") assert.equal(history().length, cardIds.length);
     const cursor = owner.status().cursor;
     save();
@@ -89,3 +94,33 @@ for (const first of ["single", "batch"]) {
     for (const replica of [owner, peer]) assertSameRows(expected, snapshot(replica.db));
   });
 }
+
+test("bulk grades stay in today's history after a fast peer clock, including undo", async (t) => {
+  const group = fixture(t);
+  studySeed(group.mac, group.phone, 24);
+  const { db, owner, peer, audit } = await auditPair(group);
+  const [first, ...cardIds] = db
+    .query("SELECT id FROM cards ORDER BY id")
+    .map(([id]) => Number(id));
+  const future = Date.now() + 86400000;
+  answer(peer.db, first, "GOOD", future, 800);
+  await checkReplicas([peer, owner], 0);
+
+  // One click grades several cards in the same millisecond. A collision
+  // must not put the next answer after the latest row in the database,
+  // which belongs to another device whose clock is a day ahead.
+  const schedule = scheduleCommands(db);
+  const { ticket } = schedule.scheduleScope({ cardIds });
+  await audit(() => schedule.scheduleCards({ ticket, change: easy }));
+  for (const copy of [db, peer.db]) {
+    assert.deepEqual(copy.query("SELECT id,cid FROM revlog WHERE id>=?", [future]), [
+      [future, first],
+    ]);
+    assert.equal(libraryCommands(copy, "Study").library().reviewed, cardIds.length);
+  }
+  await audit(() => schedule.undoSchedule({ ticket }));
+  for (const copy of [db, peer.db]) {
+    assert.deepEqual(copy.query("SELECT id,cid FROM revlog"), [[future, first]]);
+    assert.equal(libraryCommands(copy, "Study").library().reviewed, 0);
+  }
+});
