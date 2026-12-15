@@ -5,6 +5,7 @@
 //   local profile -> snapshotSource -> prepareComparison -> compareSnapshots
 //                 -> stageDatabase -> encrypted transfer -> verifyReplicaSeed
 export { snapshotSource, stageDatabase } from "./seed.ts";
+export { buildConfirmedCopy } from "./confirmed.ts";
 export { verifyReplicaSeed } from "./join.ts";
 export { Identities } from "./identity.ts";
 export { prepareComparison, compareSnapshots } from "./compare.ts";

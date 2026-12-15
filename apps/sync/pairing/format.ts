@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 
-// v1 always starts at cursor zero. Later changes come from the ordered log.
+// The original seed starts at zero. A derived seed carries its exact log receipt.
 // IDs hash the sealed bytes, so the relay cannot match a known plaintext file.
 export const chunkSize = 1024 * 1024;
 export const objectLimit = 8 * chunkSize;
@@ -19,6 +19,9 @@ export interface Invite {
   token: string;
   manifest: string;
   secret: string;
+  // Only derived invitations name a parent. The operator keeps the
+  // original digest even when selecting a newer database for the join.
+  base?: string;
 }
 export interface SeedFile {
   background?: boolean;
@@ -31,6 +34,7 @@ export interface Manifest {
   version: 1;
   key: string;
   predecessor?: string;
+  confirmed?: { base: string; cursor: number; checkpoint: string };
   database: SeedFile;
   media: SeedFile[];
 }

@@ -234,6 +234,44 @@ cached ciphertext and fetch missing or corrupt objects. They verify the files an
 the native database in staging before installing it. The first connection then replays
 all later changes. Pairing leaves existing profiles in place and does not merge them.
 
+### Start a new desktop from a confirmed snapshot
+
+This optional shortcut is for a **new Mac or web workspace** on the current
+build. Use the ordinary invitation for iOS and older clients. Leave existing
+replicas in place, especially when they have unsent changes.
+
+On the trusted enrollment desktop, choose a new output directory. The builder
+uses the original desktop credential and downloads the original database.
+It replays the collection log in private temporary storage. Allow space for
+two plaintext copies there and the encrypted output. The relay can remain live.
+
+```sh
+node apps/sync/snapshot.ts .orbit-data/pair .orbit-data/confirmed-objects
+```
+
+Copy all files inside `.orbit-data/confirmed-objects` into the relay's
+`objects/` alongside its existing files. Keep every old object. Existing
+invitations, retries and the new manifest still depend on the original media.
+Use the manifest digest printed by your own builder to issue a fresh invitation.
+
+```sh
+node apps/sync/devices.ts .orbit-data/pair invite /private/path/desktop.orbit SNAPSHOT_DIGEST
+```
+
+Deliver the invitation privately and use the usual `join.ts` command. The
+joining desktop checks the database and asks the active relay to verify its
+cursor and history digest before installation. A shorter or divergent history
+stops the join. Repair the relay before retrying the same invitation.
+
+```text
+collection   seed -> confirmed prefix at N | replay N+1 onward
+media        original seed                 | replay from zero
+```
+
+The snapshot includes accepted grades even when their replies were lost.
+Pending work stays on its originating device. This command never expires
+cursors or prunes the relay. Keep independent backups.
+
 ### First open and offline media
 
 New enrollments with more than eight media files or over 2 MiB of media start

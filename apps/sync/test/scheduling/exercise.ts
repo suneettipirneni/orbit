@@ -1,17 +1,22 @@
 import assert from "node:assert/strict";
-import { copyFileSync, readFileSync } from "node:fs";
+import { copyFileSync, readFileSync, cpSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { studyScheduler } from "../../../../packages/anki-renderer/src/node/study/index.ts";
+import { snapshot as buildSnapshot } from "../../snapshot.ts";
+import { joinReplica } from "../../join.ts";
+import { publishOriginal } from "../snapshot-fixture.ts";
 import { fixture } from "../fixture.ts";
 import { compareWithAnki, snapshot, type Cycle } from "./comparison.ts";
 import { prepareSeed, type Scenario } from "./seed.ts";
 
 export async function exercise(t: TestContext, scenario: Scenario) {
-  const { mac, phone, config, connect, startRelay } = fixture(t);
+  const group = fixture(t);
+  const { mac, phone, config, connect, startRelay, relay, owner } = group;
   const { plain, paired, deckId } = prepareSeed(mac, scenario, config.key);
   for (const folder of [mac, phone]) copyFileSync(paired, join(folder, "collection.anki2"));
   config.url = (await startRelay()).url;
+  const { root, objects, target } = await publishOriginal(group);
   const source = connect(mac);
   const peer = connect(phone);
   const { db } = source;
@@ -38,6 +43,26 @@ export async function exercise(t: TestContext, scenario: Scenario) {
   });
   assert(entry);
   const graded = snapshot(db);
+  // Lose the first response. Only the relay knows the grade is final.
+  // The third device must start with that exact schedule, then replay
+  // the undo from the suffix without replaying the grade a second time.
+  assert.equal((await source.exchange(AbortSignal.timeout(5000))).head, 1);
+  const prefix = await buildSnapshot(root, objects);
+  cpSync(objects, join(relay, "objects"), { recursive: true });
+  await joinReplica(
+    {
+      version: 1,
+      url: config.url,
+      token: config.token,
+      base: owner.seed!.manifest,
+      manifest: prefix.manifest,
+      secret: owner.seed!.secret,
+    },
+    target,
+  );
+  const third = connect(target);
+  assert.equal(third.pending().cursor, 1);
+  assert.deepEqual(snapshot(third.db), graded, scenario + " snapshot");
   study.schedulerUndo({ entry });
   const cycle: Cycle = [graded, snapshot(db)];
   compareWithAnki(scenario, plain, "node", cycle);
@@ -55,6 +80,9 @@ export async function exercise(t: TestContext, scenario: Scenario) {
   }
   assert.deepEqual(source.status(), { pending: 0, cursor: 2, conflicts: 0 });
   assert.deepEqual(peer.status(), source.status());
+  await third.step(false, AbortSignal.timeout(5000));
+  assert.deepEqual(third.status(), source.status());
+  assert.deepEqual(snapshot(third.db), cycle[1], scenario + " snapshot undo");
   return {
     plain,
     cycle,

@@ -9,14 +9,19 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { credential, manage, verifier, type Owner } from "./pairing/grants.ts";
 import { generation } from "./pairing/membership.ts";
-import type { Invite } from "./pairing/format.ts";
+import { objectId, type Invite } from "./pairing/format.ts";
 
-export async function devices(root: string, action: string, arg?: string) {
+export async function devices(root: string, action: string, arg?: string, snapshot?: string) {
   const owner: Owner = JSON.parse(await readFile(join(root, "owner.json"), "utf8"));
   if (action === "list") return manage(owner, { action });
   if (action === "invite" && arg) {
     if (!owner.seed) throw Error("Only enrolled collections have a pairing seed.");
     const invite: Invite = { version: 2, url: owner.url, token: credential(), ...owner.seed };
+    if (snapshot !== undefined) {
+      if (!objectId.test(snapshot)) throw Error("Expected a snapshot manifest digest.");
+      invite.base = owner.seed.manifest;
+      invite.manifest = snapshot;
+    }
     // Keep the private file even on a network failure. The relay may
     // already have accepted the grant before the connection dropped.
     await writeFile(arg, JSON.stringify(invite), { mode: 0o600, flag: "wx" });
@@ -28,11 +33,13 @@ export async function devices(root: string, action: string, arg?: string) {
     return manage(owner, { action: "revokeOthers", id: arg ?? owner.device });
   if ((action === "revoke" || action === "resume") && arg)
     return manage(owner, { action, id: arg });
-  throw Error("Expected list, invite NEW_FILE, revoke ID, revoke-others [KEEP_ID] or resume ID.");
+  throw Error(
+    "Expected list, invite NEW_FILE [SNAPSHOT_DIGEST], revoke ID, revoke-others [KEEP_ID] or resume ID.",
+  );
 }
 
 if (import.meta.main) {
-  const [, , root, action, arg] = process.argv;
+  const [, , root, action, arg, snapshot] = process.argv;
   if (!root || !action) throw Error("Usage: node apps/sync/devices.ts PAIR_DIRECTORY COMMAND");
   if (action === "generation") {
     // Only the public key goes in host configuration. Never upload the
@@ -52,7 +59,7 @@ if (import.meta.main) {
       console.log("Invitation", verifier(invite.token).slice(0, 16));
     }
   } else {
-    const sessions = await devices(root, action, arg);
+    const sessions = await devices(root, action, arg, snapshot);
     console.table(
       sessions.map(({ created, lastSeen, ...session }) => ({
         ...session,

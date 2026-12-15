@@ -3,7 +3,7 @@
 //
 //   invitation -> claim device -> download into staging -> verify -> install
 //                                     |                              |
-//                                retry here                    replay from 0
+//                                retry here                    replay from receipt
 //
 // A completed download is still private until the database and the record
 // of outstanding media are usable. If pairing stops early, retry from the
@@ -47,14 +47,19 @@ export async function joinReplica(
   try {
     await writeFile(join(stage, ".gitignore"), "*\n", { flag: "wx" });
     const device = await claim(invite, cache, target, signal);
-    const { config, downloaded, remaining } = await downloadSeed(
+    const { config, downloaded, remaining, confirmed } = await downloadSeed(
       device.invite,
       stage,
       cache,
       signal,
       options.allMedia,
     );
-    await verifyReplicaSeed(stage, config.key, remaining);
+    await verifyReplicaSeed(
+      stage,
+      config.key,
+      remaining,
+      confirmed && { position: confirmed, config, signal: signal ?? AbortSignal.timeout(30000) },
+    );
     await writeFile(join(stage, "orbit-sync.json"), JSON.stringify(config), {
       mode: 0o600,
       flag: "wx",

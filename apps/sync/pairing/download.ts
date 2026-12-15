@@ -88,6 +88,13 @@ export async function readSeedManifest(
   const manifest: Manifest = JSON.parse((await get(invite.manifest, "manifest")).toString("utf8"));
   if (
     manifest.version !== 1 ||
+    manifest.confirmed?.base !== invite.base ||
+    (manifest.confirmed !== undefined &&
+      (!manifest.confirmed ||
+        !objectId.test(manifest.confirmed.base) ||
+        !Number.isSafeInteger(manifest.confirmed.cursor) ||
+        manifest.confirmed.cursor <= 0 ||
+        !objectId.test(manifest.confirmed.checkpoint))) ||
     manifest.database.name !== "collection.anki2" ||
     typeof manifest.key !== "string" ||
     !objectId.test(manifest.key) ||
@@ -101,6 +108,27 @@ export async function readSeedManifest(
   return { manifest, get, url, key };
 }
 
+export async function installSeedFile(
+  get: Awaited<ReturnType<typeof readSeedManifest>>["get"],
+  file: SeedFile,
+  directory: string,
+) {
+  checkName(file.name);
+  const hash = createHash("sha256");
+  let size = 0;
+  await using output = await open(join(directory, file.name), "wx", 0o600);
+  for (const id of file.chunks) {
+    const plain = await get(id, "chunk");
+    size += plain.length;
+    if (size > file.size) throw Error("Invalid snapshot file size.");
+    hash.update(plain);
+    await output.writeFile(plain);
+  }
+  if (size !== file.size || hash.digest("hex") !== file.sha256)
+    throw Error("Snapshot verification failed.");
+  await output.sync();
+}
+
 export async function downloadSeed(
   invite: Invite,
   folder: string,
@@ -109,23 +137,7 @@ export async function downloadSeed(
   allMedia = false,
 ) {
   const { manifest, get, url, key } = await readSeedManifest(invite, folder, cache, signal);
-  async function install(file: SeedFile, directory: string) {
-    checkName(file.name);
-    const hash = createHash("sha256");
-    let size = 0;
-    await using output = await open(join(directory, file.name), "wx", 0o600);
-    for (const id of file.chunks) {
-      const plain = await get(id, "chunk");
-      size += plain.length;
-      if (size > file.size) throw Error("Invalid snapshot file size.");
-      hash.update(plain);
-      await output.writeFile(plain);
-    }
-    if (size !== file.size || hash.digest("hex") !== file.sha256)
-      throw Error("Snapshot verification failed.");
-    await output.sync();
-  }
-  await install(manifest.database, folder);
+  await installSeedFile(get, manifest.database, folder);
   const media = join(folder, "collection.media");
   await mkdir(media, { mode: 0o700 });
   if (allMedia) for (const file of manifest.media) file.background = false;
@@ -133,7 +145,7 @@ export async function downloadSeed(
   for (const file of manifest.media) {
     signal?.throwIfAborted();
     if (!file.background) {
-      await install(file, media);
+      await installSeedFile(get, file, media);
       continue;
     }
     checkName(file.name);
@@ -165,6 +177,7 @@ export async function downloadSeed(
       key: manifest.key,
       ...(deferred.length ? { seedKey: key.toString("hex") } : {}),
     },
+    confirmed: manifest.confirmed,
     downloaded,
     remaining: deferred.length,
   };

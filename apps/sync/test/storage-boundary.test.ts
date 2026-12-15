@@ -10,7 +10,14 @@ test("pairing and diagnostics use the collection API", () => {
   const files = readdirSync(new URL("pairing/", root), { encoding: "utf8", recursive: true })
     .filter((path) => path.endsWith(".ts") && path !== "grants.ts")
     .map((path) => "pairing/" + path);
-  for (const path of ["join.ts", "diagnose.ts", "compare.ts", "enroll.ts", ...files]) {
+  for (const path of [
+    "join.ts",
+    "snapshot.ts",
+    "diagnose.ts",
+    "compare.ts",
+    "enroll.ts",
+    ...files,
+  ]) {
     const source = readFileSync(new URL(path, root), "utf8");
     assert.doesNotMatch(source, /node:sqlite|@orbit\/anki-core|\.query\s*\(|\.prepare\s*\(/, path);
   }
