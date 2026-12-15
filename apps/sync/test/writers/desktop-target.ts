@@ -21,21 +21,25 @@ function unpack(list?: ts.Expression): readonly ts.Expression[] {
   return ts.isArrayLiteralExpression(value) ? value.elements : [list];
 }
 
-export function desktopTarget(
+export function* desktopTargets(
   checker: ts.TypeChecker,
   call: ts.CallExpression | ts.NewExpression,
-): Target | undefined {
+  assignments: ReadonlyMap<ts.Symbol, readonly ts.Expression[]>,
+): Generator<Target> {
   const declaration = checker.getResolvedSignature(call)?.declaration;
   let args: readonly ts.Expression[] = call.arguments ?? [];
+  // Signature resolution supplies one target. A compatible callback
+  // assigned later can still bind a different SQL statement. Inspect
+  // the source too and let the caller deduplicate each call site.
   if (declaration && ts.isConstructorDeclaration(declaration) && declaration.parent.name)
-    return { name: declaration.parent.name.text, args };
+    yield { name: declaration.parent.name.text, args };
   if (
     declaration &&
     "name" in declaration &&
     declaration.name &&
     declaration.getSourceFile().fileName.endsWith("/anki-core/src/index.ts")
   )
-    return { name: declaration.name.getText(), args };
+    yield { name: declaration.name.getText(), args };
 
   let value = unwrap(call.expression);
   // Reflect.apply(fn, receiver, args) and fn.apply(receiver, args)
@@ -59,24 +63,45 @@ export function desktopTarget(
     }
   }
 
-  // A binding can itself be bound again. Prepend earlier arguments as
-  // we walk backwards. Count the eventual invocation, not the bind.
-  const seen = new Set<ts.Node>();
-  while (!seen.has(value)) {
-    seen.add(value);
-    if (
+  yield* resolve(value, args, new Set());
+
+  // Each alternative has its own bound arguments. A cycle such as
+  // a = b; b = a must stop only that path. The other branch may
+  // still supply a native operation with an entirely different SQL
+  // statement already bound to its first argument.
+  function* resolve(
+    value: ts.Expression,
+    args: readonly ts.Expression[],
+    path: Set<ts.Node>,
+  ): Generator<Target> {
+    if (path.has(value)) return;
+    path.add(value);
+    if (ts.isIdentifier(value)) {
+      const symbol = checker.getSymbolAtLocation(value);
+      if (symbol) {
+        for (const assigned of assignments.get(symbol) ?? [])
+          yield* resolve(unwrap(assigned), args, path);
+      }
+    }
+    if (ts.isConditionalExpression(value)) {
+      yield* resolve(unwrap(value.whenTrue), args, path);
+      yield* resolve(unwrap(value.whenFalse), args, path);
+    } else if (
       ts.isCallExpression(value) &&
       ts.isPropertyAccessExpression(value.expression) &&
       value.expression.name.text === "bind"
     ) {
-      args = [...value.arguments.slice(1), ...args];
-      value = unwrap(value.expression.expression);
-      continue;
+      yield* resolve(
+        unwrap(value.expression.expression),
+        [...value.arguments.slice(1), ...args],
+        path,
+      );
+    } else {
+      const next = origin(checker, value);
+      if (typeof next === "string") yield { name: next, args };
+      else if (next && "computed" in next) yield { name: next.computed, args };
+      else if (next) yield* resolve(unwrap(next), args, path);
     }
-    const next = origin(checker, value);
-    if (typeof next === "string") return { name: next, args };
-    if (!next) return;
-    if ("computed" in next) return { name: next.computed, args };
-    value = unwrap(next);
+    path.delete(value);
   }
 }

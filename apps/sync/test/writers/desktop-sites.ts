@@ -3,7 +3,8 @@
 // committed rows with relay replay can prove that the edit syncs.
 
 import ts from "typescript";
-import { desktopTarget } from "./desktop-target.ts";
+import { assignments } from "./desktop-assignments.ts";
+import { desktopTargets } from "./desktop-target.ts";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -50,11 +51,17 @@ export function desktopSites(files = sources()) {
   for (const [path, label] of files) {
     const file = program.getSourceFile(path);
     if (!file) throw Error("Missing writer source " + path);
-    const record = (call: string) => sites.push(label + " " + call);
+    const writes = assignments(checker, file);
+    // Multiple paths to the same operation at one call count once.
+    // Identical calls on different lines remain separate review sites.
+    const operations = new Set<string>();
+    const record = (call: string) => operations.add(label + " " + call);
     function visit(node: ts.Node) {
       if (ts.isNewExpression(node) || ts.isCallExpression(node)) {
-        const target = desktopTarget(checker, node);
-        if (target) inspect(target.name, target.args);
+        for (const target of desktopTargets(checker, node, writes))
+          inspect(target.name, target.args);
+        sites.push(...operations);
+        operations.clear();
       }
       ts.forEachChild(node, visit);
     }

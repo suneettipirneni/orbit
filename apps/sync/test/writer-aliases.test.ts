@@ -59,6 +59,27 @@ export function runtime(core: CoreCollection, operation: keyof CoreCollection, i
   unrelated["render"](input);
 }
 
+// The initial function is harmless. A plugin may replace it before
+// calling a saved callback, even if the callback appears first in source.
+// The two possible bindings need separate SQL argument lists.
+export function replaceable(core: CoreCollection, enabled: boolean, fallback: Dispatch) {
+  let run = fallback;
+  const invoke = () => run("INSERT INTO cards");
+  if (enabled) run = core.query.bind(core) as unknown as Dispatch;
+  else run = core.query.bind(core, "DELETE FROM notes") as unknown as Dispatch;
+  return invoke;
+}
+
+export function branch(core: CoreCollection, enabled: boolean, fallback: Dispatch, input: string) {
+  let send: Dispatch = fallback;
+  let cycle = send;
+  send = enabled ? core.invoke : cycle;
+  cycle = send;
+  cycle.call(core, input);
+  // A different symbol in a nested scope is a plain callback.
+  return (cycle: Dispatch) => cycle("ignored");
+}
+
 // Cover the direct spelling fallback as well. Even a wrapper with no
 // link back to a declaration in anki-core must remain visible.
 export function indirect(core: CoreCollection, dispatch: Dispatch, statement: string) {
@@ -87,15 +108,20 @@ test("bound SQL and an indirect command replay only after a successful retry", a
 
   const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
   note.fields[0] = "Updated through an adapter";
-  const { invoke: send }: { invoke: Dispatch } = db;
+  let send: Dispatch = () => {
+    throw Error("Adapter has not been connected");
+  };
   const method: string = "UpdateNotes";
-  await auditRetry(() => send.call(db, method, { notes: [note] }));
+  const save = () => send.call(db, method, { notes: [note] });
+  send = db.invoke;
+  await auditRetry(save);
   assert.equal(peer.db.invoke<typeof note>("GetNote", { nid }).fields[0], note.fields[0]);
 });
 
 test("renaming a native writer cannot remove it from the review list", () => {
   assert.deepEqual(desktopSites(new Map([[import.meta.filename, "sample"]])), [
     "sample computed operation input",
+    "sample invoke input",
     ...Array(3).fill("sample invoke method"),
     "sample invokeAsync args",
     "sample invokeAsync method",
@@ -105,8 +131,9 @@ test("renaming a native writer cannot remove it from the review list", () => {
     'sample open "live"',
     'sample open "plugin"',
     'sample open "reflect"',
-    "sample query DELETE",
+    ...Array(2).fill("sample query DELETE"),
     "sample query DROP",
+    "sample query INSERT",
     "sample query REPLACE",
     ...Array(2).fill("sample query UPDATE"),
     "sample query select",
