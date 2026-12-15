@@ -446,6 +446,54 @@ each live grade eventually received a reply, including those still in the
 queue when the original backlog finished. These timings exclude rendering
 and do not isolate the cost of hashing from variation between runs.
 
+## Ordinary note saves
+
+On December 15 the [note benchmark](../apps/sync/benchmark-note.ts) used
+the [navigation fixture](../apps/sync/test/navigation/profile.ts) with
+500 decks, 100,000 cards and one million reviews. Each condition started
+with the same closed seed. Two successive workspace processes changed the
+answers of 500 distinct Basic notes each. The second process inherited
+the first process's local queue. All conditions paused 10 ms between saves.
+
+The [timer](../apps/sync/test/note-save/session.ts) starts immediately
+before the shared client's mutation and stops when the workspace process
+returns its local result. It includes IPC, checking the editor revision,
+saving the note and, when paired, sealing the change and recording its
+retry ticket. Draft preparation, UI rendering and peer delivery are outside
+the timer. Times are in milliseconds across both launches.
+
+| Condition                             |   p50 |   p95 |   p99 | Slowest |
+| ------------------------------------- | ----: | ----: | ----: | ------: |
+| Local only                            | 3.253 | 4.111 | 4.594 |  10.226 |
+| Healthy loopback                      | 2.828 | 3.590 | 4.051 |  12.271 |
+| Offline                               | 3.647 | 4.273 | 4.963 |   9.014 |
+| Stalled                               | 3.681 | 4.453 | 5.056 |  12.939 |
+| Two-second round trip with lost reply | 3.647 | 4.344 | 5.232 |  13.735 |
+| Repeated reconnects                   | 3.430 | 4.917 | 6.498 |  16.010 |
+
+All six conditions stayed within the 30 ms p95 and 75 ms p99 save
+budgets on this Mac. Repeated reconnects had the highest p95, 0.806 ms
+above local only. The faster healthy result comes from one run in a
+fixed order. It does not establish a speedup from enabling sync.
+
+The [fault proxy](../apps/sync/test/review-network.ts) held requests
+open without replying in the stalled condition. In the slow condition it
+added one second each way and dropped the first successful upload reply.
+The proxy required a retry with the same operation ID. The reconnect
+condition alternated disconnected and connected periods every 50 edits
+with a 50 ms round trip while online. The offline condition stopped the
+relay before the first save.
+
+After each process exited, the [restart check](../apps/sync/test/note-save/drafts.ts)
+reopened the database and verified every edited field and, for paired
+profiles, every local command receipt. The local-only profile saved the
+fields without creating sync receipts. After restoring a direct link, a
+second collection replayed the changes. Both paired copies had to reach
+exactly 1,000 ordered changes with no pending work or conflicts. Only the
+author could look up the original command receipts. This tests process
+restart and peer convergence. Hardware power loss, rich notes with media
+and physical mobile devices remain separate checks.
+
 ## Cost of a grade
 
 ### Direct comparison with unmodified Anki
@@ -534,6 +582,7 @@ ORBIT_SYNC_REVIEWS=1 ORBIT_SYNC_CHECKPOINT_PAGES=1000 node apps/sync/benchmark-b
 ORBIT_SYNC_REVIEWS=1 node apps/sync/benchmark-backlog.ts
 ORBIT_SYNC_REVIEW_CACHE=1 node apps/sync/benchmark-backlog.ts
 node apps/sync/benchmark.ts
+node --test apps/sync/benchmark-note.ts
 # Requires the locked Anki wheel in .venv or ORBIT_STOCK_ANKI_PYTHON
 for run in 1 2 3; do node apps/sync/benchmark-stock.ts; done
 # Requires Google Chrome
