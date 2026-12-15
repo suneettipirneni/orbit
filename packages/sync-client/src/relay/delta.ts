@@ -147,6 +147,10 @@ export async function applyDeltas(
             index += result.applied;
             continue;
           }
+          // The owner can yield to a pause while checking the group.
+          // Zero saved entries means the individual retry is a new write.
+          // Recheck before starting it, keeping any earlier commits above.
+          if (signal.aborted) throw signal.reason;
         }
       }
       const result = await store.apply(cursor, collection ? { id, body, verdict } : { id, body });

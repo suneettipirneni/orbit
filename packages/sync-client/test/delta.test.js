@@ -117,3 +117,78 @@ test("legacy entries survive a modern reader catching up from an older log", asy
   });
   assert.deepEqual((await adapter.exchange(AbortSignal.timeout(2000))).changes, [row]);
 });
+
+const replayRows = [1, 2, 3].map((cursor) => ({
+  ...packet,
+  cursor,
+  id: String(cursor).repeat(24),
+  verdict: "accepted",
+}));
+
+test("an impossible batch receipt cannot authorize a fallback or skip a change", async () => {
+  for (const applied of [-1, 0.5, replayRows.length + 1]) {
+    const adapter = createRelayAdapter({
+      url,
+      token,
+      store: {
+        pending: () => ({ cursor: 0, packets: [] }),
+        applyGroup: () => ({ applied, changed: [] }),
+        apply: () => assert.fail("invalid receipt must stop replay"),
+      },
+      fetch: async () => Response.json({ head: replayRows.length, changes: replayRows }),
+    });
+    await assert.rejects(adapter.step(false, AbortSignal.timeout(2000)), /Invalid applied prefix/);
+  }
+});
+
+for (const saved of [0, 1]) {
+  test(`pause during a group fallback resumes after exactly ${saved} saved edits`, async () => {
+    const pause = new AbortController();
+    const requests = [];
+    const applied = [];
+    let cursor = 0;
+    const adapter = createRelayAdapter({
+      url,
+      token,
+      store: {
+        pending: () => ({ cursor, packets: [] }),
+        status: () => ({ cursor, pending: 0, conflicts: 0 }),
+        applyGroup(entries) {
+          if (!cursor && saved) {
+            cursor = entries[0].cursor;
+            applied.push(cursor);
+            return { applied: 1, changed: ["decks"] };
+          }
+          // Native replay yields to the UI after a transaction. The user
+          // pauses before the owner can retry this entry on its own.
+          if (!pause.signal.aborted) queueMicrotask(() => pause.abort());
+          return { applied: 0, changed: [] };
+        },
+        apply(next) {
+          applied.push(next);
+          cursor = next;
+          return { changed: ["cards"] };
+        },
+      },
+      fetch: async (_, request) => {
+        const { cursor } = JSON.parse(request.body);
+        requests.push(cursor);
+        return Response.json({ head: replayRows.length, changes: replayRows.slice(cursor) });
+      },
+    });
+    const first = adapter.step(false, pause.signal);
+    if (saved) {
+      const page = await first;
+      assert.equal(page.cursor, 1);
+      assert.deepEqual(page.keys, ["collection", "decks"]);
+      assert.equal(page.more, true);
+    } else {
+      await assert.rejects(first, { name: "AbortError" });
+    }
+    assert.deepEqual(applied, saved ? [1] : []);
+    const resumed = await adapter.step(false, AbortSignal.timeout(2000));
+    assert.deepEqual(requests, [0, saved]);
+    assert.deepEqual(applied, [1, 2, 3]);
+    assert.equal(resumed.more, false);
+  });
+}

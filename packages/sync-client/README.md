@@ -382,7 +382,9 @@ across consecutive small operations. Return `{ applied, changed }` for exactly
 the committed prefix, or zero applied entries to use `apply` for the first
 one. Retain the individual server decisions and transaction order. Yield to
 local commands between groups. If a group stops before entry 42, return
-the count and changed keys through 41. The adapter tries 42 next. A disk
+the count and changed keys through 41. The adapter tries 42 next. If sync
+pauses while the group is being checked, the client publishes any saved
+changes and waits for resume before starting an individual retry. A disk
 or scheduling failure should throw an ordinary error. After partial progress
 the adapter publishes the committed changes with `more: true` and tries the
 failed entry first on the next step.

@@ -30,7 +30,7 @@ test("a relay never receives host-only fields and a gap rejects the entire page"
         head: 3,
         changes: [
           { cursor: 1, ...packet, verdict: "accepted" },
-          { cursor: 3, ...packet, verdict: "accepted" },
+          { cursor: 3, ...packet, id: "d".repeat(24), verdict: "accepted" },
         ],
       });
     },
@@ -98,8 +98,15 @@ test("after a committed push the client pulls deltas until the echo without rese
   assert.deepEqual(transfers, [[packet], [], []]);
 });
 
-test("an absent or unknown server verdict prevents applying the entire collection page", async () => {
-  for (const verdict of [undefined, "client-decides"]) {
+test("a missing decision or damaged packet rejects the entire collection page", async () => {
+  // Give the second operation its own ID. A duplicate would be rejected
+  // before the client ever inspects the server decision or sealed bytes.
+  const second = { cursor: 2, id: "d".repeat(24), body: packet.body };
+  for (const invalid of [
+    second,
+    { ...second, verdict: "client-decides" },
+    { ...second, verdict: "accepted", body: "not-hex".repeat(6) },
+  ]) {
     let applied = false;
     const adapter = createRelayAdapter({
       url,
@@ -114,10 +121,7 @@ test("an absent or unknown server verdict prevents applying the entire collectio
       fetch: async () =>
         Response.json({
           head: 2,
-          changes: [
-            { cursor: 1, ...packet, verdict: "accepted" },
-            { cursor: 2, ...packet, verdict },
-          ],
+          changes: [{ cursor: 1, ...packet, verdict: "accepted" }, invalid],
         }),
     });
     await assert.rejects(adapter.step(false, AbortSignal.timeout(1000)), /Missing/);
