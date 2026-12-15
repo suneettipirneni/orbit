@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { approveExpiration } from "../authorize-expiration.ts";
 import { devices } from "../devices.ts";
+import { manage, verifier } from "../pairing/grants.ts";
 import { joinReplica } from "../join.ts";
 import { snapshot } from "../snapshot.ts";
 import { fixture, grade, startRelay } from "./fixture.ts";
@@ -50,14 +51,69 @@ async function setup(t: TestContext, confirmedFirst = false) {
   const authorization = join(root, "expiration");
   await approveExpiration(root, proof, authorization);
   await run("--restore-packed", backup, fresh, "--expire-through", authorization);
-  await startRelay(cleanup, fresh, Number(new URL(config.url).port));
+  const restored = await startRelay(cleanup, fresh, Number(new URL(config.url).port));
   await devices(root, "resume", owner.device);
   const file = join(root, "fresh.orbit");
   await devices(root, "invite", file, prefix.manifest);
   const recover = () => joinReplica(read(file), target, signal(), { recoverFrom: mac });
   const recovered = () => connect(target, undefined, read(join(target, "orbit-sync.json")).token);
-  return { ...group, writer, recover, recovered, target, root, fresh, receipt: prefix.retention };
+  return {
+    ...group,
+    writer,
+    recover,
+    recovered,
+    target,
+    root,
+    fresh,
+    receipt: prefix.retention,
+    restored,
+    manifest: prefix.manifest,
+  };
 }
+
+test("a second restore carries revocations across history expiration", async (t) => {
+  const { root, fresh, restored, manifest, config, owner, phoneConfig, phone, connect, cleanup } =
+    await setup(t);
+  const offline = connect(phone);
+  grade(offline.db, "good");
+  const pending = offline.pending();
+  const id = verifier(phoneConfig.token).slice(0, 16);
+  await manage(owner, { action: "revoke", id });
+  await restored.close();
+
+  // Only the later registry knows the phone was lost. Recover the data
+  // from the original backup, keeping the newer access decision.
+  const target = join(root, "replacement");
+  await run(
+    "--restore-packed",
+    join(root, "backup"),
+    target,
+    "--expire-through",
+    join(root, "expiration"),
+    "--revocations-from",
+    fresh,
+  );
+  await startRelay(cleanup, target, Number(new URL(config.url).port));
+  await assert.rejects(manage(owner, { action: "resume", id }), /409/);
+  assert.equal((await step(offline)).accessDenied, true);
+  assert.deepEqual(offline.pending(), pending);
+
+  // Request the same real object with both credentials. A missing
+  // snapshot would make an unsuccessful download a misleading pass.
+  const download = (token: string) =>
+    fetch(new URL("/v1/objects/" + manifest, config.url), {
+      headers: { Authorization: "Bearer " + token },
+      signal: signal(),
+    });
+  await devices(root, "resume", owner.device);
+  assert.equal((await download(phoneConfig.token)).status, 401);
+  const trusted = await download(config.token);
+  assert.equal(trusted.status, 200);
+  assert.deepEqual(
+    Buffer.from(await trusted.arrayBuffer()),
+    readFileSync(join(target, "objects", manifest)),
+  );
+});
 
 test("snapshot recovery keeps the lost reply, offline review, deck and unscanned media", async (t) => {
   const { writer, mac, target, recover, recovered } = await setup(t);

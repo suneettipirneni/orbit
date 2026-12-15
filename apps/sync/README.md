@@ -971,6 +971,31 @@ manually copying its **entire** directory including `token`, both SQLite
 databases, their sidecar files and `objects/`. The new commands require
 per-device access. A manual copy of a live SQLite directory can miss commits.
 
+### Reproduce the recovery checks
+
+From a built checkout, run these tests with Bash or Zsh. They start temporary
+loopback servers and create disposable profiles. No personal backup is needed.
+
+```sh
+cd apps/sync
+cargo build --locked --release
+ORBIT_SYNC_BINARY="$PWD/target/release/orbit-sync" \
+  node --test test/{recover-cursor,restore-access,retention,rotation,backup,recover-link,membership,attachment-retirement}.test.ts
+```
+
+For independent review, trace one lost phone through [the second restore](test/recover-cursor.test.ts).
+The backup predates revocation. The stopped relay supplies the newer access
+registry while the owner authorizes packet expiration. The phone must retain
+its offline grade locally, fail to upload it and receive HTTP 401 for the same
+snapshot an approved desktop can download. Check the operator's procedure for
+[keeping later revocations](#keep-later-device-revocations) separately. An old
+backup alone cannot tell the operator which phones were lost.
+
+Also review what survives [expiration](#expire-older-collection-packets-during-restore)
+in snapshots, attachment journals, backups and offline copies. The tests
+exercise recovery and access decisions. Independent review still needs to
+verify key custody, deletion and retention on the deployment under review.
+
 ### Restore a verified backup
 
 1. Stop the original relay before switching over. Preserve it and all device
