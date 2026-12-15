@@ -407,7 +407,9 @@ publishes changes. This works for an imperative client without React too.
 Consider a rename on the Mac while the phone is showing the library.
 After Rust has saved the edit, the client invalidates affected queries.
 For example, [the library](../apps/mobile/src/use-library.ts) reads the new
-deck name from local storage and publishes a new snapshot.
+deck name from local storage and publishes a new snapshot. Library, deck
+detail and statistics share this read on iOS. A deck's due count and the
+day's progress arrive together even when another page commits mid-read.
 [`useLiveQuery`](../packages/sync-client/src/react/use-live-query.ts) subscribes
 with `useSyncExternalStore`. It can suspend for the first local read.
 During a refresh, the existing deck list stays visible. A paused or

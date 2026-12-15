@@ -5,7 +5,7 @@ import { DeckBody, useDeckActions } from "../../../src/deck-detail";
 import { View } from "react-native";
 import { Suspense } from "react";
 import { flatten } from "../../../src/collection";
-import { useDeckTree } from "../../../src/use-library";
+import { useLibrary } from "../../../src/use-library";
 
 import { LoadError, Skeleton, s } from "../../../src/ui";
 
@@ -20,8 +20,8 @@ export default function DeckDetailScreen() {
 function DeckDetail() {
   const { pad } = useStudyLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, refresh } = useDeckTree();
-  const deck = flatten(data ?? []).find((d) => d.deckId === id);
+  const { data, error, refresh } = useLibrary();
+  const deck = flatten(data?.decks ?? []).find((d) => d.deckId === id);
   const { busy, share, confirmDelete } = useDeckActions(deck, router.back);
   if (!deck)
     return <LoadError error={error || (data ? "Deck no longer available." : "")} retry={refresh} />;
