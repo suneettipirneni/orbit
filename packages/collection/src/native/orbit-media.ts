@@ -121,6 +121,9 @@ export function openOrbitMedia(
     pending,
     apply,
     wake,
+    interrupt() {
+      request?.abort();
+    },
     step(wait: boolean) {
       if (closed) throw Error("Media replica closed.");
       return (active ??= run(wait).finally(() => {

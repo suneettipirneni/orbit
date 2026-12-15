@@ -414,6 +414,14 @@ export async function listen(
         result = await saveExport(input);
       else if (command === "reviewMediaReady" && Array.isArray(input?.names))
         result = await reviewMediaReady(call, input.names);
+      // Desktop changes this preference via the primary window's IPC
+      // bridge. Web tabs share the local collection owner's persisted flag.
+      else if (
+        !desktop &&
+        command === "orbitPause" &&
+        (input?.paused === undefined || typeof input.paused === "boolean")
+      )
+        result = await call("orbitPause", { paused: input?.paused });
       else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
         result = await call(command, {});
       else if (

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AccountAction, AccountPreferences, SyncAccount } from "@orbit/contracts";
+import type { Call, AccountAction, AccountPreferences, SyncAccount } from "@orbit/contracts";
 
 type Login = { origin: string; token: string };
 type Challenge = { origin: string; code: string; secret: string; expires: number };
@@ -42,21 +42,23 @@ async function save(path: string, data: Buffer | string) {
 
 // A profile rename should keep its preferences. Reusing a deleted profile's
 // name must never recover the previous user's signed-in session.
-export function installSyncAccount(
-  window: BrowserWindow,
-  workspace: string,
-  folder: string,
-  userData: string,
-) {
+export function accountFile(folder: string, userData: string) {
   const stat = statSync(folder, { bigint: true });
   const key = createHash("sha256")
     .update([stat.dev, stat.ino, stat.birthtimeNs].join(":"))
     .digest("hex");
-  const path = join(userData, "sync-" + key);
-  const pauseFile = path + ".paused";
+  return { path: join(userData, "sync-" + key), key };
+}
+
+export function installSyncAccount(
+  window: BrowserWindow,
+  workspace: string,
+  folder: string,
+  { path, key }: ReturnType<typeof accountFile>,
+  call: Call,
+) {
   let login: Login | undefined;
   let challenge: Challenge | undefined;
-  let paused = existsSync(pauseFile);
   let memoryOnly = false;
   const config = join(folder, "orbit-sync.json");
   let device: string | undefined;
@@ -65,7 +67,6 @@ export function installSyncAccount(
     device = createHash("sha256").update(token).digest("hex").slice(0, 16);
   }
   const status = (): AccountPreferences => ({
-    paused,
     device,
     origin: login?.origin ?? challenge?.origin,
     code: challenge?.code,
@@ -92,13 +93,6 @@ export function installSyncAccount(
     }
   }
   async function run(input: AccountAction): Promise<AccountPreferences> {
-    if (input.action === "pause") {
-      if (!device || typeof input.paused !== "boolean") throw Error("No replica.");
-      if (input.paused) await save(pauseFile, "paused");
-      else if (existsSync(pauseFile)) await unlink(pauseFile);
-      paused = input.paused;
-      return status();
-    }
     if (!login && existsSync(path)) {
       const saved = JSON.parse((await safeStorage.decryptStringAsync(await readFile(path))).result);
       if (saved.key !== key || typeof saved.token !== "string") throw Error("Invalid session.");
@@ -188,22 +182,27 @@ export function installSyncAccount(
   // trusted workspace gets a narrow bridge, never a general HTTP client.
   let queue = Promise.resolve();
   window.once("closed", () => ipcMain.removeHandler("orbit:account"));
-  ipcMain.handle("orbit:account", (event, input: AccountAction | undefined) => {
-    if (
-      window.isDestroyed() ||
-      event.sender !== window.webContents ||
-      event.senderFrame !== window.webContents.mainFrame ||
-      new URL(event.senderFrame.url).origin !== workspace
-    )
-      throw Error("Only the workspace can manage sync.");
-    if (!input) return paused;
-    const result = queue
-      .then(() => run(input))
-      .catch(() => ({
-        ...status(),
-        error: "Couldn’t reach your account. Check your server and try again.",
-      }));
-    queue = result.then(() => {});
-    return result;
-  });
+  ipcMain.handle(
+    "orbit:account",
+    (event, input: AccountAction | { action: "pause"; paused?: boolean }) => {
+      if (
+        window.isDestroyed() ||
+        event.sender !== window.webContents ||
+        event.senderFrame !== window.webContents.mainFrame ||
+        new URL(event.senderFrame.url).origin !== workspace
+      )
+        throw Error("Only the workspace can manage sync.");
+      // The preference belongs to this profile, independent of login,
+      // token refresh and any slow account server request in the queue.
+      if (input.action === "pause") return call("orbitPause", { paused: input.paused });
+      const result = queue
+        .then(() => run(input))
+        .catch(() => ({
+          ...status(),
+          error: "Couldn’t reach your account. Check your server and try again.",
+        }));
+      queue = result.then(() => {});
+      return result;
+    },
+  );
 }

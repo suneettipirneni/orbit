@@ -28,7 +28,7 @@ if (process.isMainFrame) {
   });
   contextBridge.exposeInMainWorld("orbitPreviewOpen", () => previewOpen);
   contextBridge.exposeInMainWorld("orbitAccount", {
-    paused: () => ipcRenderer.invoke("orbit:account"),
+    pause: (paused) => ipcRenderer.invoke("orbit:account", { action: "pause", paused }),
     run: (input) => ipcRenderer.invoke("orbit:account", input),
   });
   contextBridge.exposeInMainWorld("orbitAppearance", {

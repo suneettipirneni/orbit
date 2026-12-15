@@ -232,6 +232,10 @@ export function openOrbitSync(
   }
   return {
     media,
+    interrupt() {
+      controller?.abort();
+      media.interrupt();
+    },
     reviewMedia(noteIds: string[]) {
       // The scheduler supplies its actual study order. Fetch fields on the
       // owner, then leave parsing, disk reads and exchange to the media worker.

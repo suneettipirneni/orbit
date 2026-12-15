@@ -5,7 +5,8 @@ import { hourlyReviews } from "./hourly-reviews.ts";
 import { cardDistributionCommands } from "./card-distributions.ts";
 import { studyPreferenceCommands } from "./study-preferences.ts";
 import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
+import { transferPause } from "./transfer-pause.ts";
+import { dirname, join } from "node:path";
 import { openCollection } from "@orbit/anki-core";
 import { studyScheduler } from "@orbit/anki-renderer/node";
 import type { Commands } from "@orbit/contracts";
@@ -136,6 +137,12 @@ export function openOwner(
     history,
     sync,
     orbit,
+    pause:
+      orbit &&
+      transferPause(
+        source.pauseFile ?? join(dirname(source.databasePath), "orbit-sync.paused"),
+        orbit.interrupt,
+      ),
     get released() {
       return released;
     },

@@ -1,5 +1,6 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 
+import { workspacePause } from "./components/sync/workspace-pause";
 import { client, adapter } from "./components/sync/workspace-sync";
 import { readResult, SyncProvider } from "@orbit/react-hooks";
 import { preload, waitForPreload } from "./lib/preload";
@@ -91,16 +92,13 @@ async function openWindow() {
   }
 
   // Start the collection read while the workspace code is loading.
-  const pause = window.orbitAccount?.paused().catch(() => true);
   const initial = preloadLibrary(client);
   const { Workspace } = await import("./components/workspace/workspace");
   // Electron keeps the window hidden until the library is usable. Give the
   // parallel read a chance to settle before committing a fallback offscreen.
   if (window.orbitQuit) await waitForPreload(initial.ready, 180);
-  // Restore the profile preference before either transfer loop can start.
-  if (pause) client.setPaused(await pause);
   return (
-    <SyncProvider client={client} adapter={adapter}>
+    <SyncProvider client={client} adapter={adapter} pause={workspacePause}>
       <Workspace initial={initial} />
     </SyncProvider>
   );

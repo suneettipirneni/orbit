@@ -1,4 +1,4 @@
-import { installSyncAccount } from "./sync-account.ts";
+import { accountFile, installSyncAccount } from "./sync-account.ts";
 import { installCardNetworkPolicy } from "./card-network.ts";
 import { startDesktopCollection } from "./collection-process.ts";
 import { clozeExecutable, installClozeSuggestion } from "./cloze-suggestion.ts";
@@ -75,6 +75,7 @@ async function start() {
   if (profile.create) mkdirSync(join(base, profile.name), { recursive: true, mode: 0o700 });
   // Start opening the collection while Electron creates its first window.
   // Install the event consumers synchronously before yielding to IPC.
+  const account = accountFile(join(base, profile.name), userData);
   const engine = startWorkspaceEngine(
     {
       databasePath: profile.path,
@@ -82,6 +83,7 @@ async function start() {
       language: profile.language,
       create: profile.create,
       automaticSync: true,
+      pauseFile: account.path + ".paused",
     },
     onCollectionEvent,
     startDesktopCollection,
@@ -89,7 +91,7 @@ async function start() {
   const window = createWindow("Orbit", 1280, 800, origin, "workspace", !!executable);
   window.webContents.on("did-finish-load", () => previewChanged(preview.isOpen()));
   installAppearance(window, origin);
-  installSyncAccount(window, origin, join(base, profile.name), userData);
+  installSyncAccount(window, origin, join(base, profile.name), account, engine.call);
   const profiles = installProfileControls(window, origin, base, profile.name, profile);
   installCardNetworkPolicy(
     window.webContents.session,

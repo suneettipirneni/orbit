@@ -6,13 +6,13 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { AccountId, Confirm } from "@orbit/ui/components/account-controls";
 import { CollectionCard } from "@orbit/ui/components/sync-devices";
 import type { AccountAction, AccountPreferences, SyncOverview } from "@orbit/contracts";
-import { useSyncClient, useSyncStatus, useSyncPaused } from "@orbit/react-hooks";
+import { useSyncClient, useSyncStatus, useSyncPaused, useProfilePause } from "@orbit/react-hooks";
 import { SettingsRow } from "./settings-row";
 
 declare global {
   interface Window {
     orbitAccount?: {
-      paused(): Promise<boolean>;
+      pause(paused?: boolean): Promise<boolean | null>;
       run(input: AccountAction): Promise<AccountPreferences>;
     };
   }
@@ -31,6 +31,7 @@ export function AccountSettings({
   const client = useSyncClient();
   const status = useSyncStatus((s) => s);
   const paused = useSyncPaused();
+  const pause = useProfilePause();
   const account = state?.account;
   const code = state?.code;
 
@@ -41,14 +42,10 @@ export function AccountSettings({
     try {
       const result = await window.orbitAccount.run(input);
       setError(result.error ?? "");
-      if (input.action === "pause") {
-        if (!result.error) client.setPaused(result.paused);
-      } else {
-        setState((old) =>
-          result.error && old?.account && result.origin === old.origin ? old : result,
-        );
-        if (input.action === "change" && !paused) client.syncNow();
-      }
+      setState((old) =>
+        result.error && old?.account && result.origin === old.origin ? old : result,
+      );
+      if (input.action === "change" && !paused) client.syncNow();
       return !result.error;
     } catch {
       setError("Couldn’t load your account settings. Try again.");
@@ -220,9 +217,16 @@ export function AccountSettings({
                   )}
                   <Button
                     variant="secondary"
-                    onClick={() => void run({ action: "pause", paused: !paused })}
+                    disabled={pause.state === "loading" || pause.state === "saving"}
+                    onClick={() =>
+                      pause.state === "error" ? pause.retry() : void pause.setPaused(!paused)
+                    }
                   >
-                    {paused ? "Resume sync" : "Pause sync"}
+                    {pause.state === "error"
+                      ? "Check sync setting"
+                      : paused
+                        ? "Resume sync"
+                        : "Pause sync"}
                   </Button>
                 </div>
               </SettingsRow>

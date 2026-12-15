@@ -1,3 +1,4 @@
+import { BrowserPause } from "../sync/browser-pause";
 import { Button } from "@orbit/ui/button";
 import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { useState } from "react";
@@ -223,6 +224,7 @@ export function Sidebar({
         </SidebarContent>
         {!desktop && (isMobile || open) && (
           <SidebarFooter className="@container border-t border-line p-3">
+            <BrowserPause />
             <AppearanceControl compact />
           </SidebarFooter>
         )}

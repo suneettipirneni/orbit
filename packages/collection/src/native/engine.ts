@@ -14,6 +14,8 @@ export interface ProfileSource {
   language?: string;
   create?: boolean;
   automaticSync?: boolean;
+  /** Desktop keeps device preferences in its private per-profile settings directory. */
+  pauseFile?: string;
 }
 
 export function startWorkspaceEngine(

@@ -237,3 +237,46 @@ test("a recovered deck rename wakes another tab while the relay is offline", opt
   assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
   assert.deepEqual(errors, []);
 });
+
+test(
+  "a saved pause survives reload, blocks both channels and resumes from either tab",
+  options,
+  async (t) => {
+    const { reader, writer, engine, errors, peer, reconnect } = await tabs(t);
+    await button(writer, "Pause sync").click();
+    await button(reader, "Resume sync").waitFor();
+    await button(writer, "Resume sync").waitFor();
+
+    // A tab restored from suspension can post a step before receiving a
+    // broadcast. Even a direct request cannot bypass the owner.
+    assert.equal(await engine.call("orbitPause", {}), true);
+    for (const step of ["orbitSyncStep", "orbitMediaStep"] as const)
+      await assert.rejects(engine.call(step, { wait: false }), /Transfers paused/);
+    const steps: string[] = [];
+    reader.on("request", (req) => {
+      if (
+        req.url().endsWith("/api") &&
+        /^(orbitSyncStep|orbitMediaStep)$/.test(req.postDataJSON().command)
+      )
+        steps.push(req.postDataJSON().command);
+    });
+    await reader.reload();
+    await button(reader, "Resume sync").waitFor();
+    await button(reader, "Start studying Default").click();
+    await button(reader, "Show answer").click();
+    await button(reader, "Easy").click();
+    await reader
+      .frameLocator('iframe[title="Study card"]')
+      .getByText("Largest planet?", { exact: true })
+      .waitFor();
+    await button(reader, "End session").click();
+    await button(reader, "Back to library").click();
+    assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, 1);
+    assert.deepEqual(steps, []);
+    await button(reader, "Resume sync").click();
+    await button(writer, "Pause sync").waitFor();
+    await reconnect();
+    assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[4]]);
+    assert.deepEqual(errors, []);
+  },
+);

@@ -485,6 +485,7 @@ export interface Commands
   syncActivity: { input: Record<string, never>; output: SyncActivity };
   orbitConflictPage: { input: { before: number | null; cardId?: number }; output: ConflictPage };
   orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
+  orbitPause: { input: { paused?: boolean }; output: boolean | null };
   orbitLocalStatus: {
     input: Record<string, never>;
     output: OrbitSyncStatus | null;

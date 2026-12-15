@@ -34,13 +34,11 @@ export type DeviceChange = { collection: string; device: string } & (
 export type AccountAction =
   | { action: "read" | "cancel" | "poll" | "signOut" | "verify" | "passkeys" }
   | { action: "begin"; origin: string }
-  | { action: "change"; change: DeviceChange }
-  | { action: "pause"; paused: boolean };
+  | { action: "change"; change: DeviceChange };
 export type AccountPreferences = {
   memoryOnly?: boolean;
   origin?: string;
   device?: string;
-  paused: boolean;
   code?: string;
   account?: SyncAccount;
   error?: string;

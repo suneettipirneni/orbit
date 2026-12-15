@@ -5,6 +5,7 @@ import {
   useMediaStatus,
   usePendingNotice,
   useSyncPaused,
+  useProfilePause,
   useSyncClient,
   useSyncStatus,
 } from "@orbit/react-hooks";
@@ -22,10 +23,22 @@ export function AccessNotice() {
   const notice = usePendingNotice();
   const progress = useMediaStatus(describeInitialMedia);
   const paused = useSyncPaused();
+  const pause = useProfilePause();
+  if (pause.state === "error")
+    return (
+      <div role="alert" className="my-3 text-sm">
+        Transfers paused. Couldn’t verify the saved setting.{" "}
+        <Button size="sm" variant="outline" onClick={pause.retry}>
+          Retry
+        </Button>
+      </div>
+    );
   if (paused)
     return (
       <p role="status" className="my-3 text-sm text-muted-foreground">
-        Sync paused on this Mac. Resume in Settings → Account.
+        {window.orbitAccount
+          ? "Sync paused on this Mac. Resume in Settings → Account."
+          : notice || "Sync paused. Changes stay in this workspace."}
       </p>
     );
   if (!recovery && !denied && !mediaDenied)

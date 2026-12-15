@@ -59,6 +59,16 @@ async function dispatch(
   }
   const current = owner;
   if (!current) throw Error("The collection is being replaced.");
+  if (command === "orbitPause") {
+    if (!current.pause) return null;
+    return input.paused === undefined
+      ? current.pause.read()
+      : current.pause.write(input.paused as boolean);
+  }
+  // A suspended tab may have missed the latest preference change. Never
+  // rely on a renderer or on a BroadcastChannel message for enforcement.
+  if ((command === "orbitSyncStep" || command === "orbitMediaStep") && current.pause?.read())
+    throw Error("Transfers paused.");
   if (command === "orbitSyncStep") return current.orbit?.step(input.wait === true) ?? null;
   if (command === "orbitMediaStep") return current.orbit?.media.step(input.wait === true) ?? null;
   if (command === "orbitMediaStatus") return current.orbit?.media.status() ?? null;
