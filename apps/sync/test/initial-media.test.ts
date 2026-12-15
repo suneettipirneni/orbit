@@ -134,6 +134,39 @@ test("ordered edits and tombstones supersede initial files, including a partiall
   assert(!readdirSync(join(target, "orbit-media")).some((f) => f.endsWith(".part")));
 });
 
+test("a remote replacement reuses only verified private bytes during pairing", async (t) => {
+  const { pair, open, host, target, path } = await seeded(t);
+  await pair();
+  const receiver = open();
+  await receiver.step(false);
+  const journal = join(target, "orbit-media");
+  const part = readdirSync(journal).find((name) => name.endsWith(".part"));
+  assert(part);
+  // Another filename already supplied the entire image. A recording
+  // with the right name and length but wrong bytes still needs repair.
+  writeFileSync(join(journal, digest(photo)), photo);
+  writeFileSync(join(journal, digest(audio)), Buffer.alloc(audio.length));
+  writeFileSync(join(host, "background.bin"), "replacement");
+  unlinkSync(join(host, "turn.mp3"));
+  await open(true).step(false);
+  const replay = await receiver.step(false);
+  assert.equal(replay.cursor, 2);
+  assert.equal(replay.seedRemaining, 1);
+  assert(!existsSync(join(journal, part)));
+  receiver.close();
+
+  const resumed = open();
+  const image = await resumed.conflicts(null, "background.bin");
+  assert.equal(image.entries[0].previous, digest(photo));
+  assert.deepEqual(readFileSync(join(journal, digest(photo))), photo);
+  assert.equal(readFileSync(path("background.bin"), "utf8"), "replacement");
+  assert.deepEqual((await resumed.conflicts(null, "turn.mp3")).entries, []);
+  assert.equal((await resumed.step(false)).seedRemaining, undefined);
+  assert.deepEqual(readFileSync(join(journal, digest(audio))), audio);
+  assert.equal((await resumed.conflicts(null, "turn.mp3")).entries[0].previous, digest(audio));
+  assert(!existsSync(path("turn.mp3")));
+});
+
 test("an offline attachment added before restore survives the initial download", async (t) => {
   const { pair, open, host, path, target } = await seeded(t);
   await pair();

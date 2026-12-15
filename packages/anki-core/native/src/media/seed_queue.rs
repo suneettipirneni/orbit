@@ -82,7 +82,14 @@ pub(super) fn archive(
         params![cursor, name, previous],
     )?;
     if moved == 1 {
-        db.execute("DELETE FROM initial WHERE name=?1", [name])?;
+        // Two filenames can share one private object. If the full bytes
+        // already verify, leave the live row for seed::retire to release
+        // its prefix after commit. On any read error keep the download.
+        if super::archive::reusable(store, previous).unwrap_or(false) {
+            db.execute("DELETE FROM archived_seed WHERE name=?1", [name])?;
+        } else {
+            db.execute("DELETE FROM initial WHERE name=?1", [name])?;
+        }
         return Ok(());
     }
 
