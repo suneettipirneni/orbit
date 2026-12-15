@@ -111,12 +111,24 @@ export function localProgress(
       // check covers a stalled connection even during continuous edits.
       else if (scope === "collection") timer ??= setTimeout(refresh, 100);
     },
-    received(page: SyncPage, localChanged: boolean) {
+    received(
+      page: SyncPage,
+      { dirty, progressChanged }: { dirty: boolean; progressChanged: boolean },
+    ) {
       // A local write or a different session's echo can commit after
       // this request started. Keep any newer count read in flight.
-      if (!localChanged) cancel();
+      if (!dirty && !progressChanged) cancel();
       const current = status.getSnapshot();
-      return counts(scope === "collection" && older(page, current) ? current : page);
+      // A file can finish at the same cursor as an earlier idle poll.
+      // If another session signaled during that poll, let the local read
+      // supply the counts. Otherwise a delayed idle response can put an
+      // already downloaded file back on the progress indicator.
+      const stale =
+        scope === "collection"
+          ? older(page, current)
+          : page.cursor < current.cursor ||
+            (progressChanged && !page.changed && page.cursor === current.cursor);
+      return counts(stale ? current : page);
     },
   };
 }

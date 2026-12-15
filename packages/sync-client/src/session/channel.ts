@@ -26,7 +26,8 @@ import { syncRecovery } from "./recovery.ts";
 import { localOnlyState, localProgress } from "./local-progress.ts";
 
 import { createSchedule } from "./schedule.ts";
-import { publishPage, type Readers } from "./publication.ts";
+import { publishPage, publishSharedChange, type Readers } from "./publication.ts";
+import type { SyncChange } from "./types.ts";
 import type { Store } from "../store.ts";
 
 interface ChannelOptions extends Readers {
@@ -50,9 +51,10 @@ export function startSession(options: ChannelOptions) {
   //   other session           commits 8
   //   local counters          read starts -----------------> publish 8
   let progressChanged = false;
-  function progress() {
+  function progress(change?: SyncChange) {
     if (closed || localOnly) return;
     progressChanged = true;
+    if (change) publishSharedChange(options, change);
     void local.refresh();
   }
   // A write and a reconnect both request another page, but only a
@@ -141,7 +143,7 @@ export function startSession(options: ChannelOptions) {
       // switch. A detached session can no longer publish into this client.
       if (closed) return;
       if (!page) return disable();
-      const counts = local.received(page, dirty || progressChanged);
+      const counts = local.received(page, { dirty, progressChanged });
       const recovery = syncRecovery(page);
       next = policy.received(page, recovery, counts.pending, dirty);
       publishPage(options, page, counts, recovery);

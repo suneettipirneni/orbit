@@ -9,16 +9,7 @@ import type { AnkiCardHandle, RenderedFace } from "@orbit/anki-renderer";
 import { mediaKeys, reviewMediaNames, useReviewMediaAvailability } from "@orbit/study-sync/react";
 import { useEffect, useState, type RefObject } from "react";
 import { request } from "../../lib/api";
-
-// The study window shares the workspace origin and has no sync session
-// of its own. Keep card content, paths and credentials off this channel.
-const channelName = "orbit:review-media";
-
-export function publishMedia(keys: readonly string[]) {
-  const channel = new BroadcastChannel(channelName);
-  channel.postMessage(keys);
-  channel.close();
-}
+import { mediaChannel } from "./media-channel";
 
 function check(files: string[], signal: AbortSignal) {
   return request("reviewMediaReady", { names: files }, signal);
@@ -33,7 +24,7 @@ export function useReviewMedia(
   const { visible, names } = visibleMedia(question, face);
   useEffect(() => {
     if (!visible.size) return;
-    const channel = new BroadcastChannel(channelName);
+    const channel = mediaChannel();
     channel.onmessage = ({ data }) => {
       if (!Array.isArray(data)) return;
       // Never disclose unrelated filenames to a sandboxed card template.

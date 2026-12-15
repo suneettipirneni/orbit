@@ -492,6 +492,14 @@ This can resolve `whenUploaded(id)` through a new receipt lookup. An event
 alone never proves delivery. Send a signal between sessions and read the
 actual counts from the owner. Do not forward counters or operation IDs.
 
+When another session also changed visible data, call
+`progress({ keys, activeChanged })` on the affected channel. This immediately
+invalidates matching queries and advances the local revision, even for a
+file installed at the same cursor. Set `activeChanged: false` for a collection
+change that leaves the active view untouched. The receiver never calls
+`adapter.changed` in response, so two tabs cannot bounce the event back and
+forth.
+
 ```text
 tab A grades offline -> pending 1 -> waits for confirmation
 tab B uploads        -> echo      -> signals progress to A

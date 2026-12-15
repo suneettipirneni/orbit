@@ -50,6 +50,12 @@ export type SyncCounts = Pick<
   "cursor" | "pending" | "conflicts" | "receiving" | "seedRemaining"
 >;
 
+/** Dependency hints from a sibling session that already committed locally. */
+export interface SyncChange {
+  keys: readonly string[];
+  activeChanged?: boolean;
+}
+
 /**
  * Bridge between the shared scheduling loop and the process that owns
  * the database. A step is one round of work. It can return early after
@@ -75,12 +81,14 @@ export interface SyncAdapter {
    * window only shortens a network retry, leaving healthy polls alone.
    * Call progress() when another session has committed to shared storage.
    * It reads local counters without starting or interrupting an exchange.
+   * Pass changed dependencies only when visible data changed. A plain
+   * acknowledgment must leave live queries and active views alone.
    */
   subscribe?(
     wake: () => void,
     online: () => void,
     visible: () => void,
-    progress: () => void,
+    progress: (change?: SyncChange) => void,
   ): () => void;
   changed?(keys: readonly string[], activeChanged: boolean): void;
 }

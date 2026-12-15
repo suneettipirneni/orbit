@@ -21,43 +21,70 @@ export interface Readers {
   adapter: SyncAdapter;
 }
 
+type Change = Pick<SyncPage, "keys" | "activeChanged">;
+
+// A shared database has multiple observers, but only one applies a page.
+// Both paths update readers. Only the applying session tells its peers.
+//
+//    exchange -> publish -> adapter.changed -> other session -> publish
+//                     |                                           |
+//                   queries                                    queries
+//
+// A local notification carries no evidence of network health. Preserve
+// the receiving session's lastSync, recovery state and counters until
+// its own local read completes, even if the sender is fully caught up.
+export function publishSharedChange(readers: Readers, change: Change) {
+  const prior = readers.status.getSnapshot();
+  publish(readers, prior, prior, change);
+}
+
 export function publishPage(
-  { status, scope, invalidate, adapter }: Readers,
+  readers: Readers,
   page: SyncPage,
   counts: SyncCounts,
   recovery: SyncRecovery | undefined,
 ) {
-  const prior = status.getSnapshot();
-  const collection = scope === "collection";
-  // Older owners may not know which changes affect an active question.
-  // In that case revalidate the question rather than risk a stale grade.
-  const activeChanged = collection && page.activeChanged !== false;
-  let revision = prior.revision ?? 0;
-  if (page.changed) {
-    // An initial media file can arrive at cursor zero. Two such arrivals
-    // must still produce separate revisions for the image subscribers.
-    revision = collection ? page.cursor : Math.max(page.cursor, revision + 1);
-  }
+  const prior = readers.status.getSnapshot();
   const confirmed = !recovery && !page.interrupted;
+  const next = {
+    ...counts,
+    ...recovery,
+    offline: !!recovery || (!confirmed && prior.offline),
+    lastSync: confirmed ? Date.now() : prior.lastSync,
+  };
+  const activeChanged = publish(readers, prior, next, page.changed ? page : undefined);
+  if (page.changed) readers.adapter.changed?.(page.keys ?? [readers.scope], activeChanged);
+}
+
+function publish(
+  { status, scope, invalidate }: Readers,
+  prior: SyncState,
+  next: SyncState,
+  change?: Change,
+) {
+  // An initial file can arrive at cursor zero. A sibling tab can also
+  // announce an edit before local() returns its new cursor. Give each
+  // change a fresh revision even if the next exchange repeats a cursor.
+  const previous = prior.revision ?? 0;
+  const revision = change ? Math.max(next.cursor, previous + 1) : previous;
+  const collection = scope === "collection";
+  const activeChanged = collection && !!change && change.activeChanged !== false;
   status.publish(
     Object.freeze({
-      ...counts,
+      ...next,
       revision,
       ...(collection && {
-        activeRevision: page.changed && activeChanged ? page.cursor : (prior.activeRevision ?? 0),
+        activeRevision: activeChanged ? revision : (prior.activeRevision ?? 0),
       }),
-      ...(!collection && page.changed && page.keys && { keys: Object.freeze([...page.keys]) }),
-      ...recovery,
-      offline: !!recovery || (!confirmed && prior.offline),
-      lastSync: confirmed ? Date.now() : prior.lastSync,
+      ...(!collection && change?.keys && { keys: Object.freeze([...change.keys]) }),
     }),
   );
 
-  if (!page.changed) return;
-  // Row hints supplement the channel. A library watching "collection"
-  // must refresh even when a bridge returns only "notes:[1]". The cache
-  // deduplicates a query that watches both.
-  const keys = page.keys ?? [];
-  invalidate(keys.includes(scope) ? keys : [scope, ...keys]);
-  adapter.changed?.(page.keys ?? [scope], activeChanged);
+  if (change) {
+    // A library watching "collection" must also refresh for "notes:[1]".
+    // The cache deduplicates a query that watches both.
+    const keys = change.keys ?? [];
+    invalidate(keys.includes(scope) ? keys : [scope, ...keys]);
+  }
+  return activeChanged;
 }

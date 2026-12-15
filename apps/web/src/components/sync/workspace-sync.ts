@@ -12,11 +12,12 @@
 
 import { createProfileAdapter, createSyncClient } from "@orbit/sync-client";
 import { request } from "../../lib/api";
-import { publishMedia } from "./review-media";
+import { mediaChannel } from "./media-channel";
 
 // Browser tabs share the local database. The one that advances the cursor
 // may not be the one showing a card. Send a wake-up only, never card data.
 let tabs: BroadcastChannel | undefined;
+let mediaTabs: BroadcastChannel | undefined;
 function refresh(reviewChanged = true) {
   window.dispatchEvent(
     new CustomEvent("orbit:refresh", {
@@ -70,10 +71,21 @@ export const client = createSyncClient({
 export const adapter = createProfileAdapter({
   media: {
     local: () => request("orbitMediaStatus", {}),
-    changed: publishMedia,
+    changed: (keys) => mediaTabs?.postMessage(keys),
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
-    subscribe(_wake, online, visible) {
-      return observeConnection(online, visible);
+    subscribe(_wake, online, visible, progress) {
+      const channel = mediaChannel();
+      mediaTabs = channel;
+      channel.onmessage = ({ data }) => {
+        if (Array.isArray(data) && data.every((key) => typeof key === "string"))
+          progress({ keys: data });
+      };
+      const detach = observeConnection(online, visible);
+      return () => {
+        channel.close();
+        mediaTabs = undefined;
+        detach();
+      };
     },
   },
   collection: {
@@ -97,7 +109,8 @@ export const adapter = createProfileAdapter({
           // Wake another uploader without bouncing incoming receipts back.
           if (data === "commit" || data === "workspaceCommit") wake();
           else if (data === "progress") return progress();
-          else if (data === "refresh" || data === "workspace") progress();
+          else if (data === "refresh" || data === "workspace")
+            progress({ keys: [], activeChanged: data === "refresh" });
           else return;
           refresh(data !== "workspace" && data !== "workspaceCommit");
         };
