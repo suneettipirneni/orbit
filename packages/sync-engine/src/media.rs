@@ -23,6 +23,8 @@ const LABEL: usize = 32;
 const TRANSFER: usize = 24;
 const WIDTH: usize = LABEL + TRANSFER + 1;
 const MAX_PARTS: usize = 8;
+const MAX_PART_BYTES: usize = 128 * 1024;
+pub(crate) const MAX_PREVIEW_BYTES: usize = MAX_PARTS * MAX_PART_BYTES;
 
 #[derive(Default)]
 pub struct Hints {
@@ -90,7 +92,12 @@ impl Hints {
 
     // Return one complete small asset ahead of the normal page. A large
     // recording still follows the resumable path, with a bounded response.
-    pub(crate) fn preview(&self, db: &Connection, through: i64) -> Result<Vec<Entry>, StatusCode> {
+    pub(crate) fn preview(
+        &self,
+        db: &Connection,
+        through: i64,
+        limit: usize,
+    ) -> Result<Vec<Entry>, StatusCode> {
         for start in (0..self.wants.len()).step_by(LABEL) {
             let label = &self.wants[start..start + LABEL];
             let latest: Option<(i64, String)> = db
@@ -116,15 +123,20 @@ impl Hints {
             let mut rows = stmt
                 .query(params![label, transfer, end, MAX_PARTS + 1])
                 .map_err(storage_error)?;
+            // Each candidate gets a fresh budget. Skip a large recording
+            // without starving a smaller image requested on the same page.
+            let mut remaining = limit;
             let mut entries = Vec::new();
             while let Some(row) = rows.next().map_err(storage_error)? {
-                let body: String = row.get(2).map_err(storage_error)?;
-                if entries.len() == MAX_PARTS
-                    || row.get::<_, usize>(3).map_err(storage_error)? > 256 * 1024
-                {
+                // wire_size counts two hex digits per sealed byte, even
+                // when the body is just a reference to a remote object.
+                let bytes = row.get::<_, usize>(3).map_err(storage_error)?.div_ceil(2);
+                if entries.len() == MAX_PARTS || bytes > MAX_PART_BYTES || bytes > remaining {
                     entries.clear();
                     break;
                 }
+                remaining -= bytes;
+                let body: String = row.get(2).map_err(storage_error)?;
                 entries.push(Entry {
                     cursor: row.get(0).map_err(storage_error)?,
                     id: row.get(1).map_err(storage_error)?,
@@ -167,12 +179,15 @@ mod tests {
         };
         let old = indexed(1);
         old.record(&db, 0, 1).unwrap();
-        assert_eq!(old.preview(&db, 0).unwrap()[0].id, "first");
+        assert_eq!(
+            old.preview(&db, 0, MAX_PREVIEW_BYTES).unwrap()[0].id,
+            "first"
+        );
         Hints::default().record(&db, 0, 2).unwrap();
-        assert!(old.preview(&db, 0).unwrap().is_empty());
+        assert!(old.preview(&db, 0, MAX_PREVIEW_BYTES).unwrap().is_empty());
         indexed(2).record(&db, 0, 3).unwrap();
-        assert_eq!(old.preview(&db, 0).unwrap()[0].id, "new");
-        assert!(old.preview(&db, 3).unwrap().is_empty());
+        assert_eq!(old.preview(&db, 0, MAX_PREVIEW_BYTES).unwrap()[0].id, "new");
+        assert!(old.preview(&db, 3, MAX_PREVIEW_BYTES).unwrap().is_empty());
     }
 
     #[test]
@@ -195,7 +210,30 @@ mod tests {
             hints.entries = format!("{label}{transfer}{final_part}");
             hints.record(&db, 0, cursor).unwrap();
         }
-        assert!(hints.preview(&db, 0).unwrap().is_empty());
+        assert!(hints.preview(&db, 0, MAX_PREVIEW_BYTES).unwrap().is_empty());
+    }
+
+    #[test]
+    fn preview_counts_all_parts_and_skips_to_the_next_requested_file() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE wire_changes(cursor INTEGER PRIMARY KEY,id TEXT,body TEXT,wire_size INTEGER);
+            INSERT INTO wire_changes VALUES(1,'start','abcd',4),(2,'end','1234',4),(3,'small','012345',6);").unwrap();
+        install(&db).unwrap();
+        let first = "a".repeat(LABEL);
+        let next = "b".repeat(LABEL);
+        let hints = Hints {
+            entries: format!("{first}{0:024x}0{first}{0:024x}1{next}{1:024x}1", 1, 2),
+            wants: first + &next,
+        };
+        for index in 0..3 {
+            hints.record(&db, index, index as i64 + 1).unwrap();
+        }
+        // Both parts individually fit three bytes. Together they need four.
+        assert_eq!(hints.preview(&db, 0, 4).unwrap().len(), 2);
+        let smaller = hints.preview(&db, 0, 3).unwrap();
+        assert_eq!(smaller.len(), 1);
+        assert_eq!(smaller[0].id, "small");
+        assert!(hints.preview(&db, 0, 2).unwrap().is_empty());
     }
 
     #[test]

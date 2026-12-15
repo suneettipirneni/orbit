@@ -46,6 +46,7 @@ pub struct Log {
     db: Arc<Mutex<Connection>>,
     head: watch::Sender<Head>,
     layout: packing::Layout,
+    preview_bytes: usize,
     rules: Option<crate::policy::Rules>,
 }
 
@@ -101,6 +102,7 @@ impl Log {
         });
         Ok(Self {
             layout: packing::Layout::open(&db)?,
+            preview_bytes: crate::media::MAX_PREVIEW_BYTES,
             db: Arc::new(Mutex::new(db)),
             head,
             rules,
@@ -159,6 +161,7 @@ impl Log {
             &request,
             window,
             &hints,
+            self.preview_bytes,
             committed,
         )
         .map(PendingPage)

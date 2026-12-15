@@ -60,6 +60,7 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
     let history = sync_engine::blob::BlobHistory {
         database: "media.sqlite",
         offload_from_bytes: 64 * 1024,
+        preview_bytes: 96 * 1024,
         preview_budget: std::time::Duration::from_secs(1),
     };
     let budget = history.preview_budget;
@@ -78,7 +79,7 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
         48 * 1024
     );
     drop(copy);
-    let log = Log::open_media(&path).unwrap();
+    let log = history.open(dir.path()).unwrap();
     assert_eq!(
         exchange(&log, request()).err(),
         Some(StatusCode::SERVICE_UNAVAILABLE)
@@ -134,6 +135,24 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
         preview().resolve(&store, budget).await.unwrap().preview[0].cursor,
         3
     );
+    // A smaller host budget omits this same object without withholding
+    // earlier changes or advancing the cursor past the missing preview.
+    let smaller = sync_engine::blob::BlobHistory {
+        preview_bytes: history.preview_bytes - 1,
+        ..history
+    };
+    let limited = smaller.open(dir.path()).unwrap();
+    let pending = limited
+        .prepare_exchange(
+            request(),
+            Window::Standard,
+            sync_engine::media::Hints::parse(&headers, 0).unwrap(),
+        )
+        .unwrap();
+    let limited_page = cloud.resolve(&smaller, pending, budget).await.unwrap();
+    assert!(limited_page.preview.is_empty());
+    assert_eq!(limited_page.changes.len(), 2);
+    drop(limited);
     let partial = BlobStore::new(std::sync::Arc::new(InMemory::new()), Path::from("partial"));
     partial.put(hex::decode(&body).unwrap()).await.unwrap();
     let page = preview().resolve(&partial, budget).await.unwrap();

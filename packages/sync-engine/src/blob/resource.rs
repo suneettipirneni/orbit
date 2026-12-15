@@ -23,6 +23,9 @@ pub struct BlobFiles {
 pub struct BlobHistory {
     pub database: &'static str,
     pub offload_from_bytes: usize,
+    /// Total sealed bytes in one optional preview. Zero disables lookahead.
+    /// Ordered delivery and the size of the original file are unaffected.
+    pub preview_bytes: usize,
     pub preview_budget: Duration,
 }
 

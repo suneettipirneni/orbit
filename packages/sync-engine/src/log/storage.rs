@@ -8,6 +8,16 @@ use crate::policy::Rules;
 use rusqlite::{Connection, Result};
 use std::path::Path;
 
+impl crate::blob::BlobHistory {
+    /// Bind the server's preview limit to the log at startup. The caller
+    /// can request a file by opaque label but cannot raise this limit.
+    pub fn open(&self, root: &Path) -> Result<Log> {
+        let mut log = Log::open_media(root.join(self.database))?;
+        log.preview_bytes = self.preview_bytes;
+        Ok(log)
+    }
+}
+
 impl Log {
     /// Validate the application declaration before touching the filesystem.
     pub fn open_schema(path: impl AsRef<Path>, schema: &crate::schema::Schema) -> Result<Self> {

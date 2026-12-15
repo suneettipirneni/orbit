@@ -34,6 +34,7 @@ pub(super) fn response(
     request: &Exchange,
     window: Window,
     hints: &Hints,
+    preview_bytes: usize,
     committed: Commit,
 ) -> Result<Page, StatusCode> {
     let through = committed.through;
@@ -59,7 +60,9 @@ pub(super) fn response(
         },
     )?;
     let preview = match changes.last() {
-        Some(last) if last.cursor < through => hints.preview(db, last.cursor)?,
+        Some(last) if last.cursor < through && preview_bytes > 0 => {
+            hints.preview(db, last.cursor, preview_bytes)?
+        }
         _ => Vec::new(),
     };
     let end = changes.last().map_or(request.cursor, |entry| entry.cursor);

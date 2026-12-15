@@ -42,7 +42,11 @@ a record. Storage resources have their own lifecycle.
   still needs without listing the bucket. Give each resource its own
   inventory. Later publications must include every previous ID.
 - `BlobHistory` declares the log filename, offload threshold and preview
-  budget. On a private packed copy, [Log::offload_media](src/log/blobs.rs)
+  budgets. Call `history.open(root)` to apply the host's byte limit to the
+  entire encrypted preview, including offloaded chunks. Set `preview_bytes`
+  to zero to disable lookahead. The protocol also caps previews at eight
+  chunks of up to 128 KiB each. A file too large to preview still arrives
+  through ordered replay. On a private packed copy, [Log::offload_media](src/log/blobs.rs)
   moves packets at or above the declared size to a `BlobStore`.
 
 Open a [BlobSource](src/blob/source.rs) once at startup with

@@ -65,5 +65,8 @@ pub const ATTACHMENTS: BlobHistory = BlobHistory {
     database: "media.sqlite",
     // Small packets stay inline so a page of deletions is one local read.
     offload_from_bytes: 32 * 1024,
+    // At most one MiB of encrypted chunks can jump ahead of the cursor.
+    // Larger attachments still arrive through normal ordered replay.
+    preview_bytes: 1024 * 1024,
     preview_budget: std::time::Duration::from_millis(150),
 };
