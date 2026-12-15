@@ -12,14 +12,19 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("media.sqlite");
     let log = Log::open_media(&path).unwrap();
-    let body = "ab".repeat(96 * 1024);
+    // This host keeps 48 KiB inline and offloads at exactly 64 KiB.
+    // Both still fit together in the first ordered page.
+    let body = "ab".repeat(64 * 1024);
     let upload = || Exchange {
         packets: vec![
             Packet {
                 body: body.clone(),
                 ..packet(1)
             },
-            packet(2),
+            Packet {
+                body: "ef".repeat(48 * 1024),
+                ..packet(2)
+            },
         ],
         ..request()
     };
@@ -52,16 +57,25 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
     drop(log);
     let mut copy = Connection::open(&path).unwrap();
     let store = BlobStore::new(std::sync::Arc::new(InMemory::new()), Path::from("blobs"));
-    let budget = std::time::Duration::from_secs(1);
-    assert!(Log::offload_media(&mut copy, &store).await.is_err());
+    let history = sync_engine::blob::BlobHistory {
+        database: "media.sqlite",
+        offload_from_bytes: 64 * 1024,
+        preview_budget: std::time::Duration::from_secs(1),
+    };
+    let budget = history.preview_budget;
+    assert!(Log::offload_media(&mut copy, &store, &history)
+        .await
+        .is_err());
     Log::pack_snapshot(&mut copy).unwrap();
-    Log::offload_media(&mut copy, &store).await.unwrap();
+    Log::offload_media(&mut copy, &store, &history)
+        .await
+        .unwrap();
     assert!(Log::has_external_media(&copy).unwrap());
     assert_eq!(
         copy.query_row("SELECT sum(length(payload)) FROM changes", [], |r| r
             .get::<_, usize>(0))
             .unwrap(),
-        16
+        48 * 1024
     );
     drop(copy);
     let log = Log::open_media(&path).unwrap();

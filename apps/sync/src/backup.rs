@@ -35,8 +35,7 @@ fn fingerprint(root: &Path, destination: Option<&Path>) -> Result<String> {
         let path = destination.map(|dir| dir.join(name));
         hash.update(files::database_digest(&root.join(name), path.as_deref())?);
     }
-    let objects = destination.map(|dir| dir.join("objects"));
-    let names = files::objects(&root.join("objects"), objects.as_deref())?;
+    let names = files::objects(root, destination)?;
     println!("{} encrypted seed objects", names.len());
     for id in names {
         hash.update(id);
@@ -51,7 +50,7 @@ pub async fn create(source: &Path, archive: &Path) -> Result<()> {
     // The real seed is immutable after enrollment. Copy it after closing
     // the SQLite readers so it never prolongs their WAL retention.
     databases::hydrate(source, archive).await?;
-    files::copy_objects(source, &archive.join("objects")).await?;
+    files::copy_objects(source, archive).await?;
     databases::check_inventory(archive)?;
     let digest = fingerprint(archive, None)?;
     files::sync_directory(archive)?;

@@ -11,7 +11,10 @@ mod sets;
 mod study;
 
 use crate::policies::COLLECTION;
-use sync_engine::schema::Schema;
+use sync_engine::{
+    blob::{BlobFiles, BlobHistory},
+    schema::Schema,
+};
 
 pub fn schema() -> Result<Schema, String> {
     Schema::new(
@@ -35,3 +38,20 @@ pub fn schema() -> Result<Schema, String> {
         COLLECTION,
     )
 }
+
+// These are storage resources, separate from binary columns inside a
+// record. The same declarations govern live reads, publishing and backup.
+// Changing the names would require migrating existing relay directories.
+pub const SEED: BlobFiles = BlobFiles {
+    directory: "objects",
+    inventory: "blob-inventory.sha256",
+    // Empty plaintext still has a 12-byte nonce and a 16-byte tag.
+    min_bytes: 28,
+};
+
+pub const ATTACHMENTS: BlobHistory = BlobHistory {
+    database: "media.sqlite",
+    // Small packets stay inline so a page of deletions is one local read.
+    offload_from_bytes: 32 * 1024,
+    preview_budget: std::time::Duration::from_millis(150),
+};

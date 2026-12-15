@@ -78,29 +78,44 @@ fn put_and_get_share_the_same_digest_and_prefix() {
         });
 }
 
-#[test]
-fn publication_preserves_old_ids_and_rejects_incomplete_inventories() {
-    use sync_engine::blob::inventory::{read, save};
+#[tokio::test]
+async fn declarations_isolate_publications_and_apply_the_same_checks_on_disk_and_remote() {
+    use sync_engine::blob::BlobFiles;
+    let files = BlobFiles {
+        directory: "photos",
+        inventory: "photos.sha256",
+        min_bytes: 4,
+    };
+    let other = BlobFiles {
+        directory: "clips",
+        inventory: "clips.sha256",
+        min_bytes: 8,
+    };
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    assert_eq!(read(root).unwrap(), None);
-    assert!(save(root, &["../bad".to_owned()].into()).is_err());
-    let mut ids = std::collections::BTreeSet::from([digest(b"one")]);
-    save(root, &ids).unwrap();
-    ids.insert(digest(b"two"));
-    save(root, &ids).unwrap();
-    assert!(save(root, &Default::default()).is_err());
-    assert_eq!(read(root).unwrap(), Some(ids));
-    let path = root.join("blob-inventory.sha256");
-    for content in [
-        "truncated",
-        "bad checksum\n",
-        &format!("{}\n../bad", digest(b"../bad")),
-    ] {
-        fs::write(&path, content).unwrap();
-        assert!(read(root).is_err());
-    }
-    fs::remove_file(&path).unwrap();
-    fs::create_dir(path).unwrap();
-    assert!(read(root).is_err());
+    let folder = root.join(files.directory);
+    fs::write(&folder, b"not a folder").unwrap();
+    assert!(files.ids(root).is_err());
+    fs::remove_file(&folder).unwrap();
+    fs::create_dir(&folder).unwrap();
+    let store = BlobStore::new(Arc::new(InMemory::new()), Path::from("prefix"));
+    let bytes = b"data";
+    let id = digest(bytes);
+    fs::write(folder.join(&id), bytes).unwrap();
+    files.publish(root, &store).await.unwrap();
+    assert_eq!(files.remote(&store, &id).await.unwrap(), bytes);
+    assert!(other.remote(&store, &id).await.is_err());
+    assert_eq!(other.missing(root, &[]).unwrap(), None);
+    assert!(files
+        .missing(root, std::slice::from_ref(&id))
+        .unwrap()
+        .unwrap()
+        .is_empty());
+
+    fs::write(folder.join(&id), b"changed").unwrap();
+    assert!(files.publish(root, &store).await.is_err());
+    assert_eq!(files.missing(root, &[]).unwrap().unwrap(), [id].into());
+    assert_eq!(files.remote(&store, &digest(bytes)).await.unwrap(), bytes);
+    fs::write(folder.join("unexpected"), b"unrelated").unwrap();
+    assert!(files.ids(root).is_err());
 }

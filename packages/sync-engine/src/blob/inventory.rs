@@ -16,12 +16,10 @@ use std::{
     path::Path,
 };
 
-const FILE: &str = "blob-inventory.sha256";
-
 /// Only a missing file means the host has no publication history. An
 /// unreadable or damaged inventory must never look like an empty one.
-pub fn read(root: &Path) -> io::Result<Option<BTreeSet<String>>> {
-    let path = root.join(FILE);
+pub(super) fn read(root: &Path, name: &str) -> io::Result<Option<BTreeSet<String>>> {
+    let path = root.join(name);
     let info = match path.symlink_metadata() {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         other => other?,
@@ -39,9 +37,9 @@ pub fn read(root: &Path) -> io::Result<Option<BTreeSet<String>>> {
 
 /// Call from a single publisher after all writes succeed. A missing
 /// local file on a later run is not permission to forget an old chunk.
-pub fn save(root: &Path, ids: &BTreeSet<String>) -> io::Result<()> {
+pub(super) fn save(root: &Path, name: &str, ids: &BTreeSet<String>) -> io::Result<()> {
     if !ids.iter().all(|id| super::valid_id(id))
-        || read(root)?.is_some_and(|old| !old.is_subset(ids))
+        || read(root, name)?.is_some_and(|old| !old.is_subset(ids))
     {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -56,8 +54,38 @@ pub fn save(root: &Path, ids: &BTreeSet<String>) -> io::Result<()> {
     writeln!(temp, "{}", super::digest(list.as_bytes()))?;
     temp.write_all(list.as_bytes())?;
     temp.as_file().sync_all()?;
-    temp.persist(root.join(FILE))?;
+    temp.persist(root.join(name))?;
     #[cfg(unix)]
     fs::File::open(root)?.sync_all()?;
     Ok(())
+}
+
+#[test]
+fn publication_preserves_old_ids_and_rejects_incomplete_inventories() {
+    use super::digest;
+    let name = "blob-inventory.sha256";
+    let read = |root: &Path| self::read(root, name);
+    let save = |root: &Path, ids: &BTreeSet<String>| self::save(root, name, ids);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    assert_eq!(read(root).unwrap(), None);
+    assert!(save(root, &["../bad".to_owned()].into()).is_err());
+    let mut ids = std::collections::BTreeSet::from([digest(b"one")]);
+    save(root, &ids).unwrap();
+    ids.insert(digest(b"two"));
+    save(root, &ids).unwrap();
+    assert!(save(root, &Default::default()).is_err());
+    assert_eq!(read(root).unwrap(), Some(ids));
+    let path = root.join("blob-inventory.sha256");
+    for content in [
+        "truncated",
+        "bad checksum\n",
+        &format!("{}\n../bad", digest(b"../bad")),
+    ] {
+        fs::write(&path, content).unwrap();
+        assert!(read(root).is_err());
+    }
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(path).unwrap();
+    assert!(read(root).is_err());
 }

@@ -2,10 +2,10 @@
 //! and inline media responses must use the same backend and access check.
 //! The server has no public listing or upload route.
 
-use crate::access::Credential;
+use crate::{access::Credential, schema::SEED};
 use axum::{extract::Path, http::StatusCode, Extension};
-use std::{env, fs, io, path::PathBuf, time::Duration};
-use sync_engine::blob::{self, BlobStore};
+use std::{env, io, path::PathBuf, time::Duration};
+use sync_engine::blob::BlobStore;
 
 #[derive(Clone)]
 pub enum Objects {
@@ -16,7 +16,7 @@ pub enum Objects {
 impl Objects {
     pub fn open(root: &std::path::Path) -> Result<Self, &'static str> {
         let Some(url) = env::var_os("ORBIT_BLOB_URL") else {
-            return Ok(Self::Local(root.join("objects")));
+            return Ok(Self::Local(root.to_owned()));
         };
         let url = url.to_str().ok_or("Invalid blob URL.")?;
         // Only pass settings for the selected provider to its SDK.
@@ -40,43 +40,30 @@ impl Objects {
         // A slow bucket must not block revocation. Authentication ran
         // before routing. Check again before returning any bytes.
         let bytes = match self {
-            Self::Local(root) => tokio::task::spawn_blocking(move || blob::read_file(&root, &id))
+            Self::Local(root) => tokio::task::spawn_blocking(move || SEED.local(&root, &id))
                 .await
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?,
             // The clients allow 15 seconds for a poll. Leave time for
             // the response even if the provider SDK keeps retrying.
-            Self::Cloud(store) => tokio::time::timeout(Duration::from_secs(10), store.get(&id))
-                .await
-                .unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into())),
+            Self::Cloud(store) => {
+                tokio::time::timeout(Duration::from_secs(10), SEED.remote(&store, &id))
+                    .await
+                    .unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into()))
+            }
         };
         tokio::task::spawn_blocking(move || {
             user.authorized(|| {
-                let bytes = bytes.map_err(|e| match e.kind() {
+                bytes.map_err(|e| match e.kind() {
                     io::ErrorKind::NotFound
                     | io::ErrorKind::InvalidInput
                     | io::ErrorKind::InvalidData => StatusCode::NOT_FOUND,
                     _ => StatusCode::BAD_GATEWAY,
-                })?;
-                // Even an empty encrypted file needs a nonce and an authentication tag.
-                if bytes.len() < 28 {
-                    return Err(StatusCode::NOT_FOUND);
-                }
-                Ok(bytes)
+                })
             })
         })
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
     }
-}
-
-// Publication and backup use the same admission rule. Never copy a
-// damaged chunk under a new digest that the manifest cannot reference.
-pub fn verified(root: &std::path::Path, id: &str) -> Result<Vec<u8>, &'static str> {
-    let bytes = blob::read_file(root, id).map_err(|_| "Unreadable seed object.")?;
-    if bytes.len() < 28 || blob::digest(&bytes) != id {
-        return Err("Damaged seed object.");
-    }
-    Ok(bytes)
 }
 
 // One-shot host operation. The local copy stays available to the backup
@@ -85,21 +72,8 @@ pub async fn publish(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     let Objects::Cloud(store) = Objects::open(root)? else {
         return Err("Set ORBIT_BLOB_URL before publishing.".into());
     };
-    let folder = root.join("objects");
-    if !folder.symlink_metadata()?.is_dir() {
-        return Err("Expected a real object directory.".into());
-    }
-    let mut published = std::collections::BTreeSet::new();
-    for entry in fs::read_dir(&folder)? {
-        let id = entry?
-            .file_name()
-            .into_string()
-            .map_err(|_| "Invalid object ID.")?;
-        let bytes = verified(&folder, &id)?;
-        published.insert(store.put(bytes).await.map_err(|_| "Blob upload failed.")?);
-    }
-    blob::inventory::save(root, &published).map_err(|_| {
-        "Cannot save blob inventory. Check permissions and restore any missing seed files."
+    SEED.publish(root, &store).await.map_err(|_| {
+        "Cannot publish blobs or save blob inventory. Check storage access and the local seed."
     })?;
     Ok(())
 }

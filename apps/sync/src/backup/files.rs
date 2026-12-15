@@ -7,13 +7,13 @@
 //! existing backup, overwrite a live collection, or follow a link.
 
 use super::Result;
+use crate::schema::SEED;
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{self, Write},
     path::Path,
 };
-use sync_engine::blob;
 
 #[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -62,7 +62,7 @@ pub(super) fn prepare(from: &Path, to: &Path) -> Result<()> {
     let parent = outside(from, to)?;
     mkdir(to)?;
     sync_directory(parent)?;
-    mkdir(&to.join("objects"))
+    mkdir(&to.join(SEED.directory))
 }
 
 pub(super) fn regular(path: &Path) -> Result<File> {
@@ -92,29 +92,22 @@ pub(super) fn database_digest(path: &Path, destination: Option<&Path>) -> Result
 // every name against its contents, even on the initial backup. A list
 // of names alone would miss a damaged byte in an otherwise intact file.
 pub(super) fn objects(source: &Path, destination: Option<&Path>) -> Result<Vec<String>> {
-    if !source.symlink_metadata()?.is_dir() {
-        return Err("Expected a real seed directory.".into());
-    }
-    let mut names = Vec::new();
-    for entry in fs::read_dir(source)? {
-        let id = entry?
-            .file_name()
-            .into_string()
-            .map_err(|_| "Invalid object ID.")?;
-        if !blob::valid_id(&id) {
-            return Err("Unexpected file in seed directory.".into());
+    let names = SEED
+        .ids(source)
+        .map_err(|_| "Invalid seed object directory.")?;
+    let folder = destination.map(|root| root.join(SEED.directory));
+    for id in &names {
+        let bytes = SEED
+            .verified(source, id)
+            .map_err(|_| "Damaged seed object.")?;
+        if let Some(folder) = &folder {
+            write_object(folder, id, &bytes)?;
         }
-        let bytes = crate::snapshot::verified(source, &id)?;
-        if let Some(folder) = destination {
-            write_object(folder, &id, &bytes)?;
-        }
-        names.push(id);
     }
-    if let Some(folder) = destination {
+    if let Some(folder) = &folder {
         sync_directory(folder)?;
     }
-    names.sort_unstable();
-    Ok(names)
+    Ok(names.into_iter().collect())
 }
 
 fn write_object(folder: &Path, id: &str, bytes: &[u8]) -> Result<()> {
@@ -130,34 +123,33 @@ fn write_object(folder: &Path, id: &str, bytes: &[u8]) -> Result<()> {
 pub(super) async fn copy_objects(source: &Path, destination: &Path) -> Result<()> {
     use crate::snapshot::Objects;
 
-    let published = blob::inventory::read(source)?;
-    if published.is_none() && std::env::var_os("ORBIT_BLOB_URL").is_some() {
-        return Err("Missing blob inventory. Run --publish-blobs with the complete local seed before backup.".into());
-    }
-    let folder = source.join("objects");
+    let folder = source.join(SEED.directory);
     let local = match folder.symlink_metadata() {
-        Ok(_) => objects(&folder, Some(destination))?,
+        Ok(_) => objects(source, Some(destination))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e.into()),
     };
-    let mut missing = published.unwrap_or_default();
-    for id in local {
-        missing.remove(&id);
-    }
+    let Some(missing) = SEED.missing(source, &local)? else {
+        if std::env::var_os("ORBIT_BLOB_URL").is_some() {
+            return Err("Missing blob inventory. Run --publish-blobs with the complete local seed before backup.".into());
+        }
+        return Ok(());
+    };
     if missing.is_empty() {
         return Ok(());
     }
     let Objects::Cloud(store) = Objects::open(source)? else {
         return Err("Set ORBIT_BLOB_URL to recover missing published blobs.".into());
     };
+    let folder = destination.join(SEED.directory);
     for id in missing {
         // get verifies the digest. Write directly into the unsealed
         // archive so a failed backup never modifies the live relay.
-        let bytes = store
-            .get(&id)
+        let bytes = SEED
+            .remote(&store, &id)
             .await
             .map_err(|_| "Could not recover a published blob.")?;
-        write_object(destination, &id, &bytes)?;
+        write_object(&folder, &id, &bytes)?;
     }
-    sync_directory(destination)
+    sync_directory(&folder)
 }

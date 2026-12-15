@@ -40,9 +40,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let log = log::Log::open_schema_with_archive(
         root.join("stream.sqlite"),
         &schema::schema()?,
-        &root.join("objects"),
+        &root.join(schema::SEED.directory),
     )?;
-    let media = log::Log::open_media(root.join("media.sqlite"))?;
+    let media = log::Log::open_media(root.join(schema::ATTACHMENTS.database))?;
     capacity::configure(&log, "ORBIT_COLLECTION_MAX_BYTES")?;
     capacity::configure(&media, "ORBIT_MEDIA_MAX_BYTES")?;
     let router = http::router(log, media, access, snapshot::Objects::open(root)?);

@@ -21,14 +21,15 @@
 mod tests;
 
 use super::{files, Result};
+use crate::schema::{ATTACHMENTS, SEED};
 use rusqlite::{Connection, OpenFlags, MAIN_DB};
 use std::{path::Path, time::Duration};
 
 // The third file deliberately has a different name in a backup. The
 // server requires access.sqlite to start a per-device collection. It
 // must never serve a partial restore or use the archived grants directly.
-pub(super) const ARCHIVE: [&str; 3] = ["stream.sqlite", "media.sqlite", "grants.sqlite"];
-const LIVE: [&str; 3] = ["stream.sqlite", "media.sqlite", "access.sqlite"];
+pub(super) const ARCHIVE: [&str; 3] = ["stream.sqlite", ATTACHMENTS.database, "grants.sqlite"];
+const LIVE: [&str; 3] = ["stream.sqlite", ATTACHMENTS.database, "access.sqlite"];
 
 fn open(path: &Path, mode: OpenFlags) -> Result<Connection> {
     // A system path such as /var on macOS can itself be a link.
@@ -110,7 +111,7 @@ pub(super) fn check_inventory(target: &Path) -> Result<()> {
         &target.join("stream.sqlite"),
         OpenFlags::SQLITE_OPEN_READ_ONLY,
     )?;
-    crate::log::Log::check_archive_inventory(&db, &target.join("objects"))
+    crate::log::Log::check_archive_inventory(&db, &target.join(SEED.directory))
         .map_err(|_| "Missing or invalid archived history. Keep the original relay.")?;
     Ok(())
 }
@@ -118,11 +119,11 @@ pub(super) fn check_inventory(target: &Path) -> Result<()> {
 // Application code selects the two streams and owns publication.
 // All storage layout decisions stay inside the generic engine.
 pub(super) fn pack(target: &Path, proof: Option<super::retention::Policy<'_>>) -> Result<()> {
-    for name in ["stream.sqlite", "media.sqlite"] {
+    for name in ["stream.sqlite", ATTACHMENTS.database] {
         let path = target.join(name);
         let before = path.metadata()?.len();
         let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        let objects = target.join("objects");
+        let objects = target.join(SEED.directory);
         crate::log::Log::attach_archive(&copy, &objects)?;
         let cursor = crate::log::Log::pack_snapshot(&mut copy).map_err(|error| {
             format!("Cannot pack {name} due to invalid log history or a storage error ({error})")
@@ -145,7 +146,7 @@ pub(super) fn pack(target: &Path, proof: Option<super::retention::Policy<'_>>) -
 // Only private copies go through these conversions. Readers can keep
 // using the live relay even if storage is slow or unavailable.
 pub(super) async fn hydrate(source: &Path, archive: &Path) -> Result<()> {
-    let path = archive.join("media.sqlite");
+    let path = archive.join(ATTACHMENTS.database);
     let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     if crate::log::Log::has_external_media(&copy)? {
         let crate::snapshot::Objects::Cloud(store) = crate::snapshot::Objects::open(source)? else {
@@ -164,9 +165,9 @@ pub(super) async fn offload(target: &Path) -> Result<()> {
     let crate::snapshot::Objects::Cloud(store) = crate::snapshot::Objects::open(target)? else {
         return Err("Set ORBIT_BLOB_URL to offload media.".into());
     };
-    let path = target.join("media.sqlite");
+    let path = target.join(ATTACHMENTS.database);
     let mut copy = open(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    crate::log::Log::offload_media(&mut copy, &store)
+    crate::log::Log::offload_media(&mut copy, &store, &ATTACHMENTS)
         .await
         .map_err(|_| "Could not offload media. Keep the original backup.")?;
     copy.close().map_err(|(_, e)| e)?;

@@ -12,7 +12,7 @@
 
 use super::Log;
 use crate::{
-    blob::BlobStore,
+    blob::{BlobHistory, BlobStore},
     protocol::{Entry, Page},
 };
 use http::StatusCode;
@@ -29,7 +29,11 @@ impl Log {
     /// Only for a private packed media copy before publishing the restore.
     /// Keep memory bounded to a single packet. Read back each upload before
     /// replacing the local bytes, including when a provider accepts a retry.
-    pub async fn offload_media(copy: &mut Connection, store: &BlobStore) -> Result<()> {
+    pub async fn offload_media(
+        copy: &mut Connection,
+        store: &BlobStore,
+        history: &BlobHistory,
+    ) -> Result<()> {
         if !copy.table_exists(None, "media_parts")? || !super::packing::packed(copy)? {
             return Err(InvalidQuery.into());
         }
@@ -42,11 +46,13 @@ impl Log {
         let head = Self::backup_position(&tx)?;
         // Keep tiny packets inline. A page of small deletions should
         // never require hundreds of round trips to object storage.
-        let sql = "SELECT payload FROM changes WHERE cursor=?1 AND length(payload)>=32768";
+        let sql = "SELECT payload FROM changes WHERE cursor=?1 AND length(payload)>=?2";
         let mut select = tx.prepare(sql)?;
         for cursor in 1..=head {
             use rusqlite::OptionalExtension;
-            let bytes: Option<Vec<u8>> = select.query_row([cursor], |r| r.get(0)).optional()?;
+            let bytes: Option<Vec<u8>> = select
+                .query_row(params![cursor, history.offload_from_bytes], |r| r.get(0))
+                .optional()?;
             let Some(bytes) = bytes else { continue };
             let size = bytes.len();
             let id = store.put(bytes).await?;

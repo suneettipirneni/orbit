@@ -346,6 +346,12 @@ apart from Finder metadata and the media trash.
 
 ### Optional cloud storage for encrypted objects
 
+The [server schema](src/schema.rs) declares `SEED` for immutable pairing
+files and `ATTACHMENTS` for ordered media history. The core handles digest
+checks, publication, inventory, offloading and replay. Orbit supplies the
+authenticated routes and storage credentials. These declarations are
+server settings. Devices keep using the same encrypted wire format.
+
 By default the relay reads pairing snapshots and initial attachments from
 `objects/`. To serve these immutable blobs from a private bucket, use a
 dedicated prefix for each relay. Only the relay and publisher need provider

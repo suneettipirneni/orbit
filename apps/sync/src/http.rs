@@ -192,7 +192,7 @@ async fn changes(
             };
             let mut page = tokio::time::timeout(
                 Duration::from_secs(10),
-                pending.resolve(store, Duration::from_millis(150)),
+                pending.resolve(store, crate::schema::ATTACHMENTS.preview_budget),
             )
             .await
             .map_err(|_| StatusCode::BAD_GATEWAY)??;

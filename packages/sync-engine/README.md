@@ -31,14 +31,21 @@ decrypting that chunk. The same content produces the same storage key.
 Keep ordering and conflict decisions in the log. Downloading one chunk
 never advances that log's cursor.
 
-For hosts that cannot decrypt the manifest, [inventory](src/blob/inventory.rs)
-records the set of uploaded IDs in a local checksummed file. After all
-uploads succeed, a single publisher calls `inventory::save(root, &ids)`.
-Backups can use `inventory::read(root)` to recover missing files without
-listing a bucket. Later publications must include every previous ID.
+The host declares [two kinds of resources](src/blob/resource.rs) next to
+its record schema. A `blob` column simply describes a binary field inside
+a record. Storage resources have their own lifecycle.
 
-For a private packed attachment log, [Log::offload_media](src/log/blobs.rs)
-moves large historical packets to a `BlobStore`. Use `prepare_exchange`
+- `BlobFiles` describes a flat directory, its inventory and the minimum
+  sealed size. `files.publish(root, &store)` verifies local digests and
+  writes a checksummed inventory only after every upload succeeds.
+  `files.missing(root, &verified_ids)` identifies which objects a backup
+  still needs without listing the bucket. Give each resource its own
+  inventory. Later publications must include every previous ID.
+- `BlobHistory` declares the log filename, offload threshold and preview
+  budget. On a private packed copy, [Log::offload_media](src/log/blobs.rs)
+  moves packets at or above the declared size to a `BlobStore`.
+
+Use `prepare_exchange`
 inside the grant check. Its result can produce a local page immediately
 or require `resolve(&store, preview_budget)` after releasing the writer.
 Use a Tokio runtime with timers enabled. Only the optional preview is
