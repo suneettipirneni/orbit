@@ -5,7 +5,11 @@
 import { endpoint } from "./format.ts";
 import type { Owner } from "./grants.ts";
 
-export function ownerRequest(owner: Owner, path: "/v1/sessions" | "/v1/service", command?: object) {
+export function ownerRequest(
+  owner: Owner,
+  path: "/v1/sessions" | "/v1/service" | "/v1/service?history=1",
+  command?: object,
+) {
   return fetch(new URL(path, endpoint(owner.url)), {
     method: command ? "POST" : "GET",
     headers: { Authorization: "Bearer " + owner.token, "Content-Type": "application/json" },

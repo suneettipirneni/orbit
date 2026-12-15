@@ -62,7 +62,7 @@ pub(super) fn install(db: &Connection, collection: bool) -> Result<()> {
     tx.commit()
 }
 
-fn at(db: &Connection, cursor: i64) -> Result<Vec<u8>> {
+pub(super) fn at(db: &Connection, cursor: i64) -> Result<Vec<u8>> {
     db.prepare_cached("SELECT digest FROM checkpoints WHERE cursor=?1")?
         .query_row([cursor], |row| row.get(0))
 }

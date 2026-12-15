@@ -29,6 +29,7 @@ export async function publishSeed(
   folder: string,
   relay: string,
   config: { key: string; url: string; token: string },
+  confirmed?: ReadonlyMap<string, string>,
 ): Promise<Invite> {
   const url = endpoint(config.url).href;
   const objects = join(relay, "objects");
@@ -71,6 +72,12 @@ export async function publishSeed(
     if (!entry.isFile()) throw Error("Expected a flat media directory.");
     media.push(await store(directory, entry.name));
   }
+  if (
+    confirmed &&
+    (confirmed.size !== media.length ||
+      media.some((file) => confirmed.get(file.name) !== file.sha256))
+  )
+    throw Error("Attachments changed since the last sync. Scan and sync again before rotation.");
   // Bound first open by the study database. Keep small seeds entirely
   // offline-ready and leave unsupported dot files and empty files eager.
   // Older readers ignore the hint and still restore the complete seed.

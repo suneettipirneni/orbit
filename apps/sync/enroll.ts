@@ -16,13 +16,22 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { credential, provision } from "./pairing/grants.ts";
 import { endpoint } from "./pairing/format.ts";
-import { stageDatabase } from "@orbit/collection/native/replica";
+import {
+  stageDatabase,
+  confirmedMedia,
+  type RotationSource,
+} from "@orbit/collection/native/replica";
 import { stageMedia } from "./pairing/source.ts";
 import { publishSeed } from "./pairing/publish.ts";
 
 // Enrollment always forks into a new, private root. Never grant the old
 // profile a second sync provider or turn an incomplete copy into an invite.
-export async function enroll(source: string, root: string, url: string) {
+export async function enroll(
+  source: string,
+  root: string,
+  url: string,
+  rotation?: { source: RotationSource; verify: () => Promise<void> },
+) {
   if (basename(source) !== "collection.anki2")
     throw Error("Select the profile's collection.anki2 file.");
   const config = {
@@ -40,7 +49,14 @@ export async function enroll(source: string, root: string, url: string) {
     const relay = join(root, "relay");
     await mkdir(mac, { recursive: true, mode: 0o700 });
     await mkdir(relay, { mode: 0o700 });
-    const counts = await stageDatabase(source, scratch, join(mac, "collection.anki2"), config.key);
+    const expected = rotation && confirmedMedia(dirname(source), rotation.source);
+    const counts = await stageDatabase(
+      source,
+      scratch,
+      join(mac, "collection.anki2"),
+      config.key,
+      rotation?.source,
+    );
     await rm(scratch);
     await rm(join(root, "scratch.media"), { recursive: true, force: true });
     await rm(join(root, "scratch.media.db2"), { force: true });
@@ -48,7 +64,10 @@ export async function enroll(source: string, root: string, url: string) {
       join(dirname(source), "collection.media"),
       join(mac, "collection.media"),
     );
-    const invite = await publishSeed(mac, relay, { ...config, token: credential() });
+    const invite = await publishSeed(mac, relay, { ...config, token: credential() }, expected);
+    // A second owner could resume transfers while a large library is
+    // being copied. Check again before creating any usable credentials.
+    await rotation?.verify();
     const options = { mode: 0o600, flag: "wx" };
     provision(root, config.url, config.token, undefined, invite);
     await writeFile(join(mac, "orbit-sync.json"), JSON.stringify(config), options);

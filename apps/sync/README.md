@@ -371,6 +371,51 @@ or lost local database requires separate attention. You can still choose
 This procedure restores access under the existing collection key. It cannot
 remove knowledge of that key from a previously authorized device.
 
+### Rotate keys after revocation
+
+For a trusted enrollment with a lost device, the owner can prepare a new
+private enrollment from the original desktop. This is a manual cutover to a
+different endpoint. It creates fresh collection and seed keys, owner and device
+credentials, and a new invitation. The old relay remains paused. A revoked
+device retains anything it already downloaded or could decrypt with its old key.
+
+**Before starting**, account for every remaining device. A paused relay cannot
+tell whether an offline phone still holds unsent grades. Keep separate private
+backups of the profiles, owner file and relay. Do not proceed with unsent work
+on another device or an untrusted desktop. The tool requires the original
+enrollment layout with `owner.json` and `mac/User 1` together on a trusted host.
+
+1. Revoke the lost device and any outstanding invitations. Finish syncing the
+   remaining devices, resolve conflicts and wait for attachments to finish.
+   Close all apps after the original desktop has received the final changes.
+2. Inspect the old service and pause it using the revision from the status
+   report. Choose a new directory outside the enrollment and a separate URL.
+
+   ```sh
+   node apps/sync/service.ts /private/current status
+   node apps/sync/service.ts /private/current pause REVISION
+   node apps/sync/rotate.ts /private/current /private/next https://new.example.org/v1/changes
+   ```
+
+3. Compare the reported note, card, review and attachment counts. Deploy only
+   `/private/next/relay` to the new host. Keep the owner file, desktop profile
+   and invitation private. Configure account approvals separately if enabled.
+4. Open the new desktop profile and pair a fresh installation with the new
+   invitation. Verify the library, schedules and media before studying. Issue a
+   distinct invitation per additional device. Keep existing paired profiles
+   intact. The iOS missing-key recovery flow requires the original key and
+   cannot switch a paired installation to the new enrollment.
+5. Keep the old endpoint offline. Preserve the original profiles for their
+   receipt and conflict history. Once you study in the new enrollment, the
+   two histories are independent. Switching back cannot merge later work.
+
+The [rotation checks](test/rotation.test.ts) compare both journal positions
+and fingerprints with the paused relay. The publisher checks attachment bytes
+against the confirmed inventory, then checks the pause revision and local
+database versions again. A failed check leaves the old profile intact. If the
+desktop was behind, resume the old service with its current revision, finish
+syncing trusted devices and repeat from step 2.
+
 ## Pause one profile
 
 On a paired profile, choose **Pause sync** in desktop **Settings → Account**,
@@ -1233,7 +1278,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   verifies them as usual. A later read or another device still gets the full
   ciphertext. Every entry retains its ordered cursor and server verdict.
 - The prototype trusts the relay's ordering and all paired devices.
-  Key rotation, signed device
+  In-place key rotation, signed device
   membership, whole-directory quotas, history pruning and independent security review remain outstanding.
 - Replication covers captured schema-18 rows including cards, notes, revlog, decks, tags,
   note types and deck presets. Concurrent edits to different note fields can merge. Conflicting

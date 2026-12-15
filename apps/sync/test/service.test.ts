@@ -64,6 +64,13 @@ test("owner pause fences both logs, object reads and pairing without losing a lo
   assert.equal((await call(url, config.token, "/healthz")).status, 204);
   const paused = await inspectService(owner);
   assert.equal(paused.paused, true);
+  const normal = await call(url, owner.token, "/v1/service");
+  assert.deepEqual(await normal.json(), paused);
+  const history = await call(url, owner.token, "/v1/service?history=1");
+  const receipts = await history.json();
+  assert.equal(receipts.collection.checkpoint, "0".repeat(64));
+  assert.equal(receipts.media.checkpoint, "0".repeat(64));
+  assert.equal((await call(url, config.token, "/v1/service?history=1")).status, 401);
   assert.equal(paused.revision, initial.revision + 1);
   await assert.rejects(setServicePaused(owner, false, initial.revision), /policy changed/);
 

@@ -29,16 +29,40 @@ function usage(data: unknown) {
 
 // Rebuild the report from permitted fields. Don't dump arbitrary response
 // bodies into a support ticket, even if the server or a proxy is misconfigured.
-export async function inspectService(owner: Owner) {
-  const response = await ownerRequest(owner, "/v1/service");
+async function report(owner: Owner, history = false) {
+  const response = await ownerRequest(owner, history ? "/v1/service?history=1" : "/v1/service");
   if (!response.ok) throw new ServiceError("Service inspection failed (" + response.status + ").");
   const data = await response.json().catch(() => null);
   if (typeof data?.paused !== "boolean") throw new ServiceError("Invalid service report.");
+  return data;
+}
+
+export async function inspectService(owner: Owner) {
+  const data = await report(owner);
   return {
-    paused: data.paused,
+    paused: Boolean(data.paused),
     revision: count(data.revision),
     collection: usage(data.collection),
     media: usage(data.media),
+  };
+}
+
+// Keep fingerprints out of the ordinary diagnostic report. Rotation
+// requires both receipts and must refuse older servers without them.
+export async function pausedHistory(owner: Owner) {
+  const data = await report(owner, true);
+  if (!data.paused) throw new ServiceError("Pause the relay before rotating keys.");
+  function receipt(value: { checkpoint?: unknown }) {
+    const { cursor } = usage(value);
+    const checkpoint = value.checkpoint;
+    if (typeof checkpoint !== "string" || !/^[a-f0-9]{64}$/.test(checkpoint))
+      throw new ServiceError("This relay cannot verify rotation checkpoints.");
+    return { cursor, checkpoint };
+  }
+  return {
+    revision: count(data.revision),
+    collection: receipt(data.collection),
+    media: receipt(data.media),
   };
 }
 

@@ -35,6 +35,7 @@ fn media_encoding_round_trips_and_invalid_requests_do_not_append() {
     let log = Log::media(Connection::open_in_memory().unwrap()).unwrap();
     assert!(log.limit(1 << 20).unwrap() > 0);
     log.usage().unwrap();
+    log.usage_with_checkpoint().unwrap();
     let mut upload = Exchange {
         packets: vec![packet(1)],
         ..request()

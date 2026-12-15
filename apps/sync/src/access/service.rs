@@ -78,6 +78,7 @@ pub struct Report {
 // Only aggregate log measurements leave this endpoint. No grant IDs,
 // packet bodies, filenames, keys or caller-provided strings are included.
 pub async fn inspect(
+    uri: axum::http::Uri,
     State((collection, media)): State<(Log, Log)>,
     Extension(owner): Extension<Credential>,
 ) -> Result<Json<Report>, StatusCode> {
@@ -88,10 +89,18 @@ pub async fn inspect(
             .read()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         owner.check(Role::Owner)?;
+        // The default response is suitable for diagnostics. Return
+        // receipts only to an owner explicitly checking a paused relay.
+        // Holding the admission gate pins both streams until we finish.
+        let usage = if policy.paused && uri.query() == Some("history=1") {
+            Log::usage_with_checkpoint
+        } else {
+            Log::usage
+        };
         Ok(Json(Report {
             policy: *policy,
-            collection: collection.usage()?,
-            media: media.usage()?,
+            collection: usage(&collection)?,
+            media: usage(&media)?,
         }))
     })
     .await
