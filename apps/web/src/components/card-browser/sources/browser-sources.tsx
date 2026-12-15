@@ -5,13 +5,12 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { DeckRow, SavedSearch, SidebarSearch } from "@orbit/contracts";
 import { useSidebar } from "@orbit/ui/components/ui/sidebar";
 import { request } from "../../../lib/api";
+import type { BrowserCache } from "../browser-cache";
 import { useBrowserDetails } from "../use-note-fields";
 import { sourceNodes, type SourceNode } from "./source-nodes";
 import { SourcePanel } from "./source-panel";
 import { useSidebarFocus } from "./use-sidebar-focus";
 import { useSourceManagement } from "./source-management";
-const catalog = (visible: boolean, signal?: AbortSignal) =>
-  visible ? request("browserSidebarCatalog", {}, signal) : Promise.resolve(undefined);
 function usePendingSearch(scope: string, revision: number) {
   const ticketRef = useRef(0);
   useEffect(
@@ -28,7 +27,7 @@ export function BrowserSources({
   decks,
   saved,
   labels,
-  revision,
+  cache,
   current,
   mode,
   apply,
@@ -40,7 +39,7 @@ export function BrowserSources({
   decks: DeckRow[];
   saved: SavedSearch[];
   labels: Record<string, string>;
-  revision: number;
+  cache: BrowserCache;
   current: string;
   mode: "cards" | "notes";
   apply: (query: string) => void;
@@ -51,10 +50,10 @@ export function BrowserSources({
   const tree = useSourceTree();
   const commands = useSidebarFocus(host, disabled);
   const { isMobile, setOpenMobile } = useSidebar();
-  const { source, fields, error } = useBrowserDetails(catalog, !!host, revision);
+  const { source, fields, error } = useBrowserDetails(cache.sidebar, !!host, cache.revision);
   const [selection, setSelection] = useState<{ key: string; query: string }>();
   const [failure, setFailure] = useState("");
-  const ticketRef = usePendingSearch(JSON.stringify([current, mode, disabled]), revision);
+  const ticketRef = usePendingSearch(JSON.stringify([current, mode, disabled]), cache.revision);
   async function choose(node: SourceNode, event: MouseEvent) {
     if (disabled) return;
     if (node.setId) {

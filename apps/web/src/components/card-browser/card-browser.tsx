@@ -54,7 +54,8 @@ import { useGridOptions, useNoteGridOptions } from "./grid/grid-options";
 import { Button } from "@orbit/ui/button";
 import { ResultPaging } from "./result-paging";
 import { SearchBar } from "./search-bar";
-import { useCardSearch, type CardSearch, type BrowserCache } from "./use-card-search";
+import type { BrowserCache } from "./browser-cache";
+import { useCardSearch, type CardSearch } from "./use-card-search";
 
 interface Props {
   cache: BrowserCache;
@@ -367,7 +368,7 @@ export function CardBrowser({
           decks={decks}
           saved={savedSearches}
           labels={flagLabels}
-          revision={revision}
+          cache={cache}
           current={scopedSearch(sets.draft.trim(), search.scope)}
           mode={search.mode}
           disabled={!!(editing || batch.saving || batch.panel)}

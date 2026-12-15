@@ -10,9 +10,8 @@ import {
   useState,
 } from "react";
 import type { CardGridResults, NoteGridResults, Commands } from "@orbit/contracts";
-import { openingGrid } from "./grid/grid-options";
+import { openingPageKey, type BrowserCache } from "./browser-cache";
 import { readSort } from "./grid/sort-preferences";
-import { prepareInspector, loadCardInfo } from "./use-note-fields";
 import { preload, waitForPreload } from "../../lib/preload";
 import { request } from "../../lib/api";
 
@@ -180,108 +179,6 @@ function reduce(state: State, action: Action): State {
         ? { ...state, result: undefined, error: action.error }
         : state;
   }
-}
-
-// Retain at most the opening page of the unfiltered card browser. A new
-// collection revision gets its own cache. Never retain time-sensitive filters,
-// retrievability calculations, subsequent pages or the user's selections.
-export function createBrowserCache(revision: number) {
-  type Page = { key: string; result: BrowserResults; source: Promise<BrowserResults> };
-  let page: Page | undefined;
-  let pending: ReturnType<typeof start> | undefined;
-
-  function start(
-    key: string,
-    read: Promise<BrowserResults>,
-    controller: AbortController,
-    wide: boolean,
-  ) {
-    // Start details as soon as the grid yields an ID, even if a slow read
-    // has already shown the skeleton. Never wait for a React commit or
-    // snapshot to begin the dependent request.
-    const loaded = preload(
-      readResult(read).then(({ data: result }) => {
-        if (controller.signal.aborted || !result) return;
-        page = { key, result, source: preload(Promise.resolve(result)) };
-        const first = wide ? result.rows[0] : undefined;
-        const inspector = first && {
-          id: first.id,
-          card: prepareInspector(loadCardInfo(first.id, controller.signal)),
-        };
-        return { page, inspector };
-      }),
-    );
-    const ready = preload(
-      waitForPreload(loaded, 32).then(() =>
-        loaded.status === "fulfilled" ? loaded.value : undefined,
-      ),
-    );
-    return { key, controller, read, ready, loaded };
-  }
-  function cancel() {
-    pending?.controller.abort();
-    pending = undefined;
-  }
-  return {
-    revision,
-    cancel,
-    // Start on navigation, before React mounts the browser or its sidebar.
-    // The consuming effect takes ownership of the abort signal.
-    prepare(wide: boolean) {
-      cancel();
-      const { answer, retrievability } = openingGrid();
-      const search: CardSearch = {
-        mode: "cards",
-        scope: "all",
-        query: "",
-        page: 0,
-        sort: readSort("cards"),
-      };
-      const key = openingPageKey(search, answer, retrievability);
-      if (!key) return;
-      const cached = page?.key === key ? page : undefined;
-      const controller = new AbortController();
-      const { mode: _mode, ...input } = search;
-      const read =
-        cached?.source ??
-        request(
-          "browseCardGrid",
-          { ...input, includeAnswer: answer, includeRetrievability: false },
-          controller.signal,
-        );
-      pending = start(key, read, controller, wide);
-    },
-    take(key?: string) {
-      const active = pending;
-      if (active && active.key === key) {
-        pending = undefined;
-        return active;
-      }
-      cancel();
-    },
-    get(key: string) {
-      return {
-        page: page?.key === key ? page : undefined,
-        request: pending?.key === key ? pending : undefined,
-      };
-    },
-    save(key: string, result: BrowserResults) {
-      page = { key, result, source: preload(Promise.resolve(result)) };
-    },
-  };
-}
-export type BrowserCache = ReturnType<typeof createBrowserCache>;
-
-function openingPageKey(search: CardSearch, answer: boolean, retrievability: boolean) {
-  if (
-    search.mode !== "cards" ||
-    search.scope !== "all" ||
-    search.query ||
-    search.page ||
-    retrievability
-  )
-    return;
-  return JSON.stringify([search.sort?.column, search.sort?.direction, answer]);
 }
 
 export function useCardSearch(

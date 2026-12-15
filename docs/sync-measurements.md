@@ -7,6 +7,57 @@ storage, encrypted relay and production web reviewer. Physical mobile devices,
 display scanout and actual WAN variability are unmeasured. Power mode was unrecorded. Each row
 is one run. The figures below cannot establish the full [interaction budgets](sync-engine.md#budgets-to-test).
 
+## Warm library and card browser
+
+On December 15, the [navigation benchmark](../apps/sync/benchmark-navigation.ts)
+ran the production web app in headless Chrome 159.0.8154.59 on the M1 above
+at 1360 × 900 with reduced motion. Each condition started with a copy of the
+[same library](../apps/sync/test/navigation/profile.ts) containing 500 decks,
+100,000 Basic cards in Default and 1,000,000 synthetic reviews. Each of two
+fresh browser and collection process launches per condition made 500 round
+trips after the first open and return. Warm figures pool 1,000 visits per
+destination per condition. All times are milliseconds.
+
+| Condition | Library p50 / p95 / p99 | Browser p50 / p95 / p99 |
+| --------- | ----------------------: | ----------------------: |
+| Local     |      29.5 / 33.5 / 34.9 |      38.8 / 58.0 / 59.4 |
+| Healthy   |      29.7 / 32.8 / 34.7 |      37.5 / 58.0 / 59.3 |
+| Offline   |      29.7 / 33.2 / 34.6 |      37.4 / 57.2 / 59.0 |
+| Stalled   |      29.7 / 32.9 / 34.8 |      37.4 / 57.6 / 58.8 |
+
+Each launch read the sidebar catalog once across the first visit, 500 returns
+and the search visit. Before sharing the read across visits, each launch
+issued 502 catalog requests. Browser p95 was 55.0–56.7 ms before and
+57.2–58.0 ms after. The improvement is fewer requests. Both runs read the
+unfiltered opening grid once. The cached catalog expires when the collection
+revision changes, including after an edit in another tab.
+
+The [timer](../apps/sync/test/navigation/timing.ts) starts at a DOM click
+without hover preload. It checks the active destination, visible populated
+row and a hit test at the row button center, then waits one more frame for
+a paint opportunity. Inspector details and previews can continue loading.
+This excludes hardware input and display scanout.
+
+| Condition |  Cold library | First browser |   Statistics | Search median |
+| --------- | ------------: | ------------: | -----------: | ------------: |
+| Local     | 886.9 / 882.2 | 103.6 / 108.5 |  98.8 / 87.5 |          75.9 |
+| Healthy   | 872.7 / 890.2 | 109.0 / 109.8 | 100.0 / 99.2 |          77.6 |
+| Offline   | 876.5 / 876.2 | 109.1 / 108.7 |  95.6 / 99.9 |          77.6 |
+| Stalled   | 875.9 / 880.2 | 105.3 / 109.5 |  98.9 / 99.9 |          78.8 |
+
+Cold library starts at page navigation, excluding Chrome and API process
+startup. The OS disk cache was left intact. Statistics ends when the Card
+distributions control is enabled and hit-testable. Other charts may still be
+loading. Search measures submission to a matching row for five distinct
+quoted queries per launch, from `"Specimen 90001"` through `"Specimen 90005"`.
+These smaller samples are exploratory.
+
+Local runs issued no sync steps. Healthy runs observed successful exchanges
+with a loopback Rust relay. Offline runs targeted a stopped relay and verified
+failed exchanges. Stalled runs held both media and collection steps at the
+API until measurement ended. These runs leave WAN latency, reconnect backlogs,
+full motion and physical mobile devices unmeasured.
+
 ## Visible peer updates
 
 The [peer benchmark](../apps/sync/benchmark-peer.ts) ran on one Apple M1 Mac
@@ -323,4 +374,5 @@ node apps/sync/benchmark.ts
 # Requires Google Chrome
 pnpm --filter @orbit/web build
 node --test apps/sync/benchmark-review.ts
+node --test apps/sync/benchmark-navigation.ts
 ```

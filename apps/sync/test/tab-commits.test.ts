@@ -280,3 +280,56 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "a warm browser reuses its catalog until another tab changes the collection",
+  options,
+  async (t) => {
+    const { reader, writer, errors } = await tabs(t);
+    let reads = 0;
+    // Keep the first read in flight across a round trip. This catches
+    // duplicate reads even when a tiny collection would load in one frame.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = reader.waitForRequest(
+      (req) => req.url().endsWith("/api") && req.postDataJSON().command === "browserSidebarCatalog",
+    );
+    await reader.route("**/api", async (route) => {
+      if (route.request().postDataJSON().command === "browserSidebarCatalog") {
+        reads++;
+        await gate;
+      }
+      await route.continue();
+    });
+    const branch = (name: string) => reader.getByRole("treeitem", { name, exact: true });
+    await reader.bringToFront();
+    await button(reader, "Card browser").click();
+    await started;
+    await button(reader, "Deck library").click();
+    await button(reader, "Start studying Default").waitFor();
+    for (let visit = 0; visit < 2; visit++) {
+      await button(reader, "Card browser").click();
+      await branch("Note types").click();
+      release();
+      // Wait for a type from the collection. The static "All note types"
+      // choice alone would pass even while the catalog was still empty.
+      await branch("Basic").waitFor();
+      assert.equal(reads, 1);
+      if (!visit) await button(reader, "Deck library").click();
+    }
+    await branch("Tags").click();
+    await writer.bringToFront();
+    await button(writer, "Card browser").click();
+    await button(writer, "Largest planet?").click();
+    await button(writer, "Edit note").click();
+    const tags = writer.getByRole("textbox", { name: "Tags", exact: true });
+    await tags.fill("planets");
+    await tags.press("Enter");
+    await button(writer, "Save changes").click();
+    await branch("planets").waitFor();
+    assert.equal(reads, 2);
+    assert.deepEqual(errors, []);
+  },
+);

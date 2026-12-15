@@ -2,7 +2,7 @@ import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { useReportNavigation } from "../statistics/use-statistics";
 
 import { FilteredBuilder } from "../filtered-deck/builder";
-import { createBrowserCache } from "../card-browser/use-card-search";
+import { useBrowserCache } from "../card-browser/browser-cache";
 import { CardBrowser } from "../card-browser/card-browser";
 import type { EditorNavigation } from "../note-editor/use-editor-navigation";
 import { EditorLayoutSelect, useEditorLayout } from "../card-browser/editor-layout";
@@ -19,7 +19,6 @@ import {
   Activity,
   useTransition,
   useOptimistic,
-  useMemo,
   lazy,
   Suspense,
   useReducer,
@@ -195,8 +194,7 @@ function ProfileWorkspace({
     },
     dispatchNavigation,
   ] = useReducer(navigate, undefined, initialNavigation);
-  const browserCache = useMemo(() => createBrowserCache(data.fetchedAt), [data.fetchedAt]);
-  useEffect(() => browserCache.cancel, [browserCache]);
+  const browserCache = useBrowserCache(data.fetchedAt);
   const reports = useReportNavigation(screen === "Statistics", data.fetchedAt);
   const [destination, selectDestination] = useOptimistic(screen);
   const [navigating, startNavigation] = useTransition();

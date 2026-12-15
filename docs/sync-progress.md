@@ -4,7 +4,7 @@
 
 **73.7% verified · 26.3% remaining**
 
-56 of 76 checks verified. Of the 20 remaining, 10 are partial and 10 are open.
+56 of 76 checks verified. Of the 20 remaining, 11 are partial and 9 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
@@ -12,7 +12,7 @@
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
 | 3. Real devices and recovery | 12/15    | 0       | 3    | 80.0%    |
-| 4. Coverage and scale        | 8/19     | 9       | 2    | 42.1%    |
+| 4. Coverage and scale        | 8/19     | 10      | 1    | 42.1%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
 <!-- /sync:summary -->
@@ -107,7 +107,7 @@ It never awards credit based on a test count.
 - [ ] **Partial** Meet the input feedback budget of one frame at p95 and 50 ms at p99, including during catch-up. [Mac results](sync-measurements.md#keyboard-grading-in-chrome).
 - [ ] **Partial** Save a grade or ordinary note durably within 30 ms at p95 and 75 ms at p99. [Grade measurements](sync-measurements.md#cost-of-a-grade).
 - [ ] **Partial** Show a usable prewarmed text card within 80 ms at p95 and report motion separately. [Chrome results](sync-measurements.md#keyboard-grading-in-chrome).
-- [ ] Populate the warm library and browser within 100 ms at p95 and measure cold launch, search and Statistics separately.
+- [ ] **Partial** Populate the warm library and browser within 100 ms at p95 and measure cold launch, search and Statistics separately. [Mac navigation measurements](sync-measurements.md#warm-library-and-card-browser) cover four sync conditions. Reference iPhone, iPad and remaining network workloads are open.
 - [ ] **Partial** Limit sync overhead to 5 ms at p95 with no sync UI task over 50 ms. [Mac comparison](sync-measurements.md).
 - [ ] **Partial** Show peer edits within 500 ms at p95 and 2 s at p99 over a 50 ms round trip. [Mac measurements](sync-measurements.md#visible-peer-updates) cover 1,000 grades and 1,000 renames. Physical devices remain open.
 - [ ] **Partial** Receive the first page within 1 s and drain 10,000 changes within 15 s while grading stays in budget at 50 ms RTT and 20 Mbps. [Reconnect measurements](sync-measurements.md#catch-up-during-study).

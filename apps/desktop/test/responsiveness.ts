@@ -6,32 +6,19 @@ import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { root } from "@orbit/collection";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import {
+  browserCardCount,
+  seedBrowserLibrary,
+} from "../../../packages/collection/test/fixtures/browser-library.ts";
 import { browserCommands } from "../../../packages/collection/src/native/browser/index.ts";
 
 // Exercise the production renderer and native engine without opening a user profile.
 const directory = await mkdtemp(join(tmpdir(), "orbit-responsiveness-"));
 const database = join(directory, "User 1", "collection.anki2");
-const count = 100000;
-const deckCount = 500;
 try {
   {
     using core = openCollection(database, { create: true });
-    const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
-    const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
-    note.fields = ["Specimen", "Observation"];
-    core.invoke("AddNote", { note, deckId: 1 });
-    for (let i = 1; i < deckCount; i++) {
-      const deck = core.invoke<{ name: string }>("NewDeck");
-      deck.name = "Group " + String(i).padStart(3, "0");
-      core.invoke("AddDeck", deck);
-    }
-    // Copy the stock schema's single seed record in bulk, keeping IDs unique.
-    core.query(`INSERT INTO notes
-      WITH RECURSIVE series(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM series WHERE i < ${count - 1})
-      SELECT id+i,guid||i,mid,mod,usn,tags,'Specimen '||i||char(31)||'Observation '||i,'Specimen '||i,csum,flags,data FROM notes,series`);
-    core.query(`INSERT INTO cards
-      SELECT c.id+n.id-c.nid,n.id,did,ord,c.mod,c.usn,type,queue,due+n.id-c.nid,ivl,factor,reps,lapses,left,odue,odid,c.flags,c.data
-      FROM cards c,notes n WHERE n.id != c.nid`);
+    seedBrowserLibrary(core);
     const browser = browserCommands(core);
     for (const mode of ["cardGridSource", "noteGridSource"] as const) {
       const samples = [];
@@ -39,7 +26,7 @@ try {
         const start = performance.now();
         const data = browser[mode]({ scope: "all", query: "", page, includeRetrievability: false });
         samples.push(performance.now() - start);
-        assert.equal(data.total, count);
+        assert.equal(data.total, browserCardCount);
         assert.equal(data.rows.length, 50);
       }
       const warm = samples.slice(1).sort((a, b) => a - b);
@@ -191,6 +178,9 @@ try {
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const home = button("Deck library");
     await home.click();
+    // The library opens on the study plan. Select a deck before
+    // measuring whether its schedule survives the next round trip.
+    await page.locator(".queue #deck-1").click();
     await page.locator(".scheduled-list p").waitFor();
     // Invalidate the opening page. The next visit must issue a fresh read.
     const changed = page.waitForResponse(
@@ -311,26 +301,10 @@ try {
     assert.equal(requests.filter((cmd) => cmd === "native").length, 1);
     console.log("Verified same-tick double activation sends one study request.");
     await page.unroute("**/api");
-    await page.addInitScript(() => {
-      const start = document.startViewTransition.bind(document);
-      document.startViewTransition = (options) => {
-        const transition = start(options);
-        void transition.ready.then(
-          () => {
-            const animated = document
-              .getAnimations()
-              .some((a) => a instanceof CSSAnimation && a.animationName === "orbit-reveal");
-            performance.mark(animated ? "test:revealed" : "test:static");
-          },
-          () => performance.mark("test:skipped"),
-        );
-        return transition;
-      };
-    });
     for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.emulateMedia({ reducedMotion });
-      // Let the initial layout and virtualizer settle before releasing the report.
-      // React can intentionally skip snapshots when an urgent commit intervenes.
+      // This chart resolves inside its own Suspense boundary. Capturing
+      // the whole page here used to lose a search keystroke mid-reveal.
       let reportReady!: () => void;
       const reportGate = new Promise<void>((resolve) => (reportReady = resolve));
       await page.route("**/api", async (route) => {
@@ -338,36 +312,21 @@ try {
         await route.continue();
       });
       await page.reload();
-      // The report is below 500 decks. React skips transitions outside the viewport.
-      await search.fill("Default");
-      await page
-        .getByRole("status", { name: "Loading study activity", exact: true })
-        .scrollIntoViewIfNeeded();
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await Promise.allSettled(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-            .map((a) => a.finished),
-        );
-      });
+      await search.fill("Def");
+      const loading = page.getByRole("status", { name: "Loading study activity", exact: true });
+      await loading.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      assert.ok(await search.evaluate((input) => input === document.activeElement));
       reportReady();
+      await page.keyboard.type("ault", { delay: 45 });
       await page.locator(".study-outlook").waitFor();
+      await loading.waitFor({ state: "hidden" });
+      assert.equal(await search.inputValue(), "Default", reducedMotion);
+      assert.ok(await search.evaluate((input) => input === document.activeElement));
+      assert.equal(await rows.count(), 1);
       await page.unroute("**/api");
-      await page.waitForFunction(() =>
-        performance.getEntriesByType("mark").some((m) => m.name.startsWith("test:")),
-      );
-      const marks = await page.evaluate(() =>
-        performance.getEntriesByType("mark").map((m) => m.name),
-      );
-      assert.equal(
-        marks.includes("test:revealed"),
-        reducedMotion === "no-preference",
-        marks.join(", "),
-      );
     }
-    console.log("Verified study outlook reveal and reduced motion.");
+    console.log("Study activity preserved search and focus in both motion settings.");
     assert.deepEqual(errors, []);
   } finally {
     await app.close();
