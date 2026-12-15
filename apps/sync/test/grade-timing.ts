@@ -1,9 +1,10 @@
+import type { gradeReceipts } from "./grade-receipts.ts";
 import type { Page } from "playwright-core";
 
 // Measure in Chromium's own clock. A successful request or an empty
 // frame doesn't count. Sample again one frame after an enabled button
 // and rendered question coexist, giving the browser a paint opportunity.
-export async function gradeTiming(page: Page) {
+export async function gradeTiming(page: Page, receipts: ReturnType<typeof gradeReceipts>) {
   await page.evaluate(() => {
     const before = document.querySelector('.study-stage[data-rendered="answer"]');
     if (!before) throw Error("Reveal the answer before timing a grade.");
@@ -66,6 +67,7 @@ export async function gradeTiming(page: Page) {
     performance.clearMeasures("orbit:sample");
     window.addEventListener("keydown", start, true);
   });
+  const dispatch = performance.now();
   await page.keyboard.press("4");
   const result = await page.waitForFunction(
     () => {
@@ -79,5 +81,7 @@ export async function gradeTiming(page: Page) {
     undefined,
     { timeout: 6000 },
   );
-  return result.jsonValue();
+  const frames = await result.jsonValue();
+  if (!frames) throw Error("Missing browser grade sample");
+  return { ...frames, ...receipts.measure(dispatch) };
 }

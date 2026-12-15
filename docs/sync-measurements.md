@@ -389,6 +389,47 @@ were unavailable. The test uses plain text prompts and unrelated remote
 changes. It leaves rich cards, physical devices and edits to the card on
 screen outside these figures.
 
+### From grade input to local receipt
+
+A second run of the large collection above added a [receipt timer](../apps/sync/test/grade-receipts.ts)
+and a [browser long task observer](../apps/sync/test/review-tasks.ts). Each
+condition used two launches of 560 Easy grades. The first six rows include
+all grades. The last two include only grades while the cursor was partway
+through the 10,000 remote changes. All times are in milliseconds.
+
+| Condition            | Samples | Receipt p95 | Receipt p99 | Worker round trip p95 | Feedback frame p95 | Next usable p95 |
+| -------------------- | ------: | ----------: | ----------: | --------------------: | -----------------: | --------------: |
+| Local only           |   1,120 |         4.5 |        11.4 |                   2.6 |               13.6 |            33.8 |
+| Healthy, 50 ms RTT   |   1,120 |         4.8 |        11.5 |                   2.9 |               13.5 |            34.5 |
+| Silent endpoint      |   1,120 |         4.7 |        13.7 |                   2.8 |               13.7 |            34.3 |
+| Repeated disconnects |   1,120 |         4.8 |        11.0 |                   2.9 |               13.2 |            34.5 |
+| 2 s RTT, lost reply  |   1,120 |         4.7 |         9.7 |                   2.8 |               13.5 |            34.4 |
+| Offline              |   1,120 |         4.7 |        12.8 |                   2.9 |               13.5 |            34.2 |
+| Note replay          |   1,046 |         4.6 |         8.7 |                   2.6 |               13.7 |            34.6 |
+| Grade replay         |   1,049 |         5.0 |        11.2 |                   2.9 |               12.5 |            35.2 |
+
+The receipt clock starts on the test host just before Playwright sends
+the key. It stops on that same host when the worker returns the committed
+grade, before the next card is prepared. This bounds the time from browser
+input to local commit, including automation overhead. Worker round trip
+measures the portion spent waiting on the collection owner. Feedback and
+next-card times start on Chrome's own keydown clock.
+
+Each sample required a distinct ticket and one matching grade reply.
+Paired grades also required an operation ID. The largest receipt p95
+increase over local study was 0.5 ms. The slowest individual receipt
+took 35.2 ms during grade replay. The [offline restart check](../apps/sync/test/review-restart.ts)
+verified all 560 pending grades after each restart, then verified the
+extra answer after reconnect separately. These tests cover process
+restarts. They do not simulate sudden power loss.
+
+Across all 8,960 timed grades, Chrome reported no long tasks during the
+study loops and sampled all selections with zero blank frames. The
+[observer test](../apps/sync/test/review-tasks.test.ts) separately
+detected an intentional 80 ms stall. This covers tasks visible to
+Chrome's page observer, which cannot establish physical display timing
+or measure a native UI thread.
+
 ## Catch-up during study
 
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers
@@ -644,6 +685,6 @@ for run in 1 2 3; do node apps/sync/benchmark-stock.ts; done
 pnpm --filter @orbit/web build
 node --test apps/sync/benchmark-review.ts
 ORBIT_REVIEW_LARGE=1 ORBIT_REVIEW_LAUNCHES=2 ORBIT_REVIEW_TURNS=560 \
-  node --test --test-name-pattern='review (local|catch-up|grades) reduced' apps/sync/benchmark-review.ts
+  node --test --test-name-pattern='review .* reduced' apps/sync/benchmark-review.ts
 node --test apps/sync/benchmark-navigation.ts
 ```

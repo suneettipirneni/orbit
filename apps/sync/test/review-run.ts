@@ -6,6 +6,7 @@ import { chromium } from "playwright-core";
 import { reviewFixture, type ReviewMode } from "./review-fixture.ts";
 import { verifyOfflineRestart } from "./review-restart.ts";
 import type { ReviewLibrary } from "./review-library.ts";
+import { observeReviewTasks } from "./review-tasks.ts";
 import { gradeTiming } from "./grade-timing.ts";
 
 export async function runReview(
@@ -59,6 +60,7 @@ export async function runReview(
   const cycle = mode === "storm" ? reconnectCycle(engine, network, page, turns) : undefined;
 
   try {
+    const finishTasks = await observeReviewTasks(page);
     for (let i = 0; i < turns; i++) {
       if (cycle) await cycle(i);
       const question = (await qa.locator(".orbit-question").innerText()).trim();
@@ -92,12 +94,13 @@ export async function runReview(
       // interactions in the overall report but separate them from
       // grades issued after the first remote changes became visible.
       const replaying = !!before && before.cursor > 0 && before.cursor < backlog;
-      const sample = await gradeTiming(page);
+      const sample = await gradeTiming(page, fixture.receipts);
       assert(sample && sample.feedback > 0);
       samples.push({ ...sample, replaying });
       const next = (await qa.locator(".orbit-question").innerText()).trim();
       assert(answers.has(next) && !seen.has(next), next);
     }
+    const longTasks = await finishTasks();
     if (cycle) await cycle(turns);
     assert.equal(await page.locator("vite-error-overlay,nextjs-portal").count(), 0);
     assert.equal(requests.filter((c) => c === "gradeStudyCard").length, samples.length);
@@ -136,7 +139,7 @@ export async function runReview(
       await page.close();
       await verifyReplay(fixture, seen.size);
     }
-    return { samples, unavailable: failed.length };
+    return { samples, longTasks, unavailable: failed.length };
   } catch (e) {
     console.log(
       page.isClosed() ? "Review closed" : (await page.locator("body").innerText()).slice(0, 320),

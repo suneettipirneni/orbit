@@ -4,6 +4,8 @@ import type { TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { openCollection } from "@orbit/anki-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
+import type { Commands } from "@orbit/contracts";
+import { gradeReceipts } from "./grade-receipts.ts";
 import { listen } from "../../api/src/server.ts";
 import { prepareCards, type ReviewLibrary } from "./review-library.ts";
 import { reviewNetwork } from "./review-network.ts";
@@ -90,6 +92,7 @@ export async function reviewFixture(
     engine.close();
     await engine.closed;
   });
+  const receipts = gradeReceipts(local);
   const api = await listen(async (command, input) => {
     if (command === "orbitSyncStep" && backlog && pacing) {
       await gate;
@@ -97,7 +100,18 @@ export async function reviewFixture(
       // pacing only. The backlog benchmark measures real drain time.
       await sleep(120 * Math.max(1, turns / 16));
     }
-    return engine.call(command, input);
+    if (command !== "schedulerGrade") return engine.call(command, input);
+    const sent = performance.now();
+    const saved = await engine.call(command, input);
+    // TypeScript cannot narrow the generic command's associated types.
+    // Keep the casts here, inside the checked schedulerGrade branch.
+    receipts.record({
+      received: performance.now(),
+      sent,
+      grade: input as Commands["schedulerGrade"]["input"],
+      saved: saved as Commands["schedulerGrade"]["output"],
+    });
+    return saved;
   }, false);
   cleanup.push(async () => {
     release();
@@ -118,6 +132,7 @@ export async function reviewFixture(
     restoreRelay: () => startRelay(Number(new URL(config.url).port)),
     cleanup,
     answers,
+    receipts,
     library,
     api,
     release,

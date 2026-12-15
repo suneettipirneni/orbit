@@ -1899,6 +1899,26 @@ Each launch opens a fresh profile, worker and browser. The benchmark pools
 individual samples before computing percentiles. Check `missingFeedback`
 alongside `feedbackFrame`, which can only time visible selections.
 
+The [receipt timer](test/grade-receipts.ts) and [frame timer](test/grade-timing.ts)
+use separate clocks. Read their percentiles independently.
+
+- `dispatchToReceipt` starts just before Playwright dispatches the grade key
+  and ends when the local worker returns the saved grade. This includes
+  automated input, the local HTTP bridge and the worker round trip. It
+  gives an upper bound on keydown to local commit. No relay reply is
+  required. Each sample must have exactly one matching worker receipt.
+- `ownerRoundTrip` covers the part from sending the scheduler command to
+  receiving its reply, including time spent waiting for the owner.
+- `feedbackFrame` and `ready` start at the browser keydown event. They
+  measure a visible selection and a usable question respectively.
+- `longTasks` counts all long tasks reported by Chrome during the study
+  loop, including time between grades. `longestTask` is in milliseconds
+  and is null when the observer saw none. The observer cannot identify
+  which operation caused a stall.
+- Metrics with the `replay` prefix include only grades issued while the
+  cursor was partway through the backlog. The long task counts always
+  cover the entire loop.
+
 | Condition    | What happens during study                                                                                                                                      |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `local`      | Open a collection without pairing.                                                                                                                             |

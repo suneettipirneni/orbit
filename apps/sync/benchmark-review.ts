@@ -41,6 +41,7 @@ for (const mode of conditions)
         }
         const samples = runs.flatMap((run) => run.samples);
         assert.equal(samples.length, turns * launches);
+        const longTasks = runs.flatMap((run) => run.longTasks);
         const replay = samples.filter((s) => s.replaying);
         const feedback = replay.map((s) => s.feedbackFrame).filter((n) => n > 0);
         const visible = samples.map((s) => s.feedbackFrame).filter((n) => n > 0);
@@ -53,12 +54,18 @@ for (const mode of conditions)
           unavailable: runs.reduce((n, r) => n + r.unavailable, 0),
           during: replay.length,
           ...(replay.length && {
+            replayDispatchToReceipt: distribution(replay.map((s) => s.dispatchToReceipt)),
+            replayOwnerRoundTrip: distribution(replay.map((s) => s.ownerRoundTrip)),
             replayReady: distribution(replay.map((s) => s.ready)),
             replayFeedbackFrame: feedback.length ? distribution(feedback) : null,
             replayMissingFeedback: replay.length - feedback.length,
             replayBlankFrames: replay.reduce((n, s) => n + s.blanks, 0),
           }),
           count: samples.length,
+          longTasks: longTasks.length,
+          longestTask: longTasks.length ? Math.max(...longTasks) : null,
+          dispatchToReceipt: distribution(samples.map((s) => s.dispatchToReceipt)),
+          ownerRoundTrip: distribution(samples.map((s) => s.ownerRoundTrip)),
           ready: distribution(samples.map((s) => s.ready)),
           frame: distribution(samples.map((s) => s.frame)),
           feedback: distribution(samples.map((s) => s.feedback)),
