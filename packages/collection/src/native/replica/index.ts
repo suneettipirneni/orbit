@@ -8,3 +8,4 @@ export { snapshotSource, stageDatabase } from "./seed.ts";
 export { verifyReplicaSeed } from "./join.ts";
 export { Identities } from "./identity.ts";
 export { prepareComparison, compareSnapshots } from "./compare.ts";
+export { checkRecoveryProfile } from "./recovery.ts";

@@ -4,14 +4,14 @@
 
 **73.7% verified · 26.3% remaining**
 
-56 of 76 checks verified. Of the 20 remaining, 12 are partial and 8 are open.
+56 of 76 checks verified. Of the 20 remaining, 13 are partial and 7 are open.
 
 | Delivery slice               | Verified | Partial | Open | Complete |
 | ---------------------------- | -------- | ------- | ---- | -------- |
 | 0. Baseline and feasibility  | 7/8      | 1       | 0    | 87.5%    |
 | 1. Local client and React    | 12/12    | 0       | 0    | 100.0%   |
 | 2. Two replicas              | 13/13    | 0       | 0    | 100.0%   |
-| 3. Real devices and recovery | 12/15    | 0       | 3    | 80.0%    |
+| 3. Real devices and recovery | 12/15    | 1       | 2    | 80.0%    |
 | 4. Coverage and scale        | 8/19     | 11      | 0    | 42.1%    |
 | 5. Opt-in rollout            | 4/9      | 0       | 5    | 44.4%    |
 
@@ -86,7 +86,7 @@ It never awards credit based on a test count.
 - [x] Keep grades queued on a [full relay and isolate attachment storage limits](../apps/sync/test/capacity.test.ts).
 - [x] Rebuild [missing or truncated attachment chunks](../apps/sync/test/media-repair.test.ts) during incremental transfer while [checking history before uploads](../apps/sync/test/media-checkpoint.test.ts).
 - [ ] Pair a physical iPhone, interrupt setup, grade offline, reconnect to Mac and verify the result on iPad.
-- [ ] Recover a lost device key through a trusted device or recovery key, and rotate keys after revocation.
+- [ ] **Partial** Recover a lost device key through a trusted device or recovery key, and rotate keys after revocation. [Desktop link recovery](../apps/sync/test/recover-link.test.ts) restores access with a fresh owner invitation and preserves pending grades and media. Shared key rotation and mobile recovery remain open.
 - [ ] Verify signed device membership and reject forged or retired generations on all endpoints.
 - [x] Preview [matches and unique changes](../apps/sync/README.md#compare-two-existing-libraries) before importing a second existing library into the chosen starting collection. Verify [read-only previews and selection](../apps/sync/test/compare.test.ts), [collision handling](../apps/sync/test/compare-guards.test.ts) and [import through a second replica](../apps/sync/test/compare-import.test.ts).
 

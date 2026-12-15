@@ -38,12 +38,11 @@ export function validate(invite: Invite) {
 
 // Interrupted downloads retain only sealed objects for reuse. Each cache
 // hit is checked against the authenticated manifest before decryption.
-export async function downloadSeed(
+export async function readSeedManifest(
   invite: Invite,
   folder: string,
   cache: string,
   signal?: AbortSignal,
-  allMedia = false,
 ) {
   const url = validate(invite);
   const key = Buffer.from(invite.secret, "base64");
@@ -90,12 +89,26 @@ export async function downloadSeed(
   if (
     manifest.version !== 1 ||
     manifest.database.name !== "collection.anki2" ||
+    typeof manifest.key !== "string" ||
     !objectId.test(manifest.key) ||
     manifest.key === invite.token ||
     !Array.isArray(manifest.media)
   )
     throw Error("Invalid snapshot manifest.");
 
+  // Link recovery stops here. A device with offline edits must never
+  // install the starting database over its own queue.
+  return { manifest, get, url, key };
+}
+
+export async function downloadSeed(
+  invite: Invite,
+  folder: string,
+  cache: string,
+  signal?: AbortSignal,
+  allMedia = false,
+) {
+  const { manifest, get, url, key } = await readSeedManifest(invite, folder, cache, signal);
   async function install(file: SeedFile, directory: string) {
     checkName(file.name);
     const hash = createHash("sha256");

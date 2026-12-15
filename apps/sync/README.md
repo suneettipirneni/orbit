@@ -306,6 +306,48 @@ for each invitation. The three-card sample supports management but has no seed t
   Anyone with that file can issue new invitations. If it was on a lost device, treat
   the whole enrollment as compromised. Preserve private copies of all unsent changes.
 
+### Recover a missing desktop link
+
+Use this when an enrolled desktop still has its collection, media folder and
+`orbit-media` journal but lost `orbit-sync.json`. Quit Orbit and make a private
+backup of the entire profile first. Keep it closed during recovery. If you
+suspect the owner credential was exposed, treat the enrollment as compromised.
+This procedure replaces the device session and **keeps the collection key**.
+
+1. On the trusted owner machine, identify and revoke the old session. Issue a
+   fresh single-use invitation for the same enrollment.
+
+   ```sh
+   node apps/sync/devices.ts .orbit-data/pair list
+   node apps/sync/devices.ts .orbit-data/pair revoke OLD_DEVICE_ID
+   node apps/sync/devices.ts .orbit-data/pair invite .orbit-data/pair/recovery.orbit
+   ```
+
+2. Transfer that invitation privately to the desktop. Use the existing profile
+   directory containing `collection.anki2`. Only accept an invitation from your
+   trusted owner because it determines which server receives future uploads.
+
+   ```sh
+   node apps/sync/recover-link.ts recovery.orbit "/path/to/User 1"
+   ```
+
+   The command claims a separate device credential and downloads the encrypted
+   manifest. It checks the recovered key against the existing profile before
+   creating the missing link. It never replaces a link, database or journal.
+   The profile filesystem must support hard links for atomic publication.
+
+3. If interrupted, retry with the same invitation and profile path. Keep the
+   hidden recovery directory with the profile until the retry succeeds.
+   A collection mismatch can consume the invitation before the check fails.
+   Revoke that invitation by its ID before requesting the correct one.
+4. Open Orbit and confirm the queues drain. Check the new session with `list`
+   and keep its ID for future access changes. If this replaced the original
+   Mac, supply the new ID explicitly when using `revoke-others`.
+
+This requires an accessible relay with the original encrypted seed and a
+trusted owner who can issue invitations. It cannot reconstruct missing local
+edits, rotate the shared key or restore an iOS Keychain entry.
+
 ## Pause one profile
 
 On a paired profile, choose **Pause sync** in desktop **Settings → Account**,
