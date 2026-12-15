@@ -444,6 +444,12 @@ can serve as the replication log.
    checks the file before opening an older database or closing to an older format. [Study sets](../packages/collection/src/native/study-set-storage.ts)
    use the collection transaction for paired profiles and the original sidecar
    for unpaired profiles. Keep Time Machine local.
+   [Media repair](../apps/sync/test/writer-media.test.ts) can rewrite a note to
+   point at a new filename. SQLite can roll back the note but cannot recover a
+   deleted file. Keep the original until the note, image job and outbox entry commit.
+   If two images normalize to the same name, a retry needs the original bytes
+   to choose the correct suffix. [Cleanup](../packages/anki-core/native/patches/media_repair.rs)
+   skips changed files, aliases and uncommitted outer transactions.
 4. If the hook misses writes, prototype connection-local change tracking inside the pinned
    core with explicit operation context. Block enrollment for uncovered paths. Never fall
    back to a best-effort second write. Keep the prototype on disposable profiles until

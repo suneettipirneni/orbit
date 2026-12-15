@@ -144,3 +144,17 @@ test("keep notes removes empty siblings and retains one card on an all-empty not
   });
   assert.deepEqual(core.query("SELECT id FROM cards WHERE nid=?", [nid]), [[all.rows[0].cards[0]]]);
 });
+
+test("a local-only media check still normalizes a filename and the note that uses it", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-local-media-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  using core = openCollection(join(dir, "collection.anki2"), { create: true });
+  const nid = addNote(core, ["Listen", "[sound:sky^.mp3]"]);
+  const original = join(core.mediaDirectory, "sky^.mp3");
+  writeFileSync(original, "recording");
+  assert.deepEqual(maintenanceCommands(core).mediaCheck().missing, []);
+  assert.equal(existsSync(original), false);
+  assert.equal(readFileSync(join(core.mediaDirectory, "sky.mp3"), "utf8"), "recording");
+  assert.equal(core.invoke<{ fields: string[] }>("GetNote", { nid }).fields[1], "[sound:sky.mp3]");
+  assert.deepEqual(core.query("SELECT name FROM sqlite_schema WHERE name GLOB 'orbit_*'"), []);
+});

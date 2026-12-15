@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prepareReplacementGuards } from "./prepare-replacement.ts";
+import { prepareMediaRepair } from "./prepare-media-repair.ts";
 import { prepareSchedulerReads } from "./prepare-scheduler-reads.ts";
 import { prepareReplicaSchema } from "./prepare-replica-schema.ts";
 import { preparePortableArchives } from "./prepare-portable.ts";
@@ -82,6 +83,8 @@ ${rename}
     pub(crate) fn orbit_rename_deck_inner(&mut self, did: DeckId, new_human_name: &str) -> Result<()> {
 ${rename.replaceAll("col.", "self.")}`,
   );
+  install("media", "media_repair", "mod service;");
+  prepareMediaRepair(patch);
   prepareSchedulerReads(patch);
   install("undo", "review_undo", "mod changes;");
   install("decks", "daily_progress", "mod stats;", "pub ");
