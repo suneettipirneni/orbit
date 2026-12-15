@@ -111,23 +111,46 @@ pub fn next(store: &Store, names: &[String]) -> Result<Option<String>> {
     Ok(Some(id))
 }
 
-// A local addition or an ordered replacement always supersedes the seed.
-// The staging path is derived locally and cannot address a working file.
-pub fn discard(store: &Store, name: &str) -> Result<()> {
-    // Local edits and previews can arrive before ordered replay decides
-    // which version won. Stop installing, but preserve the original chunk
-    // IDs so replay can still recover the other side of a conflict.
-    if store.db.execute(
+// A local edit or preview takes the working filename before the relay
+// has ordered the change. Stop live installs, but keep the verified prefix
+// with its manifest. Neither can become history until replay gives the
+// replacement a cursor. All three writes share the caller's transaction.
+pub fn hold(store: &Store, name: &str) -> Result<()> {
+    let db = &store.db;
+    if db.execute(
         "INSERT INTO seed_fallback SELECT name,hash,size,chunks FROM initial WHERE name=?1",
         [name],
     )? > 0
     {
-        store
-            .db
-            .execute("DELETE FROM initial WHERE name=?1", [name])?;
-        let _ = fs::remove_file(part(store, name));
+        db.execute(
+            "INSERT INTO seed_prefix SELECT name,next,position,offset FROM initial
+             WHERE name=?1 AND offset>0",
+            [name],
+        )?;
+        db.execute("DELETE FROM initial WHERE name=?1", [name])?;
     }
     Ok(())
+}
+
+// Replay has either moved the download into private history or found a
+// complete copy. Only the latter makes a partial file redundant. Return
+// its path so a rolled-back receipt can never strand a saved checkpoint.
+pub fn retire(store: &Store, name: &str) -> Result<Option<std::path::PathBuf>> {
+    let db = &store.db;
+    let live = db.execute("DELETE FROM initial WHERE name=?1", [name])?;
+    let held = db.execute("DELETE FROM seed_fallback WHERE name=?1", [name])?;
+    let prefix = held > 0 && db.execute("DELETE FROM seed_prefix WHERE name=?1", [name])? > 0;
+    if live > 0
+        || (prefix
+            && !db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM archived_seed WHERE name=?1)",
+                [name],
+                |r| r.get::<_, bool>(0),
+            )?)
+    {
+        return Ok(Some(part(store, name)));
+    }
+    Ok(None)
 }
 
 fn part(store: &Store, name: &str) -> std::path::PathBuf {
@@ -208,7 +231,7 @@ pub fn complete(store: &Store, id: &str, secret: &str) -> Result<Option<String>>
     if queue == Queue::Live
         && (store.media.join(&name).symlink_metadata().is_ok() || store.has_pending(&name)?)
     {
-        discard(store, &name)?;
+        hold(store, &name)?;
         tx.commit()?;
         return Ok(None);
     }

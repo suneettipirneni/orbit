@@ -38,8 +38,15 @@ CREATE TABLE IF NOT EXISTS archived_seed(
 );
 CREATE INDEX IF NOT EXISTS archived_seed_order ON archived_seed(failures);
 
--- Already installed on this device. Keep only the encrypted object IDs
--- and assembly metadata, with no key and no work in the download queue.
+-- The working path is already occupied. Keep the encrypted object IDs
+-- available for private recovery without scheduling a live install.
 CREATE TABLE IF NOT EXISTS seed_fallback(
     name TEXT PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL, chunks TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Older clients insert four positional values into seed_fallback. Keep
+-- optional resume data separate so their writes still work. A missing
+-- checkpoint simply means recovery starts at the first encrypted chunk.
+CREATE TABLE IF NOT EXISTS seed_prefix(
+    name TEXT PRIMARY KEY, next TEXT NOT NULL, position INTEGER NOT NULL, offset INTEGER NOT NULL
 ) WITHOUT ROWID;

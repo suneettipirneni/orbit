@@ -136,7 +136,7 @@ pub(super) fn queue(
     mut file: Option<&mut File>,
     queued_at: Option<i64>,
 ) -> Result<()> {
-    super::seed::discard(store, name)?;
+    super::seed::hold(store, name)?;
     let mut digest = digest::Context::new(&digest::SHA256);
     let mut header = Header {
         transfer: hex::encode(crypto::random()?),

@@ -98,8 +98,9 @@ pub(super) fn archive(
     if fallback && super::archive::retain(store, name, previous).is_err() {
         db.execute(
             "INSERT INTO archived_seed(name,hash,size,chunks,next,position,offset,failures,cursor)
-             SELECT name,hash,size,chunks,json_extract(chunks,'$[0]'),0,0,0,?2
-             FROM seed_fallback WHERE name=?1",
+             SELECT name,hash,size,chunks,coalesce(next,json_extract(chunks,'$[0]')),
+                    coalesce(position,0),coalesce(offset,0),0,?2
+             FROM seed_fallback LEFT JOIN seed_prefix USING(name) WHERE name=?1",
             params![name, cursor],
         )?;
     }

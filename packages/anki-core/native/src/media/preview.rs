@@ -124,7 +124,7 @@ pub fn stage(
         "INSERT OR REPLACE INTO preview_receipt VALUES(1,?1,?2)",
         params![head, digest],
     )?;
-    super::seed::discard(store, &h.name)?;
+    super::seed::hold(store, &h.name)?;
     // A restored scratch name can still point to a saved recording.
     // Write a fresh file and publish it only after all bytes are durable.
     let mut staging = NamedTempFile::new_in(&store.private)?;
