@@ -13,6 +13,7 @@
 //! Check grants again at the point of use. A long poll may have started
 //! while the device was still authorized.
 
+pub mod service;
 mod store;
 use crate::{log::storage_error, protocol::valid_hex};
 use axum::{
@@ -44,7 +45,7 @@ pub struct Access {
     legacy: Option<String>,
     // Readers hold this lock only during a storage operation. Slow bodies
     // and long polls must never keep an owner from revoking a session.
-    gate: RwLock<()>,
+    gate: RwLock<service::Policy>,
     revision: watch::Sender<()>,
 }
 
@@ -58,21 +59,22 @@ pub struct Credential {
 impl Access {
     pub fn open(root: &Path) -> Result<Arc<Self>, Box<dyn std::error::Error>> {
         let path = root.join("access.sqlite");
-        let (db, legacy) = if path.try_exists()? {
+        let (db, legacy, policy) = if path.try_exists()? {
             let mut db = Connection::open(path)?;
             store::initialize(&mut db)?;
-            (Some(Mutex::new(db)), None)
+            let policy = service::Policy::load(&db)?;
+            (Some(Mutex::new(db)), None, policy)
         } else {
             let raw = std::fs::read_to_string(root.join("token"))?;
             if !valid(raw.trim()) {
                 return Err("Invalid legacy token file.".into());
             }
-            (None, Some(verifier(raw.trim())))
+            (None, Some(verifier(raw.trim())), service::Policy::default())
         };
         Ok(Arc::new(Self {
             db,
             legacy,
-            gate: Default::default(),
+            gate: RwLock::new(policy),
             revision: watch::channel(()).0,
         }))
     }
@@ -97,6 +99,9 @@ impl Access {
         };
         tokio::task::spawn_blocking(move || {
             credential.check(role)?;
+            if !matches!(role, Role::Owner) {
+                let _gate = credential.admit()?;
+            }
             Ok(credential)
         })
         .await
@@ -129,6 +134,17 @@ impl Credential {
             Err(StatusCode::UNAUTHORIZED)
         }
     }
+    // Keep this guard alive until the final read or write has finished.
+    fn admit(&self) -> Result<std::sync::RwLockReadGuard<'_, service::Policy>, StatusCode> {
+        let guard = self
+            .access
+            .gate
+            .read()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        guard.admit()?;
+        Ok(guard)
+    }
+
     pub fn subscribe(&self) -> watch::Receiver<()> {
         self.revision.clone()
     }
@@ -139,11 +155,7 @@ impl Credential {
         &self,
         operation: impl FnOnce() -> Result<T, StatusCode>,
     ) -> Result<T, StatusCode> {
-        let _gate = self
-            .access
-            .gate
-            .read()
-            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let _gate = self.admit()?;
         self.check(Role::Device)?;
         operation()
     }
@@ -154,6 +166,7 @@ pub async fn claim(
     Json(input): Json<store::Claim>,
 ) -> Result<StatusCode, StatusCode> {
     tokio::task::spawn_blocking(move || {
+        let _gate = user.admit()?;
         store::claim(&mut *user.db()?, &user.hash, input)?;
         Ok(StatusCode::NO_CONTENT)
     })

@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { ownerRequest } from "./owner-request.ts";
 import { digest, endpoint, type Invite } from "./format.ts";
 
 export const credential = () => randomBytes(32).toString("hex");
@@ -63,15 +64,7 @@ export function provision(
 }
 
 export async function manage(owner: Owner, command: Command): Promise<Session[]> {
-  const response = await fetch(new URL("/v1/sessions", endpoint(owner.url)), {
-    method: "POST",
-    headers: { Authorization: "Bearer " + owner.token, "Content-Type": "application/json" },
-    body: JSON.stringify(command),
-    redirect: "error",
-    credentials: "omit",
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
+  const response = await ownerRequest(owner, "/v1/sessions", command);
   if (!response.ok)
     throw Error(
       "Session management failed (" + response.status + "). Check the owner file and device ID.",

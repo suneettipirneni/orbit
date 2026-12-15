@@ -19,7 +19,9 @@
 //! even when intervening edits have changed the resource heads.
 
 mod capacity;
+mod usage;
 pub(crate) use capacity::storage_error;
+pub use usage::Usage;
 mod checkpoint;
 mod compatibility;
 pub use compatibility::{Head, CURRENT};

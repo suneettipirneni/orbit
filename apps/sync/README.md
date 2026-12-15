@@ -197,6 +197,39 @@ for each invitation. The three-card sample supports management but has no seed t
   Anyone with that file can issue new invitations. If it was on a lost device, treat
   the whole enrollment as compromised. Preserve private copies of all unsent changes.
 
+## Pause the relay for maintenance
+
+Use the operator machine with the private `owner.json` in the pair directory.
+This controls all devices on **one relay**. It requires a per-device setup and
+a server with the [service controls](src/access/service.rs). Older shared-token
+installations have no owner. Stop that process for maintenance.
+
+```sh
+node apps/sync/service.ts .orbit-data/pair status
+node apps/sync/service.ts .orbit-data/pair pause 0
+node apps/sync/service.ts .orbit-data/pair status
+node apps/sync/service.ts .orbit-data/pair resume 1
+```
+
+Replace 0 and 1 with the `revision` from the immediately preceding report.
+Each change increments the revision. An old command gets HTTP 409. If a
+request times out, check status again before acting. The relay may already
+have saved the change. A pause survives restart and a backup taken while paused.
+After restoring, confirm each device as usual. Resuming the service leaves
+individual revocations and device restrictions intact.
+
+A pause waits for current database operations to finish, wakes idle readers,
+and rejects further uploads, downloads and pairing with HTTP 503. Replies
+already in transit may still arrive. Owner commands and `/healthz` remain
+available. Devices can continue to study and edit. They may display an offline
+notice and retry automatically after maintenance. Keep every local queue.
+
+The owner report includes the pause state, revision, and separate collection
+and media cursors and database sizes. SQLite sizes include allocated pages and
+indexes. Reserve extra disk space for write-ahead logs, temporary files, grants
+and initial snapshots. These numbers describe the server. An offline phone
+can have changes the server has never seen.
+
 ## Start a sample pair instead
 
 From the Orbit repository root, install the [build prerequisites](../../docs/source-build.md).

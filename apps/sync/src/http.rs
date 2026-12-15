@@ -48,6 +48,11 @@ pub fn router(log: Log, media: Log, access: Arc<Access>, objects: PathBuf) -> Ro
         management: Arc::new(Semaphore::new(4)),
     };
     let auth = |role| middleware::from_fn_with_state((relay.clone(), role), authenticate);
+    let service = get(access::service::inspect)
+        .post(access::service::change)
+        .with_state((log.clone(), media.clone()))
+        .layer(DefaultBodyLimit::max(1024))
+        .layer(auth(Role::Owner));
     Router::new()
         // A media backlog never sits ahead of a grade in the reader's log.
         .route("/v1/changes", post(changes).with_state(log))
@@ -68,6 +73,7 @@ pub fn router(log: Log, media: Log, access: Arc<Access>, objects: PathBuf) -> Ro
                 .layer(DefaultBodyLimit::max(1024))
                 .layer(auth(Role::Owner)),
         )
+        .route("/v1/service", service)
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
 }
 async fn authenticate(
