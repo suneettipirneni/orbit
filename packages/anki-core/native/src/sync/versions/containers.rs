@@ -15,13 +15,12 @@
 //! ID was reused. Match the byte order and digest truncation in the relay's
 //! authority/containers.rs or replicas will disagree after the first edit.
 
-use super::{Change, SEED, START};
+use super::header::{self, SEED};
+use crate::sync::rows::Change;
 use ring::{digest, hmac};
 use rusqlite::{params, Connection, Error::InvalidQuery, OptionalExtension, Result};
 use std::collections::BTreeMap;
 
-pub(super) const MARKER: &str = "4f726269742f7772697465732f763300";
-const WIDTH: usize = 2 + 32 + 24;
 const ENTER: &str = "00";
 const CREATE: &str = "01";
 const REMOVE: &str = "02";
@@ -31,22 +30,6 @@ pub(in crate::sync) fn resource(secret: &[u8], id: i64) -> String {
     let key = hmac::Key::new(hmac::HMAC_SHA256, secret);
     let digest = hmac::sign(&key, format!("Orbit/deck-generation/v1/{id}").as_bytes());
     hex::encode(&digest.as_ref()[..16])
-}
-
-pub(super) fn end(body: &str) -> Result<usize> {
-    if !body.starts_with(MARKER) {
-        return Ok(START);
-    }
-    let count = body
-        .get(START..START + 8)
-        .and_then(|s| usize::from_str_radix(s, 16).ok())
-        .filter(|n| *n > 0)
-        .ok_or(InvalidQuery)?;
-    let end = START + 8 + count * WIDTH;
-    if end > body.len() {
-        return Err(InvalidQuery);
-    }
-    Ok(end)
 }
 
 // One guard per destination, even for a large import. Filtered cards
@@ -149,13 +132,14 @@ pub(super) fn propose(
 // data before any write. The authentication tag covers this prefix too.
 pub(super) fn verify(secret: &[u8], changes: &[Change], header: &str) -> Result<Vec<i64>> {
     let guards = collect(secret, changes)?;
-    if end(header)? != START + 8 + guards.len() * WIDTH {
+    let advertised = header::guards(header)?;
+    if advertised.len() != guards.len() {
         return Err(InvalidQuery);
     }
     let mut decks = Vec::with_capacity(guards.len());
-    for ((key, (kind, id)), start) in guards.into_iter().zip((START + 8..).step_by(WIDTH)) {
+    for ((key, (kind, id)), guard) in guards.into_iter().zip(advertised) {
         decks.push(id);
-        if &header[start..start + 2] != kind || header[start + 2..start + 34] != key {
+        if guard.kind != kind || guard.key != key {
             return Err(InvalidQuery);
         }
     }
@@ -166,10 +150,12 @@ pub(super) fn verify(secret: &[u8], changes: &[Change], header: &str) -> Result<
 // concurrent local edit cannot change the confirmed generation.
 pub(in crate::sync) fn confirm(db: &Connection, id: &str, body: &str) -> Result<()> {
     let mut put = db.prepare_cached("INSERT OR REPLACE INTO orbit_versions VALUES(?1,?2)")?;
-    for start in (START + 8..end(body)?).step_by(WIDTH) {
-        let kind = &body[start..start + 2];
-        let key = &body[start + 2..start + 34];
-        let expected = &body[start + 34..start + WIDTH];
+    for header::Guard {
+        kind,
+        key,
+        expected,
+    } in header::guards(body)?
+    {
         let life = format!("g:{key}");
         let members = format!("m:{key}");
         let current = version(db, &life)?;

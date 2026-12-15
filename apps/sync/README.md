@@ -849,7 +849,7 @@ a grade on an imported card and competing offline learning steps.
 
 The [server](src/authority.rs) checks all declared versions before advancing any of
 them. A rejected proposal advances the log cursor while leaving the accepted resource
-versions intact. The [native core](../../packages/anki-core/native/src/sync/versions.rs)
+versions intact. The [native core](../../packages/anki-core/native/src/sync/versions/resources.rs)
 derives each resource ID from a keyed digest. The server sees operation IDs, equality
 of resource IDs, predecessor links, write type, sizes and timing. It can recognize
 transactions involving tag edits, distinguish pure additions and correlate repeated

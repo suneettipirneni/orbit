@@ -213,7 +213,18 @@ Phone sends A based on P second  -> log 43   conflict   schedule version B
 
 Both devices read both positions. Only B counts toward the active schedule. The phone's answer A stays available for comparison. If a later phone answer depended on A, it belongs with that alternative. See the [server comparison](../apps/sync/src/authority.rs), [local reconciliation](../packages/anki-core/native/src/sync/reconcile.rs) and [linked answer tests](../apps/sync/test/review-branch.test.ts).
 
-The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/native/src/sync/versions.rs). Independent note fields can have separate versions. The [authority tests](../apps/sync/test/authority.test.ts) show why editing the front and back can both succeed.
+The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/native/src/sync/versions/verify.rs).
+The [edit rules](../packages/anki-core/native/src/sync/versions/policy.rs) explain
+why a flag can replace another flag while a grade needs the exact schedule
+it started from. The [SQLite writer](../packages/anki-core/native/src/sync/versions.rs)
+checks that schedule's parent again when committing the change. Independent
+note fields can have separate versions. The [authority tests](../apps/sync/test/authority.test.ts) show why editing the front and back can both succeed.
+
+What if one edit touches three cards and the phone has seen only two of
+their previous versions? The [batch test](../apps/sync/test/version-parents.test.ts)
+delivers exactly that case. The phone rolls back the entire batch, including
+its receipt. Once the missing edit arrives, it can retry the same batch
+without skipping a card or advancing the sync position twice.
 
 ### Where does the phone's answer go?
 
