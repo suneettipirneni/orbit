@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { chromium } from "playwright-core";
 import { reviewFixture, type ReviewMode } from "./review-fixture.ts";
+import { verifyOfflineRestart } from "./review-restart.ts";
 import { gradeTiming } from "./grade-timing.ts";
 
 export async function runReview(
@@ -125,7 +126,11 @@ export async function runReview(
     assert.equal(requests.filter((c) => c === "studyQueue").length, 0);
     assert.equal(requests.filter((c) => c === "previewFace").length, 0);
 
-    if (busy) {
+    if (mode === "offline") {
+      const next = (await qa.locator(".orbit-question").innerText()).trim();
+      await page.close();
+      await verifyOfflineRestart(fixture, browser, seen, next);
+    } else if (busy) {
       await page.close();
       await verifyReplay(fixture, seen.size);
     }

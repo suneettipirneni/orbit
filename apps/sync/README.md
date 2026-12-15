@@ -1888,12 +1888,17 @@ alongside `feedbackFrame`, which can only time visible selections.
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `local`      | Open a collection without pairing.                                                                                                                             |
 | `healthy`    | Delay traffic by 25 ms per direction. Verify every answer on the peer.                                                                                         |
-| `offline`    | Shut down the relay and check the local queue.                                                                                                                 |
+| `offline`    | Stop the relay, grade offline, restart the owner and reopen the app. Reconnect with the next answer visible and verify all grades on the peer.                 |
 | `stalled`    | Accept requests without replying. Check that study continues and all grades stay queued.                                                                       |
 | `storm`      | Disconnect up to four times per launch. Check queued grades, signal reconnect eight times per outage and verify the exact prompts graded on the peer.          |
 | `lost-reply` | Delay traffic by 1 s per direction and discard the first successful grade response. Check the retried operation ID and verify one answer per card on the peer. |
 | `catch-up`   | Replay 10,000 edits to a later note.                                                                                                                           |
 | `grades`     | Replay 10,000 grades in a separate deck tree.                                                                                                                  |
+
+In the [offline restart check](test/review-restart.ts), the local API stays
+available and the relay restarts at its original address. A new browser
+context resumes study before reconnect. The first answer submitted after
+reconnecting is checked separately and excluded from the timing samples.
 
 The two replay workloads deliberately pace incoming pages to overlap study.
 `during` counts presses after the first applied page and before the end of

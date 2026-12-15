@@ -278,15 +278,27 @@ The healthy run delayed each direction of the loopback connection by 25 ms.
 | Healthy relay             |      17.0 ms |      17.8 ms |         34.3 ms |         35.5 ms |
 | Stalled endpoint          |      16.9 ms |      18.0 ms |         34.6 ms |         35.3 ms |
 | 2 s RTT with a lost reply |      16.3 ms |      18.1 ms |         34.7 ms |         35.3 ms |
+| Relay offline             |      17.1 ms |      18.1 ms |         34.7 ms |         35.5 ms |
 | Repeated disconnects      |      16.9 ms |      17.9 ms |         34.5 ms |         35.5 ms |
 
-The sampler observed all 5,000 selections, zero blank frames and no extra
+The sampler observed all 6,000 selections, zero blank frames and no extra
 queue or face requests. With the endpoint silent, all 1,000 grades stayed
 in the local queue. In the [lost reply case](../apps/sync/test/review-network.ts)
 the proxy delayed each direction by one second and discarded the first
 successful grade response in each launch. Each retry carried the same ID.
 The peer verified one Easy answer per card for both connected conditions
 after the timed section. Random transport packet loss needs a separate test.
+
+For the [offline restart check](../apps/sync/test/review-restart.ts), the
+relay was stopped for all 200 timed grades per launch. After closing the
+page and collection worker, a fresh worker and browser context recovered
+all 200 pending changes, the daily count and the next prompt while still
+offline. The relay restarted with that card's answer visible. Across five
+launches the peer received all 1,000 offline answers and five additional
+answers submitted after reconnect, each exactly once. The reopened
+collections matched on schedules, review history, content and versions.
+These were clean worker restarts with the local HTTP bridge still available.
+The restart and extra answer were outside the timed section.
 
 The [reconnect test](../apps/sync/test/review-delivery.ts) cut the relay for
 25 grades and restored it for 25 grades, four times per launch. Each recovery

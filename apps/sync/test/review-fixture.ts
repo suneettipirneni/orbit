@@ -76,8 +76,7 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     // The verification peer talks directly to the relay. Only the
     // reviewer goes through the simulated network.
     let url = server.url;
-    if (mode === "healthy" || mode === "lost-reply" || mode === "storm")
-      copyFileSync(databasePath, join(phone, "collection.anki2"));
+    if (mode !== "stalled") copyFileSync(databasePath, join(phone, "collection.anki2"));
     if (mode === "stalled" || mode === "lost-reply" || mode === "storm") {
       network = await reviewNetwork(server.url, mode);
       url = network.url;
@@ -89,7 +88,6 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     }
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify({ ...config, url }));
     if (backlog) {
-      copyFileSync(databasePath, join(phone, "collection.anki2"));
       peer = connect(phone);
       // The returning device studied a different deck two days ago.
       // Keep these answers outside today's count so the library proves
@@ -101,7 +99,8 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
       while (peer.status().pending) await peer.step(false, AbortSignal.timeout(8000));
     } else if (mode === "offline") await server.close();
   }
-  const engine = startWorkspaceEngine({ databasePath, profile: "Review" });
+  const launch = () => startWorkspaceEngine({ databasePath, profile: "Review" });
+  let engine = launch();
   // Release incoming pages after the first answer. Pace them to keep
   // catch-up active throughout the measured keyboard interactions.
   let release!: () => void;
@@ -127,14 +126,25 @@ export async function reviewFixture(t: TestContext, mode: ReviewMode, turns = 16
     await api.close();
   });
   return {
-    engine,
+    get engine() {
+      return engine;
+    },
+    async restartOwner() {
+      // Keep the HTTP address stable, but throw away the process that
+      // owned the scheduler, subscriptions and in-memory sync state.
+      engine.close();
+      await engine.closed;
+      engine = launch();
+      await engine.ready;
+    },
+    restoreRelay: () => startRelay(Number(new URL(config.url).port)),
     cleanup,
     answers,
     api,
     release,
     backlog,
     network,
-    openPeer: () => peer ?? connect(phone),
+    openPeer: () => (peer ??= connect(phone)),
     finishTiming() {
       // Let the normal browser subscription drain the remaining pages
       // without adding a synthetic delay to each request after study.
