@@ -52,6 +52,7 @@ export {
 } from "./diagnostics.ts";
 export { createProfilePause, type ProfilePause, type PauseStorage } from "./profile/pause.ts";
 export { createProfileAdapter, type ProfileChannel } from "./profile/adapter.ts";
+export { createBlobSync, type BlobJournal, type BlobPlan } from "./media/blobs.ts";
 export { createRelayAdapter } from "./relay/exchange.ts";
 export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media/status.ts";
 export { defineQueryGroup, type QueryGroupOptions, type QueryKey } from "./query-group.ts";

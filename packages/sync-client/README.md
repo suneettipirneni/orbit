@@ -627,7 +627,9 @@ request, cursor, retry timer and observable state. The client manages both conne
 through `syncNow`, `setActive`, `disconnect` and `dispose`.
 
 ```js
-const media = createRelayAdapter({ url, token, store: mediaJournal, channel: "media" });
+import { createBlobSync } from "@orbit/sync-client";
+
+const media = createBlobSync({ url, token, store: mediaJournal });
 const disconnect = client.connect({ ...collectionAdapter, media });
 const stop = client.media.subscribe(() => {
   const { pending, receiving, seedRemaining, offline } = client.media.getSnapshot();
@@ -635,8 +637,21 @@ const stop = client.media.subscribe(() => {
 });
 ```
 
-Call `stop()` to detach the listener and `disconnect()` to stop both sessions. The
-[media adapter](../collection/src/native/orbit-media.ts) counts saved attachment jobs and
+Call `stop()` to detach the listener and `disconnect()` to stop both sessions.
+Call `media.close()` when retiring the underlying store.
+
+The [blob adapter](src/media/blobs.ts) takes a `BlobJournal`. Its `plan()`
+returns a sealed outbox page or `{ installed: ["media:photo.jpg"] }` if it
+just finished an interrupted install. The second result wakes subscribers
+before any HTTP request. A disk watcher can call `media.wake()` to interrupt
+an idle poll. A transfer already saving bytes completes normally. Call
+`step(false)` directly to run a single exchange without a session.
+The journal implements `status()` and `apply(cursor, packet)` as for any
+other relay store. It can also implement `preview`, `seedChunk` and
+`seedFailed` for early reads and resumable initial downloads. Provider
+credentials stay on the [relay](../../apps/sync/README.md#optional-cloud-storage-for-encrypted-objects).
+
+Orbit's [media adapter](../collection/src/native/orbit-media.ts) counts saved attachment jobs and
 queued encrypted chunks in `pending`. This is a work count, which can increase
 when a large job turns into several chunks. Incomplete incoming files have
 their own `receiving` count. After publication, it invalidates `media` and
