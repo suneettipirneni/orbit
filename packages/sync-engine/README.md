@@ -44,3 +44,43 @@ Run `cargo test --locked --manifest-path packages/sync-engine/Cargo.toml` from
 the repository root. Tests use synthetic markers independent of the consuming
 server. Test the application's registration separately with
 `cargo test --locked --manifest-path apps/sync/Cargo.toml`.
+
+## Declare the records a device can sync
+
+The application owns its schema. The core supplies a fluent API and validates
+the declarations when the application calls `Schema::new`.
+
+```rust
+use sync_engine::schema::{integer, table, text, Schema};
+use sync_engine::policy::{Policy, Rule, Rules};
+
+const RULES: Rules = &[
+    Rule::new("0123456789abcdef0123456789abcdef", 2, Policy::Conditional).named("EDIT"),
+];
+let lines = table("lines")
+    .columns([integer("order_id"), integer("position"), text("label")])
+    .primary_key(["order_id", "position"])
+    .notify("orders");
+let schema = Schema::new([lines], RULES)?;
+```
+
+The key is the leading part of the encoded row. Changing column order changes
+the format of pending edits. Name binary columns with `blob` so devices know
+which values require hex conversion. Use `notify` when a group of records
+should refresh together or when a key contains private text.
+
+```text
+host declaration -> Schema::new -> Log::open_schema -> encrypted operation log
+                         |
+                         +-> bindings -> device projection + operation markers
+                                      -> TypeScript notification topics
+```
+
+A single command can edit several tables. The server selects its conflict
+rule by operation marker. Devices verify that decrypted edits qualify for
+that rule. Registering a table does not migrate a physical database.
+
+Orbit's [schema](../../apps/sync/src/schema/mod.rs) is split by domain.
+Run `cargo run --locked --manifest-path apps/sync/Cargo.toml --example bindings`
+to update the checked-in bindings. Append `-- --check` to verify them without
+writing files. The generated files ship with each client for offline use.

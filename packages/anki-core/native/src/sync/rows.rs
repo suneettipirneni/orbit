@@ -25,6 +25,7 @@ pub struct Table {
     pub(super) columns: &'static str,
     keys: usize,
     blobs: &'static [usize],
+    topic: Option<&'static str>,
 }
 
 const fn table(
@@ -32,49 +33,20 @@ const fn table(
     columns: &'static str,
     keys: usize,
     blobs: &'static [usize],
+    topic: Option<&'static str>,
 ) -> Table {
     Table {
         name,
         columns,
         keys,
         blobs,
+        topic,
     }
 }
 
-pub const TABLES: &[Table] = &[
-    table(
-        "cards",
-        "id,nid,did,ord,mod,usn,type,queue,due,ivl,factor,reps,lapses,left,odue,odid,flags,data",
-        1,
-        &[],
-    ),
-    table(
-        "notes",
-        "id,guid,mid,mod,usn,tags,flds,sfld,csum,flags,data",
-        1,
-        &[],
-    ),
-    table(
-        "revlog",
-        "id,cid,usn,ease,ivl,lastIvl,factor,time,type",
-        1,
-        &[],
-    ),
-    table("decks", "id,name,mtime_secs,usn,common,kind", 1, &[4, 5]),
-    table("config", "key,usn,mtime_secs,val", 1, &[3]),
-    // Virtual rows backed by allowlisted dictionaries in config.
-    table("library", "group_name,item_name,value", 2, &[]),
-    table("deck_config", "id,name,mtime_secs,usn,config", 1, &[4]),
-    table("notetypes", "id,name,mtime_secs,usn,config", 1, &[4]),
-    table("fields", "ntid,ord,name,config", 2, &[3]),
-    table("templates", "ntid,ord,name,mtime_secs,usn,config", 2, &[5]),
-    table("tags", "tag,usn,collapsed,config", 1, &[3]),
-    table("orbit_sets", "id,name,deleted_at", 1, &[]),
-    table("orbit_set_cards", "set_id,guid,ord,included", 3, &[]),
-    // A decision travels in the same transaction as its compensating rows.
-    table("orbit_resolutions", "id,choice,version", 1, &[]),
-    table("graves", "oid,type,usn", 2, &[]),
-];
+// Generated from the server's sync declarations. The same projection
+// drives capture, validation and replay, including unpaired local builds.
+include!("rows/generated.inc");
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Change {
@@ -129,11 +101,8 @@ impl Table {
     pub(super) fn invalidation(&self, key: &str) -> String {
         // Saved-search names belong in the encrypted payload and local
         // comparison UI. Keep them out of tab and process notifications.
-        if matches!(self.name, "orbit_sets" | "orbit_set_cards") {
-            return "studySets".into();
-        }
-        if self.name == "library" {
-            return self.name.to_string();
+        if let Some(topic) = self.topic {
+            return topic.to_owned();
         }
         format!("{}:{}", self.name, key)
     }

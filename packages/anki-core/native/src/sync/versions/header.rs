@@ -18,18 +18,7 @@ use rusqlite::{Error::InvalidQuery, Result};
 
 // Hex header: marker, u32 count, then (128-bit opaque resource, 96-bit
 // predecessor operation) pairs in lexical order. Zero denotes the seed.
-pub(super) const MAGIC: &str = "4f726269742f7772697465732f763100";
-pub(super) const ASSIGN: &str = "4f726269742f7772697465732f763101";
-// Version two addresses individual note memberships. Only additive
-// transactions can advance multiple stale heads together.
-pub(super) const DELTA: &str = "4f726269742f7772697465732f763200";
-pub(super) const ADD: &str = "4f726269742f7772697465732f763201";
-pub(super) const GUARDED: &str = "4f726269742f7772697465732f763300";
-// Version 6 keeps the layout guard format. A preset edit that
-// changes no memberships can have a nonempty claim list and zero guards.
-pub(super) const PRESETS: &str = "4f726269742f7772697465732f763600";
-pub(super) const LAYOUT: &str = "4f726269742f7772697465732f763500";
-pub(super) const RESTORE_QUEUE: &str = "4f726269742f7772697465732f763400";
+include!("markers.inc");
 const GUARD_WIDTH: usize = 2 + WIDTH;
 const START: usize = MAGIC.len() + 8;
 const KEY_WIDTH: usize = 32;

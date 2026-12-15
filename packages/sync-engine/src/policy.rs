@@ -35,14 +35,22 @@ pub enum Guards {
 
 #[derive(Clone, Copy)]
 pub struct Rule {
+    pub(crate) name: &'static str,
     pub marker: &'static str,
     pub minimum: u8,
     pub policy: Policy,
 }
 
 impl Rule {
+    /// A stable symbol in generated device code. Never transmitted to the relay.
+    pub const fn named(mut self, name: &'static str) -> Self {
+        self.name = name;
+        self
+    }
+
     pub const fn new(marker: &'static str, minimum: u8, policy: Policy) -> Self {
         Self {
+            name: "",
             marker,
             minimum,
             policy,

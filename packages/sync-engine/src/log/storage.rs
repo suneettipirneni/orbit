@@ -9,6 +9,11 @@ use rusqlite::{Connection, Result};
 use std::path::Path;
 
 impl Log {
+    /// Validate the application declaration before touching the filesystem.
+    pub fn open_schema(path: impl AsRef<Path>, schema: &crate::schema::Schema) -> Result<Self> {
+        Self::open_collection(path, schema.rules())
+    }
+
     pub fn open_collection(path: impl AsRef<Path>, rules: Rules) -> Result<Self> {
         Self::new(Connection::open(path)?, rules)
     }
