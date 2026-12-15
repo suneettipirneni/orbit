@@ -57,9 +57,11 @@ async function profile(id: number) {
   open = client;
   const first = read(client, id, 0);
   await first.ready;
+  // Keep one provider mounted. Its client identity must isolate the
+  // search state even if the previous profile is still transitioning.
   flushSync(() =>
     root.render(
-      <SyncProvider key={id} client={client}>
+      <SyncProvider client={client}>
         <Search first={first} />
       </SyncProvider>,
     ),

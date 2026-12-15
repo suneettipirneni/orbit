@@ -24,7 +24,7 @@ export interface SyncClient extends Store<SyncState> {
   /** Start a read and return a stable handle to pass to a view or a Suspense boundary. */
   preload<T>(query: LiveQuery<T>): Resource<T>;
   prefetch<T>(query: LiveQuery<T>): void;
-  /** A rejected cold promise cannot recover. Reacquire the handle after retrying. */
+  /** Join a pending read, refresh warm data, or replace a failed cold handle. */
   retry<T>(query: LiveQuery<T>): Promise<void>;
   invalidate(keys: readonly string[]): void;
   mutate<I, O>(

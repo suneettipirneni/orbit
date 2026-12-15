@@ -159,3 +159,24 @@ test("a failed speculative read can be invalidated during settlement and recover
   assert.equal(page.getSnapshot(), "available");
   assert.equal(page.getError(), undefined);
 });
+
+test("cold and expired pages reject edits, and a settled optimistic edit cannot run twice", async (t) => {
+  assert.throws(() => createSyncClient({ capacity: 0 }), RangeError);
+  const client = createSyncClient({ capacity: 1 });
+  t.after(() => client.dispose());
+  const query = { key: "pending", load: () => 1 };
+  const page = client.preload(query);
+  const increment = (count) => count + 1;
+  assert.throws(() => page.getSnapshot(), /Await resource.ready/);
+  assert.throws(() => page.update(increment), /Load a local snapshot/);
+  assert.throws(() => page.optimistic(increment), /Load a local snapshot/);
+  await page.ready;
+  const settle = page.optimistic(increment);
+  settle(increment);
+  settle(increment);
+  assert.equal(page.getSnapshot(), 2);
+  await client.read({ key: "other", load: () => 0 });
+  await assert.rejects(page.refresh(), { name: "AbortError" });
+  assert.throws(() => page.update(increment), /Load a local snapshot/);
+  assert.throws(() => page.optimistic(increment), /Load a local snapshot/);
+});

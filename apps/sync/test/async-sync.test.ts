@@ -20,10 +20,14 @@ for (const compiler of [false, true]) {
       const visible = (label: string) => page.getByText(label, { exact: true }).waitFor();
       const click = (label: string) => page.getByText(label, { exact: true }).click();
       await visible("Reading");
+      await page.evaluate(() => window.asyncSync.retry(0));
+      assert.deepEqual(await page.evaluate(() => window.asyncSync.reads()), [1, 0]);
       await page.evaluate(() => window.asyncSync.first());
       await visible("First");
       await click("Next");
       await visible("Opening");
+      await page.evaluate(() => window.asyncSync.retry(1));
+      assert.deepEqual(await page.evaluate(() => window.asyncSync.reads()), [1, 1]);
       assert.equal(await page.locator("output").textContent(), "First");
       assert.equal(await page.locator("aside").count(), 0);
       await page.evaluate(() => window.asyncSync.second());

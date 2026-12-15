@@ -28,7 +28,7 @@ await client.mutate(saveDraft, draft, inbox.mutationOptions([draft.id]));
 With a `SyncProvider` for the same client, `useSyncQuery(recent)` reads the
 same cached snapshot. Only the first local read can suspend. For a menu,
 `useLazyQuery(recent)` waits for `open()` before subscribing. Closing the menu
-while a read is in flight keeps it closed when the reply arrives.
+or changing its query key keeps it closed when a late reply arrives.
 
 Only share declarations between profiles. Each open profile owns a separate
 client and cache. [Orbit's shared defaults](../study-sync/src/queries.ts)
@@ -229,6 +229,8 @@ client.dispose();
   for a local read. During refresh, the previous value remains readable. Check
   `deck.getError()` for a background failure. By default a failed cold read rejects `ready`.
   Call `await client.retry(query)` and get the replacement handle with `preload`.
+  Concurrent retries join a pending read. Retrying a warm query refreshes it
+  in place, so readers keep the same subscription.
 - If a screen has its own retry UI, set `initialErrorValue: null` and include `null`
   in the query's result type. The first failure now resolves `ready` with a readable
   `null` snapshot. Read the reason with `getError()` or `useQueryError(handle)`.
@@ -686,6 +688,13 @@ React is an optional peer. Workers and other imperative callers can import
 `@orbit/sync-client` without loading it.
 
 Create one client per open profile outside any boundary that can suspend.
+Keep that instance stable when replacing an adapter or resuming the app.
+Passing another client to `SyncProvider` remounts its children. This clears
+pending action indicators, open menus and component-local drafts before the
+next profile renders. Save drafts before switching profiles. Place controls
+that should survive a switch above the provider. The host still owns the
+old client's lifetime and should dispose it when the profile closes.
+
 A route may call `client.preload(options)` before rendering. If it doesn't,
 `useSyncQuery(options, select)` starts the same local read on first render.
 The client caches the promise by key, including when React retries a render.

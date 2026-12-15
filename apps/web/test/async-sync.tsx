@@ -71,6 +71,9 @@ createRoot(document.body.appendChild(document.createElement("main"))).render(
   </StrictMode>,
 );
 const controls = {
+  retry: (id: number) => {
+    void client.retry(pages[id]);
+  },
   first: () => first.resolve("First"),
   second: () => second.resolve("Second"),
   refresh: () => client.invalidate(["page-1"]),

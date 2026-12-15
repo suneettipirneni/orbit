@@ -16,6 +16,7 @@ import {
   createElement,
   use,
   useEffect,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -54,9 +55,17 @@ export function SyncProvider({
   children: ReactNode;
 }) {
   useOrbitSync(client, adapter, active, pause);
+  // A new client means a different profile. Context alone updates the
+  // data source but preserves every child's state, including unsaved
+  // text, open menus and async Actions from the previous profile.
+  // Change the subtree key before its first render with the new client.
+  // Keep the key stable across reconnects and foreground changes so
+  // those never reset a review. Both caches still belong to their hosts.
+  const [profile, setProfile] = useState({ client, key: 0 });
+  if (profile.client !== client) setProfile({ client, key: profile.key + 1 });
   return createElement(
     Context.Provider,
-    { value: client },
+    { key: profile.key, value: client },
     createElement(PauseContext.Provider, { value: pause ?? null }, children),
   );
 }

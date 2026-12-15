@@ -34,6 +34,9 @@ export function useLazyQuery<T>(options: LiveQuery<T>) {
   const client = useSyncClient();
   const [opened, setOpened] = useState<{ client: typeof client; key: string }>();
   const enabled = opened?.client === client && opened.key === options.key;
+  // Moving to another item dismisses this item's menu. Merely hiding
+  // its data would let an old open request revive it on back navigation.
+  if (opened && !enabled) setOpened(undefined);
   const handle = enabled ? client.preload(options) : undefined;
   const subscribe = handle?.subscribe ?? idle;
   const read = () => (handle?.hasValue ? handle.getSnapshot() : undefined);

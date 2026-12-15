@@ -102,6 +102,9 @@ real sync client, provider and live query hook. Each of 12 profiles starts on
 page 0, then requests 128 pages in a burst. The most recent read pauses while
 the original page stays visible. Every other profile closes during that pause.
 Its final read resolves after another profile opens with the same keys.
+The compiled workspace keeps one provider mounted and changes its client.
+This checks that the provider resets the search state without requiring a
+profile key on the provider in application code.
 
 ```text
 16 recent keys             15 ready + 1 waiting

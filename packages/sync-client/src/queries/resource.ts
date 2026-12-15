@@ -25,6 +25,7 @@ type Projection<T> = (current: T) => T;
 export interface CachedResource<T> extends Resource<T> {
   readonly dependencies: ReadonlySet<string>;
   readonly active: boolean;
+  readonly loading: boolean;
   dispose(): void;
 }
 
@@ -123,6 +124,9 @@ export function resource<T>(
     dependencies: new Set(query.dependencies ?? []),
     get hasValue() {
       return snapshot !== undefined;
+    },
+    get loading() {
+      return !!inflight;
     },
     get active() {
       return state.observed || layers.size > 0 || !!inflight;

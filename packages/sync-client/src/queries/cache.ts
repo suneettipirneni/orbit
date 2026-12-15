@@ -25,7 +25,7 @@ import { resource, type CachedResource } from "./resource.ts";
 // resource's result and its type-specific optimistic edits.
 type Entry = Pick<
   CachedResource<unknown>,
-  "key" | "active" | "hasValue" | "dependencies" | "dispose" | "invalidate"
+  "key" | "active" | "loading" | "hasValue" | "dependencies" | "dispose" | "invalidate"
 >;
 
 export function createCache(capacity: number) {
@@ -108,9 +108,15 @@ export function createCache(capacity: number) {
     invalidate,
     retry<T>(query: LiveQuery<T>) {
       const old = cache.get(query.key);
-      if (old && !old.hasValue) forget(old);
-      const handle = preload(query);
-      return handle.hasValue ? handle.refresh() : handle.ready;
+      // No value can mean either "still loading" or "first read failed".
+      // Replacing a live read aborts the promise held by Suspense and by
+      // callers of read(). Only a settled cold failure needs a new handle.
+      //
+      //   pending          -> join the current read, even on repeated Retry
+      //   failed and empty -> replace the rejected readiness promise
+      //   already visible  -> refresh in place, keeping the old data
+      if (old && !old.hasValue && !old.loading) forget(old);
+      return preload(query).refresh();
     },
     clear() {
       closed = true;

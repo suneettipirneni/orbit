@@ -11,7 +11,7 @@ test(
   async (t) => {
     const { chromium } = await import("playwright-core");
     const { bundle } = await import("../../web/test/bundle.ts");
-    const code = await bundle("./cache-transition.tsx");
+    const code = await bundle("./cache-transition.tsx", true);
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage();
