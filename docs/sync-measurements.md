@@ -432,6 +432,34 @@ or measure a native UI thread.
 
 ## Catch-up during study
 
+### Grading during a bandwidth-limited reconnect
+
+On an Apple M1 Mac running macOS 27.2.1 and headless Chrome 159.0.8154.59,
+the [production web reviewer](../apps/sync/README.md#keyboard-grading-during-a-bandwidth-limited-reconnect)
+ran 17 fresh launches of 130 keyboard grades each at 390 × 790 with reduced
+motion. Each launch replayed 10,000 edits to a later note. The proxy added
+50 ms RTT and limited traffic to 20 Mbps per direction across all sockets.
+There was no artificial pause between pages.
+
+From release on the first answer, the first committed page took 158–173 ms
+and the original backlog drained in 5.489–5.529 s. The table covers the
+1,229 presses after the first applied page and before the last backlog page.
+
+| Measurement during replay          |     p95 |     p99 |
+| ---------------------------------- | ------: | ------: |
+| Keydown to visible selection frame | 16.0 ms | 17.4 ms |
+| Dispatch to local grade receipt    |  5.7 ms |  8.2 ms |
+| Keydown to usable next question    | 34.5 ms | 35.4 ms |
+
+Chrome sampled all 2,210 selections with zero blank frames or observed long
+tasks. The peer received each grade exactly once. Reopening the reviewer
+confirmed matching content, schedules, history and versions. The drain timer
+excludes final delivery of new grades. This small collection run measures
+browser frames, with power mode and physical display timing unavailable.
+The physical iPhone and iPad checks remain open.
+
+### Native replay throughput
+
 The [backlog benchmark](../apps/sync/benchmark-backlog.ts) queued 10,000 answers
 to separate cards, then measured the author and a second device sequentially.
 Each leg paid a simulated 25 ms plus transfer time at 20 Mbps. Each client kept

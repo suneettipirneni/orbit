@@ -16,9 +16,10 @@ export async function runReview(
   turns: number,
   launch: number,
   library?: ReviewLibrary,
+  reconnect = false,
 ) {
   const busy = mode === "catch-up" || mode === "grades";
-  const fixture = await reviewFixture(t, mode, turns, library);
+  const fixture = await reviewFixture(t, mode, turns, library, reconnect);
   const { engine, cleanup, answers, api, release, backlog, network } = fixture;
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   cleanup.push(() => browser.close());
@@ -100,12 +101,18 @@ export async function runReview(
       const next = (await qa.locator(".orbit-question").innerText()).trim();
       assert(answers.has(next) && !seen.has(next), next);
     }
+    // A short session could finish its grades and then wait for most
+    // pages in verifyDelivery. Require keyboard activity through drain.
+    const transfer = fixture.clock?.result();
     const longTasks = await finishTasks();
     if (cycle) await cycle(turns);
     assert.equal(await page.locator("vite-error-overlay,nextjs-portal").count(), 0);
     assert.equal(requests.filter((c) => c === "gradeStudyCard").length, samples.length);
     assert.equal((await engine.call("library", {})).reviewed, samples.length);
-    if (busy) assert(samples.filter((s) => s.replaying).length >= samples.length / 2);
+    if (busy) {
+      const minimum = transfer ? 1 : samples.length / 2;
+      assert(samples.filter((s) => s.replaying).length >= minimum, "Too few grades during replay");
+    }
     if (mode === "offline" || mode === "stalled")
       assert.equal((await engine.call("orbitLocalStatus", {}))?.pending, samples.length);
     else if (mode === "local") assert.equal(await engine.call("orbitLocalStatus", {}), null);
@@ -139,7 +146,7 @@ export async function runReview(
       await page.close();
       await verifyReplay(fixture, seen.size);
     }
-    return { samples, longTasks, unavailable: failed.length };
+    return { samples, longTasks, unavailable: failed.length, reconnect: transfer };
   } catch (e) {
     console.log(
       page.isClosed() ? "Review closed" : (await page.locator("body").innerText()).slice(0, 320),

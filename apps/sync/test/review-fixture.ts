@@ -9,6 +9,7 @@ import { gradeReceipts } from "./grade-receipts.ts";
 import { listen } from "../../api/src/server.ts";
 import { prepareCards, type ReviewLibrary } from "./review-library.ts";
 import { reviewNetwork } from "./review-network.ts";
+import { reconnectClock } from "./review-reconnect.ts";
 import { delayRelay } from "./relay-latency.ts";
 import { fixture } from "./fixture.ts";
 import { importDeck } from "./import-fixture.ts";
@@ -31,6 +32,7 @@ export async function reviewFixture(
   mode: ReviewMode,
   turns = 16,
   library?: ReviewLibrary,
+  reconnect = false,
 ) {
   const { mac, phone, config, connect, startRelay, cleanup } = fixture(t);
   const local = mode === "local";
@@ -38,6 +40,7 @@ export async function reviewFixture(
   if (local) mkdirSync(directory);
   const databasePath = join(directory, "collection.anki2");
   const backlog = mode === "catch-up" || mode === "grades" ? 10000 : 0;
+  const clock = reconnect && backlog ? reconnectClock(backlog) : undefined;
   if (library) copyFileSync(library.path, databasePath);
   let answers: Map<string, string>;
   {
@@ -61,8 +64,8 @@ export async function reviewFixture(
       network = await reviewNetwork(server.url, mode);
       url = network.url;
       cleanup.push(network.close);
-    } else if (mode === "healthy") {
-      const delayed = await delayRelay(server.url, 50);
+    } else if (mode === "healthy" || clock) {
+      const delayed = await delayRelay(server.url, 50, clock ? 20 : undefined);
       url = delayed.url;
       cleanup.push(delayed.close);
     }
@@ -81,12 +84,13 @@ export async function reviewFixture(
   }
   const launch = () => startWorkspaceEngine({ databasePath, profile: "Review" });
   let engine = launch();
-  // Release incoming pages after the first answer. Pace them to keep
-  // catch-up active throughout the measured keyboard interactions.
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  // Start both clocks when the first answer is visible. The default
+  // run paces pages to sustain overlap. Reconnect uses only the proxy.
+  const gate = Promise.withResolvers<void>();
+  function release() {
+    clock?.start();
+    gate.resolve();
+  }
   cleanup.push(async () => {
     release();
     engine.close();
@@ -95,10 +99,12 @@ export async function reviewFixture(
   const receipts = gradeReceipts(local);
   const api = await listen(async (command, input) => {
     if (command === "orbitSyncStep" && backlog && pacing) {
-      await gate;
-      // Keep longer runs interleaved with replay. This delay is test
-      // pacing only. The backlog benchmark measures real drain time.
-      await sleep(120 * Math.max(1, turns / 16));
+      await gate.promise;
+      if (!clock) await sleep(120 * Math.max(1, turns / 16));
+      const result = await engine.call(command, input);
+      const page = result as Commands["orbitSyncStep"]["output"];
+      if (page) clock?.applied(page.cursor);
+      return result;
     }
     if (command !== "schedulerGrade") return engine.call(command, input);
     const sent = performance.now();
@@ -136,6 +142,7 @@ export async function reviewFixture(
     library,
     api,
     release,
+    clock,
     backlog,
     network,
     openPeer: () => (peer ??= connect(phone)),

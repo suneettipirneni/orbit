@@ -1965,7 +1965,7 @@ available and the relay restarts at its original address. A new browser
 context resumes study before reconnect. The first answer submitted after
 reconnecting is checked separately and excluded from the timing samples.
 
-The two replay workloads deliberately pace incoming pages to overlap study.
+By default the two replay workloads deliberately pace incoming pages to overlap study.
 `during` counts presses after the first applied page and before the end of
 the original backlog. `replayReady` and `replayFeedbackFrame` report just
 those presses. The overall distributions include presses while waiting
@@ -1974,6 +1974,24 @@ speed. The runner checks every new answer on the peer, closes the reviewer
 and reopens its collection to compare schedules, contents and history.
 Use the [reconnect benchmark](#reconnect-benchmark) for throughput. See
 [measurements](../../docs/sync-measurements.md) for timing boundaries.
+
+### Keyboard grading during a bandwidth-limited reconnect
+
+For `catch-up` and `grades`, replace artificial page delays with a
+[loopback proxy](test/relay-latency.ts) that shares 20 Mbps per direction
+across all reviewer connections and adds 25 ms each way.
+
+```sh
+ORBIT_SYNC_BINARY="$PWD/apps/sync/target/release/orbit-sync" \
+ORBIT_REVIEW_RECONNECT=1 ORBIT_REVIEW_LAUNCHES=17 ORBIT_REVIEW_TURNS=130 \
+node --test --test-name-pattern='review catch-up reduced' apps/sync/benchmark-review.ts
+```
+
+The [clock](test/review-reconnect.ts) starts at release of the waiting sync
+request on the first answer. `firstPageMs` and `backlogMs` end at the local
+owner's first applied page and original 10,000th change respectively.
+Increase turns if grading finishes before drain. Add launches if `during`
+falls short of 1,000 grades. The peer and restart checks still run afterward.
 
 The native benchmark calls the review scheduler on a temporary 500-deck,
 100,000-card collection. It includes validating the issued turn and recording

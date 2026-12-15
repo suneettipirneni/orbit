@@ -13,8 +13,9 @@ function size(name: string, fallback: number) {
   );
   return value;
 }
+const reconnect = process.env.ORBIT_REVIEW_RECONNECT === "1";
 const large = process.env.ORBIT_REVIEW_LARGE === "1";
-const turns = size("ORBIT_REVIEW_TURNS", 16);
+const turns = size("ORBIT_REVIEW_TURNS", reconnect ? 160 : 16);
 const launches = size("ORBIT_REVIEW_LAUNCHES", 1);
 const timeout = 90000 + turns * 1000;
 function distribution(values: number[]) {
@@ -35,10 +36,11 @@ for (const mode of conditions)
         const runs: Awaited<ReturnType<typeof runReview>>[] = [];
         for (let launch = 1; launch <= launches; launch++) {
           await t.test("launch " + launch, { timeout }, async (child) => {
-            runs.push(await runReview(child, mode, motion, turns, launch, library));
+            runs.push(await runReview(child, mode, motion, turns, launch, library, reconnect));
           });
           assert.equal(runs.length, launch, "No partial report after a failed launch");
         }
+        const transfers = runs.flatMap((run) => run.reconnect ?? []);
         const samples = runs.flatMap((run) => run.samples);
         assert.equal(samples.length, turns * launches);
         const longTasks = runs.flatMap((run) => run.longTasks);
@@ -52,6 +54,10 @@ for (const mode of conditions)
           launches,
           turns,
           unavailable: runs.reduce((n, r) => n + r.unavailable, 0),
+          ...(transfers.length && {
+            firstPageMs: transfers.map((r) => Math.round(r.first)),
+            backlogMs: transfers.map((r) => Math.round(r.drained)),
+          }),
           during: replay.length,
           ...(replay.length && {
             replayDispatchToReceipt: distribution(replay.map((s) => s.dispatchToReceipt)),

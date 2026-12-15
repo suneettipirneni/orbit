@@ -110,7 +110,7 @@ It never awards credit based on a test count.
 - [ ] **Partial** Populate the warm library and browser within 100 ms at p95 and measure cold launch, search and Statistics separately. [Mac navigation measurements](sync-measurements.md#warm-library-and-card-browser) cover four sync conditions. Reference iPhone, iPad and remaining network workloads are open.
 - [ ] **Partial** Limit sync overhead to 5 ms at p95 with no sync UI task over 50 ms. [Mac comparison](sync-measurements.md). Chrome reported no long tasks across [eight review conditions](sync-measurements.md#from-grade-input-to-local-receipt).
 - [ ] **Partial** Show peer edits within 500 ms at p95 and 2 s at p99 over a 50 ms round trip. [Mac measurements](sync-measurements.md#visible-peer-updates) cover 1,000 grades and 1,000 renames. Physical devices remain open.
-- [ ] **Partial** Receive the first page within 1 s and drain 10,000 changes within 15 s while grading stays in budget at 50 ms RTT and 20 Mbps. [Reconnect measurements](sync-measurements.md#catch-up-during-study).
+- [ ] **Partial** Receive the first page within 1 s and drain 10,000 changes within 15 s while grading stays in budget at 50 ms RTT and 20 Mbps. [Reconnect measurements](sync-measurements.md#catch-up-during-study). [1,229 keyboard grades](sync-measurements.md#grading-during-a-bandwidth-limited-reconnect) met the Mac browser targets during full-speed replay. Physical iPhone and iPad checks remain open.
 
 ## 5. Opt-in rollout
 
