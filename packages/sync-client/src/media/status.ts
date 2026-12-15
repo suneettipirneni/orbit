@@ -17,8 +17,6 @@ import { syncRecovery } from "../session/recovery.ts";
 export function mediaView(media: Store<SyncState>, keys: ReadonlySet<string>): Store<number> {
   let revision = 0;
   let seen = media.getSnapshot();
-  const listeners = new Set<() => void>();
-  let unsubscribe: (() => void) | undefined;
   function read() {
     const next = media.getSnapshot();
     if (next !== seen) {
@@ -31,18 +29,15 @@ export function mediaView(media: Store<SyncState>, keys: ReadonlySet<string>): S
     getSnapshot: read,
     subscribe(listener) {
       if (!keys.size) return () => {};
-      listeners.add(listener);
-      unsubscribe ??= media.subscribe(() => {
-        const previous = revision;
-        if (read() !== previous) listeners.forEach((notify) => notify());
+      // The media store owns subscription lifetimes. Each subscriber tracks
+      // its own last notification so one reader can't consume another's update.
+      let notified = read();
+      return media.subscribe(() => {
+        const next = read();
+        if (next === notified) return;
+        notified = next;
+        listener();
       });
-      return () => {
-        listeners.delete(listener);
-        if (!listeners.size) {
-          unsubscribe?.();
-          unsubscribe = undefined;
-        }
-      };
     },
   };
 }

@@ -11,7 +11,6 @@ export function reviewMedia(faces: readonly string[], audio: readonly string[] =
   const files = new Set<string>();
   const keys = new Set<string>();
   function add(name: string, raw = name) {
-    if (!localFile(name)) return;
     files.add(name);
     // Subscribe to either spelling. Only the decoded file needs to
     // exist on disk for a timed grade to proceed.
@@ -22,7 +21,7 @@ export function reviewMedia(faces: readonly string[], audio: readonly string[] =
   // question must never hide a missing recording on the answer.
   for (const html of faces) for (const { name, raw } of attachmentReferences(html)) add(name, raw);
   // Renderers can extract audio into a playlist before React sees the HTML.
-  for (const file of audio) add(file);
+  for (const file of audio) if (localFile(file)) add(file);
   return { names: [...files], keys };
 }
 

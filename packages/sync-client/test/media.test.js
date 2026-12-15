@@ -96,6 +96,23 @@ test("a face observes only its installed attachments and keeps the receipt acros
   assert.equal(status.observed, false);
 });
 
+test("registering the same face listener twice gives independent subscriptions", async () => {
+  const { mediaView } = await import("../src/index.ts");
+  const { store } = await import("../src/store.ts");
+  const media = store({});
+  const view = mediaView(media, new Set(["media:cat.jpg"]));
+  const updates = [];
+  const record = () => updates.push(view.getSnapshot());
+  const first = view.subscribe(record);
+  const second = view.subscribe(record);
+  media.publish({ revision: 1, keys: ["media:cat.jpg"] });
+  first();
+  media.publish({ revision: 2, keys: ["media:cat.jpg"] });
+  second();
+  assert.deepEqual(updates, [1, 1, 2]);
+  assert.equal(media.observed, false);
+});
+
 test("media hints stay out of the body and an older server can ignore them", async () => {
   const { createRelayAdapter } = await import("../src/index.ts");
   const index = "b".repeat(56) + "1",
