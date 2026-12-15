@@ -1,0 +1,94 @@
+//! Commands accepted by the native OrbitSync bridge. The JSON names
+//! here are shared by the Mac collection owner and the iOS actor.
+//! Keep input decoding separate from transaction and scheduler choices.
+//!
+//!    host JSON -> Request -> dispatch -> one serialized collection turn
+//!
+//! This is a local API. The relay accepts only encrypted packets and
+//! version claims. A network peer cannot call a local database command.
+
+use super::{conflicts, edit_commands, group, packet::Packet, review_receipts, sets, versions};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub(super) enum Request {
+    Enable {
+        key: String,
+        #[serde(default, rename = "observeLocal")]
+        observe_local: bool,
+        #[serde(default)]
+        seed: Vec<sets::SavedSet>,
+    },
+    StudySets {
+        id: Option<String>,
+        #[serde(default)]
+        refs: bool,
+    },
+    ImportStudySets {
+        source: String,
+        sets: Vec<sets::SavedSet>,
+    },
+    EditStudySet {
+        edit: sets::Edit,
+    },
+    Pending {
+        limit: Option<usize>,
+        after: Option<String>,
+    },
+    AnswerTime {
+        now: i64,
+    },
+    EditReceipt {
+        edit: edit_commands::Ticket,
+    },
+    GradeCommand {
+        #[serde(rename = "commandId")]
+        command_id: String,
+    },
+    ReviewReceipt {
+        entry: review_receipts::Rating,
+    },
+    ReviewLog {
+        entries: Vec<review_receipts::Rating>,
+    },
+    TakeLocalChanges,
+    LibraryItems,
+    Status,
+    MediaJobCount,
+    MediaJobs {
+        #[serde(default)]
+        review: Vec<String>,
+    },
+    FinishMediaJobs {
+        ids: Vec<String>,
+    },
+    Conflicts,
+    InspectConflicts {
+        before: Option<i64>,
+        #[serde(rename = "cardId")]
+        card_id: Option<i64>,
+    },
+    ResolveConflict {
+        id: String,
+        version: String,
+        choice: conflicts::Choice,
+    },
+    ApplyGroup {
+        entries: Vec<group::Entry>,
+    },
+    BeginApply {
+        cursor: i64,
+        packet: Packet,
+        verdict: Option<versions::Verdict>,
+    },
+    ContinueApply {
+        cursor: i64,
+        id: String,
+    },
+    Apply {
+        cursor: i64,
+        packet: Packet,
+        verdict: Option<versions::Verdict>,
+    },
+}
