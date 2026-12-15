@@ -118,9 +118,13 @@ The [desktop scan](desktop-sites.ts) asks TypeScript which declaration
 supplied each call's signature. The [binding resolver](desktop-bindings.ts)
 also follows declarations, destructuring and object properties back to the
 collection. The [assignment index](desktop-assignments.ts) finds later
-replacements of local variables, even if a closure appears before the
-assignment. Review all branches because the scan cannot predict when
-the closure will run. Count a given operation once per call site. The
+replacements of local variables and named object properties, even if a
+closure appears before the assignment. For example, a write to
+`adapter["send"]` can change what a later `adapter.send(sql)` does.
+TypeScript may share a property declaration across instances of an
+interface, so check the actual receiver when reviewing a match. Review
+all branches because the scan cannot predict when the closure will run.
+Count a given operation once per call site. The
 [call resolver](desktop-target.ts) restores arguments supplied earlier
 through `bind` and handles `call`, `apply` and direct Reflect calls. An
 unresolved key on a known native receiver gets a review entry of its own.
@@ -153,7 +157,8 @@ leaving a relay poll asleep. Study card resolution and review invalidation
 live in the native collection library, shared by Swift and Node.
 
 The other variable SQL argument in `filterValues` chooses one of four
-catalog SELECTs. Object mutations, opaque callbacks passed between
+catalog SELECTs. Unknown property keys, `Object.assign`, destructuring after
+property replacement, opaque callbacks passed between
 functions, computed Swift calls and changes inside an existing helper
 can still escape static review. Even a SELECT
 can call a function with side effects. Compare committed rows with replay.

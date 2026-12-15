@@ -80,6 +80,19 @@ export function branch(core: CoreCollection, enabled: boolean, fallback: Dispatc
   return (cycle: Dispatch) => cycle("ignored");
 }
 
+// Bracket and dot access name the same slot, including through an alias.
+// Another object with the same property name must stay out of the inventory.
+export function replaceMethod(core: CoreCollection, fallback: Dispatch) {
+  const adapter = { send: fallback };
+  const other = { send: fallback };
+  const alias = adapter;
+  const key = "send";
+  const save = () => alias.send("UPDATE notes SET flags=0");
+  adapter[key] = core.query as unknown as Dispatch;
+  other.send("ignored");
+  return save;
+}
+
 // Cover the direct spelling fallback as well. Even a wrapper with no
 // link back to a declaration in anki-core must remain visible.
 export function indirect(core: CoreCollection, dispatch: Dispatch, statement: string) {
@@ -98,13 +111,19 @@ export function indirect(core: CoreCollection, dispatch: Dispatch, statement: st
 // The inventory below inspects these same two calls. Execute them only
 // on disposable replicas to check the other half of the contract. Capture
 // must run inside the native write even when the JS type has been erased.
-test("bound SQL and an indirect command replay only after a successful retry", async (t) => {
+test("bound SQL, a replaced method and an indirect command replay only after a successful retry", async (t) => {
   const { db, peer, auditRetry } = await auditPair(fixture(t));
   const [[cid, nid]] = db.query("SELECT id, nid FROM cards ORDER BY id LIMIT 1");
   const run: (sql: string, args: Parameters<CoreCollection["query"]>[1]) => unknown = db.query;
   const update = run.bind(db, "UPDATE cards SET flags=? WHERE id=?");
   await auditRetry(() => update([3, cid]));
   assert.deepEqual(peer.db.query("SELECT flags FROM cards WHERE id=?", [cid]), [[3]]);
+
+  const adapter: { write: typeof run } = { write: () => undefined };
+  const saveFlags = () => adapter["write"]("UPDATE cards SET flags=? WHERE id=?", [4, cid]);
+  adapter.write = db.query.bind(db);
+  await auditRetry(saveFlags);
+  assert.deepEqual(peer.db.query("SELECT flags FROM cards WHERE id=?", [cid]), [[4]]);
 
   const note = db.invoke<{ fields: string[] }>("GetNote", { nid });
   note.fields[0] = "Updated through an adapter";
@@ -135,7 +154,7 @@ test("renaming a native writer cannot remove it from the review list", () => {
     "sample query DROP",
     "sample query INSERT",
     "sample query REPLACE",
-    ...Array(2).fill("sample query UPDATE"),
+    ...Array(4).fill("sample query UPDATE"),
     "sample query select",
     "sample query statement",
   ]);

@@ -50,6 +50,17 @@ function property(checker: ts.TypeChecker, value: ts.Expression) {
   if (key.isStringLiteral()) return key.value;
 }
 
+// Index writes and reads by the same symbol. A bracket access can have
+// no symbol of its own, but its receiver still knows the named member.
+// Shared interface declarations can conservatively flag several instances.
+export function assignmentSymbol(checker: ts.TypeChecker, value: ts.Expression) {
+  if (ts.isIdentifier(value)) return checker.getSymbolAtLocation(value);
+  if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
+    const name = property(checker, value);
+    if (name !== undefined) return checker.getTypeAtLocation(value.expression).getProperty(name);
+  }
+}
+
 // For a renamed destructured property, follow the source object too.
 // In "const { raw } = commands", raw may itself be an alias stored
 // on the object. For a native method the property name is sufficient.

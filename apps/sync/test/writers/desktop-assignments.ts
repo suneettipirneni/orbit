@@ -6,11 +6,10 @@
 //   const save = () => run(sql)   call        -> desktop-target
 //   if (ready) run = core.query   assignment  -> this index
 //
-// Use the compiler's symbol for a lexical binding. Two adapters can
-// both name their callback "run" without sharing any behavior. Object
-// mutations and values supplied by external callers still need review.
+// Use the compiler's symbol for a variable or object property. Two
+// unrelated object literals can both name a callback "run".
 import ts from "typescript";
-import { unwrap } from "./desktop-bindings.ts";
+import { assignmentSymbol, unwrap } from "./desktop-bindings.ts";
 
 export function assignments(checker: ts.TypeChecker, file: ts.SourceFile) {
   const sources = new Map<ts.Symbol, ts.Expression[]>();
@@ -23,8 +22,7 @@ export function assignments(checker: ts.TypeChecker, file: ts.SourceFile) {
         op === ts.SyntaxKind.AmpersandAmpersandEqualsToken ||
         op === ts.SyntaxKind.BarBarEqualsToken
       ) {
-        const left = unwrap(node.left);
-        const symbol = ts.isIdentifier(left) && checker.getSymbolAtLocation(left);
+        const symbol = assignmentSymbol(checker, unwrap(node.left));
         if (symbol) {
           const values = sources.get(symbol);
           if (values) values.push(node.right);
