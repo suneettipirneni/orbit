@@ -19,7 +19,7 @@
 
 import { store } from "../store.ts";
 
-import type { LiveQuery, Resource } from "../types.ts";
+import type { LiveQuery, Resource } from "./types.ts";
 
 type Projection<T> = (current: T) => T;
 export interface CachedResource<T> extends Resource<T> {

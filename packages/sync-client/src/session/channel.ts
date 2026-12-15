@@ -25,24 +25,24 @@
 import { syncRecovery } from "./recovery.ts";
 import { localOnlyState, localProgress } from "./local-progress.ts";
 
-import type { Store, SyncAdapter, SyncClient, SyncState } from "../types.ts";
-import type { WritableStore } from "../store.ts";
+import { createSchedule } from "./schedule.ts";
+import { publishPage, type Readers } from "./publication.ts";
+import type { Store } from "../store.ts";
 
-export function startSession(
-  status: WritableStore<SyncState>,
-  invalidate: SyncClient["invalidate"],
-  adapter: SyncAdapter,
-  userPause: Store<boolean>,
-  active: boolean,
-  scope: "media" | "collection" = "collection",
-) {
+interface ChannelOptions extends Readers {
+  userPause: Store<boolean>;
+  active: boolean;
+}
+
+export function startSession(options: ChannelOptions) {
+  const { adapter, userPause, status, scope } = options;
+  let { active } = options;
+  const policy = createSchedule();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let request: AbortController | undefined;
-  let blocked = false,
-    closed = false,
-    dirty = false,
-    waiting = false,
-    failures = 0;
+  let closed = false;
+  let dirty = false;
+  let waiting = false;
   const local = localProgress(status, adapter, scope);
   // Profile identity lasts for this connection. A missing link is a
   // normal choice, independent of whether Wi-Fi is currently available.
@@ -70,7 +70,7 @@ export function startSession(
   //   app foreground + user allows sync + no recovery block -> transfer
   //   any other state                                    -> local only
   function allowed() {
-    return !closed && !localOnly && active && !blocked && !userPause.getSnapshot();
+    return !closed && !localOnly && active && !policy.blocked && !userPause.getSnapshot();
   }
   function schedule(delay: number, wait = false) {
     if (!allowed()) return;
@@ -94,15 +94,14 @@ export function startSession(
     if (waiting) request?.abort();
     // A saved grade adds work, but says nothing about connectivity. Keep
     // the existing retry deadline even during a burst of offline writes.
-    if (!request && (!failures || reconnect)) schedule(0);
+    if (!request && policy.canWake(reconnect)) schedule(0);
   }
   async function run(wait: boolean) {
     if (request || !allowed()) return;
     request = new AbortController();
     waiting = wait;
     dirty = false;
-    let delay = 0,
-      nextWait = false;
+    let next = { delay: 0, wait: false };
     try {
       if (checkingLink) {
         const linked = await local.refresh(true);
@@ -116,86 +115,27 @@ export function startSession(
       // switch. A detached session can no longer publish into this client.
       if (closed) return;
       if (!page) return disable();
-      // A native idle request can wake with just local progress. Publish
-      // any committed prefix without claiming a successful connection.
-      const prior = status.getSnapshot();
-      if (!page.interrupted) failures = 0;
       const counts = local.received(page, dirty);
-      const { cursor } = page;
-      // Missing hints from older owners always take the safe path.
-      const reviewChanged = scope === "collection" && page.reviewChanged !== false;
       const recovery = syncRecovery(page);
-      if (recovery) {
-        // Preserve the last confirmed time and the local outbox. Normal
-        // mutations still refresh counts without sending more credentials.
-        // An operator can upgrade a relay while the app is open. Probe
-        // once a minute or on reconnect, never on every local keystroke.
-        blocked = page.updateRequired !== "server";
-        if (!blocked) {
-          failures = 1;
-          delay = 60000;
-        }
-      }
-      // A page can both update the UI and pause the session. If 41 was
-      // saved and 42 failed verification, publish revision 41 together
-      // with the warning about 42. Keep the last successful sync time.
-      status.publish(
-        Object.freeze({
-          ...counts,
-          // Acknowledgements and idle polls move transport state without
-          // replacing a card that the user is currently reading.
-          // A completed seed file can refresh a face at cursor zero.
-          revision: page.changed
-            ? scope === "media"
-              ? Math.max(cursor, (prior.revision ?? 0) + 1)
-              : cursor
-            : (prior.revision ?? 0),
-          ...(scope === "collection" && {
-            reviewRevision: page.changed && reviewChanged ? cursor : (prior.reviewRevision ?? 0),
-          }),
-          ...(scope === "media" && page.changed && page.keys
-            ? { keys: Object.freeze([...page.keys]) }
-            : {}),
-          ...recovery,
-          offline: !!recovery || (page.interrupted ? prior.offline : false),
-          lastSync: recovery || page.interrupted ? prior.lastSync : Date.now(),
-        }),
-      );
-      if (page.changed) {
-        // Row hints narrow the work for detail screens. They cannot
-        // replace the channel itself. A library watching "collection"
-        // must refresh even when a bridge returns only "notes:[1]".
-        // The cache deduplicates handles watching both dependencies.
-        const keys = page.keys ?? [];
-        invalidate(keys.includes(scope) ? keys : [scope, ...keys]);
-        adapter.changed?.(page.keys ?? [scope], reviewChanged);
-      }
-      if (recovery) {
-        void local.refresh();
-        return;
-      }
-      nextWait = !dirty && !page.interrupted && !page.more && counts.pending === 0;
-      if (nextWait) delay = 20;
+      next = policy.received(page, recovery, counts.pending, dirty);
+      publishPage(options, page, counts, recovery);
+      if (recovery) void local.refresh();
     } catch {
       if (closed) return;
       if (!request.signal.aborted) {
-        // Jitter reconnects so devices coming online together spread their
-        // retries out. Intentional pauses and wake-ups never count as failures.
-        failures++;
+        next = policy.failed();
         const previous = status.getSnapshot();
         if (!previous.offline) {
           status.publish(Object.freeze({ ...previous, offline: true }));
           if (!checkingLink) void local.refresh();
         }
-        delay = Math.min(60000, 500 * 2 ** Math.min(failures, 7)) * (0.75 + Math.random() / 2);
       }
     } finally {
       request = undefined;
       waiting = false;
-      schedule(delay, nextWait);
+      schedule(next.delay, next.wait);
     }
   }
-  if (!checkingLink || userPause.getSnapshot()) void local.refresh();
   const resume = () => wake(true);
   function suspend() {
     clearTimeout(timer);
@@ -204,19 +144,32 @@ export function startSession(
     // the committed prefix. The scheduling gate prevents a second page.
     request?.abort();
   }
+  // Attach the host listener before starting local reads. If the owner
+  // rejects subscription, no timers or store listeners should survive.
+  let unsubscribe: (() => void) | undefined;
+  try {
+    unsubscribe = adapter.subscribe?.(() => wake(), resume);
+  } catch (error) {
+    // Some hosts call wake synchronously as they subscribe. Invalidate
+    // that callback and any timer it created if installation then fails.
+    closed = true;
+    suspend();
+    local.cancel();
+    throw error;
+  }
   const detachPause = userPause.subscribe(() => {
     if (userPause.getSnapshot()) {
       suspend();
       if (!localOnly) void local.refresh();
     } else resume();
   });
-  const unsubscribe = adapter.subscribe?.(() => wake(), resume);
+  if (!checkingLink || userPause.getSnapshot()) void local.refresh();
   schedule(0);
   return {
     wake,
     retry() {
       if (userPause.getSnapshot()) return;
-      blocked = false;
+      policy.retry();
       resume();
     },
     setActive(value: boolean) {

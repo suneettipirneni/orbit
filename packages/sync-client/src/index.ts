@@ -40,20 +40,15 @@
 // reads warm. Dispose on profile replacement so even identical query keys
 // cannot give the next profile a previous user's cached data.
 
-import type { LiveQuery, SyncClient, SyncState } from "./types.ts";
-import type { ConflictHost } from "./conflicts/types.ts";
-import { createInbox } from "./conflicts/inbox.ts";
-import { localOnlyState } from "./session/local-progress.ts";
-import { startSession } from "./session/channel.ts";
-import { createCache } from "./queries/cache.ts";
-import { createMutations } from "./commands/mutations.ts";
-import { createPendingNotice } from "./session/pending-notice.ts";
-import { store } from "./store.ts";
-
+export { createSyncClient } from "./client.ts";
 export type * from "./types.ts";
 export type * from "./relay/types.ts";
 export type * from "./conflicts/types.ts";
-export { describeRating, describeConflict, describeRetainedAnswers } from "./conflicts/inbox.ts";
+export {
+  describeRating,
+  describeConflict,
+  describeRetainedAnswers,
+} from "./conflicts/description.ts";
 export { submitCommand, submitCommand as submitGrade } from "./commands/receipt.ts";
 export { selectSnapshot } from "./store.ts";
 export { describeSyncUpdate, syncRecovery } from "./session/recovery.ts";
@@ -69,122 +64,3 @@ export { createProfileAdapter, type ProfileChannel } from "./profile/adapter.ts"
 export { createRelayAdapter } from "./relay/exchange.ts";
 export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media/status.ts";
 export { mediaKeys, reviewMediaNames } from "./media/review.ts";
-
-/** Create a framework-independent client. Pass its bound methods directly to views. */
-export function createSyncClient({
-  capacity = 128,
-  conflicts,
-  paused: initiallyPaused = false,
-}: { capacity?: number; conflicts?: ConflictHost; paused?: boolean } = {}): SyncClient {
-  const cache = createCache(capacity);
-  const status = store<SyncState>(localOnlyState);
-  // Media has independent backpressure, retries, and subscribers. A stalled
-  // transfer must never delay an edit or notify every collection consumer.
-  const media = store(status.getSnapshot());
-  // Keep intent with the profile, outside the replaceable connection.
-  // An app can also construct the client paused before attaching an
-  // adapter, for example while restoring a local setting from disk.
-  const paused = store(initiallyPaused);
-  const notice = createPendingNotice(status, paused);
-  let foreground = true;
-  let transfers: ReturnType<typeof startSession> | undefined;
-  let session: ReturnType<typeof startSession> | undefined;
-  let disposed = false;
-  function check() {
-    if (disposed) throw Error("The sync client is closed.");
-  }
-
-  const submit = createMutations(
-    (keys) => {
-      cache.invalidate(keys);
-      session?.wake();
-    },
-    () => disposed,
-  );
-
-  function preload<T>(query: LiveQuery<T>) {
-    check();
-    return cache.preload(query);
-  }
-  function disconnect() {
-    session?.close();
-    transfers?.close();
-    transfers = undefined;
-    session = undefined;
-  }
-  return {
-    pendingNotice: notice.view,
-    paused: { subscribe: paused.subscribe, getSnapshot: paused.getSnapshot },
-    setPaused(value) {
-      check();
-      paused.publish(value);
-    },
-    conflicts: createInbox(conflicts, submit, status, check),
-    media: { subscribe: media.subscribe, getSnapshot: media.getSnapshot },
-    preload,
-    mutate(command, input, options) {
-      check();
-      return submit(command, input, options);
-    },
-    invalidate: cache.invalidate,
-    async read(query) {
-      const entry = preload(query);
-      if (entry.hasValue) return entry.getSnapshot();
-      // A one-shot read is a real consumer too. Another navigation can
-      // evict this key while the caller is waiting on local storage.
-      const detach = entry.subscribe(() => {});
-      try {
-        await entry.ready;
-        return entry.getSnapshot();
-      } finally {
-        detach();
-      }
-    },
-    prefetch(query) {
-      preload(query);
-    },
-    retry(query) {
-      check();
-      return cache.retry(query);
-    },
-    subscribe: status.subscribe,
-    getSnapshot: status.getSnapshot,
-    connect(adapter) {
-      check();
-      disconnect();
-      const current = startSession(status, cache.invalidate, adapter, paused, foreground);
-      session = current;
-      if (adapter.media)
-        transfers = startSession(
-          media,
-          cache.invalidate,
-          adapter.media,
-          paused,
-          foreground,
-          "media",
-        );
-      return () => {
-        if (session === current) disconnect();
-      };
-    },
-    disconnect,
-    syncNow() {
-      session?.retry();
-      transfers?.retry();
-    },
-    setActive(active) {
-      foreground = active;
-      session?.setActive(active);
-      transfers?.setActive(active);
-    },
-    dispose() {
-      disposed = true;
-      disconnect();
-      cache.clear();
-      notice.dispose();
-      paused.clear();
-      status.clear();
-      media.clear();
-    },
-  };
-}

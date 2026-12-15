@@ -10,6 +10,48 @@ If you're new to sync, [follow one offline answer](../../docs/sync-walkthrough.m
 local save to the server's decision and back. The [client entry point](src/index.ts) has
 a diagram of how the pieces fit together.
 
+## Where to start reading
+
+Follow one question at a time. [The entry point](src/index.ts) lists public
+exports. [The factory](src/client.ts) wires together one profile. A view
+can use the client through React, or call it directly from JavaScript.
+
+```text
+Read a deck
+  useLiveQuery --> resource --> cached local snapshot --> render
+                      ^
+                      | invalidate
+Save a grade          |
+  useMutation --> mutation lane --> local owner --> receipt
+                                         |
+                                  durable outbox
+                                         |
+Send and receive                         v
+  connection --> collection channel --> adapter.step()
+             +-> attachment channel      |
+                                         v
+  waiting views <-- publication <-- saved page + counts
+```
+
+| Question                                         | Start here                                                                                       | Responsibility                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Why did a screen suspend?                        | [React live query](../react-hooks/src/use-live-query.ts) and [resource](src/queries/resource.ts) | Share the first read and keep the previous value during refresh.       |
+| Why did a query reload?                          | [Query cache](src/queries/cache.ts)                                                              | Map changed keys to readers and evict unused entries.                  |
+| Could a second tap grade twice?                  | [Mutation lanes](src/commands/mutations.ts) and [receipt lookup](src/commands/receipt.ts)        | Share a running command and recover a lost local reply.                |
+| Who checks whether this device is paired?        | [Profile adapter](src/profile/adapter.ts)                                                        | Ask the local owner before either channel contacts the relay.          |
+| Which connection is still live?                  | [Connection](src/session/connection.ts)                                                          | Attach or replace both channels together.                              |
+| Why is the next request waiting?                 | [Channel](src/session/channel.ts) and [retry policy](src/session/schedule.ts)                    | Run one exchange at a time and decide when to try again.               |
+| Which count can I trust after a concurrent edit? | [Local progress](src/session/local-progress.ts)                                                  | Compare asynchronous local and remote observations.                    |
+| Should a renamed deck interrupt review?          | [Publication](src/session/publication.ts)                                                        | Notify readers and distinguish library changes from review changes.    |
+| What happens to the next page if replay fails?   | [Exchange](src/relay/exchange.ts) and [pipeline](src/relay/pipeline.ts)                          | Discard speculative reads and continue from a durable cursor.          |
+| Who can resolve a conflict?                      | [Inbox](src/conflicts/inbox.ts) and [descriptions](src/conflicts/description.ts)                 | Send a versioned choice to the owner and format the result separately. |
+
+For storage changes, start at the [native command definitions](../anki-core/native/src/sync/request.rs),
+then [dispatch](../anki-core/native/src/sync/dispatch.rs). [Profile startup](../anki-core/native/src/sync/replica.rs)
+installs the [schema](../anki-core/native/src/sync/schema.sql) in a transaction.
+The [relay](../../apps/sync/src/http.rs) receives sealed operations. Its
+[ordering decisions](../../apps/sync/src/authority.rs) happen independently of React.
+
 ## Use the same client without a server
 
 For a local-only app, create one `createSyncClient()` per collection and skip `connect`.

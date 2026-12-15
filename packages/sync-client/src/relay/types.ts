@@ -10,7 +10,7 @@
 // Returning from apply must mean that the data changes and cursor are
 // durable together. An HTTP receipt alone cannot satisfy this contract.
 
-import type { SyncCounts, SyncPage } from "../types.ts";
+import type { SyncCounts, SyncPage } from "../session/types.ts";
 
 /**
  * The owner encrypts a change once, assigns it an ID and saves the
@@ -127,9 +127,7 @@ export interface ExchangeResult {
  * the local store before claiming that anything has been saved.
  */
 export interface RelayAdapter {
-  local(): Promise<
-    Pick<SyncPage, "pending" | "cursor" | "conflicts" | "seedRemaining" | "receiving">
-  >;
+  local(): Promise<SyncCounts>;
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage>;
   exchange(signal: AbortSignal, wait?: boolean): Promise<ExchangeResult>;
 }

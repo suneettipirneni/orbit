@@ -8,7 +8,7 @@
 import { useCallback, useState } from "react";
 import type { ConflictDecision, ConflictEntry } from "@orbit/sync-client";
 import { useSyncClient } from "./sync-provider";
-import { useSyncStatus } from "./use-live-query";
+import { useSyncStatus } from "./use-sync-status";
 import { useAsyncRead } from "./use-async-read";
 import { useButtonAction } from "./use-button-action";
 

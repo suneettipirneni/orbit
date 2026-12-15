@@ -246,7 +246,7 @@ comparative measurements of Linear.
   and device progress on demand. Following [Linear's backlog indicator](https://linear.app/docs/get-the-app),
   the shared [client notice](../packages/sync-client/src/session/pending-notice.ts) stays quiet
   for ordinary saves. Orbit's thresholds are ten operations or ten seconds with
-  unsent work. The [React hook](../packages/react-hooks/src/use-live-query.ts)
+  unsent work. The [React hook](../packages/react-hooks/src/use-sync-status.ts)
   subscribes only to the resulting message. A [browser test](../apps/sync/test/pending-browser.test.ts)
   holds the first upload open through a deck creation and a grade, then checks
   the count, focus and peer data on reconnect. Surface conflicts, storage

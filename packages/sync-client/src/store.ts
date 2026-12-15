@@ -7,7 +7,17 @@
 // Wrap each subscription separately so two registrations of the same
 // callback can be removed independently, in either order.
 
-import type { Store } from "./types.ts";
+/**
+ * A store holds one current value, called its snapshot. A notification
+ * means “read again”. This lets React compare snapshots synchronously
+ * even if multiple edits finished before it could render.
+ */
+export interface Store<T> {
+  /** Notifications carry no data. Read the current snapshot synchronously. */
+  subscribe(listener: () => void): () => void;
+  /** Stable by reference until a change. For resources await ready first. */
+  getSnapshot(): T;
+}
 
 export type WritableStore<T> = ReturnType<typeof store<T>>;
 
