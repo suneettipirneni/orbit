@@ -129,7 +129,13 @@ Two examples show why the behavioral checks matter.
   after a successful save reverses scheduling and keeps the named list.
 - [Rendering a formula](../writer-media.test.ts) can write a file without
   editing a note. Check the downloaded bytes and the empty collection queue.
+- [Desktop tag and history commands](../writer-dynamic.test.ts) choose
+  their native method at runtime. Fail the upload queue insert after the
+  note changes. Check the collection, pending rows and separate Time Machine
+  log before retrying. Anki clears both history stacks on rollback, so
+  reject stale menu actions and replay the user's intent as a fresh edit.
+  Verify the peer after that edit and each subsequent undo and redo.
 
-**Still open.** Trace dynamic dispatch and direct database calls on each host. Include
+**Still open.** Audit indirect calls on iOS and direct database calls on each host. Include
 both equal and distinct values when extending the field tests. Equal text
 hides an identity change from a comparison by position alone.
