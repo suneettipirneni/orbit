@@ -27,6 +27,7 @@ export interface CachedResource<T> extends Resource<T> {
   readonly active: boolean;
   readonly refreshWhenInactive: boolean;
   readonly loading: boolean;
+  observe(): void;
   dispose(): void;
 }
 
@@ -168,6 +169,26 @@ export function resource<T>(
     invalidate() {
       dirty = true;
       return refresh();
+    },
+    observe() {
+      if (!query.observe) return;
+      const stop = query.observe((project) => {
+        if (signal.aborted) return;
+        // Only patch a known baseline. A read racing this commit might
+        // already include it, so discard that read and retry instead of
+        // inserting the same row twice. Never project over optimistic UI.
+        if (snapshot && !inflight && failure === undefined && project) {
+          const next = project(snapshot.base);
+          if (next === snapshot.base) return;
+          if (next !== undefined) {
+            publish(next);
+            return;
+          }
+        }
+        dirty = true;
+        void refresh().catch(() => {});
+      });
+      signal.addEventListener("abort", stop, { once: true });
     },
     dispose() {
       // React may still hold handles in its transition queue after

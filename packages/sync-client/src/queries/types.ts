@@ -25,6 +25,8 @@ export type LiveQuery<T> = {
    * edits always keep a query active.
    */
   refreshWhenInactive?: boolean;
+  /** Subscribe once per cached view. A missing projection or result requests a reread. */
+  observe?: (commit: (project?: (base: T) => T | undefined) => void) => () => void;
   load: (signal: AbortSignal) => Promise<T> | T;
   /**
    * Optional value to show if the first local read fails. For example, a

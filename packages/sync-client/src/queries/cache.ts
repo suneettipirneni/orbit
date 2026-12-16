@@ -101,6 +101,12 @@ export function createCache(capacity: number) {
     }
     // Register dependencies before the loader can signal a change.
     // A speculative preload may never acquire a reader.
+    try {
+      handle.observe();
+    } catch (error) {
+      forget(handle);
+      throw error;
+    }
     void handle.refresh().catch(() => {});
     touch(handle);
     return handle;

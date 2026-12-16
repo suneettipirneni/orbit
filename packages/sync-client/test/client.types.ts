@@ -4,6 +4,7 @@
 import {
   createSyncClient,
   defineQueryGroup,
+  defineTable,
   createProfileAdapter,
   selectSnapshot,
   type RelayStore,
@@ -78,3 +79,19 @@ export function queryGroups() {
   // @ts-expect-error All commands in a serial group share one lane.
   serial.mutationOptions([1]);
 }
+
+const products = defineTable<{ id: string; price: number; tags: string[] }>({
+  name: "products",
+  primaryKey: "id",
+  read: () => [],
+  subscribe: () => () => {},
+});
+const prices = products.where("price", "<", 10).orderBy("price").limit(5);
+const results: Promise<readonly { id: string }[]> = createSyncClient().read(prices);
+void results;
+// @ts-expect-error The comparison value must match the selected column.
+products.where("price", "=", "10");
+// @ts-expect-error Unknown column.
+products.where("missing", "=", 1);
+// @ts-expect-error Collections have no scalar sort order.
+products.orderBy("tags");

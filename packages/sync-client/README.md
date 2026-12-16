@@ -10,6 +10,46 @@ If you're new to sync, [follow one offline answer](../../docs/sync-walkthrough.m
 local save to the server's decision and back. The [client entry point](src/index.ts) has
 a diagram of how the pieces fit together.
 
+## Live tables
+
+Use `defineTable` when the local database exposes committed changes. Bind it
+once per open profile. The same query works with `client.read`,
+`client.preload` and React's `useSyncQuery`.
+
+```ts
+import { defineTable } from "@orbit/sync-client";
+
+type Job = { id: string; priority: number; done: boolean };
+const jobs = defineTable<Job>({
+  name: "jobs",
+  primaryKey: "id",
+  read: (signal) => db.readJobs(signal),
+  subscribe: (listener) => db.onJobsCommitted(listener),
+});
+
+const next = jobs.where("done", "=", false).orderBy("priority", "desc").limit(10);
+const page = client.preload(next);
+await page.ready;
+await client.mutate(saveJob, job); // No list of affected queries.
+```
+
+Here `db` is the host's local adapter. Its subscription returns an unsubscribe
+function. Deliver one ordered batch per committed transaction, including
+peer replay. Send `{ after }` for inserts, `{ before, after }` for updates and
+`{ before }` for deletes. Use complete immutable rows, a unique primary key
+and finite numbers. Never emit on rollback. If the bridge only detects
+a table change or loses event ordering, call the listener without arguments
+to reread. See the [SQLite integration test](test/table-sqlite.test.js).
+
+The first read filters and sorts a local snapshot. Subsequent batches
+check changed rows and publish at most once per query. Equal sort values
+use ascending primary key order. A full window may need another local
+read to find the next row after a deletion. Reads racing a commit retry
+before publishing. A cache eviction or client disposal releases the observer.
+
+This API covers single-table views. Use the query groups below for opaque
+loaders, joins and aggregate reports without a row feed.
+
 ## Share a query between JavaScript and React
 
 A [query group](src/query-group.ts) describes which local views to refresh

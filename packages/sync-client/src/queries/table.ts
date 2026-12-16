@@ -1,0 +1,94 @@
+// A table is the boundary between a database and the query engine.
+// The adapter reports what committed, never which screens to refresh.
+//
+//   local transaction ─┐
+//                      ├─> committed rows -> filter + order -> live snapshot
+//   applied peer page ─┘
+//
+// Define one table per local source. Like a database index, a query needs
+// a stable primary key to distinguish two rows with equal sort values.
+import type { LiveQuery } from "./types.ts";
+import { maintain } from "./maintain.ts";
+
+type Columns<R, V> = { [K in keyof R]-?: R[K] extends V ? K : never }[keyof R] & string;
+type Column<R> = Columns<R, string | number | boolean>;
+type Operator = "=" | "!=" | "<" | "<=" | ">" | ">=";
+type Filter<R> = readonly [Column<R>, Operator, R[Column<R>]];
+type Order<R> = readonly [Column<R>, "asc" | "desc"];
+
+export type RowChange<R> = { before: R; after?: R } | { before?: undefined; after: R };
+
+export interface TableSource<R> {
+  /** Unique within a client. Rows and their scalar fields must be immutable. */
+  name: string;
+  primaryKey: Columns<R, string | number>;
+  read(signal: AbortSignal): readonly R[] | Promise<readonly R[]>;
+  /** Emit ordered, committed batches only. Omit the batch to request a fresh snapshot. */
+  subscribe(listener: (changes?: readonly RowChange<R>[]) => void): () => void;
+}
+
+export interface TableQuery<R> extends LiveQuery<readonly R[]> {
+  where<K extends Column<R>>(field: K, op: Operator, value: NoInfer<R[K]>): TableQuery<R>;
+  orderBy(field: Column<R>, direction?: "asc" | "desc"): TableQuery<R>;
+  limit(count: number): TableQuery<R>;
+}
+
+function matches<T>(a: T, op: Operator, b: T) {
+  switch (op) {
+    case "=":
+      return a === b;
+    case "!=":
+      return a !== b;
+    case "<":
+      return a < b;
+    case "<=":
+      return a <= b;
+    case ">":
+      return a > b;
+    case ">=":
+      return a >= b;
+  }
+}
+
+export function defineTable<R extends object>(source: TableSource<R>): TableQuery<R> {
+  function build(filters: Filter<R>[], order: Order<R>[], limit?: number): TableQuery<R> {
+    const accepts = (row: R) => filters.every(([key, op, value]) => matches(row[key], op, value));
+    // Always break ties the same way. Otherwise a row inserted by a peer
+    // could occupy a different slot after the next cold start.
+    const sort: (readonly [keyof R, "asc" | "desc"])[] = [...order, [source.primaryKey, "asc"]];
+    function compare(a: R, b: R) {
+      for (const [key, direction] of sort) {
+        if (a[key] === b[key]) continue;
+        const sign = a[key] < b[key] ? -1 : 1;
+        return direction === "asc" ? sign : -sign;
+      }
+      return 0;
+    }
+    return {
+      key: JSON.stringify({ table: source.name, filters, order, limit }),
+      async load(signal) {
+        const rows = await source.read(signal);
+        return rows.filter(accepts).sort(compare).slice(0, limit);
+      },
+      observe(commit) {
+        return source.subscribe((changes) =>
+          commit(changes && ((rows) => maintain(rows, changes, accepts, compare, limit))),
+        );
+      },
+      where(field, op, value) {
+        // JSON would otherwise give Infinity and NaN the same cache key.
+        if (typeof value === "number" && !Number.isFinite(value))
+          throw Error("Expected a finite number.");
+        return build([...filters, [field, op, value]], order, limit);
+      },
+      orderBy(field, direction = "asc") {
+        return build(filters, [...order, [field, direction]], limit);
+      },
+      limit(count) {
+        if (!Number.isSafeInteger(count) || count < 1) throw Error("Expected a positive limit.");
+        return build(filters, order, count);
+      },
+    };
+  }
+  return build([], []);
+}
