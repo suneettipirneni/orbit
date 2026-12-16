@@ -21,7 +21,10 @@ async function worker(t: TestContext) {
   const options = convertV4MiniflareOptions({
     resourcePersistencePath: join(group.relay, "state"),
     modulesRoot: "dist/worker",
-    bindings: { BETA_EMAILS: "alice@example.com, Bob@example.com", EMAIL_FROM: "beta@example.org" },
+    bindings: {
+      BETA_EMAILS: "alice@example.com, Bob@example.com,blocked@example.com",
+      EMAIL_FROM: "beta@example.org",
+    },
     serviceBindings: {
       ASSETS: async (req: Request) => {
         const path = new URL(req.url).pathname;
@@ -54,7 +57,7 @@ async function worker(t: TestContext) {
         export {default,Collection} from "./index.js";
         export class Accounts extends Directory {
           constructor(ctx,env){
-            super(ctx,{...env,EMAIL:{send: message=>env.MAILBOX.fetch("https://test/",{method:"POST",body:JSON.stringify(message)})}});
+            super(ctx,{...env,EMAIL:{send: message=>message.to==="blocked@example.com"?Promise.reject(Error("simulated rejection")):env.MAILBOX.fetch("https://test/",{method:"POST",body:JSON.stringify(message)})}});
           }
         }
       `,
@@ -322,6 +325,7 @@ test("two accounts on one origin approve only their own grants and sign-out bloc
     403,
   );
   assert.equal((await api(send, "", { email: "mallory@example.com" })).status, 200);
+  assert.equal((await api(send, "", { email: "blocked@example.com" })).status, 503);
   assert.equal(inbox.size, 0);
   assert.equal(
     (await api(verify, "", { email: "mallory@example.com", otp: "000000" })).status,

@@ -116,6 +116,15 @@ npx wrangler email sending enable YOUR_SENDING_SUBDOMAIN
 npx wrangler secret put BETA_EMAILS
 ```
 
+On Workers Free, also register each invited recipient with Cloudflare and
+complete the destination verification if prompted. Check the [Email Sending
+limits](https://developers.cloudflare.com/email-service/platform/limits/)
+before expanding the beta. This does not require an inbound forwarding rule.
+
+```sh
+npx wrangler email routing addresses create INVITED_EMAIL
+```
+
 Run the optional Electron test after building the web workspace and installing
 the desktop runtime with `ORBIT_SYNC_DESKTOP=1 npm test`. Miniflare captures
 mail in memory without sending a real verification code.

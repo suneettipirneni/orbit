@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { bearer } from "better-auth/plugins/bearer";
 import { deviceAuthorization } from "better-auth/plugins/device-authorization";
@@ -8,6 +9,10 @@ export type Beta = {
   allows(email: string): boolean;
   send(email: string, code: string): Promise<void>;
 };
+// Better Auth treats delivery as a background task and can return 200 even
+// when the provider rejected the send. Track acceptance per request so two
+// overlapping attempts cannot report each other's status. Never store codes.
+const delivery = new AsyncLocalStorage<{ accepted: boolean }>();
 const sendCode = "/api/auth/email-otp/send-verification-otp";
 const verifyCode = "/api/auth/sign-in/email-otp";
 const authPaths = new Set([
@@ -48,7 +53,10 @@ export function createAuth(
               expiresIn: 300,
               allowedAttempts: 3,
               async sendVerificationOTP({ email, otp }) {
-                if (beta.allows(email)) await beta.send(email, otp);
+                const receipt = delivery.getStore();
+                if (!receipt || !beta.allows(email)) return;
+                await beta.send(email, otp);
+                receipt.accepted = true;
               },
             }),
           ]
@@ -211,9 +219,16 @@ export async function handleAccount(
         // Otherwise a desktop waiting to poll could still sign back in.
         db.prepare("DELETE FROM deviceCode WHERE userId=?").run(current.user.id);
       }
-      const response = await auth.handler(
-        new Request(target, options ? { headers } : { method: "POST", headers, body: payload }),
-      );
+      const dispatch = () =>
+        auth.handler(
+          new Request(target, options ? { headers } : { method: "POST", headers, body: payload }),
+        );
+      if (path === sendCode) {
+        const receipt = { accepted: false };
+        const result = await delivery.run(receipt, dispatch);
+        return empty(result.ok && !receipt.accepted ? 503 : result.status);
+      }
+      const response = await dispatch();
       if (exchange)
         return new Response(await response.text(), {
           status: response.status,
