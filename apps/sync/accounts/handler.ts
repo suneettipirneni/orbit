@@ -1,9 +1,18 @@
+import { emailOTP } from "better-auth/plugins/email-otp";
 import { bearer } from "better-auth/plugins/bearer";
 import { deviceAuthorization } from "better-auth/plugins/device-authorization";
 import { betterAuth } from "better-auth";
 import { loginMethods, passkeys, removePasskey, signup } from "./passkeys.ts";
 import type { Store, registry } from "./approvals.ts";
+export type Beta = {
+  allows(email: string): boolean;
+  send(email: string, code: string): Promise<void>;
+};
+const sendCode = "/api/auth/email-otp/send-verification-otp";
+const verifyCode = "/api/auth/sign-in/email-otp";
 const authPaths = new Set([
+  sendCode,
+  verifyCode,
   "/api/auth/device/code",
   "/api/auth/device/token",
   "/api/auth/device/approve",
@@ -22,6 +31,7 @@ export function createAuth(
   db: Parameters<typeof betterAuth>[0]["database"],
   url: URL,
   secret: string,
+  beta?: Beta,
 ) {
   return betterAuth({
     appName: "Orbit Sync",
@@ -31,6 +41,18 @@ export function createAuth(
     plugins: [
       passkeys(url),
       bearer(),
+      ...(beta
+        ? [
+            emailOTP({
+              storeOTP: "hashed",
+              expiresIn: 300,
+              allowedAttempts: 3,
+              async sendVerificationOTP({ email, otp }) {
+                if (beta.allows(email)) await beta.send(email, otp);
+              },
+            }),
+          ]
+        : []),
       deviceAuthorization({
         expiresIn: "5m",
         interval: "5s",
@@ -60,6 +82,7 @@ export async function handleAccount(
     path: string;
     headers: Headers;
     ip: string;
+    beta?: Beta;
     body: () => Promise<string | undefined>;
   },
 ) {
@@ -68,6 +91,14 @@ export async function handleAccount(
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return empty(403);
   const path = req.path;
+  const beta = req.beta;
+  // Every account operation rechecks membership, including a desktop
+  // redeeming a previously issued session after an invitation was removed.
+  async function sessionFor(headers: Headers) {
+    const session = await auth.api.getSession({ headers });
+    if (beta && (!session?.user.emailVerified || !beta.allows(session.user.email))) return null;
+    return session;
+  }
   // A desktop session uses its own bearer credential. Browser endpoints
   // cannot upgrade a desktop token to a passkey or another desktop session.
   const desktop = req.headers.get("x-orbit-desktop") === "1";
@@ -108,6 +139,21 @@ export async function handleAccount(
       const target = new URL(path, url);
       const options = path.startsWith("/api/auth/passkey/generate-");
       let payload = input;
+      if (beta && ["/api/auth/sign-in/email", "/api/auth/sign-up/email"].includes(path))
+        return empty(403);
+      if (path === sendCode || path === verifyCode) {
+        if (!beta) return empty(404);
+        const email = typeof command?.email === "string" ? command.email.trim().toLowerCase() : "";
+        if (!beta.allows(email)) return empty(path === sendCode ? 200 : 400);
+        // Earlier public signup accepted unverified addresses. Never let
+        // a credential registered before mailbox proof inherit beta access.
+        if (db.prepare("SELECT 1 FROM user WHERE lower(email)=? AND emailVerified=0").get(email))
+          return empty(409);
+        payload =
+          path === sendCode
+            ? JSON.stringify({ email, type: "sign-in" })
+            : JSON.stringify({ email, otp: command.otp, name: email.split("@")[0] });
+      }
       if (exchange) {
         // Do not accept a preselected user or extra scopes.
         payload = JSON.stringify({
@@ -117,7 +163,7 @@ export async function handleAccount(
         });
       }
       if (path === "/api/auth/device/approve") {
-        if (!(await auth.api.getSession({ headers }))) return empty(401);
+        if (!(await sessionFor(headers))) return empty(401);
         const code = String(command?.userCode ?? "")
           .trim()
           .toUpperCase();
@@ -133,7 +179,14 @@ export async function handleAccount(
         payload = JSON.stringify({ userCode: code });
       }
       if (path.startsWith("/api/auth/passkey/")) {
-        const session = await auth.api.getSession({ headers });
+        const session = await sessionFor(headers);
+        if (
+          beta &&
+          !session &&
+          !path.endsWith("authentication") &&
+          !path.endsWith("authenticate-options")
+        )
+          return empty(403);
         if (path.endsWith("authentication") || path.endsWith("authenticate-options")) {
           if (session) return empty(409);
         } else {
@@ -152,7 +205,7 @@ export async function handleAccount(
         }
       }
       if (path === "/api/auth/revoke-sessions") {
-        const current = await auth.api.getSession({ headers });
+        const current = await sessionFor(headers);
         if (!current) return empty(401);
         // Invalidate outstanding approvals before ending every session.
         // Otherwise a desktop waiting to poll could still sign back in.
@@ -175,7 +228,7 @@ export async function handleAccount(
         result.headers.append("set-cookie", cookie);
       return result;
     }
-    const session = await auth.api.getSession({ headers });
+    const session = await sessionFor(headers);
     if (!session) return empty(401);
     const account = { userId: session.user.id, sessionId: session.session.id };
     if (path === "/api/passkeys/remove") {
@@ -199,13 +252,14 @@ export async function handleAccount(
     return empty(204);
   }
   if (req.method === "GET" && path === "/api/account") {
-    const session = await auth.api.getSession({ headers });
+    const session = await sessionFor(headers);
     if (!session) return empty(401);
     const { id, email, name } = session.user;
     return json({
       id,
       email,
       name,
+      ...(beta ? { canProvision: true } : {}),
       ...loginMethods(db, id),
       collections: await collections({ userId: id, sessionId: session.session.id }),
     });

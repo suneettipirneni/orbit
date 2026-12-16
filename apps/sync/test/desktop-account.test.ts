@@ -53,7 +53,7 @@ test(
       return { app, page, button };
     };
     const fresh = await launch(join(dirname(mac), "..", "empty"));
-    await fresh.page.getByText(/profile isn’t paired/).waitFor();
+    await fresh.page.getByText(/This profile is local/).waitFor();
     await fresh.page.getByLabel("Account server").fill("http://example.org");
     await fresh.button("Sign in or create account").click();
     await fresh.page.getByText(/Enter an HTTPS/).waitFor();

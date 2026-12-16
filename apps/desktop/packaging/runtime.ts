@@ -27,6 +27,9 @@ export async function installRuntime(app: string, version: string) {
   );
   for (const path of [
     "apps/desktop/src",
+    "apps/sync/enroll.ts",
+    "apps/sync/cloudflare/enrollment.ts",
+    "apps/sync/pairing",
     "apps/web/dist",
     "apps/api/src",
     "apps/api/package.json",

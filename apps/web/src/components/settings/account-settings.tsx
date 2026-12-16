@@ -180,8 +180,8 @@ export function AccountSettings({
                 <div>
                   <h3 className="text-section">Orbit Sync account</h3>
                   <p className="mt-0.5 text-control text-muted-foreground">
-                    Sign in with a passkey to manage devices. You can study locally without an
-                    account.
+                    Sign in to sync this profile or manage devices. You can keep studying offline
+                    without an account.
                   </p>
                 </div>
               </div>
@@ -193,7 +193,7 @@ export function AccountSettings({
                     id="account-server"
                     type="url"
                     name="origin"
-                    defaultValue={state?.origin}
+                    defaultValue={state?.origin ?? "https://orbit-sync.suneettipirneni.workers.dev"}
                     required
                     placeholder="https://sync.example.com"
                   />
@@ -249,9 +249,36 @@ export function AccountSettings({
               icon={Laptop}
               tone="slate"
               label={profile}
-              value="This profile isn’t paired with an Orbit relay. Signing in leaves your current sync settings unchanged."
+              value={
+                account?.canProvision
+                  ? "Create an encrypted synced copy of this profile. The original stays on this Mac."
+                  : "This profile is local. Signing in leaves your sync settings unchanged."
+              }
             >
-              {null}
+              {account?.canProvision ? (
+                <Confirm
+                  trigger={<Button>Start syncing</Button>}
+                  title="Start syncing this profile?"
+                  description={
+                    "Orbit will close this profile, upload an encrypted copy to " +
+                    state?.origin +
+                    " and reopen the synced copy. Keep Orbit open until setup finishes."
+                  }
+                  action="Start syncing"
+                  confirm={() => void run({ action: "provision" })}
+                />
+              ) : null}
+            </SettingsRow>
+          )}
+          {state?.invitation && account && (
+            <SettingsRow
+              icon={Laptop}
+              label="Pair another device"
+              value="Approve the invitation below, then send the private file to your iPhone. Open it from + → Orbit Sync within 24 hours."
+            >
+              <Button variant="secondary" onClick={() => void run({ action: "exportInvitation" })}>
+                Save invitation
+              </Button>
             </SettingsRow>
           )}
         </div>
@@ -266,7 +293,9 @@ export function AccountSettings({
             </div>
             {!account.collections.length && (
               <p className="text-control text-subtle">
-                No collections yet. Refresh once your host links your collection.
+                {account.canProvision
+                  ? "Start syncing a local profile to add your first collection."
+                  : "No collections yet. Refresh once your host links your collection."}
               </p>
             )}
             {account.collections.map((collection) => (

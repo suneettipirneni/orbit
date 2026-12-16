@@ -91,7 +91,7 @@ async function start() {
   const window = createWindow("Orbit", 1280, 800, origin, "workspace", !!executable);
   window.webContents.on("did-finish-load", () => previewChanged(preview.isOpen()));
   installAppearance(window, origin);
-  installSyncAccount(window, origin, join(base, profile.name), account, engine.call);
+  installSyncAccount(window, origin, join(base, profile.name), account, engine.call, profile.defer);
   const profiles = installProfileControls(window, origin, base, profile.name, profile);
   installCardNetworkPolicy(
     window.webContents.session,

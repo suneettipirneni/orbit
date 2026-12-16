@@ -1,8 +1,9 @@
-import { ipcMain, safeStorage, shell, type BrowserWindow } from "electron";
+import { provisionSync } from "./provision-sync.ts";
+import { dialog, ipcMain, safeStorage, shell, type BrowserWindow } from "electron";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Call, AccountAction, AccountPreferences, SyncAccount } from "@orbit/contracts";
 
 type Login = { origin: string; token: string };
@@ -13,7 +14,10 @@ function accountOrigin(value: string) {
   const url = new URL(value.trim());
   if (
     url.href !== url.origin + "/" ||
-    !(url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))
+    !(
+      url.protocol === "https:" ||
+      (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))
+    )
   )
     throw Error("Use the HTTPS address of your account server, or HTTP on localhost.");
   return url.origin;
@@ -56,6 +60,7 @@ export function installSyncAccount(
   folder: string,
   { path, key }: ReturnType<typeof accountFile>,
   call: Call,
+  defer: (work: () => Promise<string>) => void,
 ) {
   let login: Login | undefined;
   let challenge: Challenge | undefined;
@@ -71,8 +76,10 @@ export function installSyncAccount(
       pairedOrigin = new URL(url).origin;
     device = createHash("sha256").update(token).digest("hex").slice(0, 16);
   }
+  const invitation = join(folder, "join.orbit");
   const status = (): AccountPreferences => ({
     device,
+    invitation: !!device && existsSync(invitation),
     origin: login?.origin ?? challenge?.origin ?? pairedOrigin,
     code: challenge?.code,
     memoryOnly,
@@ -181,6 +188,42 @@ export function installSyncAccount(
       !Array.isArray(account.keys)
     )
       throw Error("Invalid account.");
+    if (input.action === "provision" && account.canProvision && !device && !existsSync(config)) {
+      // Use the same guarded close as a profile switch. A canceled quit,
+      // unsaved changes or an engine failure must never start enrollment.
+      const session = login;
+      defer(async () => {
+        window.setProgressBar(2);
+        window.setTitle("Preparing Orbit Sync…");
+        const name = await provisionSync(folder, dirname(path), session, (done, total) => {
+          window.setProgressBar(done / total);
+          window.setTitle("Setting up Orbit Sync · " + done + " of " + total);
+        });
+        // Carry the account into the new profile using its own OS-bound
+        // identity. The source profile no longer needs this local session.
+        if (!memoryOnly)
+          try {
+            const target = accountFile(join(dirname(folder), name), dirname(path));
+            await save(
+              target.path,
+              await safeStorage.encryptStringAsync(JSON.stringify({ ...session, key: target.key })),
+            );
+            await forget();
+          } catch {
+            // The collection is already live. A locked keychain only means
+            // the user must sign in again to manage its grants.
+          }
+        return name;
+      });
+    }
+    if (input.action === "exportInvitation" && device && existsSync(invitation)) {
+      const choice = await dialog.showSaveDialog(window, {
+        defaultPath: "join.orbit",
+        title: "Save private Orbit invitation",
+      });
+      if (!choice.canceled && choice.filePath)
+        await writeFile(choice.filePath, await readFile(invitation), { flag: "wx", mode: 0o600 });
+    }
     return { ...status(), account };
   }
   // Keep redemption and sign-out ordered across settings remounts. Only the

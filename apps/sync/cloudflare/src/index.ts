@@ -12,6 +12,9 @@ export { Accounts };
 export type Env = {
   ACCOUNTS: DurableObjectNamespace<Accounts>;
   ASSETS: Fetcher;
+  BETA_EMAILS?: string;
+  EMAIL: SendEmail;
+  EMAIL_FROM: string;
   COLLECTIONS: DurableObjectNamespace<Collection>;
   BLOBS: R2Bucket;
 };

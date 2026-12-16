@@ -1,6 +1,6 @@
 # Orbit Sync on Cloudflare Workers
 
-Private beta deployment for multiple accounts with host-assisted enrollment. Keep an independent backup.
+Private beta with self-service collection setup on Mac. Keep an independent backup.
 You can also [run the native Rust relay](../README.md) or use Orbit offline.
 
 ```text
@@ -19,6 +19,21 @@ in one SQLite transaction. If a second device submits a competing grade,
 its transaction sees the first decision. Only the data needs to survive
 a restart. The runtime can load the code again from the deployment.
 
+## Start syncing in the app
+
+1. In Orbit on your Mac, open Settings → Account. Choose **Sign in or create
+   account** and continue in your browser. Use the invited email address.
+2. Enter the six-digit email code in the browser within five minutes.
+   Then approve the separate desktop code shown in Orbit. You can add a
+   passkey under Account once your email is verified.
+3. On the Mac, choose **Start syncing**. Orbit closes the profile before
+   copying it, encrypts the snapshot locally and uploads it. It reopens the
+   synced copy. The original profile stays local and is still selectable.
+4. To add an iPhone, approve the invitation in Account, save the private
+   invitation and transfer it securely. Open + → Orbit Sync on the phone
+   and choose the invitation within 24 hours. Sign-in alone cannot recover
+   the collection encryption key.
+
 ## Accounts and isolation
 
 One deployment supports many users on the same HTTPS hostname. Use one
@@ -33,7 +48,13 @@ Device token       --> /c/<id>/v1/*           --> Collection (one per id)
                                                     +-- R2 <host>/c/<id>/...
 ```
 
-The operator supplies the immutable Better Auth user ID in a private enrollment.
+The hosted endpoint derives the immutable user ID from the desktop session.
+Each profile starts with a new random nonce. The server derives a collection
+ID from the user ID and nonce, checks encrypted object digests, verifies
+the grant signatures and publishes the enrollment once. Only the initial Mac
+is approved automatically. Interrupted uploads can leave unreferenced R2
+objects. If final publication is uncertain, the desktop retains its private
+staging directory under .electron/enroll-* so the keys are recoverable.
 Only the matching user can see the collection and approve its grants.
 The invitation's approval follows the first device that successfully claims it.
 Pausing, signing out of the approving session, or reaching its 30-day expiry
@@ -79,7 +100,25 @@ The nested npm package keeps Wrangler out of the app dependencies. Tests build
 Wasm, check types, bundle with Wrangler in dry-run mode and exercise disposable
 SQLite and R2 storage in Miniflare. No Cloudflare credentials are needed.
 
-## Deploy and enroll
+## Deploy and invite
+
+Set EMAIL_FROM and the allowed sender address in wrangler.jsonc to a mailbox
+on a Cloudflare Email Sending domain. Set the Worker secret BETA_EMAILS to
+the complete comma-separated list of invited addresses. The list is matched
+exactly after trimming and lowercasing. Repeat the secret command to replace
+it. Missing or empty configuration denies hosted enrollment. Removing an
+address blocks account access, provisioning and future authorized transfers.
+Local profiles remain usable. Unverified accounts from before the beta
+require host review to avoid inheriting pre-verification credentials.
+
+```sh
+npx wrangler email sending enable YOUR_SENDING_SUBDOMAIN
+npx wrangler secret put BETA_EMAILS
+```
+
+Run the optional Electron test after building the web workspace and installing
+the desktop runtime with `ORBIT_SYNC_DESKTOP=1 npm test`. Miniflare captures
+mail in memory without sending a real verification code.
 
 From this directory, review [wrangler.jsonc](wrangler.jsonc). The examples use a
 new private bucket called orbit-sync. If you change it, update both upload commands.
@@ -90,6 +129,8 @@ npx wrangler r2 bucket create orbit-sync
 npm run build
 npx wrangler deploy
 ```
+
+## Optional manual enrollment
 
 Use the deployed workers.dev hostname or a custom domain routed to this Worker.
 Create an account at the root of that hostname, then copy the Account ID
@@ -128,8 +169,7 @@ Refresh the account page and match the printed IDs. Approve the Mac and
 invitation before joining. Approve Device management only for owner commands,
 then repeat the list command. Desktop Settings → Account uses the same origin.
 On a paired iPhone use + → Orbit Sync → Account and devices to open Safari.
-Repeat with a fresh ID and directory for each collection. Registration is
-public, while storage provisioning requires operator access to R2.
+Repeat with a fresh ID and directory for each collection. Only this manual upload path needs operator access to R2.
 
 Never upload the owner credentials, device files or collection keys. Follow
 [Join from another device](../README.md#join-from-another-device) and

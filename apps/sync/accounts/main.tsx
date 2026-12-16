@@ -1,3 +1,4 @@
+import { EmailSignIn } from "./email-sign-in";
 import "./account.css";
 import { FieldSet } from "@orbit/ui/components/ui/field";
 import { Button } from "@orbit/ui/button";
@@ -26,6 +27,7 @@ const brand = (
 );
 
 function App() {
+  const [emailMode, setEmailMode] = useState(false);
   const [account, setAccount] = useState<Account | null>();
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
@@ -40,7 +42,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ message: string; error?: boolean }>();
   useEffect(() => {
-    loadAccount()
+    loadAccount(setEmailMode)
       .then(setAccount)
       .catch(() =>
         setNotice({ error: true, message: "Couldn’t load your account. Reload to try again." }),
@@ -143,7 +145,11 @@ function App() {
           <main className="px-4 pt-[10vh]">
             <div className="mb-5 flex justify-center">{brand}</div>
             {account === null ? (
-              <SignIn run={run} />
+              emailMode ? (
+                <EmailSignIn run={run} />
+              ) : (
+                <SignIn run={run} />
+              )
             ) : (
               !notice && (
                 <p role="status" className="text-center">

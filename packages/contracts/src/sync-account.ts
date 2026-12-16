@@ -20,6 +20,7 @@ export type SyncCollection = {
   devices: SyncDevice[];
 };
 export type SyncAccount = {
+  canProvision?: boolean;
   id: string;
   name: string;
   email: string;
@@ -32,11 +33,22 @@ export type DeviceChange = { collection: string; device: string } & (
   | { name: string }
 );
 export type AccountAction =
-  | { action: "read" | "cancel" | "poll" | "signOut" | "verify" | "passkeys" }
+  | {
+      action:
+        | "read"
+        | "cancel"
+        | "poll"
+        | "signOut"
+        | "verify"
+        | "passkeys"
+        | "provision"
+        | "exportInvitation";
+    }
   | { action: "begin"; origin: string }
   | { action: "change"; change: DeviceChange };
 export type AccountPreferences = {
   memoryOnly?: boolean;
+  invitation?: boolean;
   origin?: string;
   device?: string;
   code?: string;

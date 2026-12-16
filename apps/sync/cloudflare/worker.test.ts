@@ -1,3 +1,5 @@
+import { provisionSync } from "../../desktop/src/provision-sync.ts";
+import { openCollection } from "@orbit/anki-core";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { join } from "node:path";
@@ -15,10 +17,48 @@ import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-me
 async function worker(t: TestContext) {
   const group = fixture(t);
   const script = readFileSync("dist/worker/index.js", "utf8");
+  const inbox = new Map<string, string>();
   const options = convertV4MiniflareOptions({
     resourcePersistencePath: join(group.relay, "state"),
     modulesRoot: "dist/worker",
+    bindings: { BETA_EMAILS: "alice@example.com, Bob@example.com", EMAIL_FROM: "beta@example.org" },
+    serviceBindings: {
+      ASSETS: async (req: Request) => {
+        const path = new URL(req.url).pathname;
+        const [file, mime] = (
+          {
+            "/": ["index.html", "text/html"],
+            "/icon.svg": ["icon.svg", "image/svg+xml"],
+            "/account.js": ["account.js", "text/javascript"],
+            "/account.css": ["account.css", "text/css"],
+          } as Record<string, string[]>
+        )[path];
+        return new Response(readFileSync("../dist/accounts/" + file), {
+          headers: { "content-type": mime },
+        });
+      },
+      MAILBOX: async (req: Request) => {
+        const { to, text } = await req.json();
+        inbox.set(to, text.match(/\b[0-9]{6}\b/)[0]);
+        return new Response(null, { status: 204 });
+      },
+    },
     modules: [
+      // Inject a local mailbox only into the test module. Production never
+      // exposes or logs a code, even when no provider has been configured.
+      {
+        type: "ESModule",
+        path: "dist/worker/test.js",
+        contents: `
+        import {Accounts as Directory} from "./index.js";
+        export {default,Collection} from "./index.js";
+        export class Accounts extends Directory {
+          constructor(ctx,env){
+            super(ctx,{...env,EMAIL:{send: message=>env.MAILBOX.fetch("https://test/",{method:"POST",body:JSON.stringify(message)})}});
+          }
+        }
+      `,
+      },
       { type: "ESModule", path: "dist/worker/index.js" },
       {
         type: "CompiledWasm",
@@ -46,7 +86,7 @@ async function worker(t: TestContext) {
     mf = new Miniflare(options);
     group.config.url = group.owner.url = new URL("/v1/changes", await mf.ready).href;
   }
-  return { ...group, bucket, url, mf, restart };
+  return { ...group, bucket, url, mf, restart, inbox };
 }
 
 test("real replicas keep one grade after a lost reply, competing offline study and retry", async (t) => {
@@ -257,7 +297,7 @@ test("an empty deployment answers health checks and refuses sync until enrolled"
 });
 
 test("two accounts on one origin approve only their own grants and sign-out blocks replay", async (t) => {
-  const { url, bucket, relay, owner, config, connect, mac } = await worker(t);
+  const { url, bucket, relay, owner, config, connect, mac, inbox } = await worker(t);
   const second = fixture(t);
   async function api(path: string, cookie = "", data?: object) {
     return fetch(new URL("/api/" + path, url), {
@@ -266,12 +306,33 @@ test("two accounts on one origin approve only their own grants and sign-out bloc
       body: data ? JSON.stringify(data) : undefined,
     });
   }
+  const send = "auth/email-otp/send-verification-otp";
+  const verify = "auth/sign-in/email-otp";
+  assert.equal(
+    (await api("auth/sign-up/email", "", { email: "alice@example.com", password: credential() }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await api("auth/passkey/generate-register-options", "", {
+        signup: { name: "Mallory", email: "mallory@example.com" },
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await api(send, "", { email: "mallory@example.com" })).status, 200);
+  assert.equal(inbox.size, 0);
+  assert.equal(
+    (await api(verify, "", { email: "mallory@example.com", otp: "000000" })).status,
+    400,
+  );
   async function signup(name: string) {
-    const response = await api("auth/sign-up/email", "", {
-      email: name + "@example.com",
-      name,
-      password: credential(),
-    });
+    const email = name + "@example.com";
+    assert.equal((await api(send, "", { email: email.toUpperCase() })).status, 200);
+    const otp = inbox.get(email);
+    assert(otp);
+    const response = await api(verify, "", { email, otp });
     assert.equal(response.status, 200);
     const cookie = response.headers
       .getSetCookie()
@@ -372,8 +433,42 @@ test("two accounts on one origin approve only their own grants and sign-out bloc
     headers: { "x-orbit-desktop": "1", authorization: "Bearer " + access_token },
   });
   assert.equal((await session.json()).id, a.id);
+  // Start the same flow as Settings with a real unpaired local profile.
+  const source = join(relay, "..", "local");
+  mkdirSync(source);
+  {
+    using db = openCollection(join(source, "collection.anki2"), { create: true });
+  }
+  const name = await provisionSync(source, relay, { origin: url.origin, token: access_token });
+  const folder = join(source, "..", name);
+  const link = JSON.parse(readFileSync(join(folder, "orbit-sync.json"), "utf8"));
+  const hosted = (await a.read()).collections.find((c: { id: string }) => link.url.includes(c.id));
+  assert(hosted.devices.find((d: { client: string }) => d.client === "desktop").approved);
+  assert.equal((await b.read()).collections.length, 1);
+  assert.equal(existsSync(join(source, "orbit-sync.json")), false);
+  const read = () =>
+    fetch(link.url, {
+      method: "POST",
+      headers: { authorization: "Bearer " + link.token },
+      body: JSON.stringify({ protocol: 6, cursor: 0, packets: [] }),
+    });
+  assert.equal((await read()).status, 200);
+  assert.equal((await fetch(new URL("/api/provision/" + credential(), url))).status, 403);
   assert.equal((await api("auth/passkey/generate-register-options", a.cookie, {})).status, 200);
   assert.equal((await api("auth/sign-out", a.cookie, {})).status, 200);
   assert.equal((await list()).status, 401);
   assert.equal((await step(peer)).accessDenied, true);
 });
+
+test(
+  "desktop provisions from a verified browser code without an operator",
+  {
+    skip: !process.env.ORBIT_SYNC_DESKTOP,
+    timeout: 60000,
+  },
+  async (t) => {
+    const { url, relay, cleanup, inbox } = await worker(t);
+    const { testOnboarding } = await import("./onboarding.ts");
+    await testOnboarding(url, relay, cleanup, inbox);
+  },
+);

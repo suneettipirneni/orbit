@@ -256,7 +256,9 @@ export function Devices({
           <div className="max-w-sm">
             <h2 className="text-title">No collections yet</h2>
             <p className="mt-1 text-subtle">
-              Share your account ID with your sync host. Refresh once they link your collection.
+              {account.canProvision
+                ? "Open Settings → Account on your Mac and choose Start syncing to create your encrypted collection."
+                : "Share your account ID with your sync host. Refresh once they link your collection."}
             </p>
           </div>
           <AccountId id={account.id} />

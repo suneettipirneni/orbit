@@ -7,8 +7,11 @@ import type { SyncAccount as Account } from "@orbit/contracts";
 export type { Account };
 export type Run = (work: () => Promise<unknown>, message?: string) => Promise<boolean>;
 
-export async function loadAccount(): Promise<Account | null> {
+export async function loadAccount(
+  setEmailMode?: (enabled: boolean) => void,
+): Promise<Account | null> {
   const response = await fetch("/api/account", { cache: "no-store" });
+  setEmailMode?.(response.headers.get("orbit-sign-in") === "email-code");
   if (response.status === 401) return null;
   if (!response.ok) throw Error("Couldn’t load your account. Check your connection and refresh.");
   return response.json();
@@ -22,6 +25,14 @@ export async function post(route: string, body: object = {}) {
   });
   if (response.ok) return response;
   if (response.status === 429) throw Error("Too many attempts. Wait a minute and try again.");
+  if (route === "auth/sign-in/email-otp")
+    throw Error("Check your email code or request a new one.");
+  if (route === "auth/email-otp/send-verification-otp")
+    throw Error(
+      response.status === 409
+        ? "This address has an older unverified account. Contact the beta host."
+        : "Couldn’t send a code. Try again later.",
+    );
   if (route === "auth/device/approve")
     throw Error("Check the code in Orbit. Start sign-in again if the code has expired.");
   if (response.status === 403) throw Error("Sign out and sign back in to manage passkeys.");
