@@ -142,8 +142,17 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("undoStudyChanges") { (step: Int) async throws in
             try await db.undoStudyChanges(step)
         }
-        AsyncFunction("library") { () async throws -> String in
-            try await json(db.library())
+        AsyncFunction("libraryItems") { () async throws -> String in
+            try await json(db.libraryItems())
+        }
+        AsyncFunction("studyTiming") { () async throws -> String in
+            try await json(db.studyTiming())
+        }
+        AsyncFunction("reviewDays") { (boundaries: [Int]) async throws -> String in
+            try await json(db.reviewDays(boundaries))
+        }
+        AsyncFunction("scheduledCounts") { (today: Int, cutoff: Int) async throws -> String in
+            try await json(db.scheduledCounts(today: today, cutoff: cutoff))
         }
         // The editor may have opened before a remote rename arrived.
         // Pass the name the user actually saw. Returning a comparison

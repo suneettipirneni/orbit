@@ -16,6 +16,17 @@ pnpm --filter @orbit/mobile ios
 
 The first build generates the iOS project, installs pods and compiles the pinned Anki engine. Use a local native build because Expo Go lacks the OrbitAnki module. For an installed debug build, restart Metro with `pnpm --filter @orbit/mobile start`. Use `pnpm --filter @orbit/mobile ios --device` with a configured Apple development team for physical devices.
 
+## Home data
+
+The [shared Home query](../../packages/study-sync/src/home/query.ts) joins
+the scheduler tree with saved covers, recent history and weekly counts.
+[HomeReads.swift](modules/orbit-anki/ios/HomeReads.swift) exposes the clock
+and bounded database reads. TypeScript builds the calendar boundaries and
+assembles the screen. Each grade, undo or peer replay reaches the same
+local commit feed, including while review covers the screen. A focused
+screen also refreshes as time passes because a card can become due without
+any database write.
+
 ## Widgets and Live Activities
 
 Open Orbit once after installation. In the Home Screen widget gallery, search for **Orbit** and choose a layout.

@@ -34,6 +34,8 @@ export async function installRuntime(app: string, version: string) {
     "packages/contracts/package.json",
     "packages/collection/src",
     "packages/collection/package.json",
+    "packages/study-sync/src/home",
+    "packages/study-sync/package.json",
     "packages/sync-client/src",
     "packages/sync-client/package.json",
     "packages/anki-core/package.json",
@@ -77,6 +79,7 @@ export async function installRuntime(app: string, version: string) {
     "contracts",
     "anki-core",
     "anki-renderer",
+    "study-sync",
     "sync-client",
   ]) {
     await symlink("../../" + (name === "api" ? "apps/" : "packages/") + name, join(scope, name));

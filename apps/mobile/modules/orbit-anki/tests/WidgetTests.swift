@@ -28,7 +28,7 @@ struct WidgetTests {
         let after = try #require(WidgetSnapshot.read(from: file))
         #expect(after.reviewed == 1)
         #expect(after.available == 0)
-        #expect(after.forecast == (try await db.library()).forecast)
+        #expect(after.forecast == (try await db.weekCounts()))
         try await db.undo()
         await db.flushWidgets()
         #expect(WidgetSnapshot.read(from: file) == before)

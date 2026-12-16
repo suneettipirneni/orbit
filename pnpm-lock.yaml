@@ -554,6 +554,9 @@ importers:
       '@orbit/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@orbit/study-sync':
+        specifier: workspace:*
+        version: link:../study-sync
       '@orbit/sync-client':
         specifier: workspace:*
         version: link:../sync-client

@@ -58,3 +58,4 @@ export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media/
 export { defineQueryGroup, type QueryGroupOptions, type QueryKey } from "./query-group.ts";
 export type { RowBatch } from "./queries/types.ts";
 export { defineTable, type RowChange, type TableQuery, type TableSource } from "./queries/table.ts";
+export { defineView } from "./queries/view.ts";

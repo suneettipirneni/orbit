@@ -1,21 +1,9 @@
 import Foundation
 import WidgetKit
 
-extension WidgetSnapshot {
-    init(library: Library, nextDay: Date) {
-        // Parent counts already include their children and respect the deck limits.
-        self.init(dayStart: library.days.last?.date ?? nextDay, nextDay: nextDay,
-                  newCards: library.decks.reduce(0) { $0 + $1.newCount },
-                  learning: library.decks.reduce(0) { $0 + $1.learnCount },
-                  review: library.decks.reduce(0) { $0 + $1.reviewCount },
-                  answers: library.days.map(\.count), studySeconds: library.days.last?.seconds ?? 0,
-                  forecast: library.forecast)
-    }
-}
-
 extension Collection {
-    // Library reads normally supply the snapshot for free. Coalesce changes while
-    // studying or editing elsewhere and flush pending work on backgrounding.
+    // WidgetKit can need a snapshot after React Native has suspended.
+    // Coalesce edits and flush on backgrounding without a JS round trip.
     func widgetsChanged() {
         guard widgetFile != nil else { return }
         widgetRefresh?.cancel()
@@ -27,15 +15,10 @@ extension Collection {
     }
 
     func flushWidgets() {
-        guard widgetRefresh != nil || lastSnapshot?.isCurrent(at: .now) == false else { return }
-        _ = try? library()
-    }
-
-    func publishWidgets(_ library: Library, nextDay: Date) {
-        guard let widgetFile else { return }
+        guard widgetRefresh != nil || lastSnapshot?.isCurrent(at: .now) != true else { return }
+        guard let widgetFile, let snapshot = try? widgetSnapshot() else { return }
         widgetRefresh?.cancel()
         widgetRefresh = nil
-        let snapshot = WidgetSnapshot(library: library, nextDay: nextDay)
         guard snapshot != lastSnapshot else { return }
         do {
             try JSONEncoder().encode(snapshot).write(to: widgetFile, options: .atomic)
@@ -47,5 +30,29 @@ extension Collection {
             // A failed widget write must never fail a collection operation.
             lastSnapshot = nil
         }
+    }
+
+    private func widgetSnapshot() throws -> WidgetSnapshot {
+        let tree = try decks()
+        let timing = try studyTiming()
+        let end = Date(timeIntervalSince1970: Double(timing.cutoff))
+        let boundaries = try (-7 ... 0).map { offset in
+            guard let date = Calendar.current.date(byAdding: .day, value: offset, to: end) else {
+                throw OrbitError("Invalid study day.")
+            }
+            return Int(date.timeIntervalSince1970 * 1000)
+        }
+        let days = try reviewDays(boundaries)
+        var forecast = Array(repeating: 0, count: 7)
+        for row in try scheduledCounts(today: timing.today, cutoff: timing.cutoff) {
+            forecast[row[0]] = row[1]
+        }
+        return WidgetSnapshot(
+            dayStart: Date(timeIntervalSince1970: Double(boundaries[6]) / 1000), nextDay: end,
+            newCards: tree.reduce(0) { $0 + $1.newCount },
+            learning: tree.reduce(0) { $0 + $1.learnCount },
+            review: tree.reduce(0) { $0 + $1.reviewCount },
+            answers: days.map(\.count), studySeconds: (days.last?.milliseconds ?? 0) / 1000,
+            forecast: forecast)
     }
 }

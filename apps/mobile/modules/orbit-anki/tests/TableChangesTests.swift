@@ -25,9 +25,15 @@ struct TableChangesTests {
         _ = try await db.grade(turn.id, .easy, session: UUID().uuidString)
         #expect(changes.withLock { $0.isSuperset(of: ["cards", "revlog"]) })
         #expect(rows.withLock { !$0.isEmpty })
-        _ = try await db.library()
+        _ = try await db.decks()
+        _ = try await db.libraryItems()
+        _ = try await db.todayTotals()
+        _ = try await db.weekCounts()
         changes.withLock { $0.removeAll() }
-        _ = try await db.library()
+        _ = try await db.decks()
+        _ = try await db.libraryItems()
+        _ = try await db.todayTotals()
+        _ = try await db.weekCounts()
         #expect(changes.withLock { $0.isEmpty })
     }
 }

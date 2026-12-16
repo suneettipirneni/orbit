@@ -18,12 +18,14 @@ import { mediaChannel } from "./media-channel";
 // may not be the one showing a card. Send a wake-up only, never card data.
 let tabs: BroadcastChannel | undefined;
 let mediaTabs: BroadcastChannel | undefined;
-function refresh(reviewChanged = true) {
-  window.dispatchEvent(
-    new CustomEvent("orbit:refresh", {
-      detail: reviewChanged ? null : "workspace",
-    }),
-  );
+// A page applied by this tab already reached the query index through
+// publishPage. Only legacy listeners (e.g. an open review) need its DOM
+// event. Feeding it back into the client starts a second Home read.
+function refresh(reviewChanged = true, queriesUpdated = false) {
+  const event = new CustomEvent("orbit:refresh", {
+    detail: reviewChanged ? null : "workspace",
+  });
+  window.dispatchEvent(Object.assign(event, { queriesUpdated }));
 }
 function notifyLocalCommit(event: Event) {
   const { scope, upload } = (event as CustomEvent<LocalCommit>).detail;
@@ -32,9 +34,9 @@ function notifyLocalCommit(event: Event) {
   if (upload) tabs?.postMessage(scope === "workspace" ? "workspaceCommit" : "commit");
   else tabs?.postMessage(scope === "workspace" ? "workspace" : "refresh");
 }
-function changed(_keys?: readonly string[], reviewChanged = true) {
+function changed(keys?: readonly string[], reviewChanged = true) {
   if (window.orbitQuit) return;
-  refresh(reviewChanged);
+  refresh(reviewChanged, keys !== undefined);
   tabs?.postMessage(reviewChanged ? "refresh" : "workspace");
 }
 
@@ -64,7 +66,9 @@ export const client = createSyncClient({
     }
     // Electron IPC, cross-tab notices and lost-response recovery need
     // no row contents. Older senders only know the collection changed.
-    const received = () => changed(["collection"]);
+    function received(event: Event) {
+      if (!("queriesUpdated" in event && event.queriesUpdated)) changed(["collection"]);
+    }
     window.addEventListener("orbit:localCommit", committed);
     window.addEventListener("orbit:refresh", received);
     return () => {

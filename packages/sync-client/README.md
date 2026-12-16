@@ -109,6 +109,31 @@ between rereads, maintaining a list and maintaining a single count.
 This API covers single-table views. Use the query groups below for opaque
 loaders, joins and aggregate reports without a row feed.
 
+### Combine local queries
+
+Use `defineView` for a screen that must publish several results together.
+The client builds a reverse index when it preloads the view. Each input
+contributes its dependencies. An adapter that calls another library can
+declare its hidden inputs once.
+
+```ts
+const teams = defineTable({ name: "teams", primaryKey: "id", read: readTeams });
+const board = defineView("board", [teams, next], (teams, jobs) => ({ teams, jobs }));
+const page = client.preload(board);
+```
+
+    "teams" --> { board, directory }
+    "jobs"  --> { board, inbox }
+
+    commit ["teams", "jobs"] --> { board, directory, inbox }
+
+The set union schedules one read of the board even when both tables
+changed. Inputs run in parallel and publish together. If a commit arrives
+during the read, the resource discards the obsolete result and retries.
+The view listens to the client's table feed. It does not install the inputs'
+standalone subscriptions or incrementally maintain a join. Use a separate
+view key for each combination of parameters.
+
 ## Share a query between JavaScript and React
 
 A [query group](src/query-group.ts) describes which local views to refresh

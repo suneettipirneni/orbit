@@ -44,6 +44,7 @@
     "@orbit/anki-core": "workspace:*",
     "@orbit/anki-renderer": "workspace:*",
     "@orbit/contracts": "workspace:*",
+    "@orbit/study-sync": "workspace:*",
     "@orbit/sync-client": "workspace:*"
   }
 }

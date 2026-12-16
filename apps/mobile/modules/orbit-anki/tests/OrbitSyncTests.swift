@@ -148,7 +148,7 @@ struct OrbitSyncTests {
         #expect(try await phone.firstChange().id == offline.id)
         #expect(try await phone.reviewProgress("offline")?.answers == 0)
         #expect(try await phone.reviewSteps().isEmpty)
-        #expect(try await phone.library().days.last?.count == 0)
+        #expect(try await phone.todayTotals()?.count == 0)
         let next = try #require(try await phone.next(deck.deckId))
         #expect(next.cardID != first.cardID)
         _ = try await phone.applyOrbit(2, id: offline.id, body: offline.body, verdict: "conflict")
@@ -231,7 +231,7 @@ struct OrbitSyncTests {
         if let kept = refreshed.turn { restored = kept }
         else { restored = try #require(try await mac.next(deck.deckId)) }
         #expect(restored.remaining == first.remaining)
-        #expect(try await mac.library().days.last?.count == 0)
+        #expect(try await mac.todayTotals()?.count == 0)
     }
 
     @Test func undoSurvivesAnotherCardsReview() async throws {
@@ -266,7 +266,7 @@ struct OrbitSyncTests {
         _ = try await mac.applyOrbit(3, id: undo.id, body: undo.body, verdict: "accepted")
         #expect(try await mac.detail(first.cardID).history.isEmpty)
         #expect(try await mac.detail(other.cardID).history.count == 1)
-        #expect(try await mac.library().days.last?.count == 1)
+        #expect(try await mac.todayTotals()?.count == 1)
     }
 
     @Test(arguments: [false, true])
@@ -329,7 +329,7 @@ struct OrbitSyncTests {
             let detail = try await device.detail(local.cardID)
             #expect(detail.reviews == (linked ? 2 : 1))
             #expect(detail.history.map(\.rating) == (linked ? [3, 1] : [3]))
-            let ratings = try await device.library().days.last?.ratings
+            let ratings = try await device.todayTotals()?.ratings
             #expect(ratings == (linked ? [1, 0, 1, 0] : [0, 0, 1, 0]))
         }
         // The extra linked grade was recorded outside this session.

@@ -1,18 +1,15 @@
 import type { CoreCollection } from "@orbit/anki-core";
 import { deckNames } from "./decks/branches.ts";
-import { validDeckArt, type DeckArt, type DeckRow, type Commands } from "@orbit/contracts";
+import { validDeckArt, type DeckArt, type Commands } from "@orbit/contracts";
 import { config, setConfig } from "./config.ts";
 
-interface DeckNode {
-  deckId: string;
-  name: string;
-  children: DeckNode[];
-  newCount: number;
-  learnCount: number;
-  reviewCount: number;
-  totalIncludingChildren: number;
-  filtered: boolean;
-}
+import {
+  studyBoundaries,
+  withCovers,
+  workspaceDecks,
+  type Deck,
+  type ReviewTotals,
+} from "@orbit/study-sync/home";
 
 export function studyTiming(core: CoreCollection) {
   const { daysElapsed, nextDayAt } = core.invoke<{ daysElapsed: number; nextDayAt: string }>(
@@ -71,50 +68,21 @@ export function libraryCommands(
       return null;
     },
     library(): Commands["library"]["output"] {
-      const decks: DeckRow[] = [];
-      const saved = savedCovers();
-      const covers: Commands["deckCovers"]["output"] = [];
-      function visit(nodes: DeckNode[], parentId: number | null, depth: number, prefix = "") {
-        for (const node of nodes) {
-          const id = Number(node.deckId);
-          const path = prefix + node.name;
-          if (saved[id]) covers.push([path, saved[id]]);
-          decks.push({
-            id,
-            name: node.name,
-            depth,
-            parentId,
-            new: node.newCount,
-            learning: node.learnCount,
-            review: node.reviewCount,
-            total: node.totalIncludingChildren,
-            filtered: node.filtered,
-          });
-          if (node.children.length) visit(node.children, id, depth + 1, path + "::");
-        }
-      }
-      visit(
-        core.invoke<DeckNode>("DeckTree", { now: Math.floor(Date.now() / 1000) }).children,
-        null,
-        0,
-      );
+      const tree = core.invoke<Deck>("DeckTree", { now: Math.floor(Date.now() / 1000) });
       const { today, cutoff } = studyTiming(core);
-      const start = new Date(cutoff * 1000);
-      start.setDate(start.getDate() - 1);
-      const [day] = core.invoke<{ ratings: number[]; milliseconds: number }[]>("OrbitSync", {
+      const [day] = core.invoke<ReviewTotals[]>("OrbitSync", {
         action: "reviewDays",
-        boundaries: [+start, cutoff * 1000],
+        boundaries: studyBoundaries(cutoff, 1),
       });
       const searches = config<Record<string, string>>(core, "savedFilters", {});
       return {
         nextDayAt: cutoff,
         ...(outlook && { outlookRevision: outlook(today, cutoff) }),
         profile,
-        decks,
+        ...workspaceDecks(withCovers(tree.children, savedCovers())),
         reviewed: day.ratings.reduce((total, count) => total + count, 0),
         reviewMinutes: Math.round(day.milliseconds / 60000),
         flagLabels: config(core, "flagLabels", {}),
-        deckCovers: covers,
         pinnedDecks: config(core, "orbitPinnedDecks", []),
         sidebarCollapsed: config(core, "orbitSidebarCollapsed", legacySidebar),
         savedSearches: Object.entries(searches)

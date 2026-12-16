@@ -1,26 +1,9 @@
-import type { DeckArt } from "@orbit/contracts";
+import { withCovers, type Deck, type Day, type Home as Library } from "@orbit/study-sync/home";
 import { requireNativeModule } from "expo";
 import { Alert } from "react-native";
-export interface Deck {
-  deckId: string;
-  name: string;
-  children: Deck[];
-  art?: DeckArt;
-  newCount: number;
-  learnCount: number;
-  reviewCount: number;
-  totalIncludingChildren: number;
-  filtered: boolean;
-}
 
-export type Day = { date: number; ratings: number[]; seconds: number };
-export type Library = {
-  decks: Deck[];
-  days: Day[];
-  forecast: number[];
-  savedSearches: Record<string, string>;
-  flagLabels: Record<string, string>;
-};
+export type { Deck, Day, Library };
+
 export type Draft = {
   id?: string;
   // Native fingerprints from the original editor read. Leave them intact
@@ -90,7 +73,10 @@ export const db = requireNativeModule<{
   restoreSet(id: string, deletedAt: number): Promise<void>;
   changeStudyCards(changes: string, incoming: boolean): Promise<number>;
   undoStudyChanges(step: number): Promise<void>;
-  library(): Promise<string>;
+  libraryItems(): Promise<string>;
+  studyTiming(): Promise<string>;
+  reviewDays(boundaries: number[]): Promise<string>;
+  scheduledCounts(today: number, cutoff: number): Promise<string>;
   editTicket(): string;
   deckSaved(ticket: string, name: string, id: string, expected: string): Promise<boolean>;
   submitDeck(
@@ -147,7 +133,8 @@ export function report(error: unknown) {
 }
 
 export async function deckTree(): Promise<Deck[]> {
-  return JSON.parse(await db.decks());
+  const [tree, items] = await Promise.all([db.decks(), db.libraryItems()]);
+  return withCovers(JSON.parse(tree), JSON.parse(items).orbitDeckCovers);
 }
 
 // Start scheduling only on explicit study intent. A presentation belongs to one

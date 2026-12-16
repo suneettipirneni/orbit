@@ -101,9 +101,9 @@ struct CollectionTests {
         let db = Collection(folder: folder)
         let deck = try await db.saveDeck("Languages::Italian")
         try await db.save(NoteDraft(deckID: deck, fields: ["A < B", "Ciao"], tags: "marked test"))
-        let library = try await db.library()
-        #expect(library.decks.first?.due == 1)
-        #expect(library.total == 1)
+        let tree = try await db.decks()
+        #expect(tree.first?.due == 1)
+        #expect(tree.reduce(0, { $0 + $1.totalIncludingChildren }) == 1)
         let ids = try await db.search("Ciao", scope: "tag:marked", deckID: deck)
         let row = try #require(try await db.page(ids).first)
         #expect(row.title == "A < B")
@@ -117,17 +117,17 @@ struct CollectionTests {
         try await db.grade(turn.id, .easy)
         await #expect(throws: OrbitError.self) { try await db.grade(turn.id, .again) }
         #expect(try await db.next(deck) == nil)
-        #expect(try await db.library().days.last?.ratings == [0, 0, 0, 1])
+        #expect(try await db.todayTotals()?.ratings == [0, 0, 0, 1])
         let detail = try await db.detail(row.id)
         #expect(detail.history.first?.rating == 4)
         #expect(try await db.history().last?.field == "Reviews")
         #expect(detail.deck == "Languages::Italian")
-        #expect(try await db.library().forecast.reduce(0, +) == 1)
+        #expect(try await db.weekCounts().reduce(0, +) == 1)
         try await db.undo()
         #expect(try await db.next(deck)?.cardID == row.id)
-        #expect(try await db.library().days.last?.count == 0)
+        #expect(try await db.todayTotals()?.count == 0)
         try await db.deleteNote(try #require(draft.id))
-        #expect(try await db.library().total == 0)
+        #expect(try await db.decks().reduce(0, { $0 + $1.totalIncludingChildren }) == 0)
     }
 
     @Test func searchWindows() async throws {
@@ -161,17 +161,36 @@ struct CollectionTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
         try await db.sampleDeck()
-        let deck = try #require(try await db.library().decks.first)
+        let deck = try #require(try await db.decks().first)
         let package = try await db.exportDeck(deck.id)
         defer { try? FileManager.default.removeItem(at: package.deletingLastPathComponent()) }
         let copy = Collection(folder: folder.appending(path: "copy"))
         _ = try await copy.importDeck(package, keepScheduling: true)
-        #expect(try await copy.library().total == 6)
+        #expect(try await copy.decks().reduce(0, { $0 + $1.totalIncludingChildren }) == 6)
         _ = try await copy.importDeck(package, keepScheduling: false)
-        #expect(try await copy.library().total == 6)
+        #expect(try await copy.decks().reduce(0, { $0 + $1.totalIncludingChildren }) == 6)
         try await db.saveDeck("Sky", id: deck.id)
-        #expect(try await db.library().decks.first?.name == "Sky")
+        #expect(try await db.decks().first?.name == "Sky")
         try await db.deleteDeck(deck.id)
-        #expect(try await db.library().total == 0)
+        #expect(try await db.decks().reduce(0, { $0 + $1.totalIncludingChildren }) == 0)
+    }
+}
+
+// Exercise the same bounded SQLite projections as the TypeScript client.
+// Rendering, calendar boundaries and cover joins are tested in study-sync.
+extension Collection {
+    func todayTotals() throws -> Totals? {
+        let end = Date(timeIntervalSince1970: Double(try studyTiming().cutoff))
+        let start = try #require(Calendar.current.date(byAdding: .day, value: -1, to: end))
+        return try reviewDays([start, end].map { Int($0.timeIntervalSince1970 * 1000) }).first
+    }
+
+    func weekCounts() throws -> [Int] {
+        let timing = try studyTiming()
+        var counts = Array(repeating: 0, count: 7)
+        for row in try scheduledCounts(today: timing.today, cutoff: timing.cutoff) {
+            counts[row[0]] = row[1]
+        }
+        return counts
     }
 }

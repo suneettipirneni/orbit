@@ -1,19 +1,20 @@
-import { collection } from "@orbit/study-sync";
+import { homeQuery } from "@orbit/study-sync/home";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useLiveQuery, useQueryError } from "@orbit/sync-client/react";
 import { useFocusEffect } from "expo-router";
-import { db, message, type Library } from "./collection";
+import { db, message } from "./collection";
 import { syncClient } from "./sync";
 
-// Library, deck detail and statistics must agree about the same saved
-// grade. The native library already includes the tree. Reading it again
-// could show a new due count beside progress from the previous sync page.
+// One resource publishes the whole screen. If a grade lands between the
+// scheduler and history reads, the client discards the mixed snapshot.
 const library = syncClient.preload(
-  collection.queryOptions<Library | null>({
-    key: ["library"],
-    initialErrorValue: null,
-    load: async () => JSON.parse(await db.library()) as Library,
+  homeQuery({
+    decks: async () => JSON.parse(await db.decks()),
+    preferences: async () => JSON.parse(await db.libraryItems()),
+    timing: async () => JSON.parse(await db.studyTiming()),
+    reviews: async (boundaries) => JSON.parse(await db.reviewDays(boundaries)),
+    forecast: async (today, cutoff) => JSON.parse(await db.scheduledCounts(today, cutoff)),
   }),
 );
 

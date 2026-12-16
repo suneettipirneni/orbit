@@ -36,6 +36,6 @@ struct DeletionTests {
             try await phone.confirmDeletion(.deck, id: deck.id, revision: branch.revision)
         }
         #expect(try await phone.detail(turn.cardID).history.count == 1)
-        #expect(try await phone.library().total == 6)
+        #expect(try await phone.decks().reduce(0, { $0 + $1.totalIncludingChildren }) == 6)
     }
 }
