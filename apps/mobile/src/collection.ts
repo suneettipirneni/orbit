@@ -46,6 +46,7 @@ export const db = requireNativeModule<{
     listener: (change: { tables: string[]; rows?: import("@orbit/sync-client").RowBatch }) => void,
   ): { remove(): void };
   hasOrbitProfile(): boolean;
+  orbitAccountOrigin(): string | null;
   needsOrbitRecovery(): boolean;
   recoverOrbit(uri: string): Promise<void>;
   canRotateOrbit(): boolean;

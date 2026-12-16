@@ -46,7 +46,7 @@ export function endpoint(url: string) {
     parsed.password ||
     parsed.hash ||
     parsed.search ||
-    parsed.pathname !== "/v1/changes" ||
+    !/^(?:\/c\/[0-9a-f]{64})?\/v1\/changes$/.test(parsed.pathname) ||
     !(
       parsed.protocol === "https:" ||
       (parsed.protocol === "http:" && parsed.hostname === "127.0.0.1")

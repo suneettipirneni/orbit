@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
 import { db, report } from "./collection";
@@ -119,10 +119,25 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
       ],
     );
   }
+  let origin: string | null;
+  try {
+    origin = db.orbitAccountOrigin();
+  } catch (error) {
+    report(error);
+    return;
+  }
   Alert.alert(
     "Orbit Sync",
     "Choose which collection opens next time. Only the paired collection syncs.",
     [
+      ...(origin
+        ? [
+            {
+              text: "Account and devices",
+              onPress: () => void Linking.openURL(origin).catch(report),
+            },
+          ]
+        : []),
       { text: "Paired collection", onPress: () => select(true) },
       { text: "Switch to new keys", onPress: () => replace("rotate") },
       { text: "Recover from snapshot", onPress: () => replace("rebuild") },

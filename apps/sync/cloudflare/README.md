@@ -1,6 +1,6 @@
 # Orbit Sync on Cloudflare Workers
 
-Experimental deployment for a **fresh test collection**. Keep an independent backup.
+Private beta deployment for multiple accounts with host-assisted enrollment. Keep an independent backup.
 You can also [run the native Rust relay](../README.md) or use Orbit offline.
 
 ```text
@@ -19,11 +19,35 @@ in one SQLite transaction. If a second device submits a competing grade,
 its transaction sees the first decision. Only the data needs to survive
 a restart. The runtime can load the code again from the deployment.
 
-One Worker can serve many collections. Give each a distinct, stable HTTPS hostname.
-All devices for that hostname reach one SQLite writer. Different collections can
-progress independently. One very busy collection still shares one writer and its
+## Accounts and isolation
+
+One deployment supports many users on the same HTTPS hostname. Use one
+stable origin for passkeys. Account creation grants no collection access.
+
+```text
+Browser / desktop  --> /api/*                 --> Accounts (one per host)
+                                                    ^
+                                                    | check session + grant
+Device token       --> /c/<id>/v1/*           --> Collection (one per id)
+                                                    |
+                                                    +-- R2 <host>/c/<id>/...
+```
+
+The operator supplies the immutable Better Auth user ID in a private enrollment.
+Only the matching user can see the collection and approve its grants.
+The invitation's approval follows the first device that successfully claims it.
+Pausing, signing out of the approving session, or reaching its 30-day expiry
+stops subsequent transfers. Local study stays available. Sign in again and
+approve the device to deliver queued changes. The account service sees grant
+hashes and device metadata. It cannot replace a lost decryption key.
+
+Each collection has its own ordered writer. The directory is a shared dependency
+for live authorization, including a recheck after long polls and object reads.
+Load-test this path before increasing beta traffic. Watch the directory's
 [Durable Object limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
-No container, mounted disk or always-on process is required.
+The signing secret is generated once in the directory's SQLite database.
+The build generates initial SQL from the pinned Better Auth plugins. Future
+schema changes require a migration for existing directories.
 
 [The log](src/log.ts) stores packets smaller than 32 KiB inline. Larger packets go
 to R2 before the transaction publishes their digest. The transaction checks the
@@ -68,14 +92,20 @@ npx wrangler deploy
 ```
 
 Use the deployed workers.dev hostname or a custom domain routed to this Worker.
-From the repo root, replace the example host and collection path. Close Anki first.
+Create an account at the root of that hostname, then copy the Account ID
+from Account. Verify it with the intended owner directly. Email addresses
+are unverified. From the repo root replace the example host, ID and collection
+path. Close Anki first. Keep the same random collection ID through all steps.
 Choose a new output directory for each enrollment. Keep the directory private.
 
 ```sh
 host=orbit-sync.example.workers.dev
+account=REPLACE_WITH_ACCOUNT_ID
+id=$(openssl rand -hex 32)
+prefix="$host/c/$id"
 mkdir -p .orbit-data
-node apps/sync/enroll.ts "/path/to/User 1/collection.anki2" .orbit-data/pair "https://$host/v1/changes"
-node apps/sync/cloudflare/enrollment.ts .orbit-data/pair/relay .orbit-data/pair/enrollment.json
+node apps/sync/enroll.ts "/path/to/User 1/collection.anki2" .orbit-data/pair "https://$prefix/v1/changes"
+node apps/sync/cloudflare/enrollment.ts .orbit-data/pair/relay .orbit-data/pair/enrollment.json "$account" "My collection"
 cargo build --release --locked --manifest-path apps/sync/Cargo.toml
 ```
 
@@ -87,10 +117,19 @@ succeeds, publish the signed bootstrap and verify access with the owner CLI.
 ```sh
 export AWS_REGION=auto
 export AWS_ENDPOINT_URL_S3="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
-ORBIT_BLOB_URL="s3://orbit-sync/$host/seed" apps/sync/target/release/orbit-sync --publish-blobs .orbit-data/pair/relay
-(cd apps/sync/cloudflare && npx wrangler r2 object put "orbit-sync/$host/enrollment.json" --file ../../../.orbit-data/pair/enrollment.json --remote)
+ORBIT_BLOB_URL="s3://orbit-sync/$prefix/seed" apps/sync/target/release/orbit-sync --publish-blobs .orbit-data/pair/relay
+(cd apps/sync/cloudflare && npx wrangler r2 object put "orbit-sync/$prefix/enrollment.json" --file ../../../.orbit-data/pair/enrollment.json --remote)
+node apps/sync/devices.ts .orbit-data/pair ids .orbit-data/pair/join.orbit
+# The first authenticated request initializes the registry. Expect 401 until approved.
 node apps/sync/devices.ts .orbit-data/pair list
 ```
+
+Refresh the account page and match the printed IDs. Approve the Mac and
+invitation before joining. Approve Device management only for owner commands,
+then repeat the list command. Desktop Settings → Account uses the same origin.
+On a paired iPhone use + → Orbit Sync → Account and devices to open Safari.
+Repeat with a fresh ID and directory for each collection. Registration is
+public, while storage provisioning requires operator access to R2.
 
 Never upload the owner credentials, device files or collection keys. Follow
 [Join from another device](../README.md#join-from-another-device) and
@@ -98,8 +137,9 @@ Never upload the owner credentials, device files or collection keys. Follow
 
 ## Operational boundaries
 
-- Only fresh signed enrollments are supported. Existing relay migration, account-bound
-  collections and Better Auth are outside this deployment.
+- Only fresh signed enrollments are supported. Existing unscoped /v1 URLs
+  retain token-only access to the original separate demo collection. Signing
+  in never converts those grants. Use the scoped URL above for new users.
 - The first successful initialization copies the bootstrap into SQLite once. Replacing
   enrollment.json cannot rotate access. Deleting the Durable Object or reusing its
   bootstrap under another hostname can restore old grants and lose history.

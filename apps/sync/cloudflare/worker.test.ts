@@ -29,7 +29,10 @@ async function worker(t: TestContext) {
     ],
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
-    durableObjects: { COLLECTIONS: { className: "Collection", useSQLite: true } },
+    durableObjects: {
+      ACCOUNTS: { className: "Accounts", useSQLite: true },
+      COLLECTIONS: { className: "Collection", useSQLite: true },
+    },
     r2Buckets: ["BLOBS"],
   });
   let mf = new Miniflare(options);
@@ -251,4 +254,126 @@ test("an empty deployment answers health checks and refuses sync until enrolled"
     headers: { authorization: "Bearer " + credential() },
   });
   assert.equal(response.status, 503);
+});
+
+test("two accounts on one origin approve only their own grants and sign-out blocks replay", async (t) => {
+  const { url, bucket, relay, owner, config, connect, mac } = await worker(t);
+  const second = fixture(t);
+  async function api(path: string, cookie = "", data?: object) {
+    return fetch(new URL("/api/" + path, url), {
+      method: data ? "POST" : "GET",
+      headers: { origin: url.origin, cookie, "content-type": "application/json" },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  }
+  async function signup(name: string) {
+    const response = await api("auth/sign-up/email", "", {
+      email: name + "@example.com",
+      name,
+      password: credential(),
+    });
+    assert.equal(response.status, 200);
+    const cookie = response.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const read = async () => {
+      const r = await api("account", cookie);
+      assert.equal(r.status, 200);
+      return r.json();
+    };
+    const { id, collections } = await read();
+    assert.deepEqual(collections, []);
+    return { id, cookie, read };
+  }
+  const a = await signup("alice"),
+    b = await signup("bob");
+  const id = credential(),
+    other = credential();
+  async function install(key: string, userId: string, directory: string, token: string) {
+    await bucket.put(
+      url.hostname + "/c/" + key + "/enrollment.json",
+      enrollment(directory, userId),
+    );
+    const list = () =>
+      fetch(new URL("/c/" + key + "/v1/sessions", url), {
+        method: "POST",
+        headers: { authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "list" }),
+      });
+    assert.equal((await list()).status, 401);
+    return list;
+  }
+  const list = await install(id, a.id, relay, owner.token);
+  const listB = await install(other, b.id, second.relay, second.owner.token);
+  const [collection] = (await a.read()).collections;
+  assert.equal(collection.id, id);
+  assert(
+    collection.devices.some((d: { id: string }) => d.id === verifier(owner.token).slice(0, 16)),
+  );
+  assert.deepEqual(
+    (await b.read()).collections.map((c: { id: string }) => c.id),
+    [other],
+  );
+  const command = { collection: id, device: verifier(owner.token).slice(0, 16), enable: true };
+  assert.equal((await api("access", b.cookie, command)).status, 404);
+  assert.equal((await api("access", a.cookie, command)).status, 204);
+  assert.equal((await list()).status, 200);
+  assert.equal((await listB()).status, 401);
+  // A valid sign-in only identifies the account. Each grant still needs
+  // approval, including a one-time invitation used to install a second copy.
+  config.url = owner.url = new URL("/c/" + id + "/v1/changes", url).href;
+  const approve = async (token: string, enable = true) => {
+    const r = await api("access", a.cookie, {
+      ...command,
+      device: verifier(token).slice(0, 16),
+      enable,
+    });
+    assert.equal(r.status, 204);
+  };
+  const invite = await publishSeed(mac, relay, { ...config, token: credential() });
+  await manage(owner, { action: "invite", token: invite.token });
+  for (const digest of readdirSync(join(relay, "objects")))
+    await bucket.put(
+      url.hostname + "/c/" + id + "/seed/" + digest,
+      readFileSync(join(relay, "objects", digest)),
+    );
+  await approve(invite.token);
+  const target = join(relay, "..", "joined");
+  await joinReplica(invite, target, signal());
+  const token = JSON.parse(readFileSync(join(target, "orbit-sync.json"), "utf8")).token;
+  const peer = connect(target, undefined, token);
+  const desktop = connect(mac);
+  grade(desktop.db, "good");
+  assert.equal((await step(desktop)).accessDenied, true);
+  assert.equal(desktop.status().pending, 1);
+  await approve(config.token);
+  await step(desktop);
+  await step(peer);
+  assert.deepEqual(peer.db.query("SELECT ease FROM revlog"), [[3]]);
+  const wrong = await fetch(new URL("/c/" + other + "/v1/changes", url), {
+    method: "POST",
+    headers: { authorization: "Bearer " + token },
+    body: "{}",
+  });
+  assert.equal(wrong.status, 401);
+  const code = async (path: string, data: object) =>
+    fetch(new URL("/api/auth/device/" + path, url), {
+      method: "POST",
+      headers: { origin: url.origin, "x-orbit-desktop": "1", "content-type": "application/json" },
+      body: JSON.stringify({ client_id: "orbit-desktop", ...data }),
+    });
+  const { user_code, device_code } = await (await code("code", {})).json();
+  assert.equal((await api("auth/device/approve", a.cookie, { userCode: user_code })).status, 200);
+  const { access_token } = await (
+    await code("token", { device_code, grant_type: "urn:ietf:params:oauth:grant-type:device_code" })
+  ).json();
+  const session = await fetch(new URL("/api/account", url), {
+    headers: { "x-orbit-desktop": "1", authorization: "Bearer " + access_token },
+  });
+  assert.equal((await session.json()).id, a.id);
+  assert.equal((await api("auth/passkey/generate-register-options", a.cookie, {})).status, 200);
+  assert.equal((await api("auth/sign-out", a.cookie, {})).status, 200);
+  assert.equal((await list()).status, 401);
+  assert.equal((await step(peer)).accessDenied, true);
 });

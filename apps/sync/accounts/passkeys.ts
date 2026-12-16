@@ -1,7 +1,7 @@
 import { passkey, getAuthenticatorName } from "@better-auth/passkey";
 import { APIError } from "better-auth/api";
 import { randomUUID } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { Store } from "./approvals.ts";
 import { z } from "zod";
 
 export const signup = z.object({
@@ -42,7 +42,7 @@ export function passkeys(url: URL) {
   });
 }
 
-export function loginMethods(db: DatabaseSync, userId: string) {
+export function loginMethods(db: Store, userId: string) {
   const keys = db
     .prepare("SELECT id,name,createdAt FROM passkey WHERE userId=? ORDER BY createdAt")
     .all(userId) as { id: string; name: string; createdAt: string }[];
@@ -56,12 +56,12 @@ export function loginMethods(db: DatabaseSync, userId: string) {
 
 // A single conditional delete prevents concurrent removals from leaving a
 // passkey-only account with no way to sign in.
-export function removePasskey(db: DatabaseSync, userId: string, id: string) {
+export function removePasskey(db: Store, userId: string, id: string) {
   return (
     db
-      .prepare(`DELETE FROM passkey WHERE userId=?1 AND id=?2 AND
-    (EXISTS (SELECT 1 FROM passkey WHERE userId=?1 AND id<>?2) OR
-     EXISTS (SELECT 1 FROM account WHERE userId=?1 AND providerId='credential' AND password IS NOT NULL))`)
-      .run({ "?1": userId, "?2": id }).changes === 1
+      .prepare(`DELETE FROM passkey WHERE userId=? AND id=? AND
+    (EXISTS (SELECT 1 FROM passkey WHERE userId=? AND id<>?) OR
+     EXISTS (SELECT 1 FROM account WHERE userId=? AND providerId='credential' AND password IS NOT NULL))`)
+      .run(userId, id, userId, id, userId).changes === 1
   );
 }

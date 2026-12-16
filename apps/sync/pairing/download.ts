@@ -59,7 +59,7 @@ export async function readSeedManifest(
     if (!sealed || digest(sealed) !== id) {
       if (source === "local") throw Error("Missing or corrupt local seed object.");
       const timeout = AbortSignal.timeout(30000);
-      const response = await fetch(new URL("/v1/objects/" + id, url), {
+      const response = await fetch(new URL("objects/" + id, url), {
         signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
         redirect: "error",
         credentials: "omit",

@@ -1,25 +1,45 @@
 import { DurableObject } from "cloudflare:workers";
 import { Access, type Enrollment, type Command } from "./access";
 import { Blobs } from "./blobs";
-import { Readers, requireThat } from "./common";
+import { Readers, requireThat, body } from "./common";
 import { append, compatible, head, install, page, type Exchange, type Stream } from "./log";
 import { currentProtocol } from "./versions";
 import { decode } from "../dist/orbit_sync.js";
 
-type Env = { COLLECTIONS: DurableObjectNamespace<Collection>; BLOBS: R2Bucket };
+import { Accounts } from "./accounts";
+import { policy } from "../../accounts/handler.ts";
+export { Accounts };
+export type Env = {
+  ACCOUNTS: DurableObjectNamespace<Accounts>;
+  ASSETS: Fetcher;
+  COLLECTIONS: DurableObjectNamespace<Collection>;
+  BLOBS: R2Bucket;
+};
 
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
     if (url.pathname === "/healthz") return new Response(null, { status: 204 });
-    if (!url.pathname.startsWith("/v1/")) return new Response(null, { status: 404 });
-    // Anonymous probes should never start an object or read the bucket.
-    // The collection still verifies the credential and its role on every request.
-    if (!request.headers.has("authorization")) return new Response(null, { status: 401 });
-    // Pairing clients use absolute /v1 paths. Give each collection its
-    // own hostname so every route (including media) has the same owner.
+    // Never let an HTTP request initialize the passkey origin or set
+    // non-secure cookies for the production account directory.
+    if (url.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(url.hostname))
+      return new Response(null, { status: 403 });
     try {
-      return await env.COLLECTIONS.getByName(url.hostname).fetch(request);
+      if (url.pathname.startsWith("/api/"))
+        return await env.ACCOUNTS.getByName(url.hostname).fetch(request);
+      if (["/", "/account.js", "/account.css", "/icon.svg"].includes(url.pathname) && env.ASSETS) {
+        const asset = await env.ASSETS.fetch(request);
+        const result = new Response(asset.body, asset);
+        result.headers.set("content-security-policy", policy);
+        result.headers.set("x-content-type-options", "nosniff");
+        result.headers.set("referrer-policy", "no-referrer");
+        result.headers.set("cache-control", "no-store");
+        return result;
+      }
+      const route = /^(\/c\/[a-f0-9]{64})?\/v1\//.exec(url.pathname);
+      if (!route) return new Response(null, { status: 404 });
+      if (!request.headers.has("authorization")) return new Response(null, { status: 401 });
+      return await env.COLLECTIONS.getByName(url.hostname + (route[1] ?? "")).fetch(request);
     } catch {
       // Initialization can fail before Collection.fetch runs, for example
       // between deploying the Worker and uploading the first enrollment.
@@ -28,26 +48,12 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-async function body(request: Request, limit: number) {
-  requireThat(request.body);
-  const reader = request.body.getReader();
-  const chunks = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    requireThat(size <= limit, 413);
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
 export class Collection extends DurableObject<Env> {
   private sql = this.ctx.storage.sql;
   private readers = { changes: new Readers(), media: new Readers() };
   private access!: Access;
   private blobs!: Blobs;
+  private directory?: { host: string; id: string };
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -55,6 +61,8 @@ export class Collection extends DurableObject<Env> {
       const host = ctx.id.name;
       requireThat(host, 503);
       this.blobs = new Blobs(env.BLOBS, host);
+      const [origin, id] = host.split("/c/");
+      if (id) this.directory = { host: origin, id };
       if (
         !this.sql
           .exec("SELECT name FROM sqlite_master WHERE type='table' AND name='service'")
@@ -63,7 +71,18 @@ export class Collection extends DurableObject<Env> {
         const seed = await env.BLOBS.get(host + "/enrollment.json");
         requireThat(seed && seed.size < 65536, 503);
         const enrollment = await seed.json<Enrollment>();
+        // The original unscoped endpoint is reserved for the legacy demo.
+        // A scoped enrollment can never fall back to token-only access.
+        requireThat(Boolean(id) === Boolean(enrollment.userId), 503);
         ctx.storage.transactionSync(() => {
+          if (id) {
+            this.sql.exec("CREATE TABLE binding(userId TEXT NOT NULL,name TEXT NOT NULL)");
+            this.sql.exec(
+              "INSERT INTO binding VALUES(?,?)",
+              enrollment.userId,
+              enrollment.name ?? "My collection",
+            );
+          }
           Access.install(this.sql, enrollment, host);
           install(this.sql);
         });
@@ -71,7 +90,42 @@ export class Collection extends DurableObject<Env> {
       const registry = this.sql.exec("SELECT host,generation FROM service").one();
       requireThat(registry.host === host, 503);
       this.access = new Access(this.sql, String(registry.generation));
+      if (id) {
+        const binding = this.sql.exec("SELECT userId,name FROM binding").one();
+        await env.ACCOUNTS.getByName(origin).bind(id, String(binding.userId), String(binding.name));
+      }
     });
+  }
+
+  // Internal RPC only. The directory looks up the collection by authenticated
+  // user before calling this. Never return the bearer tokens or signatures.
+  grants() {
+    return this.sql
+      .exec(`SELECT g.verifier AS hash,g.client,i.verifier AS invitation,g.created,g.seen,
+    CASE WHEN g.role='invite' AND g.seen<=unixepoch()-86400 THEN 'expired'
+         WHEN g.role='device' AND g.seen<=unixepoch()-2592000 THEN 'paused'
+         ELSE 'available' END AS status
+    FROM grants g LEFT JOIN grants i ON i.claimed=g.verifier AND i.role='invite'
+    WHERE g.revoked=0 AND g.claimed IS NULL ORDER BY g.created,g.rowid`)
+      .toArray() as import("../../accounts/approvals.ts").Grant[];
+  }
+
+  private async check(request: Request, role: "device" | "owner" | "invite") {
+    if (!this.directory) {
+      this.access.authorize(request, role);
+      return;
+    }
+    const hash = this.access.authorize(request, role, false);
+    const { host, id } = this.directory;
+    const grant = this.sql.exec("SELECT issuer FROM grants WHERE verifier=?", hash).one();
+    // Device approval follows the invitation through its one successful claim.
+    requireThat(
+      await this.env.ACCOUNTS.getByName(host).approved(id, String(grant.issuer || hash)),
+      401,
+    );
+    // A revoke could have landed during the RPC. Only a fully authorized
+    // request may keep an otherwise idle device alive.
+    this.access.authorize(request, role);
   }
 
   async fetch(request: Request) {
@@ -89,7 +143,7 @@ export class Collection extends DurableObject<Env> {
 
   private async route(request: Request) {
     const url = new URL(request.url);
-    const path = url.pathname;
+    const path = url.pathname.replace(/^\/c\/[a-f0-9]{64}\//, "/");
     const post = request.method === "POST";
     if (path === "/v1/changes" || path === "/v1/media") {
       requireThat(post, 405);
@@ -97,9 +151,9 @@ export class Collection extends DurableObject<Env> {
     }
     if (path.startsWith("/v1/objects/")) {
       requireThat(request.method === "GET", 405);
-      this.access.authorize(request, "device");
+      await this.check(request, "device");
       const bytes = await this.blobs.get("seed", path.slice("/v1/objects/".length));
-      this.access.authorize(request, "device");
+      await this.check(request, "device");
       return new Response(bytes, {
         headers: {
           "content-type": "application/octet-stream",
@@ -110,7 +164,7 @@ export class Collection extends DurableObject<Env> {
     }
     requireThat(["/v1/service", "/v1/sessions", "/v1/pair"].includes(path), 404);
     const role = path === "/v1/pair" ? "invite" : "owner";
-    this.access.authorize(request, role);
+    await this.check(request, role);
     if (path === "/v1/service" && request.method === "GET") {
       const { paused, revision } = this.sql.exec("SELECT paused,revision FROM service").one();
       const usage = (stream: Stream) => {
@@ -134,6 +188,7 @@ export class Collection extends DurableObject<Env> {
     requireThat(post, 405);
     const command: Command = JSON.parse(await body(request, 1024));
     requireThat(command && typeof command === "object");
+    await this.check(request, role);
     const response = this.ctx.storage.transactionSync(() => {
       const verifier = this.access.authorize(request, role);
       if (path === "/v1/pair") this.access.claim(request, verifier, command);
@@ -158,24 +213,26 @@ export class Collection extends DurableObject<Env> {
   }
 
   private async exchange(request: Request, stream: Stream) {
-    const authorize = () => this.access.authorize(request, "device");
-    authorize();
+    this.access.authorize(request, "device", false);
     const delta = request.headers.get("orbit-delta") === "1";
     const input: Exchange = JSON.parse(decode(await body(request, 8 * 1024 * 1024), delta));
-    authorize();
+    await this.check(request, "device");
     compatible(this.sql, stream, input);
     const readers = this.readers[stream];
     if (input.wait && !input.packets.length && head(this.sql, stream).cursor === input.cursor)
       await readers.wait(request.signal);
     const objects = await Promise.all(input.packets.map((p) => this.blobs.stage(p.body)));
+    // Inline packets never leave the object. Recheck after a long poll or
+    // R2 staging, where another session can revoke access during the wait.
+    if (input.wait || objects.some((o) => o.inline === null)) await this.check(request, "device");
     const { tip, changed } = this.ctx.storage.transactionSync(() => {
       // Access may have changed while waiting on a body, poll or bucket.
-      authorize();
+      this.access.authorize(request, "device");
       return append(this.sql, stream, input, objects);
     });
     if (changed) readers.wake();
     const result = await page(this.sql, stream, input, tip, delta, this.blobs);
-    authorize();
+    await this.check(request, "device");
     return Response.json(result);
   }
 }

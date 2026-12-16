@@ -10,7 +10,7 @@ export function ownerRequest(
   path: "/v1/sessions" | "/v1/service" | "/v1/service?history=1",
   command?: object,
 ) {
-  return fetch(new URL(path, endpoint(owner.url)), {
+  return fetch(new URL(path.slice("/v1/".length), endpoint(owner.url)), {
     method: command ? "POST" : "GET",
     headers: { Authorization: "Bearer " + owner.token, "Content-Type": "application/json" },
     body: command ? JSON.stringify(command) : undefined,

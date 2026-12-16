@@ -30,3 +30,18 @@ export class Readers {
     });
   }
 }
+
+export async function body(request: Request, limit: number) {
+  requireThat(request.body);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    requireThat(size <= limit, 413);
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}

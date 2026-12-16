@@ -62,13 +62,18 @@ export function installSyncAccount(
   let memoryOnly = false;
   const config = join(folder, "orbit-sync.json");
   let device: string | undefined;
+  let pairedOrigin: string | undefined;
   if (existsSync(config)) {
-    const { token } = JSON.parse(readFileSync(config, "utf8"));
+    const { token, url } = JSON.parse(readFileSync(config, "utf8"));
+    // Only the hosted path guarantees the account page is on this origin.
+    // A self-hosted Rust relay may use a separate account server.
+    if (typeof url === "string" && /^https:\/\/[^/]+\/c\/[a-f0-9]{64}\/v1\/changes$/.test(url))
+      pairedOrigin = new URL(url).origin;
     device = createHash("sha256").update(token).digest("hex").slice(0, 16);
   }
   const status = (): AccountPreferences => ({
     device,
-    origin: login?.origin ?? challenge?.origin,
+    origin: login?.origin ?? challenge?.origin ?? pairedOrigin,
     code: challenge?.code,
     memoryOnly,
   });

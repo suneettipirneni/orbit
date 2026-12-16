@@ -14,5 +14,8 @@
     "miniflare": "5.20261208.1",
     "typescript": "5.9.3",
     "wrangler": "4.173.1"
+  },
+  "dependencies": {
+    "kysely": "0.29.9"
   }
 }

@@ -39,7 +39,7 @@ export async function claim(invite: Invite, cache: string, target: string, signa
     await file.close();
   }
   const timeout = AbortSignal.timeout(15000);
-  const response = await fetch(new URL("/v1/pair", server), {
+  const response = await fetch(new URL("pair", server), {
     method: "POST",
     headers: { Authorization: "Bearer " + invite.token, "Content-Type": "application/json" },
     body: JSON.stringify({ client: "desktop", verifier: verifier(token) }),

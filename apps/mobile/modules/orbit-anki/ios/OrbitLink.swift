@@ -15,10 +15,25 @@ struct OrbitLink: Codable, Sendable {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
+    // A hosted collection has one extra opaque path prefix. Derive the
+    // account page from a validated link so no token ever reaches Safari.
+    static func hosted(_ url: URL) -> Bool {
+        let parts = url.pathComponents
+        return parts.count == 5 && parts[1] == "c" && validID(parts[2])
+            && url.path == "/c/\(parts[2])/v1/changes"
+    }
+
+    var accountOrigin: String? {
+        guard Self.hosted(url) else { return nil }
+        var origin = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        origin?.path = "/"
+        return origin?.url?.absoluteString
+    }
+
     static func validate(_ url: URL, token: String) throws {
         guard url.scheme == "https" || (url.scheme == "http" && url.host == "127.0.0.1"),
               url.host?.isEmpty == false, url.user == nil, url.password == nil,
-              url.path == "/v1/changes", url.query == nil, url.fragment == nil,
+              (url.path == "/v1/changes" || hosted(url)), url.query == nil, url.fragment == nil,
               validID(token) else { throw OrbitError("Invalid Orbit Sync endpoint.") }
     }
 

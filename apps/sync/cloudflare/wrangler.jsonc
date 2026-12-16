@@ -3,7 +3,16 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "durable_objects": { "bindings": [{ "name": "COLLECTIONS", "class_name": "Collection" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Collection"] }],
+  "assets": { "directory": "../dist/accounts", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      { "name": "COLLECTIONS", "class_name": "Collection" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Collection"] },
+    { "tag": "v2", "new_sqlite_classes": ["Accounts"] },
+  ],
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "orbit-sync" }],
 }

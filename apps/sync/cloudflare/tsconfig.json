@@ -6,6 +6,8 @@
     "lib": ["ES2023"],
     "types": ["@cloudflare/workers-types", "node"],
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "strict": true,
     "noEmit": true
   },

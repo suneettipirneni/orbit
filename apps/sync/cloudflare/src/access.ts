@@ -5,7 +5,7 @@ import { delegate, verifyGrant, type Grant, type Role } from "./membership";
 import { digest, hash, requireThat } from "./common";
 
 const idle = 30 * 86400;
-export type Enrollment = { generation: string; grants: Grant[] };
+export type Enrollment = { userId?: string; name?: string; generation: string; grants: Grant[] };
 export type Command = Grant & { action: string; id: string; revision: number; paused: boolean };
 
 export class Access {
@@ -61,7 +61,7 @@ export class Access {
     verifyGrant(this.generation, g, invitation.delegate);
   }
 
-  authorize(request: Request, role: Role) {
+  authorize(request: Request, role: Role, touch = true) {
     const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("authorization") ?? "")?.[1];
     requireThat(token, 401);
     const verifier = hash(token);
@@ -79,7 +79,7 @@ export class Access {
     this.verify(row);
     if (role !== "owner")
       requireThat(!this.sql.exec("SELECT paused FROM service").one().paused, 503);
-    if (role === "device" && Number(row.age) >= 60)
+    if (touch && role === "device" && Number(row.age) >= 60)
       this.sql.exec("UPDATE grants SET seen=unixepoch() WHERE verifier=?", verifier);
     return verifier;
   }

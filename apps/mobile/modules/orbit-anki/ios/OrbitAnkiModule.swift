@@ -46,6 +46,9 @@ public final class OrbitAnkiModule: Module {
         // Keep the profile chooser available if the selected copy needs
         // repair. The user can still switch explicitly to the original.
         Function("hasOrbitProfile") { OrbitProfile.installed || OrbitProfile.selected }
+        Function("orbitAccountOrigin") { () throws -> String? in
+            try OrbitLink.read(OrbitPairing.paired)?.accountOrigin
+        }
         Function("selectOrbitProfile") { (paired: Bool) throws in
             try OrbitProfile.choose(paired)
         }

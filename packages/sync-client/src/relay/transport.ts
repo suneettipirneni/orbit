@@ -38,12 +38,12 @@ export function createTransport({
       !(endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1")) ||
     endpoint.username ||
     endpoint.password ||
-    endpoint.pathname !== "/v1/changes" ||
+    !/^(?:\/c\/[0-9a-f]{64})?\/v1\/changes$/.test(endpoint.pathname) ||
     endpoint.search ||
     endpoint.hash
   )
     throw Error("Invalid sync endpoint or token.");
-  if (channel === "media") endpoint.pathname = "/v1/media";
+  if (channel === "media") endpoint.pathname = new URL("media", endpoint).pathname;
 
   const collection = channel === "collection";
   // A buffered request cannot change the negotiated encoding, upload

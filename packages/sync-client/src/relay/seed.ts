@@ -24,7 +24,7 @@ export async function fetchSeedObject(
   if (!/^[a-f0-9]{64}$/.test(id)) throw Error("Invalid initial attachment identifier.");
   const response =
     inline ??
-    (await send(new URL("/v1/objects/" + id, endpoint).href, {
+    (await send(new URL("objects/" + id, endpoint).href, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
       redirect: "error",
       credentials: "omit",
