@@ -26,6 +26,7 @@ import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
+import { reviewWrite } from "../src/review-write";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReadingCard } from "../src/face";
 import { GlassView } from "expo-glass-effect";
@@ -83,15 +84,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       ),
     {
       id: turn?.id,
-      lane: "review",
+      ...reviewWrite,
     },
   );
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
   const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
-  const bury = useMutation((id: string) => db.buryReview(id), { lane: "review" });
-  const undoRating = useMutation((step: number) => db.undoReview(step), { lane: "review" });
+  const bury = useMutation((id: string) => db.buryReview(id), reviewWrite);
+  const undoRating = useMutation((step: number) => db.undoReview(step), reviewWrite);
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
   const [selected, select] = useOptimistic<Grade | undefined>(undefined);
