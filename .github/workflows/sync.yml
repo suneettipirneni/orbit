@@ -50,6 +50,8 @@ jobs:
           rustup update stable --no-self-update
           rustup target add aarch64-apple-ios-sim
           pnpm install --frozen-lockfile
+      - name: Check SQLite commit tracking
+        run: cargo test --locked --manifest-path packages/sync-client/sqlite/Cargo.toml
       - name: Verify Rust sync engine line and function coverage
         run: |
           rustup component add llvm-tools-preview

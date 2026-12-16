@@ -6,7 +6,13 @@ import { createSyncClient } from "@orbit/sync-client";
 import { reviewWrite } from "../src/review-write.ts";
 
 test("local reviews refresh the covered library without focus or sync", async (t) => {
-  const client = createSyncClient();
+  let commit!: (names: readonly string[]) => void;
+  const client = createSyncClient({
+    subscribeTables(listener) {
+      commit = listener;
+      return () => {};
+    },
+  });
   t.after(() => client.dispose());
   let available = 3;
   const library = client.preload(
@@ -15,11 +21,20 @@ test("local reviews refresh the covered library without focus or sync", async (t
   await library.ready;
   equal(library.getSnapshot(), 3);
 
-  await client.mutate(() => --available, undefined, reviewWrite);
+  await client.mutate(
+    () => {
+      available--;
+      commit(["revlog", "cards"]);
+    },
+    undefined,
+    reviewWrite,
+  );
   await setImmediate();
   equal(library.getSnapshot(), 2);
 
-  await client.mutate(() => ++available, undefined, reviewWrite);
+  // A peer replay reaches the exact same view without a JS mutation.
+  available++;
+  commit(["cards"]);
   await setImmediate();
   equal(library.getSnapshot(), 3);
 });

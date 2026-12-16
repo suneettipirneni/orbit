@@ -191,3 +191,25 @@ test("a delayed notification already present in the initial snapshot cannot dupl
   assert.deepEqual(page.getSnapshot(), [{ id: 2 }]);
   assert.equal(reads(), 3);
 });
+
+test("a table feed routes one transaction once per matching query, even offline", async () => {
+  let emit;
+  let stops = 0;
+  const client = createSyncClient({ subscribeTables(listener) {
+    emit = listener;
+    return () => stops++;
+  }});
+  let reads = 0;
+  const table = defineTable({name:"orders", primaryKey:"id", observes:["lines"], read: () => [{id:++reads}]});
+  const view = client.preload(table);
+  await view.ready;
+  client.disconnect();
+  emit(["unrelated"]);
+  assert.equal(reads, 1);
+  emit(["orders","lines"]);
+  await setImmediate();
+  assert.deepEqual(view.getSnapshot(), [{id:2}]);
+  client.dispose();
+  client.dispose();
+  assert.equal(stops,1);
+});

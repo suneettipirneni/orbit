@@ -11,9 +11,10 @@ import type { LiveQuery } from "./types.ts";
 import { maintain } from "./maintain.ts";
 
 type Columns<R, V> = { [K in keyof R]-?: R[K] extends V ? K : never }[keyof R] & string;
-type Column<R> = Columns<R, string | number | boolean>;
+type Ordered<R> = Columns<R, string> | Columns<R, number>;
+type Column<R> = Ordered<R> | Columns<R, boolean>;
 type Operator = "=" | "!=" | "<" | "<=" | ">" | ">=";
-type Filter<R> = readonly [Column<R>, Operator, R[Column<R>]];
+type Filter<R> = readonly [Column<R>, Operator, R[keyof R]];
 type Order<R> = readonly [Column<R>, "asc" | "desc"];
 
 export type RowChange<R> = { before: R; after?: R } | { before?: undefined; after: R };
@@ -21,14 +22,21 @@ export type RowChange<R> = { before: R; after?: R } | { before?: undefined; afte
 export interface TableSource<R> {
   /** Unique within a client. Rows and their scalar fields must be immutable. */
   name: string;
-  primaryKey: Columns<R, string | number>;
+  primaryKey: Ordered<R>;
+  /** Additional inputs of a computed native table. Its own name is implicit. */
+  observes?: readonly string[];
+  refreshWhenInactive?: boolean;
   read(signal: AbortSignal): readonly R[] | Promise<readonly R[]>;
   /** Emit ordered, committed batches only. Omit the batch to request a fresh snapshot. */
-  subscribe(listener: (changes?: readonly RowChange<R>[]) => void): () => void;
+  subscribe?(listener: (changes?: readonly RowChange<R>[]) => void): () => void;
 }
 
 export interface TableQuery<R> extends LiveQuery<readonly R[]> {
-  where<K extends Column<R>>(field: K, op: Operator, value: NoInfer<R[K]>): TableQuery<R>;
+  where<K extends Column<R>>(
+    field: K,
+    op: NoInfer<K> extends Ordered<R> ? Operator : "=" | "!=",
+    value: NoInfer<R[K]>,
+  ): TableQuery<R>;
   orderBy(field: Column<R>, direction?: "asc" | "desc"): TableQuery<R>;
   limit(count: number): TableQuery<R>;
 }
@@ -66,15 +74,18 @@ export function defineTable<R extends object>(source: TableSource<R>): TableQuer
     }
     return {
       key: JSON.stringify({ table: source.name, filters, order, limit }),
+      dependencies: [source.name, ...(source.observes ?? [])],
+      refreshWhenInactive: source.refreshWhenInactive,
       async load(signal) {
         const rows = await source.read(signal);
         return rows.filter(accepts).sort(compare).slice(0, limit);
       },
-      observe(commit) {
-        return source.subscribe((changes) =>
-          commit(changes && ((rows) => maintain(rows, changes, accepts, compare, limit))),
-        );
-      },
+      observe: source.subscribe
+        ? (commit) =>
+            source.subscribe!((changes) =>
+              commit(changes && ((rows) => maintain(rows, changes, accepts, compare, limit))),
+            )
+        : undefined,
       where(field, op, value) {
         // JSON would otherwise give Infinity and NaN the same cache key.
         if (typeof value === "number" && !Number.isFinite(value))

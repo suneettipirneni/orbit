@@ -200,7 +200,7 @@ export function CardBrowser({
     writeSort(search.mode, sort);
     changeSearch({ ...search, page: 0, sort }, true);
   }
-  const sets = useStudySets(search, draft, batch, revision, changeSearch, desktop, initialSet);
+  const sets = useStudySets(search, draft, batch, changeSearch, desktop, initialSet);
   const filters = useBrowserFilters(sets.draft.trim(), search.scope, (query, scope) => {
     if (!batch.saving) changeSearch({ ...search, page: 0, query: sets.wrap(query), scope });
   });

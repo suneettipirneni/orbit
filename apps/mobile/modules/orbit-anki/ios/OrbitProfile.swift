@@ -20,15 +20,15 @@ enum OrbitProfile {
         UserDefaults.standard.bool(forKey: preference)
     }
 
-    static func open() -> Collection {
-        if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true) }
+    static func open(tablesChanged: @escaping @Sendable ([String]) -> Void = { _ in }) -> Collection {
+        if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true, tablesChanged: tablesChanged) }
         #if DEBUG
         let replica = URL.documentsDirectory.appending(path: "Orbit Replica")
         if FileManager.default.fileExists(atPath: replica.appending(path: "orbit-sync.json").path) {
-            return Collection(folder: replica, requiresPairing: true)
+            return Collection(folder: replica, requiresPairing: true, tablesChanged: tablesChanged)
         }
         #endif
-        return Collection(widgetFile: WidgetSnapshot.file)
+        return Collection(widgetFile: WidgetSnapshot.file, tablesChanged: tablesChanged)
     }
 
     static func choose(_ paired: Bool) throws {

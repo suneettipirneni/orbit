@@ -2001,6 +2001,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sync-sqlite",
  "tempfile",
  "unicase",
  "unicode-normalization",
@@ -3188,6 +3189,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "sync-sqlite"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
 ]
 
 [[package]]

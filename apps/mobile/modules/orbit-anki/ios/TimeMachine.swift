@@ -53,6 +53,7 @@ extension Collection {
     func clearHistory() throws {
         for file in try journals() { try FileManager.default.removeItem(at: file) }
         inverses.removeAll()
+        tablesChanged(["timeline"])
     }
 
     func record(_ events: [HistoryEvent], step: Int? = nil) throws {
@@ -76,6 +77,7 @@ extension Collection {
             try handle.seekToEnd()
             try handle.write(contentsOf: line)
         }
+        tablesChanged(["timeline"])
         if let step {
             inverses[step] = events
             if inverses.count > 100, let first = inverses.keys.min() { inverses.removeValue(forKey: first) }

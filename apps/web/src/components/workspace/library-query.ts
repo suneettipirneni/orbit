@@ -1,4 +1,4 @@
-import { reviewProgress } from "@orbit/study-sync";
+import { collection } from "@orbit/study-sync";
 import type { SyncClient } from "@orbit/sync-client";
 import { getLibrary } from "../../lib/api";
 
@@ -6,7 +6,7 @@ import { getLibrary } from "../../lib/api";
 // Retry screen. Later failures leave the last usable library mounted.
 export function preloadLibrary(client: SyncClient) {
   return client.preload(
-    reviewProgress.queryOptions<Awaited<ReturnType<typeof getLibrary>> | null>({
+    collection.queryOptions<Awaited<ReturnType<typeof getLibrary>> | null>({
       key: ["workspace", "library"],
       initialErrorValue: null,
       load: getLibrary,

@@ -108,6 +108,8 @@ async function dispatch(
   } finally {
     if (current.released) owner = undefined;
     else {
+      const tables = current.takeTableChanges();
+      if (before !== current.privateRevision()) tables.push("timeline");
       // Read both sources. Anki's undo signature misses some committed
       // writes, and local profiles have no Orbit journal at all.
       const scope = current.orbit?.localCommit();
@@ -116,9 +118,9 @@ async function dispatch(
       if (history && !scope) current.outlook.observe([]);
       // Only a journal commit creates an upload. A private timeline
       // deletion refreshes open views without interrupting the relay.
-      if (scope || history || before !== current.privateRevision()) {
+      if (scope || history || tables.length) {
         const target = scope ?? (history ? "review" : "workspace");
-        committed({ scope: target, upload: !!scope });
+        committed({ scope: target, upload: !!scope, tables });
         notify(target === "workspace" ? "orbitWorkspaceRefresh" : "refresh");
         if (scope) current.orbit?.wake();
       }

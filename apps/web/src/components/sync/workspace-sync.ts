@@ -57,6 +57,21 @@ function observeConnection(online: () => void, visible: () => void) {
 // Only the primary workspace starts a session. Auxiliary windows share
 // the collection owner and receive its invalidations through Electron.
 export const client = createSyncClient({
+  subscribeTables(changed) {
+    function committed(event: Event) {
+      const { tables } = (event as CustomEvent<LocalCommit>).detail;
+      changed(tables?.length ? tables : ["collection"]);
+    }
+    // Electron IPC, cross-tab notices and lost-response recovery need
+    // no row contents. Older senders only know the collection changed.
+    const received = () => changed(["collection"]);
+    window.addEventListener("orbit:localCommit", committed);
+    window.addEventListener("orbit:refresh", received);
+    return () => {
+      window.removeEventListener("orbit:localCommit", committed);
+      window.removeEventListener("orbit:refresh", received);
+    };
+  },
   uploadStatus: (operationId) => request("orbitUploadStatus", { operationId }),
   conflicts: {
     inspect: (before, cardId) =>

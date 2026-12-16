@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@orbit/ui/components/ui/dropdown-menu";
 import type { Commands, SetScope, SetChange } from "@orbit/contracts";
+import { useShelfReport } from "./use-shelf-report";
 import { request } from "../../lib/api";
 import type { CardBatch } from "../card-browser/use-card-batch";
 import type { CardSearch } from "../card-browser/use-card-search";
@@ -64,15 +65,15 @@ export function useStudySets(
   search: CardSearch,
   draft: string,
   batch: CardBatch,
-  revision: number,
   change: (next: CardSearch) => void,
   desktop: boolean,
   initial?: StudySetEntry,
 ) {
-  const [info, update] = useState<Info>();
+  const { data: info, error: loadError } = useShelfReport();
   const [source, set] = useState<Source | undefined>(initial === "new" ? undefined : initial);
   const [picking, setPicking] = useState(initial === "new");
-  const [error, fail] = useState("");
+  const [actionError, fail] = useState("");
+  const error = actionError || loadError;
   const [busy, wait] = useState(false);
   const [dialog, open] = useState<{ op: Operation; ids: number[] }>();
   const [name, rename] = useState("");
@@ -102,33 +103,34 @@ export function useStudySets(
         change({ ...search, query: prefix + search.query.slice(active.prefix.length), page: 0 });
     },
   );
-  const refreshScope = useEffectEvent(async (next: Info, signal: AbortSignal) => {
-    update(next);
+  const readScope = useEffectEvent(async (next: Info, signal: AbortSignal) => {
     if (!active || snapshot) return;
     const { id, from, to } = active;
-    if (!recent && !next.sets.some((item) => item.id === id)) {
-      // Never let a stale set filter expand to the entire collection.
-      refreshResult(active, { ids: [], suspended: 0, missing: 0, batches: [] });
-      open(undefined);
-      fail("This set was deleted. You can restore it from Study sets.");
-      return;
-    }
-    const data = await request(
-      "studySetCards",
-      { id, from, to, collectionId: next.collectionId },
-      signal,
-    );
-    if (!signal.aborted) refreshResult(active, data);
+    const deleted = !recent && !next.sets.some((item) => item.id === id);
+    const data = deleted
+      ? undefined
+      : await request("studySetCards", { id, from, to, collectionId: next.collectionId }, signal);
+    return { previous: active, data };
   });
   useEffect(() => {
+    if (!info) return;
     const controller = new AbortController();
-    request("studySets", {}, controller.signal)
-      .then((next) => refreshScope(next, controller.signal))
+    const { signal } = controller;
+    readScope(info, signal)
+      .then((result) => {
+        if (!result || signal.aborted) return;
+        const { previous, data } = result;
+        if (data) return refreshResult(previous, data);
+        // Never let a deleted set filter expand to the entire collection.
+        refreshResult(previous, { ids: [], suspended: 0, missing: 0, batches: [] });
+        open(undefined);
+        fail("This set was deleted. You can restore it from Study sets.");
+      })
       .catch((e) => {
-        if (!controller.signal.aborted) fail(e.message);
+        if (!signal.aborted) fail(e.message);
       });
     return () => controller.abort();
-  }, [revision]);
+  }, [info]);
   function exit() {
     ++requestId.current;
     set(undefined);
@@ -183,7 +185,6 @@ export function useStudySets(
         else if (active) input = { action: op, collectionId, id: active.id, name, ids };
         else throw Error("Open a set first.");
         const id = await request("editStudySet", input);
-        update(await request("studySets", {}));
         batch.dispatch({
           type: "saved",
           message:

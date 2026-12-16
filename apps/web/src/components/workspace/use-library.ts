@@ -17,9 +17,7 @@ export function useLibrary(library: LibraryQuery) {
         ? ""
         : "Unable to load collection.");
   async function refresh() {
-    // Focus, study-day changes and host notifications all invalidate the
-    // same handle. An in-flight read may predate the latest commit.
-    await library.invalidate();
+    await library.refresh();
     setError("");
   }
   type Data = NonNullable<typeof data>;
@@ -29,19 +27,9 @@ export function useLibrary(library: LibraryQuery) {
   const onRefresh = useEffectEvent(refresh);
   useStudyDayRefresh(data?.nextDayAt, refresh);
   useEffect(() => {
-    let background: number | undefined;
     function refreshNow() {
-      window.clearTimeout(background);
       void onRefresh();
     }
-    function changed() {
-      // A grade also changes the library. Let the active review window read
-      // its next card before rebuilding the background deck tree and charts.
-      if (!window.orbitQuit || document.hasFocus()) return refreshNow();
-      window.clearTimeout(background);
-      background = window.setTimeout(refreshNow, 200);
-    }
-    window.addEventListener("orbit:refresh", changed);
     // Focusing a card iframe blurs the parent window, but the document
     // still has focus. Refreshing on the way back would discard typed input.
     function leaving() {
@@ -50,8 +38,6 @@ export function useLibrary(library: LibraryQuery) {
     window.addEventListener("blur", leaving);
     if (!window.orbitQuit) leaving();
     return () => {
-      window.clearTimeout(background);
-      window.removeEventListener("orbit:refresh", changed);
       window.removeEventListener("blur", leaving);
       window.removeEventListener("focus", refreshNow);
     };

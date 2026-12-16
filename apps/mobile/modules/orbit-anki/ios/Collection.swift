@@ -15,6 +15,7 @@ actor Collection {
     private var media: URL { folder.appending(path: "collection.media") }
     private let requiresPairing: Bool
     private var backend: Backend?
+    let tablesChanged: @Sendable ([String]) -> Void
     var orbitLink: OrbitLink?
     private var shelfImportPending = false
     var checkedLegacyHistory = false
@@ -41,7 +42,9 @@ actor Collection {
     var widgetRefresh: Task<Void, Never>?
     var lastSnapshot: WidgetSnapshot?
 
-    init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil, requiresPairing: Bool = false) {
+    init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil, requiresPairing: Bool = false,
+         tablesChanged: @escaping @Sendable ([String]) -> Void = { _ in }) {
+        self.tablesChanged = tablesChanged
         self.requiresPairing = requiresPairing
         self.widgetFile = widgetFile
         self.folder = folder
@@ -79,6 +82,7 @@ actor Collection {
             }
             orbitLink = link
         }
+        _ = try handle.data("OrbitSync", ["action": "observeTables"])
         backend = handle
         return handle
     }
@@ -105,6 +109,14 @@ actor Collection {
     // A failed check must never turn a committed edit into a failed save.
     private func perform<T>(_ command: (Backend) throws -> T) throws -> T {
         let handle = try engine()
+        // Even a failed command can follow a committed save (for example
+        // when decoding its receipt fails). Rust drains only committed names.
+        // Notification failures must never turn a saved grade into a retry.
+        defer {
+            if let names = try? handle.changedTables(), !names.isEmpty {
+                tablesChanged(names)
+            }
+        }
         let result = try command(handle)
         if let idleRequest, !idleRequest.isCancelled, (try? handle.hasPendingChanges()) == true {
             idleRequest.cancel()

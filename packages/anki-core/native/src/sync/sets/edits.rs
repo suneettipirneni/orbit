@@ -196,7 +196,7 @@ pub(super) fn write(db: &Connection, edit: Edit) -> Result<()> {
             active(&id)?;
             unique(&id, &name)?;
             db.execute(
-                "UPDATE orbit_sets SET name=?1 WHERE id=?2",
+                "UPDATE orbit_sets SET name=?1 WHERE id=?2 AND name IS NOT ?1",
                 params![name, id],
             )?;
         }

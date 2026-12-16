@@ -1,30 +1,24 @@
 import { useState } from "react";
 import { History, ChevronRight, FolderOpen, Plus, Search, Share } from "lucide-react";
-import { useAsyncRead } from "@orbit/react-hooks";
+import { useShelfReport } from "./use-shelf-report";
 import { Button } from "@orbit/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbit/ui/components/ui/input-group";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { request } from "../../lib/api";
 import { CollectionIntro } from "../workspace/collection-intro";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { DeletedSets } from "./deleted-sets";
 import { loadStudySet, shareCards, type StudySetEntry } from "./use-study-sets";
 
-const load = (_: null, signal: AbortSignal) => request("studySets", {}, signal);
-
 export default function StudySetLibrary({
-  revision,
   history,
   importFile,
   browse,
 }: {
-  revision: number;
   history: (id?: string) => void;
   importFile?: () => void;
   browse: (entry: StudySetEntry) => void;
 }) {
-  const [generation, refresh] = useState(0);
-  const { data, error } = useAsyncRead(load, null, revision + "/" + generation);
+  const { data, error } = useShelfReport();
   const [query, search] = useState("");
   const [failure, fail] = useState("");
   const [message, notify] = useState("");
@@ -202,7 +196,6 @@ export default function StudySetLibrary({
             restored={(name) => {
               fail("");
               notify("Restored " + name + ".");
-              refresh((value) => value + 1);
             }}
           />
         </>

@@ -7,6 +7,7 @@ import type { ProfileSource } from "./engine.ts";
 export interface CommitNotice {
   scope: "review" | "workspace";
   upload: boolean;
+  tables?: string[];
 }
 
 export interface CollectionReply {

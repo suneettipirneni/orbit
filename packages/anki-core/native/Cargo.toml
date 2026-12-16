@@ -17,6 +17,7 @@ swift-host = []
 commit-probe = ["rusqlite/hooks", "dep:libc"]
 
 [dependencies]
+sync-sqlite = { path = "../../sync-client/sqlite" }
 libc = { version = "0.2", optional = true }
 anki = { path = "../.cache/anki-26.09.4/rslib", features = ["rustls"] }
 anki_proto = { path = "../.cache/anki-26.09.4/rslib/proto" }

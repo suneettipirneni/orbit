@@ -127,6 +127,13 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     sets::import(db, &source, &sets, capture).map(|s| (s, false))
                 }
                 Request::TakeLocalChanges => local_changes::take(db).map(|s| (s, false)),
+                Request::ObserveTables => {
+                    sync_sqlite::observe_tables(db, super::rows::TABLES.iter().map(|t| t.name))
+                        .map(|()| (Value::Null, false))
+                }
+                Request::TakeTableChanges => {
+                    sync_sqlite::take_changes(db).map(|v| (json!(v), false))
+                }
                 Request::DeletionPreview { target, id } => {
                     super::deletion::preview(db, target, &id).map(|s| (s, false))
                 }

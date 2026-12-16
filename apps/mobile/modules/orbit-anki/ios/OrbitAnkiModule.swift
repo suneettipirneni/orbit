@@ -22,10 +22,13 @@ private func json<T: Encodable>(_ value: T) throws -> String {
 }
 
 public final class OrbitAnkiModule: Module {
-    private let collection = OrbitProfile.open()
+    private lazy var collection = OrbitProfile.open { [weak self] names in
+        self?.sendEvent("onTablesChanged", ["tables": names])
+    }
 
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
+        Events("onTablesChanged")
         View(CardSearchView.self) {
             Events("onSearch")
             Prop("value") { (view: CardSearchView, value: SearchValue) in

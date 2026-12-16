@@ -44,6 +44,12 @@ impl Schema {
         }
         rows.push_str("];\n");
         typescript.push_str("} as const;\n");
+        typescript.push_str("\nexport type TableName =\n");
+        for entity in &self.entities {
+            writeln!(typescript, "  | {:?}", entity.name).unwrap();
+        }
+        typescript.pop();
+        typescript.push_str(";\n");
         for rule in self.rules {
             writeln!(
                 markers,

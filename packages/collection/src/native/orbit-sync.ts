@@ -182,6 +182,10 @@ export function openOrbitSync(
     async (work) => {
       const result = await local(() => {
         const page = work();
+        // The exchange publishes its own refresh below. Drain this prefix
+        // before yielding the owner, or the next (possibly read-only) RPC
+        // will report these peer writes as its own local commit.
+        core.invoke("OrbitSync", { action: "takeTableChanges" });
         if (page.changed.length) {
           changed = true;
           // Check every committed prefix against the turn issued at that
@@ -259,6 +263,7 @@ export function openOrbitSync(
     inspect: client.inspect,
     resolve(input: ConflictDecision) {
       const receipt = client.resolve(input);
+      core.invoke("OrbitSync", { action: "takeTableChanges" });
       if (waiting) controller?.abort();
       notify("syncActivity");
       if (receipt.changed.length) {

@@ -81,6 +81,8 @@ pub(super) enum Request {
         entries: Vec<review_receipts::Rating>,
     },
     TakeLocalChanges,
+    ObserveTables,
+    TakeTableChanges,
     LibraryItems,
     ReviewDays {
         boundaries: Vec<i64>,

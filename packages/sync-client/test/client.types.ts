@@ -95,3 +95,14 @@ products.where("price", "=", "10");
 products.where("missing", "=", 1);
 // @ts-expect-error Collections have no scalar sort order.
 products.orderBy("tags");
+
+const orders = defineTable<{ id: number; paid: boolean; state: "open" | "closed" }>({
+  name: "orders",
+  primaryKey: "id",
+  read: () => [],
+});
+orders.where("paid", "=", true).where("state", "=", "open");
+// @ts-expect-error A boolean has no range operators.
+orders.where("paid", ">", false);
+// @ts-expect-error Enum comparisons keep their literal union.
+orders.where("state", "=", "pending");

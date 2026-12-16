@@ -19,6 +19,10 @@ import { db } from "./collection";
 // The native actor keeps keys and ciphertext out of the UI. The shared JS
 // client controls when to send the next page, including foreground resume.
 export const syncClient = createSyncClient({
+  subscribeTables(changed) {
+    const listener = db.addListener("onTablesChanged", ({ tables }) => changed(tables));
+    return () => listener.remove();
+  },
   uploadStatus: async (id) => JSON.parse(await db.orbitUploadStatus(id)),
   conflicts: {
     inspect: async (before, cardId) =>

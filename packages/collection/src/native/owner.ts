@@ -138,8 +138,16 @@ export function openOwner(
     },
   };
   history.update();
+  // The first scheduler read can initialize localOffset and rollover.
+  // Do that before observation so opening Home never looks like a user
+  // edit to other windows.
+  studyTiming(core);
+  // Install after opening the replica: paired shelves now exist. Even
+  // unpaired profiles need local notifications for non-undoable writes.
+  core.invoke("OrbitSync", { action: "observeTables" });
   return {
     routes,
+    takeTableChanges: () => core.invoke<string[]>("OrbitSync", { action: "takeTableChanges" }),
     privateRevision: sets.privateRevision,
     outlook,
     history,

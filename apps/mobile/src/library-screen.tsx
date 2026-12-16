@@ -48,8 +48,6 @@ function Decks({ library }: { library: boolean }) {
         await action();
       } catch (e) {
         report(e);
-      } finally {
-        await refresh();
       }
     });
   }
@@ -251,7 +249,6 @@ function Decks({ library }: { library: boolean }) {
         select={select}
         onDelete={() => {
           select("today");
-          void refresh();
         }}
         data={data}
         query={draft}

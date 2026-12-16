@@ -58,6 +58,10 @@ export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
 export const db = requireNativeModule<{
+  addListener(
+    event: "onTablesChanged",
+    listener: (change: { tables: string[] }) => void,
+  ): { remove(): void };
   hasOrbitProfile(): boolean;
   needsOrbitRecovery(): boolean;
   recoverOrbit(uri: string): Promise<void>;

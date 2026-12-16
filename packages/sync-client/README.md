@@ -47,6 +47,24 @@ use ascending primary key order. A full window may need another local
 read to find the next row after a deletion. Reads racing a commit retry
 before publishing. A cache eviction or client disposal releases the observer.
 
+When the adapter only knows which tables changed, register one feed with
+`createSyncClient({ subscribeTables: listener => db.onCommit(listener) })`.
+A commit such as `["jobs", "assignments"]` causes one local read per matching
+active query. A table observes its own name automatically. For a computed
+report, declare additional inputs once with `observes`. Mutations never
+need to know which screens are open. This works with sync disconnected.
+
+    SQLite transaction -> committed names -> TypeScript matches dependencies
+                                              -> local read -> React snapshot
+    Complete row batch ----------------------> update matching rows directly
+
+The optional [SQLite adapter](sqlite/src/lib.rs) records temporary markers
+on the writer connection. Install it after opening the schema and drain it
+after each serialized operation. A rollback removes markers along with the
+writes. Another connection needs its own observer. This path sends no row
+values across the native bridge. A changed ID alone cannot tell us whether
+a row entered a filter or where to move it in a sorted list.
+
 This API covers single-table views. Use the query groups below for opaque
 loaders, joins and aggregate reports without a row feed.
 

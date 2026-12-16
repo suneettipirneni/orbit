@@ -1,4 +1,3 @@
-import { reviewProgress } from "@orbit/study-sync";
 import type { Commands } from "@orbit/contracts";
 import type { WebStudy } from "@orbit/contracts/study-review";
 import { readResult } from "@orbit/react-hooks";
@@ -46,13 +45,12 @@ export function WebReview({ initial, exit }: { initial: Opening; exit: (query?: 
       document.title = original;
     };
   }, [finished]);
-  const mutation = useMutation(
-    (operation: () => Promise<WebStudy | null>) => operation(),
-    reviewProgress.mutationOptions(),
-  );
+  const mutation = useMutation((operation: () => Promise<WebStudy | null>) => operation(), {
+    lane: "review",
+  });
   const undo = useMutation(
     (input: Commands["reviewSummaryAction"]["input"]) => request("reviewSummaryAction", input),
-    reviewProgress.mutationOptions(),
+    { lane: "review" },
   );
 
   if (finished)

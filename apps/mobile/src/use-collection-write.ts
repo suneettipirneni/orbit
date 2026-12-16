@@ -1,10 +1,8 @@
-import { collection } from "@orbit/study-sync";
 import { useSyncClient } from "@orbit/sync-client/react";
 
 // These screens own their button transitions and navigation. The common
-// client owns invalidation and the outbox wake, even after navigation.
+// client wakes the outbox. Committed database changes drive the views.
 export function useCollectionWrite() {
   const client = useSyncClient();
-  return <T>(command: () => Promise<T>) =>
-    client.mutate(command, undefined, collection.mutationOptions());
+  return <T>(command: () => Promise<T>) => client.mutate(command, undefined);
 }

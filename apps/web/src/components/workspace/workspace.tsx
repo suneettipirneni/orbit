@@ -286,7 +286,6 @@ function ProfileWorkspace({
   );
   function deckBuilt(id: number) {
     dispatch({ type: "created", id });
-    void refresh();
   }
   async function native(
     action: NativeAction,
@@ -484,7 +483,6 @@ function ProfileWorkspace({
                   history={(historySetId) =>
                     dispatch({ type: "navigate", screen: "Time Machine", historySetId })
                   }
-                  revision={data.fetchedAt}
                   importFile={data.desktop ? chooseFile : undefined}
                   browse={(entry) =>
                     dispatch({
@@ -539,10 +537,7 @@ function ProfileWorkspace({
                       target={editor}
                       navigationRef={editorNavigation}
                       close={closeEditor}
-                      saved={() => {
-                        closeEditor();
-                        void refresh();
-                      }}
+                      saved={closeEditor}
                     />
                   )}
                 </div>
@@ -593,10 +588,7 @@ function ProfileWorkspace({
               target={editor === "new" ? undefined : editor}
               deckId={screen === "Deck library" ? deck?.id : undefined}
               close={closeEditor}
-              saved={() => {
-                closeEditor();
-                void refresh();
-              }}
+              saved={closeEditor}
             />
           )}
           {exporting && exporting.profile === data.profile && data.desktop && (
@@ -615,7 +607,6 @@ function ProfileWorkspace({
               close={() => dispatch({ type: "fields", open: false })}
               saved={() => {
                 dispatch({ type: "fields", open: false });
-                void refresh();
               }}
             />
           )}
@@ -626,7 +617,6 @@ function ProfileWorkspace({
             close={() => dispatch({ type: "create", open: false })}
             created={(id) => {
               dispatch({ type: "created", id });
-              void refresh();
             }}
           />
         )}

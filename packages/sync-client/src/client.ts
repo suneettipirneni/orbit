@@ -19,11 +19,15 @@ import { store } from "./store.ts";
 /** Create a framework-independent client. Pass its bound methods directly to views. */
 export function createSyncClient({
   capacity = 128,
+  subscribeTables,
   conflicts,
   uploadStatus,
   paused: initiallyPaused = false,
 }: {
   capacity?: number;
+  /** A profile's local commit feed outlives network connections. Use this
+   * for databases that expose table names instead of before/after rows. */
+  subscribeTables?: (changed: (names: readonly string[]) => void) => () => void;
   conflicts?: ConflictHost;
   uploadStatus?: ReadUploadStatus;
   paused?: boolean;
@@ -40,6 +44,7 @@ export function createSyncClient({
   const uploads = trackUploads(status, uploadStatus);
   const notice = createPendingNotice(status, paused);
   const connection = createConnection({ status, media, paused, invalidate: cache.invalidate });
+  const detachTables = subscribeTables?.(cache.invalidate);
   let disposed = false;
   function check() {
     if (disposed) throw Error("The sync client is closed.");
@@ -103,7 +108,9 @@ export function createSyncClient({
     syncNow: connection.retry,
     setActive: connection.setActive,
     dispose() {
+      if (disposed) return;
       disposed = true;
+      detachTables?.();
       connection.disconnect();
       cache.clear();
       uploads.dispose();
