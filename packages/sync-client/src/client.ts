@@ -5,6 +5,7 @@
 //    local save -> invalidate readers -> wake the current connection
 //    peer apply -> invalidate readers                         (no echo)
 
+import type { RowBatch } from "./queries/types.ts";
 import type { LiveQuery, SyncClient, SyncState } from "./types.ts";
 import type { ConflictHost } from "./conflicts/types.ts";
 import { createInbox } from "./conflicts/inbox.ts";
@@ -26,8 +27,8 @@ export function createSyncClient({
 }: {
   capacity?: number;
   /** A profile's local commit feed outlives network connections. Use this
-   * for databases that expose table names instead of before/after rows. */
-  subscribeTables?: (changed: (names: readonly string[]) => void) => () => void;
+   * with names alone or include ordered before/after images when available. */
+  subscribeTables?: (changed: (names: readonly string[], rows?: RowBatch) => void) => () => void;
   conflicts?: ConflictHost;
   uploadStatus?: ReadUploadStatus;
   paused?: boolean;

@@ -19,7 +19,7 @@
 
 import { store } from "../store.ts";
 
-import type { LiveQuery, Resource } from "./types.ts";
+import type { LiveQuery, Resource, RowBatch } from "./types.ts";
 
 type Projection<T> = (current: T) => T;
 export interface CachedResource<T> extends Resource<T> {
@@ -27,6 +27,7 @@ export interface CachedResource<T> extends Resource<T> {
   readonly active: boolean;
   readonly refreshWhenInactive: boolean;
   readonly loading: boolean;
+  commitRows(tables: readonly string[], rows: RowBatch): void;
   observe(): void;
   dispose(): void;
 }
@@ -134,7 +135,27 @@ export function resource<T>(
     if (inflight) dirty = true;
     publish(base);
   }
+  function commit(project?: (base: T) => T | undefined) {
+    if (signal.aborted) return;
+    // Only patch a known baseline. A read racing this commit might
+    // already include it, so discard that read and retry instead of
+    // inserting the same row twice. Never project over optimistic UI.
+    if (snapshot && !inflight && failure === undefined && project) {
+      const next = project(snapshot.base);
+      if (next === snapshot.base) return;
+      if (next !== undefined) {
+        publish(next);
+        return;
+      }
+    }
+    dirty = true;
+    void refresh().catch(() => {});
+  }
   return {
+    commitRows(tables, rows) {
+      const project = query.projectRows;
+      commit(project && ((base) => project(base, tables, rows)));
+    },
     key: query.key,
     current,
     get ready() {
@@ -172,22 +193,7 @@ export function resource<T>(
     },
     observe() {
       if (!query.observe) return;
-      const stop = query.observe((project) => {
-        if (signal.aborted) return;
-        // Only patch a known baseline. A read racing this commit might
-        // already include it, so discard that read and retry instead of
-        // inserting the same row twice. Never project over optimistic UI.
-        if (snapshot && !inflight && failure === undefined && project) {
-          const next = project(snapshot.base);
-          if (next === snapshot.base) return;
-          if (next !== undefined) {
-            publish(next);
-            return;
-          }
-        }
-        dirty = true;
-        void refresh().catch(() => {});
-      });
+      const stop = query.observe(commit);
       signal.addEventListener("abort", stop, { once: true });
     },
     dispose() {

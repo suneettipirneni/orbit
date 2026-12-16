@@ -195,21 +195,99 @@ test("a delayed notification already present in the initial snapshot cannot dupl
 test("a table feed routes one transaction once per matching query, even offline", async () => {
   let emit;
   let stops = 0;
-  const client = createSyncClient({ subscribeTables(listener) {
-    emit = listener;
-    return () => stops++;
-  }});
+  const client = createSyncClient({
+    subscribeTables(listener) {
+      emit = listener;
+      return () => stops++;
+    },
+  });
   let reads = 0;
-  const table = defineTable({name:"orders", primaryKey:"id", observes:["lines"], read: () => [{id:++reads}]});
+  const table = defineTable({
+    name: "orders",
+    primaryKey: "id",
+    observes: ["lines"],
+    read: () => [{ id: ++reads }],
+  });
   const view = client.preload(table);
   await view.ready;
   client.disconnect();
   emit(["unrelated"]);
   assert.equal(reads, 1);
-  emit(["orders","lines"]);
+  emit(["orders", "lines"]);
   await setImmediate();
-  assert.deepEqual(view.getSnapshot(), [{id:2}]);
+  assert.deepEqual(view.getSnapshot(), [{ id: 2 }]);
   client.dispose();
   client.dispose();
-  assert.equal(stops,1);
+  assert.equal(stops, 1);
+});
+
+test("one native batch patches full rows and reloads only affected derived views", async (t) => {
+  let commit;
+  const client = createSyncClient({
+    subscribeTables(listener) {
+      commit = listener;
+      return () => {};
+    },
+  });
+  t.after(() => client.dispose());
+  let reads = 0;
+  let reports = 0;
+  let snapshots = 0;
+  const before = { id: 1, done: false };
+  const after = { id: 1, done: true };
+  const page = client.preload(
+    defineTable({
+      name: "jobs",
+      primaryKey: "id",
+      read: () => {
+        reads++;
+        return [before];
+      },
+      isRow: (row) => Number.isSafeInteger(row.id) && typeof row.done === "boolean",
+    }).where("done", "=", false),
+  );
+  const ids = client.preload(
+    defineTable({
+      name: "ids",
+      primaryKey: "id",
+      observes: [{ table: "jobs", columns: ["id"] }, "members"],
+      read: () => [{ id: ++reports }],
+    }),
+  );
+  const opaque = client.preload({
+    key: "summary",
+    dependencies: ["jobs"],
+    load: () => ++snapshots,
+  });
+  await Promise.all([page.ready, ids.ready, opaque.ready]);
+  const notify = async (changes, tables = ["jobs"]) => {
+    commit(tables, { jobs: changes });
+    await setImmediate();
+  };
+  await notify([{ before, after }]);
+  assert.deepEqual(page.getSnapshot(), []);
+  assert.deepEqual([reads, reports, snapshots], [1, 1, 2]);
+  await notify([{ before: after, after: before }], ["jobs", "members"]);
+  assert.deepEqual(page.getSnapshot(), [before]);
+  assert.equal(reports, 2);
+  await notify([{ before }]);
+  await notify([{ after: before }]);
+  assert.deepEqual(page.getSnapshot(), [before]);
+  assert.deepEqual([reads, reports], [1, 4]);
+  // Missing or invalid images cannot be applied as a partial transaction.
+  for (const batch of [
+    undefined,
+    [],
+    [{}],
+    [{ before: { id: 1 }, after }],
+    [{ before, after: { id: 1 } }],
+    [{ before: { done: false }, after }],
+    [{ before, after: { done: true } }],
+  ]) {
+    await notify(batch);
+  }
+  await notify([{ before, after: { ...after, id: 2 } }]);
+  await notify([], ["ids"]);
+  assert.equal(reports, 11);
+  assert.equal(reads, 8);
 });

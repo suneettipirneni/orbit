@@ -18,7 +18,7 @@
 // leaving the recent set. Recheck it as soon as the last user lets go.
 // Waiting for another call to preload would keep the entire burst alive.
 
-import type { LiveQuery } from "./types.ts";
+import type { LiveQuery, RowBatch } from "./types.ts";
 import { resource, type CachedResource } from "./resource.ts";
 
 // The index only needs lifecycle operations, independent of the
@@ -33,6 +33,7 @@ type Entry = Pick<
   | "dependencies"
   | "dispose"
   | "invalidate"
+  | "commitRows"
 >;
 
 export function createCache(capacity: number) {
@@ -111,7 +112,7 @@ export function createCache(capacity: number) {
     touch(handle);
     return handle;
   }
-  function invalidate(keys: readonly string[]) {
+  function invalidate(keys: readonly string[], rows?: RowBatch) {
     const entries = new Set<Entry>();
     for (const key of keys) for (const entry of index.get(key) ?? []) entries.add(entry);
     for (const entry of entries) {
@@ -123,6 +124,7 @@ export function createCache(capacity: number) {
       // from the dependency index on the first change so reopening cannot
       // briefly show a stale result. Active readers still share one reload.
       if (!entry.refreshWhenInactive && !entry.active) forget(entry);
+      else if (rows) entry.commitRows(keys, rows);
       else void entry.invalidate().catch(() => {});
     }
   }

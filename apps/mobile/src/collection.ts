@@ -60,7 +60,7 @@ export type Grade = (typeof grades)[number];
 export const db = requireNativeModule<{
   addListener(
     event: "onTablesChanged",
-    listener: (change: { tables: string[] }) => void,
+    listener: (change: { tables: string[]; rows?: import("@orbit/sync-client").RowBatch }) => void,
   ): { remove(): void };
   hasOrbitProfile(): boolean;
   needsOrbitRecovery(): boolean;

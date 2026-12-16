@@ -147,7 +147,8 @@ export function openOwner(
   core.invoke("OrbitSync", { action: "observeTables" });
   return {
     routes,
-    takeTableChanges: () => core.invoke<string[]>("OrbitSync", { action: "takeTableChanges" }),
+    takeTableChanges: () =>
+      core.invoke<{ tables: string[] }>("OrbitSync", { action: "takeTableChanges" }).tables,
     privateRevision: sets.privateRevision,
     outlook,
     history,

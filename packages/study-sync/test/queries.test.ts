@@ -42,3 +42,26 @@ test("the offline shelf follows committed membership and private history in nati
   await setImmediate();
   assert.equal(reads, 3);
 });
+
+test("moving a due date leaves the mobile shelf alone, suspension reloads it", async (t) => {
+  let notify!: (names: string[], rows: import("@orbit/sync-client").RowBatch) => void;
+  const client = createSyncClient({
+    subscribeTables(listener) {
+      notify = listener;
+      return () => {};
+    },
+  });
+  t.after(() => client.dispose());
+  let reads = 0;
+  const page = client.preload(studyShelf(async () => [{ name: "Today", count: ++reads }]));
+  const stop = page.subscribe(() => {});
+  await page.ready;
+  const before = { id: 1, nid: 2, ord: 0, queue: 2, due: 1 };
+  notify(["cards", "revlog"], { cards: [{ before, after: { ...before, due: 9 } }] });
+  await setImmediate();
+  assert.equal(reads, 1);
+  notify(["cards"], { cards: [{ before, after: { ...before, queue: -1 } }] });
+  await setImmediate();
+  assert.equal(reads, 2);
+  stop();
+});

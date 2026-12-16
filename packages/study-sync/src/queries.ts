@@ -33,7 +33,11 @@ export function studyShelf<R extends { id?: string; name: string }>(read: () => 
   return defineTable({
     name: topics.orbit_sets,
     primaryKey: "key",
-    observes,
+    // Today's list resolves note + template references and checks suspension.
+    // A due-date change alone cannot alter those memberships.
+    observes: observes.map((table) =>
+      table === "cards" ? { table, columns: ["id", "nid", "ord", "queue"] } : table,
+    ),
     refreshWhenInactive: false,
     async read() {
       return (await read()).map((item, position) => ({

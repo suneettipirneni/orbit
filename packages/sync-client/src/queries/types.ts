@@ -1,4 +1,7 @@
+import type { RowChange } from "./table.ts";
 import type { Store } from "../store.ts";
+
+export type RowBatch = Readonly<Record<string, readonly RowChange<unknown>[]>>;
 
 /**
  * Describe a local read. Every input that can change the result, including
@@ -10,6 +13,8 @@ import type { Store } from "../store.ts";
  * would make the first render depend on connectivity.
  */
 export type LiveQuery<T> = {
+  /** Optional fast path for a complete, ordered batch from the local writer. */
+  projectRows?: (base: T, tables: readonly string[], rows: RowBatch) => T | undefined;
   key: string;
   /**
    * "collection" matches every changed collection page. "media"

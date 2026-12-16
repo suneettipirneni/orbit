@@ -15,7 +15,7 @@ actor Collection {
     private var media: URL { folder.appending(path: "collection.media") }
     private let requiresPairing: Bool
     private var backend: Backend?
-    let tablesChanged: @Sendable ([String]) -> Void
+    let tablesChanged: @Sendable (Object) -> Void
     var orbitLink: OrbitLink?
     private var shelfImportPending = false
     var checkedLegacyHistory = false
@@ -43,7 +43,7 @@ actor Collection {
     var lastSnapshot: WidgetSnapshot?
 
     init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil, requiresPairing: Bool = false,
-         tablesChanged: @escaping @Sendable ([String]) -> Void = { _ in }) {
+         tablesChanged: @escaping @Sendable (Object) -> Void = { _ in }) {
         self.tablesChanged = tablesChanged
         self.requiresPairing = requiresPairing
         self.widgetFile = widgetFile
@@ -82,7 +82,7 @@ actor Collection {
             }
             orbitLink = link
         }
-        _ = try handle.data("OrbitSync", ["action": "observeTables"])
+        _ = try handle.data("OrbitSync", ["action": "observeTables", "rows": true])
         backend = handle
         return handle
     }
@@ -113,8 +113,8 @@ actor Collection {
         // when decoding its receipt fails). Rust drains only committed names.
         // Notification failures must never turn a saved grade into a retry.
         defer {
-            if let names = try? handle.changedTables(), !names.isEmpty {
-                tablesChanged(names)
+            if let batch = try? handle.changedTables(), let names = batch["tables"] as? [String], !names.isEmpty {
+                tablesChanged(batch)
             }
         }
         let result = try command(handle)

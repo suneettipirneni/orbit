@@ -20,7 +20,7 @@ enum OrbitProfile {
         UserDefaults.standard.bool(forKey: preference)
     }
 
-    static func open(tablesChanged: @escaping @Sendable ([String]) -> Void = { _ in }) -> Collection {
+    static func open(tablesChanged: @escaping @Sendable (Object) -> Void = { _ in }) -> Collection {
         if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true, tablesChanged: tablesChanged) }
         #if DEBUG
         let replica = URL.documentsDirectory.appending(path: "Orbit Replica")

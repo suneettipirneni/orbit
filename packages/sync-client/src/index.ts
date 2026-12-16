@@ -56,4 +56,5 @@ export { createBlobSync, type BlobJournal, type BlobPlan } from "./media/blobs.t
 export { createRelayAdapter } from "./relay/exchange.ts";
 export { describeInitialMedia, describeMediaRecovery, mediaView } from "./media/status.ts";
 export { defineQueryGroup, type QueryGroupOptions, type QueryKey } from "./query-group.ts";
+export type { RowBatch } from "./queries/types.ts";
 export { defineTable, type RowChange, type TableQuery, type TableSource } from "./queries/table.ts";

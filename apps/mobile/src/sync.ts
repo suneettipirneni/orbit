@@ -20,7 +20,7 @@ import { db } from "./collection";
 // client controls when to send the next page, including foreground resume.
 export const syncClient = createSyncClient({
   subscribeTables(changed) {
-    const listener = db.addListener("onTablesChanged", ({ tables }) => changed(tables));
+    const listener = db.addListener("onTablesChanged", ({ tables, rows }) => changed(tables, rows));
     return () => listener.remove();
   },
   uploadStatus: async (id) => JSON.parse(await db.orbitUploadStatus(id)),

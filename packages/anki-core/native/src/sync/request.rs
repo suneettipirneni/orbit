@@ -81,7 +81,10 @@ pub(super) enum Request {
         entries: Vec<review_receipts::Rating>,
     },
     TakeLocalChanges,
-    ObserveTables,
+    ObserveTables {
+        #[serde(default)]
+        rows: bool,
+    },
     TakeTableChanges,
     LibraryItems,
     ReviewDays {

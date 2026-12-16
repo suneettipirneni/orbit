@@ -8,6 +8,7 @@
 // Define one table per local source. Like a database index, a query needs
 // a stable primary key to distinguish two rows with equal sort values.
 import type { LiveQuery } from "./types.ts";
+import { changed, inputName, type Input } from "./inputs.ts";
 import { maintain } from "./maintain.ts";
 
 type Columns<R, V> = { [K in keyof R]-?: R[K] extends V ? K : never }[keyof R] & string;
@@ -23,8 +24,11 @@ export interface TableSource<R> {
   /** Unique within a client. Rows and their scalar fields must be immutable. */
   name: string;
   primaryKey: Ordered<R>;
+  /** Opt into the client-wide row feed. Validate the native projection
+   * before mixing it into a snapshot that may contain more columns. */
+  isRow?: (value: unknown) => value is R;
   /** Additional inputs of a computed native table. Its own name is implicit. */
-  observes?: readonly string[];
+  observes?: readonly Input[];
   refreshWhenInactive?: boolean;
   read(signal: AbortSignal): readonly R[] | Promise<readonly R[]>;
   /** Emit ordered, committed batches only. Omit the batch to request a fresh snapshot. */
@@ -74,11 +78,27 @@ export function defineTable<R extends object>(source: TableSource<R>): TableQuer
     }
     return {
       key: JSON.stringify({ table: source.name, filters, order, limit }),
-      dependencies: [source.name, ...(source.observes ?? [])],
+      dependencies: [source.name, ...(source.observes ?? []).map(inputName)],
       refreshWhenInactive: source.refreshWhenInactive,
       async load(signal) {
         const rows = await source.read(signal);
         return rows.filter(accepts).sort(compare).slice(0, limit);
+      },
+      projectRows(rows, tables, batch) {
+        const changes = batch[source.name];
+        const valid = source.isRow;
+        // Another dependency may have changed the result independently.
+        // Never project half a transaction or a partial native row.
+        if (source.observes?.some((input) => changed(input, tables, batch))) return undefined;
+        if (!tables.includes(source.name)) return rows;
+        if (!valid || !Array.isArray(changes) || !changes.length) return undefined;
+        const complete = changes.every(
+          (change): change is RowChange<R> =>
+            (change.before !== undefined || change.after !== undefined) &&
+            (change.before === undefined || valid(change.before)) &&
+            (change.after === undefined || valid(change.after)),
+        );
+        return complete ? maintain(rows, changes, accepts, compare, limit) : undefined;
       },
       observe: source.subscribe
         ? (commit) =>

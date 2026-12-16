@@ -1,13 +1,20 @@
 //! Observe one SQLite connection, independently of how writes arrive.
 //!
-//!   SQL write -> TEMP marker -> commit   -> take_changes() -> client
+//!   SQL write -> TEMP marker -> commit   -> take_batch() -> client
 //!                            -> rollback -> marker disappears too
 //!
 //! Install once on each writer after opening its schema. The owner calls
-//! take_changes before releasing its serialized turn. The marker table and
+//! take_batch before releasing its serialized turn. The marker table and
 //! triggers are private to that connection and disappear when it closes.
 
+mod rows;
+pub use rows::{observe_rows, take_batch};
+
 use rusqlite::{Connection, Result};
+
+fn identifier(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
 
 /// Pass physical tables or view names from a trusted schema. Views that
 /// have no storage of their own are skipped. Only names are published.
@@ -21,7 +28,7 @@ pub fn observe_tables<'a>(
     for name in tables {
         // SQL parameters cannot represent identifiers. Restrict the
         // generated names and quote them even when they are SQL keywords.
-        if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') {
+        if !identifier(name) {
             return Err(rusqlite::Error::InvalidQuery);
         }
         if !db
@@ -44,7 +51,14 @@ pub fn observe_tables<'a>(
     Ok(())
 }
 
+/// Compatibility path for hosts that only consume names. Always drain
+/// the rows too, so switching consumers cannot replay old changes.
 pub fn take_changes(db: &Connection) -> Result<Vec<String>> {
+    let (names, _) = rows::drain(db)?;
+    Ok(names)
+}
+
+fn take_names(db: &Connection) -> Result<Vec<String>> {
     // A multi-call transaction can still roll back.
     if !db.is_autocommit() {
         return Ok(Vec::new());

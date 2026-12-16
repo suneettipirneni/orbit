@@ -61,9 +61,50 @@ need to know which screens are open. This works with sync disconnected.
 The optional [SQLite adapter](sqlite/src/lib.rs) records temporary markers
 on the writer connection. Install it after opening the schema and drain it
 after each serialized operation. A rollback removes markers along with the
-writes. Another connection needs its own observer. This path sends no row
-values across the native bridge. A changed ID alone cannot tell us whether
-a row entered a filter or where to move it in a sorted list.
+writes. Another connection needs its own observer.
+
+### Ordered row batches
+
+A writer can opt into [row tracking](sqlite/src/rows.rs) for selected
+columns. Include the primary key and all fields the query returns. The
+bridge forwards the result of `take_batch` to the client in commit order.
+
+```rust
+observe_rows(db, "jobs", &["id", "priority"])?;
+// After the serialized write has committed, before the next command
+let batch = take_batch(db)?;
+```
+
+```ts
+const client = createSyncClient({
+  subscribeTables: notify => db.onCommit(({tables, rows}) => notify(tables, rows)),
+});
+
+type Job = { id: number; priority: number };
+const jobs = defineTable<Job>({
+  name: "jobs",
+  primaryKey: "id",
+  read: signal => db.readJobPriorities(signal),
+  isRow: (v): v is Job => typeof v === "object" && v !== null &&
+    "id" in v && Number.isSafeInteger(v.id) &&
+    "priority" in v && Number.isSafeInteger(v.priority),
+});
+```
+
+Use one ordered source per query. A complete batch lets the client apply
+the same filters and ordering it used for the initial snapshot. For a
+derived query, `observes: [{ table: "jobs", columns: ["priority"] }]` skips
+a reread only when the batch proves every priority stayed unchanged.
+Use plain table names if the delivery channel can reorder or lose events.
+
+SQLite tracks up to 128 changes per drain across all observed tables. A
+larger batch, binary value, floating point value, integer outside the JS
+safe range or text field over 512 bytes drops all row images for that drain.
+The table names still trigger local reads. Use ordinary writes or UPSERT.
+SQLite REPLACE can hide implicit deletes when recursive triggers are off.
+
+See the [100,000-card comparison](bench/README.md) for the trade-offs
+between rereads, maintaining a list and maintaining a single count.
 
 This API covers single-table views. Use the query groups below for opaque
 loaders, joins and aggregate reports without a row feed.

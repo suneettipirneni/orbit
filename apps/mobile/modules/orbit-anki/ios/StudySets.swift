@@ -61,7 +61,7 @@ extension Collection {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try JSONEncoder().encode(value).write(to: shelfFile, options: .atomic)
         // Unpaired shelves live in a file and bypass SQLite.
-        tablesChanged(["orbit_sets"])
+        tablesChanged(["tables": ["orbit_sets"]])
     }
 
     func studySets(includeRefs: Bool = true) throws -> [StudySet] {

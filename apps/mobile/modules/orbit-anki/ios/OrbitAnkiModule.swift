@@ -22,8 +22,8 @@ private func json<T: Encodable>(_ value: T) throws -> String {
 }
 
 public final class OrbitAnkiModule: Module {
-    private lazy var collection = OrbitProfile.open { [weak self] names in
-        self?.sendEvent("onTablesChanged", ["tables": names])
+    private lazy var collection = OrbitProfile.open { [weak self] batch in
+        self?.sendEvent("onTablesChanged", batch)
     }
 
     public func definition() -> ModuleDefinition {

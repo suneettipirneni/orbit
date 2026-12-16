@@ -127,13 +127,22 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     sets::import(db, &source, &sets, capture).map(|s| (s, false))
                 }
                 Request::TakeLocalChanges => local_changes::take(db).map(|s| (s, false)),
-                Request::ObserveTables => {
+                Request::ObserveTables { rows } => {
                     sync_sqlite::observe_tables(db, super::rows::TABLES.iter().map(|t| t.name))
-                        .map(|()| (Value::Null, false))
+                        .and_then(|()| {
+                            // Only ordered local subscribers may consume these images.
+                            // Keep note contents and scheduler JSON out of notifications.
+                            if rows {
+                                sync_sqlite::observe_rows(
+                                    db,
+                                    "cards",
+                                    &["id", "nid", "ord", "did", "queue", "due"],
+                                )?;
+                            }
+                            Ok((Value::Null, false))
+                        })
                 }
-                Request::TakeTableChanges => {
-                    sync_sqlite::take_changes(db).map(|v| (json!(v), false))
-                }
+                Request::TakeTableChanges => sync_sqlite::take_batch(db).map(|v| (v, false)),
                 Request::DeletionPreview { target, id } => {
                     super::deletion::preview(db, target, &id).map(|s| (s, false))
                 }

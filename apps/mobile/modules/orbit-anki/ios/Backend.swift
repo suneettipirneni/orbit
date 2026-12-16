@@ -49,9 +49,9 @@ final class Backend {
         return try JSONDecoder().decode(Outbox.self, from: status).pending
     }
 
-    func changedTables() throws -> [String] {
+    func changedTables() throws -> Object {
         let reply = try data("OrbitSync", ["action": "takeTableChanges"])
-        return try JSONDecoder().decode([String].self, from: reply)
+        return try JSONSerialization.jsonObject(with: reply) as? Object ?? [:]
     }
 
     func rows(_ sql: StaticString, _ args: [Any]) throws -> [[Any]] {
