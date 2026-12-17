@@ -23,8 +23,8 @@ poster. Keep both at a 3:2 aspect ratio. Each description should explain the
 action and result without playback. Verify the feature availability note against
 the latest published DMG when updating the tour.
 
-The two iPhone previews are silent, looping simulator recordings with matching
-PNG posters. Preserve inline playback, manual pause, and reduced-motion and
+The iPhone preview is a silent, looping simulator recording with a matching
+PNG poster. Preserve inline playback, manual pause, and reduced-motion and
 data-saver fallbacks. Use only sample data in the recordings and screenshots.
 The Home Screen, Lock Screen and Dynamic Island images open at full size,
 so check the entire screenshot for private information before publishing.
