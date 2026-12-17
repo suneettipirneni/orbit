@@ -492,6 +492,7 @@ h2 span {
 }
 #mobile {
   grid-template-columns: 1.15fr 1fr;
+  row-gap: 72px;
 }
 .availability-label {
   display: block;
@@ -499,6 +500,18 @@ h2 span {
   color: var(--accent);
   font-size: 1rem;
   font-weight: 600;
+}
+#phone-playback:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 14px;
+  font-weight: 550;
+  color: var(--accent);
+}
+#phone-playback:hover {
+  color: white;
 }
 .phone-previews {
   order: -1;
@@ -524,11 +537,59 @@ h2 span {
 .phone-previews a + a {
   margin-top: 18%;
 }
-.phone-previews img {
+.phone-previews video {
+  pointer-events: none;
   display: block;
   width: 100%;
   height: auto;
   border-radius: inherit;
+}
+.ios-details {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 3.5%;
+  align-items: start;
+}
+.ios-details h3 {
+  margin: 18px 0 0;
+  font-size: 1.25rem;
+  font-weight: 580;
+  letter-spacing: -0.035em;
+}
+.ios-details p {
+  margin: 6px 0 0;
+  font-size: 0.96rem;
+}
+.ios-details p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ios-details p a:hover {
+  color: white;
+}
+/* Focus each preview on the Orbit surface. The links open the complete screen. */
+.ios-details div > a {
+  display: block;
+  cursor: zoom-in;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--canvas);
+}
+.ios-details img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.43;
+  object-fit: cover;
+  object-position: top;
+}
+.ios-details img[src="/iphone-lock.jpg"] {
+  object-position: 50% 94%;
+}
+.ios-details img[src="/iphone-island.jpg"] {
+  mask-image: linear-gradient(black 43%, transparent 96%);
 }
 #start {
   border-top: 1px solid var(--line);
@@ -644,6 +705,14 @@ footer a {
   }
   .spotlight p {
     margin: 16px 0 0;
+  }
+  .ios-details {
+    margin: 52px auto 0;
+    max-width: 420px;
+    grid-template-columns: 1fr;
+  }
+  .ios-details p {
+    margin-top: 6px;
   }
   .phone-previews,
   .preview {
