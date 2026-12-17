@@ -221,7 +221,7 @@ export function DesktopApproval({
         <img src="/icon.svg" alt="Orbit" className="size-10" />
         {approved ? (
           <>
-            <h1 className="text-title">Desktop sign-in approved</h1>
+            <h1 className="text-title">Device sign-in approved</h1>
             <p>Return to Orbit to manage devices for {account.email}.</p>
             <Button variant="outline" onClick={done}>
               Continue in browser
@@ -229,10 +229,10 @@ export function DesktopApproval({
           </>
         ) : (
           <>
-            <h1 className="text-title">Sign in to Orbit desktop</h1>
+            <h1 className="text-title">Sign in to Orbit on your device</h1>
             <p>
-              Only enter a code from Preferences on your own computer. It will be able to manage
-              devices for <strong>{account.email}</strong>.
+              Only enter a code shown by Orbit on your own device. It will be able to manage devices
+              for <strong>{account.email}</strong>.
             </p>
             <form
               className="grid gap-4"
@@ -243,7 +243,7 @@ export function DesktopApproval({
               }}
             >
               <Field>
-                <FieldLabel htmlFor="code">Desktop code</FieldLabel>
+                <FieldLabel htmlFor="code">Device code</FieldLabel>
                 <Input
                   className="font-mono uppercase tracking-widest"
                   name="code"
@@ -256,7 +256,7 @@ export function DesktopApproval({
                 />
               </Field>
               <Button type="submit" size="lg">
-                Approve desktop sign-in
+                Approve device sign-in
               </Button>
             </form>
             <Button variant="ghost" onClick={() => void run(() => post("auth/sign-out"))}>

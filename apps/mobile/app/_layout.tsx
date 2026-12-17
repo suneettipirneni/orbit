@@ -34,12 +34,16 @@ export default function Root() {
             name="attachment-history"
             options={{ presentation: "modal", title: "Saved attachments" }}
           />
+          <Stack.Screen
+            name="orbit-sync"
+            options={{ presentation: "modal", title: "Orbit Sync" }}
+          />
           <Stack.Screen name="editor" options={{ presentation: "modal", title: "Add note" }} />
           <Stack.Screen
             name="deck-name"
             options={{
               presentation: "formSheet",
-              sheetAllowedDetents: [0.36, 1],
+              sheetAllowedDetents: [1],
               sheetGrabberVisible: true,
               title: "New deck",
             }}

@@ -40,10 +40,10 @@ function date(timestamp: number) {
   });
 }
 function contact(device: Device) {
-  if (device.client === "owner") return "Allows owner commands on the original Mac.";
+  if (device.client === "owner") return "Allows owner commands on the original device.";
   if (device.client === "invitation")
     return device.status === "expired"
-      ? "Create a new invitation on the original Mac."
+      ? "Create a new invitation on the original device."
       : "One use · Expires " +
           new Date((device.seen + 86400) * 1000).toLocaleString(undefined, {
             month: "short",

@@ -42,11 +42,13 @@ export type AccountAction =
         | "verify"
         | "passkeys"
         | "provision"
-        | "exportInvitation";
+        | "showCode";
     }
+  | { action: "join"; code: string }
   | { action: "begin"; origin: string }
   | { action: "change"; change: DeviceChange };
 export type AccountPreferences = {
+  pairing?: string;
   memoryOnly?: boolean;
   invitation?: boolean;
   origin?: string;

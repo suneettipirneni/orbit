@@ -8,7 +8,7 @@
 import CryptoKit
 import Foundation
 
-struct OrbitInvite: Decodable, Sendable {
+struct OrbitInvite: Codable, Sendable {
     let version: Int
     let url: URL
     let token: String
@@ -34,13 +34,13 @@ struct OrbitInvite: Decodable, Sendable {
 
     // A later collection snapshot retains the original media seed. The
     // parent digest connects the owner-issued invitation to that enrollment.
-    struct Confirmed: Decodable, Sendable {
+    struct Confirmed: Codable, Sendable {
         let base: String
         let cursor: Int
         let checkpoint: String
     }
 
-    struct Manifest: Decodable, Sendable {
+    struct Manifest: Codable, Sendable {
         let confirmed: Confirmed?
         let version: Int
         let key: String

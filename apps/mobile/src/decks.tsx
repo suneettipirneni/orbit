@@ -97,10 +97,10 @@ export function Session({
           stack && { flexDirection: "column", alignItems: "flex-start" },
         ]}
       >
-        <Glow name={path} art={deck.art} />
+        <Glow name={path} art={deck.art ?? deck.inheritedArt} />
         <Cover
           name={path}
-          art={deck.art}
+          art={deck.art ?? deck.inheritedArt}
           width={stack ? 56 : wide ? (room >= 440 ? 110 : 88) : 74}
         />
         <View
@@ -264,7 +264,7 @@ const QueueRow = memo(function QueueRow({
                 }}
               >
                 <View style={{ width: 40, alignItems: "center" }}>
-                  <Cover name={path} art={deck.art} width={30} />
+                  <Cover name={path} art={deck.art ?? deck.inheritedArt} width={30} />
                 </View>
                 <View style={{ flex: 1, gap: 5 }}>
                   <Text maxFontSizeMultiplier={2} style={[s.label, { fontSize: 16 }]}>
@@ -303,7 +303,7 @@ const QueueRow = memo(function QueueRow({
               )}
               <Link.MenuAction
                 icon="pencil"
-                title="Rename deck"
+                title="Edit deck"
                 onPress={() =>
                   router.push({ pathname: "/deck-name", params: { id: deck.deckId, path } })
                 }

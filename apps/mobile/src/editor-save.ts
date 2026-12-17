@@ -29,7 +29,8 @@ export async function submitNote(request: Promise<string>) {
 }
 
 export async function submitDeck(request: Promise<string>) {
-  const comparison: { saved: string } | null = JSON.parse(await request);
+  const comparison: { saved: string } | string | null = JSON.parse(await request);
+  if (typeof comparison === "string") return comparison;
   if (comparison) throw new DeckChanged(comparison.saved);
 }
 

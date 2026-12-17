@@ -5,6 +5,7 @@ export interface Deck {
   name: string;
   children: Deck[];
   art?: DeckArt;
+  inheritedArt?: DeckArt;
   newCount: number;
   learnCount: number;
   reviewCount: number;
@@ -14,11 +15,16 @@ export interface Deck {
 
 // Scheduler counts at a parent already account for its children and study
 // limits. Preserve those values. Only join the user preferences by stable ID.
-export function withCovers(tree: readonly Deck[], covers: Record<string, DeckArt>): Deck[] {
+export function withCovers(
+  tree: readonly Deck[],
+  covers: Record<string, DeckArt>,
+  parent?: DeckArt,
+): Deck[] {
   return tree.map((deck) => ({
     ...deck,
     art: covers[deck.deckId],
-    children: withCovers(deck.children, covers),
+    ...(parent && { inheritedArt: parent }),
+    children: withCovers(deck.children, covers, covers[deck.deckId] ?? parent),
   }));
 }
 

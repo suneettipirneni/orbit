@@ -18,6 +18,13 @@
     "experiments": { "reactCompiler": true },
     "plugins": [
       "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan a private Orbit pairing code from your other device.",
+          "recordAudioAndroid": false
+        }
+      ],
       "./widgets/with-widgets.js",
       [
         "expo-build-properties",

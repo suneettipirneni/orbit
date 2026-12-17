@@ -32,10 +32,8 @@ import type { DeckArt } from "@orbit/contracts";
 import { cn } from "cn";
 import { DeckLandscape } from "./deck-landscape";
 
-export function defaultDeckArt(tone: DeckArt["tone"]): DeckArt {
-  const peaks = tone === "iris" || tone === "indigo" || tone === "lagoon";
-  return { tone, scene: peaks ? "peaks" : "hills", symbol: "none", lettering: "hidden" };
-}
+import { defaultDeckArt } from "@orbit/contracts";
+export { defaultDeckArt };
 
 const Lungs = createLucideIcon("Lungs", [
   ["path", { d: "M12 2v8l-5 5m5-5 5 5", key: "airway" }],

@@ -1,3 +1,6 @@
+import { desktopCode } from "../../desktop/src/pairing.ts";
+import { scanInvitation } from "../../../packages/study-sync/src/provision/pairing.ts";
+import { beginLogin, pollLogin } from "../../../packages/study-sync/src/provision/index.ts";
 import { provisionSync } from "../../desktop/src/provision-sync.ts";
 import { openCollection } from "@orbit/anki-core";
 import assert from "node:assert/strict";
@@ -422,6 +425,12 @@ test("two accounts on one origin approve only their own grants and sign-out bloc
     body: "{}",
   });
   assert.equal(wrong.status, 401);
+  const challenge = await beginLogin(url.origin, "orbit-ios");
+  assert.equal(
+    (await api("auth/device/approve", a.cookie, { userCode: challenge.code })).status,
+    200,
+  );
+  assert((await pollLogin(challenge))?.token);
   const code = async (path: string, data: object) =>
     fetch(new URL("/api/auth/device/" + path, url), {
       method: "POST",
@@ -441,13 +450,19 @@ test("two accounts on one origin approve only their own grants and sign-out bloc
   const source = join(relay, "..", "local");
   mkdirSync(source);
   {
-    using db = openCollection(join(source, "collection.anki2"), { create: true });
+    using _db = openCollection(join(source, "collection.anki2"), { create: true });
   }
   const name = await provisionSync(source, relay, { origin: url.origin, token: access_token });
   const folder = join(source, "..", name);
   const link = JSON.parse(readFileSync(join(folder, "orbit-sync.json"), "utf8"));
   const hosted = (await a.read()).collections.find((c: { id: string }) => link.url.includes(c.id));
   assert(hosted.devices.find((d: { client: string }) => d.client === "desktop").approved);
+  const login = { origin: url.origin, token: access_token };
+  const first = scanInvitation(await desktopCode(folder, login, await a.read()));
+  await joinReplica(first, join(source, "..", "first-qr"), signal());
+  const secondQR = scanInvitation(await desktopCode(folder, login, await a.read()));
+  assert.notEqual(first.token, secondQR.token);
+  await joinReplica(secondQR, join(source, "..", "next-qr"), signal());
   assert.equal((await b.read()).collections.length, 1);
   assert.equal(existsSync(join(source, "orbit-sync.json")), false);
   const read = () =>

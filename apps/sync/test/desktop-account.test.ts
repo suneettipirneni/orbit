@@ -104,9 +104,9 @@ test(
     assert.equal(handoff, origin + "/#desktop");
     await web.goto(handoff);
     await web.getByRole("button", { name: "Sign in with a passkey" }).click();
-    await web.getByLabel("Desktop code").fill(code);
-    await web.getByRole("button", { name: "Approve desktop sign-in" }).click();
-    await web.getByText("Desktop sign-in approved").waitFor();
+    await web.getByLabel("Device code").fill(code);
+    await web.getByRole("button", { name: "Approve device sign-in" }).click();
+    await web.getByText("Device sign-in approved").waitFor();
     await button(/^Approve Desktop/).click();
     await button(/^Pause Desktop/).waitFor();
     await page.getByText("This Mac", { exact: true }).waitFor();

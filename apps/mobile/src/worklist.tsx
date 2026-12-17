@@ -90,7 +90,7 @@ export function StudyQueue({ decks, open }: { decks: Deck[]; open: (id: string) 
               ]}
             >
               <View style={{ width: coverWidth, alignItems: "center" }}>
-                <Cover name={deck.name} art={deck.art} width={30} />
+                <Cover name={deck.name} art={deck.art ?? deck.inheritedArt} width={30} />
               </View>
               <View style={{ gap: 4, flex: 1 }}>
                 <Text style={s.label} numberOfLines={1}>

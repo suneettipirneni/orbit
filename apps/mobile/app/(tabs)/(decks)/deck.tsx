@@ -35,7 +35,7 @@ function DeckDetail() {
             icon="pencil"
             onPress={() => router.push({ pathname: "/deck-name", params: { id, path } })}
           >
-            Rename deck
+            Edit deck
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction
             icon="rectangle.stack.badge.plus"

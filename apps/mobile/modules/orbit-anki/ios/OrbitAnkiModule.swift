@@ -74,8 +74,51 @@ public final class OrbitAnkiModule: Module {
             }
             try await OrbitProfile.join(uri, mode: .rotate)
         }
-        AsyncFunction("pairOrbit") { (uri: String) async throws in
-            try await OrbitProfile.join(uri)
+        AsyncFunction("joinOrbitCode") { (code: String) async throws in
+            try await OrbitPairing.shared.install(Data(code.utf8))
+            try OrbitProfile.choose(true)
+        }
+        Function("ownsOrbit") { (try? Enrollment.read(OrbitPairing.paired)) != nil }
+        AsyncFunction("pairingMaterial") { (renew: Bool) throws -> String in
+            try EnrollmentStage.material(renew: renew)
+        }
+        Function("enrollmentNonce") { () throws -> String in
+            if FileManager.default.fileExists(atPath: EnrollmentStage.pending.path) {
+                return try String(contentsOf: EnrollmentStage.pending, encoding: .utf8)
+            }
+            return Enrollment.random()
+        }
+        AsyncFunction("stageOrbit") { (endpoint: String) async throws -> String in
+            guard db.folder == URL.applicationSupportDirectory, !OrbitProfile.installed,
+                  let url = URL(string: endpoint), OrbitLink.hosted(url) else { throw OrbitError("Open your local collection first.") }
+            let plan = EnrollmentStage.root.appending(path: "plan")
+            if FileManager.default.fileExists(atPath: EnrollmentStage.pending.path) {
+                guard try OrbitLink.read(EnrollmentStage.profile)?.url == url else {
+                    throw OrbitError("Sign in with the account that started setup.")
+                }
+                return try String(contentsOf: plan, encoding: .utf8)
+            }
+            try EnrollmentStage.discard()
+            let result = try await db.prepareEnrollment(url, in: EnrollmentStage.root)
+            try Data(result.utf8).write(to: plan)
+            return result
+        }
+        // Only sealed objects in this staging directory are readable.
+        // No app sandbox paths or plaintext database cross the bridge.
+        AsyncFunction("orbitObject") { (id: String) throws -> Data in
+            guard OrbitLink.validID(id) else { throw OrbitError("Invalid object identifier.") }
+            return try Data(contentsOf: EnrollmentStage.root.appending(path: "objects").appending(path: id))
+        }
+        AsyncFunction("publishingOrbit") { (nonce: String) throws in
+            try Data(nonce.utf8).write(to: EnrollmentStage.pending, options: .atomic)
+        }
+        AsyncFunction("finishOrbit") { () throws in
+            try FileManager.default.moveItem(at: EnrollmentStage.profile, to: OrbitPairing.paired)
+            try OrbitProfile.choose(true)
+            try? FileManager.default.removeItem(at: EnrollmentStage.root)
+        }
+        AsyncFunction("saveCover") { (id: String, json: String) async throws in
+            try await db.saveCover(id, json: json)
         }
         // Status reads use disk alone. The first library view can show
         // "2 changes saved" in airplane mode after a cold start. The
@@ -167,8 +210,8 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("submitDeck") { (name: String, id: String?, expected: String?, ticket: String?) async throws -> String in
             if id != nil && expected == nil { throw OrbitError("Reopen the deck to load its current name.") }
             do {
-                try await db.saveDeck(name, id: id, expectedPath: expected, commandID: ticket)
-                return "null"
+                let saved = try await db.saveDeck(name, id: id, expectedPath: expected, commandID: ticket)
+                return try json(saved)
             } catch let change as DeckNameChanged {
                 return try json(change)
             }

@@ -1,15 +1,21 @@
 import { provisionSync } from "./provision-sync.ts";
-import { dialog, ipcMain, safeStorage, shell, type BrowserWindow } from "electron";
+import { desktopCode } from "./pairing.ts";
+import { scanInvitation } from "../../../packages/study-sync/src/provision/pairing.ts";
+import { joinReplica } from "../../sync/join.ts";
+import { ipcMain, safeStorage, shell, type BrowserWindow } from "electron";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Call, AccountAction, AccountPreferences, SyncAccount } from "@orbit/contracts";
 
-type Login = { origin: string; token: string };
-type Challenge = { origin: string; code: string; secret: string; expires: number };
-const clientId = "orbit-desktop";
-
+import {
+  type Login,
+  type Challenge,
+  beginLogin,
+  pollLogin,
+  request,
+} from "../../../packages/study-sync/src/provision/index.ts";
 function accountOrigin(value: string) {
   const url = new URL(value.trim());
   if (
@@ -21,21 +27,6 @@ function accountOrigin(value: string) {
   )
     throw Error("Use the HTTPS address of your account server, or HTTP on localhost.");
   return url.origin;
-}
-
-function request(origin: string, path: string, body?: object, token?: string) {
-  return fetch(origin + "/api/" + path, {
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-    headers: {
-      origin,
-      "x-orbit-desktop": "1",
-      "content-type": "application/json",
-      ...(token ? { authorization: "Bearer " + token } : {}),
-    },
-    method: body ? "POST" : "GET",
-    body: body ? JSON.stringify(body) : undefined,
-  });
 }
 
 async function save(path: string, data: Buffer | string) {
@@ -105,6 +96,17 @@ export function installSyncAccount(
     }
   }
   async function run(input: AccountAction): Promise<AccountPreferences> {
+    if (input.action === "join" && !device && !existsSync(config)) {
+      const invite = scanInvitation(input.code);
+      const name = "Orbit Sync (" + invite.manifest.slice(0, 12) + ")";
+      defer(async () => {
+        window.setTitle("Pairing with Orbit…");
+        window.setProgressBar(2);
+        await joinReplica(invite, join(dirname(folder), name));
+        return name;
+      });
+      return status();
+    }
     if (!login && existsSync(path)) {
       const saved = JSON.parse((await safeStorage.decryptStringAsync(await readFile(path))).result);
       if (saved.key !== key || typeof saved.token !== "string") throw Error("Invalid session.");
@@ -125,34 +127,16 @@ export function installSyncAccount(
           error: "Enter an HTTPS server address without a path, or use http://localhost:4182.",
         };
       }
-      const response = await request(origin, "auth/device/code", { client_id: clientId });
-      if (!response.ok) throw Error("Sign-in unavailable.");
-      const data = await response.json();
-      if (!/^[A-Z2-9]{8}$/.test(data.user_code) || typeof data.device_code !== "string")
-        throw Error("Invalid code.");
-      challenge = {
-        origin,
-        code: data.user_code,
-        secret: data.device_code,
-        expires: Date.now() + 300000,
-      };
+      challenge = await beginLogin(origin, "orbit-desktop");
     }
     if (input.action === "cancel") challenge = undefined;
     if (input.action === "verify" && challenge)
       await shell.openExternal(challenge.origin + "/#desktop");
     if (input.action === "poll" && challenge) {
-      const { origin, secret } = challenge;
-      const response = await request(origin, "auth/device/token", {
-        client_id: clientId,
-        device_code: secret,
-        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-      });
-      const data = await response.json();
-      if (["authorization_pending", "slow_down"].includes(data.error)) return status();
+      const session = await pollLogin(challenge);
+      if (!session) return status();
       challenge = undefined;
-      if (!response.ok || typeof data.access_token !== "string")
-        return { ...status(), error: "Sign-in expired or declined. Try again." };
-      await remember({ origin, token: data.access_token });
+      await remember(session);
     }
     if (!login) return status();
     const { origin, token } = login;
@@ -216,13 +200,8 @@ export function installSyncAccount(
         return name;
       });
     }
-    if (input.action === "exportInvitation" && device && existsSync(invitation)) {
-      const choice = await dialog.showSaveDialog(window, {
-        defaultPath: "join.orbit",
-        title: "Save private Orbit invitation",
-      });
-      if (!choice.canceled && choice.filePath)
-        await writeFile(choice.filePath, await readFile(invitation), { flag: "wx", mode: 0o600 });
+    if (input.action === "showCode" && device && existsSync(invitation)) {
+      return { ...status(), account, pairing: await desktopCode(folder, login, account) };
     }
     return { ...status(), account };
   }

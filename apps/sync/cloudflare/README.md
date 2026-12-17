@@ -21,18 +21,26 @@ a restart. The runtime can load the code again from the deployment.
 
 ## Start syncing in the app
 
-1. In Orbit on your Mac, open Settings → Account. Choose **Sign in or create
-   account** and continue in your browser. Use the invited email address.
-2. Enter the six-digit email code in the browser within five minutes.
-   Then approve the separate desktop code shown in Orbit. You can add a
-   passkey under Account once your email is verified.
-3. On the Mac, choose **Start syncing**. Orbit closes the profile before
-   copying it, encrypts the snapshot locally and uploads it. It reopens the
-   synced copy. The original profile stays local and is still selectable.
-4. To add an iPhone, approve the invitation in Account, save the private
-   invitation and transfer it securely. Open + → Orbit Sync on the phone
-   and choose the invitation within 24 hours. Sign-in alone cannot recover
-   the collection encryption key.
+1. On the device with the collection you want to sync, open **Settings → Account**
+   on Mac or **+ → Orbit Sync** on iOS. Choose sign-in, then open the browser.
+2. Verify the invited email address with the six-digit email code. Enter the
+   separate device code shown in Orbit to approve this device. On iOS, return
+   to Orbit and tap **I approved this device**.
+3. Choose **Start syncing**. Orbit creates an encrypted copy and leaves the
+   original local library intact. Keep Orbit open during upload. On iOS,
+   close and reopen Orbit after setup to switch to the new copy.
+4. Choose **Show QR code** on the device that created the collection. On
+   iOS you can return to **+ → Orbit Sync → Pair another device** later.
+   On the other device, open the same sync settings and choose **Scan QR code**.
+   Check the server name before pairing. This installs a separate library,
+   without merging or deleting the local one.
+
+Treat the QR as a key. It contains the private snapshot secret and a
+single-use invitation. The invitation expires 24 hours after issuance.
+Closing the QR screen hides it. To disable access, pause the invitation
+or claimed device in Account. For additional devices the original device
+signs a new invitation and uses its device management grant. Keep that
+device safe. Email sign-in alone cannot restore encryption keys.
 
 ## Accounts and isolation
 

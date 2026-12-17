@@ -156,7 +156,7 @@ export function LibrarySplit({
                   modifiers={[labelStyle("iconOnly"), disabled(actions.busy)]}
                 >
                   <Button
-                    label="Rename deck"
+                    label="Edit deck"
                     systemImage="pencil"
                     onPress={() =>
                       router.push({

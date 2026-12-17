@@ -47,25 +47,27 @@ export function createWindow(
   contents.on("will-navigate", (event) => event.preventDefault());
   const session = contents.session;
   session.setPermissionRequestHandler((source, permission, respond, details) => {
-    const audio =
+    const singleSource =
       permission === "media" &&
       "mediaTypes" in details &&
       details.mediaTypes?.length === 1 &&
-      details.mediaTypes[0] === "audio";
+      (details.mediaTypes[0] === "audio" || details.mediaTypes[0] === "video");
     if (
-      !audio ||
+      !singleSource ||
       !details.isMainFrame ||
       new URL(details.requestingUrl).origin !== trustedOrigin ||
       source.getURL().split("#")[0] !== trustedOrigin + "/"
     )
       return respond(false);
     if (process.platform !== "darwin") return respond(true);
-    void systemPreferences.askForMediaAccess("microphone").then(respond, () => respond(false));
+    void systemPreferences
+      .askForMediaAccess(details.mediaTypes?.[0] === "video" ? "camera" : "microphone")
+      .then(respond, () => respond(false));
   });
   session.setPermissionCheckHandler(
     (source, permission, origin, details) =>
       permission === "media" &&
-      details.mediaType === "audio" &&
+      (details.mediaType === "audio" || details.mediaType === "video") &&
       origin === trustedOrigin &&
       !!source &&
       source.getURL().split("#")[0] === trustedOrigin + "/",

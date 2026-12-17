@@ -17,7 +17,7 @@ export async function testOnboarding(
   const original = join(base, "Local");
   mkdirSync(original, { recursive: true });
   {
-    using db = openCollection(join(original, "collection.anki2"), { create: true });
+    using _db = openCollection(join(original, "collection.anki2"), { create: true });
   }
   const app = await launchDesktop(base);
   cleanup.push(() => app.close().catch(() => {}));
@@ -45,8 +45,8 @@ export async function testOnboarding(
   await web.getByLabel("Email code").waitFor();
   await web.getByLabel("Email code").fill(inbox.get("alice@example.com")!);
   await web.getByRole("button", { name: "Sign in", exact: true }).click();
-  await web.getByLabel("Desktop code").fill(code);
-  await web.getByRole("button", { name: "Approve desktop sign-in" }).click();
+  await web.getByLabel("Device code").fill(code);
+  await web.getByRole("button", { name: "Approve device sign-in" }).click();
   await button("Start syncing").click();
   const closed = app.waitForEvent("close", { timeout: 20000 });
   await button("Start syncing").last().click();
@@ -64,4 +64,7 @@ export async function testOnboarding(
     .getByRole("button", { name: "Account" })
     .click();
   await reopened.getByRole("button", { name: "Sync now" }).waitFor({ timeout: 10000 });
+  await reopened.getByRole("button", { name: "Show QR code" }).click();
+  await reopened.getByRole("img", { name: "Private pairing code" }).waitFor({ timeout: 5000 });
+  await reopened.keyboard.press("Escape");
 }

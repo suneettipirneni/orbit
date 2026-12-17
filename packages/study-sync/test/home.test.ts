@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSyncClient } from "@orbit/sync-client";
-import { homeQuery, studyBoundaries, workspaceDecks, type Deck } from "../src/home/index.ts";
+import {
+  homeQuery,
+  studyBoundaries,
+  withCovers,
+  workspaceDecks,
+  type Deck,
+} from "../src/home/index.ts";
 
 test("calendar days follow the scheduler's local rollover across both clock changes", () => {
   const previous = process.env.TZ;
@@ -63,6 +69,13 @@ test("Home joins covers by deck ID, preserves limits and fills empty forecast da
   assert.equal(home.decks[0].newCount, 1);
   assert.deepEqual(home.decks[0].children[0].art, art);
   assert.equal(child.art, undefined);
+  // Resetting a subdeck displays its parent without serializing a new
+  // override. The next parent edit must still reach the subdeck.
+  const inherited = withCovers(tree, { "1": art });
+  assert.deepEqual(inherited[0].children[0].inheritedArt, art);
+  assert.equal(inherited[0].children[0].art, undefined);
+  assert.deepEqual(workspaceDecks(inherited).deckCovers, [["Science", art]]);
+
   assert.deepEqual(home.days[6].ratings, [6, 0, 0, 0]);
   assert.equal(home.days[6].seconds, 1);
   assert.equal(home.savedSearches.Pending, "is:due");

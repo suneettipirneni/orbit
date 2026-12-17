@@ -1,7 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { useButtonAction } from "@orbit/react-hooks";
 import { Ban, Check, Pencil, RotateCcw, Shuffle } from "lucide-react";
-import { coverScenes, coverSymbols, coverTitles, coverTones, type DeckArt } from "@orbit/contracts";
+import {
+  coverGroups as groups,
+  coverNames as colors,
+  shuffleCover as shuffled,
+  type DeckArt,
+} from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { FieldSet, FieldLegend, FieldLabel } from "@orbit/ui/components/ui/field";
 import { Input } from "@orbit/ui/components/ui/input";
@@ -16,39 +21,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@orbit/ui/components/u
 import { request } from "../../lib/api";
 import { notifyCoverChange, useDeckArt } from "./deck-mark";
 import { DeckPath } from "./deck-path";
-
-const groups = [
-  { field: "scene", label: "Design", choices: coverScenes },
-  { field: "tone", label: "Color", choices: coverTones },
-  { field: "symbol", label: "Symbol", choices: coverSymbols },
-  { field: "lettering", label: "Title", choices: coverTitles },
-] as const;
-
-const colors: Record<DeckArt["tone"], string> = {
-  teal: "Blue",
-  iris: "Violet",
-  berry: "Orchid",
-  rose: "Rose",
-  amber: "Coral",
-  lagoon: "Slate",
-  indigo: "Mint",
-  lime: "Lime",
-  gold: "Gold",
-  midnight: "Midnight",
-};
-
-function pick<T>(options: readonly T[]) {
-  return options[Math.floor(Math.random() * options.length)];
-}
-
-function shuffled(art: DeckArt): DeckArt {
-  return {
-    tone: pick(coverTones.filter((tone) => tone !== art.tone)),
-    scene: pick(coverScenes),
-    symbol: art.symbol,
-    lettering: pick(coverTitles),
-  };
-}
 
 export function CoverButton({
   path,

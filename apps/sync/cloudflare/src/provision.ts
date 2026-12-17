@@ -10,7 +10,7 @@ import type { Account } from "../../accounts/approvals.ts";
 //                                              |
 //                                  publish enrollment once in R2
 //                                              |
-//                                  link account + approve this Mac
+//                                  link account + approve this device
 //
 // The directory never accepts an owner ID, storage path or raw key from
 // the client. The only public R2 read path still requires a device grant.
@@ -52,7 +52,7 @@ export async function provision(
   const certificates = grants.map(({ role, client, verifier, signature, delegate }: Grant) => {
     const proof = { role, client, verifier, signature, delegate };
     requireThat(
-      client === roles[role] &&
+      (client === roles[role] || (role === "device" && client === "ios")) &&
         typeof verifier === "string" &&
         typeof signature === "string" &&
         typeof delegate === "string",
@@ -100,13 +100,13 @@ export async function provision(
       id,
       name,
     );
-    // The user explicitly opted in to syncing this Mac. Additional devices
+    // The user explicitly opted in to syncing this device. Additional devices
     // and owner management still require a separate approval.
-    const desktop = certificates.find((g) => g.role === "device")!;
+    const device = certificates.find((g) => g.role === "device")!;
     sql.exec(
       "INSERT INTO orbit_approval(collection,grantHash,sessionId) VALUES(?,?,?)",
       id,
-      desktop.verifier,
+      device.verifier,
       account.sessionId,
     );
   });

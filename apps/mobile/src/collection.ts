@@ -53,7 +53,15 @@ export const db = requireNativeModule<{
   rebuildOrbit(uri: string): Promise<void>;
   rotateOrbit(uri: string): Promise<void>;
   selectOrbitProfile(paired: boolean): void;
-  pairOrbit(uri: string): Promise<void>;
+  joinOrbitCode(code: string): Promise<void>;
+  ownsOrbit(): boolean;
+  pairingMaterial(renew: boolean): Promise<string>;
+  enrollmentNonce(): string;
+  stageOrbit(endpoint: string): Promise<string>;
+  orbitObject(id: string): Promise<Uint8Array>;
+  publishingOrbit(nonce: string): Promise<void>;
+  finishOrbit(): Promise<void>;
+  saveCover(id: string, json: string): Promise<void>;
   orbitPause(paused: boolean | null): Promise<boolean | null>;
   orbitLocalStatus(): Promise<string>;
   orbitUploadStatus(operationId: string): Promise<string>;

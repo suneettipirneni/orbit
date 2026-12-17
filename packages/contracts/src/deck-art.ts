@@ -78,3 +78,41 @@ export function validDeckArt(value: unknown): value is DeckArt {
     coverTitles.includes(art.lettering)
   );
 }
+
+export const coverGroups = [
+  { field: "scene", label: "Design", choices: coverScenes },
+  { field: "tone", label: "Color", choices: coverTones },
+  { field: "symbol", label: "Symbol", choices: coverSymbols },
+  { field: "lettering", label: "Title", choices: coverTitles },
+] as const;
+
+export const coverNames: Record<DeckArt["tone"], string> = {
+  teal: "Blue",
+  iris: "Violet",
+  berry: "Orchid",
+  rose: "Rose",
+  amber: "Coral",
+  lagoon: "Slate",
+  indigo: "Mint",
+  lime: "Lime",
+  gold: "Gold",
+  midnight: "Midnight",
+};
+
+function pick<T>(options: readonly T[]) {
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+export function shuffleCover(art: DeckArt): DeckArt {
+  return {
+    tone: pick(coverTones.filter((tone) => tone !== art.tone)),
+    scene: pick(coverScenes),
+    symbol: art.symbol,
+    lettering: pick(coverTitles),
+  };
+}
+
+export function defaultDeckArt(tone: DeckArt["tone"]): DeckArt {
+  const peaks = tone === "iris" || tone === "indigo" || tone === "lagoon";
+  return { tone, scene: peaks ? "peaks" : "hills", symbol: "none", lettering: "hidden" };
+}

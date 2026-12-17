@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Alert, Linking } from "react-native";
 import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -12,7 +13,7 @@ function restart(paired: boolean) {
   );
 }
 
-async function pair(mode: "pair" | "recover" | "rotate" | "rebuild" = "pair") {
+async function pair(mode: "recover" | "rotate" | "rebuild") {
   const result = await getDocumentAsync({ copyToCacheDirectory: true });
   if (result.canceled) return;
   const { uri, name } = result.assets[0];
@@ -40,9 +41,6 @@ async function pair(mode: "pair" | "recover" | "rotate" | "rebuild" = "pair") {
         "Sync access restored",
         "Close and reopen Orbit to continue with your saved cards and send pending changes.",
       );
-    } else {
-      await db.pairOrbit(uri);
-      restart(true);
     }
   } finally {
     if (temporary.exists) temporary.delete();
@@ -51,14 +49,7 @@ async function pair(mode: "pair" | "recover" | "rotate" | "rebuild" = "pair") {
 
 export function managePairing(begin: (work: () => Promise<void>) => void) {
   if (!db.hasOrbitProfile()) {
-    Alert.alert(
-      "Pair with Orbit Sync?",
-      "Orbit works without an account or sync server. To try experimental sync, choose a private invitation from a Mac you trust. After restart, Orbit opens a separate copy and downloads media as you study. Your current cards stay here.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Choose invitation", onPress: () => begin(pair) },
-      ],
-    );
+    router.push("/orbit-sync");
     return;
   }
   const select = (paired: boolean) => {
@@ -130,6 +121,9 @@ export function managePairing(begin: (work: () => Promise<void>) => void) {
     "Orbit Sync",
     "Choose which collection opens next time. Only the paired collection syncs.",
     [
+      ...(db.ownsOrbit()
+        ? [{ text: "Pair another device", onPress: () => router.push("/orbit-sync") }]
+        : []),
       ...(origin
         ? [
             {

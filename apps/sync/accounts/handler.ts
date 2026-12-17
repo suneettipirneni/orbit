@@ -64,7 +64,7 @@ export function createAuth(
       deviceAuthorization({
         expiresIn: "5m",
         interval: "5s",
-        validateClient: (id: string) => id === "orbit-desktop",
+        validateClient: (id: string) => id === "orbit-desktop" || id === "orbit-ios",
         verificationUri: url.origin + "/#desktop",
       }),
     ],
@@ -183,7 +183,11 @@ export async function handleAccount(
         const result = await auth.handler(new Request(verify, { headers }));
         if (!result.ok) return empty(result.status);
         const review = (await result.json()) as { status: string; client_id: string };
-        if (review.status !== "pending" || review.client_id !== "orbit-desktop") return empty(403);
+        if (
+          review.status !== "pending" ||
+          !["orbit-desktop", "orbit-ios"].includes(review.client_id)
+        )
+          return empty(403);
         payload = JSON.stringify({ userCode: code });
       }
       if (path.startsWith("/api/auth/passkey/")) {

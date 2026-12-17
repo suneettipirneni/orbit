@@ -1,3 +1,4 @@
+import { PairingDialog } from "./pairing-dialog";
 import { useEffect, useState, useEffectEvent } from "react";
 import { ArrowUpRight, Cloud, Fingerprint, Laptop, UserRound, RefreshCw } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -31,6 +32,7 @@ export function AccountSettings({
   orbit?: SyncOverview["orbit"];
 }) {
   const [state, setState] = useState<AccountPreferences>();
+  const [scanning, scan] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const client = useSyncClient();
@@ -94,6 +96,16 @@ export function AccountSettings({
   return (
     <section aria-label="Account preferences" className="min-w-0 flex-1">
       <h2 className="text-object">Account</h2>
+      {(scanning || state?.pairing) && (
+        <PairingDialog
+          value={state?.pairing}
+          join={(code) => run({ action: "join", code })}
+          close={() => {
+            scan(false);
+            setState((old) => ({ ...old, pairing: undefined }));
+          }}
+        />
+      )}
       <FieldSet className="block min-w-0" disabled={busy} aria-busy={busy}>
         <div className="settings-rows">
           {!state && !error ? (
@@ -270,14 +282,25 @@ export function AccountSettings({
               ) : null}
             </SettingsRow>
           )}
+          {state && !state.device && (
+            <SettingsRow
+              icon={Laptop}
+              label="Pair from another device"
+              value="Open Orbit Sync on your other device and show its private QR code."
+            >
+              <Button variant="secondary" onClick={() => scan(true)}>
+                Scan QR code
+              </Button>
+            </SettingsRow>
+          )}
           {state?.invitation && account && (
             <SettingsRow
               icon={Laptop}
               label="Pair another device"
-              value="Approve the invitation below, then send the private file to your iPhone. Open it from + → Orbit Sync within 24 hours."
+              value="Approve a single-use code for your other device. Scan it in Orbit Sync."
             >
-              <Button variant="secondary" onClick={() => void run({ action: "exportInvitation" })}>
-                Save invitation
+              <Button variant="secondary" onClick={() => void run({ action: "showCode" })}>
+                Show QR code
               </Button>
             </SettingsRow>
           )}
