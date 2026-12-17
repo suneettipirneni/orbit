@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Orbit Beta — Flashcards for Mac, iPhone, and iPad</title>
+    <title>Orbit Beta — Flashcards for Mac</title>
     <link rel="canonical" href="https://orbit-flashcards.vercel.app/" />
     <meta name="theme-color" content="#0c0d10" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Orbit" />
     <meta property="og:url" content="https://orbit-flashcards.vercel.app/" />
-    <meta property="og:title" content="Orbit Beta — Flashcards for Mac, iPhone, and iPad" />
+    <meta property="og:title" content="Orbit Beta — Flashcards for Mac" />
     <meta
       property="og:description"
-      content="Know what to study next. Review flashcards offline, build study sets across decks, and track your progress with Orbit on Mac, iPhone, and iPad."
+      content="Know what to study next. Review flashcards offline, build study sets across decks, and track your progress on Mac. Coming soon to iPhone and iPad."
     />
     <meta property="og:image" content="https://orbit-flashcards.vercel.app/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -27,7 +27,7 @@
     <meta name="twitter:image:alt" content="Orbit — Know what to study next." />
     <meta
       name="description"
-      content="Review flashcards with spaced repetition, build study sets across decks, and see your week ahead. Download the Mac beta or explore Orbit for iPhone and iPad."
+      content="Review flashcards with spaced repetition, build study sets across decks, and see your week ahead. Download the Mac beta. Orbit for iPhone and iPad is coming soon."
     />
     <link rel="icon" href="/icon.svg" />
     <link rel="preload" as="font" type="font/woff2" href="/inter.woff2" crossorigin />
@@ -216,27 +216,34 @@
       </section>
       <section class="spotlight" id="mobile" aria-labelledby="mobile-heading">
         <div>
+          <span class="availability-label">Coming soon</span>
           <h2 id="mobile-heading">Orbit for <span>iPhone and iPad.</span></h2>
           <p>
-            Tap the Study Queue widget to open today’s cards. Review cards full screen, then check
-            your progress from the Lock Screen with Live Activities.
+            Open today’s queue from a Home Screen widget. Study a deck full screen and rate each
+            answer to schedule your next review.
           </p>
-          <p>
-            Import a deck from Files or create cards on your device. Each device keeps its own
-            collection. Reviews don’t sync automatically.
-          </p>
-          <a href="https://github.com/suneettipirneni/orbit/tree/main/apps/mobile#run-locally"
-            >Build the iOS app from source <svg aria-hidden="true"><use href="#arrow" /></svg
-          ></a>
+          <p>A Live Activity on your Lock Screen shows how many cards you have left.</p>
         </div>
-        <img
-          class="widget"
-          width="360"
-          height="360"
-          loading="lazy"
-          src="/study-widget.svg"
-          alt="Example Study Overview widget showing 24 cards ready, 18 reviewed today, and weekly activity and forecast charts."
-        />
+        <div class="phone-previews">
+          <a href="/iphone-decks.png" aria-label="Open full-size iPhone deck library screenshot">
+            <img
+              src="/iphone-decks.png"
+              width="1206"
+              height="2622"
+              loading="lazy"
+              alt="Orbit on iPhone with three Solar System cards ready to study and a seven-day forecast."
+            />
+          </a>
+          <a href="/iphone-review.png" aria-label="Open full-size iPhone review screenshot">
+            <img
+              src="/iphone-review.png"
+              width="1206"
+              height="2622"
+              loading="lazy"
+              alt="A Solar System flashcard with the answer The Sun revealed above four review ratings."
+            />
+          </a>
+        </div>
       </section>
       <section id="start" aria-labelledby="start-heading">
         <div>

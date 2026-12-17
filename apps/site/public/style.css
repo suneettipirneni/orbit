@@ -491,29 +491,44 @@ h2 span {
   font-size: 1.08rem;
 }
 #mobile {
-  grid-template-columns: 1fr 1.15fr;
+  grid-template-columns: 1.15fr 1fr;
 }
-#mobile a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 1.25rem;
-  color: var(--accent);
-  font-weight: 550;
-}
-#mobile a:hover {
-  color: white;
-}
-#mobile a svg {
-  font-size: 0.8em;
-}
-.widget {
-  order: -1;
-  width: min(90%, 360px);
-  height: auto;
-  margin: auto;
+.availability-label {
   display: block;
-  filter: drop-shadow(0 14px 48px #0077b92b);
+  margin-bottom: 14px;
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.phone-previews {
+  order: -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 5%;
+  max-width: 520px;
+  margin-inline: auto;
+  background: radial-gradient(ellipse closest-side, #215ec947, transparent);
+}
+.phone-previews a {
+  border-radius: 15% / 7%;
+  cursor: zoom-in;
+  box-shadow:
+    0 0 0 4px #18191d,
+    0 0 0 5px #555760,
+    0 22px 44px #0007;
+}
+.phone-previews a:focus-visible {
+  outline-offset: 7px;
+}
+.phone-previews a + a {
+  margin-top: 18%;
+}
+.phone-previews img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
 }
 #start {
   border-top: 1px solid var(--line);
@@ -630,7 +645,7 @@ footer a {
   .spotlight p {
     margin: 16px 0 0;
   }
-  .widget,
+  .phone-previews,
   .preview {
     margin-top: 32px;
   }
