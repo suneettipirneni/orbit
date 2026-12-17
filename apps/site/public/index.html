@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="/style.css" />
     <script src="/download.js" defer></script>
     <script src="/tour.js" defer></script>
+    <script type="module" src="/phone-previews.js"></script>
   </head>
   <body id="top">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -219,30 +220,91 @@
           <span class="availability-label">Coming soon</span>
           <h2 id="mobile-heading">Orbit for <span>iPhone and iPad.</span></h2>
           <p>
-            Open today’s queue from a Home Screen widget. Study a deck full screen and rate each
-            answer to schedule your next review.
+            Pick a deck and study full screen. Reveal the answer, then rate it with a tap to
+            schedule your next review.
           </p>
-          <p>A Live Activity on your Lock Screen shows how many cards you have left.</p>
+          <p>
+            Check what’s due from your Home Screen and follow your progress without reopening Orbit.
+          </p>
+          <button id="phone-playback" hidden>
+            <svg aria-hidden="true"><use href="/art.svg#Play" /></svg>
+            <span>Play previews</span>
+          </button>
         </div>
         <div class="phone-previews">
           <a href="/iphone-decks.png" aria-label="Open full-size iPhone deck library screenshot">
-            <img
-              src="/iphone-decks.png"
-              width="1206"
-              height="2622"
-              loading="lazy"
-              alt="Orbit on iPhone with three Solar System cards ready to study and a seven-day forecast."
-            />
+            <video
+              src="/iphone-decks.mp4"
+              poster="/iphone-decks.png"
+              width="804"
+              height="1748"
+              muted
+              loop
+              playsinline
+              preload="none"
+              aria-label="Opening the Solar System deck and revealing the first answer on iPhone."
+            ></video>
           </a>
           <a href="/iphone-review.png" aria-label="Open full-size iPhone review screenshot">
-            <img
-              src="/iphone-review.png"
-              width="1206"
-              height="2622"
-              loading="lazy"
-              alt="A Solar System flashcard with the answer The Sun revealed above four review ratings."
-            />
+            <video
+              src="/iphone-review.mp4"
+              poster="/iphone-review.png"
+              width="804"
+              height="1748"
+              muted
+              loop
+              playsinline
+              preload="none"
+              aria-label="Rating an answer, seeing the next card, and returning to the deck library."
+            ></video>
           </a>
+        </div>
+        <div class="ios-details">
+          <div>
+            <a href="/iphone-widget.jpg">
+              <img
+                src="/iphone-widget.jpg"
+                width="1206"
+                height="2622"
+                loading="lazy"
+                alt="Home Screen Study Queue widget with five cards ready and one reviewed."
+              />
+            </a>
+            <h3>Home Screen widgets</h3>
+            <p>
+              Tap your queue to start studying or see what’s due this week.
+              <a href="/ios-widgets.png">View widget layouts</a>
+            </p>
+          </div>
+          <div>
+            <a href="/iphone-lock.jpg">
+              <img
+                src="/iphone-lock.jpg"
+                width="1206"
+                height="2622"
+                loading="lazy"
+                alt="Lock Screen Live Activity with one card reviewed and five remaining."
+              />
+            </a>
+            <h3>Lock Screen</h3>
+            <p>A Live Activity shows how many cards you’ve reviewed and how many are left.</p>
+          </div>
+          <div>
+            <a href="/iphone-island.jpg">
+              <img
+                src="/iphone-island.jpg"
+                width="1206"
+                height="2622"
+                loading="lazy"
+                alt="Expanded Dynamic Island showing Orbit’s review progress bar and card counts."
+              />
+            </a>
+            <h3>Dynamic Island</h3>
+            <p>
+              Keep your remaining count in view while using another app. Touch and hold to see the
+              full progress bar.
+            </p>
+          </div>
         </div>
       </section>
       <section id="start" aria-labelledby="start-heading">
