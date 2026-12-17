@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="/style.css" />
     <script src="/download.js" defer></script>
     <script src="/tour.js" defer></script>
-    <script type="module" src="/phone-previews.js"></script>
+    <script type="module" src="/phone-preview.js"></script>
   </head>
   <body id="top">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -228,37 +228,26 @@
           </p>
           <button id="phone-playback" hidden>
             <svg aria-hidden="true"><use href="/art.svg#Play" /></svg>
-            <span>Play previews</span>
+            <span>Play preview</span>
           </button>
         </div>
-        <div class="phone-previews">
-          <a href="/iphone-decks.png" aria-label="Open full-size iPhone deck library screenshot">
-            <video
-              src="/iphone-decks.mp4"
-              poster="/iphone-decks.png"
-              width="804"
-              height="1748"
-              muted
-              loop
-              playsinline
-              preload="none"
-              aria-label="Opening the Solar System deck and revealing the first answer on iPhone."
-            ></video>
-          </a>
-          <a href="/iphone-review.png" aria-label="Open full-size iPhone review screenshot">
-            <video
-              src="/iphone-review.mp4"
-              poster="/iphone-review.png"
-              width="804"
-              height="1748"
-              muted
-              loop
-              playsinline
-              preload="none"
-              aria-label="Rating an answer, seeing the next card, and returning to the deck library."
-            ></video>
-          </a>
-        </div>
+        <a
+          class="phone-preview"
+          href="/iphone-decks.png"
+          aria-label="Open full-size iPhone deck library screenshot"
+        >
+          <video
+            src="/iphone-decks.mp4"
+            poster="/iphone-decks.png"
+            width="804"
+            height="1748"
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="Opening the Solar System deck and revealing the first answer on iPhone."
+          ></video>
+        </a>
         <div class="ios-details">
           <div>
             <a href="/iphone-widget.jpg">

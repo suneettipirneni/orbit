@@ -16,11 +16,11 @@ test("the social card is a public PNG matching its advertised size", async () =>
   assert.equal(png.readUInt32BE(20), 630);
 });
 
-test("tour chapters and iPhone previews have fast-start MP4s and matching posters", async () => {
+test("tour chapters and the iPhone preview have fast-start MP4s and matching posters", async () => {
   const clips = [...html.matchAll(/href="(\/tour\/[^"]+\.mp4)"/g)];
   assert.ok(clips.length > 0);
   const previews = [...html.matchAll(/src="(\/iphone-[^"]+\.mp4)"/g)];
-  assert.equal(previews.length, 2);
+  assert.equal(previews.length, 1);
   for (const [, path] of [...clips, ...previews]) {
     const video = await asset(path);
     assert.equal(video.toString("ascii", 4, 8), "ftyp", path);
