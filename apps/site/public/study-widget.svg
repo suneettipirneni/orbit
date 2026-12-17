@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" fill="white" font-family="system-ui, sans-serif">
+  <!-- Study Overview illustration using the sample week in apps/mobile/widgets/OrbitWidgets.swift. -->
+  <rect width="360" height="360" rx="42" fill="#0077b9"/>
+  <rect x=".5" y=".5" width="359" height="359" rx="42" stroke="white" fill="none" opacity=".22"/>
+  <g transform="translate(313 21)" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round">
+    <path d="M20.341 6.484A10 10 0 0 1 10.266 21.85M3.659 17.516A10 10 0 0 1 13.74 2.152"/>
+    <circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/>
+  </g>
+  <g font-size="18" font-weight="600">
+    <text x="24" y="40">Today</text>
+    <text x="24" y="93" font-size="40">24</text>
+    <text x="24" y="114" font-size="16">Cards ready</text>
+    <text x="24" y="136" font-size="13" font-weight="400">18 reviewed</text>
+    <text x="24" y="193">Activity</text>
+    <text x="190" y="193">Forecast</text>
+    <text x="24" y="229" font-size="28">129<tspan dx="6" font-size="13" font-weight="500">answers</tspan></text>
+    <text x="190" y="229" font-size="28">92<tspan dx="6" font-size="13" font-weight="500">due</tspan></text>
+  </g>
+  <g font-size="16">
+    <text x="190" y="77">New</text>
+    <text x="190" y="105">Learning</text>
+    <text x="190" y="133">Review</text>
+    <g text-anchor="end" font-weight="600">
+      <text x="336" y="77">8</text>
+      <text x="336" y="105">3</text>
+      <text x="336" y="133">13</text>
+    </g>
+  </g>
+  <path stroke="white" opacity=".25" d="M24 157h312"/>
+  <g stroke="white" stroke-width="13" stroke-linecap="round">
+    <path opacity=".55" d="M33 305v-21 M54 305v-34 M96 305v-55 M117 305v-19 M138 305v-42 M220 305v-38 M241 305v-7 M262 305v-15 M283 305v-55 M304 305v-21 M325 305v-10"/>
+    <path d="M159 305v-25 M199 305v-24"/>
+  </g>
+  <rect x="68.5" y="309" width="13" height="2.5" rx="1.25" opacity=".55"/>
+  <g font-size="12" text-anchor="middle">
+    <text x="33 54 75 96 117 138 159" y="332">MTWTFSS</text>
+    <text x="199 220 241 262 283 304 325" y="332">SMTWTFS</text>
+  </g>
+</svg>
