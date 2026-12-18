@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Cover } from "../src/custom-cover";
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
 import { db, report, flatten, useDeckTree } from "../src/collection";
-import { color, s } from "../src/ui";
+import { s } from "../src/ui";
 
 export default function DeckName() {
   const { id, path, cover } = useLocalSearchParams<{
@@ -100,10 +100,6 @@ export default function DeckName() {
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
-                  borderWidth: 1,
-                  borderColor: color.line,
-                  borderRadius: 12,
-                  paddingHorizontal: 12,
                 }}
               >
                 <Cover name={title} art={art} width={15} />
@@ -115,7 +111,7 @@ export default function DeckName() {
                   selectTextOnFocus={!!id}
                   value={name}
                   onChangeText={setName}
-                  style={[s.body, { flex: 1, minHeight: 44 }]}
+                  style={[s.field, { flex: 1 }]}
                   placeholder="Deck name"
                   returnKeyType="done"
                   maxLength={256}

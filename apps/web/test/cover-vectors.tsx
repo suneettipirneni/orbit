@@ -2,7 +2,7 @@
 // fonts or deck names. iOS supplies the user's title at display time.
 import { DeckCover, CoverSymbol } from "@orbit/ui/components/deck-cover";
 import { coverScenes, coverSymbols, coverTones } from "@orbit/contracts";
-import { Ban, Check, RotateCcw, Shuffle } from "lucide-react";
+import { Ban, Check } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 
@@ -26,12 +26,6 @@ flushSync(() =>
           {symbol === "none" ? <Ban /> : <CoverSymbol symbol={symbol} />}
         </div>
       ))}
-      <div data-icon="reset">
-        <RotateCcw />
-      </div>
-      <div data-icon="shuffle">
-        <Shuffle />
-      </div>
       <div data-icon="check">
         <Check />
       </div>
