@@ -17,7 +17,7 @@ extension OrbitSyncTests {
         let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
         let card = try #require(try await phone.next(deck.deckId))
         await #expect(throws: DecodingError.self) {
-            try await phone.updateSet("Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)], remove: false)
+            try await phone.editMembership(.init(op: .create, name: "Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)]))
         }
         #expect(try await phone.pendingOperations() == 0)
         try await phone.grade(card.id, .easy)
@@ -57,7 +57,7 @@ extension OrbitSyncTests {
         let sets = try await reopened.studySets().dropFirst()
         #expect(sets.count == 1 && sets.first?.id == id && sets.first?.refs == [ref])
         #expect(try Data(contentsOf: file) == damaged)
-        try await reopened.updateSet("Exam", refs: [], remove: true, expectedID: id)
+        try await reopened.editMembership(.init(op: .delete, name: "Exam", id: id))
         let deletion = try await reopened.firstChange()
         _ = try await mac.applyOrbit(2, id: deletion.id, body: deletion.body, verdict: "accepted")
         #expect(try await mac.studySets().last?.deletedAt != nil)
@@ -90,12 +90,12 @@ extension OrbitSyncTests {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let local = Collection(folder: root)
-        try await local.sampleDeck()
+        try await local.seedTestCards()
         let file = root.appending(path: "study-sets.json")
         let damaged = Data("{".utf8)
         try damaged.write(to: file)
         await #expect(throws: DecodingError.self) {
-            try await local.updateSet("Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)], remove: false)
+            try await local.editMembership(.init(op: .replace, name: "Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)]))
         }
         #expect(try Data(contentsOf: file) == damaged)
     }

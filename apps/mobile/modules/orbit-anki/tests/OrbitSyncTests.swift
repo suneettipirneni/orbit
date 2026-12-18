@@ -8,8 +8,14 @@ struct Envelope: Decodable, Sendable {
 }
 
 extension Collection {
-    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String) async throws -> Bool {
-        try await !applyEntry(cursor, id: id, body: body, verdict: verdict).isEmpty
+    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String, invalidated: Bool? = nil) async throws -> Bool {
+        let request = try journalRequest("beginApply", ["cursor": cursor, "packet": ["id": id, "body": body], "verdict": verdict])
+        let reply = try applyEntries(request)
+        struct Receipt: Decodable { let changed: [String]; let preparing: Bool?; let turnInvalidated: Bool? }
+        let result = try JSONDecoder().decode(Receipt.self, from: Data(reply.utf8))
+        try #require(result.preparing != true, "Use the Expo fixture for multi-slice replay.")
+        if let invalidated { #expect(result.turnInvalidated == invalidated) }
+        return !result.changed.isEmpty
     }
 
 
@@ -44,7 +50,7 @@ extension Collection {
     }
 
     fileprivate func seedReplica(key: String) throws {
-        try sampleDeck()
+        try seedTestCards()
         // Mirror Mac enrollment. Both copies must already have the same
         // stream identity before either phone tries to open its link.
         try call("OrbitSync", ["action": "enable", "key": key])
@@ -82,12 +88,12 @@ struct OrbitSyncTests {
         let packet = try await phone.firstChange()
         #expect(try await mac.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted"))
         #expect(try await mac.studySets().last?.id == id)
-        try await phone.updateSet(old.name, refs: [], remove: true, expectedID: id)
+        try await phone.editMembership(.init(op: .delete, name: old.name, id: id))
         let deleted = try #require(try await phone.studySets().last?.deletedAt)
         await #expect(throws: OrbitError.self) { _ = try await phone.studySet(id) }
         try await phone.restoreSet(id, deletedAt: deleted)
         await #expect(throws: OrbitError.self) {
-            try await phone.updateSet(old.name, refs: [], remove: true, expectedID: "stale")
+            try await phone.editMembership(.init(op: .delete, name: old.name, id: "stale"))
         }
         try await phone.closeShelfForRestart()
         let reopened = Collection(folder: folder)
@@ -102,20 +108,16 @@ struct OrbitSyncTests {
         let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
         let open = try #require(try await phone.next(deck.deckId))
         #expect(open.watch != nil)
-        await phone.invalidateRemoteChanges(["templates:[0,0]", "fields:[0,1]", "deck_config:[0]"])
-        #expect(await phone.issued?.id == open.id)
         // Dependency matching is tested against the shared native API.
         // Here we exercise what the actor does with a real peer edit.
-        let baseline = await phone.reviewRevision
         let cards = try await mac.search("", scope: "", deckID: nil)
         let other = try #require(cards.first(where: { $0 != open.cardID }))
         var unrelated = try await mac.detail(other).draft
         unrelated.fields[1] = "An edit to a different answer"
         try await mac.save(unrelated)
         let separate = try await mac.firstChange()
-        #expect(try await phone.applyOrbit(1, id: separate.id, body: separate.body, verdict: "accepted"))
+        #expect(try await phone.applyOrbit(1, id: separate.id, body: separate.body, verdict: "accepted", invalidated: false))
         #expect(try await !mac.applyOrbit(1, id: separate.id, body: separate.body, verdict: "accepted"))
-        #expect(await phone.reviewRevision == baseline)
         #expect(await phone.issued?.id == open.id)
         #expect(try await phone.detail(other).draft.fields[1] == unrelated.fields[1])
 
@@ -123,8 +125,8 @@ struct OrbitSyncTests {
         draft.fields[1] = "A corrected answer"
         try await mac.save(draft)
         let packet = try await mac.firstChange()
-        #expect(try await phone.applyOrbit(2, id: packet.id, body: packet.body, verdict: "accepted"))
-        #expect(await phone.reviewRevision > baseline)
+        #expect(try await phone.applyOrbit(2, id: packet.id, body: packet.body, verdict: "accepted", invalidated: true))
+        #expect(await phone.issued == nil)
         for _ in 0..<2 {
             let held = try await phone.refreshReview(deck.deckId, preserving: open.id)
             #expect(held.turn == nil && held.queuedCardID == open.cardID)

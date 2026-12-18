@@ -52,7 +52,23 @@ impl Watch {
         })
     }
 
-    pub(super) fn affected(&self, db: &Connection, keys: &[String]) -> Result<bool> {
+    // Still inside orbit_access. A failed lookup after commit must retire
+    // the old turn without turning a durable write into a retryable error.
+    pub(super) fn check_commit(&self, db: &Connection, receipt: &mut serde_json::Value) {
+        if let Some(keys) = receipt["changed"].as_array() {
+            let invalidated = !keys.is_empty()
+                && self
+                    .affected(db, keys.iter().map(|k| k.as_str().unwrap_or("collection")))
+                    .unwrap_or(true);
+            receipt["turnInvalidated"] = invalidated.into();
+        }
+    }
+
+    pub(super) fn affected<'a>(
+        &self,
+        db: &Connection,
+        keys: impl Iterator<Item = &'a str>,
+    ) -> Result<bool> {
         // The local journal collapses large imports to "collection" and
         // redacts config names. Replay can supply individual config keys.
         let direct = [
@@ -63,20 +79,24 @@ impl Watch {
         ];
         let fields = format!("fields:[{},", self.type_id);
         let templates = format!("templates:[{},", self.type_id);
-        if keys.iter().any(|key| {
-            matches!(key.as_str(), "collection" | "config")
+        let deck = format!("decks:[{}]", self.deck_id);
+        let mut check_deck = false;
+        for key in keys {
+            if matches!(key, "collection" | "config")
                 || key.starts_with("config:")
-                || direct.contains(key)
+                || direct.iter().any(|item| item == key)
                 || key.starts_with(&fields)
                 || key.starts_with(&templates)
-        }) {
-            return Ok(true);
+            {
+                return Ok(true);
+            }
+            check_deck |= key == deck;
         }
 
         // Deck renames and daily counts are harmless. Read the assignment
         // only if this deck changed. Missing or unreadable decks fail the
         // check, so the host discards the stale turn before another tap.
-        if !keys.contains(&format!("decks:[{}]", self.deck_id)) {
+        if !check_deck {
             return Ok(false);
         }
         let current = db

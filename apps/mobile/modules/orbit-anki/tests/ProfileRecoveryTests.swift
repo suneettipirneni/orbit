@@ -162,7 +162,7 @@ struct ProfileRecoveryTests {
         #expect(!files.fileExists(atPath: folder.path))
 
         let original = Collection(folder: folder)
-        try await original.sampleDeck()
+        try await original.seedTestCards()
         try await original.closeProfile()
         _ = try await OrbitSyncTests().replicas(at: root)
         let link = folder.appending(path: "orbit-sync.json")

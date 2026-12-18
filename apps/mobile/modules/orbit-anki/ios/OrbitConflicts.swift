@@ -21,17 +21,7 @@ extension Collection {
         default: throw OrbitError("Unsupported journal request.")
         }
         guard orbitLink != nil else { throw OrbitError("No paired collection.") }
-        let bytes = try data("OrbitSync", input)
-        // Rust checks the displayed version and commits a compensating
-        // operation. Invalidate the live turn before yielding this actor.
-        if action == "resolveConflict" {
-            struct Receipt: Decodable { let changed: [String] }
-            let keys = try JSONDecoder().decode(Receipt.self, from: bytes).changed
-            if !keys.isEmpty {
-                invalidateRemoteChanges(keys)
-                widgetsChanged()
-            }
-        }
-        return String(decoding: bytes, as: UTF8.self)
+        if action == "resolveConflict" { return try commitRemote(input) }
+        return String(decoding: try data("OrbitSync", input), as: UTF8.self)
     }
 }

@@ -7,13 +7,17 @@ struct CollectionTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
-        try await db.sampleDeck()
+        try await db.seedTestCards()
         let ids = try await db.search("", scope: "", deckID: nil)
         let cards = try await db.studyCards(ids: ids)
         #expect(cards.count == 6)
         let refs = cards.prefix(2).map(\.ref)
-        try await db.updateSet("Exam", refs: refs + refs, remove: false)
+        try await db.editMembership(.init(op: .replace, name: "Exam", refs: refs))
         #expect(try await db.studySets().last?.refs == refs)
+        #expect(try await db.localMembership("Exam")?.before == refs)
+        await #expect(throws: OrbitError.self) {
+            try await db.editMembership(.init(op: .replace, name: "Exam", before: [], refs: []))
+        }
         let suspend = StudyChange(card: cards[0], suspend: true)
         _ = try await db.changeStudyCards([suspend], incoming: false)
         let active = try await db.studyCards(refs: refs)
@@ -161,7 +165,7 @@ struct CollectionTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
-        try await db.sampleDeck()
+        try await db.seedTestCards()
         let deck = try #require(try await db.decks().first)
         let package = try await db.exportDeck(deck.id)
         defer { try? FileManager.default.removeItem(at: package.deletingLastPathComponent()) }
@@ -193,5 +197,12 @@ extension Collection {
             counts[row[0]] = row[1]
         }
         return counts
+    }
+}
+
+extension Collection {
+    func seedTestCards() throws {
+        let deck = try saveDeck("Astronomy")
+        for index in 1...6 { try save(NoteDraft(deckID: deck, fields: ["Item \(index)", "Answer"], tags: "astronomy")) }
     }
 }

@@ -112,23 +112,28 @@ pub(super) enum Request {
         card_id: Option<i64>,
     },
     ResolveConflict {
+        watch: Option<super::review_watch::Watch>,
         id: String,
         version: String,
         choice: conflicts::Choice,
     },
     ApplyGroup {
+        watch: Option<super::review_watch::Watch>,
         entries: Vec<group::Entry>,
     },
     BeginApply {
+        watch: Option<super::review_watch::Watch>,
         cursor: i64,
         packet: Packet,
         verdict: Option<versions::Verdict>,
     },
     ContinueApply {
+        watch: Option<super::review_watch::Watch>,
         cursor: i64,
         id: String,
     },
     Apply {
+        watch: Option<super::review_watch::Watch>,
         cursor: i64,
         packet: Packet,
         verdict: Option<versions::Verdict>,

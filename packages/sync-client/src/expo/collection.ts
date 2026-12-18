@@ -1,5 +1,6 @@
+import type { PacketCodec } from "../relay/types.ts";
 import { createRelayAdapter } from "../relay/exchange.ts";
-import { InvalidSyncPacket } from "../relay/delta.ts";
+import { preparePacket, ReplayChanges } from "../relay/preparation.ts";
 import type { LogEntry, RelayAdapter } from "../relay/types.ts";
 import type { ProfileChannel } from "../profile/adapter.ts";
 import { connection, counts, singleStep, type ExpoConnection } from "./connection.ts";
@@ -12,16 +13,18 @@ export interface ExpoCollection extends ExpoConnection {
 }
 
 export function applyCollection(write: (entries: string) => Promise<string>) {
+  const run = async (request: object) => JSON.parse(await write(JSON.stringify(request)));
   return async (entries: LogEntry[]) => {
-    const result = JSON.parse(await write(JSON.stringify(entries)));
-    if (result.invalidPacket) throw new InvalidSyncPacket();
-    return result;
+    if (entries.length !== 1) return run({ action: "applyGroup", entries });
+    const [packet] = entries;
+    const result = await preparePacket(run, packet.cursor, packet);
+    return { ...result, applied: 1 };
   };
 }
 
-export function createExpoCollection(db: ExpoCollection): ProfileChannel {
+export function createExpoCollection(db: ExpoCollection, codec?: PacketCodec): ProfileChannel {
   let relay: RelayAdapter | undefined;
-  let activeChanged = false;
+  let changes = new ReplayChanges();
   const status = () => counts(db.orbitLocalStatus());
   async function pending(limit = 64, after: string | null = null) {
     return JSON.parse(await db.orbitPending(limit, after));
@@ -32,7 +35,7 @@ export function createExpoCollection(db: ExpoCollection): ProfileChannel {
   const commit = applyCollection((entries) => db.orbitApply(entries));
   async function apply(entries: LogEntry[]) {
     const result = await commit(entries);
-    activeChanged ||= result.activeChanged;
+    changes.observe(result);
     return result;
   }
 
@@ -44,7 +47,7 @@ export function createExpoCollection(db: ExpoCollection): ProfileChannel {
     },
     step: singleStep(async (wait, signal) => {
       relay ??= createRelayAdapter({
-        ...(await connection(db)),
+        ...(await connection(db, codec)),
         uploadAhead: true,
         store: {
           status,
@@ -54,9 +57,9 @@ export function createExpoCollection(db: ExpoCollection): ProfileChannel {
           apply: (cursor, packet) => apply([{ cursor, ...packet }]),
         },
       });
-      activeChanged = false;
+      changes = new ReplayChanges();
       const result = await relay.step(wait, signal);
-      return { ...result, activeChanged };
+      return { ...result, activeChanged: changes.activeChanged };
     }),
   };
 }

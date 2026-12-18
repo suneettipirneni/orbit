@@ -22,7 +22,11 @@ extension OrbitSyncTests {
                 let body: String = try entries[1].read("body")
                 entries[1]["body"] = String(body.dropLast()) + (body.last == "0" ? "1" : "0")
             }
-            return String(decoding: try JSONSerialization.data(withJSONObject: Array(entries[range])), as: UTF8.self)
+            if range.count == 1 {
+                let row = entries[range.lowerBound]
+                return try journalRequest("beginApply", ["cursor": range.lowerBound + 1, "packet": row, "verdict": "accepted"])
+            }
+            return try journalRequest("applyGroup", ["entries": Array(entries[range])])
         }
         struct Result: Decodable { let applied: Int }
 

@@ -1,16 +1,11 @@
+import { updateMembership, type StudySet } from "@orbit/study-sync/shelf";
 import { useEffect } from "react";
 import { useLazyQuery, useSyncClient } from "@orbit/sync-client/react";
 import { studyShelf } from "@orbit/study-sync";
 import type { CardRef } from "@orbit/contracts/study-sets";
 import { db, report } from "./collection";
 
-export type StudySet = {
-  id?: string;
-  deletedAt?: number;
-  count?: number;
-  name: string;
-  refs: CardRef[];
-};
+export type { StudySet };
 
 // Only linked rows have IDs. The local shelf and today's temporary list
 // already contain their members when read from the collection.
@@ -43,7 +38,7 @@ export function useStudyShelf() {
     },
     async update(title: string, refs: CardRef[], remove: boolean, expected?: string) {
       await client.mutate(
-        () => db.updateSet(title.trim(), JSON.stringify(refs), remove, expected ?? null),
+        () => updateMembership(db, title, refs, remove, expected),
         undefined,
         writes,
       );

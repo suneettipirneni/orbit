@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSyncClient } from "../../../packages/sync-client/src/index.ts";
-import {
-  NoteChanged,
-  DeckChanged,
-  submitNote,
-  submitDeck,
-  withSavedValue,
-} from "../src/editor-save.ts";
+import { NoteChanged, submitNote, withSavedValue } from "@orbit/study-sync/editor";
+import { DeckChanged, submitDeck } from "../src/editor-save.ts";
 
 test("an open note comparison keeps the draft, accepts individual choices and announces only a committed save", async (t) => {
   const client = createSyncClient();
@@ -25,14 +20,29 @@ test("an open note comparison keeps the draft, accepts individual choices and an
     labels: ["Front", "Back"],
     fields: ["Typed question", "Answer already merged from Mac"],
     tags: "typed",
-    revision: { identity: "same", fields: ["new front", "new back"], tags: "new tags" },
+    revision: { identity: "same", contents: "original" },
   };
-  // The native JSON encoder omits the index for tags. Index zero is an
-  // ordinary field. Treating it as false would replace the wrong value.
-  const differences = [{ index: 0, saved: "Saved question" }, { saved: "" }];
+  const base = { ...draft, fields: ["Old question", "Old answer"], tags: "old" };
+  const mine = { ...draft, fields: [draft.fields[0], base.fields[1]] };
+  const current = {
+    ...draft,
+    fields: ["Saved question", draft.fields[1]],
+    tags: "",
+    revision: { identity: "same", contents: "latest" },
+  };
   const submit = (reply: string) =>
-    client.mutate(() => submitNote(Promise.resolve(reply)), undefined, { affects: ["collection"] });
-  await assert.rejects(submit(JSON.stringify({ draft, differences })), (error) => {
+    client.mutate(
+      () =>
+        submitNote(
+          base,
+          mine,
+          async () => reply,
+          () => {},
+        ),
+      undefined,
+      { affects: ["collection"] },
+    );
+  await assert.rejects(submit(JSON.stringify(current)), (error) => {
     assert(error instanceof NoteChanged);
     const {
       draft: local,
@@ -43,7 +53,7 @@ test("an open note comparison keeps the draft, accepts individual choices and an
     assert.equal(selected.tags, "typed");
     assert.equal(withSavedValue(selected, tags).tags, "");
     assert.equal(selected.revision, local.revision);
-    assert.deepEqual(local, draft);
+    assert.deepEqual(local, { ...draft, revision: current.revision });
     return true;
   });
   assert.equal(reads, 1);

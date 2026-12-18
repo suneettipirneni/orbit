@@ -1,7 +1,5 @@
 import Foundation
 
-struct InvalidSyncPacket: Error {}
-
 extension Collection {
     func orbitLocalStatus() throws -> String {
         try openIfNeeded()
@@ -21,53 +19,18 @@ extension Collection {
         return String(decoding: bytes, as: UTF8.self)
     }
 
-    func applyEntries(_ payload: String) async throws -> String {
+    func applyEntries(_ payload: String) throws -> String {
         try openIfNeeded()
         guard orbitLink != nil,
-              let entries = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [Object],
-              let first = entries.first, entries.count <= 16 else { throw OrbitError("Invalid sync batch.") }
-        let revision = reviewRevision
-        let applied: Int
-        let changed: [String]
-        if entries.count == 1 {
-            do {
-                changed = try await applyEntry(first.read("cursor"), id: first.read("id"),
-                                               body: first.read("body"), verdict: first.read("verdict"))
-            } catch is InvalidSyncPacket { return #"{"invalidPacket":true}"# }
-            applied = 1
-        } else {
-            let result = try call("OrbitSync", ["action": "applyGroup", "entries": entries])
-            applied = try result.read("applied")
-            changed = applied > 0 ? try publishEntry(result) : []
+              let input = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object,
+              let action = input["action"] as? String,
+              ["beginApply", "continueApply", "applyGroup"].contains(action) else {
+            throw OrbitError("Invalid replay request.")
         }
-        let result: Object = ["applied": applied, "changed": changed, "activeChanged": revision != reviewRevision]
-        return String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self)
-    }
-
-    func applyEntry(_ cursor: Int, id: String, body: String, verdict: String) async throws -> [String] {
-        var result = try call("OrbitSync", [
-            "action": "beginApply", "cursor": cursor, "packet": ["id": id, "body": body], "verdict": verdict
-        ])
-        // A remote import must give the actor back to review commands.
-        // Only the final call publishes keys or advances the durable cursor.
-        while result["preparing"] as? Bool == true {
-            if result["waiting"] as? Bool == true {
-                try await Task.sleep(nanoseconds: 2_000_000)
-            } else {
-                await Task.yield()
-            }
-            try Task.checkCancellation()
-            result = try call("OrbitSync", ["action": "continueApply", "cursor": cursor, "id": id])
+        if action == "applyGroup" {
+            let entries: [Object] = try input.read("entries")
+            guard (1...16).contains(entries.count) else { throw OrbitError("Invalid sync batch.") }
         }
-        if result["invalidPacket"] as? Bool == true { throw InvalidSyncPacket() }
-        return try publishEntry(result)
-    }
-
-    private func publishEntry(_ result: Object) throws -> [String] {
-        let keys: [String] = try result.read("changed")
-        guard !keys.isEmpty else { return [] }
-        invalidateRemoteChanges(keys, queueUnchanged: result["queueUnchanged"] as? Bool == true)
-        widgetsChanged()
-        return keys
+        return try commitRemote(input)
     }
 }

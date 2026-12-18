@@ -18,9 +18,20 @@ extension OrbitSyncTests {
         _ = try await mac.applyOrbit(1, id: first.id, body: first.body, verdict: "accepted")
         _ = try await phone.applyOrbit(1, id: first.id, body: first.body, verdict: "accepted")
 
-        // Recreate the Swift -> JSON -> Swift round trip the editor uses.
-        // An untouched Front and Tags must keep the Mac's newly saved text.
-        try await phone.save(JSONDecoder().decode(NoteDraft.self, from: JSONEncoder().encode(back)))
+        // The host must reject a stale draft before changing the queue.
+        // TypeScript rebases the untouched fields and retries at this revision.
+        do {
+            try await phone.save(back)
+            Issue.record("A stale revision was accepted.")
+            return
+        } catch let stale as StaleNote {
+            #expect(stale.current.fields[0] == front.fields[0])
+            #expect(stale.current.tags == front.tags)
+            #expect(try await phone.pendingOperations() == 0)
+            var retry = stale.current
+            retry.fields[1] = back.fields[1]
+            try await phone.save(retry)
+        }
         let second = try await phone.firstChange()
         _ = try await mac.applyOrbit(2, id: second.id, body: second.body, verdict: "accepted")
         _ = try await phone.applyOrbit(2, id: second.id, body: second.body, verdict: "accepted")
@@ -44,15 +55,12 @@ extension OrbitSyncTests {
                 try await phone.save(mine)
                 Issue.record("An overlapping field must be reviewed before writing.")
                 return
-            } catch let comparison as NoteComparison {
-                #expect(comparison.differences.map(\.index) == [0, nil])
-                #expect(comparison.differences.map(\.saved) == [theirs.fields[0], theirs.tags])
-                #expect(comparison.draft.fields == ["Unsaved question", theirs.fields[1]])
-                #expect(try await phone.detail(id).draft.fields == theirs.fields)
+            } catch let stale as StaleNote {
+                #expect(stale.current.fields == theirs.fields && stale.current.tags == theirs.tags)
                 #expect(try await phone.pendingOperations() == 0)
-                // Keep typing while a second peer edit arrives. The previous
-                // comparison authorizes no overwrite of that later change.
-                mine = comparison.draft
+                mine = stale.current
+                mine.fields[0] = "Unsaved question"
+                mine.tags = "local"
             }
         }
         mine.tags = "peer4"

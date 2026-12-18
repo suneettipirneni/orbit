@@ -24,9 +24,6 @@ actor Collection {
     let wakeSync: @Sendable (String) -> Void
     var issued: Turn?
     var reviewSession: ReviewSession?
-    // A single page can yield across several local grades. Remember if
-    // any committed prefix required a new review read, even across yields.
-    private(set) var reviewRevision: UInt64 = 0
     var inverses: [Int: [HistoryEvent]] = [:]
     private var searches: [String: [String]] = [:]
 
@@ -49,16 +46,28 @@ actor Collection {
 
     func openIfNeeded() throws { _ = try engine() }
 
-    func invalidateRemoteChanges(_ keys: [String], queueUnchanged: Bool = false) {
-        searches.removeAll()
-        // Preserve Time Machine entries only for surviving local ratings.
-        if !inverses.isEmpty {
-            let retained = Set((try? reviewSteps()) ?? [])
-            inverses = inverses.filter { retained.contains($0.key) }
+    // Every replay and conflict resolution checks the current presentation
+    // inside the Rust collection lock. Retire the token before this actor
+    // yields so a queued grade cannot use the old question.
+    func commitRemote(_ request: Object) throws -> String {
+        var input = request
+        input["watch"] = issued?.watch
+        let bytes = try data("OrbitSync", input)
+        struct Receipt: Decodable {
+            let changed: [String]?
+            let turnInvalidated: Bool?
         }
-        let previous = issued?.id
-        invalidateReview(keys)
-        if !queueUnchanged || previous != issued?.id { reviewRevision &+= 1 }
+        let receipt = try JSONDecoder().decode(Receipt.self, from: bytes)
+        if receipt.changed?.isEmpty == false {
+            if issued?.watch != nil && receipt.turnInvalidated != false { issued = nil }
+            searches.removeAll()
+            if !inverses.isEmpty {
+                let retained = Set((try? reviewSteps()) ?? [])
+                inverses = inverses.filter { retained.contains($0.key) }
+            }
+            widgetsChanged()
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     private func engine() throws -> Backend {
@@ -172,21 +181,6 @@ actor Collection {
         var deck = try call("NewDeck")
         deck["name"] = name
         return try call("AddDeck", deck).read("id")
-    }
-
-    func sampleDeck() throws {
-        let id = try saveDeck("Astronomy")
-        let pairs = [
-            ("Which planet has the shortest day?", "Jupiter. It turns once in about 10 hours."),
-            ("What causes the seasons on Earth?", "The tilt of Earth’s axis as it orbits the Sun."),
-            ("What is a light-year?", "The distance light travels in a year."),
-            ("Which planet is closest to the Sun?", "Mercury."),
-            ("Which galaxy contains our solar system?", "The Milky Way."),
-            ("What keeps the Moon in orbit around Earth?", "Gravity.")
-        ]
-        for (front, back) in pairs {
-            try save(NoteDraft(deckID: id, fields: [front, back], tags: "astronomy"))
-        }
     }
 
     func importDeck(_ file: URL, keepScheduling: Bool) throws -> String {

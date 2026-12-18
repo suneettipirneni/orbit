@@ -24,7 +24,9 @@ import {
   createRelayAdapter,
   syncRecovery,
   type SyncRecovery,
-  InvalidSyncPacket,
+  preparePacket,
+  ReplayChanges,
+  type ReplayReceipt,
   type ReceivedPacket,
   type OutboxPage,
 } from "@orbit/sync-client";
@@ -37,9 +39,7 @@ interface Config {
   token: string;
   url: string;
 }
-interface ApplyResult {
-  changed: string[];
-  queueUnchanged?: boolean;
+interface ApplyResult extends ReplayReceipt {
   conflict?: boolean;
   preparing?: boolean;
   waiting?: boolean;
@@ -57,12 +57,23 @@ export function replica(
   core: CoreCollection,
   config: Config,
   schedule?: <T extends ApplyResult>(work: () => T) => Promise<T>,
-  { observeLocal = false, prepareSets = migrateStudySets } = {},
+  {
+    observeLocal = false,
+    prepareSets = migrateStudySets,
+    reviewWatch,
+  }: {
+    observeLocal?: boolean;
+    prepareSets?: typeof migrateStudySets;
+    reviewWatch?: () => unknown;
+  } = {},
 ) {
   const { key, token, url } = config;
   if (!/^[0-9a-f]{64}$/.test(key) || key === token) throw Error("Invalid Orbit Sync key.");
   const rpc = <T>(action: string, input: object = {}) =>
     core.invoke<T>("OrbitSync", { action, ...input });
+  // Read the watch inside the scheduled work, never before a network wait.
+  const commit = <T>(action: string, input: object) =>
+    rpc<T>(action, { ...input, watch: reviewWatch?.() });
   rpc("enable", { key, observeLocal });
   prepareSets(core);
   // Initial views and the first upload already include startup imports.
@@ -73,39 +84,27 @@ export function replica(
     rpc<OutboxPage>("pending", { after, limit });
   const status = () => rpc<Status>("status");
   function apply(cursor: number, { id, body, verdict }: ReceivedPacket) {
-    return rpc<{ changed: string[]; conflict?: boolean }>("apply", {
+    return commit<ApplyResult>("apply", {
       cursor,
       packet: { id, body },
       verdict,
     });
   }
-  // Return the owner queue to local commands between preparation slices.
-  // While the decoder works independently, sleep instead of busy polling.
-  async function applyCooperatively(cursor: number, { id, body, verdict }: ReceivedPacket) {
-    // Turn the native failure variant into a typed error before the
-    // scheduler can treat it as a receipt. Checking error text would
-    // confuse local SQLite failures with authentication failures.
-    function applySlice(action: "beginApply" | "continueApply", input: object) {
-      const result = rpc<ApplyResult | { invalidPacket: true }>(action, input);
-      if ("invalidPacket" in result) throw new InvalidSyncPacket();
-      return result;
-    }
-    let work = () => applySlice("beginApply", { cursor, packet: { id, body }, verdict });
-    for (;;) {
-      const result = schedule ? await schedule(work) : work();
-      if (!result.preparing) {
-        // Direct consumers have no owner scheduler. Let timers and local
-        // commands run even when every operation fits in one native call.
-        if (!schedule) await yieldToOwner();
+  function applyCooperatively(cursor: number, packet: ReceivedPacket) {
+    return preparePacket(
+      async ({ action, ...input }) => {
+        const work = () => commit<ApplyResult>(action, input);
+        if (schedule) return schedule(work);
+        const result = work();
+        await yieldToOwner();
         return result;
-      }
-      if (result.waiting) await new Promise((resolve) => setTimeout(resolve, 2));
-      else if (!schedule) await yieldToOwner();
-      work = () => applySlice("continueApply", { cursor, id });
-    }
+      },
+      cursor,
+      packet,
+    );
   }
   async function applyGroup(entries: (ReceivedPacket & { cursor: number })[]) {
-    const work = () => rpc<GroupResult>("applyGroup", { entries });
+    const work = () => commit<GroupResult>("applyGroup", { entries });
     if (schedule) return schedule(work);
     const result = work();
     await yieldToOwner();
@@ -127,7 +126,7 @@ export function replica(
     return rpc<ConflictPage>("inspectConflicts", { before, cardId });
   }
   function resolve({ id, version, choice }: ConflictDecision) {
-    return rpc<ConflictReceipt>("resolveConflict", { id, version, choice });
+    return commit<ConflictReceipt & ReplayReceipt>("resolveConflict", { id, version, choice });
   }
   return {
     apply,
@@ -149,8 +148,9 @@ export function openOrbitSync(
   core: CoreCollection,
   notify: (event: string) => void,
   enqueue: (work: () => void) => void,
-  invalidateReview: (keys: string[]) => boolean,
+  invalidateReview: (keys: string[], invalidated?: boolean) => boolean,
   prepareSets: () => void,
+  reviewWatch: () => unknown,
 ) {
   const file = replicaLinkPath(core);
   if (!file) return;
@@ -173,8 +173,7 @@ export function openOrbitSync(
       }),
     );
   }
-  let changed = false;
-  let reviewChanged = false;
+  let changes = new ReplayChanges();
   const config: Config = JSON.parse(readFileSync(file, "utf8"));
   const client = replica(
     core,
@@ -186,19 +185,16 @@ export function openOrbitSync(
         // before yielding the owner, or the next (possibly read-only) RPC
         // will report these peer writes as its own local commit.
         core.invoke("OrbitSync", { action: "takeTableChanges" });
-        if (page.changed.length) {
-          changed = true;
-          // Check every committed prefix against the turn issued at that
-          // instant. A grade can interleave between prefixes of one page.
-          const invalidated = invalidateReview(page.changed);
-          if (invalidated || !page.queueUnchanged) reviewChanged = true;
+        if (!("invalidPacket" in page) && page.changed.length) {
+          invalidateReview(page.changed, page.turnInvalidated);
+          changes.observe(page);
         }
         return page;
       });
       await yieldToOwner();
       return result;
     },
-    { observeLocal: true, prepareSets },
+    { observeLocal: true, prepareSets, reviewWatch },
   );
   const media = openOrbitMedia(core.mediaDirectory, config, mediaJobs(core, local));
   let lastComparison = "";
@@ -206,8 +202,7 @@ export function openOrbitSync(
     const request = new AbortController();
     controller = request;
     waiting = wait && client.status().pending === 0;
-    changed = false;
-    reviewChanged = false;
+    changes = new ReplayChanges();
     try {
       const page = await client.step(
         waiting,
@@ -222,17 +217,25 @@ export function openOrbitSync(
       // learning step advances the cursor without increasing the number
       // of branches. Wake the inspector even if no live rows changed.
       const comparison = page.conflicts ? page.cursor + "/" + page.conflicts : "";
-      if (!closed && !changed && lastComparison !== comparison) notify("orbitConflictRefresh");
+      if (!closed && !changes.changed && lastComparison !== comparison)
+        notify("orbitConflictRefresh");
       lastComparison = comparison;
-      return { ...page, reviewChanged };
+      return { ...page, reviewChanged: changes.activeChanged };
     } catch (error) {
       if (request.signal.aborted && !closed)
-        return { ...client.status(), changed, reviewChanged, more: true, interrupted: true };
+        return {
+          ...client.status(),
+          changed: changes.changed,
+          reviewChanged: changes.activeChanged,
+          more: true,
+          interrupted: true,
+        };
       offline = true;
       throw error;
     } finally {
       waiting = false;
-      if (changed && !closed) notify(reviewChanged ? "refresh" : "orbitWorkspaceRefresh");
+      if (changes.changed && !closed)
+        notify(changes.activeChanged ? "refresh" : "orbitWorkspaceRefresh");
     }
   }
   return {
@@ -267,7 +270,7 @@ export function openOrbitSync(
       if (waiting) controller?.abort();
       notify("syncActivity");
       if (receipt.changed.length) {
-        invalidateReview(receipt.changed);
+        invalidateReview(receipt.changed, receipt.turnInvalidated);
         notify("refresh");
       } else notify("orbitConflictRefresh");
       return receipt;

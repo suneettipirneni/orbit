@@ -1,4 +1,4 @@
-import { codec } from "./codec.ts";
+import type { PacketCodec } from "../relay/types.ts";
 import { createRelayAdapter } from "../relay/exchange.ts";
 import { RelayPause } from "../relay/response.ts";
 import type { RelayConnection, RelayStore } from "../relay/types.ts";
@@ -32,11 +32,12 @@ export async function installExpoSnapshot(
   db: ExpoSnapshot,
   mode: "pair" | "rotate" | "rebuild",
   source: string,
+  codec?: PacketCodec,
 ) {
   const plan: Plan = JSON.parse(await db.prepareOrbitSnapshot(mode, source));
   let publish = false;
   try {
-    if (plan.confirmed) await verify(db, plan, plan.confirmed);
+    if (plan.confirmed) await verify(db, plan, plan.confirmed, codec);
     publish = true;
   } finally {
     await db.finishOrbitSnapshot(plan.id, publish);
@@ -47,6 +48,7 @@ async function verify(
   db: ExpoSnapshot,
   { id, url, rebuild }: Plan,
   receipt: NonNullable<Plan["confirmed"]>,
+  codec?: PacketCodec,
 ) {
   const signal = new AbortController().signal;
   const apply = applyCollection((entries) => db.orbitSnapshotApply(id, entries));

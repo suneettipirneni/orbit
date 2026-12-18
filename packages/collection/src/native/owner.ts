@@ -58,21 +58,25 @@ export function openOwner(
       } else notify(event);
     },
     enqueue,
-    (keys) => {
+    (keys, invalidatedByCommit) => {
       // Both locally captured writes and each committed replay prefix
       // pass through here before another command can read the library.
       outlook.observe(keys);
-      const invalidated = invalidateReview(keys);
+      const invalidated = invalidateReview(keys, invalidatedByCommit);
       if (invalidated) notify("reviewInvalidated");
       return invalidated;
     },
     sets.prepare,
+    () => reviewWatch(),
   );
   const sync = profileSync(core, profile, orbit, (event) => {
     if (event === "reopenAfterFullSync") replaced = true;
     else notify(event);
   });
-  const { invalidateReview, ...study } = studyScheduler(sets.tracked("Study"), orbit?.reviewMedia);
+  const { invalidateReview, reviewWatch, ...study } = studyScheduler(
+    sets.tracked("Study"),
+    orbit?.reviewMedia,
+  );
   function revision() {
     return Number(core.query("SELECT total_changes()")[0][0]);
   }

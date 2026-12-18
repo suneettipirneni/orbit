@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./provision": "./src/provision/index.ts",
     "./pairing": "./src/provision/pairing.ts",
+    "./shelf": "./src/shelf.ts",
+    "./editor": "./src/editor.ts",
     "./browser": "./src/browser.ts",
     "./home": "./src/home/index.ts",
     "./react": "./src/react.ts"

@@ -34,7 +34,7 @@ actor OrbitMedia {
         if changed { Task { await wake() } }
     }
 
-    private func data(_ link: OrbitLink, _ action: String, _ input: Object) throws -> Data {
+    private func mediaCommand(_ link: OrbitLink, _ action: String, _ input: Object) throws -> Data {
         let backend = try self.backend ?? Backend()
         self.backend = backend
         var args = input
@@ -45,7 +45,7 @@ actor OrbitMedia {
     }
 
     private func command(_ link: OrbitLink, _ action: String, _ input: Object = [:]) throws -> Object {
-        let data = try data(link, action, input)
+        let data = try mediaCommand(link, action, input)
         guard let response = try JSONSerialization.jsonObject(with: data) as? Object else {
             throw OrbitError("Invalid media response.")
         }
@@ -74,7 +74,7 @@ actor OrbitMedia {
             throw OrbitError("Reopen the paired collection.")
         }
         if action == "preview" { input["review"] = review.withLock { $0 } }
-        return String(decoding: try data(link, action, input), as: UTF8.self)
+        return String(decoding: try mediaCommand(link, action, input), as: UTF8.self)
     }
 
     func exportConflict(cursor: Int, digest: String, owner: Collection) async throws -> URL {
@@ -163,7 +163,7 @@ actor OrbitMedia {
         let link = try await linked(owner)
         guard try await !owner.transfersPaused() else { throw OrbitError("Transfers paused.") }
         let jobs = try await stage(link, owner: owner)
-        let bytes = try data(link, "plan", ["review": review.withLock { $0 }, "deferScan": jobs])
+        let bytes = try mediaCommand(link, "plan", ["review": review.withLock { $0 }, "deferScan": jobs])
         return String(decoding: bytes, as: UTF8.self)
     }
 
@@ -178,6 +178,6 @@ actor OrbitMedia {
             throw OrbitError("Cannot install attachment.")
         }
         try bytes.write(to: folder.appending(path: "orbit-media/seed.chunk"), options: .atomic)
-        return String(decoding: try data(link, "seedChunk", ["id": id, "secret": key]), as: UTF8.self)
+        return String(decoding: try mediaCommand(link, "seedChunk", ["id": id, "secret": key]), as: UTF8.self)
     }
 }

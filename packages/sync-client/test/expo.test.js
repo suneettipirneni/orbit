@@ -5,6 +5,12 @@ import { createExpoCollection, createExpoAdapter } from "@orbit/sync-client/expo
 const url = "https://example.test/v1/changes";
 const digest = (n) => String(n).repeat(64);
 const packet = (n) => ({ id: String(n).repeat(24), body: String(n).repeat(32) });
+const begin = (cursor) => ({
+  action: "beginApply",
+  cursor,
+  packet: packet(cursor),
+  verdict: "accepted",
+});
 const entry = (cursor) => ({ ...packet(cursor), cursor, verdict: "accepted" });
 const status = (cursor) => JSON.stringify({ cursor, pending: 2, conflicts: 0 });
 const ok = (page) => ({ status: 200, headers: {}, body: JSON.stringify(page) });
@@ -49,8 +55,13 @@ for (const split of [false, true])
         });
       },
       async orbitApply(json) {
-        assert.deepEqual(JSON.parse(json), [entry(++cursor)]);
-        return JSON.stringify({ applied: 1, changed: ["library"], activeChanged: cursor === 2 });
+        assert.deepEqual(JSON.parse(json), begin(++cursor));
+        return JSON.stringify({
+          applied: 1,
+          changed: ["library"],
+          queueUnchanged: true,
+          turnInvalidated: cursor === 2,
+        });
       },
     });
     assert.equal(await collection.local(), status(0));
@@ -73,15 +84,15 @@ test("Expo publishes only the committed prefix of a failed group", async () => {
     orbitLocalStatus: async () => status(cursor),
     orbitRequest: async () => ok({ head: 3, changes: [entry(1), entry(2), entry(3)] }),
     async orbitApply(json) {
-      const rows = JSON.parse(json);
-      if (rows.length === 3) {
+      const { action, entries: rows } = JSON.parse(json);
+      if (rows?.length === 3) {
         cursor = 1;
-        return JSON.stringify({ applied: 1, activeChanged: true, changed: ["library"] });
+        return JSON.stringify({ applied: 1, turnInvalidated: true, changed: ["library"] });
       }
       return JSON.stringify(
-        rows.length === 1
+        action === "beginApply"
           ? { invalidPacket: true }
-          : { applied: 0, activeChanged: false, changed: [] },
+          : { applied: 0, turnInvalidated: false, changed: [] },
       );
     },
   });
@@ -347,7 +358,7 @@ for (const scenario of [
       },
       async orbitSnapshotApply(id, entries) {
         assert.equal(id, "staged");
-        assert.deepEqual(JSON.parse(entries), [entry(++cursor)]);
+        assert.deepEqual(JSON.parse(entries), begin(++cursor));
         return JSON.stringify({ changed: [], applied: 1 });
       },
       async orbitSnapshotStatus(id) {
@@ -379,3 +390,28 @@ for (const scenario of [
     if (scenario === "rebuild") assert.equal(cursor, 3);
   });
 }
+
+test("Expo yields during a large apply and continues by ID without resending bytes", async () => {
+  let cursor = 0,
+    calls = 0;
+  const collection = createExpoCollection({
+    ...bridge,
+    orbitLocalStatus: async () => status(cursor),
+    orbitRequest: async () => ok({ head: 1, changes: [entry(1)] }),
+    async orbitApply(payload) {
+      const request = JSON.parse(payload);
+      assert.deepEqual(
+        request,
+        calls ? { action: "continueApply", cursor: 1, id: packet(1).id } : begin(1),
+      );
+      if (++calls < 3)
+        return JSON.stringify({ changed: [], preparing: true, waiting: calls === 1 });
+      cursor = 1;
+      return JSON.stringify({ changed: ["library"], queueUnchanged: false });
+    },
+  });
+  const page = await collection.step(false, AbortSignal.timeout(2000));
+  assert.equal(page.cursor, 1);
+  assert.equal(page.activeChanged, true);
+  assert.equal(calls, 3);
+});

@@ -83,6 +83,12 @@ extension Collection {
         return (turn, id)
     }
 
+    // The Rust watch belongs to this presentation and stays out of React.
+    private func watchReview(_ cardID: String) throws -> [String: String]? {
+        guard orbitLink != nil else { return nil }
+        return try call("OrbitSync", ["action": "watchReview", "cardId": cardID]).read("watch")
+    }
+
     // A ticket identifies this presentation of a card. If another
     // device has changed the queue, a late tap must not act on the
     // next question. Both actions validate and write in one actor turn.

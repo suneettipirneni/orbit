@@ -355,7 +355,7 @@ later submission [for comparison](../apps/sync/test/conflicts.test.ts).
 
 Imagine the phone editor opened a note with front A and back B. You type C on the back. Before you save, the Mac changes the front to X and the phone receives it. The local database now has X and B. Saving the whole form as A and C would undo the Mac edit, and the server would see a valid edit based on the latest version.
 
-The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) remembers a fingerprint of each value from when the form opened. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions before either edit is replaced. [Paired editor tests](../apps/mobile/modules/orbit-anki/tests/EditorSyncTests.swift) cover another edit arriving during that choice.
+The [shared editor](../packages/study-sync/src/editor.ts) compares your draft with the original and current notes. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions. The [iOS store](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) checks the revision again on every save. [Editor tests](../packages/study-sync/test/editor.test.ts) cover another edit arriving during a retry.
 
 ## 4. Why is a sent grade still waiting?
 

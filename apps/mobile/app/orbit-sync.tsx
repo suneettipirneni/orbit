@@ -1,4 +1,4 @@
-import { installExpoSnapshot } from "@orbit/sync-client/expo";
+import { installSnapshot } from "../src/sync";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { Linking, ScrollView, Text } from "react-native";
@@ -107,7 +107,7 @@ export default function OrbitSync() {
               press={() =>
                 perform(async () => {
                   progress("Downloading your collection…");
-                  await installExpoSnapshot(db, "pair", JSON.stringify(invite));
+                  await installSnapshot("pair", JSON.stringify(invite));
                   setInvite(undefined);
                   complete(true);
                 })

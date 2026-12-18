@@ -26,6 +26,15 @@ struct StudySet: Codable, Sendable {
     var refs: [StudyRef]
 }
 
+struct MembershipEdit: Decodable, Sendable {
+    enum Operation: String, Decodable { case create, add, remove, delete, replace }
+    let op: Operation
+    let name: String
+    var id: String? = nil
+    var before: [StudyRef]? = nil
+    var refs: [StudyRef]? = nil
+}
+
 struct StudyShelf: Codable, Sendable {
     var sets: [StudySet] = []
     var recent: [StudyRef: Date] = [:]
@@ -94,35 +103,28 @@ extension Collection {
         return shelf.sets
     }
 
-    func updateSet(_ name: String, refs: [StudyRef], remove: Bool, expectedID: String? = nil) throws {
+    struct LocalMembership: Encodable, Sendable { let before: [StudyRef]? }
+
+    func localMembership(_ name: String) throws -> LocalMembership? {
         try openIfNeeded()
-        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, title.utf16.count <= 180, title != "Unsuspended today" else {
-            throw OrbitError("Choose a different name for this set.")
-        }
-        if orbitLink != nil {
-            try updatePairedSet(title, refs: refs, remove: remove, expectedID: expectedID)
-            return
-        }
+        guard orbitLink == nil else { return nil }
+        return try LocalMembership(before: readShelf().sets.first { $0.name == name }?.refs)
+    }
+
+    func editMembership(_ edit: MembershipEdit) throws {
+        try openIfNeeded()
+        if orbitLink != nil { return try updatePairedSet(edit) }
         var shelf = try readShelf()
-        let old = Set(shelf.sets.first { $0.name == title }?.refs ?? [])
-        if let index = shelf.sets.firstIndex(where: { $0.name == title }) {
-            if remove && refs.isEmpty {
-                shelf.sets.remove(at: index)
-            } else if remove {
-                let removed = Set(refs)
-                shelf.sets[index].refs.removeAll { removed.contains($0) }
-            } else {
-                var seen = Set(shelf.sets[index].refs)
-                shelf.sets[index].refs += refs.filter { seen.insert($0).inserted }
-            }
-        } else if !remove && !refs.isEmpty {
-            var seen = Set<StudyRef>()
-            shelf.sets.append(StudySet(name: title, refs: refs.filter { seen.insert($0).inserted }))
+        let index = shelf.sets.firstIndex { $0.name == edit.name }
+        guard edit.op == .replace, index.map({ shelf.sets[$0].refs }) == edit.before else {
+            throw OrbitError("The study set changed. Reopen Study sets.")
+        }
+        if let index { shelf.sets.remove(at: index) }
+        if let refs = edit.refs {
+            shelf.sets.insert(StudySet(name: edit.name, refs: refs), at: index ?? shelf.sets.count)
         }
         try writeShelf(shelf)
-        let next = Set(shelf.sets.first { $0.name == title }?.refs ?? [])
-        recordMembership(title, old, next)
+        recordMembership(edit.name, Set(edit.before ?? []), Set(edit.refs ?? []))
     }
 
     func recordMembership(_ title: String, _ old: Set<StudyRef>, _ next: Set<StudyRef>) {

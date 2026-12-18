@@ -1,3 +1,4 @@
+import { addSampleDeck } from "@orbit/study-sync/editor";
 import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
@@ -226,7 +227,7 @@ function Decks({ library }: { library: boolean }) {
       secondary
       icon="sparkles"
       disabled={busy}
-      action={() => run(() => write(() => db.sampleDeck()))}
+      action={() => run(() => write(() => addSampleDeck(db)))}
     />
   );
   if (today)

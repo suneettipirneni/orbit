@@ -34,6 +34,24 @@ function comparison(t: TestContext, kind: "review" | "note") {
   return { a, b, mac, phone, connect, entry };
 }
 
+test("a conflict restore checks the displayed question in its commit receipt", (t) => {
+  const { a, entry } = comparison(t, "note");
+  const [[card]] = a.db.query("SELECT id FROM cards WHERE nid=(SELECT min(id) FROM notes) LIMIT 1");
+  const { watch } = a.db.invoke<{ watch: unknown }>("OrbitSync", {
+    action: "watchReview",
+    cardId: String(card),
+  });
+  const receipt = a.db.invoke<{ turnInvalidated: boolean }>("OrbitSync", {
+    action: "resolveConflict",
+    id: entry.id,
+    version: entry.version,
+    choice: "restore",
+    watch,
+  });
+  assert.equal(receipt.turnInvalidated, true);
+  assert.equal(a.status().conflicts, 0);
+});
+
 test("recovering a competing grade replaces exactly one schedule and survives an offline restart", (t) => {
   const { a, b, mac, connect, entry } = comparison(t, "review");
   assert.equal(entry.current?.rating, 4);

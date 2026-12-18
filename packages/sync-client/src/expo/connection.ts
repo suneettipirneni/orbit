@@ -1,4 +1,4 @@
-import { codec } from "./codec.ts";
+import type { PacketCodec } from "../relay/types.ts";
 import { readCounts } from "../profile/progress.ts";
 import type { RelayConnection } from "../relay/types.ts";
 import type { SyncPage } from "../session/types.ts";
@@ -22,7 +22,10 @@ let sequence = 0;
 
 // Pass only sealed packets across the module boundary. The owner checks the
 // URL against the open profile again before attaching its bearer credential.
-export async function connection(db: ExpoConnection): Promise<RelayConnection> {
+export async function connection(
+  db: ExpoConnection,
+  codec?: PacketCodec,
+): Promise<RelayConnection> {
   return {
     url: await db.orbitEndpoint(),
     codec,

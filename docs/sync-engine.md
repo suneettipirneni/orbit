@@ -188,9 +188,12 @@ membership rows so a late offline edit cannot implicitly resurrect a set.
 Restoring changes only visibility. Expiration controls discovery and restore,
 with no physical purge of the encrypted log or local membership rows.
 
-The active review is another Orbit-specific decision. The local scheduler checks
-the currently issued turn as each batch commits. A change to the records behind
-a visible card retires that ticket before a new grade can run. The reviewer keeps
+The owner passes the watch for the currently displayed question to each
+replay or conflict resolution. The [Rust core](../packages/anki-core/native/src/sync/review_watch.rs)
+checks those dependencies while it holds the collection lock. If the question
+changed, the owner retires the ticket before a new grade can run.
+The [shared client](../packages/sync-client/src/relay/preparation.ts) combines
+that decision with queue changes across the page. The reviewer keeps
 the old face visible until the student continues. Only then does it read the latest
 queue and start timing the next question. An offline grade already committed on
 each device still goes through the server's competing review decision.
@@ -604,7 +607,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
    The [Rust server](../packages/sync-engine/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
-   and [portable Expo codec](../packages/sync-client/src/expo/codec.ts)
+   and [shared packet codec](../packages/sync-client/src/relay/binary-codec.ts)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.
    The current core

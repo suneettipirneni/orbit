@@ -195,8 +195,11 @@ public final class OrbitAnkiModule: Module {
             let cards = try JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8))
             return try await json(db.studyCards(ids: ids, refs: cards))
         }
-        AsyncFunction("updateSet") { (name: String, refs: String, remove: Bool, expectedID: String?) async throws in
-            try await db.updateSet(name, refs: JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8)), remove: remove, expectedID: expectedID)
+        AsyncFunction("localMembership") { (name: String) async throws -> String in
+            try await json(db.localMembership(name))
+        }
+        AsyncFunction("editMembership") { (request: String) async throws in
+            try await db.editMembership(JSONDecoder().decode(MembershipEdit.self, from: Data(request.utf8)))
         }
         AsyncFunction("restoreSet") { (id: String, deletedAt: Int) async throws in
             try await db.restoreSet(id, deletedAt: deletedAt)
@@ -243,9 +246,6 @@ public final class OrbitAnkiModule: Module {
             guard let target = DeletionTarget(rawValue: kind) else { throw OrbitError("Invalid selection.") }
             try await db.confirmDeletion(target, id: id, revision: revision)
         }
-        AsyncFunction("sampleDeck") { () async throws in
-            try await db.sampleDeck()
-        }
         AsyncFunction("noteSaved") { (ticket: String, draft: String) async throws -> Bool in
             let note = try JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8))
             return try await db.savedEdit(EditTicket.note(ticket, note))
@@ -254,8 +254,8 @@ public final class OrbitAnkiModule: Module {
             do {
                 try await db.save(JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8)), commandID: ticket)
                 return "null"
-            } catch let comparison as NoteComparison {
-                return try json(comparison)
+            } catch let stale as StaleNote {
+                return try json(stale.current)
             }
         }
         AsyncFunction("importDeck") { (uri: String, scheduling: Bool) async throws -> String in

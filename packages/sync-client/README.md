@@ -250,12 +250,21 @@ A collection-only host can pass `collection: createExpoCollection(db)` to
 [The profile](src/expo/profile.ts) connects the local table feed, upload receipts,
 review comparisons and attachment history. It can inspect stored versions while
 transfers are paused. Both channels use the shared relay pipeline and
-[portable packet encoding](src/expo/codec.ts) on Hermes. The [native request adapter](src/expo/connection.ts)
+[portable packet encoding](src/relay/binary-codec.ts). On Hermes, the app imports
+`Buffer` from `react-native-nitro-buffer` and passes `selectBinaryCodec({}, Buffer)`
+to the Expo adapter and snapshot installer. This keeps the native dependency
+in the app and avoids installing a global polyfill.
+
+The [native request adapter](src/expo/connection.ts)
 passes a request ID, URL, headers and optional JSON body to the open profile.
 The native module validates the endpoint, attaches the bearer credential, refuses
 redirects and cancels a request by ID. Only sealed packets cross this boundary.
-The Swift store applies small groups, checks the active review after each commit
-and emits a wake when a local write interrupts an idle poll. The media actor
+For each replay or conflict resolution the owner passes the current review
+watch to Rust. Rust checks the dependencies of the displayed question under
+the collection lock and returns `turnInvalidated`. Both owners retire stale
+tokens before yielding. [ReplayChanges](src/relay/preparation.ts) combines
+that verdict with scheduler changes across the whole page. A local write
+can still interrupt an idle poll. The media actor
 keeps the current review text, staging paths and seed key private. It hands
 sealed chunks to the shared [Rust journal](../anki-core/native/src/media/journal.rs).
 The [installer](../anki-core/native/src/media/install.rs) can resume between a

@@ -677,11 +677,17 @@ pairs per workload. Times are medians with the observed range in parentheses.
 | 1 MiB media, 16 packets | 407 (349–547) | 429 (346–793) |    17 |          1,487,153 |
 
 These measurements predate the move from Swift packet conversion to the
-[Hermes fallback](../packages/sync-client/src/expo/codec.ts). They describe the
+[shared packet codec](../packages/sync-client/src/relay/binary-codec.ts) backed by Nitro Buffer on iOS. They describe the
 migration baseline. All correctness checks passed. The host was under heavy load and swapping.
 The difference between medians was smaller than the within-driver variation
 for both workloads. Repeat on a quiet machine before using these numbers
 for a performance budget.
+
+A separate Release Hermes check on an iPhone 17 simulator measured the new
+Nitro Buffer adapter alone. The median was 22 ms for a 1 MiB round trip
+from hex to Base64 and back (16 × 64 KiB, one warmup, five measured runs,
+17–35 ms). Every packet matched the original. This excludes storage,
+encryption, HTTP and replay.
 
 ## Ordinary note saves
 

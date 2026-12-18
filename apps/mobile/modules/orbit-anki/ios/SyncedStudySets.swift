@@ -48,30 +48,23 @@ extension Collection {
         try commitSet(["op": "restore", "id": id, "deletedAt": deletedAt])
     }
 
-    func updatePairedSet(_ title: String, refs: [StudyRef], remove: Bool, expectedID: String?) throws {
-        let existing = try expectedID.map { try studySet($0) }
+    func updatePairedSet(_ edit: MembershipEdit) throws {
+        let refs = edit.refs ?? []
+        let members = refs.map { $0.object }
+        if edit.op == .create {
+            let set: Object = ["id": UUID().uuidString.lowercased(), "name": edit.name, "refs": members]
+            try commitSet(["op": "create", "set": set])
+            return recordMembership(edit.name, [], Set(refs))
+        }
         // A reused name must never redirect an old selection to another set.
-        guard existing == nil || existing?.name == title else {
+        guard edit.op != .replace, let id = edit.id, let item = try pairedSets(id: id).first,
+              item.deletedAt == nil, item.name == edit.name else {
             throw OrbitError("The study set changed. Reopen Study sets.")
         }
-        let members = refs.map { $0.object }
-        let before = Set(existing?.refs ?? [])
-        let after: Set<StudyRef>
-        if let id = existing?.id {
-            if remove && refs.isEmpty {
-                try commitSet(["op": "delete", "id": id])
-                after = []
-            } else {
-                try commitSet(["op": remove ? "remove" : "add", "id": id, "refs": members])
-                after = remove ? before.subtracting(refs) : before.union(refs)
-            }
-        } else {
-            guard !remove && !refs.isEmpty else { throw OrbitError("This set no longer exists.") }
-            let set: Object = ["id": UUID().uuidString.lowercased(), "name": title, "refs": members]
-            try commitSet(["op": "create", "set": set])
-            after = Set(refs)
-        }
-        recordMembership(title, before, after)
+        let before = Set(item.refs)
+        try commitSet(["op": edit.op.rawValue, "id": id, "refs": members])
+        let after = edit.op == .add ? before.union(refs) : before.subtracting(refs)
+        recordMembership(edit.name, before, edit.op == .delete ? [] : after)
     }
 
     private func commitSet(_ edit: Object) throws {

@@ -1,3 +1,4 @@
+import type { StudySetOwner } from "@orbit/study-sync/shelf";
 import {
   createCardBrowser,
   type CardBrowserHost,
@@ -16,16 +17,8 @@ import { Alert } from "react-native";
 
 export type { Deck, Day, Library, CardRow, CardPage };
 
-export type Draft = {
-  id?: string;
-  // Native fingerprints from the original editor read. Leave them intact
-  // as the user types so the owner can recognize untouched fields.
-  revision?: { identity: string; fields: string[]; tags: string };
-  deckID: string;
-  labels: string[];
-  fields: string[];
-  tags: string;
-};
+export type { Draft } from "@orbit/study-sync/editor";
+import type { Draft } from "@orbit/study-sync/editor";
 export type Face = { front: string; back: string; css: string; media: string };
 export type Detail = {
   face: Face;
@@ -51,7 +44,7 @@ export type Turn = {
 export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
-type StudyModule = {
+type StudyModule = StudySetOwner & {
   hasOrbitProfile(): boolean;
   orbitAccountOrigin(): string | null;
   needsOrbitRecovery(): boolean;
@@ -66,7 +59,6 @@ type StudyModule = {
   studySets(includeRefs: boolean): Promise<string>;
   studySet(id: string): Promise<string>;
   studyCards(ids: string[], refs: string): Promise<string>;
-  updateSet(name: string, refs: string, remove: boolean, expectedID: string | null): Promise<void>;
   restoreSet(id: string, deletedAt: number): Promise<void>;
   changeStudyCards(changes: string, incoming: boolean): Promise<number>;
   undoStudyChanges(step: number): Promise<void>;
@@ -84,7 +76,6 @@ type StudyModule = {
   ): Promise<string>;
   deletionPreview(target: "deck" | "note", id: string): Promise<string>;
   confirmDeletion(target: "deck" | "note", id: string, revision: string): Promise<void>;
-  sampleDeck(): Promise<void>;
   noteSaved(ticket: string, draft: string): Promise<boolean>;
   submitNote(draft: string, ticket: string | null): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;

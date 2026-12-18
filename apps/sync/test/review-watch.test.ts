@@ -8,7 +8,7 @@ test("a revealed answer follows its own records and the home deck's preset", asy
   const [[card, note, type]] = a.db.query(
     "SELECT c.id,c.nid,n.mid FROM cards c JOIN notes n ON n.id=c.nid WHERE c.did=1 LIMIT 1",
   );
-  const affected = reviewDependencies(a.db, String(card));
+  const { affected } = reviewDependencies(a.db, String(card));
   for (const key of [
     `cards:[${card}]`,
     `notes:[${note}]`,
@@ -46,7 +46,7 @@ test("portable and local lookups agree while a card is borrowed by another deck"
   // Reproduce a filtered deck's temporary assignment without running a
   // scheduler session. The temporary deck has a different preset.
   a.db.query("UPDATE cards SET odid=did,did=? WHERE id=?", [id, Number(card)]);
-  const affected = reviewDependencies(a.db, String(card));
+  const { affected } = reviewDependencies(a.db, String(card));
   assert.equal(affected([`deck_config:[${custom}]`]), true);
   assert.equal(affected(["deck_config:[1]"]), false);
 

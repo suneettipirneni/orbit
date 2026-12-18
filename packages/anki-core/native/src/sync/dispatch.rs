@@ -36,7 +36,7 @@ pub(super) fn command_input<T: prost::Message + Default>(
 }
 
 pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
-    let req: Request = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let mut req: Request = serde_json::from_str(input).map_err(|e| e.to_string())?;
     let hook: Option<fn(&Connection) -> Result<()>> = match req {
         Request::Enable {
             observe_local: true,
@@ -45,14 +45,16 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
         Request::Enable { .. } => Some(journal::capture),
         _ => None,
     };
-    let may_refresh = matches!(
-        req,
-        Request::Apply { .. }
-            | Request::ApplyGroup { .. }
-            | Request::BeginApply { .. }
-            | Request::ContinueApply { .. }
-            | Request::ResolveConflict { .. }
-    );
+    // The owner supplies the current presentation at commit time, including
+    // when a delayed decoder resumes after the student moved to a new card.
+    let (may_refresh, watch) = match &mut req {
+        Request::Apply { watch, .. }
+        | Request::ApplyGroup { watch, .. }
+        | Request::BeginApply { watch, .. }
+        | Request::ContinueApply { watch, .. }
+        | Request::ResolveConflict { watch, .. } => (true, watch.take()),
+        _ => (false, None),
+    };
     backend
         .orbit_access(hook, may_refresh, |db, capture| {
             let result = match req {
@@ -89,7 +91,7 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                         .map(|watch| (json!({"watch":watch}), false))
                 }
                 Request::ReviewAffected { watch, keys } => watch
-                    .affected(db, &keys)
+                    .affected(db, keys.iter().map(String::as_str))
                     .map(|affected| (json!({"affected":affected}), false)),
                 Request::ReviewReceipt { entry } => {
                     review_receipts::receipt(db, entry).map(|s| (s, false))
@@ -159,8 +161,9 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     id,
                     version,
                     choice,
+                    ..
                 } => conflicts::resolve(db, &id, &version, choice),
-                Request::ApplyGroup { entries } => backend
+                Request::ApplyGroup { entries, .. } => backend
                     .preparation
                     .cancel(db)
                     .and_then(|()| group::apply(db, entries)),
@@ -168,23 +171,29 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                     cursor,
                     packet,
                     verdict,
+                    ..
                 } => backend
                     .preparation
                     .cancel(db)
                     .and_then(|()| apply(db, cursor, packet, verdict, Some(&backend.preparation))),
-                Request::ContinueApply { cursor, id } => {
+                Request::ContinueApply { cursor, id, .. } => {
                     backend.preparation.resume(db, cursor, &id)
                 }
                 Request::Apply {
                     cursor,
                     packet,
                     verdict,
+                    ..
                 } => backend
                     .preparation
                     .cancel(db)
                     .and_then(|()| apply(db, cursor, packet, verdict, None)),
             };
-            result.map_err(|e| format!("Orbit Sync: {e}"))
+            let (mut value, refresh) = result.map_err(|e| format!("Orbit Sync: {e}"))?;
+            if let Some(watch) = watch {
+                watch.check_commit(db, &mut value);
+            }
+            Ok((value, refresh))
         })
         .map(|s| s.to_string())
 }

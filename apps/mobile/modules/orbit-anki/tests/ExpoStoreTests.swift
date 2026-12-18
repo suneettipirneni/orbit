@@ -31,7 +31,7 @@ extension OrbitSyncTests {
             batch[i]["verdict"] = "accepted"
         }
         func encode(_ rows: [Object]) throws -> String {
-            String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
+            try journalRequest("applyGroup", ["entries": rows])
         }
         let saved = try await reader.applyEntries(encode(Array(batch.prefix(2))))
         let result = try #require(JSONSerialization.jsonObject(with: Data(saved.utf8)) as? Object)

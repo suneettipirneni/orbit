@@ -15,7 +15,7 @@ export function useEditCommand() {
     const ticket = last.current?.input === input ? last.current.ticket : db.editTicket();
     last.current = { input, ticket };
     // The Swift editor returns the JSON string "null" on success or
-    // a comparison to display. A failed lookup returns JavaScript null.
+    // the current revision on a stale write. A failed lookup returns JavaScript null.
     return submitCommand(ticket, submit, async (id) => ((await saved(id)) ? "null" : null));
   };
 }

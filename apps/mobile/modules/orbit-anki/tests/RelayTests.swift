@@ -94,8 +94,8 @@ struct RelayTests {
         let practice = try #require(try await phone.studySets().first { $0.name == "Practice" })
         #expect(try await phone.studyCards(refs: practice.refs).map(\.id) == [turn.cardID])
         let newMember = try await phone.studyCards(ids: [next.cardID]).map(\.ref)
-        try await phone.updateSet(practice.name, refs: newMember, remove: false, expectedID: practice.id)
-        try await phone.updateSet("Phone selections", refs: newMember, remove: false)
+        try await phone.editMembership(.init(op: .add, name: practice.name, id: practice.id, refs: newMember))
+        try await phone.editMembership(.init(op: .create, name: "Phone selections", refs: newMember))
         #expect(await phone.issued?.id == turn.id)
         var draft = try await phone.detail(turn.cardID).draft
         #expect(draft.fields == ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"] && draft.tags == "physics")

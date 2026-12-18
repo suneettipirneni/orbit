@@ -1,3 +1,4 @@
+import type { PacketCodec } from "../relay/types.ts";
 import { createBlobSync } from "../media/blobs.ts";
 import { InvalidSyncPacket } from "../relay/delta.ts";
 import type { ProfileChannel } from "../profile/adapter.ts";
@@ -11,7 +12,7 @@ export interface ExpoMedia extends ExpoConnection {
   addListener(event: "onMediaWake", listener: () => void): { remove(): void };
 }
 
-export function createExpoMedia(db: ExpoMedia): ProfileChannel {
+export function createExpoMedia(db: ExpoMedia, codec?: PacketCodec): ProfileChannel {
   const journal = async (request: object) =>
     JSON.parse(await db.orbitMediaJournal(JSON.stringify(request)));
   let blobs: ReturnType<typeof createBlobSync> | undefined;
@@ -23,7 +24,7 @@ export function createExpoMedia(db: ExpoMedia): ProfileChannel {
     },
     step: singleStep(async (wait, signal) => {
       blobs ??= createBlobSync({
-        ...(await connection(db)),
+        ...(await connection(db, codec)),
         store: {
           status: () => counts(db.orbitMediaStatus()),
           plan: async () => JSON.parse(await db.orbitMediaPlan()),
