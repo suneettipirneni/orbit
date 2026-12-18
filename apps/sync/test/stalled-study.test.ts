@@ -6,12 +6,13 @@ import { startWorkspaceEngine } from "../../../packages/collection/src/native/en
 import { listen } from "../../api/src/server.ts";
 import { waitForReviewer } from "../../desktop/test/wait-for-reviewer.ts";
 import { studyFixture } from "./stalled-study.ts";
+import { activeStudyFrame } from "./active-study-frame.ts";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).first();
 
 async function rate(page: Page) {
-  const frame = page.frameLocator('iframe[title="Study card"]');
+  const frame = activeStudyFrame(page);
   const face = (label: string) => frame.getByText(label, { exact: true }).waitFor();
   await face("Closest star to Earth?");
   await button(page, "Show answer").click();
@@ -101,7 +102,10 @@ for (const desktop of [false, true])
         await page.getByRole("textbox", { name: "Deck name" }).fill("Planets");
         await button(page, "Save changes").click();
         await button(page, "Save changes").waitFor({ state: "hidden" });
-        await button(page, "Study deck").click();
+        // Wide windows keep deck details open after a rename. Compact
+        // windows return to the library with the renamed deck in focus.
+        await page.locator("#deck-1").filter({ hasText: "Planets" }).first().waitFor();
+        await button(page, "Study deck").or(button(page, "Start studying Planets")).click();
         const reviewer = await first.reviewer();
         reviewer.setDefaultTimeout(8000);
         await rate(reviewer);

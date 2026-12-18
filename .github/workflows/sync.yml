@@ -58,12 +58,11 @@ jobs:
           # changed the coverage map for the same source and test suite.
           rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview
           RUSTUP_TOOLCHAIN=1.99.0 bash packages/sync-engine/coverage.sh
-      - name: Prepare an independent Anki reader for backup compatibility
+      - name: Prepare the stock Anki reader and template preview oracle
         run: |
           command -v uv || brew install uv
-          uv export --frozen --no-emit-project --output-file "$RUNNER_TEMP/stock-constraints.txt" >/dev/null
-          uv venv --python 3.13 "$RUNNER_TEMP/stock-anki"
-          uv pip install --python "$RUNNER_TEMP/stock-anki/bin/python" --constraints "$RUNNER_TEMP/stock-constraints.txt" anki
+          # The API fixture renders previews using aqt.reviewer and its Qt dependencies.
+          UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/stock-anki" uv sync --frozen --no-install-project --python 3.13
           echo "ORBIT_STOCK_ANKI_PYTHON=$RUNNER_TEMP/stock-anki/bin/python" >> "$GITHUB_ENV"
       - run: pnpm check
       - name: Choose an available iPhone on the newest installed iOS runtime

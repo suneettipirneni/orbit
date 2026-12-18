@@ -40,6 +40,7 @@ export async function installRuntime(app: string, version: string) {
     "packages/collection/src",
     "packages/collection/package.json",
     "packages/study-sync/src/home",
+    "packages/study-sync/src/shelf.ts",
     "packages/study-sync/package.json",
     "packages/sync-client/src",
     "packages/sync-client/package.json",

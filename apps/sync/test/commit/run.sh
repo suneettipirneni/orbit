@@ -13,7 +13,7 @@ export IPHONEOS_DEPLOYMENT_TARGET=18.0
 # resolves ../dist from its own location, so stage that source here too.
 probe="$PWD/packages/anki-core/.cache/commit-probe"
 mkdir -p "$probe/src" "$probe/dist"
-cp packages/anki-core/src/index.ts "$probe/src/"
+cp packages/anki-core/src/{index.ts,portable.ts,strip-replica.sql} "$probe/src/"
 (
   cd packages/anki-core
   build=(cargo rustc --manifest-path native/Cargo.toml --locked --release --features commit-probe)
