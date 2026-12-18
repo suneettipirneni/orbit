@@ -1,3 +1,4 @@
+import { DeckMark } from "./deck-mark";
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
@@ -6,7 +7,6 @@ import { Alert, Text, View, useWindowDimensions } from "react-native";
 import { Button, Menu, ToolbarItem, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { labelStyle, disabled, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { DetailPane } from "./split";
-import { Cover } from "./artwork";
 import { grades } from "./collection";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
@@ -84,7 +84,7 @@ function CardContent({
       <SavedCard key={id} detail={detail} />
       <View style={[s.panel, s.pad]}>
         <Property icon="square.stack.3d.up" title="Deck">
-          <Cover name={detail.deck} width={17} />
+          <DeckMark name={detail.deck} width={17} />
           <Text style={[s.body, { fontSize: 15, flexShrink: 1 }]}>
             {detail.deck?.replaceAll("::", " › ")}
           </Text>

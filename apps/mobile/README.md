@@ -4,6 +4,12 @@ Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Decks,
 
 Study is a full-screen session. Expo UI supplies the deck picker, chart controls, study progress and rating buttons. The review card uses Liquid Glass where supported, with a solid surface on older systems and when Reduce Transparency is on. At large text sizes the ratings move into two rows.
 
+## Deck artwork
+
+Tap the cover on a deck to customize it. The creation sheet and cover editor use the same choices as Mac from `packages/contracts/src/deck-art.ts`. The native renderer draws the desktop SVG paths locally, including separate compositions for miniatures and covers with text or symbols.
+
+After changing the desktop art, run `node apps/desktop/test/cover-vectors.ts --write` from the workspace root with Chrome installed. Commit the updated `apps/mobile/assets/cover-vectors.json`. Running the command without `--write` checks that the two match, as part of `pnpm test:mac`.
+
 ## Run locally
 
 Use an Apple silicon Mac with Xcode, CocoaPods, Node 24, pnpm, protoc, and a rustup-managed toolchain compatible with [Orbit’s pinned Anki sources](../../docs/source-build.md). Install an iOS 18 or later simulator. From the workspace root run

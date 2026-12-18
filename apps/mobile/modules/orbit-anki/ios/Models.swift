@@ -8,7 +8,8 @@ struct OrbitError: LocalizedError {
 struct Deck: Identifiable, Codable, Sendable {
     let deckId: String
     let name: String
-    let children: [Deck]
+    var children: [Deck]
+    var art: [String: String]?
     let newCount, learnCount, reviewCount, totalIncludingChildren: Int
     let filtered: Bool
     var id: String { deckId }

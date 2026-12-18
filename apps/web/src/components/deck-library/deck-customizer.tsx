@@ -1,7 +1,13 @@
 import { type ReactNode, useState } from "react";
 import { useButtonAction } from "@orbit/react-hooks";
 import { Ban, Check, Pencil, RotateCcw, Shuffle } from "lucide-react";
-import { coverScenes, coverSymbols, coverTitles, coverTones, type DeckArt } from "@orbit/contracts";
+import {
+  coverGroups as groups,
+  coverOptions,
+  coverNames as colors,
+  shuffleCover as shuffled,
+  type DeckArt,
+} from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { FieldSet, FieldLegend, FieldLabel } from "@orbit/ui/components/ui/field";
 import { Input } from "@orbit/ui/components/ui/input";
@@ -16,39 +22,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@orbit/ui/components/u
 import { request } from "../../lib/api";
 import { notifyCoverChange, useDeckArt } from "./deck-mark";
 import { DeckPath } from "./deck-path";
-
-const groups = [
-  { field: "scene", label: "Design", choices: coverScenes },
-  { field: "tone", label: "Color", choices: coverTones },
-  { field: "symbol", label: "Symbol", choices: coverSymbols },
-  { field: "lettering", label: "Title", choices: coverTitles },
-] as const;
-
-const colors: Record<DeckArt["tone"], string> = {
-  teal: "Blue",
-  iris: "Violet",
-  berry: "Orchid",
-  rose: "Rose",
-  amber: "Coral",
-  lagoon: "Slate",
-  indigo: "Mint",
-  lime: "Lime",
-  gold: "Gold",
-  midnight: "Midnight",
-};
-
-function pick<T>(options: readonly T[]) {
-  return options[Math.floor(Math.random() * options.length)];
-}
-
-function shuffled(art: DeckArt): DeckArt {
-  return {
-    tone: pick(coverTones.filter((tone) => tone !== art.tone)),
-    scene: pick(coverScenes),
-    symbol: art.symbol,
-    lettering: pick(coverTitles),
-  };
-}
 
 export function CoverButton({
   path,
@@ -229,48 +202,47 @@ export function CoverPicker({
             </TabsTrigger>
           ))}
         </TabsList>
-        {groups.map(({ field, label, choices }) => (
-          <TabsContent className="cover-choices" key={field} value={field}>
-            <FieldSet
-              data-field={field}
-              className="cover-options grid gap-x-1 gap-y-3 data-[field=scene]:gap-y-1.5 data-[field=symbol]:gap-y-1"
-              disabled={busy}
-            >
-              <FieldLegend className="sr-only">{label}</FieldLegend>
-              {choices.map((choice) => {
-                const name =
-                  field === "tone"
-                    ? colors[choice as DeckArt["tone"]]
-                    : choice[0].toUpperCase() + choice.slice(1);
-                const option = { ...art, [field]: choice };
-                return (
-                  <FieldLabel
-                    key={choice}
-                    className={`cover-choice w-full text-caption font-normal ${field === "scene" ? "gap-0.5" : "gap-1.5"}`}
-                    title={name}
-                  >
-                    <Input
-                      className="size-full"
-                      type="radio"
-                      name={field}
-                      aria-label={name}
-                      value={choice}
-                      checked={art[field] === choice}
-                      onChange={() => onChange(option)}
-                    />
-                    <CoverOption
-                      field={field}
-                      option={option}
-                      selected={art[field] === choice}
-                      name={name}
-                      deckName={deckName}
-                    />
-                  </FieldLabel>
-                );
-              })}
-            </FieldSet>
-          </TabsContent>
-        ))}
+        {groups.map((group) => {
+          const { field, label, columns } = group;
+          return (
+            <TabsContent className="cover-choices" key={field} value={field}>
+              <FieldSet
+                data-field={field}
+                style={{ gridTemplateColumns: "repeat(" + columns + ",minmax(0,1fr))" }}
+                className="cover-options grid gap-x-1 gap-y-3 data-[field=scene]:gap-y-1.5 data-[field=symbol]:gap-y-1"
+                disabled={busy}
+              >
+                <FieldLegend className="sr-only">{label}</FieldLegend>
+                {coverOptions(group, art).map(({ choice, option, name, selected }) => {
+                  return (
+                    <FieldLabel
+                      key={choice}
+                      className={`cover-choice w-full text-caption font-normal ${field === "scene" ? "gap-0.5" : "gap-1.5"}`}
+                      title={name}
+                    >
+                      <Input
+                        className="size-full"
+                        type="radio"
+                        name={field}
+                        aria-label={name}
+                        value={choice}
+                        checked={selected}
+                        onChange={() => onChange(option)}
+                      />
+                      <CoverOption
+                        field={field}
+                        option={option}
+                        selected={selected}
+                        name={name}
+                        deckName={deckName}
+                      />
+                    </FieldLabel>
+                  );
+                })}
+              </FieldSet>
+            </TabsContent>
+          );
+        })}
       </Tabs>
     </>
   );
