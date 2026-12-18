@@ -1,4 +1,4 @@
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,7 +70,7 @@ test(
     const frame = activeStudyFrame(page);
     const face = (text: string) => frame.getByText(text, { exact: true }).waitFor();
     await face("Closest star to Earth?");
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await face("The Sun");
     await button("Easy").click();
     await face("Largest planet?");

@@ -1,16 +1,16 @@
 import { DeckMark } from "../src/deck-mark";
 import { FieldRecovery } from "../src/field-recovery";
 import { DraftComparison } from "../src/draft-comparison";
-import { NoteChanged, submitNote, withSavedValue, type Difference } from "../src/editor-save";
+import { NoteChanged, submitNote, withSavedValue, type Difference } from "@orbit/study-sync/editor";
 import { useEditCommand } from "../src/use-edit-command";
 import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useRef, useState } from "react";
 import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { db, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
+import { study, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
 
 export default function Editor() {
@@ -24,7 +24,7 @@ export default function Editor() {
 }
 async function prepare(card?: string) {
   if (card) {
-    const detail: Detail = JSON.parse(await db.detail(card));
+    const detail: Detail = await study.detail(card);
     return { currentDeck: detail.deck, draft: detail.draft, choices: [] };
   }
   return {
@@ -64,6 +64,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
         tags: "",
       },
   );
+  const base = useRef(draft);
   const { fontScale } = useWindowDimensions();
   const [focused, focus] = useState(-1);
   const write = useCollectionWrite();
@@ -101,16 +102,24 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
     if (disabled) return;
     run(async (signal) => {
       try {
-        const input = JSON.stringify(draft);
         await write(() =>
           submitNote(
-            draft.id
-              ? edit(
-                  input,
-                  (ticket) => db.submitNote(input, ticket),
-                  (ticket) => db.noteSaved(ticket, input),
-                )
-              : db.submitNote(input, null),
+            base.current,
+            draft,
+            async (pending) => {
+              const input = JSON.stringify(pending);
+              return pending.id
+                ? edit(
+                    input,
+                    (ticket) => study.submitNote(input, ticket),
+                    (ticket) => study.noteSaved(ticket, input),
+                  )
+                : study.submitNote(input, null);
+            },
+            (current, pending) => {
+              base.current = current;
+              if (!signal.aborted) set(pending);
+            },
           ),
         );
         if (!signal.aborted) router.back();
@@ -119,7 +128,6 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
         if (e instanceof NoteChanged) {
           // This draft already includes incoming edits to untouched fields.
           // The competing values stay beside the inputs until each is resolved.
-          set(e.comparison.draft);
           compare(e.comparison.differences);
           Alert.alert(
             "Note changed",

@@ -1,3 +1,4 @@
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,9 +66,9 @@ test(
     assert.equal(state?.lastSync, 0);
     const initial = attempts;
     await button("Start studying First").click();
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await button("Easy").click();
-    await page.frameLocator('iframe[title="Study card"]').getByText("Largest planet?").waitFor();
+    await activeStudyFrame(page).getByText("Largest planet?").waitFor();
     await button("End session").click();
     await button("Back to library").click();
     const queued = warning.filter({ hasText: "One change saved on this device." });

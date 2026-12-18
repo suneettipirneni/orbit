@@ -1,3 +1,4 @@
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import type { Browser } from "playwright-core";
 import { verifyDelivery, verifyReplay } from "./review-delivery.ts";
@@ -37,9 +38,9 @@ export async function verifyOfflineRestart(
   page.setDefaultTimeout(6000);
   await page.goto(api.url);
   await page.getByRole("button", { name: "Start studying Default" }).click();
-  const qa = page.frameLocator('iframe[title="Study card"]').locator("#qa");
+  const qa = activeStudyFrame(page).locator("#qa");
   assert.equal((await qa.locator(".orbit-question").innerText()).trim(), next);
-  await page.getByRole("button", { name: "Show answer" }).click();
+  await revealStudyAnswer(page);
   const answer = qa.locator(".orbit-answer");
   assert.equal((await answer.innerText()).trim(), answers.get(next));
 

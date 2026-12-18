@@ -20,15 +20,15 @@ enum OrbitProfile {
         UserDefaults.standard.bool(forKey: preference)
     }
 
-    static func open(tablesChanged: @escaping @Sendable (Object) -> Void = { _ in }) -> Collection {
-        if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true, tablesChanged: tablesChanged) }
+    static func open(wakeSync: @escaping @Sendable (String) -> Void = { _ in }, tablesChanged: @escaping @Sendable (Object) -> Void = { _ in }) -> Collection {
+        if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true, tablesChanged: tablesChanged, wakeSync: wakeSync) }
         #if DEBUG
         let replica = URL.documentsDirectory.appending(path: "Orbit Replica")
         if FileManager.default.fileExists(atPath: replica.appending(path: "orbit-sync.json").path) {
-            return Collection(folder: replica, requiresPairing: true, tablesChanged: tablesChanged)
+            return Collection(folder: replica, requiresPairing: true, tablesChanged: tablesChanged, wakeSync: wakeSync)
         }
         #endif
-        return Collection(widgetFile: WidgetSnapshot.file, tablesChanged: tablesChanged)
+        return Collection(widgetFile: WidgetSnapshot.file, tablesChanged: tablesChanged, wakeSync: wakeSync)
     }
 
     static func choose(_ paired: Bool) throws {
@@ -36,25 +36,12 @@ enum OrbitProfile {
         UserDefaults.standard.set(paired, forKey: preference)
     }
 
-    enum Installation { case pair, recover, rotate, rebuild }
-
-    static func join(_ uri: String, mode: Installation = .pair) async throws {
+    static func invitation(_ uri: String) throws -> Data {
         guard let file = URL(string: uri), file.isFileURL, file.pathExtension.lowercased() == "orbit",
               let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4096 else {
             throw OrbitError("Choose a local .orbit invitation.")
         }
-        let invitation = try Data(contentsOf: file)
-        switch mode {
-        case .recover:
-            try await OrbitPairing.shared.recover(invitation)
-        case .rebuild:
-            try await OrbitPairing.shared.install(invitation, mode: .rebuild)
-        case .rotate:
-            try await OrbitPairing.shared.install(invitation, mode: .rotate)
-        case .pair:
-            try await OrbitPairing.shared.install(invitation)
-        }
-        try choose(true)
+        return try Data(contentsOf: file)
     }
 }
 
@@ -72,8 +59,7 @@ extension Collection {
         if let value {
             if value {
                 try Data().write(to: pauseFile, options: .atomic)
-                idleRequest?.cancel()
-                orbitReadAhead.discard()
+                for task in relayTasks.values { task.cancel() }
                 await transfers.wake()
             } else {
                 do { try FileManager.default.removeItem(at: pauseFile) }

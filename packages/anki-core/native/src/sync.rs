@@ -66,6 +66,7 @@ mod review_receipts;
 mod review_scope;
 mod review_time;
 mod review_watch;
+pub(crate) use review_watch::Watch as ReviewWatch;
 mod rollover;
 mod rows;
 mod sets;

@@ -21,15 +21,16 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
     | {
         deckId: number;
         fingerprint: string;
-        affected?: (keys: string[]) => boolean;
+        dependencies?: ReturnType<typeof reviewDependencies>;
         turn: string;
         states?: SchedulingStates;
         program?: string;
       }
     | undefined;
   return {
-    invalidateReview(keys: string[]) {
-      if (!issued?.affected?.(keys)) return false;
+    reviewWatch: () => issued?.dependencies?.watch,
+    invalidateReview(keys: string[], invalidated?: boolean) {
+      if (!issued || !(invalidated ?? issued.dependencies?.affected(keys))) return false;
       issued = undefined;
       return true;
     },
@@ -59,7 +60,7 @@ export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[
         issued = {
           deckId,
           fingerprint: next,
-          affected: onQueue && reviewDependencies(core, top.card.id),
+          dependencies: onQueue && reviewDependencies(core, top.card.id),
           turn: randomBytes(32).toString("hex"),
           states,
           program:

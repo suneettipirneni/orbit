@@ -10,13 +10,14 @@
 // or authorize a file write. Both download paths go through seedChunk.
 
 import { checkRelayAccess } from "./response.ts";
+import type { RelayFetch } from "./types.ts";
 
 // The private journal supplies a digest from the verified seed manifest.
 // A relay response may never choose a download URL or a destination file.
 export async function fetchSeedObject(
-  send: typeof fetch,
+  send: RelayFetch,
   endpoint: URL,
-  token: string,
+  token: string | undefined,
   id: string,
   signal: AbortSignal,
   inline?: Response,
@@ -29,7 +30,7 @@ export async function fetchSeedObject(
       redirect: "error",
       credentials: "omit",
       cache: "no-store",
-      headers: { Authorization: "Bearer " + token },
+      headers: token ? { Authorization: "Bearer " + token } : {},
     }));
   checkRelayAccess(response);
   const length = Number(response.headers.get("content-length"));

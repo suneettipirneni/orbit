@@ -32,9 +32,9 @@ struct ProfileRecoveryTests {
         let reopened = Collection(folder: root.appending(path: "B"), requiresPairing: true)
         // Exercise both native entry points before the React provider
         // has a chance to restore the setting or stop its timers.
-        await #expect(throws: OrbitError.self) { _ = try await reopened.syncOrbit(wait: false) }
+        await #expect(throws: OrbitError.self) { _ = try await reopened.pendingPage(64, after: nil) }
         await #expect(throws: OrbitError.self) {
-            _ = try await reopened.transfers.step(wait: false, owner: reopened)
+            _ = try await reopened.transfers.plan(owner: reopened)
         }
         #expect(try await reopened.orbitPause(nil) == true)
         #expect(try await reopened.detail(turn.cardID).history.count == 1)
@@ -43,13 +43,14 @@ struct ProfileRecoveryTests {
         #expect(saved.id == queued.id && saved.body == queued.body)
         // Rust must still see the unsent operation after the app restarts.
         // The other device receiving it cannot retire the sender's copy.
-        let pending = try await reopened.orbitUploadStatus(saved.id)
+        let request = try journalRequest("uploadStatus", ["operationId": saved.id])
+        let pending = try await reopened.orbitJournal(request)
         #expect(pending.contains("\"pending\""))
         #expect(try await mac.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted"))
         #expect(try await mac.detail(turn.cardID).history.count == 1)
-        #expect(try await reopened.orbitUploadStatus(saved.id).contains("\"pending\""))
+        #expect(try await reopened.orbitJournal(request).contains("\"pending\""))
         _ = try await reopened.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted")
-        let recorded = try await reopened.orbitUploadStatus(saved.id)
+        let recorded = try await reopened.orbitJournal(request)
         let receipt = try #require(JSONSerialization.jsonObject(with: Data(recorded.utf8)) as? [String: Any])
         #expect(receipt["state"] as? String == "recorded")
         #expect(receipt["operationId"] as? String == saved.id)
@@ -161,7 +162,7 @@ struct ProfileRecoveryTests {
         #expect(!files.fileExists(atPath: folder.path))
 
         let original = Collection(folder: folder)
-        try await original.sampleDeck()
+        try await original.seedTestCards()
         try await original.closeProfile()
         _ = try await OrbitSyncTests().replicas(at: root)
         let link = folder.appending(path: "orbit-sync.json")
@@ -170,6 +171,6 @@ struct ProfileRecoveryTests {
         try files.removeItem(at: link)
         let local = Collection(folder: folder)
         #expect(try await local.decks().contains(where: { $0.due > 0 }))
-        #expect(try await local.syncOrbit(wait: false) == nil)
+        #expect(try await local.orbitLocalStatus() == "null")
     }
 }

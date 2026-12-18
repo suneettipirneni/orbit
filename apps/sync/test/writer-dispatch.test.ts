@@ -71,7 +71,7 @@ test("desktop indirect commands and database access stay within reviewed call si
   assert.deepEqual(desktopSites(), expected.sort());
 });
 
-test("iOS keeps raw dispatch and SQL behind the literal-only collection bridge", () => {
+test("iOS keeps raw dispatch behind literal methods and SQL outside the production bridge", () => {
   const dir = new URL("apps/mobile/modules/orbit-anki/ios/", root);
   const sites: string[] = [];
   const boundary: string[] = [];
@@ -104,18 +104,10 @@ test("iOS keeps raw dispatch and SQL behind the literal-only collection bridge",
     }
   }
   assert.deepEqual(boundary.sort(), [
-    'Backend.swift "DBCommand"',
     "Backend.swift data StaticString",
     "Backend.swift orbit_call",
-    "Backend.swift rows StaticString",
     "Collection.swift call StaticString",
     "Collection.swift data StaticString",
-    "Collection.swift rows StaticString",
   ]);
-  assert.deepEqual(sites.sort(), [
-    "Collection.swift data method",
-    "Collection.swift data method",
-    "Collection.swift rows sql",
-    "Collection.swift rows sql",
-  ]);
+  assert.deepEqual(sites.sort(), ["Collection.swift data method", "Collection.swift data method"]);
 });

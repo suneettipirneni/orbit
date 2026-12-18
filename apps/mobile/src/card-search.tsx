@@ -19,7 +19,7 @@ import {
   searchTerms,
   type CollectionField,
 } from "@orbit/contracts/search";
-import { db } from "./collection";
+import { cardBrowser } from "./collection";
 import { color, Icon, s } from "./ui";
 
 function recent(recentKey: string): string[] {
@@ -39,7 +39,7 @@ function useNames(field?: CollectionField) {
   useEffect(() => {
     if (!field) return;
     let active = true;
-    db.filterValues(field).then(
+    cardBrowser.filterValues(field).then(
       (names) => {
         if (active) set({ field, names });
       },

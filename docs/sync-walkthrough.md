@@ -229,7 +229,7 @@ A paired collection that has yet to load its key cannot use this fallback.
 
 ## 2. Why can the user keep reviewing?
 
-The [TypeScript client](../packages/sync-client/src/index.ts) separates local commands from the [background session](../packages/sync-client/src/session/channel.ts). On a failed connection the session waits progressively longer between attempts. Saving another grade does not restart that timer. [Swift on iOS](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) and the [desktop and web collection owner](../packages/collection/src/native/orbit-sync.ts) give local commands time between small batches of incoming changes.
+The [TypeScript client](../packages/sync-client/src/index.ts) separates local commands from the [background session](../packages/sync-client/src/session/channel.ts). On a failed connection the session waits progressively longer between attempts. Saving another grade does not restart that timer. [Swift on iOS](../apps/mobile/modules/orbit-anki/ios/ExpoCollection.swift) and the [desktop and web collection owner](../packages/collection/src/native/orbit-sync.ts) give local commands time between small batches of incoming changes.
 
 In React, [useLiveQuery](../packages/sync-client/src/react/use-live-query.ts) can suspend while the first **local** read completes. Once the [resource](../packages/sync-client/src/queries/resource.ts) has a value, React reads it synchronously through `useSyncExternalStore`. A refresh leaves that value visible. [Snapshot and rollback tests](../packages/sync-client/test/client.test.js) exercise these guarantees. The [plain browser test](../apps/sync/test/client-esm.test.ts) uses the client without React.
 
@@ -355,7 +355,7 @@ later submission [for comparison](../apps/sync/test/conflicts.test.ts).
 
 Imagine the phone editor opened a note with front A and back B. You type C on the back. Before you save, the Mac changes the front to X and the phone receives it. The local database now has X and B. Saving the whole form as A and C would undo the Mac edit, and the server would see a valid edit based on the latest version.
 
-The [iOS editor](../apps/mobile/modules/orbit-anki/ios/NoteEditing.swift) remembers a fingerprint of each value from when the form opened. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions before either edit is replaced. [Paired editor tests](../apps/mobile/modules/orbit-anki/tests/EditorSyncTests.swift) cover another edit arriving during that choice.
+The [shared editor](../packages/study-sync/src/editor.ts) compares your draft with the original and current notes. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions. The [core editor](../packages/anki-core/native/src/study/editor.rs) checks the revision again on every save. [Editor tests](../packages/study-sync/test/editor.test.ts) cover another edit arriving during a retry.
 
 ## 4. Why is a sent grade still waiting?
 

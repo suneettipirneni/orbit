@@ -1,19 +1,8 @@
 import { Suspense } from "react";
 import { Text, View } from "react-native";
-import {
-  useFieldRecovery,
-  useFieldVersions,
-  type RecoveryField,
-  type RecoveryHost,
-} from "@orbit/study-sync/react";
-import { db } from "./collection";
+import { useFieldRecovery, useFieldVersions, type RecoveryField } from "@orbit/study-sync/react";
+import { attachments as host } from "./sync";
 import { Button, s } from "./ui";
-
-const host: RecoveryHost = {
-  read: async (before, _signal, name) =>
-    JSON.parse(await db.orbitMediaConflictPage(before, name ?? null)),
-  copy: ({ cursor, name, digest }) => db.recoverMediaConflict(cursor, name, digest),
-};
 
 export function FieldRecovery(props: RecoveryField) {
   const { available, open, setOpen, files, error } = useFieldRecovery(props.html);

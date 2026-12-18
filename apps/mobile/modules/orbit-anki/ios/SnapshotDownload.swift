@@ -40,6 +40,22 @@ struct OrbitInvite: Codable, Sendable {
         let checkpoint: String
     }
 
+    static func writeInventory(_ media: [File], in folder: URL) throws {
+        let inventory = media.map { file -> Object in
+            var entry: Object = ["name": file.name, "sha256": file.sha256]
+            // Rust distinguishes an unfinished download from an installed
+            // file whose original can be recovered privately after deletion.
+            if file.size > 0 {
+                entry[file.background == true ? "chunks" : "recoveryChunks"] = file.chunks
+                entry["size"] = file.size
+            }
+            return entry
+        }
+        let journal = folder.appending(path: "orbit-media")
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
+        try JSONSerialization.data(withJSONObject: inventory).write(to: journal.appending(path: "seed.json"), options: .atomic)
+    }
+
     struct Manifest: Codable, Sendable {
         let confirmed: Confirmed?
         let version: Int
@@ -152,19 +168,7 @@ struct SnapshotDownload {
         // All names have passed exclusive creation on the target filesystem.
         // Remove the reservations before exposing the new collection.
         for file in deferred { try FileManager.default.removeItem(at: media.appending(path: file.name)) }
-        let inventory = manifest.media.map { file -> Object in
-            var entry: Object = ["name": file.name, "sha256": file.sha256]
-            // Rust distinguishes an unfinished download from an installed
-            // file whose original can be recovered privately after deletion.
-            if file.size > 0 {
-                entry[file.background == true ? "chunks" : "recoveryChunks"] = file.chunks
-                entry["size"] = file.size
-            }
-            return entry
-        }
-        let journal = folder.appending(path: "orbit-media")
-        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
-        try JSONSerialization.data(withJSONObject: inventory).write(to: journal.appending(path: "seed.json"), options: .atomic)
+        try OrbitInvite.writeInventory(manifest.media, in: folder)
         if !deferred.isEmpty {
             try await OrbitMedia(folder: folder).verifySeed(link, count: deferred.count)
         }

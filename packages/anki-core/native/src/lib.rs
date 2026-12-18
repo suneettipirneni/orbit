@@ -5,6 +5,7 @@ mod checkpoint;
 mod ios;
 mod media;
 mod queue_time;
+mod study;
 mod sync;
 #[cfg(any(target_os = "ios", feature = "swift-host"))]
 use ios::{Error, Result};
@@ -32,6 +33,9 @@ use {
 struct Backend {
     engine: AnkiBackend,
     preparation: sync::Preparation,
+    searches: study::Searches,
+    storage: std::sync::Arc<std::sync::Mutex<Option<study::Storage>>>,
+    reviewer: std::sync::Arc<std::sync::Mutex<study::Reviewer>>,
 }
 
 impl Backend {
@@ -39,6 +43,9 @@ impl Backend {
         Self {
             engine,
             preparation: Default::default(),
+            searches: Default::default(),
+            storage: Default::default(),
+            reviewer: Default::default(),
         }
     }
 }
@@ -99,6 +106,15 @@ fn rpc(method: &str) -> Result<&'static Rpc, String> {
 }
 
 fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    if method == "OrbitProfile" {
+        return study::profile::invoke(backend, json);
+    }
+    if method == "OrbitStudyStorage" {
+        return study::configure(backend, json);
+    }
+    if method == "OrbitStudy" {
+        return study::invoke(backend, json);
+    }
     if method == "OrbitEdit" {
         return sync::edit_commands::apply(backend, json).map_err(error);
     }
@@ -106,7 +122,13 @@ fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, St
         return sync::grade_commands::answer(backend, json).map_err(error);
     }
     if method == "OrbitStudyPatch" {
-        return sync::apply_study_patch(backend, json).map_err(error);
+        let result = sync::apply_study_patch(backend, json).map_err(error)?;
+        backend
+            .reviewer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retire();
+        return Ok(result);
     }
     if method == "OrbitReviewSteps" {
         let steps = backend.orbit_review_steps().map_err(error)?;
@@ -134,6 +156,25 @@ fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, St
             &SerializeOptions::new().skip_default_fields(false),
         )
         .map_err(error)?;
+    if method == "Undo" {
+        let receipt: serde_json::Value = serde_json::from_slice(&json).map_err(error)?;
+        backend
+            .reviewer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .undo(receipt["counter"].as_u64());
+        if let Some(step) = receipt["counter"].as_u64() {
+            study::undo(backend, step as usize);
+        }
+    }
+    if method == "CloseCollection" {
+        *backend.storage.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        backend
+            .reviewer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retire();
+    }
     String::from_utf8(json).map_err(error)
 }
 

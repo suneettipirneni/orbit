@@ -9,31 +9,33 @@ import type { Packet, LogEntry } from "./types.ts";
 
 import { binaryCodec } from "./binary-codec.ts";
 
-export const supportsBase64 = !!binaryCodec;
-
 // The persistent queue and native bridge always use lowercase hex. Convert
 // only the HTTP copy. Hosts without a native codec keep using hex.
-export function pack({ id, body }: Packet): Packet {
+export function pack({ id, body }: Packet, codec = binaryCodec): Packet {
   // Buffer.from(hex) silently drops a malformed suffix.
   if (typeof body !== "string" || body.length % 2 || !/^[a-f0-9]+$/.test(body))
     throw Error("Invalid sync packet.");
-  const encoded = binaryCodec?.encode(body);
+  const encoded = codec?.encode(body);
   if (!encoded) throw Error("Missing sync packet encoder.");
   return { id, body: encoded };
 }
 
-export function unpack(body: unknown, limit = 8 * 1024 * 1024): string {
-  if (!supportsBase64 || typeof body !== "string" || body.length > 4 * Math.ceil(limit / 6))
+export function unpack(body: unknown, limit = 8 * 1024 * 1024, codec = binaryCodec): string {
+  if (!codec || typeof body !== "string" || body.length > 4 * Math.ceil(limit / 6))
     throw Error("Invalid encoded sync body.");
   // Both native decoders accept non-canonical input. Reject whitespace,
   // alternate alphabets, missing padding and non-zero trailing bits.
-  const hex = binaryCodec?.decode(body);
+  const hex = codec.decode(body);
   if (hex === undefined || hex.length > limit) throw Error("Invalid encoded sync body.");
   return hex;
 }
 
 // A corrupt speculative media read must never hold up ordered replay.
-export function unpackPreview(rows: unknown, encoded = true): LogEntry[] | undefined {
+export function unpackPreview(
+  rows: unknown,
+  encoded = true,
+  codec = binaryCodec,
+): LogEntry[] | undefined {
   if (!Array.isArray(rows) || !rows.length || rows.length > 8) return;
   const result: LogEntry[] = [];
   try {
@@ -47,7 +49,7 @@ export function unpackPreview(rows: unknown, encoded = true): LogEntry[] | undef
         typeof body !== "string"
       )
         return;
-      const hex = encoded ? unpack(body, 256 * 1024) : body;
+      const hex = encoded ? unpack(body, 256 * 1024, codec) : body;
       if (hex.length > 256 * 1024 || hex.length % 2 || !/^[0-9a-f]+$/.test(hex)) return;
       result.push({ id, cursor, body: hex });
     }

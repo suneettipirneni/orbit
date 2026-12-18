@@ -55,7 +55,7 @@ extension Collection {
         try files.createDirectory(at: stage, withIntermediateDirectories: false)
         try files.createDirectory(at: profile, withIntermediateDirectories: false)
         try files.createDirectory(at: objects, withIntermediateDirectories: false)
-        _ = try rows("VACUUM INTO ?", [profile.appending(path: "collection.anki2").path])
+        try call("OrbitProfile", ["action": "snapshot", "destination": profile.appending(path: "collection.anki2").path])
         guard orbitLink == nil else { throw OrbitError("Already paired.") }
         for name in ["collection.media", "study-sets.json"] {
             let source = folder.appending(path: name)

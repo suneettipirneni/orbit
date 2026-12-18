@@ -1,12 +1,10 @@
 import { reviewChange, reviewChangeFor, type ReviewChange } from "@orbit/contracts/study-review";
 import { useSyncStatus } from "@orbit/sync-client/react";
 import { useEffect, useRef, useState } from "react";
-import { db, message, type Turn } from "./collection";
+import { reviewer, message, type Turn } from "./collection";
 
-export interface ReviewProgress {
-  answers: number;
-  retainedAnswers: number;
-}
+import type { ReviewProgress } from "@orbit/study-sync/reviewer";
+export type { ReviewProgress } from "@orbit/study-sync/reviewer";
 
 // Refresh only after an applied change. An acknowledgement, status tick or
 // media chunk must never flip an answer back or restart the review timer.
@@ -34,17 +32,10 @@ export function useReviewChanges(
     let cancelled = false;
     // The actor revalidates the displayed card against the rebuilt queue.
     // Defer while grading so a slow refresh cannot override a local answer.
-    void db
+    void reviewer
       .refreshReview(deck, token, session)
-      .then((raw) => {
+      .then(({ turn, steps, queuedCardID, progress }) => {
         if (cancelled) return;
-        const {
-          turn,
-          steps,
-          queuedCardID,
-          progress,
-        }: { turn?: Turn; steps: number[]; queuedCardID?: string; progress?: ReviewProgress } =
-          JSON.parse(raw);
         const next = turn ?? null;
         retain(steps, progress);
         seen.current = { revision, conflicts, retained: (progress?.retainedAnswers ?? 0) > 0 };

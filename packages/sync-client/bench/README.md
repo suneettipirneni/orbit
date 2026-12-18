@@ -20,14 +20,14 @@ matched an independent SQLite count. The first 20 edits warm up the process.
 One run on an Apple M1, Node 24.22.3, debug native binding. Times in ms.
 Peak memory is process high-water RSS in MiB, including setup and validation.
 
-| Strategy | Initial | Median edit | p95 edit | Peak MiB |
-| --- | ---: | ---: | ---: | ---: |
-| Reload, filter and sort all rows on table change | 165.29 | 146.789 | 152.356 | 487 |
-| Orbit maintained filtered list | 165.73 | 0.259 | 0.363 | 245 |
-| Reread SQL count on table change | 8.19 | 7.429 | 7.672 | 132 |
-| SQL count plus benchmark-only TS counter | 8.13 | 0.135 | 0.173 | 132 |
-| D2TS count initialized from all rows | 219.16 | 0.165 | 0.249 | 259 |
-| D2TS count initialized with SQL count | 18.37 | 0.162 | 0.232 | 136 |
+| Strategy                                         | Initial | Median edit | p95 edit | Peak MiB |
+| ------------------------------------------------ | ------: | ----------: | -------: | -------: |
+| Reload, filter and sort all rows on table change |  165.29 |     146.789 |  152.356 |      487 |
+| Orbit maintained filtered list                   |  165.73 |       0.259 |    0.363 |      245 |
+| Reread SQL count on table change                 |    8.19 |       7.429 |    7.672 |      132 |
+| SQL count plus benchmark-only TS counter         |    8.13 |       0.135 |    0.173 |      132 |
+| D2TS count initialized from all rows             |  219.16 |       0.165 |    0.249 |      259 |
+| D2TS count initialized with SQL count            |   18.37 |       0.162 |    0.232 |      136 |
 
 The first two strategies retain an ordered list and report its length.
 The others compute only the count. The weighted D2TS seed works because

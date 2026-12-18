@@ -7,13 +7,17 @@ struct CollectionTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
-        try await db.sampleDeck()
+        try await db.seedTestCards()
         let ids = try await db.search("", scope: "", deckID: nil)
         let cards = try await db.studyCards(ids: ids)
         #expect(cards.count == 6)
         let refs = cards.prefix(2).map(\.ref)
-        try await db.updateSet("Exam", refs: refs + refs, remove: false)
+        try await db.editMembership(.init(op: .replace, name: "Exam", refs: refs))
         #expect(try await db.studySets().last?.refs == refs)
+        #expect(try await db.localMembership("Exam")?.before == refs)
+        await #expect(throws: OrbitError.self) {
+            try await db.editMembership(.init(op: .replace, name: "Exam", before: [], refs: []))
+        }
         let suspend = StudyChange(card: cards[0], suspend: true)
         _ = try await db.changeStudyCards([suspend], incoming: false)
         let active = try await db.studyCards(refs: refs)
@@ -61,13 +65,32 @@ struct CollectionTests {
             HistoryEvent(ref: StudyRef(note_guid: "test-\(index)", card_ord: 0),
                          field: "State", before: "Suspended", after: "Active", source: "Browser")
         }
-        try await db.record([events[0]])
-        try await db.record(events)
+        // The legacy Swift writer mixed plain JSON and Foundation zlib
+        // blocks. A new host must preserve both on its first launch.
         let journal = folder.appending(path: "Time Machine")
-        let file = try #require(FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil).last)
-        #expect(try Data(contentsOf: file).count < JSONEncoder().encode(events).count / 2)
-        let result = try await Collection(folder: folder).history()
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
+        let file = journal.appending(path: "\(Int(Date.now.timeIntervalSince1970 / 86400)).jsonl")
+        let encoder = JSONEncoder()
+        let packed = try (encoder.encode(events) as NSData).compressed(using: .zlib) as Data
+        var lines = try encoder.encode([events[0]])
+        lines.append(10)
+        lines.append(try encoder.encode(packed))
+        lines.append(10)
+        try lines.write(to: file)
+        let result = try await db.history()
         #expect(result.map(\.ref) == [events[0].ref] + events.map(\.ref))
+
+        // And an older install can still read the next batch written by Rust.
+        let refs = events.map(\.ref)
+        try await db.editMembership(.init(op: .replace, name: "Exam", refs: refs))
+        let appended = try Data(contentsOf: file).dropFirst(lines.count)
+        let plainSize = try encoder.encode(events).count
+        #expect(appended.count < plainSize / 2)
+        let block = try JSONDecoder().decode(Data.self, from: Data(appended))
+        let plain = try (block as NSData).decompressed(using: .zlib) as Data
+        let decoded = try JSONDecoder().decode([HistoryEvent].self, from: plain)
+        #expect(Set(decoded.map(\.ref)) == Set(refs))
+
     }
     @Test func filterCatalogAndSavedFace() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -75,11 +98,11 @@ struct CollectionTests {
         let db = Collection(folder: folder)
         let deck = try await db.saveDeck("Natural history::Field guide")
         try await db.save(NoteDraft(deckID: deck, fields: ["<b>Moss</b>", "Observed"], tags: "plot::north"))
-        #expect(try await db.filterValues("deck").contains("Natural history::Field guide"))
-        #expect(try await db.filterValues("tag").contains("plot"))
+        #expect(try await db.filterValues("deck").contains("Natural history\u{1f}Field guide"))
         #expect(try await db.filterValues("tag").contains("plot::north"))
-        let page = try await db.browse(#"(deck:"Natural history" OR tag:other) -is:suspended tag:plot"#, scope: "is:new", deckID: deck)
-        let row = try #require(page.rows.first)
+        let matches = try await db.search(#"(deck:"Natural history" OR tag:other) -is:suspended tag:plot"#, scope: "is:new", deckID: deck)
+        let row = try #require(try await db.readCardPage(nil, offset: 0, before: nil, limit: 60).rows.first)
+        #expect(matches == [row.id])
         // New Basic input is plain text. Editing a saved field accepts Anki HTML.
         let original = try await db.detail(row.id)
         #expect(original.face.front.contains("&lt;b&gt;Moss&lt;/b&gt;"))
@@ -105,9 +128,10 @@ struct CollectionTests {
         #expect(tree.first?.due == 1)
         #expect(tree.reduce(0, { $0 + $1.totalIncludingChildren }) == 1)
         let ids = try await db.search("Ciao", scope: "tag:marked", deckID: deck)
-        let row = try #require(try await db.page(ids).first)
+        let row = try #require(try await db.readCardPage(nil, offset: 0, before: nil, limit: 60).rows.first)
+        #expect(ids == [row.id])
         #expect(row.title == "A < B")
-        #expect(row.marked)
+        #expect(row.tags.contains("marked"))
         var draft = try await db.detail(row.id).draft
         draft.fields[1] = "Buongiorno"
         try await db.save(draft)
@@ -135,32 +159,34 @@ struct CollectionTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
         let deck = try await db.saveDeck("Large")
-        let empty = try await db.browse("", scope: "", deckID: nil)
-        #expect(empty.total == 0 && empty.cursor == nil)
+        let empty = try await db.readCardPage(nil, offset: 0, before: nil, limit: 60)
+        #expect(empty.total == 0 && empty.rows.isEmpty)
         for number in 1...125 {
             try await db.save(NoteDraft(deckID: deck, fields: ["Item \(number)", "Answer"], tags: "marked"))
         }
-        let all = try await db.browse("", scope: "", deckID: nil)
-        let filtered = try await db.browse("Item", scope: "tag:marked", deckID: deck)
-        let cancelled = try await db.browse("Item", scope: "", deckID: nil)
-        let token = try #require(cancelled.cursor)
-        await db.endSearch(token)
-        await #expect(throws: OrbitError.self) { try await db.more(token) }
+        let filtered = try await db.openCardSearch("Item", scope: "tag:marked", deckID: deck)
+        let cancelled = try await db.openCardSearch("Item", scope: "", deckID: nil)
+        await db.endSearch(cancelled.token)
+        await #expect(throws: OrbitError.self) {
+            try await db.readCardPage(cancelled.token, offset: 0, before: nil, limit: 60)
+        }
         let ids = try await db.search("", scope: "", deckID: nil)
-        for first in [all, filtered] {
-            #expect(first.total == 125 && first.rows.count == 60)
-            let second = try await db.more(try #require(first.cursor))
-            let last = try await db.more(try #require(second.cursor))
-            #expect(last.rows.count == 5 && last.cursor == nil)
+        for token in [nil, filtered.token] {
+            let first = try await db.readCardPage(token, offset: 0, before: nil, limit: 60)
+            #expect((first.total ?? filtered.total) == 125 && first.rows.count == 60)
+            let second = try await db.readCardPage(token, offset: 60, before: first.rows.last?.id, limit: 60)
+            let last = try await db.readCardPage(token, offset: 120, before: second.rows.last?.id, limit: 60)
+            #expect(last.rows.count == 5 && last.consumed == 5)
             #expect((first.rows + second.rows + last.rows).map(\.id) == ids)
         }
+        await db.endSearch(filtered.token)
     }
 
     @Test func deckTransfer() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
-        try await db.sampleDeck()
+        try await db.seedTestCards()
         let deck = try #require(try await db.decks().first)
         let package = try await db.exportDeck(deck.id)
         defer { try? FileManager.default.removeItem(at: package.deletingLastPathComponent()) }
@@ -192,5 +218,12 @@ extension Collection {
             counts[row[0]] = row[1]
         }
         return counts
+    }
+}
+
+extension Collection {
+    func seedTestCards() throws {
+        let deck = try saveDeck("Astronomy")
+        for index in 1...6 { try save(NoteDraft(deckID: deck, fields: ["Item \(index)", "Answer"], tags: "astronomy")) }
     }
 }

@@ -1,3 +1,4 @@
+import { matchStudyCards, type LocalCard } from "@orbit/study-sync/shelf";
 import { useCollectionWrite } from "./use-collection-write";
 import { useState } from "react";
 import { useStudyShelf, withMembers, type StudySet } from "./use-study-shelf";
@@ -16,28 +17,20 @@ import {
   type CardRef,
   type PatchCard,
 } from "@orbit/contracts/study-sets";
-import { db, report, cards } from "./collection";
+import { studyShelfClient as store, report, cards } from "./collection";
 import { Button, color, Icon, s } from "./ui";
 import { TimeMachine, type HistoricalChange } from "./time-machine";
 import { OrbitPlanet } from "./artwork";
 import { Row } from "./browser-row";
 
-type LocalCard = { id: string; ref: CardRef; deck: string; title: string; suspended: boolean };
 type Entry = { ref: CardRef; card?: LocalCard; status: string; target?: boolean };
 type Review = { set: StudySet; rows: Entry[]; incoming: boolean; selection: boolean };
 const recent = "Unsuspended today";
 
-async function readCards(ids: string[], refs: CardRef[]): Promise<LocalCard[]> {
-  return JSON.parse(await db.studyCards(ids, JSON.stringify(refs)));
-}
 async function resolve(set: StudySet, patch?: PatchCard[]): Promise<Review> {
-  const found = new Map<string, LocalCard | null>();
-  for (const card of await readCards([], set.refs)) {
-    const key = cardKey(card.ref);
-    found.set(key, found.has(key) ? null : card);
-  }
+  const matches = matchStudyCards(set.refs, await store.cards([], set.refs), (card) => card.ref);
   const rows = set.refs.flatMap((ref, i) => {
-    const card = found.get(cardKey(ref));
+    const card = matches[i];
     if (!card) return [{ ref, status: card === null ? "Multiple matches" : "Missing" }] as Entry[];
     const target = patch?.[i].suspended;
     return [
@@ -103,11 +96,11 @@ export function StudySets({
     }
   }
   async function explore() {
-    const events: HistoricalChange[] = JSON.parse(await db.timeMachine());
+    const events: HistoricalChange[] = await store.history();
     const refs = [...new Map(events.map((e) => [cardKey(e.ref), e.ref])).values()];
-    const current = new Map((await readCards([], refs)).map((c) => [cardKey(c.ref), c]));
+    const current = new Map((await store.cards([], refs)).map((c) => [cardKey(c.ref), c]));
     // Only the history filter needs all memberships at once.
-    const sets: StudySet[] = JSON.parse(await db.studySets(true));
+    const sets: StudySet[] = await store.sets(true);
     timeline({
       sets: sets.slice(1).filter((item) => !item.deletedAt),
       events: events.map((e) => {
@@ -136,7 +129,7 @@ export function StudySets({
   }
   async function open() {
     if (selected?.size) {
-      const items = await readCards([...selected], []);
+      const items = await store.cards([...selected], []);
       if (items.length !== selected.size) throw Error("Some cards are no longer available.");
       present({
         set: { name: "", refs: items.map((c) => c.ref) },
@@ -208,7 +201,7 @@ export function StudySets({
       ? changes
       : selectedCards.filter((c) => c.suspended !== suspend).map((card) => ({ card, suspend }));
     if (!pending.length) return;
-    const step = await write(() => db.changeStudyCards(JSON.stringify(pending), incoming));
+    const step = await write(() => store.change(pending, incoming));
     close();
     finish();
     refresh();
@@ -217,7 +210,7 @@ export function StudySets({
         text: "Undo",
         onPress: () =>
           void run(async () => {
-            await write(() => db.undoStudyChanges(step));
+            await write(() => store.undo(step));
             refresh();
           }),
       },
@@ -260,7 +253,7 @@ export function StudySets({
               sets={history.sets}
               clear={() =>
                 void run(async () => {
-                  await db.clearTimeMachine();
+                  await store.clearHistory();
                   timeline(undefined);
                   await readShelf();
                 })

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useLiveQuery, useQueryError } from "@orbit/sync-client/react";
 import { useFocusEffect } from "expo-router";
-import { db, message } from "./collection";
+import { db, study, message } from "./collection";
 import { syncClient } from "./sync";
 
 // One resource publishes the whole screen. If a grade lands between the
@@ -11,10 +11,10 @@ import { syncClient } from "./sync";
 const library = syncClient.preload(
   homeQuery({
     decks: async () => JSON.parse(await db.decks()),
-    preferences: async () => JSON.parse(await db.libraryItems()),
-    timing: async () => JSON.parse(await db.studyTiming()),
-    reviews: async (boundaries) => JSON.parse(await db.reviewDays(boundaries)),
-    forecast: async (today, cutoff) => JSON.parse(await db.scheduledCounts(today, cutoff)),
+    preferences: async () => JSON.parse(await study.libraryItems()),
+    timing: async () => JSON.parse(await study.studyTiming()),
+    reviews: async (boundaries) => JSON.parse(await study.reviewDays(boundaries)),
+    forecast: async (today, cutoff) => JSON.parse(await study.scheduledCounts(today, cutoff)),
   }),
 );
 

@@ -15,7 +15,8 @@
 
 import type { Packet, LogEntry, ReceivedPacket, RelayStore } from "./types.ts";
 import { readCheckpoints } from "./checkpoints.ts";
-import { supportsBase64, unpack } from "./packet-encoding.ts";
+import { binaryCodec } from "./binary-codec.ts";
+import { unpack } from "./packet-encoding.ts";
 
 // A server without delta support ignores the request header. Keep its
 // 64-entry bound until an actual response confirms the larger window.
@@ -44,10 +45,11 @@ export function decodePage(
   packets: Packet[],
   collection: boolean,
   checkpoint?: string,
+  codec = binaryCodec,
 ) {
   if (!record(page)) throw Error("Invalid sync page.");
   const { head, changes: rows, delta, encoding } = page;
-  const encoded = encoding === "base64" && supportsBase64;
+  const encoded = encoding === "base64" && !!codec;
   const compact = collection && delta === 1;
   if (
     (encoding !== undefined && !encoded) ||
@@ -81,7 +83,7 @@ export function decodePage(
       if (!compact || entry.echo !== true || entry.body !== undefined || !submitted.has(entry.id))
         throw Error("Invalid sync echo.");
       body = submitted.get(entry.id);
-    } else if (encoded) body = unpack(body);
+    } else if (encoded) body = unpack(body, undefined, codec);
     if (
       typeof body !== "string" ||
       body.length > 8 * 1024 * 1024 ||

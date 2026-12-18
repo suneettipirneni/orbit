@@ -10,7 +10,7 @@
 // write a staging file at a time, so they join the same in-flight step.
 
 import { createRelayAdapter } from "../relay/exchange.ts";
-import type { OutboxPage, RelayOptions, RelayStore } from "../relay/types.ts";
+import type { OutboxPage, RelayConnection, RelayStore } from "../relay/types.ts";
 import type { SyncPage } from "../session/types.ts";
 
 export type BlobPlan = OutboxPage | { installed: string[] };
@@ -24,10 +24,7 @@ export interface BlobJournal extends Pick<
   plan(): BlobPlan | Promise<BlobPlan>;
 }
 
-export function createBlobSync({
-  store,
-  ...options
-}: Pick<RelayOptions, "url" | "token" | "fetch"> & { store: BlobJournal }) {
+export function createBlobSync({ store, ...options }: RelayConnection & { store: BlobJournal }) {
   let active: Promise<SyncPage> | undefined;
   let request: AbortController | undefined;
   let idle = false;

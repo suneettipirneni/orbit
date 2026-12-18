@@ -1,7 +1,7 @@
 import { useButtonAction } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Alert } from "react-native";
-import { cards, db, report } from "./collection";
+import { cards, study, report } from "./collection";
 import { useCollectionWrite } from "./use-collection-write";
 
 type Target = "deck" | "note";
@@ -45,11 +45,11 @@ export function useDeletion(target: Target, onDeleted: () => void) {
     return openDialog(async (signal) => {
       setPending(true);
       try {
-        const preview: Preview = JSON.parse(await db.deletionPreview(target, id));
+        const preview: Preview = JSON.parse(await study.deletionPreview(target, id));
         if (signal.aborted) return;
         const approved = await confirm(target, preview, target === "deck" && id === "1");
         if (!approved || signal.aborted) return;
-        await write(() => db.confirmDeletion(target, id, preview.revision));
+        await write(() => study.confirmDeletion(target, id, preview.revision));
         if (!signal.aborted) onDeleted();
       } catch (error) {
         if (!signal.aborted) report(error);

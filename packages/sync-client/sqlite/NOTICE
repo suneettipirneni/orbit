@@ -1,0 +1,6 @@
+sync-sqlite is part of Orbit. It tracks committed changes on the SQLite
+connection used by Orbit's native Anki integration.
+
+The corresponding source is in packages/sync-client/sqlite in the Orbit
+source distribution for this build. The native integration's GNU Affero
+General Public License text is included in licenses/AGPL-3.0.txt.

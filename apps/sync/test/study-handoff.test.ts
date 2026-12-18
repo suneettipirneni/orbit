@@ -1,3 +1,4 @@
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -114,11 +115,8 @@ test(
       conflicts: 0,
     });
     await page.getByRole("button", { name: "Start studying Astronomy" }).click();
-    await page
-      .frameLocator('iframe[title="Study card"]')
-      .getByText(next.fields[0], { exact: true })
-      .waitFor();
-    await page.getByRole("button", { name: "Show answer" }).click();
+    await activeStudyFrame(page).getByText(next.fields[0], { exact: true }).waitFor();
+    await revealStudyAnswer(page);
     const saved = page.waitForResponse(
       async (response) =>
         response.url().endsWith("/api") &&

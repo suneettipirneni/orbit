@@ -1,4 +1,4 @@
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -99,7 +99,7 @@ test(
       const frame = activeStudyFrame(page);
       const face = (text: string) => frame.getByText(text, { exact: true }).waitFor();
       await face("First planet?");
-      await button("Show answer").click();
+      await revealStudyAnswer(page);
       await face("Mercury");
       await button("Easy").click();
       await face("Second planet?");

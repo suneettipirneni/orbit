@@ -5,7 +5,7 @@ import { Stack, router } from "expo-router";
 import { shareAsync } from "expo-sharing";
 import { Suspense, useState } from "react";
 import { Text, View } from "react-native";
-import { db } from "../src/collection";
+import { attachments } from "../src/sync";
 import { Button, Page, s } from "../src/ui";
 
 export default function AttachmentHistory() {
@@ -32,9 +32,7 @@ export default function AttachmentHistory() {
 }
 
 function Versions() {
-  const { page, retry, newest, older } = useAttachmentHistory(async (before) =>
-    JSON.parse(await db.orbitMediaConflictPage(before, null)),
-  );
+  const { page, retry, newest, older } = useAttachmentHistory(attachments.read);
   // All rows share one claim. Two quick presses on different versions
   // must never present two system share sheets over each other.
   const { pending: busy, run } = useButtonAction();
@@ -43,7 +41,7 @@ function Versions() {
     void run(async (signal) => {
       setError(undefined);
       try {
-        const copy = new File(await db.exportMediaConflict(cursor, digest));
+        const copy = new File(await attachments.export(cursor, digest));
         try {
           if (!signal.aborted) await shareAsync(copy.uri);
         } finally {

@@ -1,3 +1,4 @@
+import { installSnapshot } from "./sync";
 import { router } from "expo-router";
 import { Alert, Linking } from "react-native";
 import { getDocumentAsync } from "expo-document-picker";
@@ -24,13 +25,13 @@ async function pair(mode: "recover" | "rotate" | "rebuild") {
     if (!name.toLowerCase().endsWith(".orbit"))
       throw Error("Choose the join.orbit file created on your Mac.");
     if (mode === "rebuild") {
-      await db.rebuildOrbit(uri);
+      await installSnapshot("rebuild", uri);
       Alert.alert(
         "Paired collection recovered",
         "Close and reopen Orbit to check reviews and conflicts. The previous copy is archived on this device.",
       );
     } else if (mode === "rotate") {
-      await db.rotateOrbit(uri);
+      await installSnapshot("rotate", uri);
       Alert.alert(
         "New keys installed",
         "Close and reopen Orbit to use the new enrollment. The previous paired collection is archived on this device.",

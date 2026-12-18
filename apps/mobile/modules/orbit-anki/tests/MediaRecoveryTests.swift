@@ -19,16 +19,22 @@ struct MediaRecoveryTests {
         }
     }
 
-    private func page(_ packets: [Envelope], after cursor: Int, damaged: Bool) throws -> RelayPage {
-        let rows: [Object] = packets.enumerated().dropFirst(cursor).map { index, packet in
-            var body = packet.body
-            if damaged && index == 1 {
-                body = (body.first == "0" ? "1" : "0") + body.dropFirst()
-            }
-            return ["cursor": index + 1, "id": packet.id, "body": body]
-        }
-        let data = try JSONSerialization.data(withJSONObject: ["head": packets.count, "changes": rows])
-        return try RelayPage(data, cursor: cursor, media: true, submitted: [:])
+    private func recover(_ journal: OrbitMedia, _ phone: Collection, _ name: String, _ digest: String) async throws -> String {
+        struct Copy: Decodable { let name: String }
+        let request = try journalRequest("recoverConflict", ["cursor": 2, "name": name, "digest": digest])
+        let result = try await journal.journal(request, owner: phone)
+        return try JSONDecoder().decode(Copy.self, from: Data(result.utf8)).name
+    }
+
+    private struct Applied: Decodable {
+        let changed: [String]?
+        let invalidPacket: Bool?
+    }
+
+    private func apply(_ packet: Envelope, at cursor: Int, to phone: Collection, using journal: OrbitMedia? = nil) async throws -> Applied {
+        let media = if let journal { journal } else { await phone.transfers }
+        let result = try await media.journal(journalRequest("apply", ["cursor": cursor, "packet": ["id": packet.id, "body": packet.body]]), owner: phone)
+        return try JSONDecoder().decode(Applied.self, from: Data(result.utf8))
     }
 
     @Test func orderedDeletionCanBeRecoveredFromAFieldWhilePaused() async throws {
@@ -66,16 +72,16 @@ struct MediaRecoveryTests {
         let batch = try pending()
         try #require(batch.count == 2)
         let journal = await phone.transfers
-        let events = try page(batch, after: 0, damaged: false)
-        _ = try await journal.replay(events, after: 0, link: link, owner: phone, scanning: true, seed: nil)
+        _ = try await apply(batch[0], at: 1, to: phone)
+        _ = try await apply(batch[1], at: 2, to: phone)
         _ = try await phone.orbitPause(true)
-        let global = try await journal.conflictPage(before: nil, owner: phone)
+        let global = try await journal.journal(journalRequest("conflictPage"), owner: phone)
         #expect(try JSONDecoder().decode(History.self, from: Data(global.utf8)).entries.isEmpty)
-        let local = try await journal.conflictPage(before: nil, name: name, owner: phone)
+        let local = try await journal.journal(journalRequest("conflictPage", ["name": name]), owner: phone)
         let history = try JSONDecoder().decode(History.self, from: Data(local.utf8))
         let entry = try #require(history.entries.first)
         #expect(entry.cursor == 2 && entry.incoming == nil)
-        let copy = try await journal.recoverConflict(cursor: 2, name: name, digest: entry.previous, owner: phone)
+        let copy = try await recover(journal, phone, name, entry.previous)
         #expect(try Data(contentsOf: media.appending(path: copy)) == bytes)
         #expect(!files.fileExists(atPath: media.appending(path: name).path))
     }
@@ -97,11 +103,11 @@ struct MediaRecoveryTests {
         let media = folder.appending(path: "collection.media")
         let first = try packets(in: root.appending(path: "A/collection.media"), link: link)[0]
         let second = try packets(in: media, link: link, offset: 10)[0]
-        let events = try page([first, second], after: 0, damaged: false)
         let journal = await phone.transfers
-        _ = try await journal.replay(events, after: 0, link: link, owner: phone, scanning: true, seed: nil)
+        _ = try await apply(first, at: 1, to: phone)
+        _ = try await apply(second, at: 2, to: phone)
         _ = try await phone.orbitPause(true)
-        let json = try await journal.conflictPage(before: nil, owner: phone)
+        let json = try await journal.journal(journalRequest("conflictPage"), owner: phone)
         let history = try JSONDecoder().decode(History.self, from: Data(json.utf8))
         let row = try #require(history.entries.first)
         #expect(row.name == "moon.png" && row.cursor == 2)
@@ -116,17 +122,17 @@ struct MediaRecoveryTests {
         await #expect(throws: OrbitError.self) {
             _ = try await journal.exportConflict(cursor: 1, digest: row.previous, owner: phone)
         }
-        let unrelated = try await journal.conflictPage(before: nil, name: "voice.mp3", owner: phone)
+        let unrelated = try await journal.journal(journalRequest("conflictPage", ["name": "voice.mp3"]), owner: phone)
         #expect(try JSONDecoder().decode(History.self, from: Data(unrelated.utf8)).entries.isEmpty)
         await #expect(throws: OrbitError.self) {
-            _ = try await journal.recoverConflict(cursor: 2, name: "voice.mp3", digest: row.previous, owner: phone)
+            _ = try await recover(journal, phone, "voice.mp3", row.previous)
         }
-        let name = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        let name = try await recover(journal, phone, row.name, row.previous)
         #expect(name == "recovered-2-\(row.previous.prefix(32)).png")
         let copy = media.appending(path: name)
         #expect(try Data(contentsOf: copy) == Data([1]))
         #expect(try Data(contentsOf: live) == Data([11]))
-        let retry = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        let retry = try await recover(journal, phone, row.name, row.previous)
         #expect(retry == name)
 
         // Saving still takes the normal note path while paused. The peer
@@ -142,14 +148,14 @@ struct MediaRecoveryTests {
         // In-place writes to a recovered file must never mutate the archive.
         try Data([88]).write(to: copy)
         await #expect(throws: OrbitError.self) {
-            _ = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+            _ = try await recover(journal, phone, row.name, row.previous)
         }
         #expect(try Data(contentsOf: copy) == Data([88]))
         #expect(try Data(contentsOf: folder.appending(path: "orbit-media/" + row.previous)) == Data([1]))
         try files.removeItem(at: copy)
         try Data([99]).write(to: folder.appending(path: "orbit-media/" + row.previous))
         await #expect(throws: OrbitError.self) {
-            _ = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+            _ = try await recover(journal, phone, row.name, row.previous)
         }
         #expect(!files.fileExists(atPath: copy.path))
         await #expect(throws: OrbitError.self) {
@@ -198,21 +204,19 @@ struct MediaRecoveryTests {
         let folder = root.appending(path: "B")
         let link = try #require(try OrbitLink.read(folder))
         let changes = try packets(in: root.appending(path: "A/collection.media"), link: link)
-        let incoming = try page([changes[0]], after: 0, damaged: false)
         // Block the final rename, after the journal has saved the bytes.
         // The next request would start at 1 and never receive this file again.
         let path = folder.appending(path: "collection.media/moon.png")
         try files.createDirectory(at: path, withIntermediateDirectories: false)
         await #expect(throws: OrbitError.self) {
-            try await phone.transfers.replay(incoming, after: 0, link: link, owner: phone,
-                                             scanning: false, seed: nil)
+            try await apply(changes[0], at: 1, to: phone)
         }
         try files.removeItem(at: path)
         // This fixture has no running relay. Even an idle poll must first
         // tell subscribers that the saved file became available locally.
-        let progress = try #require(try await phone.transfers.step(wait: true, owner: phone))
-        #expect(progress.cursor == 1 && progress.changed && progress.more)
-        #expect(progress.interrupted == true && progress.keys == ["media", "media:moon.png"])
+        struct Plan: Decodable { let installed: [String] }
+        let plan = try await phone.transfers.plan(owner: phone)
+        #expect(try JSONDecoder().decode(Plan.self, from: Data(plan.utf8)).installed == ["media:moon.png"])
         #expect(try Data(contentsOf: path) == Data([1]))
     }
 
@@ -228,26 +232,14 @@ struct MediaRecoveryTests {
         // path so the first install succeeds and all three packets are valid.
         let blocked = folder.appending(path: "orbit-media/" + SHA256.hash(data: Data([2])).hex)
         try files.createDirectory(at: blocked, withIntermediateDirectories: true)
-        let initial = try page(changes, after: 0, damaged: false)
-        let progress = try await phone.transfers.replay(initial, after: 0, link: link, owner: phone,
-                                                       scanning: false, seed: nil)
-        #expect(progress.cursor == 1 && progress.more && progress.invalidPacket == nil)
-        #expect(progress.changed && progress.keys == ["media", "media:moon.png"])
+        let first = try await apply(changes[0], at: 1, to: phone)
+        #expect(first.changed == ["media:moon.png"])
+        await #expect(throws: OrbitError.self) { try await apply(changes[1], at: 2, to: phone) }
         #expect(phone.reviewMediaReady(["moon.png"]))
         #expect(!phone.reviewMediaReady(["sun.png"]))
-
-        // If the retry cannot save even its first row, the scheduler needs
-        // the error for backoff. Otherwise it would request this page forever.
-        let retry = try page(changes, after: 1, damaged: false)
-        await #expect(throws: OrbitError.self) {
-            try await phone.transfers.replay(retry, after: 1, link: link, owner: phone,
-                                             scanning: false, seed: nil)
-        }
         try files.removeItem(at: blocked)
-        let finished = try await phone.transfers.replay(retry, after: 1, link: link, owner: phone,
-                                                       scanning: false, seed: nil)
-        #expect(finished.cursor == 3 && !finished.more && finished.invalidPacket == nil)
-        #expect(finished.keys == ["media", "media:sun.png", "media:voice.mp3"])
+        #expect(try await apply(changes[1], at: 2, to: phone).changed == ["media:voice.mp3"])
+        #expect(try await apply(changes[2], at: 3, to: phone).changed == ["media:sun.png"])
         #expect(phone.reviewMediaReady(["moon.png", "voice.mp3", "sun.png"]))
     }
 
@@ -258,12 +250,10 @@ struct MediaRecoveryTests {
         let folder = root.appending(path: "B")
         let link = try #require(try OrbitLink.read(folder))
         let changes = try packets(in: root.appending(path: "A/collection.media"), link: link)
-        let damaged = try page(changes, after: 0, damaged: true)
-        let paused = try await phone.transfers.replay(damaged, after: 0, link: link, owner: phone,
-                                                      scanning: true, seed: nil)
-        #expect(paused.cursor == 1 && paused.invalidPacket == 2)
-        #expect(paused.changed && !paused.more)
-        #expect(paused.keys == ["media", "media:moon.png"])
+        _ = try await apply(changes[0], at: 1, to: phone)
+        let body = changes[1].body
+        let damaged = Envelope(id: changes[1].id, body: (body.first == "0" ? "1" : "0") + body.dropFirst())
+        #expect(try await apply(damaged, at: 2, to: phone).invalidPacket == true)
         #expect(phone.reviewMediaReady(["moon.png"]))
         #expect(!phone.reviewMediaReady(["voice.mp3"]))
         #expect(!phone.reviewMediaReady(["sun.png"]))
@@ -271,10 +261,8 @@ struct MediaRecoveryTests {
         // A fresh actor should be able to apply the exact same second ID
         // with its original bytes. No partial write can block this retry.
         let restarted = OrbitMedia(folder: folder)
-        let fixed = try page(changes, after: 1, damaged: false)
-        let resumed = try await restarted.replay(fixed, after: 1, link: link, owner: phone,
-                                                 scanning: false, seed: nil)
-        #expect(resumed.cursor == 3 && resumed.invalidPacket == nil && !resumed.more)
+        _ = try await apply(changes[1], at: 2, to: phone, using: restarted)
+        _ = try await apply(changes[2], at: 3, to: phone, using: restarted)
         #expect(phone.reviewMediaReady(["moon.png", "voice.mp3", "sun.png"]))
     }
 }

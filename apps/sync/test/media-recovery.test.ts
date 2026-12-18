@@ -6,7 +6,7 @@ import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { listen } from "../../api/src/server.ts";
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import { fixture, startRelay } from "./fixture.ts";
 
 // Keep the IDs, order and page shape intact. The reader knows which
@@ -78,7 +78,7 @@ test(
     );
     const before = attempts;
     await button("Start studying Default").click();
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await button("Easy").click();
     await activeStudyFrame(page).getByText("Largest planet?").waitFor();
     await sender.step(true, AbortSignal.timeout(6000));

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { applyDeltas, InvalidSyncPacket } from "../src/relay/delta.ts";
 import { createRelayAdapter } from "../src/index.ts";
 
 const url = "https://example.test/v1/changes";
@@ -192,3 +193,30 @@ for (const saved of [0, 1]) {
     assert.equal(resumed.more, false);
   });
 }
+
+test("single-entry replay stops at a pause and distinguishes a corrupt suffix", async () => {
+  const controller = new AbortController();
+  const writes = [];
+  const store = {
+    apply(cursor) {
+      writes.push(cursor);
+      if (cursor === 2) throw new InvalidSyncPacket();
+      controller.abort();
+      return { changed: ["cards"] };
+    },
+  };
+  const partial = await applyDeltas(store, replayRows, true, controller.signal);
+  assert.deepEqual(writes, [1]);
+  assert.equal(partial.complete, false);
+  assert.equal(partial.invalidPacket, undefined);
+  assert.deepEqual([...partial.keys], ["cards"]);
+  // A cancelled resume must stop before even the first write. The same
+  // suffix on a fresh signal can then report its exact failing position.
+  const suffix = replayRows.slice(1);
+  await assert.rejects(applyDeltas(store, suffix, true, controller.signal), { name: "AbortError" });
+  assert.deepEqual(writes, [1]);
+  const failed = await applyDeltas(store, suffix, true, new AbortController().signal);
+  assert.equal(failed.invalidPacket, 2);
+  assert.equal(failed.complete, false);
+  assert.deepEqual(writes, [1, 2]);
+});

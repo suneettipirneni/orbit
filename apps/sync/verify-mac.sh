@@ -37,10 +37,10 @@ pnpm build
 # public entry points and leaves the other hosts out of the denominator.
 pnpm --filter @orbit/sync-client run coverage
 
-# Keep a few spare cores for the simulator, Chrome and Electron. Local
-# deadlines in the tests should measure the behavior of the client
-# instead of how many browser instances can start at the same instant.
-node --test --test-concurrency=3 \
+# Multiple Electron windows, headless Chrome and the iOS build compete
+# for the same Mac runner. Run files serially so a UI deadline measures
+# the operation under test. Keep all real hosts and their existing limits.
+node --test --test-concurrency=1 \
   apps/sync/test/*.test.ts \
   apps/api/test/{server,template-frame,browser-toggles,card-preview,media-addition}.test.ts \
   packages/study-sync/test/*.test.ts \

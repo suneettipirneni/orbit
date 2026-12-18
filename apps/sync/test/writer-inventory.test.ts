@@ -44,7 +44,7 @@ function rpcNames() {
 function referenced(folders: string[], known: Set<string>) {
   const names = new Set<string>();
   for (const folder of folders) {
-    for (const source of sources(folder, /\.(tsx?|swift)$/)) {
+    for (const source of sources(folder, /\.(tsx?|swift|rs)$/)) {
       for (const [, name] of source.matchAll(/["'`]([A-Z]\w+)["'`]/g)) {
         if (known.has(name)) names.add(name);
       }
@@ -76,7 +76,9 @@ test("each host's literal native commands have a review area", () => {
     desktopRoots.map((folder) => folder + "/src"),
     known,
   );
-  const ios = referenced(["apps/mobile/modules/orbit-anki/ios"], known);
+  // OrbitStudy is the fixed study command surface used by Expo. Audit
+  // the underlying RPCs as well as the single outer bridge entry.
+  const ios = referenced(["apps/mobile/modules/orbit-anki/ios", native + "/src/study"], known);
   check(
     tables[0],
     0,
@@ -97,7 +99,7 @@ test("each host's literal native commands have a review area", () => {
   );
 });
 
-test("new sync and media actions require review even when the outer RPC stays the same", () => {
+test("new sync, media and study actions require review even when the outer RPC stays the same", () => {
   function variants(path: string, name: string) {
     const body = read(native + "/src/" + path)
       .split("enum " + name + " {")[1]
@@ -106,4 +108,7 @@ test("new sync and media actions require review even when the outer RPC stays th
   }
   check(tables[1], 0, "OrbitSync", variants("sync/request.rs", "Request"));
   check(tables[1], 1, "OrbitMedia", variants("media.rs", "Operation"));
+  check(tables[2], 0, "OrbitStudy", variants("study/mod.rs", "Request"));
+  check(tables[2], 1, "OrbitStudy review", variants("study/review.rs", "Command"));
+  check(tables[3], 0, "OrbitProfile", variants("study/profile.rs", "Command"));
 });

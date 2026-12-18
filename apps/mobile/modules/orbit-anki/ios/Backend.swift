@@ -53,14 +53,4 @@ final class Backend {
         let reply = try data("OrbitSync", ["action": "takeTableChanges"])
         return try JSONSerialization.jsonObject(with: reply) as? Object ?? [:]
     }
-
-    func rows(_ sql: StaticString, _ args: [Any]) throws -> [[Any]] {
-        let data = try self.data("DBCommand", [
-            "kind": "query", "sql": sql.description, "args": args, "first_row_only": false
-        ])
-        guard let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]] else {
-            throw OrbitError("Couldn’t read the collection.")
-        }
-        return rows
-    }
 }

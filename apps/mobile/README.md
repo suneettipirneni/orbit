@@ -4,6 +4,12 @@ Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Decks,
 
 Study is a full-screen session. Expo UI supplies the deck picker, chart controls, study progress and rating buttons. The review card uses Liquid Glass where supported, with a solid surface on older systems and when Reduce Transparency is on. At large text sizes the ratings move into two rows.
 
+## Where study behavior lives
+
+Use [the TypeScript clients](src/collection.ts) for the editor, card browser, reviewer and shelf. They share one closed [OrbitStudy command set](../../packages/anki-core/native/src/study/mod.rs) across the Node and iOS builds. The collection owner serializes each command with incoming sync changes. It binds the private profile folder when opening the database. No JavaScript caller can supply a storage path, SQL or a backend method.
+
+The core keeps the displayed card’s token, timer and dependencies together. A sync commit can expire the token even when the card number stays the same. The [private journal](../../packages/anki-core/native/src/study/history.rs) reads existing plain and compressed Time Machine batches. Only paired set membership goes into the outbox.
+
 ## Deck artwork
 
 Tap the cover on a deck to customize it. The creation sheet and cover editor use the same choices as Mac from `packages/contracts/src/deck-art.ts`. The native renderer draws the desktop SVG paths locally, including separate compositions for miniatures and covers with text or symbols.
@@ -110,6 +116,12 @@ Tap **Study sets** to revisit a set, browse **Unsuspended today**, or open a Sha
 Open **Browse → Study sets → Time Machine** to compare card state, review counts and set membership recorded on this device. Search recorded values or combine filters such as `change:Reviews steps:>1` and `deck:Astronomy`. Time Machine keeps a separate list of recent searches. Tap **Dates** to choose local start and end dates and times. Tap a chart bar to narrow the interval. Expand a net change to see its steps in order. Choose **Whole card** to include other changes to that card in the period. Switch between net changes and individual events, then review the matching cards to save or share a selection. History is retained for up to 30 days and can be cleared independently of saved sets.
 
 ## Check
+
+[Migration measurements](../../docs/sync-measurements.md#ios-relay-migration)
+compare the original Swift driver with the shared Expo client. The host
+and simulator exchange tests run the production TypeScript adapter on
+[Node](../sync/test/swift-client.ts) and forward its native calls to the
+[Swift test fixture](modules/orbit-anki/tests/ExpoClientFixture.swift).
 
 ```sh
 pnpm --filter @orbit/mobile check

@@ -1,4 +1,4 @@
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,7 +48,7 @@ for (const choice of ["unrelated", "keep", "restore"] as const) {
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       await page.goto(api.url);
       await button("Start studying Default").click();
-      await button("Show answer").click();
+      await revealStudyAnswer(page);
       await button("Easy").click();
       await activeStudyFrame(page).getByText("Largest planet?").waitFor();
       if (competing) {

@@ -1,3 +1,4 @@
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,9 +56,9 @@ test(
     // Check the question, then its answer, before deleting on the
     // other device. This separates initial rendering failures from
     // failures to keep the already-revealed answer during replay.
-    const frame = page.frameLocator('iframe[title="Study card"]');
+    const frame = activeStudyFrame(page);
     await frame.getByText("Closest star to Earth?", { exact: true }).waitFor();
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     const face = frame.getByText("The Sun", { exact: true });
     await face.waitFor();
     await button("Easy").waitFor();
@@ -73,10 +74,7 @@ test(
     assert.equal(await page.locator(".queue button[aria-label=Stars]").count(), 0);
     await button("Close details").click();
     await button("Start studying Default").click();
-    await page
-      .frameLocator('iframe[title="Study card"]')
-      .getByText("Largest planet?", { exact: true })
-      .waitFor();
+    await activeStudyFrame(page).getByText("Largest planet?", { exact: true }).waitFor();
     assert.equal((await engine.call("library", {})).reviewed, 0);
     assert.deepEqual(failures, []);
   },

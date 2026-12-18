@@ -20,7 +20,7 @@ struct StudyPatchTests {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
-        try await db.sampleDeck()
+        try await db.seedTestCards()
         let ids = try await db.search("", scope: "", deckID: nil)
         let cards = try await db.studyCards(ids: Array(ids.prefix(2)))
         try #require(cards.count == 2)

@@ -1,3 +1,4 @@
+import type { HistoryEvent } from "@orbit/study-sync/shelf";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { cardKey, type CardRef } from "@orbit/contracts/study-sets";
@@ -6,15 +7,9 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { Button, color, Icon, s } from "./ui";
 import { parseChangeQuery, compileChangeFilter } from "@orbit/contracts/change-query";
 import { CardSearch } from "./card-search";
-import { cards, db, message } from "./collection";
+import { cards, study, message } from "./collection";
 
-export type HistoricalChange = {
-  ref: CardRef;
-  field: string;
-  before: string;
-  after: string;
-  time: number;
-  source: string;
+export type HistoricalChange = HistoryEvent & {
   title?: string;
   id?: string;
   deck?: string;
@@ -58,7 +53,7 @@ async function changeSearch(query: string): Promise<Match> {
     return lookups.get(expression)!;
   });
   for (const [expression, ids] of lookups) {
-    for (const id of await db.matchingCards(expression)) ids.add(id);
+    for (const id of await study.matchingCards(expression)) ids.add(id);
   }
   return (e, steps) => match({ ...e, origin: e.source }, category(e), steps, e.id);
 }

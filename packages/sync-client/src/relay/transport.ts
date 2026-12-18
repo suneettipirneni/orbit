@@ -14,7 +14,8 @@
 
 import type { OutboxPage, RelayOptions } from "./types.ts";
 import type { Transfer } from "./read-ahead.ts";
-import { pack, supportsBase64, unpackPreview } from "./packet-encoding.ts";
+import { binaryCodec } from "./binary-codec.ts";
+import { pack, unpackPreview } from "./packet-encoding.ts";
 import { checkpointFields } from "./checkpoints.ts";
 import { decodePage } from "./delta.ts";
 
@@ -29,11 +30,14 @@ export function createTransport({
   token,
   store,
   channel = "collection",
-  fetch: send = globalThis.fetch,
+  codec = binaryCodec,
+  authenticatedFetch,
+  fetch: customFetch,
 }: RelayOptions) {
+  const send = authenticatedFetch ?? customFetch ?? globalThis.fetch;
   const endpoint = new URL(url);
   if (
-    !/^[0-9a-f]{64}$/.test(token) ||
+    (!authenticatedFetch && !/^[0-9a-f]{64}$/.test(token ?? "")) ||
     (endpoint.protocol !== "https:" &&
       !(endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1")) ||
     endpoint.username ||
@@ -60,9 +64,7 @@ export function createTransport({
     const packets = page.packets.map(({ id, body }) => ({ id, body }));
     // These optional headers are opaque routing hints. Keep filenames,
     // review HTML and all other local metadata off the wire.
-    const headers: Record<string, string> = supportsBase64
-      ? { "Orbit-Accept-Packets": "base64" }
-      : {};
+    const headers: Record<string, string> = codec ? { "Orbit-Accept-Packets": "base64" } : {};
     if (!collection && store.preview) {
       if (page.index && /^[0-9a-f]+$/.test(page.index) && page.index.length === packets.length * 57)
         headers["Orbit-Media-Index"] = page.index;
@@ -86,7 +88,7 @@ export function createTransport({
       headers: {
         ...headers,
         ...(collection ? { "Orbit-Delta": "1" } : {}),
-        Authorization: "Bearer " + token,
+        ...(token && { Authorization: "Bearer " + token }),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -94,7 +96,7 @@ export function createTransport({
         cursor: page.cursor,
         ...fields,
         encoding: encodedUpload ? "base64" : undefined,
-        packets: encodedUpload ? packets.map(pack) : packets,
+        packets: encodedUpload ? packets.map((packet) => pack(packet, codec)) : packets,
         wait: wait && !packets.length && !seed,
       }),
     });
@@ -116,8 +118,8 @@ export function createTransport({
       encoded,
       checkpoints,
       preview: rows,
-    } = decodePage(responsePage, page.cursor, packets, collection, checkpoint);
-    const preview = headers["Orbit-Media-Want"] ? unpackPreview(rows, encoded) : undefined;
+    } = decodePage(responsePage, page.cursor, packets, collection, checkpoint, codec);
+    const preview = headers["Orbit-Media-Want"] ? unpackPreview(rows, encoded, codec) : undefined;
     return {
       page,
       head,

@@ -1,3 +1,4 @@
+import { addSampleDeck } from "@orbit/study-sync/editor";
 import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
@@ -13,7 +14,7 @@ import { Suspense, useDeferredValue, useState } from "react";
 import { useCompactSearch } from "./split";
 import { LibrarySplit, LibraryOverview } from "./library";
 import { Alert, Text, View } from "react-native";
-import { db, due, report } from "./collection";
+import { db, study, due, report } from "./collection";
 import { useLibrary } from "./use-library";
 import { managePairing } from "./pairing";
 import { Queue, PlanetPair, Session, Today } from "./decks";
@@ -226,7 +227,7 @@ function Decks({ library }: { library: boolean }) {
       secondary
       icon="sparkles"
       disabled={busy}
-      action={() => run(() => write(() => db.sampleDeck()))}
+      action={() => run(() => write(() => addSampleDeck(study)))}
     />
   );
   if (today)

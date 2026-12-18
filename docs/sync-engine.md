@@ -188,9 +188,14 @@ membership rows so a late offline edit cannot implicitly resurrect a set.
 Restoring changes only visibility. Expiration controls discovery and restore,
 with no physical purge of the encrypted log or local membership rows.
 
-The active review is another Orbit-specific decision. The local scheduler checks
-the currently issued turn as each batch commits. A change to the records behind
-a visible card retires that ticket before a new grade can run. The reviewer keeps
+The [study core](../packages/anki-core/native/src/study/review.rs) holds
+the phone’s review token, timer and dependency watch together. Desktop
+passes its own watch with each replay or conflict resolution. The [Rust core](../packages/anki-core/native/src/sync/review_watch.rs)
+checks those dependencies while it holds the collection lock. If the question
+changed, the core expires its token and reports the change to desktop
+so it can retire its own ticket before another grade runs.
+The [shared client](../packages/sync-client/src/relay/preparation.ts) combines
+that decision with queue changes across the page. The reviewer keeps
 the old face visible until the student continues. Only then does it read the latest
 queue and start timing the next question. An offline grade already committed on
 each device still goes through the server's competing review decision.
@@ -415,25 +420,25 @@ with `useSyncExternalStore`. It can suspend for the first local read.
 During a refresh, the existing deck list stays visible. A paused or
 offline device catches up when its connection resumes.
 
-The last part of the exchange currently differs across platforms. The Mac and
-browser workspace run [the TypeScript relay adapter](../packages/sync-client/src/relay/exchange.ts)
-in the local owner. On iOS, [the Expo adapter](../apps/mobile/src/sync.ts) asks
-[Swift](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) to exchange one page.
-The native actor can suspend during HTTP while a grade runs, read credentials
-from Keychain and give Rust the encrypted packets without passing their bytes
-through the React Native bridge.
+The Mac, browser workspace and iOS app share the [TypeScript relay adapter](../packages/sync-client/src/relay/exchange.ts).
+On iOS the [Expo entry](../packages/sync-client/src/expo/index.ts) reads sealed
+outbox packets from the local module and returns small ordered batches for replay.
+[Swift](../apps/mobile/modules/orbit-anki/ios/ExpoRelay.swift) checks the destination,
+authenticates each request and keeps the collection and media actors available
+during network waits. Rust commits the changes and their position together.
+Before combining parallel responses the client [compares checkpoints](../packages/sync-client/src/relay/checkpoints.ts)
+at every shared position. A disagreement pauses replay with the queue intact.
 
-That choice duplicates some protocol logic, including page validation and
-speculative transfers. Maintaining the same behavior in both implementations
-requires cross-platform tests. Keep view state and connection scheduling in the
-shared client. Preserve native access to credentials and local transactions when
-moving protocol decisions across this boundary. A Swift UI test that taps
-a button runs in a separate process and ships no sync code in the app.
+[Snapshot installation](../packages/sync-client/src/expo/snapshot.ts) uses the
+same client to verify the staged receipt without applying the response. During
+recovery, Rust selects the next unresolved upload. The client disables read-ahead
+and checks every commit before Swift can publish the staged directory. The
+[Swift integration tests](../apps/sync/test/swift-client.ts) run this client in Node.
 
 ### The first engineering risk is atomic capture
 
 The [desktop reviewer](../packages/anki-renderer/src/node/study/index.ts) and
-[iOS reviewer](../apps/mobile/modules/orbit-anki/ios/Review.swift) use `OrbitAnswerCard`
+[study core](../packages/anki-core/native/src/study/review.rs) use `OrbitAnswerCard`
 for paired collections and `AnswerCard` for local ones. Both reach the same scheduler.
 In the [pinned core](../packages/anki-core/native/build.ts) at 26.09.4,
 `rslib/src/scheduler/answering/mod.rs` writes much more than a rating. A turn can change the
@@ -555,8 +560,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    per replica so another grade can reach the server during catch-up. The
    [native outbox](../packages/anki-core/native/src/sync/outbox.rs) locates the
    next unsent batch by the last stored ID. It retains every row until ordered
-   replay. The [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayUploadWindow.swift)
-   and JS adapter each allow one such upload alongside a buffered read.
+   replay. The [shared pipeline](../packages/sync-client/src/relay/pipeline.ts) allows one such upload alongside a buffered read.
    A failed request retries from durable state. See the [multi-device tests](../apps/sync/test/live-writes.test.ts).
    Seal payloads off the owner thread and persist the exact wire bytes before sending.
    `POST /collections/{id}/changes` checks authorization, epoch, protocol, sizes and origin
@@ -593,8 +597,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    compare it with the earlier JSON format.
    The [server read path](../packages/sync-engine/src/log/page.rs) uses the stored byte
    lengths for new echoes and reads through the transaction's exact head.
-   The [TypeScript adapter](../packages/sync-client/src/relay/read-ahead.ts) and
-   [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
+   The [shared adapter](../packages/sync-client/src/relay/read-ahead.ts)
    can buffer one additional page while applying the current one. Orbit chose
    this bound to limit buffering. After an entire batch of at least 64 local
    packets comes back in order through the server head, the next request can
@@ -606,7 +609,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
    The [Rust server](../packages/sync-engine/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
-   and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
+   and [shared packet codec](../packages/sync-client/src/relay/binary-codec.ts)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.
    The current core
@@ -689,7 +692,7 @@ The relay cannot tell which version the person saw. The [shared Rust preview](..
 checks affected notes and sibling schedules again before deleting. It runs
 locally for desktop and web deck deletion and for iOS deck and note deletion.
 The [React Native hook](../apps/mobile/src/use-deletion.ts) displays the counts.
-The [collection actor](../apps/mobile/modules/orbit-anki/ios/Deletion.swift)
+The [core editor](../packages/anki-core/native/src/study/editor.rs)
 checks the revision and deletes in one uninterrupted turn. A [simulator test](../apps/mobile/modules/orbit-anki/tests/DeletionTests.swift)
 keeps both previews open across an incoming grade.
 When the grade is still offline, the relay orders the competing operations.
@@ -853,7 +856,7 @@ the session during that gap. Undo requires a live row and the matching local
 undo step. Reopening a collection cannot authorize an old undo.
 
 The [Mac and web reviewer](../packages/anki-renderer/src/node/study/log.ts) and
-[iOS actor](../apps/mobile/modules/orbit-anki/ios/ReviewSession.swift) use this
+[study core](../packages/anki-core/native/src/study/receipts.rs) use this
 same lookup. Offline grades count immediately. If the server rejects a grade,
 the session lists it separately while the comparison is open. Even a rejection
 with byte-identical card data invalidates the losing device's undo. No protocol
