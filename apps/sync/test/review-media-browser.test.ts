@@ -9,7 +9,7 @@ import { listen } from "../../api/src/server.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import { fixture } from "./fixture.ts";
 
 test(
@@ -111,18 +111,18 @@ test(
         (el) => el.isConnected && (el as HTMLImageElement).naturalWidth === 74,
       ),
     );
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await button("Good").click();
 
     await defer.waitFor();
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await button("Good").waitFor();
     await verifyPaused("Good");
     await defer.click();
     await frame.getByText("Earth’s natural satellite?", { exact: true }).waitFor();
     assert.equal(await defer.count(), 0);
     assert(reads.every((names) => names.length === 1 && names[0].startsWith("missing ")));
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await defer.waitFor();
     assert.deepEqual(reads.at(-1), ["answer.svg", "answer.wav"]);
     const replay = button("Replay audio");

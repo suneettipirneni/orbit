@@ -1,3 +1,4 @@
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ test(
     });
     page.setDefaultTimeout(6000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    const frame = page.frameLocator('main:not([inert]) iframe[title="Study card"]');
+    const frame = activeStudyFrame(page);
     const text = (name: string) => frame.getByText(name, { exact: true });
     await page.goto(api.url);
     assert.equal(new URL(page.url()).origin, new URL(api.url).origin);
@@ -67,11 +68,11 @@ test(
       other.setDefaultTimeout(6000);
       await other.goto(api.url);
       await other.getByRole("button", { name: "Start studying Default" }).click();
-      await other.getByRole("button", { name: "Show answer" }).click();
+      await revealStudyAnswer(other);
       await other.getByRole("button", { name: "Easy", exact: true }).waitFor();
       await button("Start studying Default").click();
       await text("Closest star to Earth?").waitFor();
-      await button("Show answer").click();
+      await revealStudyAnswer(page);
       await text("The Sun").waitFor();
       await button("Easy").waitFor();
       await other.getByRole("button", { name: "Easy", exact: true }).click();
@@ -106,7 +107,7 @@ test(
       await page.getByRole("heading", { name: "Session ended" }).waitFor();
       await button("Undo last rating").click();
       await text("Closest star to Earth?").waitFor();
-      await button("Show answer").click();
+      await revealStudyAnswer(page);
       // Let the host finish the grade, then drop its actual HTTP reply.
       // The browser must advance from the receipt without a second POST
       // to gradeStudyCard, even though the cloud relay is still offline.
@@ -160,7 +161,7 @@ test(
       await page.locator(".queue button[aria-label=Default]").first().click();
       await button("Study deck").click();
       await text("Largest planet?").waitFor();
-      await button("Show answer").click();
+      await revealStudyAnswer(page);
       await text("Jupiter").waitFor();
       let answer = await text("Jupiter").elementHandle();
       assert.equal(
@@ -212,7 +213,7 @@ test(
       assert.equal(await button("Easy").count(), 0);
       await button("Show updated card").click();
       await text("Largest planet?").waitFor();
-      await button("Show answer").click();
+      await revealStudyAnswer(page);
       await text("Jupiter").waitFor();
       answer = await text("Jupiter").elementHandle();
       await button("Easy").waitFor();

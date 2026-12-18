@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import { fixture, startRelay } from "./fixture.ts";
 
 // Both relays start with the same access registry. Populate the backup
@@ -174,7 +174,7 @@ test(
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     await notice.waitFor();
     await button("Start studying Default").click();
-    await button("Show answer").click();
+    await revealStudyAnswer(page);
     await button("Easy").click();
     await activeStudyFrame(page).getByText("Largest planet?").waitFor();
     await peer.step(true, AbortSignal.timeout(6000));
