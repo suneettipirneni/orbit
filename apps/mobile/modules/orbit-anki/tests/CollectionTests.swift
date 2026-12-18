@@ -75,11 +75,10 @@ struct CollectionTests {
         let db = Collection(folder: folder)
         let deck = try await db.saveDeck("Natural history::Field guide")
         try await db.save(NoteDraft(deckID: deck, fields: ["<b>Moss</b>", "Observed"], tags: "plot::north"))
-        #expect(try await db.filterValues("deck").contains("Natural history::Field guide"))
-        #expect(try await db.filterValues("tag").contains("plot"))
+        #expect(try await db.filterValues("deck").contains("Natural history\u{1f}Field guide"))
         #expect(try await db.filterValues("tag").contains("plot::north"))
-        let page = try await db.browse(#"(deck:"Natural history" OR tag:other) -is:suspended tag:plot"#, scope: "is:new", deckID: deck)
-        let row = try #require(page.rows.first)
+        let matches = try await db.search(#"(deck:"Natural history" OR tag:other) -is:suspended tag:plot"#, scope: "is:new", deckID: deck)
+        let row = try #require(try await db.page(matches).first)
         // New Basic input is plain text. Editing a saved field accepts Anki HTML.
         let original = try await db.detail(row.id)
         #expect(original.face.front.contains("&lt;b&gt;Moss&lt;/b&gt;"))
@@ -107,7 +106,7 @@ struct CollectionTests {
         let ids = try await db.search("Ciao", scope: "tag:marked", deckID: deck)
         let row = try #require(try await db.page(ids).first)
         #expect(row.title == "A < B")
-        #expect(row.marked)
+        #expect(row.tags.contains("marked"))
         var draft = try await db.detail(row.id).draft
         draft.fields[1] = "Buongiorno"
         try await db.save(draft)
@@ -135,25 +134,27 @@ struct CollectionTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = Collection(folder: folder)
         let deck = try await db.saveDeck("Large")
-        let empty = try await db.browse("", scope: "", deckID: nil)
-        #expect(empty.total == 0 && empty.cursor == nil)
+        let empty = try await db.readCardPage(nil, offset: 0, before: nil, limit: 60)
+        #expect(empty.total == 0 && empty.rows.isEmpty)
         for number in 1...125 {
             try await db.save(NoteDraft(deckID: deck, fields: ["Item \(number)", "Answer"], tags: "marked"))
         }
-        let all = try await db.browse("", scope: "", deckID: nil)
-        let filtered = try await db.browse("Item", scope: "tag:marked", deckID: deck)
-        let cancelled = try await db.browse("Item", scope: "", deckID: nil)
-        let token = try #require(cancelled.cursor)
-        await db.endSearch(token)
-        await #expect(throws: OrbitError.self) { try await db.more(token) }
+        let filtered = try await db.openCardSearch("Item", scope: "tag:marked", deckID: deck)
+        let cancelled = try await db.openCardSearch("Item", scope: "", deckID: nil)
+        await db.endSearch(cancelled.token)
+        await #expect(throws: OrbitError.self) {
+            try await db.readCardPage(cancelled.token, offset: 0, before: nil, limit: 60)
+        }
         let ids = try await db.search("", scope: "", deckID: nil)
-        for first in [all, filtered] {
-            #expect(first.total == 125 && first.rows.count == 60)
-            let second = try await db.more(try #require(first.cursor))
-            let last = try await db.more(try #require(second.cursor))
-            #expect(last.rows.count == 5 && last.cursor == nil)
+        for token in [nil, filtered.token] {
+            let first = try await db.readCardPage(token, offset: 0, before: nil, limit: 60)
+            #expect((first.total ?? filtered.total) == 125 && first.rows.count == 60)
+            let second = try await db.readCardPage(token, offset: 60, before: first.rows.last?.id, limit: 60)
+            let last = try await db.readCardPage(token, offset: 120, before: second.rows.last?.id, limit: 60)
+            #expect(last.rows.count == 5 && last.consumed == 5)
             #expect((first.rows + second.rows + last.rows).map(\.id) == ids)
         }
+        await db.endSearch(filtered.token)
     }
 
     @Test func deckTransfer() async throws {

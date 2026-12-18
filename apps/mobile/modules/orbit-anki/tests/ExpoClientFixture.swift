@@ -74,8 +74,7 @@ struct ExpoClientFixture {
             case "apply": value = try await phone.applyEntries(arg(0))
             case "mediaStatus": value = try await media.localStatus(owner: phone)
             case "plan": value = try await media.plan(owner: phone)
-            case "mediaApply": value = try await media.apply(owner: phone, cursor: arg(0), id: arg(1), body: arg(2))
-            case "preview": value = try await media.preview(owner: phone, head: arg(0), entries: arg(1), checkpoint: arg(2))
+            case "mediaJournal": value = try await media.journal(arg(0), owner: phone)
             case "seed":
                 let data = (args[1] as? String).flatMap { Data(base64Encoded: $0) }
                 value = try await media.seed(owner: phone, id: arg(0), bytes: data)

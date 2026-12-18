@@ -43,13 +43,14 @@ struct ProfileRecoveryTests {
         #expect(saved.id == queued.id && saved.body == queued.body)
         // Rust must still see the unsent operation after the app restarts.
         // The other device receiving it cannot retire the sender's copy.
-        let pending = try await reopened.orbitUploadStatus(saved.id)
+        let request = try journalRequest("uploadStatus", ["operationId": saved.id])
+        let pending = try await reopened.orbitJournal(request)
         #expect(pending.contains("\"pending\""))
         #expect(try await mac.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted"))
         #expect(try await mac.detail(turn.cardID).history.count == 1)
-        #expect(try await reopened.orbitUploadStatus(saved.id).contains("\"pending\""))
+        #expect(try await reopened.orbitJournal(request).contains("\"pending\""))
         _ = try await reopened.applyOrbit(1, id: saved.id, body: saved.body, verdict: "accepted")
-        let recorded = try await reopened.orbitUploadStatus(saved.id)
+        let recorded = try await reopened.orbitJournal(request)
         let receipt = try #require(JSONSerialization.jsonObject(with: Data(recorded.utf8)) as? [String: Any])
         #expect(receipt["state"] as? String == "recorded")
         #expect(receipt["operationId"] as? String == saved.id)

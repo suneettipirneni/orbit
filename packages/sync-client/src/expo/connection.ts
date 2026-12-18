@@ -1,11 +1,10 @@
+import { codec } from "./codec.ts";
 import { readCounts } from "../profile/progress.ts";
 import type { RelayConnection } from "../relay/types.ts";
 import type { SyncPage } from "../session/types.ts";
 
 export interface ExpoConnection {
   orbitEndpoint(): Promise<string>;
-  orbitPack(hex: string): string;
-  orbitUnpack(base64: string): string;
   orbitRequest(
     id: number,
     url: string,
@@ -26,9 +25,7 @@ let sequence = 0;
 export async function connection(db: ExpoConnection): Promise<RelayConnection> {
   return {
     url: await db.orbitEndpoint(),
-    // Hermes lacks the typed-array codec on some Expo releases. Keep
-    // negotiation and packet checks shared, using native byte conversion.
-    codec: { encode: (hex) => db.orbitPack(hex), decode: (text) => db.orbitUnpack(text) },
+    codec,
     async authenticatedFetch(url, init) {
       const id = ++sequence;
       const { signal } = init;

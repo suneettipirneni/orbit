@@ -1,9 +1,20 @@
-import type { ExpoSyncModule, ExpoSnapshot } from "@orbit/sync-client/expo";
+import {
+  createCardBrowser,
+  type CardBrowserHost,
+  type CardRow,
+  type CardPage,
+} from "@orbit/study-sync/browser";
+import type {
+  ExpoSyncModule,
+  ExpoSnapshot,
+  ExpoProfile,
+  ExpoEnrollment,
+} from "@orbit/sync-client/expo";
 import { withCovers, type Deck, type Day, type Home as Library } from "@orbit/study-sync/home";
 import { requireNativeModule } from "expo";
 import { Alert } from "react-native";
 
-export type { Deck, Day, Library };
+export type { Deck, Day, Library, CardRow, CardPage };
 
 export type Draft = {
   id?: string;
@@ -15,7 +26,6 @@ export type Draft = {
   fields: string[];
   tags: string;
 };
-export type CardRow = { id: string; deck: string; title: string; marked: boolean; queue: number };
 export type Face = { front: string; back: string; css: string; media: string };
 export type Detail = {
   face: Face;
@@ -42,10 +52,6 @@ export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
 type StudyModule = {
-  addListener(
-    event: "onTablesChanged",
-    listener: (change: { tables: string[]; rows?: import("@orbit/sync-client").RowBatch }) => void,
-  ): { remove(): void };
   hasOrbitProfile(): boolean;
   orbitAccountOrigin(): string | null;
   needsOrbitRecovery(): boolean;
@@ -54,19 +60,7 @@ type StudyModule = {
   selectOrbitProfile(paired: boolean): void;
   ownsOrbit(): boolean;
   pairingMaterial(renew: boolean): Promise<string>;
-  enrollmentNonce(): string;
-  stageOrbit(endpoint: string): Promise<string>;
-  orbitObject(id: string): Promise<Uint8Array>;
-  publishingOrbit(nonce: string): Promise<void>;
-  finishOrbit(): Promise<void>;
   saveCover(id: string, json: string): Promise<void>;
-  orbitPause(paused: boolean | null): Promise<boolean | null>;
-  orbitUploadStatus(operationId: string): Promise<string>;
-  orbitMediaConflictPage(before: number | null, name: string | null): Promise<string>;
-  recoverMediaConflict(cursor: number, name: string, digest: string): Promise<string>;
-  exportMediaConflict(cursor: number, digest: string): Promise<string>;
-  orbitConflictPage(before: number | null, cardId: string | null): Promise<string>;
-  orbitResolveConflict(id: string, version: string, choice: string): Promise<string>;
   timeMachine(): Promise<string>;
   clearTimeMachine(): Promise<void>;
   studySets(includeRefs: boolean): Promise<string>;
@@ -97,10 +91,6 @@ type StudyModule = {
   exportDeck(id: string): Promise<string>;
   decks(): Promise<string>;
   matchingCards(query: string): Promise<string[]>;
-  filterValues(field: string): Promise<string[]>;
-  browse(text: string, scope: string, deck: string | null): Promise<string>;
-  more(cursor: string): Promise<string>;
-  endSearch(cursor: string): Promise<void>;
   detail(id: string): Promise<string>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
   next(deck: string): Promise<string>;
@@ -112,7 +102,10 @@ type StudyModule = {
   undoReview(step: number): Promise<void>;
 };
 
-export const db = requireNativeModule<ExpoSyncModule & ExpoSnapshot & StudyModule>("OrbitAnki");
+export const db = requireNativeModule<
+  ExpoSyncModule & ExpoSnapshot & ExpoProfile & ExpoEnrollment & CardBrowserHost & StudyModule
+>("OrbitAnki");
+export const cardBrowser = createCardBrowser(db);
 
 export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);

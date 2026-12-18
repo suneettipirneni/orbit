@@ -604,7 +604,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
    The [Rust server](../packages/sync-engine/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
-   and [iOS byte codec](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
+   and [portable Expo codec](../packages/sync-client/src/expo/codec.ts)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.
    The current core

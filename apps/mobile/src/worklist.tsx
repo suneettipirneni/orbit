@@ -4,7 +4,7 @@ import { router, useIsFocused } from "expo-router";
 import { Suspense, use, useState } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Cover } from "./artwork";
-import { cards, db, due, sum, type CardRow, type Deck } from "./collection";
+import { cards, cardBrowser, due, sum, type CardRow, type Deck } from "./collection";
 import { study } from "./decks";
 import { useDeckRoutes, useStudyLayout } from "./layout";
 import {
@@ -168,10 +168,7 @@ export function StudyQueue({ decks, open }: { decks: Deck[]; open: (id: string) 
 // The preview consumes just the first page. Never leave a search cursor open
 // while a user is studying, or when they switch decks mid-request.
 async function recent(deck: string | undefined) {
-  const page: { rows: CardRow[]; cursor?: string } = JSON.parse(
-    await db.browse("", "", deck ?? null),
-  );
-  if (page.cursor) await db.endSearch(page.cursor);
+  const page = await cardBrowser.preview("", deck ?? null);
   return page.rows.slice(0, deck ? 6 : 4);
 }
 

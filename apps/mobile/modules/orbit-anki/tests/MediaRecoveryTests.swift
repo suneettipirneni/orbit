@@ -19,6 +19,13 @@ struct MediaRecoveryTests {
         }
     }
 
+    private func recover(_ journal: OrbitMedia, _ phone: Collection, _ name: String, _ digest: String) async throws -> String {
+        struct Copy: Decodable { let name: String }
+        let request = try journalRequest("recoverConflict", ["cursor": 2, "name": name, "digest": digest])
+        let result = try await journal.journal(request, owner: phone)
+        return try JSONDecoder().decode(Copy.self, from: Data(result.utf8)).name
+    }
+
     private struct Applied: Decodable {
         let changed: [String]?
         let invalidPacket: Bool?
@@ -26,7 +33,7 @@ struct MediaRecoveryTests {
 
     private func apply(_ packet: Envelope, at cursor: Int, to phone: Collection, using journal: OrbitMedia? = nil) async throws -> Applied {
         let media = if let journal { journal } else { await phone.transfers }
-        let result = try await media.apply(owner: phone, cursor: cursor, id: packet.id, body: packet.body)
+        let result = try await media.journal(journalRequest("apply", ["cursor": cursor, "packet": ["id": packet.id, "body": packet.body]]), owner: phone)
         return try JSONDecoder().decode(Applied.self, from: Data(result.utf8))
     }
 
@@ -68,13 +75,13 @@ struct MediaRecoveryTests {
         _ = try await apply(batch[0], at: 1, to: phone)
         _ = try await apply(batch[1], at: 2, to: phone)
         _ = try await phone.orbitPause(true)
-        let global = try await journal.conflictPage(before: nil, owner: phone)
+        let global = try await journal.journal(journalRequest("conflictPage"), owner: phone)
         #expect(try JSONDecoder().decode(History.self, from: Data(global.utf8)).entries.isEmpty)
-        let local = try await journal.conflictPage(before: nil, name: name, owner: phone)
+        let local = try await journal.journal(journalRequest("conflictPage", ["name": name]), owner: phone)
         let history = try JSONDecoder().decode(History.self, from: Data(local.utf8))
         let entry = try #require(history.entries.first)
         #expect(entry.cursor == 2 && entry.incoming == nil)
-        let copy = try await journal.recoverConflict(cursor: 2, name: name, digest: entry.previous, owner: phone)
+        let copy = try await recover(journal, phone, name, entry.previous)
         #expect(try Data(contentsOf: media.appending(path: copy)) == bytes)
         #expect(!files.fileExists(atPath: media.appending(path: name).path))
     }
@@ -100,7 +107,7 @@ struct MediaRecoveryTests {
         _ = try await apply(first, at: 1, to: phone)
         _ = try await apply(second, at: 2, to: phone)
         _ = try await phone.orbitPause(true)
-        let json = try await journal.conflictPage(before: nil, owner: phone)
+        let json = try await journal.journal(journalRequest("conflictPage"), owner: phone)
         let history = try JSONDecoder().decode(History.self, from: Data(json.utf8))
         let row = try #require(history.entries.first)
         #expect(row.name == "moon.png" && row.cursor == 2)
@@ -115,17 +122,17 @@ struct MediaRecoveryTests {
         await #expect(throws: OrbitError.self) {
             _ = try await journal.exportConflict(cursor: 1, digest: row.previous, owner: phone)
         }
-        let unrelated = try await journal.conflictPage(before: nil, name: "voice.mp3", owner: phone)
+        let unrelated = try await journal.journal(journalRequest("conflictPage", ["name": "voice.mp3"]), owner: phone)
         #expect(try JSONDecoder().decode(History.self, from: Data(unrelated.utf8)).entries.isEmpty)
         await #expect(throws: OrbitError.self) {
-            _ = try await journal.recoverConflict(cursor: 2, name: "voice.mp3", digest: row.previous, owner: phone)
+            _ = try await recover(journal, phone, "voice.mp3", row.previous)
         }
-        let name = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        let name = try await recover(journal, phone, row.name, row.previous)
         #expect(name == "recovered-2-\(row.previous.prefix(32)).png")
         let copy = media.appending(path: name)
         #expect(try Data(contentsOf: copy) == Data([1]))
         #expect(try Data(contentsOf: live) == Data([11]))
-        let retry = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+        let retry = try await recover(journal, phone, row.name, row.previous)
         #expect(retry == name)
 
         // Saving still takes the normal note path while paused. The peer
@@ -141,14 +148,14 @@ struct MediaRecoveryTests {
         // In-place writes to a recovered file must never mutate the archive.
         try Data([88]).write(to: copy)
         await #expect(throws: OrbitError.self) {
-            _ = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+            _ = try await recover(journal, phone, row.name, row.previous)
         }
         #expect(try Data(contentsOf: copy) == Data([88]))
         #expect(try Data(contentsOf: folder.appending(path: "orbit-media/" + row.previous)) == Data([1]))
         try files.removeItem(at: copy)
         try Data([99]).write(to: folder.appending(path: "orbit-media/" + row.previous))
         await #expect(throws: OrbitError.self) {
-            _ = try await journal.recoverConflict(cursor: 2, name: row.name, digest: row.previous, owner: phone)
+            _ = try await recover(journal, phone, row.name, row.previous)
         }
         #expect(!files.fileExists(atPath: copy.path))
         await #expect(throws: OrbitError.self) {

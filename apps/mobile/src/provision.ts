@@ -1,10 +1,11 @@
+import { File } from "expo-file-system";
+import { publishExpoSnapshot } from "@orbit/sync-client/expo";
 import type { SyncAccount } from "@orbit/contracts";
 import {
   reserve,
   request,
   showPairing,
   type Login,
-  type Snapshot,
   type PairingMaterial,
 } from "@orbit/study-sync/provision";
 import { db } from "./collection";
@@ -16,23 +17,15 @@ export async function accountFor(login: Login): Promise<SyncAccount> {
 }
 
 export async function provision(login: Login, progress: (value: string) => void) {
-  const nonce = db.enrollmentNonce();
-  const job = await reserve(login, nonce);
-  progress("Preparing your encrypted copy…");
-  const plan: Snapshot = JSON.parse(await db.stageOrbit(job.url));
-  if (!job.created) {
-    await job.transfer(
-      plan,
-      (id) => db.orbitObject(id),
-      (done, total) => progress("Uploading " + done + " of " + total),
-    );
-  }
-  // From this point the server might have accepted the snapshot. Preserve
-  // its exact keys and nonce until the paired folder is safely installed.
-  await db.publishingOrbit(nonce);
-  progress("Finishing setup…");
-  await job.publish(plan);
-  await db.finishOrbit();
+  await publishExpoSnapshot(db, {
+    reserve: (nonce) => reserve(login, nonce),
+    read: (folder, digest) => new File(folder, digest).bytes(),
+    progress(stage) {
+      if (stage === "preparing") progress("Preparing your encrypted copy…");
+      else if (stage === "publishing") progress("Finishing setup…");
+      else progress("Uploading " + stage.done + " of " + stage.total);
+    },
+  });
 }
 
 export async function mobileCode(login: Login, account: SyncAccount) {

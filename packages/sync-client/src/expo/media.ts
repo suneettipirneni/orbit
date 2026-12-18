@@ -6,13 +6,14 @@ import { connection, counts, singleStep, type ExpoConnection } from "./connectio
 export interface ExpoMedia extends ExpoConnection {
   orbitMediaStatus(): Promise<string>;
   orbitMediaPlan(): Promise<string>;
-  orbitMediaApply(cursor: number, id: string, body: string): Promise<string>;
-  orbitMediaPreview(head: number, entries: string, checkpoint: string): Promise<string>;
+  orbitMediaJournal(request: string): Promise<string>;
   orbitMediaSeed(id: string, bytes: Uint8Array | null): Promise<string>;
   addListener(event: "onMediaWake", listener: () => void): { remove(): void };
 }
 
 export function createExpoMedia(db: ExpoMedia): ProfileChannel {
+  const journal = async (request: object) =>
+    JSON.parse(await db.orbitMediaJournal(JSON.stringify(request)));
   let blobs: ReturnType<typeof createBlobSync> | undefined;
   return {
     local: () => db.orbitMediaStatus(),
@@ -27,15 +28,13 @@ export function createExpoMedia(db: ExpoMedia): ProfileChannel {
           status: () => counts(db.orbitMediaStatus()),
           plan: async () => JSON.parse(await db.orbitMediaPlan()),
           async apply(cursor, { id, body }) {
-            const result = JSON.parse(await db.orbitMediaApply(cursor, id, body));
+            const result = await journal({ action: "apply", cursor, packet: { id, body } });
             if (result.invalidPacket) throw new InvalidSyncPacket("media");
             return result;
           },
           async preview(head, entries, checkpoint) {
             if (!checkpoint) return { changed: [] };
-            return JSON.parse(
-              await db.orbitMediaPreview(head, JSON.stringify(entries), checkpoint),
-            );
+            return journal({ action: "preview", head, entries, checkpoint });
           },
           seedChunk: async (id, bytes) => JSON.parse(await db.orbitMediaSeed(id, bytes)),
           async seedFailed(id) {

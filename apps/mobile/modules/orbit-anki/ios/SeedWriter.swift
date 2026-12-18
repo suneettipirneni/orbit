@@ -44,17 +44,7 @@ struct SeedWriter {
             }
             return try store(file)
         }
-        let journal = folder.appending(path: "orbit-media")
-        try files.createDirectory(at: journal, withIntermediateDirectories: false)
-        let inventory = media.map { file -> Object in
-            var row: Object = ["name": file.name, "sha256": file.sha256]
-            if file.size > 0 {
-                row["size"] = file.size
-                row["recoveryChunks"] = file.chunks
-            }
-            return row
-        }
-        try JSONSerialization.data(withJSONObject: inventory).write(to: journal.appending(path: "seed.json"))
+        try OrbitInvite.writeInventory(media, in: folder)
         let database = try store(folder.appending(path: "collection.anki2"))
         let manifest = OrbitInvite.Manifest(confirmed: nil, version: 1, key: key, predecessor: nil,
                                             database: database, media: media)

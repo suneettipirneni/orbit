@@ -30,16 +30,13 @@ function session() {
     return result;
   }
   const db: ExpoSyncModule & ExpoSnapshot = {
-    orbitPack: (hex) => Buffer.from(hex, "hex").toString("base64"),
-    orbitUnpack: (text) => Buffer.from(text, "base64").toString("hex"),
     orbitEndpoint: () => call("endpoint"),
     orbitLocalStatus: () => call("status"),
     orbitPending: (...args) => call("pending", ...args),
     orbitApply: (entries) => call("apply", entries),
     orbitMediaStatus: () => call("mediaStatus"),
     orbitMediaPlan: () => call("plan"),
-    orbitMediaApply: (...args) => call("mediaApply", ...args),
-    orbitMediaPreview: (...args) => call("preview", ...args),
+    orbitMediaJournal: (payload) => call("mediaJournal", payload),
     orbitMediaSeed: (id, bytes) => call("seed", id, bytes && Buffer.from(bytes).toString("base64")),
     async orbitRequest(...args) {
       const response = await call<

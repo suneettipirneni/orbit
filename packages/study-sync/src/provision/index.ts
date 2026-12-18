@@ -2,7 +2,7 @@ import { send, type Login } from "./account.ts";
 export { request, beginLogin, pollLogin, type Login, type Challenge } from "./account.ts";
 export { showPairing, type PairingMaterial } from "./approval.ts";
 const digest = /^[a-f0-9]{64}$/;
-export type Snapshot = { ids: string[]; generation: string; grants: unknown[]; manifest: string };
+export type Snapshot = import("@orbit/sync-client/expo").EnrollmentPlan;
 export async function reserve(login: Login, nonce: string) {
   if (!digest.test(nonce)) throw Error("Invalid enrollment.");
   const path = "provision/" + nonce;

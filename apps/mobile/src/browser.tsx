@@ -8,7 +8,7 @@ import { pendingRead } from "@orbit/react-hooks";
 import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
 import { Suspense, use, startTransition, useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
-import { cards, db, message, type CardRow } from "./collection";
+import { cards, cardBrowser, message, type CardRow, type CardPage } from "./collection";
 import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
 import { labelStyle } from "@expo/ui/swift-ui/modifiers";
 import { TypeExamples } from "./type-examples";
@@ -29,7 +29,7 @@ const scopes = [
   "is:suspended",
   "is:buried",
 ];
-type CardPage = { total: number; rows: CardRow[]; cursor?: string };
+
 const keyFor = (item: CardRow) => item.id;
 function Separator() {
   return <View style={[s.line, { marginLeft: 0 }]} />;
@@ -85,20 +85,19 @@ export default function Browse() {
     useCallback(() => {
       if (!ready) return;
       let active = true;
-      let cursor: string | undefined;
+      let cursor: CardPage["cursor"];
       async function fetchPage() {
         if (!active) return;
         loadMore.current = undefined;
         try {
           const continuation = cursor;
-          const raw = continuation
-            ? await db.more(continuation)
-            : await db.browse(term, scoped, deck || null);
-          const page: CardPage = JSON.parse(raw);
+          const page = continuation
+            ? await cardBrowser.next(continuation)
+            : await cardBrowser.browse(term, scoped, deck || null);
           // The native actor closes search cursors when a sync page lands.
           // Drop a late page even if React has yet to clean up this effect.
           if (!active || (client.getSnapshot().revision ?? 0) !== revision) {
-            if (page.cursor) void db.endSearch(page.cursor);
+            if (page.cursor) void cardBrowser.close(page.cursor);
             return;
           }
           cursor = page.cursor;
@@ -120,7 +119,7 @@ export default function Browse() {
         active = false;
         clearTimeout(timer);
         loadMore.current = undefined;
-        if (cursor) void db.endSearch(cursor);
+        if (cursor) void cardBrowser.close(cursor);
       };
     }, [deck, term, scoped, initial, ready, revision, client]),
   );

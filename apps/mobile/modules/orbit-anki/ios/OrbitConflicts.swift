@@ -1,44 +1,37 @@
-// The person comparing answers might leave the dialog open while a peer
-// studies the card again. Pass the version shown in that dialog back with
-// the choice. Rust recreates the comparison against the current database
-// before writing anything. A stale answer should prompt another comparison
-// instead of silently replacing newer progress.
-
 import Foundation
 
 extension Collection {
-    // Keep the Rust comparison and version check on the collection actor.
-    // Only the display model crosses the bridge. Never expose the key.
-    private func encoded(_ result: Object) throws -> String {
-        String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self)
-    }
-
-    func orbitConflictPage(_ before: Int?, cardId: String? = nil) throws -> String {
+    // Only the three inbox operations are available here. A card ID stays
+    // decimal text until this point so even 64-bit IDs survive JavaScript.
+    func orbitJournal(_ payload: String) throws -> String {
         try openIfNeeded()
-        guard orbitLink != nil else { throw OrbitError("No paired collection.") }
-        var input: Object = ["action": "inspectConflicts"]
-        if let before { input["before"] = before }
-        // Native card IDs can be wider than a JavaScript safe integer.
-        // Parse only after crossing the bridge. Dropping an invalid filter
-        // here would accidentally return the entire inbox.
-        if let cardId {
-            guard let id = Int64(cardId), id > 0 else { throw OrbitError("Invalid review card.") }
-            input["cardId"] = id
+        guard var input = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object,
+              let action = input["action"] as? String else { throw OrbitError("Invalid journal request.") }
+        switch action {
+        case "uploadStatus":
+            guard orbitLink != nil else { return "null" }
+        case "inspectConflicts":
+            if let value = input["cardId"] {
+                guard let text = value as? String, let id = Int64(text), id > 0 else {
+                    throw OrbitError("Invalid review card.")
+                }
+                input["cardId"] = id
+            }
+        case "resolveConflict": break
+        default: throw OrbitError("Unsupported journal request.")
         }
-        return try encoded(call("OrbitSync", input))
-    }
-
-    func orbitResolveConflict(_ id: String, _ version: String, _ choice: String) throws -> String {
-        try openIfNeeded()
         guard orbitLink != nil else { throw OrbitError("No paired collection.") }
-        let result = try call("OrbitSync", [
-            "action": "resolveConflict", "id": id, "version": version, "choice": choice
-        ])
-        let changed: [String] = try result.read("changed")
-        if !changed.isEmpty {
-            invalidateRemoteChanges(changed)
-            widgetsChanged()
+        let bytes = try data("OrbitSync", input)
+        // Rust checks the displayed version and commits a compensating
+        // operation. Invalidate the live turn before yielding this actor.
+        if action == "resolveConflict" {
+            struct Receipt: Decodable { let changed: [String] }
+            let keys = try JSONDecoder().decode(Receipt.self, from: bytes).changed
+            if !keys.isEmpty {
+                invalidateRemoteChanges(keys)
+                widgetsChanged()
+            }
         }
-        return try encoded(result)
+        return String(decoding: bytes, as: UTF8.self)
     }
 }

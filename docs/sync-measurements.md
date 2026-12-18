@@ -676,7 +676,9 @@ pairs per workload. Times are medians with the observed range in parentheses.
 | 1,024 collection edits  | 382 (217–736) | 417 (236–805) |     5 |            399,859 |
 | 1 MiB media, 16 packets | 407 (349–547) | 429 (346–793) |    17 |          1,487,153 |
 
-All correctness checks passed. The host was under heavy load and swapping.
+These measurements predate the move from Swift packet conversion to the
+[Hermes fallback](../packages/sync-client/src/expo/codec.ts). They describe the
+migration baseline. All correctness checks passed. The host was under heavy load and swapping.
 The difference between medians was smaller than the within-driver variation
 for both workloads. Repeat on a quiet machine before using these numbers
 for a performance budget.

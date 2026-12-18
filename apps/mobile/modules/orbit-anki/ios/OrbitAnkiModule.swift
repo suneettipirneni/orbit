@@ -116,12 +116,9 @@ public final class OrbitAnkiModule: Module {
             try Data(result.utf8).write(to: plan)
             return result
         }
-        // Only sealed objects in this staging directory are readable.
-        // No app sandbox paths or plaintext database cross the bridge.
-        AsyncFunction("orbitObject") { (id: String) throws -> Data in
-            guard OrbitLink.validID(id) else { throw OrbitError("Invalid object identifier.") }
-            return try Data(contentsOf: EnrollmentStage.root.appending(path: "objects").appending(path: id))
-        }
+        // Expo FileSystem reads sealed objects by digest. Compute the URL
+        // on each launch because iOS can relocate the app container.
+        Constant("orbitObjectsDirectory") { EnrollmentStage.root.appending(path: "objects").absoluteString }
         AsyncFunction("publishingOrbit") { (nonce: String) throws in
             try Data(nonce.utf8).write(to: EnrollmentStage.pending, options: .atomic)
         }
@@ -143,11 +140,8 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitMediaStatus") { () async throws -> String in
             try await db.transfers.localStatus(owner: db)
         }
-        AsyncFunction("orbitMediaConflictPage") { (before: Int?, name: String?) async throws -> String in
-            try await db.transfers.conflictPage(before: before, name: name, owner: db)
-        }
-        AsyncFunction("recoverMediaConflict") { (cursor: Int, name: String, digest: String) async throws -> String in
-            try await db.transfers.recoverConflict(cursor: cursor, name: name, digest: digest, owner: db)
+        AsyncFunction("orbitMediaJournal") { (payload: String) async throws -> String in
+            try await db.transfers.journal(payload, owner: db)
         }
         AsyncFunction("exportMediaConflict") { (cursor: Int, digest: String) async throws -> String in
             try await db.transfers.exportConflict(cursor: cursor, digest: digest, owner: db).absoluteString
@@ -155,20 +149,8 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitLocalStatus") { () async throws -> String in
             try await db.orbitLocalStatus()
         }
-        AsyncFunction("orbitUploadStatus") { (operationId: String) async throws -> String in
-            try await db.orbitUploadStatus(operationId)
-        }
-        AsyncFunction("orbitConflictPage") { (before: Int?, cardId: String?) async throws -> String in
-            try await db.orbitConflictPage(before, cardId: cardId)
-        }
-        AsyncFunction("orbitResolveConflict") { (id: String, version: String, choice: String) async throws -> String in
-            try await db.orbitResolveConflict(id, version, choice)
-        }
-        Function("orbitPack") { (hex: String) throws -> String in
-            try RelayEncoding.pack(hex)
-        }
-        Function("orbitUnpack") { (base64: String) throws -> String in
-            try RelayEncoding.unpack(base64)
+        AsyncFunction("orbitJournal") { (payload: String) async throws -> String in
+            try await db.orbitJournal(payload)
         }
         AsyncFunction("orbitEndpoint") { () async throws -> String in
             try await db.relayEndpoint()
@@ -190,12 +172,6 @@ public final class OrbitAnkiModule: Module {
         }
         AsyncFunction("orbitMediaPlan") { () async throws -> String in
             try await db.transfers.plan(owner: db)
-        }
-        AsyncFunction("orbitMediaApply") { (cursor: Int, id: String, body: String) async throws -> String in
-            try await db.transfers.apply(owner: db, cursor: cursor, id: id, body: body)
-        }
-        AsyncFunction("orbitMediaPreview") { (head: Int, entries: String, checkpoint: String) async throws -> String in
-            try await db.transfers.preview(owner: db, head: head, entries: entries, checkpoint: checkpoint)
         }
         AsyncFunction("orbitMediaSeed") { (id: String, bytes: Data?) async throws -> String in
             try await db.transfers.seed(owner: db, id: id, bytes: bytes)
@@ -298,11 +274,11 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("filterValues") { (field: String) async throws -> [String] in
             try await db.filterValues(field)
         }
-        AsyncFunction("browse") { (text: String, scope: String, deck: String?) async throws -> String in
-            try await json(db.browse(text, scope: scope, deckID: deck))
+        AsyncFunction("openCardSearch") { (text: String, scope: String, deck: String?) async throws -> String in
+            try await json(db.openCardSearch(text, scope: scope, deckID: deck))
         }
-        AsyncFunction("more") { (cursor: String) async throws -> String in
-            try await json(db.more(cursor))
+        AsyncFunction("readCardPage") { (token: String?, offset: Int, before: String?, limit: Int) async throws -> String in
+            try await json(db.readCardPage(token, offset: offset, before: before, limit: limit))
         }
         AsyncFunction("endSearch") { (cursor: String) async in
             await db.endSearch(cursor)

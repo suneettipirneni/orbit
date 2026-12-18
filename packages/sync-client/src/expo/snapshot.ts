@@ -1,11 +1,12 @@
+import { codec } from "./codec.ts";
 import { createRelayAdapter } from "../relay/exchange.ts";
 import { RelayPause } from "../relay/response.ts";
-import type { OutboxPage } from "../relay/types.ts";
-import { syncRecovery } from "../session/recovery.ts";
+import type { RelayConnection, RelayStore } from "../relay/types.ts";
+import { replayRecovery } from "../relay/recovery.ts";
 import { applyCollection } from "./collection.ts";
 import { counts, type ExpoConnection } from "./connection.ts";
 
-export interface ExpoSnapshot extends Pick<ExpoConnection, "orbitPack" | "orbitUnpack"> {
+export interface ExpoSnapshot {
   prepareOrbitSnapshot(mode: "pair" | "rotate" | "rebuild", source: string): Promise<string>;
   orbitSnapshotRequest(
     id: string,
@@ -48,12 +49,10 @@ async function verify(
   receipt: NonNullable<Plan["confirmed"]>,
 ) {
   const signal = new AbortController().signal;
-  let upload: OutboxPage = { cursor: receipt.cursor, checkpoint: receipt.checkpoint, packets: [] };
   const apply = applyCollection((entries) => db.orbitSnapshotApply(id, entries));
-  const relay = createRelayAdapter({
+  const connection: RelayConnection = {
     url,
-    readAhead: false,
-    codec: { encode: (hex) => db.orbitPack(hex), decode: (text) => db.orbitUnpack(text) },
+    codec,
     async authenticatedFetch(_, { headers, body }) {
       const reply = await db.orbitSnapshotRequest(id, headers, body!);
       return new Response(reply.status === 200 ? reply.body : null, {
@@ -61,13 +60,14 @@ async function verify(
         headers: reply.headers,
       });
     },
-    store: {
-      pending: () => upload,
-      status: () => counts(db.orbitSnapshotStatus(id)),
-      applyGroup: apply,
-      apply: (cursor, packet) => apply([{ cursor, ...packet }]),
-    },
-  });
+  };
+  const store: RelayStore = {
+    pending: () => ({ cursor: receipt.cursor, checkpoint: receipt.checkpoint, packets: [] }),
+    status: () => counts(db.orbitSnapshotStatus(id)),
+    applyGroup: apply,
+    apply: (cursor, packet) => apply([{ cursor, ...packet }]),
+  };
+  const relay = createRelayAdapter({ ...connection, readAhead: false, store });
   // Probe without committing any suffix. A fresh install starts at the
   // verified prefix, even when other devices have already moved on.
   try {
@@ -77,17 +77,14 @@ async function verify(
       throw Error("The relay has a different sync history. Check with the owner before retrying.");
     throw error;
   }
-  if (!rebuild) return;
-  // Rust selects the next unresolved packet from the original outbox.
-  // Even an empty queue needs one pull for edits made after the snapshot.
-  upload = JSON.parse(await db.orbitSnapshotPending(id));
-  for (;;) {
-    const before = upload.cursor;
-    const page = await relay.step(false, signal);
-    if (syncRecovery(page) || page.pending)
-      throw Error("Recovery stopped before all decisions were confirmed.");
-    upload = JSON.parse(await db.orbitSnapshotPending(id));
-    if (!page.more && !upload.packets.length) return;
-    if (page.cursor <= before) throw Error("Recovery could not advance.");
+  if (rebuild) {
+    await replayRecovery(
+      connection,
+      {
+        ...store,
+        pending: async () => JSON.parse(await db.orbitSnapshotPending(id)),
+      },
+      signal,
+    );
   }
 }

@@ -41,6 +41,13 @@ extension OrbitSyncTests {
         let resumed = Collection(folder: root.appending(path: "B"))
         for row in batch.dropFirst(applied) { _ = try await resumed.applyEntries(encode([row])) }
         #expect(try await resumed.decks().filter { $0.name.hasPrefix("Peer ") }.count == 3)
+        await #expect(throws: OrbitError.self) { try await db.orbitJournal(journalRequest("enable")) }
+        await #expect(throws: OrbitError.self) {
+            try await db.orbitJournal(journalRequest("inspectConflicts", ["cardId": "9223372036854775808"]))
+        }
+        await #expect(throws: OrbitError.self) {
+            try await db.transfers.journal(journalRequest("seedChunk"), owner: db)
+        }
         let endpoint = try await db.relayEndpoint()
         await #expect(throws: OrbitError.self) {
             try await db.relayRequest(1, url: endpoint + "/other", headers: [:], body: "{}")
@@ -69,7 +76,7 @@ extension OrbitSyncTests {
         let id: String = try packet.read("id")
         let media = await reader.transfers
         _ = try await media.plan(owner: reader)
-        let applied = try await media.apply(owner: reader, cursor: 1, id: id, body: body)
+        let applied = try await media.journal(journalRequest("apply", ["cursor": 1, "packet": ["id": id, "body": body]]), owner: reader)
         #expect(applied.contains("media:voice.mp3"))
         #expect(try Data(contentsOf: root.appending(path: "B/" + file)) == bytes)
         let status = try await reader.orbitLocalStatus()
@@ -78,4 +85,10 @@ extension OrbitSyncTests {
         _ = try await reader.orbitPause(true)
         await #expect(throws: OrbitError.self) { try await media.plan(owner: reader) }
     }
+}
+
+func journalRequest(_ action: String, _ args: Object = [:]) throws -> String {
+    var request = args
+    request["action"] = action
+    return String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)
 }

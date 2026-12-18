@@ -225,16 +225,19 @@ transfer step. On Expo, `createExpoAdapter` builds both channels from the
 local database module and the shared relay client.
 
 ```ts
-import { createSyncClient } from "@orbit/sync-client";
-import { createExpoAdapter, type ExpoSyncModule } from "@orbit/sync-client/expo";
+import {
+  createExpoAdapter,
+  createExpoProfile,
+  type ExpoProfile,
+  type ExpoSyncModule,
+} from "@orbit/sync-client/expo";
 import { requireNativeModule } from "expo";
 
-const client = createSyncClient();
-const db = requireNativeModule<ExpoSyncModule>("OrbitAnki");
+const db = requireNativeModule<ExpoSyncModule & ExpoProfile>("OrbitAnki");
+const { client, pause, attachments } = createExpoProfile(db);
 const adapter = createExpoAdapter(db);
-const disconnect = client.connect(adapter);
-// Call disconnect() when the profile closes. If SyncProvider manages
-// the connection, pass client and adapter to it and omit connect().
+const disconnect = pause.connect(client, adapter);
+// On close, call disconnect() and client.dispose().
 ```
 
 The [Expo entry](src/expo/index.ts) accepts the app's local module. Create one adapter
@@ -244,7 +247,10 @@ unpaired profile can study without a network request. The module must implement
 A collection-only host can pass `collection: createExpoCollection(db)` to
 `createProfileAdapter`. The package root has no dependency on Expo.
 
-Both channels use the shared relay pipeline. The [native request adapter](src/expo/connection.ts)
+[The profile](src/expo/profile.ts) connects the local table feed, upload receipts,
+review comparisons and attachment history. It can inspect stored versions while
+transfers are paused. Both channels use the shared relay pipeline and
+[portable packet encoding](src/expo/codec.ts) on Hermes. The [native request adapter](src/expo/connection.ts)
 passes a request ID, URL, headers and optional JSON body to the open profile.
 The native module validates the endpoint, attaches the bearer credential, refuses
 redirects and cancels a request by ID. Only sealed packets cross this boundary.
@@ -256,10 +262,13 @@ The [installer](../anki-core/native/src/media/install.rs) can resume between a
 rename and a database commit, and preserves intervening edits. Keep those
 decisions in one place on both desktop and mobile.
 
+For initial enrollment, [publishExpoSnapshot](src/expo/enrollment.ts) reads one
+sealed object at a time through the app's Expo FileSystem adapter. Publication
+keeps the original nonce and staged plan through an interrupted response.
 For pairing, rotation and rebuilds, call [`installExpoSnapshot`](src/expo/snapshot.ts)
 with the local module, the installation mode and the invitation code or file URI.
 The module creates a staged copy. The client verifies its confirmed history and
-replays any stranded edits before asking the module to publish it. On failure
+[replays stranded edits](src/relay/recovery.ts) with the same loop as desktop before asking the module to publish it. On failure
 the module discards only the staged copy.
 
 [Desktop and web](../../apps/web/src/components/sync/workspace-sync.ts) reach

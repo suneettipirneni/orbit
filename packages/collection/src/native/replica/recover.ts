@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { rm } from "node:fs/promises";
 import { openCollection } from "@orbit/anki-core";
 import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
-import { createRelayAdapter, syncRecovery, type OutboxPage } from "@orbit/sync-client";
+import { replayRecovery, type OutboxPage } from "@orbit/sync-client";
 import { replica } from "../orbit-sync.ts";
 import type { SnapshotConfig } from "./confirmed.ts";
 
@@ -24,29 +24,16 @@ export async function recoverOutbox(
     // Rust selects the first unresolved operation using the staged
     // receipt log. Keep one bounded page until replay changes the cursor.
     const pending = () => db.invoke<OutboxPage>("OrbitSync", { action: "recoveryPending" });
-    let upload = pending();
-    const adapter = createRelayAdapter({
-      url: config.url,
-      token: config.token,
-      readAhead: false,
-      store: {
-        pending: () => upload,
+    await replayRecovery(
+      { url: config.url, token: config.token },
+      {
+        pending,
         status: local.status,
         apply: local.applyCooperatively,
         applyGroup: local.applyGroup,
       },
-    });
-    for (;;) {
-      signal.throwIfAborted();
-      const before = local.status().cursor;
-      const page = await adapter.step(false, signal);
-      if (syncRecovery(page) || page.pending)
-        throw Error("Recovery stopped before all decisions were confirmed.");
-      upload = pending();
-      if (!page.more && !upload.packets.length) break;
-      if (page.cursor <= before)
-        throw Error("The relay did not confirm the next recovery operation.");
-    }
+      signal,
+    );
     db.invoke("OrbitSync", { action: "finishRecovery" });
   }
   await rm(scratch);

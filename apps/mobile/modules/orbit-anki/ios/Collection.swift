@@ -28,12 +28,7 @@ actor Collection {
     // any committed prefix required a new review read, even across yields.
     private(set) var reviewRevision: UInt64 = 0
     var inverses: [Int: [HistoryEvent]] = [:]
-    private enum Matches {
-        case all(before: String, remaining: Int)
-        case filtered(ArraySlice<String>)
-    }
-    private var searches: [String: (Matches, Int)] = [:]
-    private let pageSize = 60
+    private var searches: [String: [String]] = [:]
 
     let widgetFile: URL?
     var widgetRefresh: Task<Void, Never>?
@@ -231,60 +226,30 @@ actor Collection {
 }
 
 extension Collection {
-    // Keep filtered ID snapshots here, scoped to the focused search. For the
-    // default view the last primary key is enough to fetch each successive page.
-    func browse(_ text: String, scope: String, deckID: String?) throws -> CardPage {
+    func openCardSearch(_ text: String, scope: String, deckID: String?) throws -> CardSearch {
         let token = UUID().uuidString
-        if text.isEmpty && scope.isEmpty && deckID == nil {
-            let total = try rows("SELECT count(*) FROM cards", []).first?.first as? Int ?? 0
-            return try allCards(before: nil, remaining: total, total: total, token: token)
-        }
         let ids = try search(text, scope: scope, deckID: deckID)
-        return try filteredCards(ids[...], total: ids.count, token: token)
+        searches[token] = ids
+        return CardSearch(token: token, total: ids.count)
     }
 
-    func more(_ token: String) throws -> CardPage {
-        guard let (matches, total) = searches[token] else {
-            throw OrbitError("This search has ended.")
-        }
-        switch matches {
-        case let .all(before, remaining):
-            return try allCards(before: before, remaining: remaining, total: total, token: token)
-        case let .filtered(ids):
-            return try filteredCards(ids, total: total, token: token)
-        }
-    }
+    func endSearch(_ token: String) { searches[token] = nil }
 
-    func endSearch(_ token: String) {
-        searches[token] = nil
-    }
-
-    private func allCards(before: String?, remaining: Int, total: Int, token: String) throws -> CardPage {
-        let found: [[Any]]
-        if let before {
-            found = try rows("SELECT id FROM cards WHERE id < ? ORDER BY id DESC LIMIT ?", [before, pageSize])
-        } else {
-            found = try rows("SELECT id FROM cards ORDER BY id DESC LIMIT ?", [pageSize])
+    func readCardPage(_ token: String?, offset: Int, before: String?, limit: Int) throws -> CardPage {
+        guard (1...100).contains(limit), offset >= 0 else { throw OrbitError("Invalid card range.") }
+        if let token {
+            guard let matches = searches[token] else { throw OrbitError("This search has ended.") }
+            let ids = Array(matches.dropFirst(offset).prefix(limit))
+            return try CardPage(rows: page(ids), total: nil, consumed: ids.count)
         }
+        let total = before == nil ? try rows("SELECT count(*) FROM cards", []).first?.first as? Int : nil
+        let found = try before.map {
+            try rows("SELECT id FROM cards WHERE id < ? ORDER BY id DESC LIMIT ?", [$0, limit])
+        } ?? rows("SELECT id FROM cards ORDER BY id DESC LIMIT ?", [limit])
         let ids = found.compactMap { ($0[0] as? Int).map(String.init) }
-        let result = try page(ids)
-        if let last = ids.last, remaining > ids.count {
-            searches[token] = (.all(before: last, remaining: remaining - ids.count), total)
-        } else {
-            endSearch(token)
-        }
-        return CardPage(rows: result, total: total, cursor: searches[token] == nil ? nil : token)
+        return try CardPage(rows: page(ids), total: total, consumed: ids.count)
     }
 
-    private func filteredCards(_ ids: ArraySlice<String>, total: Int, token: String) throws -> CardPage {
-        let result = try page(Array(ids.prefix(pageSize)))
-        let rest = ids.dropFirst(pageSize)
-        searches[token] = rest.isEmpty ? nil : (.filtered(rest), total)
-        return CardPage(rows: result, total: total, cursor: rest.isEmpty ? nil : token)
-    }
-
-    // Read the catalogs, not the first page of cards. Parent tags can match
-    // a whole branch even when no note carries the parent by itself.
     func filterValues(_ field: String) throws -> [String] {
         let sql: StaticString
         switch field {
@@ -294,19 +259,7 @@ extension Collection {
         case "card": sql = "SELECT name FROM templates"
         default: throw OrbitError("Unknown filter field.")
         }
-        var names: [String: String] = [:]
-        for row in try rows(sql, []) {
-            guard var name = row.first as? String else { continue }
-            if field == "deck" { name = name.replacingOccurrences(of: "\u{1f}", with: "::") }
-            names[name.lowercased()] = name
-            if field == "tag" {
-                while let separator = name.range(of: "::", options: .backwards) {
-                    name = String(name[..<separator.lowerBound])
-                    names[name.lowercased()] = name
-                }
-            }
-        }
-        return names.values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return try rows(sql, []).compactMap { $0.first as? String }
     }
 
     func search(_ text: String, scope: String, deckID: String?) throws -> [String] {
@@ -332,9 +285,7 @@ extension Collection {
             guard let id = row[0] as? Int, let deck = row[1] as? String,
                   let first = row[2] as? String, let tags = row[3] as? String else { return nil }
             let title: String = try call("StripHtml", ["text": first, "mode": "PRESERVE_MEDIA_FILENAMES"]).read("val")
-            return CardRow(id: String(id), deck: deck.replacingOccurrences(of: "\u{1f}", with: " › "),
-                           title: title.isEmpty ? "Untitled card" : title,
-                           marked: tags.lowercased().split(separator: " ").contains("marked"), queue: row[4] as? Int ?? 0)
+            return CardRow(id: String(id), deck: deck, title: title, tags: tags, queue: row[4] as? Int ?? 0)
         }
     }
 

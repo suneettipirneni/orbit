@@ -61,28 +61,20 @@ actor OrbitMedia {
         return String(decoding: bytes, as: UTF8.self)
     }
 
-    // Both operations are local reads. A paused relay or a missing
-    // network must never prevent access to a saved recording.
-    func conflictPage(before: Int?, name: String? = nil, owner: Collection) async throws -> String {
-        guard let link = try await owner.attachmentLink(for: folder) else {
-            return #"{"entries":[],"next":null}"#
+    // Keep the directory, key and active review private. Never forward an
+    // arbitrary Rust action, in particular staging, export or seed writes.
+    func journal(_ payload: String, owner: Collection) async throws -> String {
+        guard var input = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object,
+              let action = input["action"] as? String,
+              ["apply", "preview", "conflictPage", "recoverConflict"].contains(action) else {
+            throw OrbitError("Unsupported attachment request.")
         }
-        var input: Object = [:]
-        if let before { input["before"] = before }
-        if let name { input["name"] = name }
-        let page = try command(link, "conflictPage", input)
-        return String(decoding: try JSONSerialization.data(withJSONObject: page), as: UTF8.self)
-    }
-
-    // Keep file I/O on the existing media actor. The editor receives
-    // only a flat filename. The later note save still checks its revision.
-    func recoverConflict(cursor: Int, name: String, digest: String, owner: Collection) async throws -> String {
         guard let link = try await owner.attachmentLink(for: folder) else {
+            if action == "conflictPage" { return "null" }
             throw OrbitError("Reopen the paired collection.")
         }
-        return try command(link, "recoverConflict", [
-            "cursor": cursor, "digest": digest, "name": name
-        ]).read("name")
+        if action == "preview" { input["review"] = review.withLock { $0 } }
+        return String(decoding: try data(link, action, input), as: UTF8.self)
     }
 
     func exportConflict(cursor: Int, digest: String, owner: Collection) async throws -> URL {
@@ -172,20 +164,6 @@ actor OrbitMedia {
         guard try await !owner.transfersPaused() else { throw OrbitError("Transfers paused.") }
         let jobs = try await stage(link, owner: owner)
         let bytes = try data(link, "plan", ["review": review.withLock { $0 }, "deferScan": jobs])
-        return String(decoding: bytes, as: UTF8.self)
-    }
-
-    func apply(owner: Collection, cursor: Int, id: String, body: String) async throws -> String {
-        let link = try await linked(owner)
-        let bytes = try data(link, "apply", ["cursor": cursor, "packet": ["id": id, "body": body]])
-        return String(decoding: bytes, as: UTF8.self)
-    }
-
-    func preview(owner: Collection, head: Int, entries: String, checkpoint: String) async throws -> String {
-        let link = try await linked(owner)
-        let rows = try JSONSerialization.jsonObject(with: Data(entries.utf8))
-        let bytes = try data(link, "preview", ["head": head, "entries": rows, "checkpoint": checkpoint,
-                                              "review": review.withLock { $0 }])
         return String(decoding: bytes, as: UTF8.self)
     }
 

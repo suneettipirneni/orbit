@@ -140,8 +140,6 @@ function mediaBridge(overrides) {
   return createExpoAdapter({
     ...bridge,
     orbitMediaStatus: async () => status(0),
-    orbitPack: (hex) => Buffer.from(hex, "hex").toString("base64"),
-    orbitUnpack: (encoded) => Buffer.from(encoded, "base64").toString("hex"),
     ...overrides,
   }).media;
 }
@@ -197,17 +195,26 @@ for (const checked of [false, true])
           preview: [{ ...entry(3), body: "AAECAwQFBgcICQoLDA3+/w==" }],
         });
       },
-      orbitMediaApply: async (next, _, body) => {
-        assert.equal(body, "000102030405060708090a0b0c0dfeff");
+      orbitMediaJournal: async (request) => {
+        const {
+          action,
+          cursor: next,
+          packet: sealed,
+          head,
+          entries,
+          checkpoint,
+        } = JSON.parse(request);
+        if (action === "preview") {
+          assert.equal(head, 3);
+          assert.equal(entries[0].cursor, 3);
+          assert.equal(checkpoint, digest(3));
+          return '{"changed":["media:early"]}';
+        }
+        assert.equal(action, "apply");
+        assert.deepEqual(sealed, { id: packet(1).id, body: "000102030405060708090a0b0c0dfeff" });
         if (next === 2) return '{"invalidPacket":true}';
         cursor = next;
         return '{"changed":["media:ordered"]}';
-      },
-      orbitMediaPreview: async (head, entries, proof) => {
-        assert.equal(head, 3);
-        assert.equal(JSON.parse(entries)[0].cursor, 3);
-        assert.equal(proof, digest(3));
-        return '{"changed":["media:early"]}';
       },
     });
     const step = () => media.step(false, AbortSignal.timeout(2000));
@@ -330,8 +337,6 @@ for (const scenario of [
           checkpoints: { end: digest(head), head: digest(head) },
         });
       },
-      orbitPack: (hex) => Buffer.from(hex, "hex").toString("base64"),
-      orbitUnpack: (text) => Buffer.from(text, "base64").toString("hex"),
       async orbitSnapshotPending(id) {
         assert.equal(id, "staged");
         return JSON.stringify({

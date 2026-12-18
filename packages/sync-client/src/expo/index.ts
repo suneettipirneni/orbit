@@ -12,3 +12,5 @@ export function createExpoAdapter(db: ExpoSyncModule) {
 }
 
 export { installExpoSnapshot, type ExpoSnapshot } from "./snapshot.ts";
+export { createExpoProfile, type ExpoProfile } from "./profile.ts";
+export { publishExpoSnapshot, type ExpoEnrollment, type EnrollmentPlan } from "./enrollment.ts";
