@@ -17,6 +17,11 @@ pnpm install --frozen-lockfile
 pnpm package:mac
 ```
 
+Run `pnpm install --frozen-lockfile` in each worktree. Orbit uses pnpm's global
+virtual store, so matching dependencies share one installation while workspace
+links stay local. If `pnpm store path` points inside the checkout, run the install
+with write access to your user-level pnpm store.
+
 Open `apps/desktop/dist/Orbit.app`. Packaging writes a local ad-hoc signature and a
 time-based build number. The bundle is not notarized, and this process does not
 claim byte-identical signed artifacts across machines.

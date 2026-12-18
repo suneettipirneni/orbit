@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 
 const checkout = process.argv[2];
@@ -10,12 +11,12 @@ if (!checkout)
   throw Error("Pass a checkout of https://github.com/theKashey/react-remove-scroll-bar");
 const revision = "8ca9ba5ea52de03308fe8ced94f7b159a44d28ff";
 const root = resolve(import.meta.dirname, "../../..");
-const store = join(root, "node_modules/.pnpm");
-const installations = readdirSync(store).filter((name) =>
-  name.startsWith("react-remove-scroll-bar@2.3.8_"),
-);
-assert.equal(installations.length, 1, "Expected one installed 2.3.8 variant");
-const installed = join(store, installations[0]!, "node_modules/react-remove-scroll-bar");
+// Follow Orbit's dependency chain so other checkouts' variants cannot affect verification.
+let entry = join(root, "packages/ui/package.json");
+for (const name of ["cmdk", "@radix-ui/react-dialog", "react-remove-scroll"]) {
+  entry = createRequire(entry).resolve(name);
+}
+const installed = dirname(createRequire(entry).resolve("react-remove-scroll-bar/package.json"));
 const hash = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const upstream = (path: string) =>
   execFileSync("git", ["-C", checkout, "show", `${revision}:${path}`]);
