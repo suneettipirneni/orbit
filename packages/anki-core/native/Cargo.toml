@@ -14,11 +14,11 @@ crate-type = ["cdylib"]
 # Exercise the same C entry points as iOS from SwiftPM on macOS. The
 # default Mac build remains the Node addon used by the desktop app.
 swift-host = []
-commit-probe = ["rusqlite/hooks", "dep:libc"]
+commit-probe = ["rusqlite/hooks"]
 
 [dependencies]
 sync-sqlite = { path = "../../sync-client/sqlite" }
-libc = { version = "0.2", optional = true }
+libc = "0.2"
 anki = { path = "../.cache/anki-26.09.4/rslib", features = ["rustls"] }
 anki_proto = { path = "../.cache/anki-26.09.4/rslib/proto" }
 anki_proto_gen = { path = "../.cache/anki-26.09.4/rslib/proto_gen" }

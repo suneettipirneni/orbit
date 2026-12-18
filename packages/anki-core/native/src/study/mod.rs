@@ -4,6 +4,7 @@
 //! accepts the next local action or remote change.
 mod browser;
 mod editor;
+mod effects;
 mod history;
 pub(crate) mod profile;
 mod shelf;
@@ -122,14 +123,23 @@ enum Request {
     ClearHistory,
     Timing,
     Library,
+    Decks,
+    SaveCover {
+        id: String,
+        cover: Value,
+    },
     ReviewDays {
         boundaries: Vec<i64>,
     },
 }
 
 pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
+    execute(db, serde_json::from_str(input).map_err(error)?).map(|value| value.to_string())
+}
+
+fn execute(db: &Backend, request: Request) -> Result<Value, String> {
     use Request::*;
-    let value = match serde_json::from_str(input).map_err(error)? {
+    let value = match request {
         Search { text, scope, deck } => json!(db.search(text, scope, deck)?),
         OpenSearch { text, scope, deck } => db.searches.open(db.search(text, scope, deck)?)?,
         EndSearch { token } => db.searches.end(&token)?,
@@ -161,6 +171,27 @@ pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
             id,
             revision,
         } => db.delete_item(target, id, revision)?,
+        Decks => db.decks()?,
+        SaveCover { id, cover } => {
+            use base64::{engine::general_purpose::STANDARD, Engine};
+            db.command("GetDeck", json!({"did":id}))?;
+            let mut items = db.command("OrbitSync", json!({"action":"libraryItems"}))?;
+            let covers = items["orbitDeckCovers"]
+                .as_object_mut()
+                .ok_or_else(|| error("Missing deck covers."))?;
+            if cover.is_null() {
+                covers.remove(&id);
+            } else {
+                let art = crate::sync::library::item("orbitDeckCovers", &id, &cover)
+                    .ok_or_else(|| error("Invalid cover."))?;
+                covers.insert(id, art);
+            }
+            let bytes = serde_json::to_vec(covers).map_err(error)?;
+            db.command(
+                "SetConfigJson",
+                json!({"key":"orbitDeckCovers","valueJson":STANDARD.encode(bytes),"undoable":true}),
+            )?
+        }
         Library => db.command("OrbitSync", json!({"action":"libraryItems"}))?,
         ReviewDays { boundaries } => db.command(
             "OrbitSync",
@@ -202,7 +233,7 @@ pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
             json!([cutoff, today])
         )?),
     };
-    Ok(value.to_string())
+    Ok(value)
 }
 
 fn text(value: &Value) -> Result<&str, String> {
@@ -212,6 +243,13 @@ fn text(value: &Value) -> Result<&str, String> {
 }
 
 impl Backend {
+    fn decks(&self) -> Result<Value, String> {
+        Ok(
+            self.command("DeckTree", json!({"now":chrono::Utc::now().timestamp()}))?["children"]
+                .take(),
+        )
+    }
+
     fn command(&self, method: &'static str, input: Value) -> Result<Value, String> {
         let result = invoke_json(self, method, &input.to_string())?;
         serde_json::from_str(&result).map_err(error)

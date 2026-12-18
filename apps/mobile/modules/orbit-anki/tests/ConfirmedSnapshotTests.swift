@@ -13,6 +13,17 @@ struct ConfirmedSnapshotTests {
         defer { try? files.removeItem(at: root) }
         let target = root.appending(path: "Replica")
         let (fork, _) = try await URLSession.shared.data(from: url.appending(path: "fork"))
+        // Even a caller skipping the JS checks cannot publish or replay a
+        // staged profile before the relay confirms its exact checkpoint.
+        let pairing = OrbitPairing.shared
+        let unverified = try await pairing.prepare(fork, at: target)
+        await #expect(throws: OrbitError.self) { _ = try await pairing.recovery(unverified.id, .pending) }
+        await #expect(throws: OrbitError.self) {
+            _ = try await pairing.request(unverified.id, headers: [:], body: #"{"cursor":0,"packets":[]}"#)
+        }
+        await #expect(throws: OrbitError.self) { try await pairing.finish(unverified.id, publish: true) }
+        #expect(!files.fileExists(atPath: target.path))
+        #expect(!files.fileExists(atPath: root.appending(path: ".orbit-install").path))
         do {
             try await ExpoClientFixture.install(fork, at: target)
             Issue.record("Installed a snapshot from a different history")

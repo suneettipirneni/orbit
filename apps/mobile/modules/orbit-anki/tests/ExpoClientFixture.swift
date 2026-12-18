@@ -92,9 +92,9 @@ struct ExpoClientFixture {
                     result["body"] = String(decoding: reply.body, as: UTF8.self)
                 }
                 value = result
-            case "recovery": value = try await pairing.recoveryStore(arg(0)).recoveryPending()
-            case "snapshotStatus": value = try await pairing.recoveryStore(arg(0)).orbitLocalStatus()
-            case "snapshotApply": value = try await pairing.recoveryStore(arg(0)).applyEntries(arg(1))
+            case "recovery": value = try await pairing.recovery(arg(0), .pending)
+            case "snapshotStatus": value = try await pairing.recovery(arg(0), .status)
+            case "snapshotApply": value = try await pairing.recovery(arg(0), .apply, arg(1))
             case "finish":
                 try await pairing.finish(arg(0), publish: arg(1))
                 value = NSNull()

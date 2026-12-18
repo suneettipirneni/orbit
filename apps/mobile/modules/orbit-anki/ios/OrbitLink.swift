@@ -30,11 +30,11 @@ struct OrbitLink: Codable, Sendable {
         return origin?.url?.absoluteString
     }
 
-    static func validate(_ url: URL, token: String) throws {
+    static func validate(_ url: URL, token: String? = nil) throws {
         guard url.scheme == "https" || (url.scheme == "http" && url.host == "127.0.0.1"),
               url.host?.isEmpty == false, url.user == nil, url.password == nil,
               (url.path == "/v1/changes" || hosted(url)), url.query == nil, url.fragment == nil,
-              validID(token) else { throw OrbitError("Invalid Orbit Sync endpoint.") }
+              token.map(validID) ?? true else { throw OrbitError("Invalid Orbit Sync endpoint.") }
     }
 
     func validate() throws {

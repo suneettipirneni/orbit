@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import OrbitAnki
 
@@ -11,29 +12,29 @@ private extension Collection {
         return try #require(updated.first?.first as? Int)
     }
 
-    func checkWakeAfterCommit() throws {
+    func checkWakeAfterCommit(_ events: @Sendable () -> [String]) throws {
         _ = try pendingPage(64, after: nil)
         _ = try rows("SELECT id FROM cards LIMIT 1", [])
-        #expect(watchOutbox)
+        #expect(events().isEmpty)
         _ = try rows("""
             CREATE TEMP TRIGGER fail_flag BEFORE INSERT ON orbit_outbox
             BEGIN SELECT RAISE(ABORT,'journal interrupted'); END
             """, [])
         #expect(throws: OrbitError.self) { try flagFirstCard() }
         _ = try rows("DROP TRIGGER fail_flag", [])
-        #expect(watchOutbox)
+        #expect(events().isEmpty)
         _ = try flagFirstCard()
-        #expect(!watchOutbox)
+        #expect(events() == ["onCollectionWake"])
     }
 
     // A saved method can be called from outside the study-set editor.
     // The bridge must discover the write from the committed outbox even
     // when no feature-specific code knows a network poll is in progress.
-    func saveThroughCallback(id: String) throws {
+    func saveThroughCallback(id: String, events: @Sendable () -> [String]) throws {
         let dispatch = self.call
         _ = try pendingPage(64, after: nil)
         _ = try dispatch("OrbitSync", ["action": "studySets"])
-        #expect(watchOutbox)
+        #expect(events().isEmpty)
         let set: Object = ["id": id, "name": "Callback",
                            "refs": [["note_guid": "sample", "card_ord": 0]]]
         let input: Object = ["action": "editStudySet", "edit": ["op": "create", "set": set]]
@@ -42,10 +43,10 @@ private extension Collection {
             BEGIN SELECT RAISE(ABORT,'journal interrupted'); END
             """, [])
         #expect(throws: OrbitError.self) { _ = try dispatch("OrbitSync", input) }
-        #expect(watchOutbox)
+        #expect(events().isEmpty)
         _ = try rows("DROP TRIGGER fail_set", [])
         _ = try dispatch("OrbitSync", input)
-        #expect(!watchOutbox)
+        #expect(events() == ["onCollectionWake"])
     }
 
     func flagAndQueue(_ id: Int) throws -> [Int] {
@@ -60,16 +61,24 @@ extension OrbitSyncTests {
     @Test func rawWriteWakesIdlePoll() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let (author, _) = try await replicas(at: root)
-        try await author.checkWakeAfterCommit()
+        _ = try await replicas(at: root)
+        let events = Mutex<[String]>([])
+        let author = Collection(folder: root.appending(path: "A"), wakeSync: { name in
+            events.withLock { $0.append(name) }
+        })
+        try await author.checkWakeAfterCommit { events.withLock { $0 } }
     }
 
     @Test func savedCommandWakesIdlePollAfterCommit() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let (author, reader) = try await replicas(at: root)
+        let (_, reader) = try await replicas(at: root)
+        let events = Mutex<[String]>([])
+        let author = Collection(folder: root.appending(path: "A"), wakeSync: { name in
+            events.withLock { $0.append(name) }
+        })
         let id = UUID().uuidString.lowercased()
-        try await author.saveThroughCallback(id: id)
+        try await author.saveThroughCallback(id: id) { events.withLock { $0 } }
         let packet = try await author.firstChange()
         _ = try await reader.applyOrbit(1, id: packet.id, body: packet.body, verdict: "accepted")
         #expect(try await reader.studySet(id).name == "Callback")

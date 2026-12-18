@@ -20,3 +20,4 @@ export { createExpoProfile, type ExpoProfile } from "./profile.ts";
 export { publishExpoSnapshot, type ExpoEnrollment, type EnrollmentPlan } from "./enrollment.ts";
 
 export { selectBinaryCodec } from "../relay/binary-codec.ts";
+export { readExpoInvitation } from "./invitation.ts";

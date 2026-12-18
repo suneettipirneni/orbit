@@ -9,14 +9,14 @@
 
 import type { RotationSource } from "@orbit/collection/native/replica";
 import { createHmac, randomBytes } from "node:crypto";
-import { objectWriter } from "./objects.ts";
+import { createSeedWriter } from "@orbit/anki-core";
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { recordMediaSeed } from "./media.ts";
 import { chunkSize, endpoint, type Invite, type Manifest, type SeedFile } from "./format.ts";
 
 // Pairing uses a fresh key, separate from the long-lived change stream.
-// CryptoKit's combined representation is nonce || ciphertext || tag.
+// Both publishers use the shared core's nonce || ciphertext || tag format.
 export async function publishSeed(
   folder: string,
   relay: string,
@@ -27,13 +27,13 @@ export async function publishSeed(
   const objects = join(relay, "objects");
   await mkdir(objects, { mode: 0o700 });
   const secret = randomBytes(32);
-  const { store, put } = objectWriter(objects, secret);
-  const database = await store(folder, "collection.anki2");
+  const writer = createSeedWriter(objects, secret);
+  const database = await writer.file(join(folder, "collection.anki2"));
   const media: SeedFile[] = [];
   const directory = join(folder, "collection.media");
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (!entry.isFile()) throw Error("Expected a flat media directory.");
-    media.push(await store(directory, entry.name));
+    media.push(await writer.file(join(directory, entry.name)));
   }
   const confirmed = rotation?.confirmed;
   if (
@@ -71,7 +71,7 @@ export async function publishSeed(
       )
       .digest("hex");
   }
-  const manifest = await put(Buffer.from(JSON.stringify(snapshot)), "manifest");
+  const manifest = await writer.manifest(snapshot);
   await recordMediaSeed(folder, media);
   return { version: 2, url, token: config.token, manifest, secret: secret.toString("base64") };
 }

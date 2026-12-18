@@ -17,7 +17,7 @@
 
 pub(crate) mod archive;
 mod capture;
-mod crypto;
+pub(crate) mod crypto;
 pub(crate) mod css;
 mod handoff;
 mod history;
@@ -32,7 +32,7 @@ mod repair;
 mod retired_packs;
 mod retirement;
 mod seed;
-mod seed_chunk;
+pub(crate) mod seed_chunk;
 mod seed_queue;
 pub(crate) mod snapshot;
 mod staging;
@@ -72,6 +72,10 @@ enum Operation {
         before: Option<i64>,
         name: Option<String>,
     },
+    PlanJobs {
+        review: Vec<String>,
+        batch: String,
+    },
     Stage {
         jobs: Vec<jobs::Job>,
     },
@@ -97,13 +101,19 @@ enum Operation {
     SeedFailed {
         id: String,
     },
-    Status,
+    Status {
+        #[serde(default)]
+        saved: u64,
+    },
 }
 
 fn run(req: Request) -> Result<Value> {
     let store = Store::open(req.directory, &req.key)?;
     // Retry interrupted cleanup before a network wait, including offline.
-    if matches!(req.operation, Operation::Pending | Operation::Plan { .. }) {
+    if matches!(
+        req.operation,
+        Operation::Pending | Operation::Plan { .. } | Operation::PlanJobs { .. }
+    ) {
         seed::retry_cleanup(&store);
     }
     match req.operation {
@@ -127,20 +137,25 @@ fn run(req: Request) -> Result<Value> {
             capture::scan(&store, false)?;
             store.pending(None)
         }
-        Operation::Plan { review, defer_scan } => {
-            // A previous step may have saved the encrypted change and its
-            // cursor, then failed to move the file into the live folder.
-            //
-            //   saved receipt -> retry install -> notify the card
-            //   next step     -> plan uploads  -> contact the relay
-            //
-            // Return before scanning or polling. Either can fail, and the
-            // relay has no reason to send an already recorded change again.
-            let installed = install::recover(&store)?;
-            if !installed.is_empty() {
-                return Ok(json!({ "installed": installed }));
+        Operation::Plan { review, defer_scan } => plan(&store, &req.key, review, defer_scan),
+        Operation::PlanJobs { review, batch } => {
+            // Only sealed receipts can retire jobs on the collection owner.
+            // If a later scan fails, the same IDs can safely be staged again.
+            #[derive(Deserialize)]
+            struct Batch {
+                jobs: Vec<jobs::Job>,
+                pending: usize,
             }
-            priority::plan(&store, &req.key, review, defer_scan)
+            let Batch { jobs, pending } =
+                serde_json::from_str(&batch).map_err(|_| "Invalid attachment batch.")?;
+            let count = jobs.len();
+            let ids = if jobs.is_empty() {
+                json!([])
+            } else {
+                handoff::stage(&store, jobs)?["ids"].take()
+            };
+            let next = plan(&store, &req.key, review, pending > count)?;
+            Ok(json!({"ids":ids,"plan":next.to_string()}))
         }
         Operation::Preview {
             review,
@@ -170,8 +185,32 @@ fn run(req: Request) -> Result<Value> {
             seed::failed(&store, &id)?;
             Ok(json!({}))
         }
-        Operation::Status => store.status(),
+        Operation::Status { saved } => {
+            let mut state = store.status()?;
+            let count = state["pending"]
+                .as_u64()
+                .and_then(|n| n.checked_add(saved))
+                .ok_or("Invalid attachment count.")?;
+            state["pending"] = json!(count);
+            Ok(state)
+        }
     }
+}
+
+fn plan(store: &Store, key: &str, review: Vec<String>, defer_scan: bool) -> Result<Value> {
+    // A previous step may have saved the encrypted change and its
+    // cursor, then failed to move the file into the live folder.
+    //
+    //   saved receipt -> retry install -> notify the card
+    //   next step     -> plan uploads  -> contact the relay
+    //
+    // Return before scanning or polling. Either can fail, and the
+    // relay has no reason to send an already recorded change again.
+    let installed = install::recover(store)?;
+    if !installed.is_empty() {
+        return Ok(json!({ "installed": installed }));
+    }
+    priority::plan(store, key, review, defer_scan)
 }
 
 pub fn invoke(input: &str) -> std::result::Result<String, String> {

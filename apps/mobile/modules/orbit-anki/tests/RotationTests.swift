@@ -53,12 +53,20 @@ struct RotationTests {
         // identical cursors but a different final attachment receipt.
         let invite = try JSONDecoder().decode(OrbitInvite.self, from: second)
         let (device, _) = try await invite.claim(at: target)
-        let (manifest, _) = try await SnapshotDownload(invite: device, cache: root).manifestAndLink()
-        let history = try await Collection(folder: target, requiresPairing: true).rotationHistory()
-        let fork = try RotationHistory.Receipt(["cursor": 1, "checkpoint": String(repeating: "0", count: 64)],
-                                               ["cursor": 1, "pending": 0, "conflicts": 0])
-        let other = RotationHistory(paused: true, key: history.key, collection: history.collection, media: fork)
-        #expect(throws: OrbitError.self) { try other.verify(manifest) }
+        let endpoint = device.url.deletingLastPathComponent().appending(path: "objects").appending(path: device.manifest)
+        let manifest = try await RelaySession.send(endpoint, token: device.token, headers: [:], body: nil)
+        try #require(manifest.status == 200)
+        try manifest.body.write(to: root.appending(path: device.manifest))
+        let core = try Backend()
+        let old = try #require(try core.openProfile(in: target, requiresPairing: true))
+        let history = try core.data("OrbitProfile", ["action": "rotationHistory", "folder": target.path, "key": old.key])
+        _ = try core.data("CloseCollection", [:])
+        var other = try #require(try JSONSerialization.jsonObject(with: history) as? Object)
+        other["media"] = ["cursor": 1, "checkpoint": String(repeating: "0", count: 64)] as Object
+        let download: Object = ["invite": try device.bridgeValue(), "cache": root.path, "previous": other]
+        #expect(throws: OrbitError.self) {
+            try core.data("OrbitProfile", ["action": "planSnapshot", "download": download, "linkOnly": true])
+        }
         try await ExpoClientFixture.install(second, at: target, mode: .rotate)
         let newID = try String(contentsOf: account, encoding: .utf8)
         defer { LinkKeychain.remove(newID) }

@@ -111,4 +111,5 @@ test("new sync, media and study actions require review even when the outer RPC s
   check(tables[2], 0, "OrbitStudy", variants("study/mod.rs", "Request"));
   check(tables[2], 1, "OrbitStudy review", variants("study/review.rs", "Command"));
   check(tables[3], 0, "OrbitProfile", variants("study/profile.rs", "Command"));
+  check(tables[4], 0, "Installation", variants("study/profile/install.rs", "Step"));
 });

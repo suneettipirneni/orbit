@@ -1,3 +1,4 @@
+import { uuid } from "expo";
 import { File } from "expo-file-system";
 import { publishExpoSnapshot } from "@orbit/sync-client/expo";
 import type { SyncAccount } from "@orbit/contracts";
@@ -19,7 +20,8 @@ export async function accountFor(login: Login): Promise<SyncAccount> {
 export async function provision(login: Login, progress: (value: string) => void) {
   await publishExpoSnapshot(db, {
     reserve: (nonce) => reserve(login, nonce),
-    read: (folder, digest) => new File(folder, digest).bytes(),
+    file: (root, ...parts) => new File(root, ...parts),
+    uuid: uuid.v4,
     progress(stage) {
       if (stage === "preparing") progress("Preparing your encrypted copy…");
       else if (stage === "publishing") progress("Finishing setup…");

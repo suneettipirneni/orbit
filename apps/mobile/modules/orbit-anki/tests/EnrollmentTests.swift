@@ -16,7 +16,8 @@ struct EnrollmentTests {
         try Data(repeating: 30, count: 1048577).write(to: media)
         let stage = folder.appending(path: "stage")
         let url = URL(string: "https://example.com/v1/changes")!
-        let plan = try await local.prepareEnrollment(url, in: stage)
+        try await local.prepareEnrollment(url, in: stage)
+        let plan = try String(contentsOf: stage.appending(path: "plan"), encoding: .utf8)
         let profile = stage.appending(path: "profile")
         let owner = try Enrollment.read(profile)
         try owner.invite.validate()
@@ -25,10 +26,12 @@ struct EnrollmentTests {
         #expect(!plan.contains(owner.invite.token))
         // Use the normal receiver against the actual ciphertext. The
         // temporary objects folder plays the role of a fully warm cache.
-        let download = SnapshotDownload(invite: owner.invite, cache: stage.appending(path: "objects"))
+        let download: Object = ["invite": try owner.invite.bridgeValue(), "cache": stage.appending(path: "objects").path]
         let restored = stage.appending(path: "restored")
         try FileManager.default.createDirectory(at: restored, withIntermediateDirectories: false)
-        let (link, _) = try await download.restore(in: restored)
+        struct Result: Decodable { let link: OrbitLink }
+        let data = try Backend().data("OrbitProfile", ["action": "restoreSnapshot", "stage": restored.path, "download": download])
+        let link = try JSONDecoder().decode(Result.self, from: data).link
         #expect(try link.key == OrbitLink.read(profile)?.key)
         #expect(try Data(contentsOf: restored.appending(path: "collection.media/planet.jpg")) == Data(contentsOf: media))
         let paired = Collection(folder: profile, requiresPairing: true)

@@ -33,6 +33,8 @@ use {
 struct Backend {
     engine: AnkiBackend,
     preparation: sync::Preparation,
+    polling: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    install: std::sync::Arc<std::sync::Mutex<Option<study::profile::Install>>>,
     searches: study::Searches,
     storage: std::sync::Arc<std::sync::Mutex<Option<study::Storage>>>,
     reviewer: std::sync::Arc<std::sync::Mutex<study::Reviewer>>,
@@ -43,6 +45,8 @@ impl Backend {
         Self {
             engine,
             preparation: Default::default(),
+            polling: Default::default(),
+            install: Default::default(),
             searches: Default::default(),
             storage: Default::default(),
             reviewer: Default::default(),

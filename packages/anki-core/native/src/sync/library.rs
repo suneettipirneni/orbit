@@ -16,7 +16,7 @@ type Items = Map<String, Value>;
 
 // Normalize the previous cover format at the boundary. Never send arbitrary
 // add-on fields from an object occupying one of these config keys.
-fn item(group: &str, name: &str, value: &Value) -> Option<Value> {
+pub(crate) fn item(group: &str, name: &str, value: &Value) -> Option<Value> {
     match group {
         "savedFilters" if !name.trim().is_empty() && value.is_string() => Some(value.clone()),
         "flagLabels"

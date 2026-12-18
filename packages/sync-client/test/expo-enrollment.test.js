@@ -8,15 +8,18 @@ test("Expo retries a lost publication using the same staged profile and approved
   const events = [];
   let created = false;
   let digest = "../owner.json";
+  const ticket = "b".repeat(64);
+  let marker;
   const db = {
-    orbitObjectsDirectory: "file:///sealed",
-    enrollmentNonce: () => "nonce",
-    stageOrbit: async (url) => {
+    orbitEnrollmentDirectory: "file:///stage",
+    stageOrbit: async (url, nonce, resume) => {
+      assert.equal(resume, marker !== undefined);
+      assert.equal(nonce, ticket);
       assert.equal(url, "https://example.com/v1/changes");
-      return JSON.stringify(plan);
     },
     publishingOrbit: async (nonce) => {
-      assert.equal(nonce, "nonce");
+      assert.equal(nonce, ticket);
+      marker = nonce;
       events.push("pending");
     },
     finishOrbit: async () => {
@@ -25,7 +28,7 @@ test("Expo retries a lost publication using the same staged profile and approved
   };
   const options = {
     reserve: async (nonce) => {
-      assert.equal(nonce, "nonce");
+      assert.equal(nonce, ticket);
       return {
         url: "https://example.com/v1/changes",
         created,
@@ -43,13 +46,23 @@ test("Expo retries a lost publication using the same staged profile and approved
         },
       };
     },
-    read: async (folder, name) => {
-      assert.equal(folder, db.orbitObjectsDirectory);
-      assert.equal(name, id);
-      return new Uint8Array([1]);
+    uuid: () => {
+      assert.equal(marker, undefined);
+      return "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB";
+    },
+    file(folder, name, digest) {
+      assert.equal(folder, db.orbitEnrollmentDirectory);
+      if (name === "pending") return { exists: marker !== undefined, text: async () => marker };
+      if (name === "plan") return { text: async () => JSON.stringify(plan) };
+      assert.equal(name, "objects");
+      assert.equal(digest, id);
+      return { bytes: async () => new Uint8Array([1]) };
     },
     progress: (event) => events.push(event),
   };
+  marker = "damaged";
+  await assert.rejects(publishExpoSnapshot(db, options), /Invalid enrollment reservation/);
+  marker = undefined;
   await assert.rejects(publishExpoSnapshot(db, options), /Invalid snapshot object/);
   digest = id;
   const first = publishExpoSnapshot(db, options);
@@ -63,7 +76,6 @@ test("Expo retries a lost publication using the same staged profile and approved
     "pending",
     "publishing",
     "preparing",
-    "pending",
     "publishing",
     "installed",
   ]);

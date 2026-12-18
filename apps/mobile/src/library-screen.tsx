@@ -65,8 +65,9 @@ function Decks({ library }: { library: boolean }) {
     const start = (keep: boolean) =>
       run(async () => {
         try {
-          const summary = await write(() => db.importDeck(uri, keep));
-          Alert.alert("Import complete", summary);
+          const result = await write(() => db.importDeck(uri, keep));
+          const { added, skipped } = JSON.parse(result);
+          Alert.alert("Import complete", added + " notes added, " + skipped + " skipped.");
         } finally {
           dispose();
         }

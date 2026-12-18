@@ -21,16 +21,13 @@ type StudyModule = {
   hasOrbitProfile(): boolean;
   orbitAccountOrigin(): string | null;
   needsOrbitRecovery(): boolean;
-  recoverOrbit(uri: string): Promise<void>;
+  recoverOrbit(invitation: string): Promise<void>;
   canRotateOrbit(): boolean;
   selectOrbitProfile(paired: boolean): void;
   ownsOrbit(): boolean;
   pairingMaterial(renew: boolean): Promise<string>;
-  saveCover(id: string, json: string): Promise<void>;
-  editTicket(): string;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
-  decks(): Promise<string>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
   reviewMediaReady(names: string[]): Promise<boolean>;
 };
@@ -67,7 +64,7 @@ export function report(error: unknown) {
 }
 
 export async function deckTree(): Promise<Deck[]> {
-  const [tree, items] = await Promise.all([db.decks(), study.libraryItems()]);
+  const [tree, items] = await Promise.all([study.decks(), study.libraryItems()]);
   return withCovers(JSON.parse(tree), JSON.parse(items).orbitDeckCovers);
 }
 

@@ -28,12 +28,41 @@ pnpm --filter @orbit/mobile ios
 
 The first build generates the iOS project, installs pods and compiles the pinned Anki engine. Use a local native build because Expo Go lacks the OrbitAnki module. For an installed debug build, restart Metro with `pnpm --filter @orbit/mobile start`. Use `pnpm --filter @orbit/mobile ios --device` with a configured Apple development team for physical devices.
 
+## Native boundaries
+
+The [shared profile code](../../packages/anki-core/native/src/study/profile.rs)
+creates the staged database, signs grants, checks rotation receipts, verifies
+snapshot objects and installs files. Desktop and iOS publish through the same
+[streaming writer](../../packages/anki-core/native/src/study/profile/objects.rs)
+and use the same [media planner](../../packages/anki-core/native/src/media.rs)
+to queue saved attachments before scanning for other changes.
+
+The [installer](../../packages/anki-core/native/src/study/profile/install.rs)
+owns an isolated backend until publication. It checks the relay receipt
+before allowing recovery and checks both histories again before rotation.
+The Expo module supplies private directories and credentials. JavaScript
+receives a public plan and an opaque ID for that attempt.
+
+When the Expo client reads an empty collection queue, the core watches for
+the next committed packet. The module forwards that wake event alongside
+table changes. A rolled-back save leaves the watch active.
+
+Expo FileSystem reads the temporary invitation from the document picker,
+the enrollment retry marker, the public plan and the sealed objects.
+It cleans up disposable deck exports after
+sharing. The native Keychain adapter keeps the existing service and account
+IDs and uses insert-only writes during recovery. A locked device must never
+be mistaken for a missing credential. The database key and owner signing seed
+stay out of JavaScript. URLSession attaches the device token to approved
+endpoints and rejects redirects. The final profile swap uses the platform’s
+atomic directory exchange.
+
 ## Home data
 
 The [shared Home query](../../packages/study-sync/src/home/query.ts) joins
 the scheduler tree with saved covers, recent history and weekly counts.
-[HomeReads.swift](modules/orbit-anki/ios/HomeReads.swift) exposes the clock
-and bounded database reads. TypeScript builds the calendar boundaries and
+[The study client](../../packages/study-sync/src/collection.ts) exposes the
+deck tree, clock and bounded database reads. TypeScript builds the calendar boundaries and
 assembles the screen. Each grade, undo or peer replay reaches the same
 local commit feed, including while review covers the screen. A focused
 screen also refreshes as time passes because a card can become due without

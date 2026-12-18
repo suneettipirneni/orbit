@@ -16,6 +16,7 @@ use super::{
 use crate::Backend;
 use rusqlite::{Connection, Result};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering;
 
 // The ordinary bridge decodes protobuf JSON by method name. Keep its
 // conversion rules for identified writes too, including 64-bit IDs and
@@ -83,8 +84,22 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                 .cancel(db)
                 .and_then(|()| replica::enable(db, &key, &seed))
                 .map(|s| (s, false)),
-            Request::Pending { limit, after } => {
-                outbox::pending(db, limit.unwrap_or(64), after.as_deref()).map(|s| (s, false))
+            Request::Pending {
+                limit,
+                after,
+                watch_outbox,
+            } => {
+                outbox::pending(db, limit.unwrap_or(64), after.as_deref()).map(|page| {
+                    // Arm under the collection lock so a write between the
+                    // empty read and the long poll cannot be missed. An
+                    // empty suffix says nothing about the whole queue.
+                    if watch_outbox {
+                        let idle = after.is_none()
+                            && page["packets"].as_array().is_some_and(Vec::is_empty);
+                        backend.polling.store(idle, Ordering::Relaxed);
+                    }
+                    (page, false)
+                })
             }
             Request::UploadStatus { operation_id } => {
                 outbox::upload_status(db, &operation_id).map(|s| (s, false))
@@ -149,7 +164,18 @@ pub fn invoke(backend: &Backend, input: &str) -> Result<String, String> {
                         Ok((Value::Null, false))
                     })
             }
-            Request::TakeTableChanges => sync_sqlite::take_batch(db).map(|v| (v, false)),
+            Request::TakeTableChanges => sync_sqlite::take_batch(db).map(|mut batch| {
+                // SQL, scheduler calls and callbacks can all produce a
+                // packet. A rolled-back insert must leave the watch armed.
+                if backend.polling.load(Ordering::Relaxed)
+                    && db.is_autocommit()
+                    && outbox::has_pending(db).unwrap_or(false)
+                {
+                    backend.polling.store(false, Ordering::Relaxed);
+                    batch["wake"] = json!(true);
+                }
+                (batch, false)
+            }),
             Request::DeletionPreview { target, id } => {
                 super::deletion::preview(db, target, &id).map(|s| (s, false))
             }

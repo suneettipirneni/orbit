@@ -3,14 +3,14 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useLiveQuery, useQueryError } from "@orbit/sync-client/react";
 import { useFocusEffect } from "expo-router";
-import { db, study, message } from "./collection";
+import { study, message } from "./collection";
 import { syncClient } from "./sync";
 
 // One resource publishes the whole screen. If a grade lands between the
 // scheduler and history reads, the client discards the mixed snapshot.
 const library = syncClient.preload(
   homeQuery({
-    decks: async () => JSON.parse(await db.decks()),
+    decks: async () => JSON.parse(await study.decks()),
     preferences: async () => JSON.parse(await study.libraryItems()),
     timing: async () => JSON.parse(await study.studyTiming()),
     reviews: async (boundaries) => JSON.parse(await study.reviewDays(boundaries)),

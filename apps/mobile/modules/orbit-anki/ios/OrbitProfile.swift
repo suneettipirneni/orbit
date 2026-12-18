@@ -35,14 +35,6 @@ enum OrbitProfile {
         guard !paired || installed else { throw OrbitError("Pair this device first.") }
         UserDefaults.standard.set(paired, forKey: preference)
     }
-
-    static func invitation(_ uri: String) throws -> Data {
-        guard let file = URL(string: uri), file.isFileURL, file.pathExtension.lowercased() == "orbit",
-              let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4096 else {
-            throw OrbitError("Choose a local .orbit invitation.")
-        }
-        return try Data(contentsOf: file)
-    }
 }
 
 // The picker changes the *next* profile. Keep the setting beside the
@@ -50,31 +42,20 @@ enum OrbitProfile {
 // cannot resume a paired copy. Only this actor knows the private folder.
 // Scheduling, retry and the React subscription live in TypeScript.
 extension Collection {
-    static func pauseMarker(in folder: URL) -> URL { folder.appending(path: "orbit-sync.paused") }
-    private var pauseFile: URL { Self.pauseMarker(in: folder) }
-
     func orbitPause(_ value: Bool?) async throws -> Bool? {
         try openIfNeeded()
         guard orbitLink != nil else { return nil }
-        if let value {
-            if value {
-                try Data().write(to: pauseFile, options: .atomic)
-                for task in relayTasks.values { task.cancel() }
-                await transfers.wake()
-            } else {
-                do { try FileManager.default.removeItem(at: pauseFile) }
-                catch CocoaError.fileNoSuchFile { }
-            }
+        let paused = try transfersPaused(value)
+        if value == true {
+            for task in relayTasks.values { task.cancel() }
+            await transfers.wake()
         }
-        return try transfersPaused()
+        return paused
     }
 
-    // A locked or unreadable folder cannot grant permission to send.
-    func transfersPaused() throws -> Bool {
-        do {
-            _ = try FileManager.default.attributesOfItem(atPath: pauseFile.path)
-            return true
-        } catch CocoaError.fileReadNoSuchFile { return false }
-          catch CocoaError.fileNoSuchFile { return false }
+    func transfersPaused(_ value: Bool? = nil) throws -> Bool {
+        var request: Object = ["action": "pause", "folder": folder.path]
+        request["value"] = value
+        return try call("OrbitProfile", request).read("paused")
     }
 }

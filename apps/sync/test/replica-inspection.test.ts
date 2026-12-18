@@ -99,3 +99,25 @@ test("a failed shelf import rolls back the receipt so a restart can retry it", (
   );
   assert.equal(restarted.status().pending, 1);
 });
+
+test("a committed packet wakes an empty poll once, never an empty suffix", (t) => {
+  const { mac, connect } = fixture(t);
+  const { db } = connect(mac);
+  db.invoke("OrbitSync", { action: "observeTables", rows: true });
+  const drain = () =>
+    db.invoke<{ wake?: boolean }>("OrbitSync", { action: "takeTableChanges" }).wake;
+  const watch = (after?: string) =>
+    db.invoke<{ packets: { id: string }[] }>("OrbitSync", {
+      action: "pending",
+      watchOutbox: true,
+      after,
+    }).packets;
+  assert.deepEqual(watch(), []);
+  assert.equal(drain(), undefined);
+  grade(db, "good");
+  assert.equal(drain(), true);
+  assert.equal(drain(), undefined);
+  const [first] = watch();
+  assert.deepEqual(watch(first.id), []);
+  assert.equal(drain(), undefined);
+});

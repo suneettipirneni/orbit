@@ -32,8 +32,13 @@ extension Collection {
         }
     }
 
+    struct Timing: Decodable, Sendable { let today, cutoff: Int }
+
+    func studyTiming() throws -> Timing {
+        try JSONDecoder().decode(Timing.self, from: studyData(["action": "timing"]))
+    }
+
     private func widgetSnapshot() throws -> WidgetSnapshot {
-        let tree = try decks()
         let timing = try studyTiming()
         let end = Date(timeIntervalSince1970: Double(timing.cutoff))
         let boundaries = try (-7 ... 0).map { offset in
@@ -42,17 +47,10 @@ extension Collection {
             }
             return Int(date.timeIntervalSince1970 * 1000)
         }
-        let days = try reviewDays(boundaries)
-        var forecast = Array(repeating: 0, count: 7)
-        for row in try scheduledCounts(today: timing.today, cutoff: timing.cutoff) {
-            forecast[row[0]] = row[1]
-        }
-        return WidgetSnapshot(
-            dayStart: Date(timeIntervalSince1970: Double(boundaries[6]) / 1000), nextDay: end,
-            newCards: tree.reduce(0) { $0 + $1.newCount },
-            learning: tree.reduce(0) { $0 + $1.learnCount },
-            review: tree.reduce(0) { $0 + $1.reviewCount },
-            answers: days.map(\.count), studySeconds: (days.last?.milliseconds ?? 0) / 1000,
-            forecast: forecast)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return try decoder.decode(WidgetSnapshot.self, from: data("OrbitProfile", [
+            "action": "widget", "today": timing.today, "cutoff": timing.cutoff, "boundaries": boundaries
+        ]))
     }
 }

@@ -49,6 +49,8 @@ pub(super) enum Request {
         edit: sets::Edit,
     },
     Pending {
+        #[serde(default, rename = "watchOutbox")]
+        watch_outbox: bool,
         limit: Option<usize>,
         after: Option<String>,
     },

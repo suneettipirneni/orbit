@@ -29,6 +29,31 @@ export function checkProfileFiles(database: string, media: string, linked: boole
   );
 }
 
+// A trusted publisher selects the files. Only the encrypted objects land
+// in the relay directory. Use the same streaming writer as the Expo host.
+export function createSeedWriter(directory: string, secret: Buffer) {
+  const backend = createBackend("en-US");
+  const key = secret.toString("hex");
+  async function write<T>(source: { file: string } | { manifest: string }): Promise<T> {
+    return JSON.parse(
+      await backend.invokeAsync(
+        "OrbitProfile",
+        JSON.stringify({
+          action: "writeSeed",
+          directory,
+          secret: key,
+          source,
+        }),
+      ),
+    );
+  }
+  return {
+    file: (file: string) =>
+      write<{ name: string; size: number; sha256: string; chunks: string[] }>({ file }),
+    manifest: (manifest: object) => write<string>({ manifest: JSON.stringify(manifest) }),
+  };
+}
+
 // The standalone backend never opens Anki. Its async media work runs on
 // the worker pool and cannot hold the scheduler's lock or delay close().
 export function openMediaJournal(directory: string, key: string) {

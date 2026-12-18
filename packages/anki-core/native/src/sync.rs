@@ -44,7 +44,7 @@ pub(crate) mod grade_commands;
 mod group;
 mod journal;
 mod large_reviews;
-mod library;
+pub(crate) mod library;
 mod local_changes;
 mod media_cleanup;
 mod merge;

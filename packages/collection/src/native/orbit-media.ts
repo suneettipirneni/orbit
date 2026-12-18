@@ -40,9 +40,7 @@ export function openOrbitMedia(
 ) {
   const rpc = openMediaJournal(directory, config.key);
   async function status() {
-    const state = await rpc<MediaState>("status");
-    if (jobs) state.pending += await jobs.count();
-    return state;
+    return rpc<MediaState>("status", { saved: await jobs?.count() });
   }
   const pending = () => rpc<OutboxPage>("pending");
   let review: string[] = [];
@@ -61,8 +59,15 @@ export function openOrbitMedia(
     token: config.token,
     store: {
       async plan() {
-        const deferScan = (await jobs?.stage(rpc, review)) ?? false;
-        return rpc<BlobPlan>("plan", { review, deferScan });
+        if (!jobs) return rpc<BlobPlan>("plan", { review });
+        const texts = review;
+        const batch = await jobs.batch(texts);
+        const { ids, plan } = await rpc<{ ids: string[]; plan: string }>("planJobs", {
+          review: texts,
+          batch: JSON.stringify(batch),
+        });
+        if (ids.length) await jobs.finish(ids);
+        return JSON.parse(plan) as BlobPlan;
       },
       apply,
       status,

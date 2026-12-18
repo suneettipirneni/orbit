@@ -1,6 +1,6 @@
 import { submitCommand } from "@orbit/contracts";
 import { useRef } from "react";
-import { db } from "./collection";
+import { uuid } from "expo";
 
 // Remember one unresolved draft for the lifetime of this editor. If the
 // owner is unavailable even for lookup, a manual Save of the same draft
@@ -12,9 +12,12 @@ export function useEditCommand() {
     submit: (ticket: string) => Promise<string>,
     saved: (ticket: string) => Promise<boolean>,
   ) => {
-    const ticket = last.current?.input === input ? last.current.ticket : db.editTicket();
+    const ticket =
+      last.current?.input === input
+        ? last.current.ticket
+        : uuid.v4().replaceAll("-", "").toLowerCase();
     last.current = { input, ticket };
-    // The Swift editor returns the JSON string "null" on success or
+    // The shared editor returns the JSON string "null" on success or
     // the current revision on a stale write. A failed lookup returns JavaScript null.
     return submitCommand(ticket, submit, async (id) => ((await saved(id)) ? "null" : null));
   };

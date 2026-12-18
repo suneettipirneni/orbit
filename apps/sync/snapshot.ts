@@ -16,7 +16,7 @@ import { installSeedFile, readSeedManifest } from "./pairing/download.ts";
 import { type Owner, verifier } from "./pairing/grants.ts";
 import { objectId } from "./pairing/format.ts";
 import { signRetention, verifyRetention } from "./pairing/membership.ts";
-import { objectWriter } from "./pairing/objects.ts";
+import { createSeedWriter } from "@orbit/anki-core";
 
 export async function snapshot(
   root: string,
@@ -84,14 +84,11 @@ export async function snapshot(
     await verifyReplicaSeed(copy, device.key, 0, { config: device, position, signal });
     await mkdir(objects, { mode: 0o700 });
     try {
-      const { store, put } = objectWriter(objects, key);
-      const database = await store(copy, "collection.anki2");
+      const writer = createSeedWriter(objects, key);
+      const database = await writer.file(join(copy, "collection.anki2"));
       signal.throwIfAborted();
       const confirmed = { base: owner.seed.manifest, ...position };
-      const id = await put(
-        Buffer.from(JSON.stringify({ ...manifest, database, confirmed })),
-        "manifest",
-      );
+      const id = await writer.manifest({ ...manifest, database, confirmed });
       const retention =
         owner.signingSeed &&
         signRetention(owner.signingSeed, position, id, [

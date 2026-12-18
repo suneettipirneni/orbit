@@ -34,138 +34,68 @@ actor OrbitMedia {
         if changed { Task { await wake() } }
     }
 
-    private func mediaCommand(_ link: OrbitLink, _ action: String, _ input: Object) throws -> Data {
-        let backend = try self.backend ?? Backend()
-        self.backend = backend
-        var args = input
-        args["action"] = action
-        args["key"] = link.key
-        args["directory"] = folder.appending(path: "collection.media").path
-        return try backend.data("OrbitMedia", args)
+    private func engine() throws -> Backend {
+        if let backend { return backend }
+        let handle = try Backend()
+        backend = handle
+        return handle
     }
 
-    private func command(_ link: OrbitLink, _ action: String, _ input: Object = [:]) throws -> Object {
-        let data = try mediaCommand(link, action, input)
-        guard let response = try JSONSerialization.jsonObject(with: data) as? Object else {
-            throw OrbitError("Invalid media response.")
-        }
-        return response
+    private func transfer(_ link: OrbitLink, _ work: Object) throws -> Data {
+        var input = work
+        input["directory"] = folder.appending(path: "collection.media").path
+        input["key"] = link.key
+        return try engine().data("OrbitMedia", input)
     }
 
-    // Hydrate the attachment count from disk even when the first request
-    // stalls or the device reopens in airplane mode.
     func localStatus(owner: Collection) async throws -> String {
         guard let link = try await owner.attachmentLink(for: folder) else { return "null" }
-        let state = try await status(link, owner: owner)
-        let bytes = try JSONSerialization.data(withJSONObject: state)
-        return String(decoding: bytes, as: UTF8.self)
-    }
-
-    // Keep the directory, key and active review private. Never forward an
-    // arbitrary Rust action, in particular staging, export or seed writes.
-    func journal(_ payload: String, owner: Collection) async throws -> String {
-        guard var input = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object,
-              let action = input["action"] as? String,
-              ["apply", "preview", "conflictPage", "recoverConflict"].contains(action) else {
-            throw OrbitError("Unsupported attachment request.")
-        }
-        guard let link = try await owner.attachmentLink(for: folder) else {
-            if action == "conflictPage" { return "null" }
-            throw OrbitError("Reopen the paired collection.")
-        }
-        if action == "preview" { input["review"] = review.withLock { $0 } }
-        return String(decoding: try mediaCommand(link, action, input), as: UTF8.self)
-    }
-
-    func exportConflict(cursor: Int, digest: String, owner: Collection) async throws -> URL {
-        guard let link = try await owner.attachmentLink(for: folder) else {
-            throw OrbitError("Reopen the paired collection.")
-        }
-        // Expo can share and then remove this disposable copy. The
-        // private archive path and pairing key stay with the actor.
-        let path: String = try command(link, "exportConflict", [
-            "cursor": cursor, "digest": digest, "cache": URL.cachesDirectory.path
-        ]).read("path")
-        return URL(fileURLWithPath: path)
-    }
-
-    // Both recovery and rotation must inspect the original journal
-    // before the first native command can create a fresh one.
-    static func checkJournal(in folder: URL) throws {
-        _ = try Backend().data("OrbitProfile", ["action": "checkJournal", "folder": folder.path])
-    }
-
-    // Rust checks the journal identity and last receipt before allowing
-    // any transfer. An offline queue can be nonempty during recovery.
-    func verifyJournal(_ link: OrbitLink) throws {
-        _ = try command(link, "status")
-    }
-
-    // The manual inventory scans for edits the idle worker may not
-    // have seen before shutdown. It never sends anything to the relay.
-    func rotationReceipt(_ link: OrbitLink) throws -> RotationHistory.Receipt {
-        let page = try command(link, "pending")
-        let state = try command(link, "status")
-        guard state["receiving"] as? Int == 0, state["seedRemaining"] == nil else {
-            throw OrbitError("Finish downloading attachments before switching keys.")
-        }
-        return try RotationHistory.Receipt(page, state)
-    }
-
-    func verifySeed(_ link: OrbitLink, count: Int) throws {
-        let state = try command(link, "status")
-        guard state["seedRemaining"] as? Int == count else {
-            throw OrbitError("Couldn’t prepare the attachment queue.")
-        }
-    }
-
-    private func status(_ link: OrbitLink, owner: Collection) async throws -> Object {
         let saved = try await owner.attachmentCount()
-        var state = try command(link, "status")
-        let chunks: Int = try state.read("pending")
-        state["pending"] = saved + chunks
-        return state
+        return String(decoding: try transfer(link, ["action": "status", "saved": saved]), as: UTF8.self)
     }
 
-    private func stage(_ link: OrbitLink, owner: Collection) async throws -> Bool {
-        let saved = try await owner.savedAttachments(review: review.withLock { $0 })
-        guard saved.pending > 0 else { return false }
-        // The journal commits encrypted packets and receipts together.
-        // Replaying this batch on restart is safe if the second write fails.
-        let jobs = try JSONSerialization.jsonObject(with: saved.jobs)
-        let ids: [String] = try command(link, "stage", ["jobs": jobs]).read("ids")
-        try await owner.finishAttachments(ids)
-        return saved.pending > ids.count
+    func journal(_ payload: String, owner: Collection) async throws -> String {
+        var input: Object = ["action": "mediaJournal", "payload": payload,
+                             "folder": folder.path, "review": review.withLock { $0 }]
+        input["key"] = try await owner.attachmentLink(for: folder)?.key
+        return String(decoding: try engine().data("OrbitProfile", input), as: UTF8.self)
     }
 
     private func linked(_ owner: Collection) async throws -> OrbitLink {
-        guard let link = try await owner.attachmentLink(for: folder) else {
-            throw OrbitError("No paired collection.")
-        }
+        guard let link = try await owner.attachmentLink(for: folder) else { throw OrbitError("No paired collection.") }
         return link
     }
 
-    // Keep paths, journal keys and the current review text on this actor.
-    // Only the sealed plan and commit results cross into the shared client.
+    func exportConflict(cursor: Int, digest: String, owner: Collection) async throws -> URL {
+        struct Export: Decodable { let path: String }
+        let result = try transfer(await linked(owner), [
+            "action": "exportConflict", "cursor": cursor, "digest": digest, "cache": URL.cachesDirectory.path
+        ])
+        return URL(fileURLWithPath: try JSONDecoder().decode(Export.self, from: result).path)
+    }
+
     func plan(owner: Collection) async throws -> String {
+        struct Staged: Decodable { let ids: [String]; let plan: String }
         let link = try await linked(owner)
         guard try await !owner.transfersPaused() else { throw OrbitError("Transfers paused.") }
-        let jobs = try await stage(link, owner: owner)
-        let bytes = try mediaCommand(link, "plan", ["review": review.withLock { $0 }, "deferScan": jobs])
-        return String(decoding: bytes, as: UTF8.self)
+        let texts = review.withLock { $0 }
+        let batch = try await owner.savedAttachments(review: texts)
+        let staged = try JSONDecoder().decode(Staged.self, from: transfer(link, [
+            "action": "planJobs", "batch": batch, "review": texts
+        ]))
+        if !staged.ids.isEmpty { try await owner.finishAttachments(staged.ids) }
+        return staged.plan
     }
 
     func seed(owner: Collection, id: String, bytes: Data?) async throws -> String {
         let link = try await linked(owner)
         guard OrbitLink.validID(id), let key = link.seedKey else { throw OrbitError("Invalid seed.") }
-        guard let bytes else {
-            _ = try command(link, "seedFailed", ["id": id])
-            return "{}"
+        if let bytes {
+            guard (29...8 * 1024 * 1024).contains(bytes.count), try await !owner.transfersPaused() else {
+                throw OrbitError("Cannot install attachment.")
+            }
+            try bytes.write(to: folder.appending(path: "orbit-media/seed.chunk"), options: .atomic)
         }
-        guard (29...8 * 1024 * 1024).contains(bytes.count), try await !owner.transfersPaused() else {
-            throw OrbitError("Cannot install attachment.")
-        }
-        try bytes.write(to: folder.appending(path: "orbit-media/seed.chunk"), options: .atomic)
-        return String(decoding: try mediaCommand(link, "seedChunk", ["id": id, "secret": key]), as: UTF8.self)
+        return String(decoding: try transfer(link, ["action": bytes == nil ? "seedFailed" : "seedChunk", "id": id, "secret": key]), as: UTF8.self)
     }
 }

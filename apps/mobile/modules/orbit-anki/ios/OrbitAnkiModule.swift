@@ -58,8 +58,8 @@ public final class OrbitAnkiModule: Module {
             guard OrbitProfile.installed else { return false }
             return try LinkRecovery.missingAccount(in: OrbitPairing.paired) != nil
         }
-        AsyncFunction("recoverOrbit") { (uri: String) async throws in
-            try await OrbitPairing.shared.recover(OrbitProfile.invitation(uri))
+        AsyncFunction("recoverOrbit") { (source: String) async throws in
+            try await OrbitPairing.shared.recover(Data(source.utf8))
             try OrbitProfile.choose(true)
         }
         // The next-launch preference can change while a review is open.
@@ -71,7 +71,7 @@ public final class OrbitAnkiModule: Module {
             guard db.folder == URL.applicationSupportDirectory, mode == "rotate" || mode == "rebuild" else {
                 throw OrbitError("Open your original local collection first.")
             }
-            let invite = try OrbitProfile.invitation(source)
+            let invite = Data(source.utf8)
             return try await json(pairing.prepare(invite, mode: mode == "rotate" ? .rotate : .rebuild))
         }
         AsyncFunction("orbitSnapshotRequest") { (id: String, headers: [String: String], body: String) async throws -> Object in
@@ -79,13 +79,13 @@ public final class OrbitAnkiModule: Module {
             return ["status": reply.status, "headers": reply.headers, "body": String(decoding: reply.body, as: UTF8.self)]
         }
         AsyncFunction("orbitSnapshotPending") { (id: String) async throws -> String in
-            try await pairing.recoveryStore(id).recoveryPending()
+            try await pairing.recovery(id, .pending)
         }
         AsyncFunction("orbitSnapshotStatus") { (id: String) async throws -> String in
-            try await pairing.recoveryStore(id).orbitLocalStatus()
+            try await pairing.recovery(id, .status)
         }
         AsyncFunction("orbitSnapshotApply") { (id: String, entries: String) async throws -> String in
-            try await pairing.recoveryStore(id).applyEntries(entries)
+            try await pairing.recovery(id, .apply, entries)
         }
         AsyncFunction("finishOrbitSnapshot") { (id: String, publish: Bool) async throws in
             try await pairing.finish(id, publish: publish)
@@ -95,30 +95,25 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("pairingMaterial") { (renew: Bool) throws -> String in
             try EnrollmentStage.material(renew: renew)
         }
-        Function("enrollmentNonce") { () throws -> String in
-            if FileManager.default.fileExists(atPath: EnrollmentStage.pending.path) {
-                return try String(contentsOf: EnrollmentStage.pending, encoding: .utf8)
-            }
-            return Enrollment.random()
-        }
-        AsyncFunction("stageOrbit") { (endpoint: String) async throws -> String in
+        Constant("orbitEnrollmentDirectory") { EnrollmentStage.root.absoluteString }
+        AsyncFunction("stageOrbit") { (endpoint: String, nonce: String, resume: Bool) async throws in
             guard db.folder == URL.applicationSupportDirectory, !OrbitProfile.installed,
-                  let url = URL(string: endpoint), OrbitLink.hosted(url) else { throw OrbitError("Open your local collection first.") }
-            let plan = EnrollmentStage.root.appending(path: "plan")
-            if FileManager.default.fileExists(atPath: EnrollmentStage.pending.path) {
-                guard try OrbitLink.read(EnrollmentStage.profile)?.url == url else {
+                  let url = URL(string: endpoint), OrbitLink.hosted(url), OrbitLink.validID(nonce) else {
+                throw OrbitError("Open your local collection first.")
+            }
+            guard FileManager.default.fileExists(atPath: EnrollmentStage.pending.path) == resume else {
+                throw OrbitError("The staged enrollment changed. Retry setup.")
+            }
+            if resume {
+                guard try String(contentsOf: EnrollmentStage.pending, encoding: .utf8) == nonce,
+                      try OrbitLink.read(EnrollmentStage.profile)?.url == url else {
                     throw OrbitError("Sign in with the account that started setup.")
                 }
-                return try String(contentsOf: plan, encoding: .utf8)
+                return
             }
             try EnrollmentStage.discard()
-            let result = try await db.prepareEnrollment(url, in: EnrollmentStage.root)
-            try Data(result.utf8).write(to: plan)
-            return result
+            try await db.prepareEnrollment(url, in: EnrollmentStage.root)
         }
-        // Expo FileSystem reads sealed objects by digest. Compute the URL
-        // on each launch because iOS can relocate the app container.
-        Constant("orbitObjectsDirectory") { EnrollmentStage.root.appending(path: "objects").absoluteString }
         AsyncFunction("publishingOrbit") { (nonce: String) throws in
             try Data(nonce.utf8).write(to: EnrollmentStage.pending, options: .atomic)
         }
@@ -126,9 +121,6 @@ public final class OrbitAnkiModule: Module {
             try FileManager.default.moveItem(at: EnrollmentStage.profile, to: OrbitPairing.paired)
             try OrbitProfile.choose(true)
             try? FileManager.default.removeItem(at: EnrollmentStage.root)
-        }
-        AsyncFunction("saveCover") { (id: String, json: String) async throws in
-            try await db.saveCover(id, json: json)
         }
         // Status reads use disk alone. The first library view can show
         // "2 changes saved" in airplane mode after a cold start. The
@@ -183,16 +175,12 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("study") { (input: String) async throws -> String in
             try await db.study(input)
         }
-        Function("editTicket") { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
         AsyncFunction("importDeck") { (uri: String, scheduling: Bool) async throws -> String in
             guard let file = URL(string: uri), file.isFileURL else { throw OrbitError("Choose a local deck file.") }
             return try await db.importDeck(file, keepScheduling: scheduling)
         }
         AsyncFunction("exportDeck") { (id: String) async throws -> String in
             try await db.exportDeck(id).absoluteString
-        }
-        AsyncFunction("decks") { () async throws -> String in
-            try await json(db.decks())
         }
         AsyncFunction("reviewMediaReady") { (names: [String]) async -> Bool in
             db.reviewMediaReady(names)

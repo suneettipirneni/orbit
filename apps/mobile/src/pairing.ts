@@ -1,3 +1,4 @@
+import { readExpoInvitation } from "@orbit/sync-client/expo";
 import { installSnapshot } from "./sync";
 import { router } from "expo-router";
 import { Alert, Linking } from "react-native";
@@ -18,26 +19,24 @@ async function pair(mode: "recover" | "rotate" | "rebuild") {
   const result = await getDocumentAsync({ copyToCacheDirectory: true });
   if (result.canceled) return;
   const { uri, name } = result.assets[0];
-  // Only the native installer decodes this invitation. Discard the picker's
-  // temporary copy on every exit, leaving the original in Files untouched.
+  // Leave the original in Files untouched, even when installation fails.
   const temporary = new File(uri);
   try {
-    if (!name.toLowerCase().endsWith(".orbit"))
-      throw Error("Choose the join.orbit file created on your Mac.");
+    const invitation = await readExpoInvitation(temporary, name);
     if (mode === "rebuild") {
-      await installSnapshot("rebuild", uri);
+      await installSnapshot("rebuild", invitation);
       Alert.alert(
         "Paired collection recovered",
         "Close and reopen Orbit to check reviews and conflicts. The previous copy is archived on this device.",
       );
     } else if (mode === "rotate") {
-      await installSnapshot("rotate", uri);
+      await installSnapshot("rotate", invitation);
       Alert.alert(
         "New keys installed",
         "Close and reopen Orbit to use the new enrollment. The previous paired collection is archived on this device.",
       );
     } else if (mode === "recover") {
-      await db.recoverOrbit(uri);
+      await db.recoverOrbit(invitation);
       Alert.alert(
         "Sync access restored",
         "Close and reopen Orbit to continue with your saved cards and send pending changes.",

@@ -56,7 +56,7 @@ pub fn schema() -> Result<Schema, String> {
 pub const SEED: BlobFiles = BlobFiles {
     directory: "objects",
     inventory: "blob-inventory.sha256",
-    // apps/sync/pairing/objects.ts writes [12-byte nonce][ciphertext][16-byte tag].
+    // The shared snapshot writer emits [12-byte nonce][ciphertext][16-byte tag].
     // Shorter objects are impossible. The device still has to verify the tag.
     min_bytes: 28,
 };

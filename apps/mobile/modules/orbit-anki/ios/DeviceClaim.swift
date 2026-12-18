@@ -23,17 +23,16 @@ extension OrbitInvite {
         }
         try OrbitLink.validate(url, token: key)
         let endpoint = url.deletingLastPathComponent().appending(path: "pair")
-        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.httpMethod = "POST"
-        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode([
-            "client": "ios", "verifier": SHA256.hash(data: Data(key.utf8)).hex
-        ])
-        let (_, response) = try await URLSession.shared.data(for: request, delegate: RelaySession.shared)
-        guard (response as? HTTPURLResponse)?.statusCode == 204 else {
+        let body = try JSONEncoder().encode(["client": "ios", "verifier": SHA256.hash(data: Data(key.utf8)).hex])
+        let reply = try await RelaySession.send(endpoint, token: token, headers: ["Content-Type": "application/json"],
+                                                body: String(decoding: body, as: UTF8.self))
+        guard reply.status == 204 else {
             throw OrbitError("Couldn’t pair. Check account approval and whether the invitation is still valid.")
         }
         return (OrbitInvite(version: version, url: url, token: key, manifest: manifest, secret: secret, base: base), id)
     }
+}
+
+extension SHA256.Digest {
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
 }

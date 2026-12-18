@@ -6,13 +6,6 @@
 
 import Foundation
 
-// Descriptors are the only values crossing actors. The collection owns
-// the note transaction and the media actor owns all upload work.
-struct SavedAttachments: Sendable {
-    let jobs: Data
-    let pending: Int
-}
-
 extension Collection {
     // Use the same validated link for both actors. Looking up Keychain
     // separately on each poll could pair a newly replaced account file
@@ -23,10 +16,9 @@ extension Collection {
         return orbitLink
     }
 
-    func savedAttachments(review: [String]) throws -> SavedAttachments {
-        let batch = try call("OrbitSync", ["action": "mediaJobs", "review": review])
-        let jobs: [Object] = try batch.read("jobs")
-        return try SavedAttachments(jobs: JSONSerialization.data(withJSONObject: jobs), pending: batch.read("pending"))
+    func savedAttachments(review: [String]) throws -> String {
+        let batch = try data("OrbitSync", ["action": "mediaJobs", "review": review])
+        return String(decoding: batch, as: UTF8.self)
     }
 
     func attachmentCount() throws -> Int {

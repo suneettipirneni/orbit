@@ -227,3 +227,58 @@ extension Collection {
         for index in 1...6 { try save(NoteDraft(deckID: deck, fields: ["Item \(index)", "Answer"], tags: "astronomy")) }
     }
 }
+
+struct LibraryItems: Codable, Sendable {
+    let orbitDeckCovers: [String: DeckArt]
+    let savedFilters: [String: String]
+    let flagLabels: [String: String]
+}
+
+struct DeckArt: Codable, Sendable {
+    let tone, scene, symbol, lettering: String
+}
+
+struct Deck: Identifiable, Codable, Sendable {
+    let deckId: String
+    let name: String
+    var children: [Deck]
+    let newCount, learnCount, reviewCount, totalIncludingChildren: Int
+    let filtered: Bool
+    var id: String { deckId }
+    var due: Int { newCount + learnCount + reviewCount }
+    var branch: [Deck] { [self] + children.flatMap(\.branch) }
+}
+
+extension Collection {
+    func libraryItems() throws -> LibraryItems {
+        let data = try studyData(["action": "library"])
+        return try JSONDecoder().decode(LibraryItems.self, from: data)
+    }
+
+    func decks() throws -> [Deck] {
+        try JSONDecoder().decode([Deck].self, from: studyData(["action": "decks"]))
+    }
+
+    func saveCover(_ id: String, json: String) throws {
+        let cover = try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)
+        _ = try studyData(["action": "saveCover", "id": id, "cover": cover])
+    }
+
+    struct Totals: Codable, Sendable {
+        let ratings: [Int]
+        let milliseconds: Int
+        var count: Int { ratings.reduce(0, +) }
+    }
+
+    func reviewDays(_ boundaries: [Int]) throws -> [Totals] {
+        try JSONDecoder().decode([Totals].self, from: studyData([
+            "action": "reviewDays", "boundaries": boundaries,
+        ]))
+    }
+
+    func scheduledCounts(today: Int, cutoff: Int) throws -> [[Int]] {
+        try JSONDecoder().decode([[Int]].self, from: studyData([
+            "action": "scheduledCounts", "today": today, "cutoff": cutoff
+        ]))
+    }
+}

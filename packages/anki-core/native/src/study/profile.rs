@@ -1,5 +1,14 @@
 //! Trusted host operations only. Never expose OrbitProfile to a renderer.
 //! Check the original files before Anki can create empty replacements.
+mod enrollment;
+mod files;
+mod install;
+pub(crate) use install::Install;
+mod journal;
+mod objects;
+mod packages;
+mod rotation;
+mod snapshot;
 use super::*;
 use std::{
     fs,
@@ -10,6 +19,10 @@ use std::{
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 enum Command {
+    Installation {
+        #[serde(flatten)]
+        step: install::Step,
+    },
     CheckFiles {
         database: PathBuf,
         media: PathBuf,
@@ -22,15 +35,80 @@ enum Command {
         folder: PathBuf,
         required: bool,
         key: Option<String>,
+        #[serde(default)]
+        observe: bool,
     },
-    Snapshot {
-        destination: PathBuf,
+    Pause {
+        folder: PathBuf,
+        value: Option<bool>,
+    },
+    Replay {
+        payload: String,
+    },
+    Journal {
+        payload: String,
+        paired: bool,
+    },
+    MediaJournal {
+        payload: String,
+        folder: PathBuf,
+        key: Option<String>,
+        review: Vec<String>,
+    },
+    Widget {
+        today: i64,
+        cutoff: i64,
+        boundaries: Vec<i64>,
+    },
+    Study {
+        input: Value,
+        paired: bool,
+    },
+    ImportDeck {
+        file: PathBuf,
+        scheduling: bool,
+    },
+    ExportDeck {
+        directory: PathBuf,
+        id: String,
+    },
+    Enroll {
+        folder: PathBuf,
+        stage: PathBuf,
+        url: String,
+        client: String,
+    },
+    PairingMaterial {
+        owner: enrollment::Owner,
+        renew: bool,
+    },
+    PlanSnapshot {
+        download: snapshot::Download,
+        #[serde(rename = "linkOnly")]
+        link_only: bool,
+    },
+    RestoreSnapshot {
+        download: snapshot::Download,
+        stage: PathBuf,
+    },
+    RotationHistory {
+        folder: PathBuf,
+        key: String,
+    },
+    MediaReady {
+        folder: PathBuf,
+        names: Vec<String>,
+    },
+    WriteSeed {
+        directory: PathBuf,
+        secret: String,
+        source: objects::Source,
     },
     Verify {
         confirmed: Option<Receipt>,
     },
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct Receipt {
     cursor: u64,
     checkpoint: String,
@@ -85,7 +163,19 @@ fn check_journal(folder: &Path) -> Result<(), String> {
 }
 pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
     use Command::*;
-    match serde_json::from_str(input).map_err(error)? {
+    match serde_json::from_str(input).map_err(|_| error("Invalid profile request."))? {
+        Installation { step } => return install::run(db, step),
+        Pause { folder, value } => {
+            return Ok(json!({"paused":files::pause(&folder, value).map_err(error)?}).to_string())
+        }
+        Replay { payload } => return journal::replay(db, &payload),
+        Journal { payload, paired } => return journal::journal(db, &payload, paired),
+        MediaJournal {
+            payload,
+            folder,
+            key,
+            review,
+        } => return journal::media(&payload, &folder, key, review),
         CheckFiles {
             database,
             media,
@@ -96,6 +186,7 @@ pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
             folder,
             required,
             key,
+            observe,
         } => {
             if required && key.is_none() {
                 return Err(error(
@@ -106,18 +197,75 @@ pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
             let media = folder.join("collection.media");
             check_files(&database, &media, key.is_some())?;
             fs::create_dir_all(&media).map_err(error)?;
-            db.command("OpenCollection",json!({"collectionPath":database,"mediaFolderPath":media,"mediaDbPath":folder.join("collection.media.db2")}))?;
+            db.command(
+                "OpenCollection",
+                json!({
+                    "collectionPath": database, "mediaFolderPath": media,
+                    "mediaDbPath": folder.join("collection.media.db2")
+                }),
+            )?;
             let status = db.command("OrbitSync", json!({"action":"inspectReplica"}))?;
-            match (key,status["state"].as_str()){
-                (None,Some("local"))=>{},
-                (Some(key),Some("paired"))=>{db.command("OrbitSync",json!({"action":"enable","key":key}))?;}
-                (None,_)=>return Err(error("Restore the original Orbit Sync keys for this collection.")),
-                _=>return Err(error("This database is missing its Orbit Sync history. Restore the original paired collection."))
+            match (&key, status["state"].as_str()) {
+                (None, Some("local")) => {},
+                (Some(key), Some("paired")) => {
+                    db.command("OrbitSync", json!({"action":"enable","key":key}))?;
+                }
+                (None, _) => return Err(error("Restore the original Orbit Sync keys for this collection.")),
+                _ => return Err(error("This database is missing its Orbit Sync history. Restore the original paired collection."))
+            }
+            if observe {
+                db.command(
+                    "OrbitStudyStorage",
+                    json!({"folder":folder, "paired":key.is_some()}),
+                )?;
+                db.command("OrbitSync", json!({"action":"observeTables", "rows":true}))?;
             }
         }
-        Snapshot { destination } => {
-            // VACUUM INTO includes the committed WAL without mutating the original.
-            db.select("VACUUM INTO ?", json!([destination]))?;
+        Widget {
+            today,
+            cutoff,
+            boundaries,
+        } => return Ok(effects::widget(db, today, cutoff, boundaries)?.to_string()),
+        Study { input, paired } => return effects::run(db, input, paired),
+        ImportDeck { file, scheduling } => {
+            return Ok(packages::import(db, file, scheduling)?.to_string())
+        }
+        ExportDeck { directory, id } => return Ok(packages::export(db, directory, id)?.to_string()),
+        Enroll {
+            folder,
+            stage,
+            url,
+            client,
+        } => {
+            return enroll(db, &folder, &stage, url, &client).map(|v| v.to_string());
+        }
+        PairingMaterial { owner, renew } => {
+            return Ok(owner.material(renew).map_err(error)?.to_string())
+        }
+        PlanSnapshot {
+            download,
+            link_only,
+        } => return Ok(download.run(None, link_only).map_err(error)?.to_string()),
+        RestoreSnapshot { download, stage } => {
+            if let Some(source) = download.source() {
+                check_journal(source)?;
+            }
+            return Ok(download.run(Some(stage), false).map_err(error)?.to_string());
+        }
+        RotationHistory { folder, key } => {
+            return Ok(rotation::history(db, &folder, key)?.to_string())
+        }
+        MediaReady { folder, names } => {
+            return Ok(json!({"ready":files::ready(&folder,&names)}).to_string())
+        }
+        WriteSeed {
+            directory,
+            secret,
+            source,
+        } => {
+            return Ok(objects::write(&directory, &secret, source)
+                .map_err(error)?
+                .to_string())
         }
         Verify { confirmed } => {
             let state = db.command("OrbitSync", json!({"action":"status"}))?;
@@ -145,4 +293,53 @@ pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
         }
     }
     Ok("{}".into())
+}
+
+// Snapshot the open database including committed WAL pages. Only the
+// independent copy gets a new encrypted outbox.
+fn enroll(
+    db: &Backend,
+    folder: &Path,
+    stage: &Path,
+    url: String,
+    client: &str,
+) -> Result<Value, String> {
+    use crate::{init_backend, BackendInit, Message};
+    if db.command("OrbitSync", json!({"action":"inspectReplica"}))?["state"] != "local" {
+        return Err(error("Already paired."));
+    }
+    let profile = stage.join("profile");
+    let objects = stage.join("objects");
+    for dir in [stage, &profile, &objects] {
+        fs::create_dir(dir).map_err(error)?;
+    }
+    db.select("VACUUM INTO ?", json!([profile.join("collection.anki2")]))?;
+    for name in ["collection.media", "study-sets.json"] {
+        let source = folder.join(name);
+        if metadata(&source)?.is_some() {
+            files::copy(&source, &profile.join(name)).map_err(error)?;
+        }
+    }
+    let key = enrollment::token().map_err(error)?;
+    let input = BackendInit {
+        preferred_langs: vec!["en-US".into()],
+        ..Default::default()
+    };
+    let copy = Backend::new(init_backend(&input.encode_to_vec()).map_err(error)?);
+    copy.command(
+        "OrbitProfile",
+        json!({"action":"open","folder":profile,"required":false}),
+    )?;
+    copy.command("OrbitSync", json!({"action":"enable","key":key}))?;
+    copy.command("CloseCollection", json!({}))?;
+    let mut result = enrollment::publish(&profile, &objects, key, url, client).map_err(error)?;
+    let account = identifier()?;
+    files::write_new(&profile.join("orbit-account"), account.as_bytes()).map_err(error)?;
+    result["account"] = json!(account);
+    files::write_new(
+        &stage.join("plan"),
+        &serde_json::to_vec(&result["plan"]).map_err(error)?,
+    )
+    .map_err(error)?;
+    Ok(result)
 }

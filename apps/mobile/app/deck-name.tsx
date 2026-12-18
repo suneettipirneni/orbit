@@ -11,7 +11,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Cover } from "../src/custom-cover";
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { db, study, report, flatten } from "../src/collection";
+import { study, report, flatten } from "../src/collection";
 import { color, s } from "../src/ui";
 
 export default function DeckName() {
@@ -52,7 +52,7 @@ export default function DeckName() {
           // The cover-only wizard never renames the deck, even if the
           // name changed on another device while the sheet was open.
           if (customize) {
-            await db.saveCover(id, JSON.stringify(draft));
+            await study.saveCover(id, draft ?? null);
             return;
           }
           const result =
@@ -71,7 +71,7 @@ export default function DeckName() {
           const target = id ?? result;
           if (target && draft !== undefined) {
             if (!id) setCreated(target);
-            await db.saveCover(target, JSON.stringify(draft));
+            await study.saveCover(target, draft);
           }
         });
         if (!signal.aborted) router.back();

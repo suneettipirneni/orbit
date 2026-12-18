@@ -1,3 +1,4 @@
+import type { DeckArt } from "@orbit/contracts";
 import type { CardBrowserHost } from "./browser.ts";
 import type { Draft } from "./editor.ts";
 
@@ -45,6 +46,8 @@ export function createStudyClient(host: StudyHost) {
       detail.face.media = host.studyMedia;
       return detail;
     },
+    decks: () => request("decks"),
+    saveCover: (id: string, cover: DeckArt | null) => request("saveCover", { id, cover }),
     libraryItems: () => request("library"),
     studyTiming: () => request("timing"),
     reviewDays: (boundaries: number[]) => request("reviewDays", { boundaries }),

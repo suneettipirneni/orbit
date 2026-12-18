@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import type { ReactNode } from "react";
 import { useDeletion } from "./use-deletion";
 import { useDeckRoutes } from "./layout";
@@ -21,8 +22,13 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
     const id = deck.deckId;
     run(async (signal) => {
       try {
-        const file = await db.exportDeck(id);
-        if (!signal.aborted) await shareAsync(file);
+        const file = new File(await db.exportDeck(id));
+        try {
+          if (!signal.aborted) await shareAsync(file.uri);
+        } finally {
+          // Each export has a dedicated temporary folder, including on cancel.
+          if (file.parentDirectory.name.startsWith("orbit-export-")) file.parentDirectory.delete();
+        }
       } catch (e) {
         report(e);
       }
