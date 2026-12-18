@@ -5,7 +5,7 @@ import test, { type TestContext } from "node:test";
 import type { Page } from "playwright-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import { fixture } from "./fixture.ts";
 
 const options = { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 };
@@ -125,7 +125,7 @@ test(
   async (t) => {
     const { reader, writer, engine, errors, peer, reconnect } = await tabs(t);
     await button(reader, "Start studying Default").click();
-    await button(reader, "Show answer").click();
+    await revealStudyAnswer(reader);
     const frame = activeStudyFrame(reader);
     const face = frame.getByText("The Sun", { exact: true });
     await face.waitFor();
@@ -174,7 +174,7 @@ test(
     await reader.keyboard.press("4");
     assert.equal((await engine.call("library", {})).reviewed, 0);
     await button(reader, "Show updated card").click();
-    await button(reader, "Show answer").click();
+    await revealStudyAnswer(reader);
     await frame.getByText("Our Sun", { exact: true }).waitFor();
     const gradeRefresh = writer.waitForResponse(
       (r) => r.url().endsWith("/api") && r.request().postDataJSON().command === "library",
@@ -278,7 +278,7 @@ test(
     await reader.reload();
     await button(reader, "Resume sync").waitFor();
     await button(reader, "Start studying Default").click();
-    await button(reader, "Show answer").click();
+    await revealStudyAnswer(reader);
     await button(reader, "Easy").click();
     await activeStudyFrame(reader).getByText("Largest planet?", { exact: true }).waitFor();
     await button(reader, "End session").click();
@@ -360,7 +360,7 @@ test(
       return route.continue();
     });
     await button(writer, "Start studying Default").click();
-    await button(writer, "Show answer").click();
+    await revealStudyAnswer(writer);
     await button(writer, "Easy").click();
     await activeStudyFrame(writer).getByText("Largest planet?").waitFor();
     await button(writer, "End session").click();
@@ -385,7 +385,7 @@ test("a recovered grade refreshes the other tab and uploads once", options, asyn
   const { reader, writer, engine, peer, errors, reconnect } = await tabs(t);
   const calls = await loseReply(writer, "gradeStudyCard");
   await button(writer, "Start studying Default").click();
-  await button(writer, "Show answer").click();
+  await revealStudyAnswer(writer);
   // The relay is offline and the reader stays in the background. Only
   // the receipt can tell it to reread the changed review counts.
   const library = reader.waitForResponse(

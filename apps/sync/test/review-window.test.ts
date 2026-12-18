@@ -1,4 +1,4 @@
-import { activeStudyFrame } from "./active-study-frame.ts";
+import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -39,7 +39,7 @@ test(
     const { workspace, review } = await openReviewer(mac, cleanup);
     const frame = activeStudyFrame(review);
     const button = (name: string) => review.getByRole("button", { name, exact: true });
-    await button("Show answer").click();
+    await revealStudyAnswer(review);
     const original = frame.getByText("The Sun", { exact: true });
     await original.waitFor();
     const reads: string[] = [];
@@ -100,7 +100,7 @@ test(
     } finally {
       release();
     }
-    await button("Show answer").click();
+    await revealStudyAnswer(review);
     await frame.getByText("Our Sun", { exact: true }).waitFor();
     // The queue can still point to the same card after a policy change.
     // Preserve the answer but require a fresh set of grading choices.
@@ -109,7 +109,7 @@ test(
     await button("Show updated card").waitFor();
     await frame.getByText("Our Sun", { exact: true }).waitFor();
     await button("Show updated card").click();
-    await button("Show answer").click();
+    await revealStudyAnswer(review);
     await frame.getByText("Our Sun", { exact: true }).waitFor();
     const { ntid } = peer.db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
     updateTemplates(peer.db, Number(ntid), {
@@ -119,7 +119,7 @@ test(
     await button("Show updated card").waitFor();
     assert.equal(await frame.locator("#qa strong").count(), 0);
     await button("Show updated card").click();
-    await button("Show answer").click();
+    await revealStudyAnswer(review);
     await frame.locator("#qa strong").filter({ hasText: "Our Sun" }).waitFor();
     grade(peer.db, "easy");
     await push();
@@ -127,7 +127,7 @@ test(
     await frame.getByText("Our Sun", { exact: true }).waitFor();
     await button("Continue review").click();
     await frame.getByText("Largest planet?", { exact: true }).waitFor();
-    await button("Show answer").click();
+    await revealStudyAnswer(review);
     await frame.getByText("Jupiter, the gas giant", { exact: true }).waitFor();
     grade(peer.db, "easy");
     grade(peer.db, "easy");
@@ -165,7 +165,7 @@ test(
         { timeout: 12000 },
       );
     }
-    await review.getByRole("button", { name: "Show answer", exact: true }).click();
+    await revealStudyAnswer(review);
     await Promise.all([
       confirmed(1),
       review.getByRole("button", { name: "Easy", exact: true }).click(),
@@ -211,7 +211,7 @@ test(
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
     const { app, workspace, review } = await openReviewer(mac, cleanup);
     const button = (name: string) => review.getByRole("button", { name, exact: true });
-    await button("Show answer").click();
+    await revealStudyAnswer(review);
     await button("Easy").click();
     await activeStudyFrame(review).getByText("Largest planet?").waitFor();
     const opening = app.waitForEvent("window", { timeout: 8000 });
