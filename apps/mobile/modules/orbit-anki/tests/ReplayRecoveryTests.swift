@@ -16,29 +16,28 @@ extension OrbitSyncTests {
             rows.append(["cursor": cursor, "id": packet.id, "body": packet.body, "verdict": "accepted"])
             _ = try await mac.applyOrbit(cursor, id: packet.id, body: packet.body, verdict: "accepted")
         }
-        func page(after cursor: Int, damaged: Bool) throws -> RelayPage {
-            var response = rows
+        func batch(_ range: Range<Int>, damaged: Bool) throws -> String {
+            var entries = rows
             if damaged {
-                let body: String = try response[1].read("body")
-                response[1]["body"] = String(body.dropLast()) + (body.last == "0" ? "1" : "0")
+                let body: String = try entries[1].read("body")
+                entries[1]["body"] = String(body.dropLast()) + (body.last == "0" ? "1" : "0")
             }
-            let input: Object = ["head": 3, "changes": Array(response.dropFirst(cursor))]
-            return try RelayPage(JSONSerialization.data(withJSONObject: input), cursor: cursor,
-                                 media: false, submitted: [:])
+            return String(decoding: try JSONSerialization.data(withJSONObject: Array(entries[range])), as: UTF8.self)
         }
+        struct Result: Decodable { let applied: Int }
 
-        // The first rename is visible even though this page did not finish.
-        // The third rename relies on the second, so it must remain invisible.
-        let paused = try await phone.replayOrbit(page(after: 0, damaged: true), after: 0)
-        #expect(paused.cursor == 1 && paused.invalidPacket == 2 && paused.changed && !paused.more)
+        let prefix = try await phone.applyEntries(batch(0..<3, damaged: true))
+        #expect(try JSONDecoder().decode(Result.self, from: Data(prefix.utf8)).applied == 1)
         #expect(try await phone.decks().contains { $0.name == "First" })
         let turn = try #require(try await phone.next(deck.deckId))
         try await phone.grade(turn.id, .good)
         let saved = try await phone.firstChange()
-        let retry = try await phone.replayOrbit(page(after: 1, damaged: true), after: 1)
-        #expect(retry.cursor == 1 && retry.invalidPacket == 2 && !retry.changed && retry.pending == 1)
-        let recovered = try await phone.replayOrbit(page(after: 1, damaged: false), after: 1)
-        #expect(recovered.cursor == 3 && recovered.invalidPacket == nil && recovered.pending == 1)
+        let retry = try await phone.applyEntries(batch(1..<2, damaged: true))
+        #expect(retry.contains("invalidPacket"))
+        #expect(try await phone.pendingOperations() == 1)
+        let fixed = try await phone.applyEntries(batch(1..<3, damaged: false))
+        #expect(try JSONDecoder().decode(Result.self, from: Data(fixed.utf8)).applied == 2)
+        #expect(try await phone.pendingOperations() == 1)
         // A grade also changes this deck's daily counters. Until its
         // own grade comes back at 4, the phone keeps the working deck
         // row on screen. The confirmed row already includes rename 3.

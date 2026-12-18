@@ -111,6 +111,12 @@ Open **Browse → Study sets → Time Machine** to compare card state, review co
 
 ## Check
 
+[Migration measurements](../../docs/sync-measurements.md#ios-relay-migration)
+compare the original Swift driver with the shared Expo client. The host
+and simulator exchange tests run the production TypeScript adapter on
+[Node](../sync/test/swift-client.ts) and forward its native calls to the
+[Swift test fixture](modules/orbit-anki/tests/ExpoClientFixture.swift).
+
 ```sh
 pnpm --filter @orbit/mobile check
 xcrun simctl list devices available

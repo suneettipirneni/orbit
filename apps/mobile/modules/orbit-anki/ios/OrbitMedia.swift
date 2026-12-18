@@ -7,20 +7,23 @@
 import Foundation
 import os
 
-// A separate actor and Rust backend keep disk scans and long polls out of
-// Collection. The two streams share credentials but never share cursors.
+// A separate actor and Rust backend keep disk scans off the collection
+// actor. The two streams share credentials but never share cursors.
 actor OrbitMedia {
     private let folder: URL
     private var backend: Backend?
-    private var idle: Task<(Data, URLResponse), Error>?
-    private var running = false
-    private var encoded = false
+    private let notify: @Sendable (String) -> Void
     // Never wait for the media actor's directory scan from a study turn.
     private nonisolated let review = OSAllocatedUnfairLock(initialState: [String]())
 
-    init(folder: URL) { self.folder = folder }
+    init(folder: URL, notify: @escaping @Sendable (String) -> Void = { _ in }) {
+        self.folder = folder
+        self.notify = notify
+    }
 
-    func wake() { idle?.cancel() }
+    func wake() {
+        notify("onMediaWake")
+    }
 
     nonisolated func prioritize(_ texts: [String]) {
         let changed = review.withLock { current in
@@ -31,14 +34,18 @@ actor OrbitMedia {
         if changed { Task { await wake() } }
     }
 
-    private func command(_ link: OrbitLink, _ action: String, _ input: Object = [:]) throws -> Object {
+    private func data(_ link: OrbitLink, _ action: String, _ input: Object) throws -> Data {
         let backend = try self.backend ?? Backend()
         self.backend = backend
         var args = input
         args["action"] = action
         args["key"] = link.key
         args["directory"] = folder.appending(path: "collection.media").path
-        let data = try backend.data("OrbitMedia", args)
+        return try backend.data("OrbitMedia", args)
+    }
+
+    private func command(_ link: OrbitLink, _ action: String, _ input: Object = [:]) throws -> Object {
+        let data = try data(link, action, input)
         guard let response = try JSONSerialization.jsonObject(with: data) as? Object else {
             throw OrbitError("Invalid media response.")
         }
@@ -151,110 +158,48 @@ actor OrbitMedia {
         return saved.pending > ids.count
     }
 
-    func step(wait: Bool, owner: Collection) async throws -> OrbitProgress? {
-        guard let link = try await owner.attachmentLink(for: folder) else { return nil }
-        guard !running else { throw OrbitError("Media exchange in progress.") }
-        running = true
-        defer { running = false }
-        let moreJobs = try await stage(link, owner: owner)
+    private func linked(_ owner: Collection) async throws -> OrbitLink {
+        guard let link = try await owner.attachmentLink(for: folder) else {
+            throw OrbitError("No paired collection.")
+        }
+        return link
+    }
+
+    // Keep paths, journal keys and the current review text on this actor.
+    // Only the sealed plan and commit results cross into the shared client.
+    func plan(owner: Collection) async throws -> String {
+        let link = try await linked(owner)
         guard try await !owner.transfersPaused() else { throw OrbitError("Transfers paused.") }
-        let pending = try command(link, "plan", ["review": review.withLock { $0 }, "deferScan": moreJobs])
-        // A recovered install can finish in airplane mode. Report it to
-        // the visible card now, without advancing the last network sync.
-        if let installed = pending["installed"] as? [String] {
-            return try await progress(link, owner: owner, changed: Set(installed), more: true,
-                                      invalidPacket: nil, interrupted: true)
-        }
-        let seed = pending["seed"] as? String
-        let accepted = encoded
-        encoded = false
-        // The user might have seen a preview before quitting. Its receipt
-        // lives beside the file until ordered replay catches up, so even
-        // the first request after a restart must check both positions.
-        let receipt: RelayUpload.Receipt?
-        if pending["receipt"] != nil {
-            let proof: Object = try pending.read("receipt")
-            receipt = try RelayUpload.Receipt(cursor: proof.read("cursor"), checkpoint: proof.read("checkpoint"))
-        } else {
-            receipt = nil
-        }
-        let exchange = try RelayExchange(link: link, pending: pending, wait: wait && seed == nil && !moreJobs,
-                                         media: true, encoded: accepted, receipt: receipt)
-        if exchange.polling { idle = exchange.task }
-        defer { idle = nil }
-        let response: RelayPage?
-        do { response = try await exchange.page() }
-        catch let error as RelayError { return try await .paused(error, status(link, owner: owner)) }
-        idle = nil
-        if let response { encoded = response.encoded }
-        return try await replay(response, after: exchange.cursor, link: link, owner: owner,
-                                scanning: pending["scanning"] as? Bool == true, seed: seed)
+        let jobs = try await stage(link, owner: owner)
+        let bytes = try data(link, "plan", ["review": review.withLock { $0 }, "deferScan": jobs])
+        return String(decoding: bytes, as: UTF8.self)
     }
 
-    func replay(_ response: RelayPage?, after start: Int, link: OrbitLink, owner: Collection,
-                scanning: Bool, seed: String?) async throws -> OrbitProgress {
-        var changed = Set<String>()
-        var more = true
-        var invalidPacket: Int?
-        if let page = response {
-            let saved = try await page.replay(after: start) { rows in
-                let row = rows[rows.startIndex]
-                let result = try command(link, "apply", [
-                    "cursor": row.cursor, "packet": ["id": row.id, "body": row.body]
-                ])
-                if result["invalidPacket"] as? Bool == true { throw InvalidSyncPacket() }
-                let keys: [String] = try result.read("changed")
-                changed.formUnion(keys)
-                return 1
-            }
-            invalidPacket = saved.invalidPacket
-            // Leave speculative files alone after a partial write. The
-            // journal may be repairing an earlier row, so compare against
-            // this page's last position instead of the global saved cursor.
-            let complete = saved.cursor == (page.changes.last?.cursor ?? start)
-            if complete, !Task.isCancelled, !page.preview.isEmpty, let headCheckpoint = page.checkpoints?.head {
-                let entries: [Object] = page.preview.map { ["cursor": $0.cursor, "id": $0.id, "body": $0.body] }
-                if let early = try? command(link, "preview", [
-                    "head": page.head, "checkpoint": headCheckpoint, "entries": entries, "review": review.withLock { $0 }
-                ]), let keys = early["changed"] as? [String] {
-                    changed.formUnion(keys)
-                }
-            }
-            // Apply replacements and deletions before filling a missing
-            // file from the original snapshot. Fetch one bounded chunk.
-            if let id = seed, page.changes.isEmpty, changed.isEmpty, try await !owner.transfersPaused() {
-                do {
-                    try await InitialAttachment.fetch(id, inline: page.initial, link: link, folder: folder)
-                    let keys: [String] = try command(link, "seedChunk", [
-                        "id": id, "secret": link.seedKey ?? ""
-                    ]).read("changed")
-                    changed.formUnion(keys)
-                } catch let error as RelayError {
-                    return try await .paused(error, status(link, owner: owner))
-                } catch {
-                    if !Task.isCancelled { _ = try? command(link, "seedFailed", ["id": id]) }
-                    throw error
-                }
-            }
-            more = saved.cursor < page.head || scanning
-        }
-        return try await progress(link, owner: owner, changed: changed, more: more,
-                                  invalidPacket: invalidPacket, interrupted: response == nil)
+    func apply(owner: Collection, cursor: Int, id: String, body: String) async throws -> String {
+        let link = try await linked(owner)
+        let bytes = try data(link, "apply", ["cursor": cursor, "packet": ["id": id, "body": body]])
+        return String(decoding: bytes, as: UTF8.self)
     }
 
-    private func progress(_ link: OrbitLink, owner: Collection, changed: Set<String>, more: Bool,
-                          invalidPacket: Int?, interrupted: Bool) async throws -> OrbitProgress {
-        let state = try await status(link, owner: owner)
-        let remaining = state["seedRemaining"] as? Int
-        // Pending initial files cannot bypass the ordered log. One
-        // of the unreadable changes might replace or delete such a file.
-        let continueNow = invalidPacket == nil && (more || (remaining ?? 0) > 0)
-        // During attachment repair the request may revisit an older row.
-        // Show the committed position to subscribers even while the download
-        // reads earlier pieces to replace a missing temporary file.
-        return OrbitProgress(cursor: try state.read("cursor"), changed: !changed.isEmpty, more: continueNow, pending: try state.read("pending"),
-                             conflicts: try state.read("conflicts"), receiving: try state.read("receiving"), seedRemaining: remaining,
-                             keys: changed.isEmpty ? [] : ["media"] + changed.sorted(),
-                             invalidPacket: invalidPacket, interrupted: interrupted ? true : nil)
+    func preview(owner: Collection, head: Int, entries: String, checkpoint: String) async throws -> String {
+        let link = try await linked(owner)
+        let rows = try JSONSerialization.jsonObject(with: Data(entries.utf8))
+        let bytes = try data(link, "preview", ["head": head, "entries": rows, "checkpoint": checkpoint,
+                                              "review": review.withLock { $0 }])
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    func seed(owner: Collection, id: String, bytes: Data?) async throws -> String {
+        let link = try await linked(owner)
+        guard OrbitLink.validID(id), let key = link.seedKey else { throw OrbitError("Invalid seed.") }
+        guard let bytes else {
+            _ = try command(link, "seedFailed", ["id": id])
+            return "{}"
+        }
+        guard (29...8 * 1024 * 1024).contains(bytes.count), try await !owner.transfersPaused() else {
+            throw OrbitError("Cannot install attachment.")
+        }
+        try bytes.write(to: folder.appending(path: "orbit-media/seed.chunk"), options: .atomic)
+        return String(decoding: try data(link, "seedChunk", ["id": id, "secret": key]), as: UTF8.self)
     }
 }

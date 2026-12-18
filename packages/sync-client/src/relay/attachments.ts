@@ -17,7 +17,8 @@ export async function installAttachments(
   keys: Set<string>,
   signal: AbortSignal,
 ) {
-  const { store, token, fetch: send = globalThis.fetch } = options;
+  const { store, token } = options;
+  const send = options.authenticatedFetch ?? options.fetch ?? globalThis.fetch;
   const { head, preview, page, changes } = result;
   // Ordered replay is authoritative. A corrupt or obsolete speculative
   // response never stalls catch-up or conceals a committed page.

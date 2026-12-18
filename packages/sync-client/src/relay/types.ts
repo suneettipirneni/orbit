@@ -98,17 +98,39 @@ export interface RelayStore {
   status(): AsyncValue<SyncCounts>;
 }
 
-export interface RelayOptions {
+export interface PacketCodec {
+  encode(hex: string): string;
+  decode(base64: string): string | undefined;
+}
+
+// Only the two request shapes used by the relay cross a host boundary.
+// Native hosts can authenticate these without exporting the device token.
+export type RelayFetch = (
+  url: string,
+  init: {
+    signal: AbortSignal;
+    headers: Record<string, string>;
+    redirect: "error";
+    credentials: "omit";
+    cache: "no-store";
+    method?: "POST";
+    body?: string;
+  },
+) => Promise<Response>;
+
+export type RelayConnection = { url: string; codec?: PacketCodec; fetch?: typeof fetch } & (
+  | { token: string; authenticatedFetch?: never }
+  | { authenticatedFetch: RelayFetch; token?: never }
+);
+
+export type RelayOptions = RelayConnection & {
   channel?: "collection" | "media";
-  url: string;
-  token: string;
   store: RelayStore;
-  fetch?: typeof fetch;
   /** Overlap one read-only delta page with local replay. Defaults to true. */
   readAhead?: boolean;
   /** Allow one durable batch to upload during replay. Requires immutable pendingAfter rows. */
   uploadAhead?: boolean;
-}
+};
 
 export type LogEntry = ReceivedPacket & { cursor: number };
 export interface ExchangeResult {

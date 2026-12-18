@@ -77,17 +77,21 @@ let batch = take_batch(db)?;
 
 ```ts
 const client = createSyncClient({
-  subscribeTables: notify => db.onCommit(({tables, rows}) => notify(tables, rows)),
+  subscribeTables: (notify) => db.onCommit(({ tables, rows }) => notify(tables, rows)),
 });
 
 type Job = { id: number; priority: number };
 const jobs = defineTable<Job>({
   name: "jobs",
   primaryKey: "id",
-  read: signal => db.readJobPriorities(signal),
-  isRow: (v): v is Job => typeof v === "object" && v !== null &&
-    "id" in v && Number.isSafeInteger(v.id) &&
-    "priority" in v && Number.isSafeInteger(v.priority),
+  read: (signal) => db.readJobPriorities(signal),
+  isRow: (v): v is Job =>
+    typeof v === "object" &&
+    v !== null &&
+    "id" in v &&
+    Number.isSafeInteger(v.id) &&
+    "priority" in v &&
+    Number.isSafeInteger(v.priority),
 });
 ```
 
@@ -216,34 +220,51 @@ edits on disk. The client cache alone does not persist them.
 ## Connect a profile that might be local
 
 Use [`createProfileAdapter`](src/profile/adapter.ts) when the app can open both
-paired and unpaired profiles. The owner is the process with access to the
-database. Give it two operations per channel. The client checks for a stored
-link before the first transfer on each channel, including media.
+paired and unpaired profiles. Each channel exposes a local status read and a
+transfer step. On Expo, `createExpoAdapter` builds both channels from the
+local database module and the shared relay client.
 
 ```ts
-import { createProfileAdapter, createSyncClient } from "@orbit/sync-client";
+import { createSyncClient } from "@orbit/sync-client";
+import { createExpoAdapter, type ExpoSyncModule } from "@orbit/sync-client/expo";
+import { requireNativeModule } from "expo";
 
 const client = createSyncClient();
-const adapter = createProfileAdapter({
-  collection: {
-    local: () => db.orbitLocalStatus(),
-    step: (wait) => db.syncOrbit(wait),
-  },
-  media: {
-    local: () => db.orbitMediaStatus(),
-    step: (wait) => db.syncOrbitMedia(wait),
-  },
-});
+const db = requireNativeModule<ExpoSyncModule>("OrbitAnki");
+const adapter = createExpoAdapter(db);
 const disconnect = client.connect(adapter);
 // Call disconnect() when the profile closes. If SyncProvider manages
 // the connection, pass client and adapter to it and omit connect().
 ```
 
-[React Native](../../apps/mobile/src/sync.ts) receives JSON strings from Expo.
-[Desktop and web](../../apps/web/src/components/sync/workspace-sync.ts) receive
-typed objects and pass the second argument to `step`, an `AbortSignal`, to
-their local request. Both use the same [runtime checks](src/profile/progress.ts).
-An app without attachments can omit `media`.
+The [Expo entry](src/expo/index.ts) accepts the app's local module. Create one adapter
+per open profile. It reads local counts before starting either channel, so an
+unpaired profile can study without a network request. The module must implement
+[collection](src/expo/collection.ts) and [media](src/expo/media.ts) operations.
+A collection-only host can pass `collection: createExpoCollection(db)` to
+`createProfileAdapter`. The package root has no dependency on Expo.
+
+Both channels use the shared relay pipeline. The [native request adapter](src/expo/connection.ts)
+passes a request ID, URL, headers and optional JSON body to the open profile.
+The native module validates the endpoint, attaches the bearer credential, refuses
+redirects and cancels a request by ID. Only sealed packets cross this boundary.
+The Swift store applies small groups, checks the active review after each commit
+and emits a wake when a local write interrupts an idle poll. The media actor
+keeps the current review text, staging paths and seed key private. It hands
+sealed chunks to the shared [Rust journal](../anki-core/native/src/media/journal.rs).
+The [installer](../anki-core/native/src/media/install.rs) can resume between a
+rename and a database commit, and preserves intervening edits. Keep those
+decisions in one place on both desktop and mobile.
+
+For pairing, rotation and rebuilds, call [`installExpoSnapshot`](src/expo/snapshot.ts)
+with the local module, the installation mode and the invitation code or file URI.
+The module creates a staged copy. The client verifies its confirmed history and
+replays any stranded edits before asking the module to publish it. On failure
+the module discards only the staged copy.
+
+[Desktop and web](../../apps/web/src/components/sync/workspace-sync.ts) reach
+the same relay client through their local owner. All hosts share
+[runtime checks](src/profile/progress.ts) for local counts and completed steps.
 
 ```text
 local reads and mutations ----------------------> on-device collection

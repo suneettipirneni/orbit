@@ -6,9 +6,9 @@
 //                                   |
 //                             encrypted queue
 //                                   |
-//   scheduler -> syncOrbit(wait) -> relay -> replay -> updated counts
+//   shared client -> orbitPending -> orbitRequest -> orbitApply -> status
 //
-// The grade promise finishes after the local save. Awaiting syncOrbit
+// The grade promise finishes after the local save. Awaiting sync
 // inside grade would make each answer wait for the network. See the
 // adapter in apps/mobile/src/sync.ts for the two independent loops.
 
@@ -22,13 +22,15 @@ private func json<T: Encodable>(_ value: T) throws -> String {
 }
 
 public final class OrbitAnkiModule: Module {
-    private lazy var collection = OrbitProfile.open { [weak self] batch in
+    private lazy var collection = OrbitProfile.open(wakeSync: { [weak self] event in
+        self?.sendEvent(event, [:])
+    }) { [weak self] batch in
         self?.sendEvent("onTablesChanged", batch)
     }
 
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
-        Events("onTablesChanged")
+        Events("onTablesChanged", "onCollectionWake", "onMediaWake")
         View(CardSearchView.self) {
             Events("onSearch")
             Prop("value") { (view: CardSearchView, value: SearchValue) in
@@ -57,26 +59,37 @@ public final class OrbitAnkiModule: Module {
             return try LinkRecovery.missingAccount(in: OrbitPairing.paired) != nil
         }
         AsyncFunction("recoverOrbit") { (uri: String) async throws in
-            try await OrbitProfile.join(uri, mode: .recover)
+            try await OrbitPairing.shared.recover(OrbitProfile.invitation(uri))
+            try OrbitProfile.choose(true)
         }
         // The next-launch preference can change while a review is open.
         // Only the actor's actual folder tells us which database is live.
         Function("canRotateOrbit") { db.folder == URL.applicationSupportDirectory }
-        AsyncFunction("rebuildOrbit") { (uri: String) async throws in
-            guard db.folder == URL.applicationSupportDirectory else {
-                throw OrbitError("Open your original local collection before rebuilding.")
+        let pairing = OrbitPairing.shared
+        AsyncFunction("prepareOrbitSnapshot") { (mode: String, source: String) async throws -> String in
+            if mode == "pair" { return try await json(pairing.prepare(Data(source.utf8))) }
+            guard db.folder == URL.applicationSupportDirectory, mode == "rotate" || mode == "rebuild" else {
+                throw OrbitError("Open your original local collection first.")
             }
-            try await OrbitProfile.join(uri, mode: .rebuild)
+            let invite = try OrbitProfile.invitation(source)
+            return try await json(pairing.prepare(invite, mode: mode == "rotate" ? .rotate : .rebuild))
         }
-        AsyncFunction("rotateOrbit") { (uri: String) async throws in
-            guard db.folder == URL.applicationSupportDirectory else {
-                throw OrbitError("Open your original local collection before switching keys.")
-            }
-            try await OrbitProfile.join(uri, mode: .rotate)
+        AsyncFunction("orbitSnapshotRequest") { (id: String, headers: [String: String], body: String) async throws -> Object in
+            let reply = try await pairing.request(id, headers: headers, body: body)
+            return ["status": reply.status, "headers": reply.headers, "body": String(decoding: reply.body, as: UTF8.self)]
         }
-        AsyncFunction("joinOrbitCode") { (code: String) async throws in
-            try await OrbitPairing.shared.install(Data(code.utf8))
-            try OrbitProfile.choose(true)
+        AsyncFunction("orbitSnapshotPending") { (id: String) async throws -> String in
+            try await pairing.recoveryStore(id).recoveryPending()
+        }
+        AsyncFunction("orbitSnapshotStatus") { (id: String) async throws -> String in
+            try await pairing.recoveryStore(id).orbitLocalStatus()
+        }
+        AsyncFunction("orbitSnapshotApply") { (id: String, entries: String) async throws -> String in
+            try await pairing.recoveryStore(id).applyEntries(entries)
+        }
+        AsyncFunction("finishOrbitSnapshot") { (id: String, publish: Bool) async throws in
+            try await pairing.finish(id, publish: publish)
+            if publish { try OrbitProfile.choose(true) }
         }
         Function("ownsOrbit") { (try? Enrollment.read(OrbitPairing.paired)) != nil }
         AsyncFunction("pairingMaterial") { (renew: Bool) throws -> String in
@@ -122,8 +135,8 @@ public final class OrbitAnkiModule: Module {
         }
         // Status reads use disk alone. The first library view can show
         // "2 changes saved" in airplane mode after a cold start. The
-        // step calls below can wait for another device without blocking
-        // these reads. A null step means this profile has no such link.
+        // shared client can wait for the relay independently. A null
+        // status means this profile has no link.
         AsyncFunction("orbitPause") { (paused: Bool?) async throws -> Bool? in
             try await db.orbitPause(paused)
         }
@@ -151,11 +164,41 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitResolveConflict") { (id: String, version: String, choice: String) async throws -> String in
             try await db.orbitResolveConflict(id, version, choice)
         }
-        AsyncFunction("syncOrbit") { (wait: Bool) async throws -> String in
-            try await json(db.syncOrbit(wait: wait))
+        Function("orbitPack") { (hex: String) throws -> String in
+            try RelayEncoding.pack(hex)
         }
-        AsyncFunction("syncOrbitMedia") { (wait: Bool) async throws -> String in
-            try await json(db.transfers.step(wait: wait, owner: db))
+        Function("orbitUnpack") { (base64: String) throws -> String in
+            try RelayEncoding.unpack(base64)
+        }
+        AsyncFunction("orbitEndpoint") { () async throws -> String in
+            try await db.relayEndpoint()
+        }
+        AsyncFunction("orbitRequest") { (id: Int, url: String, headers: [String: String], body: String?) async throws -> Object in
+            let reply = try await db.relayRequest(id, url: url, headers: headers, body: body)
+            let binary = body == nil || reply.headers["Orbit-Seed"] != nil
+            return ["status": reply.status, "headers": reply.headers,
+                    "body": binary ? reply.body as Any : String(decoding: reply.body, as: UTF8.self)]
+        }
+        Function("cancelOrbitRequest") { (id: Int) in
+            Task { await db.cancelRelay(id) }
+        }
+        AsyncFunction("orbitPending") { (limit: Int, after: String?) async throws -> String in
+            try await db.pendingPage(limit, after: after)
+        }
+        AsyncFunction("orbitApply") { (entries: String) async throws -> String in
+            try await db.applyEntries(entries)
+        }
+        AsyncFunction("orbitMediaPlan") { () async throws -> String in
+            try await db.transfers.plan(owner: db)
+        }
+        AsyncFunction("orbitMediaApply") { (cursor: Int, id: String, body: String) async throws -> String in
+            try await db.transfers.apply(owner: db, cursor: cursor, id: id, body: body)
+        }
+        AsyncFunction("orbitMediaPreview") { (head: Int, entries: String, checkpoint: String) async throws -> String in
+            try await db.transfers.preview(owner: db, head: head, entries: entries, checkpoint: checkpoint)
+        }
+        AsyncFunction("orbitMediaSeed") { (id: String, bytes: Data?) async throws -> String in
+            try await db.transfers.seed(owner: db, id: id, bytes: bytes)
         }
         OnAppEntersBackground { Task { await db.flushWidgets() } }
         OnAppEntersForeground { Task { await db.flushWidgets() } }

@@ -50,26 +50,25 @@ extension SnapshotDownload {
 }
 
 extension Collection {
-    func recoverQueuedChanges(_ link: OrbitLink) async throws {
+    func beginSnapshotRecovery() throws {
         try call("OrbitSync", ["action": "beginRecovery"])
-        // Only Rust chooses which original packet is still unresolved.
-        // The ordinary replay path handles conflicts and fragmented imports.
-        // Never prefetch across an unconfirmed operation during recovery.
-        var pending = try call("OrbitSync", ["action": "recoveryPending"])
-        while true {
-            try Task.checkCancellation()
-            let cursor: Int = try pending.read("cursor")
-            let request = try RelayExchange(link: link, pending: pending, wait: false)
-            guard let page = try await request.page() else { throw CancellationError() }
-            let progress = try await replayOrbit(page, after: cursor)
-            guard progress.invalidPacket == nil, progress.pending == 0 else {
-                throw OrbitError("Recovery stopped before all decisions were confirmed.")
-            }
-            pending = try call("OrbitSync", ["action": "recoveryPending"])
-            if !progress.more && (pending["packets"] as? [Object])?.isEmpty == true { break }
-            guard progress.cursor > cursor else { throw OrbitError("Recovery could not advance.") }
+    }
+
+    func recoveryPending() throws -> String {
+        let bytes = try data("OrbitSync", ["action": "recoveryPending"])
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    func finishSnapshot(rebuild: Bool) throws {
+        if rebuild {
+            // Rust refuses to finish if any stranded operation is unresolved.
+            try call("OrbitSync", ["action": "finishRecovery"])
+            try FileManager.default.removeItem(at: folder.appending(path: "stranded.sqlite"))
         }
-        try call("OrbitSync", ["action": "finishRecovery"])
-        try FileManager.default.removeItem(at: folder.appending(path: "stranded.sqlite"))
+        try call("CloseCollection")
+    }
+
+    func discardSnapshot() {
+        _ = try? call("CloseCollection")
     }
 }

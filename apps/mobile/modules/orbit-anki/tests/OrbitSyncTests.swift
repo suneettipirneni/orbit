@@ -8,6 +8,11 @@ struct Envelope: Decodable, Sendable {
 }
 
 extension Collection {
+    func applyOrbit(_ cursor: Int, id: String, body: String, verdict: String) async throws -> Bool {
+        try await !applyEntry(cursor, id: id, body: body, verdict: verdict).isEmpty
+    }
+
+
     func pendingOperations() throws -> Int {
         try call("OrbitSync", ["action": "status"]).read("pending")
     }

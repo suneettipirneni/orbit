@@ -656,6 +656,31 @@ each live grade eventually received a reply, including those still in the
 queue when the original backlog finished. These timings exclude rendering
 and do not isolate the cost of hashing from variation between runs.
 
+## iOS relay migration
+
+Before retiring the Swift relay driver, we compared it with the
+[Expo client](../packages/sync-client/src/expo/index.ts) over loopback HTTP.
+Each run opened a fresh copy of the same encrypted queue. We measured from
+the first transfer after the local status read until the queue drained.
+The collection workload created one deck and renamed it 1,023 times. The
+media workload used eight 128 KiB files. A synthetic relay echoed collection
+decisions and returned full media packets. Both drivers produced matching
+ordered packet IDs, ciphertext hashes, request counts, byte totals and final
+cursors, with empty queues and zero conflicts.
+
+We discarded a warm-up pair and alternated run order. We used Release Hermes on an iPhone 17 simulator running iOS 27.2, with nine measured
+pairs per workload. Times are medians with the observed range in parentheses.
+
+| Workload                |    Swift (ms) |     Expo (ms) | POSTs | Request body bytes |
+| ----------------------- | ------------: | ------------: | ----: | -----------------: |
+| 1,024 collection edits  | 382 (217–736) | 417 (236–805) |     5 |            399,859 |
+| 1 MiB media, 16 packets | 407 (349–547) | 429 (346–793) |    17 |          1,487,153 |
+
+All correctness checks passed. The host was under heavy load and swapping.
+The difference between medians was smaller than the within-driver variation
+for both workloads. Repeat on a quiet machine before using these numbers
+for a performance budget.
+
 ## Ordinary note saves
 
 On December 15 the [note benchmark](../apps/sync/benchmark-note.ts) used

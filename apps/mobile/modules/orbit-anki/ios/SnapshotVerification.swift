@@ -12,24 +12,7 @@
 import Foundation
 
 extension Collection {
-    // One actor owns the private database from its first read through replay.
-    // Only a successful close lets the caller swap it into the paired path.
-    func prepareSnapshot(_ confirmed: OrbitInvite.Confirmed?, rebuild: Bool) async throws {
-        try openIfNeeded()
-        do {
-            guard let link = orbitLink else { throw OrbitError("Missing pairing keys.") }
-            try verifySeedContents(confirmed)
-            try await confirmed?.verifyHistory(link)
-            try Task.checkCancellation()
-            if rebuild { try await recoverQueuedChanges(link) }
-        } catch {
-            _ = try? call("CloseCollection")
-            throw error
-        }
-        try call("CloseCollection")
-    }
-
-    private func verifySeedContents(_ confirmed: OrbitInvite.Confirmed?) throws {
+    func verifySeedContents(_ confirmed: OrbitInvite.Confirmed?) throws {
         let state = try call("OrbitSync", ["action": "status"])
         // A logged conflict is shared history. It can appear on a new
         // device even though that device has no edits of its own.
@@ -46,21 +29,6 @@ extension Collection {
                   (page["packets"] as? [Object])?.isEmpty == true else {
                 throw OrbitError("The snapshot receipt doesn’t match the downloaded collection.")
             }
-        }
-    }
-}
-
-extension OrbitInvite.Confirmed {
-    func verifyHistory(_ link: OrbitLink) async throws {
-        // A receipt check must never publish work. Build an empty upload
-        // explicitly and leave any returned changes for normal sync.
-        let request = try RelayExchange(link: link, pending: [
-            "cursor": cursor, "checkpoint": checkpoint, "packets": [Object]()
-        ], wait: false)
-        do {
-            guard try await request.page() != nil else { throw CancellationError() }
-        } catch RelayError.historyMismatch {
-            throw OrbitError("The relay has a different sync history. Check with the owner before retrying.")
         }
     }
 }

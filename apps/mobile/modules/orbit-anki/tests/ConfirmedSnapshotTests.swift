@@ -14,7 +14,7 @@ struct ConfirmedSnapshotTests {
         let target = root.appending(path: "Replica")
         let (fork, _) = try await URLSession.shared.data(from: url.appending(path: "fork"))
         do {
-            try await OrbitPairing.shared.install(fork, at: target)
+            try await ExpoClientFixture.install(fork, at: target)
             Issue.record("Installed a snapshot from a different history")
         } catch let error as OrbitError {
             #expect(error.localizedDescription.contains("different sync history"))
@@ -22,14 +22,14 @@ struct ConfirmedSnapshotTests {
         #expect(!files.fileExists(atPath: target.path))
 
         let (invite, _) = try await URLSession.shared.data(from: url.appending(path: "confirmed"))
-        try await OrbitPairing.shared.install(invite, at: target)
+        try await ExpoClientFixture.install(invite, at: target)
         let id = try String(contentsOf: target.appending(path: "orbit-account"), encoding: .utf8)
         defer { LinkKeychain.remove(id) }
         let phone = Collection(folder: target, requiresPairing: true)
         // The verification read sees position two but cannot commit it.
         // Position one must be usable immediately, without any sync step.
         #expect(try await phone.savedGrades() == [4])
-        let page = try #require(try await phone.syncOrbit(wait: false))
+        let page = try await ExpoClientFixture(phone).collection()
         #expect(page.cursor == 2 && page.pending == 0)
         #expect(try await phone.savedGrades() == [4, 4])
         let turn = try #require(try await phone.next("1"))
@@ -52,7 +52,7 @@ struct ConfirmedSnapshotTests {
         // The replacement must submit the offline grade once and preserve
         // the user's background pause and files that have not been scanned.
         let (replacement, _) = try await URLSession.shared.data(from: url.appending(path: "rebuild"))
-        try await OrbitPairing.shared.install(replacement, at: target, mode: .rebuild)
+        try await ExpoClientFixture.install(replacement, at: target, mode: .rebuild)
         let newID = try String(contentsOf: target.appending(path: "orbit-account"), encoding: .utf8)
         defer { LinkKeychain.remove(newID) }
         #expect(newID != id)
@@ -67,10 +67,10 @@ struct ConfirmedSnapshotTests {
         #expect(try await recovered.savedGrades() == [4, 4, 4])
         #expect(try await recovered.attachmentCount() == 1)
         _ = try await recovered.orbitPause(false)
-        let saved = try #require(try await recovered.syncOrbit(wait: false))
+        let saved = try await ExpoClientFixture(recovered).collection()
         #expect(saved.cursor == 4 && saved.pending == 0)
         for _ in 0 ..< 10 {
-            let transfer = try #require(try await recovered.transfers.step(wait: false, owner: recovered))
+            let transfer = try await ExpoClientFixture(recovered).media()
             if !transfer.more && transfer.pending == 0 { break }
         }
         #expect(try await recovered.attachmentCount() == 0)

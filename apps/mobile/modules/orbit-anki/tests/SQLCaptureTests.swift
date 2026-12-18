@@ -11,34 +11,19 @@ private extension Collection {
         return try #require(updated.first?.first as? Int)
     }
 
-    // Stand in for the relay's outstanding long poll. Checking the task's
-    // cancellation bit synchronously avoids racing a timer or a live relay.
-    func beginIdlePoll() -> Task<(Data, URLResponse), Error> {
-        let poll = Task<(Data, URLResponse), Error> {
-            try await Task.sleep(for: .seconds(60))
-            throw CancellationError()
-        }
-        idleRequest = poll
-        return poll
-    }
-
     func checkWakeAfterCommit() throws {
-        let poll = beginIdlePoll()
-        defer {
-            idleRequest = nil
-            poll.cancel()
-        }
+        _ = try pendingPage(64, after: nil)
         _ = try rows("SELECT id FROM cards LIMIT 1", [])
-        #expect(!poll.isCancelled)
+        #expect(watchOutbox)
         _ = try rows("""
             CREATE TEMP TRIGGER fail_flag BEFORE INSERT ON orbit_outbox
             BEGIN SELECT RAISE(ABORT,'journal interrupted'); END
             """, [])
         #expect(throws: OrbitError.self) { try flagFirstCard() }
         _ = try rows("DROP TRIGGER fail_flag", [])
-        #expect(!poll.isCancelled)
+        #expect(watchOutbox)
         _ = try flagFirstCard()
-        #expect(poll.isCancelled)
+        #expect(!watchOutbox)
     }
 
     // A saved method can be called from outside the study-set editor.
@@ -46,13 +31,9 @@ private extension Collection {
     // when no feature-specific code knows a network poll is in progress.
     func saveThroughCallback(id: String) throws {
         let dispatch = self.call
-        let poll = beginIdlePoll()
-        defer {
-            idleRequest = nil
-            poll.cancel()
-        }
+        _ = try pendingPage(64, after: nil)
         _ = try dispatch("OrbitSync", ["action": "studySets"])
-        #expect(!poll.isCancelled)
+        #expect(watchOutbox)
         let set: Object = ["id": id, "name": "Callback",
                            "refs": [["note_guid": "sample", "card_ord": 0]]]
         let input: Object = ["action": "editStudySet", "edit": ["op": "create", "set": set]]
@@ -61,10 +42,10 @@ private extension Collection {
             BEGIN SELECT RAISE(ABORT,'journal interrupted'); END
             """, [])
         #expect(throws: OrbitError.self) { _ = try dispatch("OrbitSync", input) }
-        #expect(!poll.isCancelled)
+        #expect(watchOutbox)
         _ = try rows("DROP TRIGGER fail_set", [])
         _ = try dispatch("OrbitSync", input)
-        #expect(poll.isCancelled)
+        #expect(!watchOutbox)
     }
 
     func flagAndQueue(_ id: Int) throws -> [Int] {

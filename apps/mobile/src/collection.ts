@@ -1,3 +1,4 @@
+import type { ExpoSyncModule, ExpoSnapshot } from "@orbit/sync-client/expo";
 import { withCovers, type Deck, type Day, type Home as Library } from "@orbit/study-sync/home";
 import { requireNativeModule } from "expo";
 import { Alert } from "react-native";
@@ -40,7 +41,7 @@ export type Turn = {
 export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 
-export const db = requireNativeModule<{
+type StudyModule = {
   addListener(
     event: "onTablesChanged",
     listener: (change: { tables: string[]; rows?: import("@orbit/sync-client").RowBatch }) => void,
@@ -50,10 +51,7 @@ export const db = requireNativeModule<{
   needsOrbitRecovery(): boolean;
   recoverOrbit(uri: string): Promise<void>;
   canRotateOrbit(): boolean;
-  rebuildOrbit(uri: string): Promise<void>;
-  rotateOrbit(uri: string): Promise<void>;
   selectOrbitProfile(paired: boolean): void;
-  joinOrbitCode(code: string): Promise<void>;
   ownsOrbit(): boolean;
   pairingMaterial(renew: boolean): Promise<string>;
   enrollmentNonce(): string;
@@ -63,16 +61,12 @@ export const db = requireNativeModule<{
   finishOrbit(): Promise<void>;
   saveCover(id: string, json: string): Promise<void>;
   orbitPause(paused: boolean | null): Promise<boolean | null>;
-  orbitLocalStatus(): Promise<string>;
   orbitUploadStatus(operationId: string): Promise<string>;
-  orbitMediaStatus(): Promise<string>;
   orbitMediaConflictPage(before: number | null, name: string | null): Promise<string>;
   recoverMediaConflict(cursor: number, name: string, digest: string): Promise<string>;
   exportMediaConflict(cursor: number, digest: string): Promise<string>;
   orbitConflictPage(before: number | null, cardId: string | null): Promise<string>;
   orbitResolveConflict(id: string, version: string, choice: string): Promise<string>;
-  syncOrbit(wait: boolean): Promise<string>;
-  syncOrbitMedia(wait: boolean): Promise<string>;
   timeMachine(): Promise<string>;
   clearTimeMachine(): Promise<void>;
   studySets(includeRefs: boolean): Promise<string>;
@@ -116,7 +110,9 @@ export const db = requireNativeModule<{
   grade(token: string, grade: Grade, session: string): Promise<number[]>;
   gradeResult(token: string, grade: Grade, session: string): Promise<number[] | null>;
   undoReview(step: number): Promise<void>;
-}>("OrbitAnki");
+};
+
+export const db = requireNativeModule<ExpoSyncModule & ExpoSnapshot & StudyModule>("OrbitAnki");
 
 export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);

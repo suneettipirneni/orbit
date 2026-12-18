@@ -13,7 +13,7 @@ struct RotationTests {
         defer { try? files.removeItem(at: root) }
         let target = root.appending(path: "Replica")
         let (first, _) = try await URLSession.shared.data(from: url.appending(path: "original"))
-        try await OrbitPairing.shared.install(first, at: target)
+        try await ExpoClientFixture.install(first, at: target)
         let account = target.appending(path: "orbit-account")
         let oldID = try String(contentsOf: account, encoding: .utf8)
         defer { LinkKeychain.remove(oldID) }
@@ -24,11 +24,11 @@ struct RotationTests {
         try await phone.closeShelfForRestart()
         // A queued grade blocks the switch before consuming any grant.
         await #expect(throws: OrbitError.self) {
-            try await OrbitPairing.shared.install(first, at: target, mode: .rotate)
+            try await ExpoClientFixture.install(first, at: target, mode: .rotate)
         }
         let reopened = Collection(folder: target, requiresPairing: true)
         #expect(try await reopened.firstChange().id == packet.id)
-        let result = try #require(try await reopened.syncOrbit(wait: false))
+        let result = try await ExpoClientFixture(reopened).collection()
         #expect(result.pending == 0 && result.cursor == 1)
         try await reopened.closeShelfForRestart()
 
@@ -37,10 +37,10 @@ struct RotationTests {
         let file = "collection.media/from-phone.txt"
         try Data("answer".utf8).write(to: target.appending(path: file))
         await #expect(throws: OrbitError.self) {
-            try await OrbitPairing.shared.install(first, at: target, mode: .rotate)
+            try await ExpoClientFixture.install(first, at: target, mode: .rotate)
         }
         let sending = Collection(folder: target, requiresPairing: true)
-        let sentMedia = try #require(try await sending.transfers.step(wait: false, owner: sending))
+        let sentMedia = try await ExpoClientFixture(sending).media()
         #expect(sentMedia.pending == 0 && sentMedia.cursor == 1)
         #expect(try await sending.orbitPause(true) == true)
         try await sending.closeShelfForRestart()
@@ -59,7 +59,7 @@ struct RotationTests {
                                                ["cursor": 1, "pending": 0, "conflicts": 0])
         let other = RotationHistory(paused: true, key: history.key, collection: history.collection, media: fork)
         #expect(throws: OrbitError.self) { try other.verify(manifest) }
-        try await OrbitPairing.shared.install(second, at: target, mode: .rotate)
+        try await ExpoClientFixture.install(second, at: target, mode: .rotate)
         let newID = try String(contentsOf: account, encoding: .utf8)
         defer { LinkKeychain.remove(newID) }
         #expect(newID != oldID)
@@ -76,7 +76,7 @@ struct RotationTests {
         #expect(try await active.orbitPause(nil) == true)
         #expect(try await active.orbitPause(false) == false)
         _ = try await active.saveDeck("Rotated")
-        let sent = try #require(try await active.syncOrbit(wait: false))
+        let sent = try await ExpoClientFixture(active).collection()
         #expect(sent.cursor == 1 && sent.pending == 0 && sent.conflicts == 0)
     }
 }

@@ -32,9 +32,9 @@ struct ProfileRecoveryTests {
         let reopened = Collection(folder: root.appending(path: "B"), requiresPairing: true)
         // Exercise both native entry points before the React provider
         // has a chance to restore the setting or stop its timers.
-        await #expect(throws: OrbitError.self) { _ = try await reopened.syncOrbit(wait: false) }
+        await #expect(throws: OrbitError.self) { _ = try await reopened.pendingPage(64, after: nil) }
         await #expect(throws: OrbitError.self) {
-            _ = try await reopened.transfers.step(wait: false, owner: reopened)
+            _ = try await reopened.transfers.plan(owner: reopened)
         }
         #expect(try await reopened.orbitPause(nil) == true)
         #expect(try await reopened.detail(turn.cardID).history.count == 1)
@@ -170,6 +170,6 @@ struct ProfileRecoveryTests {
         try files.removeItem(at: link)
         let local = Collection(folder: folder)
         #expect(try await local.decks().contains(where: { $0.due > 0 }))
-        #expect(try await local.syncOrbit(wait: false) == nil)
+        #expect(try await local.orbitLocalStatus() == "null")
     }
 }

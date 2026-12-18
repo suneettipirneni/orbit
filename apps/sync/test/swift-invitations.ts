@@ -1,3 +1,4 @@
+import { swiftClients } from "./swift-client.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -23,7 +24,15 @@ export async function swiftInvitations(
   const confirmed = await iosSnapshot(t);
   const route = "/" + randomUUID();
   let served = false;
+  const exchange = swiftClients();
   const seed = createServer((req, res) => {
+    if (req.url === route + "/client" && req.method === "POST") {
+      void exchange(req, res).catch((error) => {
+        console.error(error);
+        res.writeHead(500).end();
+      });
+      return;
+    }
     if (req.url === route + "/rebuild") {
       res.setHeader("Cache-Control", "no-store");
       void confirmed.rebuild().then(

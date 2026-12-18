@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./expo": "./src/expo/index.ts",
     "./react": "./src/react/index.ts"
   },
   "scripts": {

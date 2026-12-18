@@ -415,20 +415,20 @@ with `useSyncExternalStore`. It can suspend for the first local read.
 During a refresh, the existing deck list stays visible. A paused or
 offline device catches up when its connection resumes.
 
-The last part of the exchange currently differs across platforms. The Mac and
-browser workspace run [the TypeScript relay adapter](../packages/sync-client/src/relay/exchange.ts)
-in the local owner. On iOS, [the Expo adapter](../apps/mobile/src/sync.ts) asks
-[Swift](../apps/mobile/modules/orbit-anki/ios/OrbitSync.swift) to exchange one page.
-The native actor can suspend during HTTP while a grade runs, read credentials
-from Keychain and give Rust the encrypted packets without passing their bytes
-through the React Native bridge.
+The Mac, browser workspace and iOS app share the [TypeScript relay adapter](../packages/sync-client/src/relay/exchange.ts).
+On iOS the [Expo entry](../packages/sync-client/src/expo/index.ts) reads sealed
+outbox packets from the local module and returns small ordered batches for replay.
+[Swift](../apps/mobile/modules/orbit-anki/ios/ExpoRelay.swift) checks the destination,
+authenticates each request and keeps the collection and media actors available
+during network waits. Rust commits the changes and their position together.
+Before combining parallel responses the client [compares checkpoints](../packages/sync-client/src/relay/checkpoints.ts)
+at every shared position. A disagreement pauses replay with the queue intact.
 
-That choice duplicates some protocol logic, including page validation and
-speculative transfers. Maintaining the same behavior in both implementations
-requires cross-platform tests. Keep view state and connection scheduling in the
-shared client. Preserve native access to credentials and local transactions when
-moving protocol decisions across this boundary. A Swift UI test that taps
-a button runs in a separate process and ships no sync code in the app.
+[Snapshot installation](../packages/sync-client/src/expo/snapshot.ts) uses the
+same client to verify the staged receipt without applying the response. During
+recovery, Rust selects the next unresolved upload. The client disables read-ahead
+and checks every commit before Swift can publish the staged directory. The
+[Swift integration tests](../apps/sync/test/swift-client.ts) run this client in Node.
 
 ### The first engineering risk is atomic capture
 
@@ -555,8 +555,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    per replica so another grade can reach the server during catch-up. The
    [native outbox](../packages/anki-core/native/src/sync/outbox.rs) locates the
    next unsent batch by the last stored ID. It retains every row until ordered
-   replay. The [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayUploadWindow.swift)
-   and JS adapter each allow one such upload alongside a buffered read.
+   replay. The [shared pipeline](../packages/sync-client/src/relay/pipeline.ts) allows one such upload alongside a buffered read.
    A failed request retries from durable state. See the [multi-device tests](../apps/sync/test/live-writes.test.ts).
    Seal payloads off the owner thread and persist the exact wire bytes before sending.
    `POST /collections/{id}/changes` checks authorization, epoch, protocol, sizes and origin
@@ -593,8 +592,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    compare it with the earlier JSON format.
    The [server read path](../packages/sync-engine/src/log/page.rs) uses the stored byte
    lengths for new echoes and reads through the transaction's exact head.
-   The [TypeScript adapter](../packages/sync-client/src/relay/read-ahead.ts) and
-   [iOS actor](../apps/mobile/modules/orbit-anki/ios/RelayReadAhead.swift)
+   The [shared adapter](../packages/sync-client/src/relay/read-ahead.ts)
    can buffer one additional page while applying the current one. Orbit chose
    this bound to limit buffering. After an entire batch of at least 64 local
    packets comes back in order through the server head, the next request can
@@ -606,7 +604,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    The request offset may be ahead of the durable cursor. Never use a read offset as a delivery acknowledgement
    or a retention floor.
    The [Rust server](../packages/sync-engine/src/encoding.rs), [TypeScript adapter](../packages/sync-client/src/relay/packet-encoding.ts)
-   and [iOS transport](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
+   and [iOS byte codec](../apps/mobile/modules/orbit-anki/ios/RelayEncoding.swift)
    negotiate Base64 for the HTTP copy to reduce transfer size. Local receipts still
    compare against the original bytes, including retries across a downgrade.
    The current core

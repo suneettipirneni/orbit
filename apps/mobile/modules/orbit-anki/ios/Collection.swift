@@ -19,12 +19,9 @@ actor Collection {
     var orbitLink: OrbitLink?
     private var shelfImportPending = false
     var checkedLegacyHistory = false
-    var exchanging = false
-    var orbitUploads = RelayUploadWindow()
-    var orbitReadAhead = RelayReadAhead()
-    var orbitWindow = 64
-    var orbitEncoded = false
-    var idleRequest: Task<(Data, URLResponse), Error>?
+    var relayTasks = [Int: Task<RelayReply, Error>]()
+    var watchOutbox = false
+    let wakeSync: @Sendable (String) -> Void
     var issued: Turn?
     var reviewSession: ReviewSession?
     // A single page can yield across several local grades. Remember if
@@ -43,13 +40,17 @@ actor Collection {
     var lastSnapshot: WidgetSnapshot?
 
     init(folder: URL = .applicationSupportDirectory, widgetFile: URL? = nil, requiresPairing: Bool = false,
-         tablesChanged: @escaping @Sendable (Object) -> Void = { _ in }) {
+         tablesChanged: @escaping @Sendable (Object) -> Void = { _ in },
+         wakeSync: @escaping @Sendable (String) -> Void = { _ in }) {
+        self.wakeSync = wakeSync
         self.tablesChanged = tablesChanged
         self.requiresPairing = requiresPairing
         self.widgetFile = widgetFile
         self.folder = folder
-        transfers = OrbitMedia(folder: folder)
+        transfers = OrbitMedia(folder: folder, notify: wakeSync)
     }
+
+    func engineHasPending() throws -> Bool { try engine().hasPendingChanges() }
 
     func openIfNeeded() throws { _ = try engine() }
 
@@ -104,8 +105,8 @@ actor Collection {
     //   returns, no packet  -> keep listening for the other device
     //   returns, packet     -> interrupt the poll so the next step uploads
     //
-    // Check only while waiting. The actor cannot start a different poll
-    // between the commit and this check because neither operation awaits.
+    // Arm the watch when Expo reads an empty outbox. This also covers
+    // a write between that read and the start of a long poll.
     // A failed check must never turn a committed edit into a failed save.
     private func perform<T>(_ command: (Backend) throws -> T) throws -> T {
         let handle = try engine()
@@ -118,8 +119,9 @@ actor Collection {
             }
         }
         let result = try command(handle)
-        if let idleRequest, !idleRequest.isCancelled, (try? handle.hasPendingChanges()) == true {
-            idleRequest.cancel()
+        if watchOutbox, (try? handle.hasPendingChanges()) == true {
+            watchOutbox = false
+            wakeSync("onCollectionWake")
         }
         return result
     }
