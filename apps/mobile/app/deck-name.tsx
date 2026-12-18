@@ -62,7 +62,7 @@ export default function DeckName() {
             ? "Customize deck"
             : id
               ? "Edit deck"
-              : path
+              : path?.includes("::")
                 ? "New subdeck"
                 : "New deck",
           gestureEnabled: !busy,
