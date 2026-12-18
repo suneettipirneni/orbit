@@ -104,11 +104,11 @@ impl History {
         Ok(result)
     }
     pub fn export(&self) -> Result<Value, String> {
-        let mut events = json!(self.events(f64::NEG_INFINITY)?);
-        for e in events.as_array_mut().unwrap() {
-            e["time"] = json!((e["time"].as_f64().unwrap() + EPOCH) * 1000.);
+        let mut events = self.events(f64::NEG_INFINITY)?;
+        for event in &mut events {
+            event.time = (event.time + EPOCH) * 1000.;
         }
-        Ok(events)
+        Ok(json!(events))
     }
     pub fn clear(&mut self) -> Result<Value, String> {
         for (_, file) in self.journals()? {

@@ -181,8 +181,10 @@ impl Storage {
             let item = db.command(
                 "OrbitSync",
                 json!({"action":"studySets","id":id,"refs":true}),
-            )?["sets"][0]
-                .take();
+            )?["sets"]
+                .get_mut(0)
+                .map(Value::take)
+                .ok_or_else(|| error("This study set is no longer available."))?;
             if item["id"] == id && item["deletedAt"].is_null() {
                 return Ok(item);
             }

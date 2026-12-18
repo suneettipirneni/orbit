@@ -234,7 +234,10 @@ impl Reviewer {
             .as_ref()
             .filter(|t| ticket(&t.token) == ticket(token))
             .ok_or_else(stale)?;
-        let top = db.command("GetQueuedCards", json!({"fetchLimit":1}))?["cards"][0].take();
+        let top = db.command("GetQueuedCards", json!({"fetchLimit":1}))?["cards"]
+            .get_mut(0)
+            .map(Value::take)
+            .ok_or_else(stale)?;
         if top["card"]["id"] != turn.card {
             return Err(stale());
         }

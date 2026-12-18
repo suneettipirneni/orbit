@@ -19,6 +19,7 @@ test("the TypeScript study client shares presentation and edit receipts with nat
   };
   local.db.invoke("OrbitStudyStorage", { folder: mac, paired: true });
   const shelf = createShelf(host);
+  await assert.rejects(shelf.set("missing"), /study set is no longer available/);
   const study = createStudyClient(host);
   const browser = createCardBrowser(study);
   const reviewer = createReviewer(host);
@@ -72,4 +73,22 @@ test("the TypeScript study client shares presentation and edit receipts with nat
   assert.deepEqual(await shelf.history(), []);
   assert.deepEqual((await shelf.set(row.id)).refs, [selected.ref]);
   assert.deepEqual(local.db.query("SELECT id FROM revlog"), []);
+});
+
+test("a queue emptied outside the reviewer rejects the stale turn without grading", async (t) => {
+  const { mac, connect } = fixture(t);
+  const { db } = connect(mac);
+  const host = {
+    studyMedia: "file:///local/collection.media/",
+    async study(input: string) {
+      return JSON.stringify(db.invoke("OrbitStudy", { ...JSON.parse(input), paired: true }));
+    },
+  };
+  const reviewer = createReviewer(host);
+  const turn = await reviewer.next("1");
+  assert(turn);
+  const cardIds = await createStudyClient(host).matchingCards("");
+  db.invoke("BuryOrSuspendCards", { cardIds, mode: "BURY_USER" });
+  await assert.rejects(reviewer.grade(turn.id, "good", "session"), /card has changed/);
+  assert.deepEqual(db.query("SELECT id FROM revlog"), []);
 });

@@ -92,8 +92,11 @@ struct OrbitSyncTests {
         let deleted = try #require(try await phone.studySets().last?.deletedAt)
         await #expect(throws: OrbitError.self) { _ = try await phone.studySet(id) }
         try await phone.restoreSet(id, deletedAt: deleted)
-        await #expect(throws: OrbitError.self) {
+        do {
             try await phone.editMembership(.init(op: .delete, name: old.name, id: "stale"))
+            Issue.record("Accepted a stale study set ID.")
+        } catch let error as OrbitError {
+            #expect(error.errorDescription == "This study set is no longer available.")
         }
         try await phone.closeShelfForRestart()
         let reopened = Collection(folder: folder)
