@@ -54,8 +54,10 @@ jobs:
         run: cargo test --locked --manifest-path packages/sync-client/sqlite/Cargo.toml
       - name: Verify Rust sync engine line and function coverage
         run: |
-          rustup component add llvm-tools-preview
-          bash packages/sync-engine/coverage.sh
+          # Keep source line attribution comparable across runs. Rust 1.100
+          # changed the coverage map for the same source and test suite.
+          rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview
+          RUSTUP_TOOLCHAIN=1.99.0 bash packages/sync-engine/coverage.sh
       - name: Prepare an independent Anki reader for backup compatibility
         run: |
           command -v uv || brew install uv
