@@ -50,3 +50,21 @@ export function useLibrary() {
   useFocusEffect(refreshWhileFocused);
   return { data, error: failure === undefined ? "" : message(failure), refresh: library.refresh };
 }
+
+// Browser and review rows carry a deck path, not the Home tree. Subscribe
+// to the one matching cover so a row never needs a second database read.
+export function useDeckCover(path: string) {
+  function snapshot() {
+    if (!library.hasValue) return;
+    let siblings = library.getSnapshot()?.decks;
+    let art;
+    for (const part of path.split("::")) {
+      const deck = siblings?.find((row) => row.name === part);
+      if (!deck) break;
+      art = deck.art ?? deck.inheritedArt;
+      siblings = deck.children;
+    }
+    return art;
+  }
+  return useSyncExternalStore(library.subscribe, snapshot, snapshot);
+}

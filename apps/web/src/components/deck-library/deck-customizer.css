@@ -23,7 +23,7 @@
     width: min(32vw, clamp(52px, 58vh - 274px, 124px));
   }
   .cover-options {
-    @apply min-w-0 grid-cols-5 content-center items-center justify-items-center px-3;
+    @apply min-w-0 content-center items-center justify-items-center px-3;
     padding-block: 12px;
   }
   .cover-choices:not([hidden]) {
@@ -58,7 +58,6 @@
     aspect-ratio: 1;
   }
   .cover-options[data-field="lettering"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-inline: 20px;
     gap: 10px;
   }
@@ -70,7 +69,6 @@
     max-width: 42px;
   }
   .cover-options[data-field="symbol"] {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding-block: 10px;
   }
   .cover-symbol {

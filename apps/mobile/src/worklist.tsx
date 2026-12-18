@@ -1,3 +1,4 @@
+import { DeckMark } from "./deck-mark";
 import { useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { router, useIsFocused } from "expo-router";
 import { Suspense, use, useState } from "react";
@@ -234,7 +235,7 @@ function Preview({ source, deck }: { source: Promise<ReadResult<CardRow[]>>; dec
           >
             {!deck && (
               <View style={{ width: 32, alignItems: "center" }}>
-                <Cover name={card.deck.split(" › ")[0]} width={23} />
+                <DeckMark name={card.deck} width={23} />
               </View>
             )}
             <View style={{ flex: 1, gap: 4 }}>

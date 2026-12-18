@@ -42,10 +42,8 @@ export default function Root() {
           <Stack.Screen
             name="deck-name"
             options={{
-              presentation: "formSheet",
-              sheetAllowedDetents: [1],
-              sheetGrabberVisible: true,
-              title: "New deck",
+              presentation: "modal",
+              headerShown: false,
             }}
           />
         </Stack>

@@ -80,10 +80,10 @@ export function validDeckArt(value: unknown): value is DeckArt {
 }
 
 export const coverGroups = [
-  { field: "scene", label: "Design", choices: coverScenes },
-  { field: "tone", label: "Color", choices: coverTones },
-  { field: "symbol", label: "Symbol", choices: coverSymbols },
-  { field: "lettering", label: "Title", choices: coverTitles },
+  { field: "scene", columns: 5, label: "Design", choices: coverScenes },
+  { field: "tone", columns: 5, label: "Color", choices: coverTones },
+  { field: "symbol", columns: 6, label: "Symbol", choices: coverSymbols },
+  { field: "lettering", columns: 2, label: "Title", choices: coverTitles },
 ] as const;
 
 export const coverNames: Record<DeckArt["tone"], string> = {
@@ -98,6 +98,17 @@ export const coverNames: Record<DeckArt["tone"], string> = {
   gold: "Gold",
   midnight: "Midnight",
 };
+
+// Both wizards preview the result of changing one field. Keep the other
+// choices intact, including a symbol the user picked before switching tabs.
+export function coverOptions({ field, choices }: (typeof coverGroups)[number], art: DeckArt) {
+  return choices.map((choice) => {
+    const option = { ...art, [field]: choice };
+    const name =
+      field === "tone" ? coverNames[option.tone] : choice[0].toUpperCase() + choice.slice(1);
+    return { choice, option, name, selected: art[field] === choice };
+  });
+}
 
 function pick<T>(options: readonly T[]) {
   return options[Math.floor(Math.random() * options.length)];
@@ -115,4 +126,14 @@ export function shuffleCover(art: DeckArt): DeckArt {
 export function defaultDeckArt(tone: DeckArt["tone"]): DeckArt {
   const peaks = tone === "iris" || tone === "indigo" || tone === "lagoon";
   return { tone, scene: peaks ? "peaks" : "hills", symbol: "none", lettering: "hidden" };
+}
+
+// Only the original seven participate in hashing so existing decks keep their color.
+// Related decks and nested tags share the color of their top-level name.
+const tones = ["iris", "lagoon", "rose", "indigo", "amber", "teal", "berry"] as const;
+export function defaultTone(path: string) {
+  const root = path.split("::")[0].normalize("NFC").toLowerCase();
+  let hash = 0;
+  for (const char of root) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return tones[hash % tones.length];
 }

@@ -98,11 +98,31 @@ export function Session({
         ]}
       >
         <Glow name={path} art={deck.art ?? deck.inheritedArt} />
-        <Cover
-          name={path}
-          art={deck.art ?? deck.inheritedArt}
-          width={stack ? 56 : wide ? (room >= 440 ? 110 : 88) : 74}
-        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit deck cover"
+          onPress={() =>
+            router.push({ pathname: "/deck-name", params: { id: deck.deckId, path, cover: "1" } })
+          }
+        >
+          <Cover
+            name={path}
+            art={deck.art ?? deck.inheritedArt}
+            width={stack ? 56 : wide ? (room >= 440 ? 110 : 88) : 74}
+          />
+          <View
+            style={{
+              position: "absolute",
+              right: 0,
+              bottom: 0,
+              backgroundColor: color.surface,
+              borderRadius: 14,
+              padding: 5,
+            }}
+          >
+            <Icon name="pencil" tint={color.text} size={14} />
+          </View>
+        </Pressable>
         <View
           style={[
             { flexShrink: 1, maxWidth: "100%", gap: 4, alignItems: "flex-start" },

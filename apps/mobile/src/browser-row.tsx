@@ -1,7 +1,7 @@
+import { DeckMark } from "./deck-mark";
 import { memo } from "react";
 import { Pressable, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { Cover } from "./artwork";
 import { Icon, State, s, color } from "./ui";
 import { useDeckRoutes } from "./layout";
 import type { CardRow } from "./collection";
@@ -24,7 +24,6 @@ export const Row = memo(function Row({
 }) {
   const routes = useDeckRoutes();
   const large = useWindowDimensions().fontScale > 1.4;
-  const path = item.deck.split(" › ");
   return (
     <Pressable
       accessibilityRole={selecting ? "checkbox" : "button"}
@@ -55,7 +54,7 @@ export const Row = memo(function Row({
           {item.title}
         </Text>
         <View style={[s.row, { gap: 9, flexWrap: "wrap" }]}>
-          <Cover name={path[0]} width={14} />
+          <DeckMark name={item.deck} width={14} />
           <Text
             style={[s.caption, { flexShrink: 1 }]}
             numberOfLines={large ? undefined : 1}
