@@ -15,16 +15,15 @@ import {
 import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   FadeInDown,
-  FadeInRight,
   ReduceMotion,
   useReducedMotion,
+  ZoomIn,
 } from "react-native-reanimated";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
-import { ReadingCard } from "../src/face";
-import { GlassView } from "expo-glass-effect";
+import { ReviewCard } from "../src/review-card";
 import { StudyActions, StudyProgress } from "../src/study-controls";
 import { OrbitPlanet, StudyBackdrop } from "../src/artwork";
 
@@ -35,11 +34,13 @@ const gradeImpact = {
   easy: ImpactFeedbackStyle.Soft,
 } satisfies Record<Grade, ImpactFeedbackStyle>;
 
-const deal = FadeInRight.duration(190)
-  .withInitialValues({ opacity: 0.6, transform: [{ translateX: 8 }] })
+const celebrate = ZoomIn.springify()
+  .damping(15)
+  .stiffness(180)
+  .withInitialValues({ transform: [{ scale: 0.72 }] })
   .reduceMotion(ReduceMotion.System);
-const showRatings = FadeInDown.duration(180)
-  .withInitialValues({ opacity: 0.85, transform: [{ translateY: 6 }] })
+const showActions = FadeInDown.duration(260)
+  .withInitialValues({ opacity: 0.3, transform: [{ translateY: 14 }] })
   .reduceMotion(ReduceMotion.System);
 
 export default function Review() {
@@ -72,7 +73,10 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const [answers, count] = useState(0);
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
-  const [selected, select] = useOptimistic<Grade | undefined>(undefined);
+  // A queued React transition can outlive the grade animation. Keep its
+  // feedback attached to the exact presentation that was answered.
+  const [rating, select] = useOptimistic<{ id: string; grade: Grade } | null>(null);
+  const selected = rating && rating.id === turn?.id ? rating.grade : undefined;
   const reduceMotion = useReducedMotion();
   const activity = useId();
   const focused = useIsFocused();
@@ -106,10 +110,10 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     run(async (signal) => {
       try {
         if (grade && turn) {
-          // Acknowledge the accepted tap without delaying or failing the grade.
+          // Acknowledge the accepted rating without delaying or failing the grade.
           void impactAsync(gradeImpact[grade]).catch(() => {});
-          if (!reduceMotion) select(grade);
-          // Save immediately, but let the native button finish before nextTurn
+          if (!reduceMotion) select({ id: turn.id, grade });
+          // Save immediately, but let rating feedback finish before nextTurn
           // issues another card and starts its timer.
           await Promise.all([
             db.grade(turn.id, grade),
@@ -201,29 +205,16 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                       : Math.max(height * 0.55, 320),
                 }}
               >
-                <View style={{ flex: 1 }}>
-                  {!solid ? (
-                    <GlassView
-                      glassEffectStyle="regular"
-                      style={{ position: "absolute", inset: 0, borderRadius: 32 }}
-                      pointerEvents="none"
-                    />
-                  ) : (
-                    <View style={[s.panel, { position: "absolute", inset: 0, borderRadius: 32 }]} />
-                  )}
-                  <View
-                    style={{
-                      flex: 1,
-                      overflow: "hidden",
-                      borderRadius: 32,
-                      borderCurve: "continuous",
-                    }}
-                  >
-                    <Animated.View key={turn.id} entering={deal} style={{ flex: 1 }}>
-                      <ReadingCard spacious={spacious} face={turn.face} revealed={revealed} />
-                    </Animated.View>
-                  </View>
-                </View>
+                <ReviewCard
+                  key={turn.id}
+                  turn={turn}
+                  spacious={spacious}
+                  solid={solid}
+                  revealed={revealed}
+                  enabled={revealed && focused && !busy}
+                  selected={selected}
+                  rate={rate}
+                />
               </View>
             </View>
             {!short && <StudyProgress answers={answers} remaining={turn.remaining} />}
@@ -240,7 +231,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                   : undefined
               }
               key={revealed ? "ratings" : "reveal"}
-              entering={revealed ? showRatings : undefined}
+              entering={showActions}
             >
               <StudyActions
                 twoRows={twoRows}
@@ -256,7 +247,9 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         </View>
       ) : (
         <View style={[s.screen, s.center]}>
-          <OrbitPlanet celebrate={answers > 0} />
+          <Animated.View entering={answers > 0 ? celebrate : undefined}>
+            <OrbitPlanet celebrate={answers > 0} />
+          </Animated.View>
           <Text style={s.title}>All caught up</Text>
           <Text style={s.sub}>
             {answers === 1 ? "1 answer" : answers + " answers"} this session
