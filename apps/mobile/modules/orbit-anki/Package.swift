@@ -5,7 +5,7 @@ import PackageDescription
 // The Expo app itself links this code through OrbitAnki.podspec.
 let package = Package(
     name: "OrbitAnki",
-    platforms: [.iOS(.v18)],
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: [.library(name: "OrbitAnki", targets: ["OrbitAnki"])],
     targets: [
         .systemLibrary(name: "COrbit", path: "COrbit"),

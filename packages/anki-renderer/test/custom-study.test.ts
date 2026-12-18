@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCollection } from "@orbit/anki-core";
+import { setMidStudyDay } from "./study-clock.ts";
 import { studyScheduler } from "../src/node/study/index.ts";
 
 async function fixture(t: TestContext) {
@@ -14,6 +15,7 @@ async function fixture(t: TestContext) {
     core.close();
     await rm(dir, { recursive: true, force: true });
   });
+  setMidStudyDay(core);
   const note = core.invoke<{ fields: string[] }>(
     "NewNote",
     core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" }),

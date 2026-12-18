@@ -1,4 +1,5 @@
 import { useButtonAction } from "@orbit/react-hooks";
+import { useMediaStatus } from "@orbit/sync-client/react";
 import { useReducer } from "react";
 import type { MediaCheck, MediaFile } from "@orbit/contracts";
 import { request } from "../../lib/api";
@@ -38,7 +39,12 @@ export function useMediaLibrary(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
     initial,
   );
-  const { source, fields, error } = useBrowserDetails(listFiles, profile, revision + s.revision);
+  const installed = useMediaStatus((state) => state.revision ?? 0);
+  const { source, fields, error } = useBrowserDetails(
+    listFiles,
+    profile,
+    [revision, s.revision, installed].join(":"),
+  );
   const files = fields ?? [];
   const filtered = files.filter(
     (f) =>

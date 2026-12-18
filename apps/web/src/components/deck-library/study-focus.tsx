@@ -1,4 +1,4 @@
-import { Table2 } from "lucide-react";
+import { Play, Table2 } from "lucide-react";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { Button } from "@orbit/ui/button";
 import { DeckMark } from "./deck-mark";
@@ -39,10 +39,12 @@ export function StudyFocus({
 }
 
 export function CollectionFocus({
+  next,
   roots,
   deckCount,
   browse,
 }: {
+  next?: { name: string; study: () => void };
   roots: DeckRow[];
   deckCount: number;
   browse: () => void;
@@ -60,15 +62,32 @@ export function CollectionFocus({
       </div>
       <div className="session-identity">
         <p>
-          {deckCount.toLocaleString()} {deckCount === 1 ? "deck" : "decks"} in collection
+          {next
+            ? "Up next · " + next.name
+            : `${deckCount.toLocaleString()} ${deckCount === 1 ? "deck" : "decks"} in collection`}
         </p>
         <h2>
           {cards.toLocaleString()} {cards === 1 ? "card" : "cards"}
         </h2>
       </div>
       <div className="session-actions">
-        <Button className="rounded-full px-4" onClick={browse}>
-          <Table2 data-icon="inline-start" /> Browse all cards
+        {next && (
+          <Button
+            className="rounded-full px-4"
+            action={next.study}
+            aria-label={"Start studying " + next.name}
+          >
+            <Play className="size-3 fill-current" data-icon="inline-start" /> Start studying
+          </Button>
+        )}
+        <Button
+          className="rounded-full px-4"
+          variant={next ? "ghost" : "default"}
+          onClick={browse}
+          aria-label="Browse all cards"
+          title="Browse all cards"
+        >
+          <Table2 data-icon="inline-start" /> <span>Browse all cards</span>
         </Button>
       </div>
     </section>

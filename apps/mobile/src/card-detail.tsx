@@ -1,16 +1,19 @@
 import { DeckMark } from "./deck-mark";
+import { RetainedAnswers } from "./retained-answers";
+import { useDeletion } from "./use-deletion";
 import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
-import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
+import { useAsyncRead, type ReadResult } from "@orbit/react-hooks";
+import { useSyncStatus } from "@orbit/sync-client/react";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useState } from "react";
-import { Alert, Text, View, useWindowDimensions } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 import { Button, Menu, ToolbarItem, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { labelStyle, disabled, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { DetailPane } from "./split";
 import { grades } from "./collection";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
-import { db, report, type Detail } from "./collection";
+import { study, type Detail } from "./collection";
 import { ReadingCard } from "./face";
 import { Count, Icon, Page, LoadError, Skeleton, State, color, gradeColors, s } from "./ui";
 
@@ -21,7 +24,8 @@ export default function Card() {
 export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const focused = useIsFocused();
   const { pad } = useStudyLayout();
-  const { source } = useAsyncRead(loadDetail, id, undefined, { enabled: focused });
+  const revision = useSyncStatus((state) => state.revision ?? 0);
+  const { source } = useAsyncRead(loadDetail, id, revision, { enabled: focused });
   return (
     <Suspense
       fallback={
@@ -39,7 +43,7 @@ export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () =>
   );
 }
 async function loadDetail(id: string): Promise<Detail> {
-  return JSON.parse(await db.detail(id));
+  return await study.detail(id);
 }
 function CardContent({
   id,
@@ -50,7 +54,7 @@ function CardContent({
   id: string;
   source: Promise<ReadResult<Detail>>;
 }) {
-  const { pending, run } = useButtonAction();
+  const { pending, remove: deleteNote } = useDeletion("note", onDeleted ?? router.back);
   const { pad } = useStudyLayout();
   const routes = useDeckRoutes();
   const result = use(source);
@@ -62,19 +66,7 @@ function CardContent({
   const noteID = detail?.draft.id;
   function remove() {
     if (!noteID) return;
-    Alert.alert("Delete note?", "All cards generated from this note will also be removed.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () =>
-          run((signal) =>
-            db.deleteNote(noteID).then(() => {
-              if (!signal.aborted) (onDeleted ?? router.back)();
-            }, report),
-          ),
-      },
-    ]);
+    return deleteNote(noteID);
   }
   const edit = () => router.push({ pathname: "/editor", params: { card: id } });
   const showDeck = () =>
@@ -137,6 +129,7 @@ function CardContent({
             {detail.lapses} {detail.lapses === 1 ? "lapse" : "lapses"}
           </Text>
         </View>
+        <RetainedAnswers key={id} cardId={id} />
         {!detail.history?.length && <Text style={s.sub}>No recorded reviews.</Text>}
         {detail.history?.map((entry) => {
           const time = new Date(entry.timestamp);

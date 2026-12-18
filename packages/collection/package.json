@@ -29,6 +29,8 @@
     "./note-text-export": "./src/note-text-export.ts",
     "./card-text-export": "./src/card-text-export.ts",
     "./filtered-sample": "./src/filtered-sample.ts",
+    "./native/replica": "./src/native/replica/index.ts",
+    "./native/replica-diagnostics": "./src/native/replica/diagnostics.ts",
     "./native/editor": "./src/native/editor/index.ts",
     "./process": "./src/native/worker.ts",
     "./test-engine": "./test/legacy-engine.ts",
@@ -41,6 +43,8 @@
   "dependencies": {
     "@orbit/anki-core": "workspace:*",
     "@orbit/anki-renderer": "workspace:*",
-    "@orbit/contracts": "workspace:*"
+    "@orbit/contracts": "workspace:*",
+    "@orbit/study-sync": "workspace:*",
+    "@orbit/sync-client": "workspace:*"
   }
 }

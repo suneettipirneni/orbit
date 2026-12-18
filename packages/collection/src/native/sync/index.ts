@@ -59,6 +59,12 @@ export function createSyncController(
     get busy() {
       return !!jobs.active;
     },
+    mediaInterval() {
+      // Periodic media has its own preference. Checking the interval needs
+      // no SQL counts, even for a collection with millions of cards.
+      const p = store.read();
+      return p.hkey && p.mediaEnabled ? p.periodicMinutes : 0;
+    },
     startAutomatic() {
       const p = store.read();
       if (

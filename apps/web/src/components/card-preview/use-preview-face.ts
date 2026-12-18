@@ -50,5 +50,11 @@ export function usePreviewFace(
   const answer = useAsyncRead(loadAnswer, cardId, question, { enabled: compare });
   const active = compare && (answer.data || answer.error) ? answer : primary;
   const face = paired || active.data?.card.face;
-  return { result: active.data, source: active.source, error: active.error, face };
+  return {
+    questionFace: question?.card.face,
+    result: active.data,
+    source: active.source,
+    error: active.error,
+    face,
+  };
 }

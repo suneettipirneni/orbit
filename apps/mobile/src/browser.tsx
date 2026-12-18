@@ -1,12 +1,14 @@
 import { Row } from "./browser-row";
+import { useSavedSearches } from "./use-library";
 import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
 import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
 import { pendingRead } from "@orbit/react-hooks";
+import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
 import { Suspense, use, startTransition, useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
-import { cards, db, message, type CardRow } from "./collection";
+import { cards, cardBrowser, message, type CardRow, type CardPage } from "./collection";
 import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
 import { labelStyle } from "@expo/ui/swift-ui/modifiers";
 import { TypeExamples } from "./type-examples";
@@ -27,7 +29,7 @@ const scopes = [
   "is:suspended",
   "is:buried",
 ];
-type CardPage = { total: number; rows: CardRow[]; cursor?: string };
+
 const keyFor = (item: CardRow) => item.id;
 function Separator() {
   return <View style={[s.line, { marginLeft: 0 }]} />;
@@ -45,6 +47,8 @@ export default function Browse() {
   // Let SwiftUI measure the sidebar before React lays out the result rows.
   // Doing both during a native stack transition can block text measurement.
   const [measured, setMeasured] = useState(false);
+  const client = useSyncClient();
+  const revision = useSyncStatus((state) => state.revision ?? 0);
   const ready = pad || !wide || measured;
   const [width, measure] = useState(0);
   // The native tab sidebar already owns navigation on iPad. Measure the
@@ -60,6 +64,14 @@ export default function Browse() {
   const loadMore = useRef<(() => void) | undefined>(undefined);
   const [members, limit] = useState<string[]>();
   const [checked, choose] = useState<Set<string>>();
+  const searches = useSavedSearches();
+  const savedNames = Object.keys(searches).sort((a, b) => a.localeCompare(b));
+  function openSaved(name: string) {
+    select(undefined);
+    limit(undefined);
+    filter(0);
+    query(searches[name]);
+  }
   // Keep existing matches visible while the user chooses a filter value.
   const last = text.endsWith(":") ? searchTerms(text).at(-1) : undefined;
   const term =
@@ -73,18 +85,19 @@ export default function Browse() {
     useCallback(() => {
       if (!ready) return;
       let active = true;
-      let cursor: string | undefined;
+      let cursor: CardPage["cursor"];
       async function fetchPage() {
         if (!active) return;
         loadMore.current = undefined;
         try {
           const continuation = cursor;
-          const raw = continuation
-            ? await db.more(continuation)
-            : await db.browse(term, scoped, deck || null);
-          const page: CardPage = JSON.parse(raw);
-          if (!active) {
-            if (page.cursor) void db.endSearch(page.cursor);
+          const page = continuation
+            ? await cardBrowser.next(continuation)
+            : await cardBrowser.browse(term, scoped, deck || null);
+          // The native actor closes search cursors when a sync page lands.
+          // Drop a late page even if React has yet to clean up this effect.
+          if (!active || (client.getSnapshot().revision ?? 0) !== revision) {
+            if (page.cursor) void cardBrowser.close(page.cursor);
             return;
           }
           cursor = page.cursor;
@@ -97,7 +110,7 @@ export default function Browse() {
             );
           });
         } catch (e) {
-          if (active) fail(message(e));
+          if (active && (client.getSnapshot().revision ?? 0) === revision) fail(message(e));
         }
       }
       const timer = term ? setTimeout(fetchPage, 90) : undefined;
@@ -106,9 +119,9 @@ export default function Browse() {
         active = false;
         clearTimeout(timer);
         loadMore.current = undefined;
-        if (cursor) void db.endSearch(cursor);
+        if (cursor) void cardBrowser.close(cursor);
       };
-    }, [deck, term, scoped, initial, ready]),
+    }, [deck, term, scoped, initial, ready, revision, client]),
   );
   const split = !pad && (wide || !!selected);
 
@@ -245,6 +258,13 @@ export default function Browse() {
                     }}
                   />
                 ))}
+                {savedNames.length > 0 && (
+                  <Menu label="Saved searches" systemImage="bookmark">
+                    {savedNames.map((name) => (
+                      <Button key={name} label={name} onPress={() => openSaved(name)} />
+                    ))}
+                  </Menu>
+                )}
                 <Button
                   label="Note types & templates"
                   systemImage="doc.on.doc"
@@ -296,6 +316,15 @@ export default function Browse() {
           {label}
         </Stack.Toolbar.MenuAction>
       ))}
+      {savedNames.length > 0 && (
+        <Stack.Toolbar.Menu title="Saved searches" icon="bookmark">
+          {savedNames.map((name) => (
+            <Stack.Toolbar.MenuAction key={name} onPress={() => openSaved(name)}>
+              {name}
+            </Stack.Toolbar.MenuAction>
+          ))}
+        </Stack.Toolbar.Menu>
+      )}
       <Stack.Toolbar.MenuAction icon="doc.on.doc" onPress={() => openExamples(true)}>
         Note types &amp; templates
       </Stack.Toolbar.MenuAction>

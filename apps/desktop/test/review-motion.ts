@@ -38,7 +38,10 @@ try {
     await collection.close();
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    executablePath:
+      process.env.ORBIT_TEST_ELECTRON ??
+      join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    args: process.env.ORBIT_TEST_ELECTRON ? [join(root, "apps/desktop")] : [],
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {

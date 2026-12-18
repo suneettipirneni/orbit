@@ -9,6 +9,7 @@ export function ticketBook<T>(label: string) {
       if (entries.size > 32) entries.delete(entries.keys().next().value!);
       return id;
     },
+    find: (id: string) => entries.get(id),
     get(id: string) {
       const v = entries.get(id);
       if (!v) throw Error("Reopen " + label + " for the current collection.");

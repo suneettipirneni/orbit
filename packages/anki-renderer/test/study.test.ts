@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { setMidStudyDay } from "./study-clock.ts";
 import { openCollection } from "@orbit/anki-core";
 import { openAnkiCollection, studyScheduler } from "../src/node/index.ts";
 
@@ -11,7 +12,11 @@ test("one Node collection owns study turns, edits, receipts and conditional undo
   const dir = await mkdtemp(join(tmpdir(), "orbit-node-study-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "collection.anki2");
-  const col = await openAnkiCollection(path, { create: true });
+  {
+    using seed = openCollection(path, { create: true });
+    setMidStudyDay(seed);
+  }
+  const col = await openAnkiCollection(path);
   t.after(() => col.close());
   const deckId = await col.createDeck("Space::Planets");
   const type = (await col.noteTypes()).find((type) => type.name === "Basic")!;

@@ -32,5 +32,9 @@ export interface DeckOrganizationCommands {
     input: { ticket: string; name: string; parentId: number | null; parentPath: string };
     output: { path: string; canUndo: boolean };
   };
+  organizeDeckResult: {
+    input: DeckOrganizationCommands["organizeDeck"]["input"];
+    output: DeckOrganizationCommands["organizeDeck"]["output"] | null;
+  };
   undoOrganizeDeck: { input: { ticket: string }; output: void };
 }

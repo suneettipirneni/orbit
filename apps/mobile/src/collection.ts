@@ -1,85 +1,44 @@
+import { createReviewer, type Turn } from "@orbit/study-sync/reviewer";
+export { grades, type Grade, type Turn } from "@orbit/study-sync/reviewer";
+import { createStudyClient, type StudyHost } from "@orbit/study-sync/collection";
+export type { Face, Detail } from "@orbit/study-sync/collection";
+import { createShelf } from "@orbit/study-sync/shelf";
+import { createCardBrowser, type CardRow, type CardPage } from "@orbit/study-sync/browser";
+import type {
+  ExpoSyncModule,
+  ExpoSnapshot,
+  ExpoProfile,
+  ExpoEnrollment,
+} from "@orbit/sync-client/expo";
+import { withCovers, type Deck, type Day, type Home as Library } from "@orbit/study-sync/home";
 import { requireNativeModule } from "expo";
-import { Alert, AppState } from "react-native";
-import { validDeckArt, type DeckArt } from "@orbit/contracts";
-import { useSyncExternalStore, use, useCallback, useRef, useState } from "react";
-import { useFocusEffect } from "expo-router";
+import { Alert } from "react-native";
 
-export interface Deck {
-  deckId: string;
-  art?: DeckArt;
-  inheritedArt?: DeckArt;
-  name: string;
-  children: Deck[];
-  newCount: number;
-  learnCount: number;
-  reviewCount: number;
-  totalIncludingChildren: number;
-  filtered: boolean;
-}
+export type { Deck, Day, Library, CardRow, CardPage };
 
-export type Day = { date: number; ratings: number[]; seconds: number };
-export type Library = { decks: Deck[]; days: Day[]; forecast: number[] };
-export type Draft = {
-  id?: string;
-  deckID: string;
-  labels: string[];
-  fields: string[];
-  tags: string;
-};
-export type CardRow = { id: string; deck: string; title: string; marked: boolean; queue: number };
-export type Face = { front: string; back: string; css: string; media: string };
-export type Detail = {
-  face: Face;
-  draft: Draft;
-  noteType?: string;
-  template?: string;
-  reviews: number;
-  queue: number;
-  interval: number;
-  lapses: number;
-  deck: string;
-  history: { timestamp: number; rating: number; milliseconds: number }[];
-};
-export type Turn = {
-  id: string;
-  deckName: string;
-  face: Face;
-  remaining: number;
-  counts: number[];
-  intervals: string[];
-};
-export const grades = ["again", "hard", "good", "easy"] as const;
-export type Grade = (typeof grades)[number];
-
-export const db = requireNativeModule<{
-  timeMachine(): Promise<string>;
-  clearTimeMachine(): Promise<void>;
-  studySets(): Promise<string>;
-  studyCards(ids: string[], refs: string): Promise<string>;
-  updateSet(name: string, refs: string, remove: boolean): Promise<void>;
-  changeStudyCards(changes: string, incoming: boolean): Promise<number>;
-  undoStudyChanges(step: number): Promise<void>;
-  library(): Promise<string>;
-  saveCover(id: string, json: string): Promise<void>;
-  saveDeck(name: string, id: string | null): Promise<string>;
-  deleteDeck(id: string): Promise<void>;
-  sampleDeck(): Promise<void>;
-  deleteNote(id: string): Promise<void>;
-  saveNote(draft: string): Promise<void>;
+export type { Draft } from "@orbit/study-sync/editor";
+type StudyModule = {
+  hasOrbitProfile(): boolean;
+  orbitAccountOrigin(): string | null;
+  needsOrbitRecovery(): boolean;
+  recoverOrbit(invitation: string): Promise<void>;
+  canRotateOrbit(): boolean;
+  selectOrbitProfile(paired: boolean): void;
+  ownsOrbit(): boolean;
+  pairingMaterial(renew: boolean): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
-  decks(): Promise<string>;
-  matchingCards(query: string): Promise<string[]>;
-  filterValues(field: string): Promise<string[]>;
-  browse(text: string, scope: string, deck: string | null): Promise<string>;
-  more(cursor: string): Promise<string>;
-  endSearch(cursor: string): Promise<void>;
-  detail(id: string): Promise<string>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
-  next(deck: string): Promise<string>;
-  grade(token: string, grade: Grade): Promise<void>;
-  undo(): Promise<void>;
-}>("OrbitAnki");
+  reviewMediaReady(names: string[]): Promise<boolean>;
+};
+
+export const db = requireNativeModule<
+  ExpoSyncModule & ExpoSnapshot & ExpoProfile & ExpoEnrollment & StudyHost & StudyModule
+>("OrbitAnki");
+export const studyShelfClient = createShelf(db);
+export const reviewer = createReviewer(db);
+export const study = createStudyClient(db);
+export const cardBrowser = createCardBrowser(study);
 
 export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -104,106 +63,9 @@ export function report(error: unknown) {
   Alert.alert("Couldn’t finish", message(error));
 }
 
-// These are display snapshots only. Every focus still reads from the actor.
-let latestLibrary: Library | undefined;
-let latestDecks: Deck[] | undefined;
-// Card rows and review headers only know the deck path. Resolve inherited
-// covers once per tree read, without opening the collection for every row.
-const coverListeners = new Set<() => void>();
-let byPath = new Map<string, DeckArt>();
-function publishDecks(decks: Deck[]) {
-  const covers = new Map<string, DeckArt>();
-  function visit(deck: Deck, prefix: string, parent?: DeckArt) {
-    const path = prefix + deck.name;
-    if (!validDeckArt(deck.art)) delete deck.art;
-    deck.inheritedArt = parent;
-    const art = deck.art ?? parent;
-    if (art) covers.set(path, art);
-    for (const child of deck.children) visit(child, path + "::", art);
-  }
-  for (const deck of decks) visit(deck, "");
-  latestDecks = decks;
-  byPath = covers;
-  for (const notify of coverListeners) notify();
-}
-function subscribeCovers(notify: () => void) {
-  coverListeners.add(notify);
-  return () => {
-    coverListeners.delete(notify);
-  };
-}
-export function useDeckCover(path: string) {
-  return useSyncExternalStore(subscribeCovers, () => byPath.get(path));
-}
-
-async function readLibrary(): Promise<Library> {
-  const result: Library = JSON.parse(await db.library());
-  latestLibrary = result;
-  publishDecks(result.decks);
-  return result;
-}
-
-// Begin opening the local collection while Expo constructs its navigation stacks.
-const opened = readLibrary().then(() => "", message);
-let firstFocus = true;
-async function library() {
-  if (firstFocus) {
-    firstFocus = false;
-    // A shortcut can open the wizard before Home ever receives focus.
-    // Once another screen has read the tree, the startup copy may predate
-    // a save. Let Home read the committed collection on that first focus.
-    if (latestLibrary && latestLibrary.decks === latestDecks) return latestLibrary;
-  }
-  return readLibrary();
-}
-
 export async function deckTree(): Promise<Deck[]> {
-  const result: Deck[] = JSON.parse(await db.decks());
-  publishDecks(result);
-  return result;
-}
-
-export function useLibrary() {
-  const error = use(opened);
-  return useFocusedData(library, latestLibrary, error);
-}
-
-export function useDeckTree() {
-  const error = use(opened);
-  return useFocusedData(deckTree, latestDecks, error);
-}
-
-function useFocusedData<T>(load: () => Promise<T>, snapshot: T | undefined, initialError: string) {
-  const [data, set] = useState<T | undefined>(snapshot);
-  const [error, fail] = useState(snapshot ? "" : initialError);
-  const request = useRef(0);
-  const refresh = useCallback(async () => {
-    const id = ++request.current;
-    try {
-      const result = await load();
-      if (request.current === id) {
-        set(result);
-        fail("");
-      }
-    } catch (e) {
-      if (request.current === id) fail(message(e));
-    }
-  }, [load]);
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-      const timer = setInterval(refresh, 60000);
-      const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") void refresh();
-      });
-      return () => {
-        ++request.current;
-        clearInterval(timer);
-        subscription.remove();
-      };
-    }, [refresh]),
-  );
-  return { data, error, refresh };
+  const [tree, items] = await Promise.all([study.decks(), study.libraryItems()]);
+  return withCovers(JSON.parse(tree), JSON.parse(items).orbitDeckCovers);
 }
 
 // Start scheduling only on explicit study intent. A presentation belongs to one
@@ -212,7 +74,7 @@ let sequence = 0;
 let opening: { id: string; deck: string; turn: Promise<Turn | null> } | undefined;
 
 export async function nextTurn(deck: string): Promise<Turn | null> {
-  return JSON.parse(await db.next(deck));
+  return reviewer.next(deck);
 }
 
 export function beginStudy(deck: string) {

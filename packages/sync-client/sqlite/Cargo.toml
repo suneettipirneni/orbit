@@ -1,0 +1,12 @@
+[package]
+name = "sync-sqlite"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = "1"
+rusqlite = "0.36"
+
+[dev-dependencies]
+rusqlite = { version = "0.36", features = ["bundled"] }

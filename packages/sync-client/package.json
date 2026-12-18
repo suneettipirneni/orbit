@@ -1,0 +1,32 @@
+{
+  "name": "@orbit/sync-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./expo": "./src/expo/index.ts",
+    "./react": "./src/react/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json",
+    "coverage": "node --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 --test --test-concurrency=3 test/*.test.js",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "jsdom": "^28.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}

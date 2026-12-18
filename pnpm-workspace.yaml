@@ -7,6 +7,9 @@ packageExtensions:
   cmdk@1.1.1:
     peerDependencies:
       "@types/react": "*"
+  expo-camera@58.0.15:
+    peerDependencies:
+      "@types/react": "*"
   expo-router@58.1.0:
     peerDependencies:
       "@types/react": "*"

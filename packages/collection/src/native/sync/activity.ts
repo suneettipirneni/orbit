@@ -2,8 +2,8 @@ import type { CoreCollection } from "@orbit/anki-core";
 import type { SyncActivity } from "@orbit/contracts";
 import { randomUUID } from "node:crypto";
 
-export function syncActivity(core: CoreCollection, notify: (event: string) => void) {
-  const state: SyncActivity = {
+export function idleActivity(): SyncActivity {
+  return {
     collectionActive: false,
     mediaActive: false,
     mediaTicket: null,
@@ -11,6 +11,10 @@ export function syncActivity(core: CoreCollection, notify: (event: string) => vo
     mediaLog: [],
     events: [],
   };
+}
+
+export function syncActivity(core: CoreCollection, notify: (event: string) => void) {
+  const state = idleActivity();
   let sequence = 0;
   function record(source: "Collection" | "Media", message: string) {
     state.events.unshift({ at: Date.now(), source, message });

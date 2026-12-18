@@ -54,6 +54,7 @@ try {
     CFBundleShortVersionString: version,
     CFBundleVersion: buildNumber,
     LSApplicationCategoryType: "public.app-category.education",
+    NSCameraUsageDescription: "Scan an Orbit pairing code from your other device.",
     NSMicrophoneUsageDescription: "Record audio for your flashcards.",
   }))
     execFileSync("plutil", ["-replace", key, "-string", value, info]);

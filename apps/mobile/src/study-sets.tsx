@@ -1,4 +1,7 @@
+import { matchStudyCards, type LocalCard } from "@orbit/study-sync/shelf";
+import { useCollectionWrite } from "./use-collection-write";
 import { useState } from "react";
+import { useStudyShelf, withMembers, type StudySet } from "./use-study-shelf";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { File, Paths } from "expo-file-system";
@@ -14,29 +17,20 @@ import {
   type CardRef,
   type PatchCard,
 } from "@orbit/contracts/study-sets";
-import { db, report, cards } from "./collection";
+import { studyShelfClient as store, report, cards } from "./collection";
 import { Button, color, Icon, s } from "./ui";
 import { TimeMachine, type HistoricalChange } from "./time-machine";
 import { OrbitPlanet } from "./artwork";
 import { Row } from "./browser-row";
 
-type LocalCard = { id: string; ref: CardRef; deck: string; title: string; suspended: boolean };
-type StudySet = { name: string; refs: CardRef[] };
 type Entry = { ref: CardRef; card?: LocalCard; status: string; target?: boolean };
 type Review = { set: StudySet; rows: Entry[]; incoming: boolean; selection: boolean };
 const recent = "Unsuspended today";
 
-async function readCards(ids: string[], refs: CardRef[]): Promise<LocalCard[]> {
-  return JSON.parse(await db.studyCards(ids, JSON.stringify(refs)));
-}
 async function resolve(set: StudySet, patch?: PatchCard[]): Promise<Review> {
-  const found = new Map<string, LocalCard | null>();
-  for (const card of await readCards([], set.refs)) {
-    const key = cardKey(card.ref);
-    found.set(key, found.has(key) ? null : card);
-  }
+  const matches = matchStudyCards(set.refs, await store.cards([], set.refs), (card) => card.ref);
   const rows = set.refs.flatMap((ref, i) => {
-    const card = found.get(cardKey(ref));
+    const card = matches[i];
     if (!card) return [{ ref, status: card === null ? "Multiple matches" : "Missing" }] as Entry[];
     const target = patch?.[i].suspended;
     return [
@@ -83,8 +77,9 @@ export function StudySets({
   refresh: () => void;
   browse: (ids: string[]) => void;
 }) {
-  const [history, timeline] = useState<HistoricalChange[]>();
-  const [shelf, show] = useState<StudySet[]>();
+  const write = useCollectionWrite();
+  const [history, timeline] = useState<{ events: HistoricalChange[]; sets: StudySet[] }>();
+  const { shelf, deleted, refresh: readShelf, closeShelf, restore, update } = useStudyShelf();
   const [review, set] = useState<Review>();
   const [chosen, check] = useState(new Set<string>());
   const [name, rename] = useState("");
@@ -101,20 +96,23 @@ export function StudySets({
     }
   }
   async function explore() {
-    const events: HistoricalChange[] = JSON.parse(await db.timeMachine());
+    const events: HistoricalChange[] = await store.history();
     const refs = [...new Map(events.map((e) => [cardKey(e.ref), e.ref])).values()];
-    const current = new Map((await readCards([], refs)).map((c) => [cardKey(c.ref), c]));
-    timeline(
-      events.map((e) => {
+    const current = new Map((await store.cards([], refs)).map((c) => [cardKey(c.ref), c]));
+    // Only the history filter needs all memberships at once.
+    const sets: StudySet[] = await store.sets(true);
+    timeline({
+      sets: sets.slice(1).filter((item) => !item.deletedAt),
+      events: events.map((e) => {
         const card = current.get(cardKey(e.ref));
-        return { ...e, id: card?.id, title: card?.title, deck: card?.deck };
+        return { ...e, id: card?.id, title: card?.title, deck: card?.deck.replaceAll("::", " › ") };
       }),
-    );
+    });
   }
   function close() {
     timeline(undefined);
     set(undefined);
-    show(undefined);
+    closeShelf();
   }
   function present(result: Review) {
     set(result);
@@ -130,9 +128,8 @@ export function StudySets({
     );
   }
   async function open() {
-    const sets: StudySet[] = JSON.parse(await db.studySets());
     if (selected?.size) {
-      const items = await readCards([...selected], []);
+      const items = await store.cards([...selected], []);
       if (items.length !== selected.size) throw Error("Some cards are no longer available.");
       present({
         set: { name: "", refs: items.map((c) => c.ref) },
@@ -145,7 +142,7 @@ export function StudySets({
         })),
       });
     }
-    show(sets);
+    await readShelf();
   }
   async function pick() {
     const result = await getDocumentAsync({ copyToCacheDirectory: true });
@@ -173,7 +170,8 @@ export function StudySets({
     if (!review) return;
     const refs = all ? [] : review.incoming ? review.set.refs : list;
     if (!all && !refs.length) return;
-    await db.updateSet(title, JSON.stringify(refs), remove);
+    const expected = remove ? review.set.id : shelf?.find((item) => item.name === title.trim())?.id;
+    await update(title, refs, remove, expected);
     close();
     finish();
   }
@@ -203,7 +201,7 @@ export function StudySets({
       ? changes
       : selectedCards.filter((c) => c.suspended !== suspend).map((card) => ({ card, suspend }));
     if (!pending.length) return;
-    const step = await db.changeStudyCards(JSON.stringify(pending), incoming);
+    const step = await write(() => store.change(pending, incoming));
     close();
     finish();
     refresh();
@@ -212,7 +210,7 @@ export function StudySets({
         text: "Undo",
         onPress: () =>
           void run(async () => {
-            await db.undoStudyChanges(step);
+            await write(() => store.undo(step));
             refresh();
           }),
       },
@@ -251,13 +249,13 @@ export function StudySets({
           </View>
           {history ? (
             <TimeMachine
-              events={history}
-              sets={shelf?.slice(1) ?? []}
+              events={history.events}
+              sets={history.sets}
               clear={() =>
                 void run(async () => {
-                  await db.clearTimeMachine();
+                  await store.clearHistory();
                   timeline(undefined);
-                  show(JSON.parse(await db.studySets()));
+                  await readShelf();
                 })
               }
               review={(refs) =>
@@ -360,7 +358,7 @@ export function StudySets({
                           ?.slice(1)
                           .map((item) => (
                             <Link
-                              key={item.name}
+                              key={item.id ?? item.name}
                               label={"Add to " + item.name}
                               press={() => void run(() => save(item.name))}
                             />
@@ -403,7 +401,7 @@ export function StudySets({
                   <Row
                     item={{
                       id: card?.id ?? "",
-                      deck: card?.deck ?? "Unavailable",
+                      deck: card?.deck.replaceAll("::", " › ") ?? "Unavailable",
                       title: card?.title || item.ref.note_guid,
                       marked: false,
                       queue: card?.suspended ? -1 : 0,
@@ -440,22 +438,43 @@ export function StudySets({
               />
               {shelf?.map((item) => (
                 <Pressable
-                  key={item.name}
+                  key={item.id ?? item.name}
                   accessibilityRole="button"
                   style={[
                     s.between,
                     s.panel,
                     { minHeight: 58, paddingHorizontal: 14, paddingVertical: 10 },
                   ]}
-                  onPress={() => void run(async () => present(await resolve(item)))}
+                  onPress={() =>
+                    void run(async () => present(await resolve(await withMembers(item))))
+                  }
                 >
                   <Icon name={item.name === recent ? "calendar" : "folder.fill"} />
                   <Text style={[s.label, { flex: 1 }]}>{item.name}</Text>
-                  <Text style={s.sub}>{cards(item.refs.length)}</Text>
+                  <Text style={s.sub}>{cards(item.count ?? item.refs.length)}</Text>
                   <Icon name="chevron.right" size={14} />
                 </Pressable>
               ))}
-              {shelf?.length === 1 && (
+              {!!deleted?.length && (
+                <View style={{ gap: 8 }}>
+                  <Text style={s.heading}>Recently deleted</Text>
+                  <Text style={s.sub}>Restore a set for 30 days after deletion.</Text>
+                  {deleted.map(({ id, name, deletedAt }) => (
+                    <Link
+                      key={id}
+                      label={"Restore " + name}
+                      press={() =>
+                        void run(async () => {
+                          if (id && deletedAt) {
+                            await restore(id, deletedAt);
+                          }
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              )}
+              {shelf?.length === 1 && !deleted?.length && (
                 <View style={[s.center, { gap: 10 }]}>
                   <OrbitPlanet />
                   <Text style={[s.heading, { textAlign: "center" }]}>Study across decks</Text>

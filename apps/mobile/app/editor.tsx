@@ -1,11 +1,16 @@
 import { DeckMark } from "../src/deck-mark";
+import { FieldRecovery } from "../src/field-recovery";
+import { DraftComparison } from "../src/draft-comparison";
+import { NoteChanged, submitNote, withSavedValue, type Difference } from "@orbit/study-sync/editor";
+import { useEditCommand } from "../src/use-edit-command";
+import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useRef, useState } from "react";
 import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { db, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
+import { study, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
 
 export default function Editor() {
@@ -19,7 +24,7 @@ export default function Editor() {
 }
 async function prepare(card?: string) {
   if (card) {
-    const detail: Detail = JSON.parse(await db.detail(card));
+    const detail: Detail = await study.detail(card);
     return { currentDeck: detail.deck, draft: detail.draft, choices: [] };
   }
   return {
@@ -59,10 +64,30 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
         tags: "",
       },
   );
+  const base = useRef(draft);
   const { fontScale } = useWindowDimensions();
   const [focused, focus] = useState(-1);
+  const write = useCollectionWrite();
+  const edit = useEditCommand();
   const [dirty, mark] = useState(false);
-  const { pending: busy, run } = useButtonAction();
+  const [differences, compare] = useState<Difference[]>([]);
+  function comparison(label: string, index?: number) {
+    const difference = differences.find((item) => item.index === index);
+    if (!difference) return null;
+    return (
+      <DraftComparison
+        label={label}
+        saved={difference.saved}
+        choose={(useSaved) => {
+          if (useSaved) set((current) => withSavedValue(current, difference));
+          compare((remaining) => remaining.filter((item) => item !== difference));
+        }}
+      />
+    );
+  }
+  const { pending: saving, run } = useButtonAction();
+  const [recovering, setRecovering] = useState(false);
+  const busy = saving || recovering;
   function cancel() {
     if (!dirty) {
       router.back();
@@ -77,14 +102,43 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
     if (disabled) return;
     run(async (signal) => {
       try {
-        await db.saveNote(JSON.stringify(draft));
+        await write(() =>
+          submitNote(
+            base.current,
+            draft,
+            async (pending) => {
+              const input = JSON.stringify(pending);
+              return pending.id
+                ? edit(
+                    input,
+                    (ticket) => study.submitNote(input, ticket),
+                    (ticket) => study.noteSaved(ticket, input),
+                  )
+                : study.submitNote(input, null);
+            },
+            (current, pending) => {
+              base.current = current;
+              if (!signal.aborted) set(pending);
+            },
+          ),
+        );
         if (!signal.aborted) router.back();
       } catch (e) {
-        report(e);
+        if (signal.aborted) return;
+        if (e instanceof NoteChanged) {
+          // This draft already includes incoming edits to untouched fields.
+          // The competing values stay beside the inputs until each is resolved.
+          compare(e.comparison.differences);
+          Alert.alert(
+            "Note changed",
+            "Your edits are still here. Choose a version for each highlighted field, then save again.",
+          );
+        } else report(e);
       }
     });
   }
-  const disabled = busy || !draft.fields[0].trim() || (!card && !draft.fields[1].trim());
+  const disabled =
+    busy || differences.length > 0 || !draft.fields[0].trim() || (!card && !draft.fields[1].trim());
   return (
     <>
       <Stack.Screen
@@ -164,6 +218,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
                 {card && /<[a-z]/i.test(value) && <Text style={s.caption}>HTML</Text>}
               </View>
               <TextInput
+                editable={!busy}
                 accessibilityLabel={draft.labels[i]}
                 multiline
                 autoFocus={i === 0 && !card}
@@ -179,6 +234,21 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
                   set({ ...draft, fields: draft.fields.map((f, j) => (i === j ? v : f)) });
                 }}
               />
+              {card && /<(?:img|audio|video|source|object)\b|\[sound:/i.test(value) && (
+                <FieldRecovery
+                  html={value}
+                  disabled={busy || differences.length > 0}
+                  busy={setRecovering}
+                  change={(html) => {
+                    mark(true);
+                    set((current) => ({
+                      ...current,
+                      fields: current.fields.map((field, j) => (i === j ? html : field)),
+                    }));
+                  }}
+                />
+              )}
+              {comparison(draft.labels[i], i)}
             </View>
           ))}
         </View>
@@ -188,6 +258,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
             <Text style={s.sub}>Tags</Text>
           </View>
           <TextInput
+            editable={!busy}
             accessibilityLabel="Tags"
             returnKeyType="done"
             clearButtonMode="while-editing"
@@ -201,6 +272,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
               set({ ...draft, tags });
             }}
           />
+          {comparison("Tags")}
         </View>
       </Page>
     </>

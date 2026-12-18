@@ -1,8 +1,9 @@
+import { PublishReviewHandoff } from "../sync/review-handoff";
 import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { useReportNavigation } from "../statistics/use-statistics";
 
 import { FilteredBuilder } from "../filtered-deck/builder";
-import { createBrowserCache } from "../card-browser/use-card-search";
+import { useBrowserCache } from "../card-browser/browser-cache";
 import { CardBrowser } from "../card-browser/card-browser";
 import type { EditorNavigation } from "../note-editor/use-editor-navigation";
 import { EditorLayoutSelect, useEditorLayout } from "../card-browser/editor-layout";
@@ -19,7 +20,6 @@ import {
   Activity,
   useTransition,
   useOptimistic,
-  useMemo,
   lazy,
   Suspense,
   useReducer,
@@ -29,7 +29,8 @@ import {
 } from "react";
 import type { ExportSelection, NativeAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
-import { request, type getLibrary } from "../../lib/api";
+import type { LibraryQuery } from "./library-query";
+import { request } from "../../lib/api";
 import { deckQuery } from "../deck-library/deck-query";
 import { useImportFile } from "../text-import/use-import-file";
 import { DeckCovers } from "../deck-library/deck-mark";
@@ -39,6 +40,7 @@ import { Sidebar } from "./sidebar";
 import { useLibrary } from "./use-library";
 import { navigate, initialNavigation, type NavigationAction } from "./navigation";
 import { useWorkspaceEvents } from "./use-workspace-events";
+import { useWebStudy } from "../study-review/use-web-study";
 import { useWorkspaceEditor } from "./use-workspace-editor";
 
 const TimeMachine = lazy(() => import("../time-machine/time-machine"));
@@ -120,10 +122,11 @@ function CollectionLoading() {
   );
 }
 
-export function Workspace({ initial }: { initial: ReturnType<typeof getLibrary> }) {
+export function Workspace({ initial }: { initial: LibraryQuery }) {
   return (
     <>
       <DesktopExit />
+      {window.orbitQuit && <PublishReviewHandoff />}
       <Suspense fallback={<CollectionLoading />}>
         <OpenWorkspace initial={initial} />
       </Suspense>
@@ -131,8 +134,9 @@ export function Workspace({ initial }: { initial: ReturnType<typeof getLibrary> 
   );
 }
 
-function OpenWorkspace({ initial }: { initial: ReturnType<typeof getLibrary> }) {
+function OpenWorkspace({ initial }: { initial: LibraryQuery }) {
   const library = useLibrary(initial);
+  const review = useWebStudy(library.setError);
   useEffect(() => {
     performance.mark("orbit:library-ready");
     window.dispatchEvent(new Event("orbit:content"));
@@ -146,20 +150,32 @@ function OpenWorkspace({ initial }: { initial: ReturnType<typeof getLibrary> }) 
     );
   return (
     <DeckCovers entries={library.data.deckCovers}>
-      <ProfileWorkspace key={library.data.profile} {...library} data={library.data} />
+      <Activity mode={review.screen ? "hidden" : "visible"}>
+        <ProfileWorkspace
+          key={library.data.profile}
+          {...library}
+          data={library.data}
+          startStudy={review.start}
+        />
+      </Activity>
+      {review.screen}
     </DeckCovers>
   );
 }
 
 type Library = ReturnType<typeof useLibrary>;
 function ProfileWorkspace({
+  startStudy,
   data,
   error,
   refresh,
   pin,
   toggleRail,
   setError,
-}: Library & { data: NonNullable<Library["data"]> }) {
+}: Library & {
+  data: NonNullable<Library["data"]>;
+  startStudy: ReturnType<typeof useWebStudy>["start"];
+}) {
   const [
     {
       screen,
@@ -180,8 +196,7 @@ function ProfileWorkspace({
     },
     dispatchNavigation,
   ] = useReducer(navigate, undefined, initialNavigation);
-  const browserCache = useMemo(() => createBrowserCache(data.fetchedAt), [data.fetchedAt]);
-  useEffect(() => browserCache.cancel, [browserCache]);
+  const browserCache = useBrowserCache(data.fetchedAt);
   const reports = useReportNavigation(screen === "Statistics", data.fetchedAt);
   const [destination, selectDestination] = useOptimistic(screen);
   const [navigating, startNavigation] = useTransition();
@@ -271,12 +286,15 @@ function ProfileWorkspace({
   );
   function deckBuilt(id: number) {
     dispatch({ type: "created", id });
-    void refresh();
   }
   async function native(
     action: NativeAction,
     deckId = screen === "Deck library" ? deck?.id : undefined,
   ) {
+    if (action === "study" && !data.desktop && deckId !== undefined) {
+      await startStudy(deckId);
+      return;
+    }
     if (action === "import") {
       chooseFile();
       return;
@@ -465,7 +483,6 @@ function ProfileWorkspace({
                   history={(historySetId) =>
                     dispatch({ type: "navigate", screen: "Time Machine", historySetId })
                   }
-                  revision={data.fetchedAt}
                   importFile={data.desktop ? chooseFile : undefined}
                   browse={(entry) =>
                     dispatch({
@@ -520,10 +537,7 @@ function ProfileWorkspace({
                       target={editor}
                       navigationRef={editorNavigation}
                       close={closeEditor}
-                      saved={() => {
-                        closeEditor();
-                        void refresh();
-                      }}
+                      saved={closeEditor}
                     />
                   )}
                 </div>
@@ -574,10 +588,7 @@ function ProfileWorkspace({
               target={editor === "new" ? undefined : editor}
               deckId={screen === "Deck library" ? deck?.id : undefined}
               close={closeEditor}
-              saved={() => {
-                closeEditor();
-                void refresh();
-              }}
+              saved={closeEditor}
             />
           )}
           {exporting && exporting.profile === data.profile && data.desktop && (
@@ -596,7 +607,6 @@ function ProfileWorkspace({
               close={() => dispatch({ type: "fields", open: false })}
               saved={() => {
                 dispatch({ type: "fields", open: false });
-                void refresh();
               }}
             />
           )}
@@ -607,7 +617,6 @@ function ProfileWorkspace({
             close={() => dispatch({ type: "create", open: false })}
             created={(id) => {
               dispatch({ type: "created", id });
-              void refresh();
             }}
           />
         )}

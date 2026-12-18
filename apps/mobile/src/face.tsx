@@ -8,6 +8,7 @@ import Animated, {
   StretchInX,
 } from "react-native-reanimated";
 import WebView from "react-native-webview";
+import { useMediaRevision } from "@orbit/study-sync/react";
 import type { Face } from "./collection";
 import { color, s } from "./ui";
 
@@ -56,6 +57,7 @@ export function ReadingCard({
   onFits?: (fits: boolean) => void;
 }) {
   const dark = useColorScheme() === "dark";
+  const revision = useMediaRevision(revealed ? face.back : face.front);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [viewport, setViewport] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
@@ -182,6 +184,7 @@ export function ReadingCard({
       style={compact ? { height: 260, borderRadius: 12, overflow: "hidden" } : { flex: 1 }}
     >
       <WebView
+        key={revision}
         source={{ html, baseUrl }}
         allowingReadAccessToURL={baseUrl}
         originWhitelist={["*"]}

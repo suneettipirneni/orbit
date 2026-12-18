@@ -7,7 +7,7 @@ import { transferDirectories } from "./directories.ts";
 
 export interface TransferCommandContext extends ImportCollection {
   language?: string;
-  release(): void | Promise<void>;
+  release?(): void | Promise<void>;
 }
 
 export function transferCommands(core: CoreCollection, context: TransferCommandContext) {
@@ -64,6 +64,8 @@ export function transferCommands(core: CoreCollection, context: TransferCommandC
     },
     async releaseCollectionForImport(input: Commands["releaseCollectionForImport"]["input"]) {
       verify(input);
+      // Check replacement permission before even rotating the backup set.
+      if (!context.release) throw Error("Use a separate local profile for collection replacement.");
       if (!input.backup) createBackup(core);
       await context.release();
       return null;

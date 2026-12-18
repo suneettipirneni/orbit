@@ -1,12 +1,17 @@
 import { type DeckArt, defaultDeckArt, coverGroups } from "@orbit/contracts";
 import { CoverPicker } from "../src/cover-picker";
 import { defaultTone } from "../src/cover-art";
+import { useLibrary } from "../src/use-library";
+import { DraftComparison } from "../src/draft-comparison";
+import { DeckChanged, submitDeck } from "../src/editor-save";
+import { useEditCommand } from "../src/use-edit-command";
+import { useCollectionWrite } from "../src/use-collection-write";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Cover } from "../src/custom-cover";
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
-import { db, report, flatten, useDeckTree } from "../src/collection";
+import { study, report, flatten } from "../src/collection";
 import { s } from "../src/ui";
 
 export default function DeckName() {
@@ -17,20 +22,25 @@ export default function DeckName() {
   }>();
   const customize = !!id && cover === "1";
   const [name, setName] = useState(path ?? "");
-  const { data, error } = useDeckTree();
+  const [expected, setExpected] = useState(id ? path : undefined);
+  const { data, error } = useLibrary();
   const [draft, setDraft] = useState<DeckArt | null>();
   const [created, setCreated] = useState<string>();
-  const rows = flatten(data ?? []);
+  const rows = flatten(data?.decks ?? []);
   const deck = rows.find((d) => d.deckId === id);
   const current = deck?.art;
   const title = (customize ? (deck?.path ?? name) : name).trim();
   const parent = rows.filter((d) => d.art && title.startsWith(d.path + "::")).at(-1);
   const selected = draft === undefined ? current : draft;
   const art = selected ?? parent?.art ?? defaultDeckArt(defaultTone(title));
+  const [saved, compare] = useState<string>();
   const { pending: busy, run } = useButtonAction();
+  const write = useCollectionWrite();
+  const edit = useEditCommand();
   const changed = coverGroups.some(({ field }) => selected?.[field] !== current?.[field]);
   const disabled =
     busy ||
+    saved !== undefined ||
     !data ||
     !!error ||
     (!!id && !deck) ||
@@ -40,20 +50,40 @@ export default function DeckName() {
     if (disabled) return;
     run(async (signal) => {
       try {
-        // Editing artwork alone should never rename the deck. Keep the new
-        // ID for a retry if creation succeeds but writing its cover fails.
-        const target = customize ? id : (created ?? (await db.saveDeck(name, id ?? null)));
-        if (target && changed) {
-          if (!id) setCreated(target);
-          await db.saveCover(target, JSON.stringify(selected ?? null));
-        }
+        await write(async () => {
+          // The cover-only wizard never renames the deck, even if the
+          // name changed on another device while the sheet was open.
+          if (customize) {
+            await study.saveCover(id, draft ?? null);
+            return;
+          }
+          const result =
+            created ??
+            (await submitDeck(
+              id && expected != null
+                ? edit(
+                    JSON.stringify([id, expected, name]),
+                    (ticket) => study.submitDeck(name, id, expected, ticket),
+                    (ticket) => study.deckSaved(ticket, name, id, expected),
+                  )
+                : study.submitDeck(name, id ?? null, expected ?? null, null),
+            ));
+          // If saving the artwork fails, retry against the new ID instead
+          // of creating a second deck. An untouched cover is never written.
+          const target = id ?? result;
+          if (target && changed && draft !== undefined) {
+            if (!id) setCreated(target);
+            await study.saveCover(target, draft);
+          }
+        });
         if (!signal.aborted) router.back();
       } catch (e) {
-        report(e);
+        if (signal.aborted) return;
+        if (e instanceof DeckChanged) compare(e.saved);
+        else report(e);
       }
     });
   }
-
   return (
     <>
       <Stack.Screen
@@ -118,6 +148,17 @@ export default function DeckName() {
                 />
               </View>
               <Text style={[s.sub, { fontSize: 13 }]}>Use :: to create a subdeck.</Text>
+              {saved !== undefined && (
+                <DraftComparison
+                  label="Deck name"
+                  saved={saved}
+                  choose={(useSaved) => {
+                    if (useSaved) setName(saved);
+                    setExpected(saved);
+                    compare(undefined);
+                  }}
+                />
+              )}
             </View>
           )}
           {error ? <Text style={s.sub}>{error}</Text> : null}

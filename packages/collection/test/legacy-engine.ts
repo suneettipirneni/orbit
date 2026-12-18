@@ -5,11 +5,9 @@ import { delimiter, join } from "node:path";
 import type { Call } from "@orbit/contracts";
 
 export const root = fileURLToPath(new URL("../../../", import.meta.url));
-export const python = join(
-  root,
-  ".venv",
-  process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
-);
+export const python =
+  process.env.ORBIT_STOCK_ANKI_PYTHON ??
+  join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 
 export function startEngine(
   script: string,

@@ -1,0 +1,91 @@
+name: Orbit Sync
+on:
+  pull_request:
+    branches: [next]
+    paths: &sync_files
+      - .github/workflows/sync.yml
+      - docs/sync*.md
+      - apps/**
+      - "!apps/site/**"
+      - packages/**
+      - package.json
+      - pyproject.toml
+      - uv.lock
+      - pnpm-*.yaml
+      - tsconfig*.json
+      - turbo.json
+  push:
+    branches: [next]
+    paths: *sync_files
+  workflow_dispatch:
+
+# Every run provisions an isolated collection. It needs no real device
+# credentials, server secrets, release artifacts or write access.
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Check milestone progress and show it in the run summary
+        run: node apps/sync/progress.ts --check >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare the Mac and simulator toolchains
+        run: |
+          test "$(uname -m)" = arm64
+          npm install -g "$(node -p "require('./package.json').packageManager")"
+          command -v protoc || brew install protobuf
+          command -v pod || brew install cocoapods
+          rustup update stable --no-self-update
+          rustup target add aarch64-apple-ios-sim
+          pnpm install --frozen-lockfile
+      - name: Check SQLite commit tracking
+        run: cargo test --locked --manifest-path packages/sync-client/sqlite/Cargo.toml
+      - name: Verify Rust sync engine line and function coverage
+        run: |
+          # Keep source line attribution comparable across runs. Rust 1.100
+          # changed the coverage map for the same source and test suite.
+          rustup toolchain install 1.99.0 --profile minimal --component llvm-tools-preview
+          RUSTUP_TOOLCHAIN=1.99.0 bash packages/sync-engine/coverage.sh
+      - name: Prepare the stock Anki reader and template preview oracle
+        run: |
+          command -v uv || brew install uv
+          # The API fixture renders previews using aqt.reviewer and its Qt dependencies.
+          UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/stock-anki" uv sync --frozen --no-install-project --python 3.13
+          echo "ORBIT_STOCK_ANKI_PYTHON=$RUNNER_TEMP/stock-anki/bin/python" >> "$GITHUB_ENV"
+      - run: pnpm check
+      - name: Choose an available iPhone on the newest installed iOS runtime
+        run: |
+          xcrun simctl list devices available --json | node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const { devices } = JSON.parse(readFileSync(0, "utf8"));
+            const phone = Object.keys(devices)
+              .filter(runtime => runtime.includes(".iOS-"))
+              .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+              .flatMap(runtime => devices[runtime])
+              .find(device => device.name.startsWith("iPhone"));
+            if (!phone) throw Error("No iPhone simulator available");
+            console.log("ORBIT_SYNC_SIMULATOR=" + phone.udid);
+          ' >> "$GITHUB_ENV"
+      - name: Test offline review, replication and recovery across hosts
+        run: bash apps/sync/verify-mac.sh
+      - name: Exercise the bundled Worker with local Durable Objects and R2
+        working-directory: apps/sync/cloudflare
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.127 --locked
+          npm ci
+          npm test

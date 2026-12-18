@@ -3,6 +3,12 @@ html:is([data-stock-review], [data-stock-preview]) {
   color-scheme: light dark;
   background: light-dark(#ffffff, #17181b);
 }
+html[data-stock-review][data-orbit-theme="dark"] {
+  color-scheme: dark;
+}
+html[data-stock-review][data-orbit-theme="light"] {
+  color-scheme: light;
+}
 html[data-stock-review] {
   background: light-dark(#f6f7f9, #111215);
 }
@@ -172,10 +178,15 @@ body:has(#qa > .orbit-face) {
   filter: none;
 }
 @media (prefers-color-scheme: dark) {
-  :is(.orbit-face, html[data-stock-preview] #qa) img.latex {
+  html:not([data-orbit-theme="light"]) .orbit-face img.latex,
+  html[data-stock-preview] #qa img.latex {
     mix-blend-mode: screen;
     filter: invert(1) hue-rotate(180deg);
   }
+}
+html[data-orbit-theme="dark"] .orbit-face img.latex {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg);
 }
 .orbit-face img.latex[alt^="\\begin{displaymath}"] {
   display: block;

@@ -1,5 +1,5 @@
 import { Cover } from "./custom-cover";
-import { useDeckCover } from "./collection";
+import { useDeckCover } from "./use-library";
 
 export function DeckMark({ name, width }: { name: string; width: number }) {
   const path = name.replaceAll(" › ", "::");

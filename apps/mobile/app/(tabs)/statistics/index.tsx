@@ -1,8 +1,9 @@
+import { RefreshNotice } from "../../../src/refresh-notice";
 import { useLocalSearchParams } from "expo-router";
 import { Suspense } from "react";
 import { StatisticsBody } from "../../../src/statistics";
 import { View } from "react-native";
-import { useLibrary } from "../../../src/collection";
+import { useLibrary } from "../../../src/use-library";
 import { LoadError, Skeleton, s } from "../../../src/ui";
 
 export default function StatisticsScreen() {
@@ -16,10 +17,15 @@ export default function StatisticsScreen() {
 function Statistics() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { data, error, refresh } = useLibrary();
-  return error || !data ? (
+  return !data ? (
     <LoadError error={error} retry={refresh} />
   ) : (
-    <StatisticsBody key={view} data={data} forecast={view === "forecast"} />
+    <StatisticsBody
+      key={view}
+      data={data}
+      forecast={view === "forecast"}
+      warning={error ? <RefreshNotice retry={refresh} /> : null}
+    />
   );
 }
 

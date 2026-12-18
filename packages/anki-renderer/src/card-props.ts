@@ -5,6 +5,8 @@ export interface AnkiCardHandle {
   /** Read the live type-answer field and call onReveal. */
   reveal(): void;
   replay(): void;
+  /** Refresh installed files without re-rendering or replaying the turn. */
+  refreshMedia(names: string[]): void;
 }
 export interface AnkiCardProps {
   frameUrl: string;

@@ -2,6 +2,18 @@
 
 Orbit is a local-first Electron app for Anki collections. The workspace, editor and reviewer run in React. Electron hosts the native menus and a private TypeScript loopback API. A supervised Node utility process owns the live collection and calls Anki’s Rust engine through Node-API. Keeping the owner in its own process lets the API read committed SQLite snapshots while Anki schedules reviews.
 
+## Use Orbit without sync
+
+A fresh installation opens a local collection. Create decks, edit cards and study without
+an account or sync server. Grades, schedules, media and review history stay on that device.
+Keep a separate backup. Syncing between devices is [optional](apps/sync/README.md). A self-hosted relay can also require
+[Better Auth sign-in and per-device approval](apps/sync/accounts/README.md).
+On desktop, open **Settings → Account** for optional passkey sign-in and Orbit Sync controls.
+
+On Mac, use **File → Switch Profile… → Manage profiles… → New profile** for an empty local
+collection alongside an existing linked one. The browser workspace uses Orbit's local
+collection process to read and write files. It works without the Rust sync server.
+
 ## Orbit on iPhone and iPad
 
 The [Expo and React Native app](apps/mobile/README.md) uses the same Anki engine with a separate on-device collection. Transfer decks as `.apkg` files.
@@ -56,7 +68,9 @@ After a lecture, open **Study sets → Unsuspended today**. Choose **Time range*
 - **Import** or **Open With → Orbit** opens a review grid. Check the proposed changes, then apply them in one undoable action. Suggested suspensions start unchecked. **Save set** keeps all references without changing the schedule. **Keep set when applying** also retains the set if the changes are undone.
 - Both people need matching cards. Orbit matches note GUIDs and card ordinals, skips ambiguous or unavailable matches, and can resolve missing references in a saved set after a later deck import. Patch files contain identifiers and target states. They do not contain study history, card text or media. Orbit also accepts `.antipatch` as an alternate extension for the same format. The file limit is 10 MB and 50,000 cards.
 
-Sets and activity are local to the profile. They are stored beside the collection and are outside Anki sync and collection backups. Export sets separately to share or transfer them.
+With [Orbit sync](apps/sync/README.md), saved sets follow your paired collection across Mac, iOS and the web. You can edit them offline. Open **Study sets → Recently deleted** to restore a paired set for 30 days. Removing a set leaves its cards and review history intact.
+
+Unpaired sets, Time Machine and **Unsuspended today** stay local to each profile. Anki sync and portable collection exports exclude study sets. Export sets separately to share or transfer them.
 
 ## Library and study
 
@@ -138,12 +152,16 @@ Open a field’s **Source** control or **Fields & templates → Edit templates**
 
 ## Workspace
 
+Orbit Sync is experimental. Try [two disposable replicas and a self-hosted Rust server](apps/sync/README.md) or start with the [framework-independent TypeScript client and React hooks](packages/sync-client/README.md). [Check milestone progress](docs/sync-progress.md) or run `pnpm sync:progress` for the verified percentage and remaining work. The [milestone plan](docs/sync-engine.md) covers performance targets and the longer-term migration from AnkiWeb.
+
 Vite builds the React workspace with React Compiler and the Tailwind CSS v4 Vite plugin. Orbit's colors, type sizes, spacing and radii live in the [Tailwind theme](apps/web/src/styles.css). The stylesheet scans both the web app and the shared UI package. At 1200 CSS pixels and above, deck and browser details dock from the top to the bottom of the workspace. Search, filters, and list actions stay in the results column. The header and action footer stay visible while details scroll independently. Smaller windows open those same details in a drawer.
 
 | Location                 | Responsibility                                                  |
 | ------------------------ | --------------------------------------------------------------- |
 | `apps/web`               | React workspace, deck library and card browser                  |
 | `apps/api`               | Authenticated loopback API and static frontend host             |
+| `apps/sync`              | Self-hosted Rust service and cross-platform replication tests   |
+| `packages/sync-client`   | Framework-independent local queries, mutations and replication  |
 | `apps/desktop`           | Electron main process, native menus, preview and review windows |
 | `packages/contracts`     | Shared command and data types                                   |
 | `packages/collection`    | Live collection owner, sync and collection queries              |

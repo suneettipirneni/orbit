@@ -17,6 +17,8 @@
     "@orbit/anki-renderer": "workspace:*",
     "@orbit/contracts": "workspace:*",
     "@orbit/react-hooks": "workspace:*",
+    "@orbit/study-sync": "workspace:*",
+    "@orbit/sync-client": "workspace:*",
     "@orbit/ui": "workspace:*",
     "@tanstack/react-virtual": "^3.14.31",
     "@tiptap/core": "^3.35.1",
@@ -24,7 +26,9 @@
     "@tiptap/react": "^3.35.1",
     "d3-array": "3.2.5",
     "diff": "8.0.4",
+    "jsqr": "1.4.0",
     "lucide-react": "^0.577.0",
+    "qrcode-generator": "2.0.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "recharts": "3.8.0"

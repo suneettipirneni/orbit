@@ -1,3 +1,5 @@
+import { matchStudyCards } from "@orbit/study-sync/shelf";
+import { setStorage, openLocalSets } from "./study-set-storage.ts";
 import { prepareTimeline, timeMachine } from "./time-machine.ts";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -5,7 +7,6 @@ import type { CoreCollection } from "@orbit/anki-core";
 import {
   cardKey,
   parsePatch,
-  reference,
   writePatch,
   type CardRef,
   type PatchCard,
@@ -15,44 +16,28 @@ import {
 } from "@orbit/contracts";
 import { selectedIds } from "./browser/selection.ts";
 import { studyTiming } from "./library.ts";
-import { undoStatus } from "./editor/tickets.ts";
 
 type Local = PatchCard & { id: number; title: string; deck: string };
 type Input<K extends keyof StudySetCommands> = StudySetCommands[K]["input"];
-const columns = `SELECT n.guid,c.ord,c.id,c.queue,substr(n.sfld,1,240),d.name
-FROM cards c JOIN notes n ON c.nid=n.id LEFT JOIN decks d ON d.id=coalesce(nullif(c.odid,0),c.did)`;
-function localCards(core: CoreCollection, by: "id" | "guid", values: (string | number)[]): Local[] {
-  if (!values.length) return [];
-  return core
-    .query(
-      columns +
-        " WHERE " +
-        (by === "id" ? "c.id" : "n.guid") +
-        " IN (SELECT value FROM json_each(?))",
-      [JSON.stringify(values)],
-    )
-    .map(([guid, ord, id, queue, title, deck]) => ({
-      note_guid: String(guid),
-      card_ord: Number(ord),
-      id: Number(id),
-      suspended: queue === -1,
-      title: String(title),
-      deck: String(deck ?? "").replaceAll("\x1f", "::"),
-    }));
+type NativeCard = Omit<Local, keyof CardRef | "id"> & { id: string; ref: CardRef };
+function localCards(core: CoreCollection, input: { ids: string[] } | { refs: CardRef[] }): Local[] {
+  const { cards } = core.invoke<{ cards: NativeCard[] }>("OrbitSync", {
+    action: "studyCards",
+    ...input,
+  });
+  return cards.map(({ ref, id, ...card }) => ({ ...ref, ...card, id: Number(id) }));
 }
 function selection(core: CoreCollection, ids: number[]) {
   const distinct = selectedIds(ids);
-  const cards = localCards(core, "id", distinct);
+  const cards = localCards(core, { ids: distinct.map(String) });
   if (cards.length !== distinct.length) throw Error("Some selected cards are no longer available.");
   return cards;
 }
 function resolve(core: CoreCollection, refs: CardRef[]) {
-  const matches = new Map<string, Local | null>();
-  for (const card of localCards(core, "guid", [...new Set(refs.map((r) => r.note_guid))])) {
-    const key = cardKey(card);
-    matches.set(key, matches.has(key) ? null : card);
-  }
-  return refs.map((ref) => matches.get(cardKey(ref)));
+  const cards = localCards(core, {
+    refs: refs.map(({ note_guid, card_ord }) => ({ note_guid, card_ord })),
+  });
+  return matchStudyCards(refs, cards, (card) => card);
 }
 function preview(core: CoreCollection, cards: PatchCard[]): PatchPreviewRow[] {
   return resolve(core, cards).map((card, i) => {
@@ -74,7 +59,7 @@ function preview(core: CoreCollection, cards: PatchCard[]): PatchPreviewRow[] {
     };
   });
 }
-function apply(core: CoreCollection, rows: PatchPreviewRow[], ids: number[]) {
+function planPatch(rows: PatchPreviewRow[], ids: number[]) {
   const wanted = new Set(selectedIds(ids));
   const suspend: number[] = [],
     restore: number[] = [];
@@ -85,70 +70,42 @@ function apply(core: CoreCollection, rows: PatchPreviewRow[], ids: number[]) {
     else throw Error("Select pending changes only.");
   }
   if (wanted.size) throw Error("Review the current patch before applying it.");
-  const step = core.invoke<{ val: number }>("AddCustomUndoEntry", { val: "Apply study set" }).val;
-  try {
-    if (suspend.length) core.invoke("BuryOrSuspendCards", { cardIds: suspend, mode: "SUSPEND" });
-    if (restore.length) core.invoke("RestoreBuriedAndSuspendedCards", { cids: restore });
-    core.invoke("MergeUndoEntries", { val: step });
-  } catch (error) {
-    // Both native operations run synchronously on the serialized collection owner.
-    // Roll back only our own entry and at most the two operations above.
-    for (let i = 0; i < 3; i++) {
-      const state = undoStatus(core);
-      if (state.lastStep < step || !state.undo) break;
-      core.invoke("Undo");
-      if (state.lastStep === step) break;
-    }
-    throw error;
-  }
-  return suspend.length + restore.length;
+  return { suspend, restore };
 }
-
 export function studySetStore(core: CoreCollection, profile: string, collectionId: string) {
   let database: DatabaseSync | undefined;
   // A profile may be replaced. Namespace by the Anki collection creation time
   // and always resolve portable identities anew, never persisted local IDs.
-  function storage() {
+  function storage(): DatabaseSync {
+    if (sets.importPending())
+      throw Error("Repair the study set file before opening local history.");
     if (!database) {
       const [[created]] = core.query("SELECT crt FROM col");
-      const db = new DatabaseSync(core.databasePath + "." + Number(created) + ".study.sqlite");
-      db.exec(`CREATE TABLE IF NOT EXISTS sets(id TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,refs TEXT NOT NULL);
- `);
-      prepareTimeline(db);
-      database = db;
+      const db = openLocalSets(core.databasePath, Number(created));
+      try {
+        prepareTimeline(db);
+        database = db;
+      } catch (error) {
+        db.close();
+        throw error;
+      }
     }
     return database;
   }
   function check(id: string) {
     if (collectionId !== id) throw Error("The collection changed. Reopen Study sets.");
   }
-  function title(name: string) {
-    if (typeof name !== "string" || !name.trim() || name.length > 180)
-      throw Error("Enter a set name up to 180 characters.");
-    return name.trim();
-  }
-  function read(id: string): CardRef[] {
-    const row = storage().prepare("SELECT refs FROM sets WHERE id=?").get(id);
-    if (!row) throw Error("This study set no longer exists.");
-    return JSON.parse(String(row.refs));
-  }
-  function create(name: string, refs: CardRef[]) {
-    const id = randomUUID();
-    const result = storage()
-      .prepare("INSERT OR IGNORE INTO sets VALUES(?,?,?)")
-      .run(id, title(name), JSON.stringify(refs.map(reference)));
-    if (!result.changes) throw Error("A study set already uses this name.");
-    return id;
-  }
+  // Private sets and manual history live outside the collection journal.
+  // Advance only after their local write succeeds. A preview, cancellation
+  // or rejected edit must not tell other windows that a save occurred.
+  let privateRevision = 0;
+  const sets = setStorage(core, storage, () => privateRevision++);
+  const { create, read } = sets;
   function edit(input: Input<"editStudySet">) {
     check(input.collectionId);
     if (input.action === "clear") return mutate(input);
     function existing(id: string) {
-      const row = storage().prepare("SELECT name,refs FROM sets WHERE id=?").get(id);
-      return {
-        name: String(row?.name ?? ""),
-        refs: JSON.parse(String(row?.refs ?? "[]")) as CardRef[],
-      };
+      return sets.find(id) ?? { name: "", refs: [] };
     }
     const previous = input.action === "create" ? { name: "", refs: [] } : existing(input.id);
     const id = mutate(input) ?? ("id" in input ? input.id : null);
@@ -160,66 +117,49 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   }
   function mutate(input: Input<"editStudySet">) {
     check(input.collectionId);
-    const db = storage();
     switch (input.action) {
       case "clear":
-        db.exec("DELETE FROM timeline WHERE manual=1");
+        if (storage().prepare("DELETE FROM timeline WHERE manual=1").run().changes)
+          privateRevision++;
         return null;
       case "create":
         return create(input.name, selection(core, input.ids));
       case "delete":
-        db.prepare("DELETE FROM sets WHERE id=?").run(input.id);
+        sets.remove(input.id);
         return null;
       case "rename":
-        if (
-          !db
-            .prepare("UPDATE OR IGNORE sets SET name=? WHERE id=?")
-            .run(title(input.name), input.id).changes
-        )
-          throw Error("Choose a different set name.");
+        sets.rename(input.id, input.name);
+        return input.id;
+      case "restore":
+        sets.restore(input.id, input.deletedAt);
         return input.id;
       case "add":
-      case "remove": {
-        const cards = new Map(read(input.id).map((r) => [cardKey(r), r]));
-        for (const row of selection(core, input.ids)) {
-          if (input.action === "add") cards.set(cardKey(row), reference(row));
-          else cards.delete(cardKey(row));
-        }
-        db.prepare("UPDATE sets SET refs=? WHERE id=?").run(
-          JSON.stringify([...cards.values()]),
-          input.id,
-        );
+      case "remove":
+        sets.change(input.action, input.id, selection(core, input.ids));
         return input.id;
-      }
       default:
         throw Error("Unknown study set action.");
     }
-  }
-  function listSets() {
-    return storage()
-      .prepare(
-        "SELECT id,name,json_array_length(refs) AS count FROM sets ORDER BY name COLLATE NOCASE",
-      )
-      .all()
-      .map((r) => ({ id: String(r.id), name: String(r.name), count: Number(r.count) }));
   }
   const timeline = timeMachine(
     core,
     storage,
     collectionId,
     (refs) => resolve(core, refs),
-    listSets,
+    () => sets.list().sets,
+    read,
   );
   const { purge } = timeline;
   const pending: { cards: PatchCard[]; view: PatchPreview }[] = [];
   const routes = {
     ...timeline.routes,
     studySets() {
-      purge();
-      const sets = listSets();
+      // Listing synced sets needs no private history. The recent-card
+      // query below already purges old events before reading them.
+      const shelf = sets.list();
       const start = new Date(studyTiming(core).cutoff * 1000);
       start.setDate(start.getDate() - 1);
-      return { sets, collectionId, profile, today: start.getTime() };
+      return { ...shelf, collectionId, profile, today: start.getTime() };
     },
     studySetCards(input: Input<"studySetCards">) {
       check(input.collectionId);
@@ -291,15 +231,16 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
           draft.view = { ...draft.view, rows, token: randomUUID() };
           throw Error("Your collection changed. Review the updated preview.");
         }
-        // Anki undo only affects scheduling. Saving the independent set is optional.
-        const created = input.keepAs === undefined ? undefined : create(input.keepAs, draft.cards);
-        try {
-          count = timeline.track(input.ids, false, "Study set", () => apply(core, rows, input.ids));
-        } catch (error) {
-          if (created) storage().prepare("DELETE FROM sets WHERE id=?").run(created);
-          throw error;
-        }
-        if (created) timeline.membership(created, "", [], input.keepAs!.trim(), draft.cards);
+        // Validate the entire selection before publishing a set. A rejected
+        // preview must never leave a recoverable deletion on another device.
+        const plan = planPatch(rows, input.ids);
+        const created = timeline.track(input.ids, false, "Study set", () =>
+          sets.applyPatch(plan, draft.cards, input.keepAs),
+        );
+        count = plan.suspend.length + plan.restore.length;
+        // Scheduler undo leaves the saved list in place. Its timeline
+        // entry therefore has no link to the scheduler's undo step.
+        if (created) timeline.membership(created.id, "", [], created.name, created.refs);
       } else if (input.action === "save") {
         const id = create(input.name, draft.cards);
         timeline.membership(id, "", [], input.name.trim(), draft.cards);
@@ -310,9 +251,12 @@ export function studySetStore(core: CoreCollection, profile: string, collectionI
   };
   return {
     routes,
+    prepare: sets.prepare,
     tracked: timeline.tracked,
+    privateRevision: () => privateRevision,
     close() {
       database?.close();
+      database = undefined;
     },
   };
 }

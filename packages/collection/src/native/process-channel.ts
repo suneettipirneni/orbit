@@ -2,9 +2,18 @@ import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { ProfileSource } from "./engine.ts";
 
+// Scope tells views what to reread. Upload tells the session whether
+// the command also appended a change to the durable outgoing journal.
+export interface CommitNotice {
+  scope: "review" | "workspace";
+  upload: boolean;
+  tables?: string[];
+}
+
 export interface CollectionReply {
   id?: number;
   event?: string;
+  committed?: CommitNotice;
   error?: string;
   result?: unknown;
 }

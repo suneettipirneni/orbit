@@ -33,10 +33,15 @@ export function customSchedulingSource(core: CoreCollection) {
   return core.invoke<{ val: string }>("GetConfigString", { key: "CARD_STATE_CUSTOMIZER" }).val;
 }
 
-export function readQueue(core: CoreCollection, deckId: number) {
-  if (Number(core.invoke<Deck>("GetCurrentDeck").id) !== deckId)
+export function readQueue(core: CoreCollection, deckId: number, fetchLimit = 1) {
+  if (Number(core.invoke<Deck>("GetCurrentDeck").id) !== deckId) {
+    // Anki falls back to Default when a peer removes the open deck.
+    // End this queue without issuing a card from a different deck.
+    if (!core.query("SELECT 1 FROM decks WHERE id=?", [deckId]).length)
+      return { cards: [], newCount: 0, learningCount: 0, reviewCount: 0 } satisfies Queue;
     throw Error("The selected deck changed. Reopen Study deck.");
-  return core.invoke<Queue>("GetQueuedCards", { fetchLimit: 1 });
+  }
+  return core.invoke<Queue>("GetQueuedCards", { fetchLimit });
 }
 
 export function fingerprint(

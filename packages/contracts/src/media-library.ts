@@ -18,6 +18,10 @@ interface MediaCollection {
   collectionId: string;
 }
 export interface MediaCommands {
+  copyRetainedAttachment: {
+    input: { cursor: number; digest: string; name: string };
+    output: { name: string };
+  };
   listMedia: { input: { profile: string }; output: MediaFile[] };
   mediaUsageContext: {
     input: MediaCollection;

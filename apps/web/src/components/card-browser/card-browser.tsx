@@ -54,7 +54,8 @@ import { useGridOptions, useNoteGridOptions } from "./grid/grid-options";
 import { Button } from "@orbit/ui/button";
 import { ResultPaging } from "./result-paging";
 import { SearchBar } from "./search-bar";
-import { useCardSearch, type CardSearch, type BrowserCache } from "./use-card-search";
+import type { BrowserCache } from "./browser-cache";
+import { useCardSearch, type CardSearch } from "./use-card-search";
 
 interface Props {
   cache: BrowserCache;
@@ -199,7 +200,7 @@ export function CardBrowser({
     writeSort(search.mode, sort);
     changeSearch({ ...search, page: 0, sort }, true);
   }
-  const sets = useStudySets(search, draft, batch, revision, changeSearch, desktop, initialSet);
+  const sets = useStudySets(search, draft, batch, changeSearch, desktop, initialSet);
   const filters = useBrowserFilters(sets.draft.trim(), search.scope, (query, scope) => {
     if (!batch.saving) changeSearch({ ...search, page: 0, query: sets.wrap(query), scope });
   });
@@ -364,7 +365,7 @@ export function CardBrowser({
           decks={decks}
           saved={savedSearches}
           labels={flagLabels}
-          revision={revision}
+          cache={cache}
           current={scopedSearch(sets.draft.trim(), search.scope)}
           mode={search.mode}
           disabled={!!(editing || batch.saving || batch.panel)}

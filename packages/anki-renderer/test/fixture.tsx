@@ -56,4 +56,7 @@ Object.assign(window, {
   reveal() {
     handle.current?.reveal();
   },
+  refreshMedia(names: string[]) {
+    handle.current?.refreshMedia(names);
+  },
 });

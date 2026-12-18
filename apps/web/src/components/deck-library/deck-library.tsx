@@ -1,5 +1,8 @@
+import { AttachmentHistory } from "../sync/attachment-history";
+import { AccessNotice } from "../sync/access-notice";
+import { ConflictNotice } from "../sync/conflict-dialog";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
-import { AsyncContent } from "../../lib/async-content";
+import { Resolve } from "../../lib/async-content";
 import { FirstSession } from "@orbit/ui/components/session-card";
 import { CollectionFocus, StudyFocus } from "./study-focus";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -9,7 +12,7 @@ import { MetricStrip } from "./metric-strip";
 import { useStatistics } from "../statistics/use-statistics";
 import { OrganizePanel } from "./organization/organize-panel";
 import { useDeckOrganization } from "./organization/use-deck-organization";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { DeckCustomizer } from "./deck-customizer";
 import { LibraryHeading } from "./library-heading";
 import type { DeckRow, Library, NativeAction } from "@orbit/contracts";
@@ -100,9 +103,11 @@ export function DeckLibrary({
   const returnFocus = useRef<HTMLElement | null>(null);
   const top = data.decks.filter((d) => d.parentId === null);
   const ready = (d: DeckRow) => d.new + d.learning + d.review > 0;
-  const nextDeck = data.desktop && (deck && ready(deck) ? deck : top.find(ready));
-  useIdleReviewer(active && !!nextDeck);
-  const outlook = useStatistics(7, undefined, data.fetchedAt);
+  const nextDeck = deck && ready(deck) ? deck : top.find(ready);
+  useIdleReviewer(data.desktop && active && !!nextDeck);
+  // A paired owner can prove that only deck names or note text
+  // changed. Older and unpaired owners still refresh on each fetch.
+  const outlook = useStatistics(7, undefined, data.outlookRevision ?? data.fetchedAt);
   const scheduled = useScheduledCards(
     deck ? deckQuery(data.decks, deck.id) : "",
     data.fetchedAt,
@@ -125,6 +130,9 @@ export function DeckLibrary({
               newDeck={onCreate}
               addNote={() => native("addNote")}
             />
+            <AccessNotice />
+            <ConflictNotice />
+            {!data.desktop && <AttachmentHistory />}
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -165,6 +173,12 @@ export function DeckLibrary({
                     />
                   ) : (
                     <CollectionFocus
+                      next={
+                        nextDeck && {
+                          name: tree.paths.get(nextDeck.id) ?? nextDeck.name,
+                          study: () => native("study", nextDeck.id),
+                        }
+                      }
                       roots={top}
                       deckCount={data.decks.length}
                       browse={() => browseDeck()}
@@ -191,8 +205,10 @@ export function DeckLibrary({
               </div>
               {(!data.desktop || !firstSession || outlook.error) && (
                 <div className="library-overview">
-                  <AsyncContent
-                    source={outlook.source}
+                  {/* Keep the chart reveal local. A document view transition
+                      here can restore the old controlled search value over a
+                      keystroke entered while the browser captures the page. */}
+                  <Suspense
                     fallback={
                       <Skeleton
                         role="status"
@@ -201,19 +217,21 @@ export function DeckLibrary({
                       />
                     }
                   >
-                    {({ data, error }) => (
-                      <StudyOutlook
-                        decks={top}
-                        data={data}
-                        error={error}
-                        select={(id) => {
-                          organization.close();
-                          returnFocus.current = document.getElementById("deck-" + id);
-                          onSelect(id);
-                        }}
-                      />
-                    )}
-                  </AsyncContent>
+                    <Resolve source={outlook.source}>
+                      {({ data, error }) => (
+                        <StudyOutlook
+                          decks={top}
+                          data={data}
+                          error={error}
+                          select={(id) => {
+                            organization.close();
+                            returnFocus.current = document.getElementById("deck-" + id);
+                            onSelect(id);
+                          }}
+                        />
+                      )}
+                    </Resolve>
+                  </Suspense>
                 </div>
               )}
             </div>

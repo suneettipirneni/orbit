@@ -13,9 +13,10 @@ import Testing
     try await db.saveCover(child, json: art)
     _ = try await db.saveDeck("Science::Biology", id: child)
     let rows = try await db.decks().flatMap(\.branch)
-    #expect(rows.first { $0.deckId == child }?.art?["scene"] == "forest")
+    #expect(rows.first { $0.deckId == child }?.name == "Biology")
+    #expect(try await db.libraryItems().orbitDeckCovers[child]?.scene == "forest")
     try await db.saveCover(child, json: "null")
-    let updated = try await db.decks().flatMap(\.branch)
-    #expect(updated.first { $0.deckId == child }?.art == nil)
-    #expect(updated.first { $0.deckId == parent }?.art?["symbol"] == "anatomy")
+    let updated = try await db.libraryItems().orbitDeckCovers
+    #expect(updated[child] == nil)
+    #expect(updated[parent]?.symbol == "anatomy")
 }

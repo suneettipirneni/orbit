@@ -137,6 +137,7 @@ function targets(method: string, input: Record<string, unknown>) {
       return input.cardIds;
     case "RestoreBuriedAndSuspendedCards":
       return input.cids;
+    case "OrbitAnswerCard":
     case "AnswerCard":
       return [input.cardId];
     case "AddNote":
@@ -165,6 +166,7 @@ export function timeMachine(
   collectionId: string,
   resolve: (refs: CardRef[]) => (Card | null | undefined)[],
   listSets: () => SetSummary[],
+  readSet: (id: string) => CardRef[],
 ) {
   let warning: string | undefined;
   function purge() {
@@ -280,9 +282,15 @@ export function timeMachine(
   function tracked(origin: "Browser" | "Study" | "Editor"): CoreCollection {
     return {
       ...core,
-      invoke<T>(method: string, args: object = {}): T {
-        const input = args as Record<string, unknown>;
-        const work = () => core.invoke<T>(method, input);
+      invoke<T>(rpc: string, args: object = {}): T {
+        // Preserve the stock targets and snapshots while forwarding
+        // the entire receipt envelope to the native transaction.
+        const work = () => core.invoke<T>(rpc, args);
+        let method = rpc;
+        const envelope = args as { edit: { kind: string }; input: object };
+        if (method === "OrbitEdit")
+          method = envelope.edit.kind === "deck" ? "RenameDeck" : "UpdateNotes";
+        const input = (rpc === "OrbitEdit" ? envelope.input : args) as Record<string, unknown>;
         if (method === "Undo" || method === "Redo") {
           const result = work();
           const { counter } = result as { counter: number };
@@ -322,13 +330,12 @@ export function timeMachine(
   // (including removals). Never attribute a different set's edits to this one.
   function scope(setId?: string) {
     if (setId === undefined) return { where: "1", params: [] };
-    if (typeof setId !== "string" || !storage().prepare("SELECT 1 FROM sets WHERE id=?").get(setId))
-      throw Error("This study set is no longer available.");
+    if (typeof setId !== "string") throw Error("This study set is no longer available.");
     return {
       where: `((ord=-2 AND guid=?) OR field=? OR
       (ord>=0 AND field NOT LIKE 'Membership · %' AND (guid,ord) IN
-        (SELECT value->>'note_guid',value->>'card_ord' FROM json_each((SELECT refs FROM sets WHERE id=?)))))`,
-      params: [setId, "Membership · " + setId, setId],
+        (SELECT value->>'note_guid',value->>'card_ord' FROM json_each(?))))`,
+      params: [setId, "Membership · " + setId, JSON.stringify(readSet(setId))],
     };
   }
   const pageSize = 60;

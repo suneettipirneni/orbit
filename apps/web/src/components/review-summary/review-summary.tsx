@@ -1,3 +1,5 @@
+import { BrowserHandoff, DesktopHandoff } from "../sync/review-handoff";
+import { retainedAnswerNotice } from "@orbit/contracts/study-review";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { OrbitPlanet } from "@orbit/ui/components/orbit-planet";
@@ -5,7 +7,7 @@ import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Play, Undo2 } from "lucide-react";
 import { ReviewDeckMark } from "../deck-library/deck-mark";
 import { Button } from "@orbit/ui/button";
-import { useReviewSummary } from "./use-review-summary";
+import { useReviewSummary, type WebSummary } from "./use-review-summary";
 import { SessionRatingRing } from "./session-rating-ring";
 import { RatingDistribution } from "./rating-distribution";
 
@@ -14,8 +16,8 @@ function elapsed(seconds: number) {
   const mins = Math.floor(seconds / 60);
   return mins ? mins + "m " + (seconds % 60) + "s" : seconds + "s";
 }
-export function ReviewSummaryScreen() {
-  const { source, pending, error, act } = useReviewSummary();
+export function ReviewSummaryScreen({ web }: { web?: WebSummary }) {
+  const { source, pending, error, act } = useReviewSummary(web);
   return (
     <Read
       source={source}
@@ -25,6 +27,11 @@ export function ReviewSummaryScreen() {
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
+          {web && (
+            <Button className="mt-3" onClick={() => web.exit()}>
+              Back to library
+            </Button>
+          )}
         </main>
       )}
     >
@@ -47,7 +54,14 @@ export function ReviewSummaryScreen() {
                     <SessionRatingRing ratings={summary.ratings} endedEarly={summary.endedEarly} />
                   )}
                   <h1>{summary.endedEarly ? "Session ended" : "Session complete"}</h1>
-                  {!total && <p className="text-muted-foreground">No cards graded</p>}
+                  {summary.retainedAnswers ? (
+                    <p role="status" className="text-muted-foreground">
+                      {retainedAnswerNotice(summary.retainedAnswers)}
+                    </p>
+                  ) : (
+                    !total && <p className="text-muted-foreground">No cards graded</p>
+                  )}
+                  {web ? <BrowserHandoff /> : <DesktopHandoff />}
                 </div>
                 <dl className="session-totals">
                   <div>
@@ -99,7 +113,7 @@ export function ReviewSummaryScreen() {
                       disabled={pending}
                       action={() => act("close")}
                     >
-                      Close window
+                      {web ? "Back to library" : "Close window"}
                     </Button>
                     {summary.endedEarly && (
                       <Button autoFocus disabled={pending} action={() => act("resume")}>

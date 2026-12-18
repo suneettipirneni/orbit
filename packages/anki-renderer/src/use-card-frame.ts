@@ -36,6 +36,7 @@ function sendFace(
     review: props.presentation === "review",
     inline: props.presentation === "inline",
     stock: face.stock,
+    theme: props.presentation === "review" ? document.documentElement.dataset.theme : undefined,
     navigation: !!props.onNavigate,
     previewControls: !!props.onToggleBackOnly,
     nativePlayback: !!(props.onPlay || props.onPlaySequence),
@@ -64,9 +65,23 @@ export function useCardFrame(props: AnkiCardProps) {
     () => ({
       reveal: () => channel.current?.postMessage({ type: "reveal" }),
       replay: () => channel.current?.postMessage({ type: "replay" }),
+      refreshMedia: (names) => channel.current?.postMessage({ type: "media", names }),
     }),
     [],
   );
+
+  // The browser workspace can use a different theme from the OS. A
+  // stock face can change palette without rerunning Anki or losing input.
+  const stockReview = props.presentation === "review" && !!props.face.stock;
+  useEffect(() => {
+    if (!stockReview) return;
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      channel.current?.postMessage({ type: "theme", theme: root.dataset.theme });
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, [stockReview]);
 
   const connect = () => {
     const target = iframe.current?.contentWindow;

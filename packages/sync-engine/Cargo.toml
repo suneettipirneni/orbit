@@ -1,0 +1,19 @@
+[package]
+name = "sync-engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+base64 = "0.22.1"
+hex = "0.4.3"
+http = "1"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10.9"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = { version = "0.36", features = ["bundled", "functions"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
+object_store = { version = "0.14.3", default-features = false, features = ["aws", "azure", "gcp"] }
+url = "2"
+tempfile = "3"

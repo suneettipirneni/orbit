@@ -1,13 +1,27 @@
 import type { CoreCollection } from "@orbit/anki-core";
 import type { Commands } from "@orbit/contracts";
 import { foldAnkiName } from "@orbit/anki-renderer/node";
+import { editReceipt } from "../edit-receipt.ts";
 import { branch, deckNames } from "./branches.ts";
 import { canUndo, ticketBook, undo, undoStatus, type Applied } from "./tickets.ts";
 export function organizeCommands(core: CoreCollection) {
   const plans = ticketBook<
     { source: ReturnType<typeof branch>; choice?: string; result?: string } & Applied
   >("Organize deck");
+  type Rename = Commands["organizeDeck"]["input"];
+  function receipt(input: Rename) {
+    // The ticket already identifies the source deck. Keep the destination
+    // and typed name in the fingerprint, even after the plan cache expires.
+    return editReceipt(core, input.ticket, "deck", [input.name, input.parentId, input.parentPath]);
+  }
+  function saved(input: Rename, command: ReturnType<typeof receipt>) {
+    if (!command?.saved || command.path == null) return null;
+    const plan = plans.find(input.ticket);
+    // A recovered path survives restart. The native undo stack does not.
+    return { path: command.path, canUndo: !!plan && canUndo(core, plan) };
+  }
   return {
+    organizeDeckResult: (input: Rename) => saved(input, receipt(input)),
     organizeDeckOptions({ deckId }: { deckId: number }) {
       const source = branch(core, deckId),
         blocked = new Set([deckId, ...source.children.map((d) => d.id)]);
@@ -24,6 +38,13 @@ export function organizeCommands(core: CoreCollection) {
       };
     },
     organizeDeck(input: Commands["organizeDeck"]["input"]) {
+      const command = receipt(input);
+      const recovered = saved(input, command);
+      if (recovered) {
+        if (plans.find(input.ticket)?.undone)
+          throw Error("This change was already applied. Reopen Organize deck.");
+        return recovered;
+      }
       const plan = plans.get(input.ticket);
       const name = input.name.normalize("NFC").replace(/^[\s:]+|[\s:]+$/g, "");
       if (
@@ -60,9 +81,11 @@ export function organizeCommands(core: CoreCollection) {
         )
       )
         throw Error("A deck with this name already exists in that location.");
-      core.invoke("RenameDeck", { deckId: source.id, newName: path });
+      const args = { deckId: source.id, newName: path };
+      const result = command?.commit(args);
+      if (!command) core.invoke("RenameDeck", args);
       plan.choice = choice;
-      plan.result = branch(core, source.id).path;
+      plan.result = result?.path ?? branch(core, source.id).path;
       plan.step = undoStatus(core).lastStep;
       return { path: plan.result, canUndo: canUndo(core, plan) };
     },

@@ -1,6 +1,6 @@
 import { Chart, Host } from "@expo/ui/swift-ui";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Text, View, useWindowDimensions, type ColorValue } from "react-native";
 import { grades, sum, type Library, type Day } from "./collection";
 import { padContentWidth } from "./layout";
@@ -111,7 +111,15 @@ function Ratings({ days, day }: { days: Day[]; day?: Day }) {
   );
 }
 
-export function StatisticsBody({ data, forecast }: { data: Library; forecast?: boolean }) {
+export function StatisticsBody({
+  data,
+  forecast,
+  warning,
+}: {
+  data: Library;
+  forecast?: boolean;
+  warning?: ReactNode;
+}) {
   const { fontScale } = useWindowDimensions();
 
   const [width, measure] = useState(0);
@@ -128,6 +136,7 @@ export function StatisticsBody({ data, forecast }: { data: Library; forecast?: b
   const seconds = day ? day.seconds : sum(time);
   return (
     <Page maxWidth={padContentWidth}>
+      {warning}
       <View style={[s.panel, s.pad]}>
         <CardHeader title="Last 7 days">
           <Week days={days} />

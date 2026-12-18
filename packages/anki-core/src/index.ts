@@ -2,6 +2,8 @@ import { mkdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, resolve } from "node:path";
 
+export { containsReplicaData, stripReplicaFromSnapshot } from "./portable.ts";
+
 interface NativeBackend {
   invoke(method: string, json: string): string;
   invokeAsync(method: string, json: string): Promise<string>;
@@ -10,6 +12,60 @@ interface NativeBackend {
 }
 
 type SqlValue = string | number | null | number[];
+
+function createBackend(language: string) {
+  const { CollectionBackend } = createRequire(import.meta.url)("../dist/orbit-anki.node") as {
+    CollectionBackend: new (languages: string[]) => NativeBackend;
+  };
+  return new CollectionBackend([language]);
+}
+
+// Inspect the original files before OpenCollection can create replacements.
+// This is a trusted host call. The study client never accepts a pathname.
+export function checkProfileFiles(database: string, media: string, linked: boolean) {
+  createBackend("en-US").invoke(
+    "OrbitProfile",
+    JSON.stringify({ action: "checkFiles", database, media, linked }),
+  );
+}
+
+// A trusted publisher selects the files. Only the encrypted objects land
+// in the relay directory. Use the same streaming writer as the Expo host.
+export function createSeedWriter(directory: string, secret: Buffer) {
+  const backend = createBackend("en-US");
+  const key = secret.toString("hex");
+  async function write<T>(source: { file: string } | { manifest: string }): Promise<T> {
+    return JSON.parse(
+      await backend.invokeAsync(
+        "OrbitProfile",
+        JSON.stringify({
+          action: "writeSeed",
+          directory,
+          secret: key,
+          source,
+        }),
+      ),
+    );
+  }
+  return {
+    file: (file: string) =>
+      write<{ name: string; size: number; sha256: string; chunks: string[] }>({ file }),
+    manifest: (manifest: object) => write<string>({ manifest: JSON.stringify(manifest) }),
+  };
+}
+
+// The standalone backend never opens Anki. Its async media work runs on
+// the worker pool and cannot hold the scheduler's lock or delay close().
+export function openMediaJournal(directory: string, key: string) {
+  const backend = createBackend("en-US");
+  return async <T>(action: string, input: object = {}): Promise<T> => {
+    const json = await backend.invokeAsync(
+      "OrbitMedia",
+      JSON.stringify({ ...input, action, directory, key }),
+    );
+    return JSON.parse(json) as T;
+  };
+}
 
 export function openCollection(
   path: string,
@@ -21,12 +77,7 @@ export function openCollection(
   const extension = extname(databasePath);
   const stem = extension ? databasePath.slice(0, -extension.length) : databasePath;
   const mediaDirectory = stem + ".media";
-  const { CollectionBackend } = createRequire(import.meta.url)("../dist/orbit-anki.node") as {
-    CollectionBackend: new (languages: string[]) => NativeBackend;
-  };
-  const native = new CollectionBackend([
-    options.language ?? Intl.DateTimeFormat().resolvedOptions().locale,
-  ]);
+  const native = createBackend(options.language ?? Intl.DateTimeFormat().resolvedOptions().locale);
   let closed = false;
   let pending = 0;
   function assertOpen() {

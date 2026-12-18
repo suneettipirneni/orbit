@@ -6,6 +6,12 @@ Study is a full-screen session. Expo UI supplies the deck picker, chart controls
 
 After **Show answer**, tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Release when the bar fills to rate, or drag back toward the center to cancel. On scrollable answers and custom templates, start from **Swipe here to rate** at the bottom of the card so you can still scroll the content. Reduce Motion keeps the preview and skips the card movement.
 
+## Where study behavior lives
+
+Use [the TypeScript clients](src/collection.ts) for the editor, card browser, reviewer and shelf. They share one closed [OrbitStudy command set](../../packages/anki-core/native/src/study/mod.rs) across the Node and iOS builds. The collection owner serializes each command with incoming sync changes. It binds the private profile folder when opening the database. No JavaScript caller can supply a storage path, SQL or a backend method.
+
+The core keeps the displayed card’s token, timer and dependencies together. A sync commit can expire the token even when the card number stays the same. The [private journal](../../packages/anki-core/native/src/study/history.rs) reads existing plain and compressed Time Machine batches. Only paired set membership goes into the outbox.
+
 ## Deck artwork
 
 Tap the cover on a deck to customize it. The creation sheet and cover editor use the same choices as Mac from `packages/contracts/src/deck-art.ts`. The native renderer draws the desktop SVG paths locally, including separate compositions for miniatures and covers with text or symbols.
@@ -23,6 +29,46 @@ pnpm --filter @orbit/mobile ios
 ```
 
 The first build generates the iOS project, installs pods and compiles the pinned Anki engine. Use a local native build because Expo Go lacks the OrbitAnki module. For an installed debug build, restart Metro with `pnpm --filter @orbit/mobile start`. Use `pnpm --filter @orbit/mobile ios --device` with a configured Apple development team for physical devices.
+
+## Native boundaries
+
+The [shared profile code](../../packages/anki-core/native/src/study/profile.rs)
+creates the staged database, signs grants, checks rotation receipts, verifies
+snapshot objects and installs files. Desktop and iOS publish through the same
+[streaming writer](../../packages/anki-core/native/src/study/profile/objects.rs)
+and use the same [media planner](../../packages/anki-core/native/src/media.rs)
+to queue saved attachments before scanning for other changes.
+
+The [installer](../../packages/anki-core/native/src/study/profile/install.rs)
+owns an isolated backend until publication. It checks the relay receipt
+before allowing recovery and checks both histories again before rotation.
+The Expo module supplies private directories and credentials. JavaScript
+receives a public plan and an opaque ID for that attempt.
+
+When the Expo client reads an empty collection queue, the core watches for
+the next committed packet. The module forwards that wake event alongside
+table changes. A rolled-back save leaves the watch active.
+
+Expo FileSystem reads the temporary invitation from the document picker,
+the enrollment retry marker, the public plan and the sealed objects.
+It cleans up disposable deck exports after
+sharing. The native Keychain adapter keeps the existing service and account
+IDs and uses insert-only writes during recovery. A locked device must never
+be mistaken for a missing credential. The database key and owner signing seed
+stay out of JavaScript. URLSession attaches the device token to approved
+endpoints and rejects redirects. The final profile swap uses the platform’s
+atomic directory exchange.
+
+## Home data
+
+The [shared Home query](../../packages/study-sync/src/home/query.ts) joins
+the scheduler tree with saved covers, recent history and weekly counts.
+[The study client](../../packages/study-sync/src/collection.ts) exposes the
+deck tree, clock and bounded database reads. TypeScript builds the calendar boundaries and
+assembles the screen. Each grade, undo or peer replay reaches the same
+local commit feed, including while review covers the screen. A focused
+screen also refreshes as time passes because a card can become due without
+any database write.
 
 ## Widgets and Live Activities
 
@@ -48,7 +94,47 @@ Start with a note, import an Anki deck package from Files, or choose the optiona
 
 The filter menu includes due, new, learning, review, marked, suspended and buried cards. Choose **Note types & templates** to preview a saved example or browse matching cards. Open a card to switch between Front, Back and Fields. Editing an existing note exposes its Anki HTML.
 
-Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export are for transferring copies. There is no automatic synchronization or reconciliation of review histories.
+The default collection works without a sync server or account. Decks, notes, reviews and
+progress are saved on this device. If you've paired a separate copy, choose
+**+ → Orbit Sync → Original collection** and reopen Orbit to study locally again.
+Switching collections keeps the two histories separate.
+
+Each installation owns its own collection. Export a deck from desktop Orbit as an `.apkg`, transfer it to Files, and import on the phone. Choose whether to retain the schedule. Import skips existing notes. From a deck’s options, export a copy with media and scheduling through the iOS share sheet. Import and export transfer copies and do not reconcile review histories.
+
+On `next`, choose **+ → Orbit Sync** to [pair a separate test copy](../sync/README.md#join-from-another-device)
+with a private `join.orbit` invitation. Reopen Orbit to switch collections. Your regular
+collection stays local. For [large media libraries](../sync/README.md#first-open-and-offline-media),
+the database opens first. The library shows how many attachments are left. A separate
+transfer actor prioritizes the current card while you study. Keep Orbit in the foreground
+to finish before going offline. Interrupted transfers resume when the app is active again.
+
+If a device restore leaves you without your paired key, keep the app installed.
+Choose **+ → Orbit Sync** and follow the [Keychain recovery steps](../sync/README.md#recover-a-missing-ios-keychain-entry)
+with a fresh invitation from the trusted owner. The saved queue stays on the device.
+
+If older collection changes are unavailable, ask the owner for a fresh
+[confirmed snapshot invitation](../sync/README.md#recover-an-offline-iphone-from-a-confirmed-snapshot).
+Switch to **Original collection**, reopen Orbit, then choose **+ → Orbit Sync →
+Recover from snapshot**. This sends pending edits even when paused. The
+previous paired copy stays archived on the device.
+
+If the owner has rotated the keys, switch to **Original collection** and reopen
+Orbit first. Choose **+ → Orbit Sync → Switch to new keys** and follow the
+[rotation instructions](../sync/README.md#switch-an-existing-ios-installation-to-new-keys).
+The previous paired profile stays archived on your device.
+
+Grades count immediately offline. If another device has already answered the
+same turn, the session total updates after sync. The completion screen shows
+how many answers are saved for comparison in Orbit Sync. The iOS app needs
+a native rebuild when updating to this review and editor bridge.
+
+If a Mac edit reaches the phone while a note is open, saving keeps changes to
+separate fields. If both devices changed the same field, compare the saved
+text with yours, pick **Keep my edit** or **Use saved version**, then save
+again. Tags share one comparison because the editor uses one text input.
+A changed deck name gets the same choice. If the deck was deleted, choose
+another destination before adding a new note. Unsaved drafts live in the
+open editor. They only enter the durable offline queue on a successful save.
 
 The native module serializes collection access, renders cards and uses Anki for scheduling. Stock text cards use native reading views. Custom templates use an isolated WebView with scripting and remote resources disabled. Scripted decks, typed answers, MathJax and desktop add-ons are outside this version. New notes use Basic. Android is not configured.
 
@@ -56,11 +142,17 @@ The native module serializes collection access, renders cards and uses Anki for 
 
 In Browse or a deck’s card list, tap **Select**, check cards, and tap the selected count. Save a named set, add to another set, change suspension, or share through the iOS share sheet. **Share for study** suggests unsuspending the selection. **Export states** includes the current suspension decisions.
 
-Tap **Study sets** to revisit a set, browse **Unsuspended today**, or open a Share Tools v1 `.ankipatch` or `.antipatch` from Files. Review proposed changes before applying them. Saving a set keeps its references without changing card states. Sets and activity live on this device. Mobile uses its own collection and only tracks unsuspensions made here.
+Tap **Study sets** to revisit a set, browse **Unsuspended today**, or open a Share Tools v1 `.ankipatch` or `.antipatch` from Files. Review proposed changes before applying them. Saving a set keeps its references without changing card states. On a paired collection, [Orbit sync](../sync/README.md) carries saved sets to your other devices, including edits made while offline. **Recently deleted** offers restore for 30 days. Unpaired sets, Time Machine and **Unsuspended today** stay on this device.
 
 Open **Browse → Study sets → Time Machine** to compare card state, review counts and set membership recorded on this device. Search recorded values or combine filters such as `change:Reviews steps:>1` and `deck:Astronomy`. Time Machine keeps a separate list of recent searches. Tap **Dates** to choose local start and end dates and times. Tap a chart bar to narrow the interval. Expand a net change to see its steps in order. Choose **Whole card** to include other changes to that card in the period. Switch between net changes and individual events, then review the matching cards to save or share a selection. History is retained for up to 30 days and can be cleared independently of saved sets.
 
 ## Check
+
+[Migration measurements](../../docs/sync-measurements.md#ios-relay-migration)
+compare the original Swift driver with the shared Expo client. The host
+and simulator exchange tests run the production TypeScript adapter on
+[Node](../sync/test/swift-client.ts) and forward its native calls to the
+[Swift test fixture](modules/orbit-anki/tests/ExpoClientFixture.swift).
 
 ```sh
 pnpm --filter @orbit/mobile check
@@ -68,4 +160,37 @@ xcrun simctl list devices available
 bash apps/mobile/test-engine.sh <simulator-udid>
 ```
 
+On a Mac, `bash apps/mobile/test-swift-host.sh` runs the Swift collection
+tests against the same Rust C entry points without starting a simulator.
+The host build uses the macOS SDK and excludes iOS Live Activities.
+Tests that need a pairing invitation or scheduling fixtures skip on a
+standalone run. Use the [host exchange test](../sync/README.md#verify)
+to supply both through temporary loopback servers. The Mac runner keeps
+credentials in memory until the test process exits. Use the simulator for
+the iOS runtime and Keychain with a signed test identity.
+
 The isolated Swift package runs collection tests on the simulator with temporary databases. It exercises nested decks, search, note changes, grading, stale ratings, undo and deck package transfer. Generated native projects are ignored. Keep native changes in the local Expo module and the Expo configuration.
+
+The isolated package excludes the Expo bridge. To check the bridge in an
+existing generated iOS workspace, refresh CocoaPods after adding or renaming
+Swift files. CocoaPods records the source list when it generates the project,
+so an older workspace can miss files that the isolated tests already compile.
+
+```sh
+cd apps/mobile/ios
+pod install --no-repo-update
+xcodebuild -workspace Orbit.xcworkspace -scheme Orbit -configuration Debug \
+  -destination 'id=<simulator-udid>' CODE_SIGNING_ALLOWED=NO build
+```
+
+For a manual [attachment recovery check](../../docs/sync-walkthrough.md#recovering-a-file-changed-outside-orbit),
+open a paired library with a competing attachment edit and pause sync.
+Open **Saved attachment versions**, save one version to Files and cancel
+sharing the other. Check that the live card still shows its original
+attachment and both versions remain available after reopening the library.
+
+With transfers still paused, edit one of two notes that reference the
+same image. Expand **Saved versions** below the field, choose the earlier
+version and discard the draft. Check that both notes still use the same
+image. Repeat the choice and save. Resume transfers and check that the
+second device shows the recovered image on just the edited note.

@@ -3,11 +3,24 @@ import { CardOverview } from "./card-overview";
 import { ReviewActivity } from "./review-activity";
 import { NoteDetails } from "./note-details";
 
-export function CardInfoDetails({ card, asOf }: { card: CardInfo; asOf: number }) {
+export function CardInfoDetails({
+  card,
+  asOf,
+  detached,
+}: {
+  card: CardInfo;
+  asOf: number;
+  detached?: boolean;
+}) {
   return (
     <>
       <CardOverview card={card} revision={asOf} />
-      <ReviewActivity log={card.log} asOf={asOf} />
+      <ReviewActivity
+        cardId={String(card.id)}
+        log={card.log}
+        asOf={asOf}
+        externalRevision={detached ? asOf : undefined}
+      />
       <NoteDetails card={card} />
     </>
   );

@@ -1,0 +1,61 @@
+// A card ID alone cannot identify a card across profiles. Both libraries
+// could contain a card numbered 17. Selecting a profile takes effect when
+// the next collection opens. That keeps an answer from the previous screen
+// from being written into the newly paired collection.
+
+import Foundation
+
+// A workspace and its outstanding review tokens belong to one collection.
+// Persist only the next selection. Never redirect a live actor to another DB.
+enum OrbitProfile {
+    static let preference = "orbit.paired.selected"
+
+    static var installed: Bool {
+        FileManager.default.fileExists(atPath: OrbitPairing.paired.appending(path: "orbit-account").path)
+    }
+
+    static var selected: Bool {
+        // A missing account file must not silently switch the next grade
+        // to the user's original library. Keep the explicit selection.
+        UserDefaults.standard.bool(forKey: preference)
+    }
+
+    static func open(wakeSync: @escaping @Sendable (String) -> Void = { _ in }, tablesChanged: @escaping @Sendable (Object) -> Void = { _ in }) -> Collection {
+        if selected { return Collection(folder: OrbitPairing.paired, requiresPairing: true, tablesChanged: tablesChanged, wakeSync: wakeSync) }
+        #if DEBUG
+        let replica = URL.documentsDirectory.appending(path: "Orbit Replica")
+        if FileManager.default.fileExists(atPath: replica.appending(path: "orbit-sync.json").path) {
+            return Collection(folder: replica, requiresPairing: true, tablesChanged: tablesChanged, wakeSync: wakeSync)
+        }
+        #endif
+        return Collection(widgetFile: WidgetSnapshot.file, tablesChanged: tablesChanged, wakeSync: wakeSync)
+    }
+
+    static func choose(_ paired: Bool) throws {
+        guard !paired || installed else { throw OrbitError("Pair this device first.") }
+        UserDefaults.standard.set(paired, forKey: preference)
+    }
+}
+
+// The picker changes the *next* profile. Keep the setting beside the
+// database that is actually open so switching to the original collection
+// cannot resume a paired copy. Only this actor knows the private folder.
+// Scheduling, retry and the React subscription live in TypeScript.
+extension Collection {
+    func orbitPause(_ value: Bool?) async throws -> Bool? {
+        try openIfNeeded()
+        guard orbitLink != nil else { return nil }
+        let paused = try transfersPaused(value)
+        if value == true {
+            for task in relayTasks.values { task.cancel() }
+            await transfers.wake()
+        }
+        return paused
+    }
+
+    func transfersPaused(_ value: Bool? = nil) throws -> Bool {
+        var request: Object = ["action": "pause", "folder": folder.path]
+        request["value"] = value
+        return try call("OrbitProfile", request).read("paused")
+    }
+}

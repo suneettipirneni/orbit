@@ -1,5 +1,10 @@
+import { addSampleDeck } from "@orbit/study-sync/editor";
+import { RefreshNotice } from "./refresh-notice";
+import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
+import { SyncNotice } from "./sync-notice";
 import { useButtonAction } from "@orbit/react-hooks";
+import { useProfilePause } from "@orbit/sync-client/react";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
 import { router, Stack } from "expo-router";
@@ -9,7 +14,9 @@ import { Suspense, useDeferredValue, useState } from "react";
 import { useCompactSearch } from "./split";
 import { LibrarySplit, LibraryOverview } from "./library";
 import { Alert, Text, View } from "react-native";
-import { db, due, report, useLibrary } from "./collection";
+import { db, study, due, report } from "./collection";
+import { useLibrary } from "./use-library";
+import { managePairing } from "./pairing";
 import { Queue, PlanetPair, Session, Today } from "./decks";
 import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
@@ -23,11 +30,14 @@ export function LibraryScreen({ library = false }: { library?: boolean }) {
 }
 
 function Decks({ library }: { library: boolean }) {
+  const write = useCollectionWrite();
+  const pause = useProfilePause();
   const { data, error, refresh } = useLibrary();
   const { wide, pad } = useStudyLayout();
   const [selection, select] = useState("today");
   const [draft, setQuery] = useState("");
   const [available, setAvailable] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const today = pad && !library;
   const query = useDeferredValue(draft);
   const split = !pad && (wide || selection !== "today");
@@ -39,8 +49,6 @@ function Decks({ library }: { library: boolean }) {
         await action();
       } catch (e) {
         report(e);
-      } finally {
-        await refresh();
       }
     });
   }
@@ -57,8 +65,9 @@ function Decks({ library }: { library: boolean }) {
     const start = (keep: boolean) =>
       run(async () => {
         try {
-          const summary = await db.importDeck(uri, keep);
-          Alert.alert("Import complete", summary);
+          const result = await write(() => db.importDeck(uri, keep));
+          const { added, skipped } = JSON.parse(result);
+          Alert.alert("Import complete", added + " notes added, " + skipped + " skipped.");
         } finally {
           dispose();
         }
@@ -108,7 +117,11 @@ function Decks({ library }: { library: boolean }) {
         </>
       )}
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add or import" disabled={busy}>
+        <Stack.Toolbar.Menu
+          icon="plus"
+          accessibilityLabel="Add or import"
+          disabled={busy || pairing}
+        >
           <Stack.Toolbar.MenuAction icon="square.and.pencil" onPress={() => router.push("/editor")}>
             Add note
           </Stack.Toolbar.MenuAction>
@@ -124,11 +137,32 @@ function Decks({ library }: { library: boolean }) {
           >
             Import deck
           </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="arrow.triangle.2.circlepath"
+            onPress={() =>
+              managePairing((work) => {
+                setPairing(true);
+                void work()
+                  .catch(report)
+                  .finally(() => setPairing(false));
+              })
+            }
+          >
+            Orbit Sync
+          </Stack.Toolbar.MenuAction>
+          {(pause.state === "running" || pause.state === "paused") && (
+            <Stack.Toolbar.MenuAction
+              icon={pause.state === "paused" ? "play.circle" : "pause.circle"}
+              onPress={() => void pause.setPaused(pause.state === "running")}
+            >
+              {pause.state === "paused" ? "Resume sync" : "Pause sync"}
+            </Stack.Toolbar.MenuAction>
+          )}
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
     </>
   );
-  if (!data || error)
+  if (!data)
     return (
       <>
         {header}
@@ -140,40 +174,53 @@ function Decks({ library }: { library: boolean }) {
   const searching = !!query.trim() || available;
   const next = decks.find((d) => due(d) > 0);
   const fresh = !decks.some((d) => d.totalIncludingChildren);
-  const lead = fresh ? (
-    <View style={{ gap: 18, paddingTop: 14 }}>
-      <PlanetPair />
-      <View style={{ gap: 6, alignItems: "center" }}>
-        <Text maxFontSizeMultiplier={1.8} style={[s.title, { textAlign: "center" }]}>
-          Start your collection
+  const warning = error ? <RefreshNotice retry={refresh} /> : null;
+  const lead = (
+    <>
+      {warning}
+      {pairing ? (
+        <Text accessibilityLiveRegion="polite" style={s.sub}>
+          Preparing a separate collection…
         </Text>
-        <Text style={[s.sub, { textAlign: "center", maxWidth: 285 }]}>
-          Write your first note or bring in a deck you already study.
-        </Text>
-      </View>
-      <View style={{ gap: 10 }}>
-        <Button icon="plus" label="Create first note" press={() => router.push("/editor")} />
-        <Button
-          icon="tray.and.arrow.down"
-          secondary
-          label="Import deck"
-          disabled={busy}
-          action={() => start(() => pick().catch(report))}
-        />
-      </View>
-    </View>
-  ) : next ? (
-    <Session deck={next} />
-  ) : (
-    <View
-      style={[
-        { alignItems: "center", justifyContent: "center", gap: 6 },
-        pad && [s.panel, s.pad, { flexGrow: 1 }],
-      ]}
-    >
-      <OrbitPlanet celebrate />
-      <Text style={s.title}>All caught up</Text>
-    </View>
+      ) : (
+        <SyncNotice />
+      )}
+      {fresh ? (
+        <View style={{ gap: 18, paddingTop: 14 }}>
+          <PlanetPair />
+          <View style={{ gap: 6, alignItems: "center" }}>
+            <Text maxFontSizeMultiplier={1.8} style={[s.title, { textAlign: "center" }]}>
+              Start your collection
+            </Text>
+            <Text style={[s.sub, { textAlign: "center", maxWidth: 285 }]}>
+              Write your first note or bring in a deck you already study.
+            </Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            <Button icon="plus" label="Create first note" press={() => router.push("/editor")} />
+            <Button
+              icon="tray.and.arrow.down"
+              secondary
+              label="Import deck"
+              disabled={busy}
+              action={() => start(() => pick().catch(report))}
+            />
+          </View>
+        </View>
+      ) : next ? (
+        <Session deck={next} />
+      ) : (
+        <View
+          style={[
+            { alignItems: "center", justifyContent: "center", gap: 6 },
+            pad && [s.panel, s.pad, { flexGrow: 1 }],
+          ]}
+        >
+          <OrbitPlanet celebrate />
+          <Text style={s.title}>All caught up</Text>
+        </View>
+      )}
+    </>
   );
   const sample = fresh && !decks.some((d) => d.name === "Astronomy") && (
     <Button
@@ -181,7 +228,7 @@ function Decks({ library }: { library: boolean }) {
       secondary
       icon="sparkles"
       disabled={busy}
-      action={() => run(() => db.sampleDeck())}
+      action={() => run(() => write(() => addSampleDeck(study)))}
     />
   );
   if (today)
@@ -199,11 +246,11 @@ function Decks({ library }: { library: boolean }) {
   if (split)
     return (
       <LibrarySplit
+        warning={warning}
         selection={selection}
         select={select}
         onDelete={() => {
           select("today");
-          void refresh();
         }}
         data={data}
         query={draft}
@@ -225,7 +272,9 @@ function Decks({ library }: { library: boolean }) {
         available={available}
         resetFilter={() => setAvailable(false)}
         header={
-          searching || (library && !fresh) ? null : (
+          searching || (library && !fresh) ? (
+            warning
+          ) : (
             <>
               {lead}
               {!fresh && <Today data={data} />}

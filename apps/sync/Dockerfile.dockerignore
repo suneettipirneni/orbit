@@ -1,0 +1,6 @@
+**
+!apps/sync/Cargo.toml
+!apps/sync/Cargo.lock
+!apps/sync/src/**
+!packages/sync-engine/Cargo.toml
+!packages/sync-engine/src/**

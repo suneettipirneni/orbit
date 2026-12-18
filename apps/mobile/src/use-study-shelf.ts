@@ -1,0 +1,47 @@
+import { updateMembership, type StudySet } from "@orbit/study-sync/shelf";
+import { useEffect } from "react";
+import { useLazyQuery, useSyncClient } from "@orbit/sync-client/react";
+import { studyShelf } from "@orbit/study-sync";
+import type { CardRef } from "@orbit/contracts/study-sets";
+import { studyShelfClient as store, report } from "./collection";
+
+export type { StudySet };
+
+// Only linked rows have IDs. The local shelf and today's temporary list
+// already contain their members when read from the collection.
+export async function withMembers(row: StudySet): Promise<StudySet> {
+  return row.id ? await store.set(row.id) : row;
+}
+
+// Counting available cards can scan the whole shelf. During catch-up
+// leave the collection free for grades until the user opens it again.
+const shelfQuery = studyShelf<StudySet>(() => store.sets(false));
+const writes = { lane: "studySets" };
+
+export function useStudyShelf() {
+  const client = useSyncClient();
+  const { data: rows, open: refresh, close: closeShelf, error } = useLazyQuery(shelfQuery);
+  // Cold failures reach the opening action. Background errors leave the
+  // current shelf and any in-progress selection available for retry.
+  const items = rows?.map((row) => row.item);
+  const visible = rows !== undefined;
+  useEffect(() => {
+    if (visible && error !== undefined) report(error);
+  }, [visible, error]);
+  return {
+    shelf: items?.filter((item) => !item.deletedAt),
+    deleted: items?.filter((item) => item.deletedAt),
+    refresh,
+    closeShelf,
+    async restore(id: string, deletedAt: number) {
+      await client.mutate(() => store.restoreSet(id, deletedAt), undefined, writes);
+    },
+    async update(title: string, refs: CardRef[], remove: boolean, expected?: string) {
+      await client.mutate(
+        () => updateMembership(store, title, refs, remove, expected),
+        undefined,
+        writes,
+      );
+    },
+  };
+}

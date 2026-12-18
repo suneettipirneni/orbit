@@ -10,7 +10,7 @@ import { useReducer } from "react";
 import { X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
-import type { DeckOrganization, DeckRow } from "@orbit/contracts";
+import { submitCommand, type DeckOrganization, type DeckRow } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 import { useBrowserDetails } from "../../card-browser/use-note-fields";
 import { BranchPreview } from "./branch-preview";
@@ -81,15 +81,15 @@ function DeckForm({
     return execute(async (signal) => {
       patch({ error: "" });
       try {
-        const result = await request(
-          "organizeDeck",
-          {
-            ticket: source.ticket,
-            name: draft.name,
-            parentId: draft.parentId,
-            parentPath: parent?.path ?? "",
-          },
-          signal,
+        const input = {
+          name: draft.name,
+          parentId: draft.parentId,
+          parentPath: parent?.path ?? "",
+        };
+        const result = await submitCommand(
+          source.ticket,
+          (ticket) => request("organizeDeck", { ticket, ...input }, signal),
+          (ticket) => request("organizeDeckResult", { ticket, ...input }, signal),
         );
         saved(result.path, source.path, result.canUndo ? source.ticket : undefined);
       } catch (e) {

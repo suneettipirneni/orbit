@@ -1,5 +1,8 @@
+import type { ConflictPage } from "./study-conflicts.ts";
+import type { ConflictDecision, ConflictReceipt, SyncPage, UploadStatus } from "@orbit/sync-client";
 import type { DeckArt } from "./deck-art.ts";
 export * from "./deck-art.ts";
+export { submitCommand } from "@orbit/sync-client";
 import type { BrowserToggle } from "./browser-toggle.ts";
 export type { ProfileOperation, ProfileOverview } from "./profiles.ts";
 export { validBrowserToggle } from "./browser-toggle.ts";
@@ -12,7 +15,7 @@ import type { PresetCommands } from "./presets/index.ts";
 export * from "./presets/index.ts";
 import type { StudyPreferences } from "./study-preferences";
 export * from "./study-preferences.ts";
-import type { StudyReviewCommands } from "./study-review";
+import type { StudyReviewCommands, WebStudy } from "./study-review";
 export type { PreparedStudyTurn, StudyQueueCard, StudyLogEntry } from "./study-review";
 import type { ReplaceCommands } from "./note-replace";
 export type { Replacement, ReplaceScope } from "./note-replace";
@@ -64,7 +67,13 @@ import type { TimeMachineCommands } from "./time-machine.ts";
 import type { StudySetCommands } from "./study-sets.ts";
 export * from "./study-sets.ts";
 export * from "./export.ts";
-import type { FullSyncDirection, SyncOverview, SyncActivity, SyncSettings } from "./sync";
+import type {
+  FullSyncDirection,
+  SyncOverview,
+  OrbitSyncStatus,
+  SyncActivity,
+  SyncSettings,
+} from "./sync";
 export { validSyncSettings } from "./sync.ts";
 export type {
   CollectionTransfer,
@@ -140,6 +149,8 @@ export interface DeckRow {
 }
 
 export interface Library {
+  /** Identity of the whole collection's history and forecast, independent of deck names. */
+  outlookRevision?: string;
   /** Next study-day boundary, as Unix seconds from the active scheduler. */
   nextDayAt: number;
   savedSearches: SavedSearch[];
@@ -364,6 +375,7 @@ export interface EditableNote {
   tags: string[];
 }
 export interface NoteChanges {
+  commandId?: string;
   noteId: number;
   revision: string;
   fields: string[];
@@ -392,6 +404,7 @@ export interface CollectionHistoryState {
   redo: string | null;
 }
 export interface ReviewSummary {
+  retainedAnswers?: number;
   endedEarly: boolean;
   id: string;
   deck: string;
@@ -471,6 +484,42 @@ export interface Commands
   };
   syncOverview: { input: Record<string, never>; output: SyncOverview };
   syncActivity: { input: Record<string, never>; output: SyncActivity };
+  orbitConflictPage: { input: { before: number | null; cardId?: number }; output: ConflictPage };
+  orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
+  orbitPause: { input: { paused?: boolean }; output: boolean | null };
+  orbitUploadStatus: {
+    input: { operationId: string };
+    output: UploadStatus | null;
+  };
+  orbitLocalStatus: {
+    input: Record<string, never>;
+    output: OrbitSyncStatus | null;
+  };
+  reviewMediaReady: { input: { names: string[] }; output: boolean };
+  orbitMediaConflictPage: {
+    input: { before: number | null; name?: string };
+    output: {
+      entries: { cursor: number; name: string; previous: string | null; incoming: string | null }[];
+      next: number | null;
+    };
+  };
+  orbitMediaStatus: {
+    input: Record<string, never>;
+    output: {
+      cursor: number;
+      pending: number;
+      conflicts: number;
+      receiving: number;
+      seedRemaining?: number;
+    } | null;
+  };
+  orbitMediaStep: Commands["orbitSyncStep"];
+  orbitSyncStep: {
+    input: { wait: boolean };
+    // Both channels return the same page that the client scheduler consumes.
+    // Keeping a second list of fields here can hide a new pause reason.
+    output: (SyncPage & { reviewChanged?: boolean }) | null;
+  };
   stopMediaSync: { input: { ticket: string }; output: void };
   signInToSync: {
     input: { profile: string; version: string; ticket: string; username: string; password: string };
@@ -627,7 +676,7 @@ export interface Commands
   };
   openPackageFile: { input: { path: string }; output: null };
   applyCollectionHistory: { input: { ticket: string; direction: "undo" | "redo" }; output: null };
-  reviewSummary: { input: Record<string, never>; output: ReviewSummary };
+  reviewSummary: { input: { id?: string }; output: ReviewSummary };
   endStudySession: { input: { id: string }; output: null };
   editReviewNote: { input: { id: string }; output: null };
   returnToReview: { input: ReviewEditTarget; output: null };
@@ -635,7 +684,7 @@ export interface Commands
     input:
       | { id: string; action: "close" | "undo" | "resume" }
       | { id: string; action: "browse"; rating?: number };
-    output: null;
+    output: WebStudy | { query: string } | null;
   };
   editorDuplicates: {
     input: { modelId: number; noteId?: number; firstField: string; index: number };
@@ -689,11 +738,18 @@ export interface Commands
   };
   noteMediaContext: {
     input: Record<string, never>;
-    output: { directory: string; collectionId: string; profile: string };
+    output: {
+      directory: string;
+      collectionId: string;
+      profile: string;
+      /** The collection owner decides how new attachment references are allocated. */
+      naming?: "anki" | "content";
+    };
   };
   noteImage: { input: { name: string; data?: string }; output: { name?: string; url?: string } };
   editableNote: { input: EditTarget; output: EditableNote };
   saveNote: { input: NoteChanges; output: null };
+  saveNoteResult: { input: NoteChanges & { commandId: string }; output: boolean };
   browseCards: {
     input: {
       pageSize?: number;
@@ -777,3 +833,4 @@ export interface BrowserSelection {
   cardIds: number[];
   firstCardIds: number[];
 }
+export * from "./sync-account.ts";

@@ -1,0 +1,64 @@
+// Media is delivered in chunks and unrelated files can finish between
+// renders. A card face needs a new revision only when one of the files it
+// uses becomes available. Keep that revision in the subscription closure.
+//
+//   current face uses cat.jpg   revision 0
+//   cat.jpg installed           revision 7  -> notify
+//   dog.jpg installed           revision 7  -> keep the pending update
+//
+// Filtering only the latest page during render could miss cat.jpg if
+// React batched both notifications. A new face gets its own view.
+
+import type { Store, SyncState, SyncRecovery } from "../types.ts";
+import { recoveryMessage, syncRecovery } from "../session/recovery.ts";
+
+// Keep a per-face snapshot, including when unrelated pages commit before
+// React renders. Subscribers observe only completed files for this face.
+export function mediaView(media: Store<SyncState>, keys: ReadonlySet<string>): Store<number> {
+  let revision = 0;
+  let seen = media.getSnapshot();
+  function read() {
+    const next = media.getSnapshot();
+    if (next !== seen) {
+      seen = next;
+      if (next.keys?.some((key) => keys.has(key))) revision = next.revision ?? revision;
+    }
+    return revision;
+  }
+  return {
+    getSnapshot: read,
+    subscribe(listener) {
+      if (!keys.size) return () => {};
+      // The media store owns subscription lifetimes. Each subscriber tracks
+      // its own last notification so one reader can't consume another's update.
+      let notified = read();
+      return media.subscribe(() => {
+        const next = read();
+        if (next === notified) return;
+        notified = next;
+        listener();
+      });
+    },
+  };
+}
+
+// File counts include chunks, complete jobs and partial transfers. A
+// single recording might account for ten pending packets. Avoid calling
+// that ten lost recordings. A media pause leaves grade sync running.
+export function describeMediaRecovery(state: SyncRecovery) {
+  return recoveryMessage(state, "attachments");
+}
+
+// A local progress snapshot can arrive before the first network response.
+// Use a primitive selector so partial chunks don't re-render library rows.
+// If the scheduler needs help, leave the space for its recovery message.
+// Otherwise a count like "5 attachments left" can suggest a download is
+// still running when the client is waiting for the user to retry.
+export function describeInitialMedia(
+  state: SyncRecovery & Pick<SyncState, "seedRemaining" | "offline">,
+) {
+  const { seedRemaining, offline } = state;
+  if (!seedRemaining || syncRecovery(state)) return "";
+  const label = seedRemaining === 1 ? "One attachment" : seedRemaining + " attachments";
+  return (offline ? "Download paused · " : "") + label + " left to download";
+}

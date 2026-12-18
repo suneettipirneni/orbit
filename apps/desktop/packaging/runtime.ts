@@ -27,6 +27,11 @@ export async function installRuntime(app: string, version: string) {
   );
   for (const path of [
     "apps/desktop/src",
+    "apps/sync/enroll.ts",
+    "apps/sync/join.ts",
+    "packages/study-sync/src/provision",
+    "apps/sync/cloudflare/enrollment.ts",
+    "apps/sync/pairing",
     "apps/desktop/dist/orbit-sidebar.node",
     "apps/web/dist",
     "apps/api/src",
@@ -35,6 +40,11 @@ export async function installRuntime(app: string, version: string) {
     "packages/contracts/package.json",
     "packages/collection/src",
     "packages/collection/package.json",
+    "packages/study-sync/src/home",
+    "packages/study-sync/src/shelf.ts",
+    "packages/study-sync/package.json",
+    "packages/sync-client/src",
+    "packages/sync-client/package.json",
     "packages/anki-core/package.json",
     "packages/anki-core/src",
     "packages/anki-core/dist",
@@ -70,7 +80,15 @@ export async function installRuntime(app: string, version: string) {
   );
   const scope = join(app, "node_modules/@orbit");
   await mkdir(scope, { recursive: true });
-  for (const name of ["api", "collection", "contracts", "anki-core", "anki-renderer"]) {
+  for (const name of [
+    "api",
+    "collection",
+    "contracts",
+    "anki-core",
+    "anki-renderer",
+    "study-sync",
+    "sync-client",
+  ]) {
     await symlink("../../" + (name === "api" ? "apps/" : "packages/") + name, join(scope, name));
   }
 }

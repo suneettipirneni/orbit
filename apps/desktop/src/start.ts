@@ -1,3 +1,4 @@
+import { accountFile, installSyncAccount } from "./sync-account.ts";
 import { installCardNetworkPolicy } from "./card-network.ts";
 import { startDesktopCollection } from "./collection-process.ts";
 import { clozeExecutable, installClozeSuggestion } from "./cloze-suggestion.ts";
@@ -71,8 +72,10 @@ async function start() {
   );
   const origin = new URL(server.url).origin;
   const executable = clozeExecutable();
+  if (profile.create) mkdirSync(join(base, profile.name), { recursive: true, mode: 0o700 });
   // Start opening the collection while Electron creates its first window.
   // Install the event consumers synchronously before yielding to IPC.
+  const account = accountFile(join(base, profile.name), userData);
   const engine = startWorkspaceEngine(
     {
       databasePath: profile.path,
@@ -80,6 +83,7 @@ async function start() {
       language: profile.language,
       create: profile.create,
       automaticSync: true,
+      pauseFile: account.path + ".paused",
     },
     onCollectionEvent,
     startDesktopCollection,
@@ -87,6 +91,7 @@ async function start() {
   const window = createWindow("Orbit", 1280, 800, origin, "workspace", !!executable);
   window.webContents.on("did-finish-load", () => previewChanged(preview.isOpen()));
   installAppearance(window, origin);
+  installSyncAccount(window, origin, join(base, profile.name), account, engine.call, profile.defer);
   const profiles = installProfileControls(window, origin, base, profile.name, profile);
   installCardNetworkPolicy(
     window.webContents.session,
@@ -164,8 +169,16 @@ async function start() {
       preview.close();
       summary.close();
       if (window.isVisible()) window.reload();
-    } else if (event === "refresh") {
-      study.refresh();
+    } else if (event === "reviewInvalidated") {
+      study.invalidate();
+    } else if (event === "orbitConflictRefresh") {
+      // A retained answer can change the comparison without changing
+      // the live schedule. Keep the active review turn intact.
+      info.refresh();
+    } else if (event === "orbitWorkspaceRefresh") {
+      study.updateWorkspace();
+    } else if (event === "refresh" || event === "orbitRefresh") {
+      study.refresh(event === "orbitRefresh");
     } else if (event === "syncActivity" || event === "promptChanged") {
       window.webContents.send("orbit:event", event);
     }

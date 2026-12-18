@@ -1,6 +1,4 @@
-import ActivityKit
-
-struct ReviewAttributes: ActivityAttributes {
+struct ReviewAttributes {
     struct ContentState: Codable, Hashable {
         let reviewed: Int
         let remaining: Int
@@ -10,3 +8,9 @@ struct ReviewAttributes: ActivityAttributes {
         }
     }
 }
+
+#if os(iOS)
+import ActivityKit
+
+extension ReviewAttributes: ActivityAttributes {}
+#endif

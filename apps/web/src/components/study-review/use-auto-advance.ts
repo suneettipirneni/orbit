@@ -14,6 +14,9 @@ interface Options {
 /** One action per rendered side; audio may postpone a deadline but never restarts it. */
 export function useAutoAdvance(options: Options) {
   const advance = useEffectEvent(() => {
+    // A media update may have invalidated the last readiness check
+    // since this timer was armed. Recheck before any automatic action.
+    if (!options.enabled || !options.ready) return false;
     if (!document.hasFocus() || document.hidden) {
       options.stop();
       return true;

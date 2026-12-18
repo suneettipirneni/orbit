@@ -6,6 +6,7 @@ import { PassThrough, Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createZstdCompress, zstdCompressSync } from "node:zlib";
 import { Uint8ArrayReader, ZipWriter } from "@zip.js/zip.js";
+import { stylesheetReferences } from "../media-references.ts";
 import { collectionCounts } from "./database.ts";
 import { encodeManifest, normalizedMediaName, type MediaRecord } from "./media-manifest.ts";
 
@@ -51,7 +52,12 @@ export async function writePackageArchive(
   const mediaDirectory = options.mediaDirectory && (await realpath(options.mediaDirectory));
   if (mediaDirectory && (await realpath(dirname(output))) === mediaDirectory)
     throw Error("Choose an output outside the media directory.");
-  const files = mediaDirectory ? packageMediaFiles(mediaDirectory, mediaNames) : [];
+  // Set iteration visits names appended while exporting. A shared font
+  // gets one ZIP member and a circular import cannot grow the work list.
+  // Full collection backups already enumerate the entire media directory.
+  const references = mediaNames && new Set(mediaNames);
+  const files = mediaDirectory ? packageMediaFiles(mediaDirectory, references) : [];
+  let cssBudget = 16 * 1024 * 1024;
   const members: MediaRecord[] = [];
   const names = new Set<string>();
   const dest = await open(output, "wx", 0o600);
@@ -85,9 +91,18 @@ export async function writePackageArchive(
         const before = await file.stat({ bigint: true });
         if (!before.isFile() || before.size > 0xffffffffn)
           throw Error("Unsupported media file: " + name);
+        // Inspect exactly what we send to the ZIP writer. Opening CSS a
+        // second time could discover dependencies from a different edit.
+        const css: Buffer[] | undefined = references && /^_.*\.css$/i.test(name) ? [] : undefined;
+        if (css && before.size > BigInt(cssBudget)) throw Error("Deck stylesheets exceed 16 MiB");
         const hash = createHash("sha1");
         const tap = new Transform({
           transform(chunk, _, done) {
+            if (css) {
+              cssBudget -= chunk.length;
+              if (cssBudget < 0) return done(Error("Deck stylesheets exceed 16 MiB"));
+              css.push(chunk);
+            }
             hash.update(chunk);
             done(null, chunk);
           },
@@ -109,6 +124,13 @@ export async function writePackageArchive(
           after.size !== before.size
         )
           throw Error("A media file changed during export: " + basename(path));
+        if (css && references) {
+          for (const child of stylesheetReferences(Buffer.concat(css).toString("utf8"))) {
+            // Anki media is flat. Reject paths before even probing the
+            // filesystem, including Windows separators on a Unix host.
+            if (!/[\\/:\0]/.test(child)) references.add(child.normalize("NFC"));
+          }
+        }
         members.push({ index, name, size: Number(before.size), sha1: hash.digest() });
       } finally {
         await file.close();

@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { type TestContext } from "node:test";
+import { openCollection, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
+import { setup } from "../setup.ts";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { createInterface } from "node:readline";
+
+type Cleanup = (() => void | Promise<void>)[];
+export async function startRelay(
+  cleanup: Cleanup,
+  directory: string,
+  port = 0,
+  limits: {
+    collection?: number;
+    media?: number;
+    accounts?: string;
+    membershipKey?: string;
+    blobs?: Record<string, string>;
+  } = {},
+) {
+  const binary =
+    process.env.ORBIT_SYNC_BINARY ??
+    fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
+  const server = spawn(binary, [directory], {
+    // Host settings must never leak into an unrelated disposable test.
+    env: {
+      ...process.env,
+      ORBIT_BLOB_URL: undefined,
+      ...limits.blobs,
+      ORBIT_MEMBERSHIP_KEY: limits.membershipKey,
+      ORBIT_ACCOUNTS_DB: limits.accounts,
+      ORBIT_BIND: "127.0.0.1:" + port,
+      ORBIT_COLLECTION_MAX_BYTES: limits.collection?.toString(),
+      ORBIT_MEDIA_MAX_BYTES: limits.media?.toString(),
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const close = async () => {
+    if (server.exitCode !== null || server.signalCode) return;
+    const end = once(server, "exit");
+    server.kill("SIGTERM");
+    await end;
+  };
+  cleanup.push(close);
+  const lines = createInterface({ input: server.stdout });
+  const line = await Promise.race([
+    once(lines, "line").then(([s]) => String(s)),
+    once(server, "exit").then(() => {
+      throw Error("Rust relay failed to start");
+    }),
+  ]);
+  const match = /listening on 127.0.0.1:(\d+)/.exec(line);
+  assert(match);
+  return { close, url: "http://127.0.0.1:" + match[1] + "/v1/changes" };
+}
+
+// Register cleanup in acquisition order so the browser and database owners
+// shut down before the relay and its temporary directory disappear.
+export function fixture(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "orbit-replica-"));
+  const cleanup: Cleanup = [];
+  t.after(async () => {
+    for (const close of cleanup.reverse()) await close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { mac, phone, config, relay, owner, phoneConfig } = setup(join(root, "sandbox"));
+  // Tests bind an ephemeral port after enrollment. Share that URL while
+  // retaining the separate credentials issued to each profile.
+  const configFor = (dir: string) => (dir === phone ? { ...phoneConfig, url: config.url } : config);
+  const connect = (
+    dir: string,
+    schedule?: Parameters<typeof replica>[2],
+    token = configFor(dir).token,
+  ) => {
+    const db = openCollection(join(dir, "collection.anki2"));
+    cleanup.push(() => db.close());
+    return { db, ...replica(db, { ...configFor(dir), token }, schedule) };
+  };
+  return {
+    relay,
+    owner,
+    phoneConfig,
+    mac,
+    phone,
+    config,
+    configFor,
+    connect,
+    cleanup,
+    startRelay: (port?: number) => startRelay(cleanup, relay, port),
+  };
+}
+
+export function grade(db: CoreCollection, rating: "good" | "easy", millisecondsTaken = 1200) {
+  const { cards } = db.invoke<{
+    cards: { card: { id: string }; states: { current: object; good: object; easy: object } }[];
+  }>("GetQueuedCards", { fetchLimit: 1 });
+  const { card, states } = cards[0];
+  db.invoke("AnswerCard", {
+    cardId: card.id,
+    currentState: states.current,
+    newState: states[rating],
+    rating: rating.toUpperCase(),
+    answeredAtMillis: String(Date.now()),
+    millisecondsTaken,
+  });
+}
+
+// Drive a specific card through learning steps while other cards are due.
+export function answer(
+  db: CoreCollection,
+  cid: unknown,
+  rating: "AGAIN" | "GOOD" | "EASY",
+  at: number,
+  ms: number,
+) {
+  const states = db.invoke<Record<string, object>>("GetSchedulingStates", { cid });
+  db.invoke("AnswerCard", {
+    cardId: cid,
+    currentState: states.current,
+    newState: states[rating.toLowerCase()],
+    rating,
+    answeredAtMillis: String(at),
+    millisecondsTaken: ms,
+  });
+}

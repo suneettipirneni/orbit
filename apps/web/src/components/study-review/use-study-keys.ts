@@ -7,9 +7,11 @@ export function useStudyKeys(
     action: "autoAdvance" | "reveal" | "edit" | "replay" | "current" | "previous" | Rating,
   ) => void,
   answer: boolean,
+  active: boolean,
 ) {
   const keydown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey) return;
+    if (!active || event.defaultPrevented || event.repeat || event.isComposing || event.metaKey)
+      return;
     if (
       !(event.target instanceof Element) ||
       event.target.closest("input,textarea,select,[contenteditable],[role=menu]") ||

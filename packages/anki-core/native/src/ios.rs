@@ -24,7 +24,7 @@ pub extern "C" fn orbit_create() -> *mut Backend {
     catch_unwind(|| init_backend(&input.encode_to_vec()))
         .ok()
         .and_then(|result| result.ok())
-        .map(|backend| Box::into_raw(Box::new(backend)))
+        .map(|backend| Box::into_raw(Box::new(Backend::new(backend))))
         .unwrap_or_default()
 }
 

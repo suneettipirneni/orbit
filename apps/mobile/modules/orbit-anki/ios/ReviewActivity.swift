@@ -1,3 +1,4 @@
+#if os(iOS)
 import ActivityKit
 import Foundation
 
@@ -41,3 +42,4 @@ enum ReviewActivity {
         }
     }
 }
+#endif

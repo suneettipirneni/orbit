@@ -1,9 +1,12 @@
+import { File } from "expo-file-system";
+import type { ReactNode } from "react";
+import { useDeletion } from "./use-deletion";
 import { useDeckRoutes } from "./layout";
 import { useButtonAction } from "@orbit/react-hooks";
 import { router } from "expo-router";
 import { shareAsync } from "expo-sharing";
-import { Alert, Pressable, Text, View } from "react-native";
-import { cards, db, report, type Deck } from "./collection";
+import { Pressable, Text, View } from "react-native";
+import { db, report, type Deck } from "./collection";
 import { RecentCards } from "./worklist";
 import { DeckList, Session } from "./decks";
 import { CardHeader, Icon, color, s } from "./ui";
@@ -11,6 +14,7 @@ import { CardHeader, Icon, color, s } from "./ui";
 type NamedDeck = Deck & { path: string };
 
 export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void) {
+  const deletion = useDeletion("deck", onDelete);
   const { pending: busy, run } = useButtonAction();
 
   function share() {
@@ -18,8 +22,13 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
     const id = deck.deckId;
     run(async (signal) => {
       try {
-        const file = await db.exportDeck(id);
-        if (!signal.aborted) await shareAsync(file);
+        const file = new File(await db.exportDeck(id));
+        try {
+          if (!signal.aborted) await shareAsync(file.uri);
+        } finally {
+          // Each export has a dedicated temporary folder, including on cancel.
+          if (file.parentDirectory.name.startsWith("orbit-export-")) file.parentDirectory.delete();
+        }
       } catch (e) {
         report(e);
       }
@@ -27,32 +36,13 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
   }
   function confirmDelete() {
     if (!deck) return;
-    const { deckId: id, path, totalIncludingChildren } = deck;
-    Alert.alert(
-      "Delete " + path + "?",
-      "This removes its subdecks and " +
-        cards(totalIncludingChildren) +
-        ". Cards in filtered decks return to their home decks.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () =>
-            run((signal) =>
-              db.deleteDeck(id).then(() => {
-                if (!signal.aborted) onDelete();
-              }, report),
-            ),
-        },
-      ],
-    );
+    return deletion.remove(deck.deckId);
   }
 
-  return { busy, share, confirmDelete };
+  return { busy: busy || deletion.pending, share, confirmDelete };
 }
 
-export function DeckBody({ deck }: { deck: NamedDeck }) {
+export function DeckBody({ deck, warning }: { deck: NamedDeck; warning?: ReactNode }) {
   const routes = useDeckRoutes();
   const { deckId: id, path, totalIncludingChildren } = deck;
   return (
@@ -62,6 +52,7 @@ export function DeckBody({ deck }: { deck: NamedDeck }) {
       listHeader={<CardHeader inset title="Subdecks" />}
       header={
         <>
+          {warning}
           {path.includes("::") && (
             <Text style={s.sub}>{path.split("::").slice(0, -1).join(" › ")}</Text>
           )}

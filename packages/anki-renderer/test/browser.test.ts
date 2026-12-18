@@ -1,3 +1,4 @@
+import { silentWav } from "./fixtures/silence.ts";
 import { schedulingProgram } from "../src/scheduling/program.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -179,6 +180,31 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
   assert.equal(typingFace.stock?.kind, "basic");
   await show(typingFace, true, true);
   await qa.locator(".orbit-question input#typeans").fill("Roma");
+  // Simulate the image arriving while the learner is typing. Keep the
+  // actual input node and its selection, even when the request had failed.
+  const field = await frame.locator("#typeans").elementHandle();
+  await qa.evaluate((root) => {
+    const image = document.createElement("img");
+    image.id = "arriving";
+    image.src = "review%20asset.svg";
+    root.append(image);
+  });
+  const arriving = qa.locator("#arriving");
+  await arriving.evaluate(async (img) => (img as HTMLImageElement).decode().catch(() => {}));
+  assert.equal(await arriving.evaluate((el) => (el as HTMLImageElement).naturalWidth), 0);
+  await col.writeMedia(
+    "review asset.svg",
+    Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="74" height="36"/>'),
+  );
+  await page.evaluate(() => {
+    (window as unknown as { refreshMedia(names: string[]): void }).refreshMedia([
+      "review asset.svg",
+    ]);
+  });
+  await qa.locator('#arriving[src*="orbit-media"]').waitFor();
+  await arriving.evaluate((img) => (img as HTMLImageElement).decode());
+  assert.equal(await arriving.evaluate((el) => (el as HTMLImageElement).naturalWidth), 74);
+  assert.equal(await field.inputValue(), "Roma");
   await show({ ...typingFace, html: typingFace.html.replace("Italy?", "Italia?") }, true, true);
   await qa.getByText("Capital of Italia?").waitFor();
   assert.equal(await frame.locator("#typeans").inputValue(), "Roma");
@@ -300,21 +326,7 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
   await qa.getByText("Region one").waitFor();
   assert.notDeepEqual(await maskPixel(), masked, "the mask changes on reveal");
 
-  // A valid 0.1-second PCM WAV exercises browser decoding without external codecs.
-  const wav = Buffer.alloc(844, 128);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(836, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(8000, 24);
-  wav.writeUInt32LE(8000, 28);
-  wav.writeUInt16LE(1, 32);
-  wav.writeUInt16LE(8, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(800, 40);
-  const sound = await col.writeMedia("lecture sample.wav", wav);
+  const sound = await col.writeMedia("lecture sample.wav", silentWav(800));
   const basic = await col.addNote({
     deckId: 1,
     noteTypeId: id("Basic"),

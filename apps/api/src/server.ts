@@ -1,3 +1,6 @@
+import { validOperationTicket } from "./operation-ticket.ts";
+import { routeStudy } from "./study/routes.ts";
+import { webStudy } from "./study/web.ts";
 import { validBrowserToggle } from "@orbit/contracts";
 import {
   hourlyPeriods,
@@ -41,12 +44,14 @@ import { validImportOptions, validImportToken } from "./text-import.ts";
 import { validExport } from "./export.ts";
 import { validFilteredDraft } from "./filtered-deck.ts";
 import { noteImage } from "./note-image.ts";
+import { reviewMediaReady } from "./collection-media.ts";
+import { copyRetainedAttachment, serveRetainedAttachment } from "./retained-attachment.ts";
 import { serveNoteMedia } from "./note-media.ts";
-import { createServer } from "node:http";
+import { workspaceServer, reviewChanged } from "./commit-notices.ts";
 import { randomBytes } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { root } from "@orbit/collection";
+import { root, type WorkspaceCall } from "@orbit/collection";
 import {
   validBackupSettings,
   validSyncSettings,
@@ -54,7 +59,6 @@ import {
   cardScopes,
   nativeActions,
   schedulingActions,
-  type Call,
   type EditTarget,
   type ExportRequest,
   type ExportResult,
@@ -74,7 +78,6 @@ function validSavedSearch(value: unknown): value is SavedSearch {
     typeof value.query === "string"
   );
 }
-const validOperationTicket = (v: unknown) => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 
 function validCardIds(input: unknown): input is number[] {
   return (
@@ -91,7 +94,7 @@ function tagSelection(input?: { cardIds?: unknown; noteIds?: unknown }) {
 }
 
 export async function listen(
-  call: Call,
+  call: WorkspaceCall,
   desktop: boolean,
   openPreview?: (id: number, cursor?: PreviewCursor, follow?: boolean) => Promise<void>,
   importStaging?: string,
@@ -131,6 +134,7 @@ export async function listen(
   const assets = new Map([
     ["/", ["index.html", "text/html; charset=utf-8"]],
     ["/review-summary", ["index.html", "text/html; charset=utf-8"]],
+    ["/icon.svg", ["icon.svg", "image/svg+xml"]],
     ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
     ["/style.css", ["style.css", "text/css; charset=utf-8"]],
   ]);
@@ -143,7 +147,9 @@ export async function listen(
       assets.set("/assets/" + name, ["assets/" + name, "text/javascript; charset=utf-8"]);
   }
   let origin = "";
-  const server = createServer(async (req, res) => {
+  const web = desktop ? undefined : webStudy(call, () => frames.open(origin));
+  const study = web?.call ?? call;
+  const server = workspaceServer(call, desktop, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
@@ -190,8 +196,10 @@ export async function listen(
         chunks.push(chunk);
       }
       const { command, input } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const review = routeStudy(study, desktop, command, input);
       let result;
-      if (
+      if (review) result = await review;
+      else if (
         command === "timeMachine" &&
         (input?.setId === undefined || typeof input?.setId === "string")
       )
@@ -399,6 +407,59 @@ export async function listen(
         result = await imports.commit(input.token, input.options);
       else if (desktop && command === "exportFile" && validExport(input))
         result = await saveExport(input);
+      else if (command === "reviewMediaReady" && Array.isArray(input?.names))
+        result = await reviewMediaReady(call, input.names);
+      // Desktop changes this preference via the primary window's IPC
+      // bridge. Web tabs share the local collection owner's persisted flag.
+      else if (
+        !desktop &&
+        command === "orbitPause" &&
+        (input?.paused === undefined || typeof input.paused === "boolean")
+      )
+        result = await call("orbitPause", { paused: input?.paused });
+      else if (
+        command === "orbitUploadStatus" &&
+        typeof input?.operationId === "string" &&
+        /^[a-f0-9]{24}$/.test(input.operationId)
+      )
+        result = await call(command, { operationId: input.operationId });
+      else if (
+        command === "orbitMediaConflictPage" &&
+        (input?.name === undefined || typeof input.name === "string") &&
+        (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0))
+      )
+        result = await call(command, { before: input.before, name: input.name });
+      else if (command === "copyRetainedAttachment")
+        result = await copyRetainedAttachment(call, input);
+      else if (command === "downloadRetainedAttachment") {
+        await serveRetainedAttachment(call, input, res);
+        return;
+      } else if (command === "orbitLocalStatus" || command === "orbitMediaStatus")
+        result = await call(command, {});
+      else if (
+        command === "orbitConflictPage" &&
+        (input?.before === null || (Number.isSafeInteger(input?.before) && input.before > 0)) &&
+        (input.cardId === undefined || (Number.isSafeInteger(input.cardId) && input.cardId > 0))
+      )
+        result = await call(command, { before: input.before, cardId: input.cardId });
+      else if (
+        command === "orbitResolveConflict" &&
+        typeof input?.id === "string" &&
+        /^[a-f0-9]{24}$/.test(input.id) &&
+        typeof input.version === "string" &&
+        /^[a-f0-9]{64}$/.test(input.version) &&
+        (input.choice === "keep" || input.choice === "restore")
+      )
+        result = await call(command, {
+          id: input.id,
+          version: input.version,
+          choice: input.choice,
+        });
+      else if (
+        (command === "orbitSyncStep" || command === "orbitMediaStep") &&
+        typeof input?.wait === "boolean"
+      )
+        result = await call(command, { wait: input.wait });
       else if (
         desktop &&
         (command === "checkSyncStatus" ||
@@ -622,85 +683,6 @@ export async function listen(
           },
           { includeStudyTiming: true, includeRevision: true },
         );
-      else if (
-        desktop &&
-        validOperationTicket(input?.id) &&
-        (command === "studyQueue" || command === "endStudySession" || command === "editReviewNote")
-      )
-        result = await call(command, { id: input.id });
-      else if (
-        desktop &&
-        command === "applyStudyScheduling" &&
-        validOperationTicket(input?.id) &&
-        validOperationTicket(input.turn) &&
-        input.states &&
-        typeof input.states === "object" &&
-        !Array.isArray(input.states) &&
-        ["current", "again", "hard", "good", "easy"].every(
-          (key) =>
-            input.states[key] &&
-            typeof input.states[key] === "object" &&
-            !Array.isArray(input.states[key]),
-        )
-      )
-        result = await call(command, { id: input.id, turn: input.turn, states: input.states });
-      else if (
-        desktop &&
-        command === "buryStudyCard" &&
-        validOperationTicket(input?.id) &&
-        validOperationTicket(input.turn)
-      )
-        result = await call(command, { id: input.id, turn: input.turn });
-      else if (
-        desktop &&
-        command === "gradeStudyCard" &&
-        validOperationTicket(input?.id) &&
-        validOperationTicket(input.turn) &&
-        [1, 2, 3, 4].includes(input.rating)
-      )
-        result = await call(command, {
-          id: input.id,
-          turn: input.turn,
-          rating: input.rating,
-          animateRating: input.animateRating === true,
-        });
-      else if (
-        desktop &&
-        command === "showStudyInfo" &&
-        validOperationTicket(input?.id) &&
-        ["current", "previous"].includes(input.position)
-      )
-        result = await call(command, { id: input.id, position: input.position });
-      else if (command === "reviewSummary" && desktop) result = await call("reviewSummary", {});
-      else if (
-        desktop &&
-        command === "reviewCardInfo" &&
-        ["current", "previous"].includes(input?.position)
-      )
-        result = await call(command, { position: input.position });
-      else if (
-        desktop &&
-        command === "returnToReview" &&
-        validOperationTicket(input?.sessionId) &&
-        Number.isSafeInteger(input.cardId) &&
-        input.cardId > 0
-      )
-        result = await call(command, { sessionId: input.sessionId, cardId: input.cardId });
-      else if (
-        command === "reviewSummaryAction" &&
-        desktop &&
-        typeof input?.id === "string" &&
-        (input.action === "close" ||
-          input.action === "undo" ||
-          input.action === "resume" ||
-          (input.action === "browse" &&
-            (input.rating === undefined || [1, 2, 3, 4].includes(input.rating))))
-      )
-        result = await call("reviewSummaryAction", {
-          id: input.id,
-          action: input.action,
-          ...(input.action === "browse" && { rating: input.rating }),
-        });
       else if (
         command === "changeSavedSearch" &&
         input?.action === "save" &&
@@ -1047,7 +1029,9 @@ export async function listen(
           { includeDeckLabel: true },
         );
       else if (
-        command === "saveNote" &&
+        (command === "saveNote" || command === "saveNoteResult") &&
+        ((command === "saveNote" && input?.commandId === undefined) ||
+          validOperationTicket(input?.commandId)) &&
         Number.isSafeInteger(input?.noteId) &&
         typeof input.revision === "string" &&
         /^[a-f0-9]{64}$/.test(input.revision) &&
@@ -1055,7 +1039,8 @@ export async function listen(
         input.fields.every((field: unknown) => typeof field === "string") &&
         typeof input.tags === "string"
       )
-        result = await call("saveNote", {
+        result = await call(command, {
+          commandId: input.commandId,
           noteId: input.noteId,
           revision: input.revision,
           fields: input.fields,
@@ -1146,7 +1131,7 @@ export async function listen(
       )
         result = await call(command, { deckIds: input.deckIds, parentId: input.parentId });
       else if (
-        command === "organizeDeck" &&
+        (command === "organizeDeck" || command === "organizeDeckResult") &&
         validOperationTicket(input?.ticket) &&
         typeof input.name === "string" &&
         typeof input.parentPath === "string" &&
@@ -1190,6 +1175,20 @@ export async function listen(
       )
         result = await call("native", input);
       else return fail(400, "Unsupported action.");
+      if (
+        web &&
+        (command === "orbitSyncStep" || command === "orbitResolveConflict") &&
+        result?.changed &&
+        result.reviewChanged !== false
+      )
+        web.changed();
+      // A review Action prepares its own next turn. Another tab's edit
+      // can invalidate that preparation before the relay is reachable.
+      if (!review && reviewChanged(res)) web?.changed();
+      // The review mutation wakes this tab when its receipt settles.
+      // Other tabs still need the upload hint if this one goes to sleep.
+      if (review && res.hasHeader("Orbit-Sync-Activity"))
+        res.setHeader("Orbit-Sync-Activity", "peers");
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
     } catch (error) {
       if (res.headersSent || res.destroyed) return;

@@ -1,0 +1,31 @@
+@import "tailwindcss" source(none);
+@import "@orbit/ui/theme.css";
+@source "./";
+@source "../../../packages/ui/src";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+body {
+  @apply bg-chrome font-sans text-sm text-ink antialiased;
+  overflow-wrap: anywhere;
+}
+[data-slot="input"] {
+  font-size: max(1rem, 16px);
+  height: 2.5rem;
+}
+[data-slot="button"],
+[data-slot="tabs-trigger"] {
+  cursor: pointer;
+}
+@media (max-width: 40rem) {
+  [data-slot="button"] {
+    min-height: 2.5rem;
+    min-width: 2.5rem;
+  }
+}

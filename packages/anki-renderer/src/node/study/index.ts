@@ -11,28 +11,37 @@ import {
   readQueue,
   selectDeck,
 } from "./queue.ts";
+import { reviewDependencies } from "./dependencies.ts";
 import { studyLog } from "./log.ts";
 
 /** Create once per open collection so grading and undo share its issued turns and receipts. */
-export function studyScheduler(core: CoreCollection) {
+export function studyScheduler(core: CoreCollection, onQueue?: (noteIds: string[]) => void) {
   const log = studyLog(core);
   let issued:
     | {
         deckId: number;
         fingerprint: string;
+        dependencies?: ReturnType<typeof reviewDependencies>;
         turn: string;
         states?: SchedulingStates;
         program?: string;
       }
     | undefined;
   return {
+    reviewWatch: () => issued?.dependencies?.watch,
+    invalidateReview(keys: string[], invalidated?: boolean) {
+      if (!issued || !(invalidated ?? issued.dependencies?.affected(keys))) return false;
+      issued = undefined;
+      return true;
+    },
     schedulerDeck({ deckId }: { deckId?: number } = {}) {
       const deck = selectDeck(core, deckId);
       issued = undefined;
       return deck;
     },
     schedulerQueue({ deckId, runtime = "node" }: { deckId: number; runtime?: "node" | "browser" }) {
-      const queue = readQueue(core, deckId);
+      const queue = readQueue(core, deckId, onQueue ? 3 : 1);
+      onQueue?.(queue.cards.map(({ card }) => card.noteId));
       const top = queue.cards[0];
       if (!top) {
         issued = undefined;
@@ -51,6 +60,7 @@ export function studyScheduler(core: CoreCollection) {
         issued = {
           deckId,
           fingerprint: next,
+          dependencies: onQueue && reviewDependencies(core, top.card.id),
           turn: randomBytes(32).toString("hex"),
           states,
           program:
@@ -100,11 +110,23 @@ export function studyScheduler(core: CoreCollection) {
       queue.cards[0] = { ...top, states: issued.states };
       return describeQueue(core, queue, turn);
     },
-    schedulerGrade({ deckId, cardId, turn, rating, elapsedMs }: StudyGrade) {
+    schedulerGradeResult: log.result,
+    schedulerGrade({ deckId, cardId, turn, rating, elapsedMs, commandId }: StudyGrade) {
       if (!Number.isInteger(rating) || rating < 1 || rating > 4)
         throw Error("Choose an Anki rating from 1 to 4.");
       if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0)
         throw Error("Elapsed time must be a non-negative integer.");
+      // A retry can arrive after this owner has reopened or already
+      // issued another question. Return a receipt without touching the
+      // current queue, Time Machine or this owner's undo authority.
+      if (commandId) {
+        const saved = log.result({ commandId });
+        if (saved) {
+          if (saved.cardId !== cardId || saved.rating !== rating)
+            throw Error("That grade ticket already identifies a different answer.");
+          return saved;
+        }
+      }
       const top = readQueue(core, deckId).cards[0];
       if (
         !top ||
@@ -117,9 +139,9 @@ export function studyScheduler(core: CoreCollection) {
         throw Error("The current card changed. Reveal the current answer before rating it.");
       if (issued.program)
         throw Error("Wait for custom scheduling to finish before rating this card.");
-      const before = Number(core.query("SELECT coalesce(max(id),0) FROM revlog")[0][0]);
+      const { stamp: answeredAt, paired } = log.answerTime();
       const grade = grades[rating - 1];
-      core.invoke("AnswerCard", {
+      const answer = {
         cardId: top.card.id,
         currentState: issued.states?.current ?? {
           ...top.states.current,
@@ -127,11 +149,19 @@ export function studyScheduler(core: CoreCollection) {
         },
         newState: (issued.states ?? top.states)[grade],
         rating: grade.toUpperCase(),
-        answeredAtMillis: String(Date.now()),
+        answeredAtMillis: String(answeredAt),
         millisecondsTaken: Math.min(elapsedMs, 0xffffffff),
-      });
+      };
+      // A local renderer can lose the IPC reply just as a paired one
+      // can. Give every identified tap a receipt. Unticketed local
+      // callers still use Anki's ordinary synchronous command.
+      const ticketed = paired || commandId !== undefined;
+      const saved = ticketed
+        ? core.invoke<StudyLogEntry>("OrbitAnswerCard", { ...answer, commandId: commandId ?? turn })
+        : undefined;
+      if (!ticketed) core.invoke("AnswerCard", answer);
       issued = undefined;
-      return log.record(before, cardId, rating);
+      return log.record(answeredAt, cardId, rating, saved);
     },
     schedulerBury({ deckId, cardId, turn }: { deckId: number; cardId: number; turn: string }) {
       const top = readQueue(core, deckId).cards[0];

@@ -1988,12 +1988,26 @@ dependencies = [
  "anki",
  "anki_proto",
  "anki_proto_gen",
+ "base64",
+ "chrono",
+ "cssparser",
+ "flate2",
+ "hex",
+ "html5ever",
+ "libc",
  "napi",
  "napi-build",
  "napi-derive",
  "prost",
  "prost-reflect",
+ "ring",
+ "rusqlite",
+ "serde",
  "serde_json",
+ "sync-sqlite",
+ "tempfile",
+ "unicase",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -3178,6 +3192,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "sync-sqlite"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
 ]
 
 [[package]]

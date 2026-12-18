@@ -1,5 +1,11 @@
-import { startNodeProcess } from "./process-channel.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { startNodeProcess, type CommitNotice } from "./process-channel.ts";
 import type { Call } from "@orbit/contracts";
+
+type Listener = (notice: CommitNotice) => void;
+export type WorkspaceCall = Call & {
+  observeCommits?(listener: Listener, run: () => void): void;
+};
 
 export interface ProfileSource {
   databasePath: string;
@@ -7,6 +13,8 @@ export interface ProfileSource {
   language?: string;
   create?: boolean;
   automaticSync?: boolean;
+  /** Desktop keeps device preferences in its private per-profile settings directory. */
+  pauseFile?: string;
 }
 
 export function startWorkspaceEngine(
@@ -16,11 +24,14 @@ export function startWorkspaceEngine(
 ) {
   const worker = launch(source);
   let sequence = 0;
+  // A single web request can run several owner commands. Capture its
+  // listener at submission because the IPC reply runs in another context.
+  const commits = new AsyncLocalStorage<Listener>();
   let closing = false;
   let stopped: Error | undefined;
   const pending = new Map<
     number,
-    { resolve: (value: any) => void; reject: (error: Error) => void }
+    { resolve: (value: any) => void; reject: (error: Error) => void; committed?: Listener }
   >();
   let signalReady!: () => void;
   let failStartup!: (error: Error) => void;
@@ -30,6 +41,7 @@ export function startWorkspaceEngine(
   });
   const closed = new Promise<number>((resolve) => {
     worker.onExit((code) => {
+      commits.disable();
       stopped ??= Error("The collection owner closed.");
       failStartup(stopped);
       for (const p of pending.values()) p.reject(stopped);
@@ -53,6 +65,7 @@ export function startWorkspaceEngine(
     pending.delete(m.id);
     if (m.error) request.reject(Error(m.error));
     else request.resolve(m.result);
+    if (m.committed) request.committed?.(m.committed);
   });
   function close() {
     if (stopped || closing) return;
@@ -66,6 +79,7 @@ export function startWorkspaceEngine(
     const id = ++sequence;
     return new Promise((resolve, reject) => {
       pending.set(id, {
+        committed: commits.getStore(),
         resolve: (value) => {
           if (command === "quitWorkspace") close();
           resolve(value);
@@ -80,5 +94,12 @@ export function startWorkspaceEngine(
       }
     });
   };
-  return { call, ready: ready, closed, close };
+  return {
+    call: Object.assign(call, {
+      observeCommits: (listener: Listener, run: () => void) => commits.run(listener, run),
+    }),
+    ready,
+    closed,
+    close,
+  };
 }

@@ -60,3 +60,14 @@ test("Node creates, renders, grades, undoes and reopens a real Anki collection",
     reopened.close();
   }
 });
+
+test("encoding a review image changes only the actual source attribute", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "orbit-review-image-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  using col = openCollection(join(directory, "collection.anki2"), { create: true });
+  const prefix = '<img alt=" src=decoy.png" title="night sky.png" data-src="other.png" src = "';
+  const { val } = col.invoke<{ val: string }>("EncodeIriPaths", {
+    val: prefix + 'night sky.png">',
+  });
+  assert.equal(val, prefix + 'night%20sky.png">');
+});

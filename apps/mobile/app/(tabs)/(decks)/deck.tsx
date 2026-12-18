@@ -1,9 +1,11 @@
+import { RefreshNotice } from "../../../src/refresh-notice";
 import { useStudyLayout } from "../../../src/layout";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { DeckBody, useDeckActions } from "../../../src/deck-detail";
 import { View } from "react-native";
 import { Suspense } from "react";
-import { flatten, useDeckTree } from "../../../src/collection";
+import { flatten } from "../../../src/collection";
+import { useLibrary } from "../../../src/use-library";
 
 import { LoadError, Skeleton, s } from "../../../src/ui";
 
@@ -18,10 +20,10 @@ export default function DeckDetailScreen() {
 function DeckDetail() {
   const { pad } = useStudyLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, refresh } = useDeckTree();
-  const deck = flatten(data ?? []).find((d) => d.deckId === id);
+  const { data, error, refresh } = useLibrary();
+  const deck = flatten(data?.decks ?? []).find((d) => d.deckId === id);
   const { busy, share, confirmDelete } = useDeckActions(deck, router.back);
-  if (!deck || error)
+  if (!deck)
     return <LoadError error={error || (data ? "Deck no longer available." : "")} retry={refresh} />;
   const { path } = deck;
   return (
@@ -33,7 +35,7 @@ function DeckDetail() {
             icon="pencil"
             onPress={() => router.push({ pathname: "/deck-name", params: { id, path } })}
           >
-            Rename deck
+            Edit deck
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction
             icon="rectangle.stack.badge.plus"
@@ -49,7 +51,7 @@ function DeckDetail() {
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
-      <DeckBody deck={deck} />
+      <DeckBody deck={deck} warning={error ? <RefreshNotice retry={refresh} /> : null} />
     </>
   );
 }

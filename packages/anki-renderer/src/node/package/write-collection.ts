@@ -1,3 +1,4 @@
+import { stripReplicaFromSnapshot } from "@orbit/anki-core";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,15 +11,16 @@ import { writePackageArchive, type ArchiveOptions } from "./write-archive.ts";
 export type WriteCollectionPackageOptions = ExportSource & ArchiveOptions;
 
 async function archiveDatabase(snapshot: string, legacy = false) {
-  if (!legacy) return compactSnapshot(snapshot);
-  const db = new DatabaseSync(snapshot, { readOnly: true, allowExtension: false });
+  const db = new DatabaseSync(snapshot, { allowExtension: false });
   let version;
   try {
+    db.exec("PRAGMA trusted_schema=OFF");
+    stripReplicaFromSnapshot(db);
     version = db.prepare("SELECT ver FROM col").get()?.ver;
   } finally {
     db.close();
   }
-  if (version === 11) return compactSnapshot(snapshot);
+  if (!legacy || version === 11) return compactSnapshot(snapshot);
   if (version !== 18) throw Error("Legacy export requires Anki collection schema 11 or 18.");
   downgradeSnapshot(snapshot);
   return snapshot;

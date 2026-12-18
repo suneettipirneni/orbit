@@ -1,13 +1,17 @@
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 
+import { workspacePause } from "./components/sync/workspace-pause";
+import { client, adapter } from "./components/sync/workspace-sync";
 import { readResult } from "@orbit/react-hooks";
+import { SyncProvider } from "@orbit/sync-client/react";
 import { preload, waitForPreload } from "./lib/preload";
 import { AsyncContent } from "./lib/async-content";
 import { trackAppearance } from "./lib/appearance";
 import { trackWindowControls } from "./lib/window-controls";
 import { prepareFace } from "./components/card-preview/use-preview-face";
 import { readPreviewCursor } from "./components/card-preview/use-preview-navigation";
-import { getLibrary, request } from "./lib/api";
+import { preloadLibrary } from "./components/workspace/library-query";
+import { request } from "./lib/api";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
@@ -61,7 +65,13 @@ async function openWindow() {
   if (position === "previous" || position === "current") {
     const { ReviewCardInformation } =
       await import("./components/card-info/review-card-information");
-    return <ReviewCardInformation position={position} />;
+    // The main window owns transfers. Give this window access to local
+    // conflict commands without starting a second network session.
+    return (
+      <SyncProvider client={client}>
+        <ReviewCardInformation position={position} />
+      </SyncProvider>
+    );
   }
   const preview = location.pathname.match(/^\/card-preview\/([1-9]\d*)$/);
   if (preview) {
@@ -83,12 +93,16 @@ async function openWindow() {
   }
 
   // Start the collection read while the workspace code is loading.
-  const initial = preload(getLibrary());
+  const initial = preloadLibrary(client);
   const { Workspace } = await import("./components/workspace/workspace");
   // Electron keeps the window hidden until the library is usable. Give the
   // parallel read a chance to settle before committing a fallback offscreen.
-  if (window.orbitQuit) await waitForPreload(initial, 180);
-  return <Workspace initial={initial} />;
+  if (window.orbitQuit) await waitForPreload(initial.ready, 180);
+  return (
+    <SyncProvider client={client} adapter={adapter} pause={workspacePause}>
+      <Workspace initial={initial} />
+    </SyncProvider>
+  );
 }
 
 trackAppearance(location.pathname !== "/");

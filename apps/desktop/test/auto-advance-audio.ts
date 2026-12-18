@@ -43,8 +43,11 @@ try {
   } finally {
     await collection.close();
   }
+  // The sync suite runs against this checkout before packaging a Mac app.
+  const electron = process.env.ORBIT_TEST_ELECTRON;
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    executablePath: electron ?? join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    args: electron ? [join(root, "apps/desktop")] : [],
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
   });
   try {
@@ -108,6 +111,7 @@ try {
       );
     }
     await review.getByRole("button", { name: "Good", exact: true }).waitFor();
+    assert.equal(await review.getByRole("button", { name: "Bury until tomorrow" }).count(), 0);
     await review.getByRole("button", { name: "Auto advance on", exact: true }).click();
     await review.getByRole("button", { name: "Good", exact: true }).click();
     await show.waitFor();

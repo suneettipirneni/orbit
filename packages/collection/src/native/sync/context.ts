@@ -1,4 +1,6 @@
 import type { CoreCollection } from "@orbit/anki-core";
+import type { SyncOverview } from "@orbit/contracts";
+import { collectionCounts } from "./counts.ts";
 import { syncActivity } from "./activity.ts";
 import { syncJobs } from "./jobs.ts";
 import { syncPrompts } from "./prompts.ts";
@@ -19,21 +21,19 @@ export function syncContext(
   const state = { closing: false, quitting: false };
   let progressTimer: NodeJS.Timeout | undefined;
   let showProgressAt = 0;
-  function counts() {
-    const [[lastSync, cards, notes, decks]] = core.query(
-      "SELECT ls,(SELECT COUNT(*) FROM cards),(SELECT COUNT(*) FROM notes),(SELECT COUNT(*) FROM decks) FROM col",
-    );
+  let lastCounts = collectionCounts(core);
+  function refreshOverview(): SyncOverview {
+    // Anki may hold the database lock during a transfer. Serve the last
+    // counts until it finishes, but pick up sign-in and disconnect now.
+    if (!jobs.active) lastCounts = collectionCounts(core);
+    const { ankiLastSync, ...counts } = lastCounts;
+    const settings = store.publicSettings(store.read());
     return {
-      lastSync: Number(lastSync),
-      cards: Number(cards),
-      notes: Number(notes),
-      decks: Number(decks),
+      ...settings,
+      ...counts,
+      lastSync: ankiLastSync,
+      mode: settings.signedIn ? "anki" : "local",
     };
-  }
-  let lastCounts = counts();
-  function refreshOverview() {
-    if (!jobs.active) lastCounts = counts();
-    return { ...store.publicSettings(store.read()), ...lastCounts };
   }
 
   function startTicks() {

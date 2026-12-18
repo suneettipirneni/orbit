@@ -99,6 +99,16 @@
 ::view-transition-old(.orbit-placeholder) {
   animation: none;
 }
+/* A late library read can finish as a comparison opens. Transition
+   snapshots paint above the dialog, outside the backdrop's stacking
+   context. Keep background reads in place while the dialog owns focus. */
+:root:has([data-slot="dialog-overlay"]) .workspace [style*="view-transition-name"] {
+  view-transition-name: none !important;
+}
+:root:has([data-slot="dialog-overlay"])::view-transition-group(.orbit-reveal),
+:root:has([data-slot="dialog-overlay"])::view-transition-group(.orbit-placeholder) {
+  display: none;
+}
 ::view-transition-old(.orbit-reveal) {
   display: none;
 }

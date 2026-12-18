@@ -99,3 +99,21 @@ test("earlier covers keep their scenery and color without the character", async 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("local review totals ignore manual scheduling and reject overlapping days", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-review-days-"));
+  try {
+    using core = openCollection(join(dir, "collection.anki2"), { create: true });
+    core.query(
+      "INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (10,1,0,0,1,1,0,900,4)",
+    );
+    const days = (boundaries: number[]) =>
+      core.invoke("OrbitSync", { action: "reviewDays", boundaries });
+    assert.deepEqual(days([10, 20]), [{ ratings: [0, 0, 0, 0], milliseconds: 0 }]);
+    for (const invalid of [[], [10], [10, 10], [10, 20, 15]]) {
+      assert.throws(() => days(invalid));
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

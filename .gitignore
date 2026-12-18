@@ -7,6 +7,10 @@ __pycache__/
 *.pyc
 .DS_Store
 .orbit-data/
+*.orbit
+orbit-sync.json
+.orbit-pair-*/
+.orbit-stage-*/
 .env
 .env.*
 !.env.example
