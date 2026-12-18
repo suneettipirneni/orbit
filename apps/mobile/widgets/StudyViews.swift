@@ -11,12 +11,15 @@ struct OrbitMark: View {
 
     var body: some View {
         Path { path in
+            let center = CGPoint(x: 12, y: 12)
+            let radius: CGFloat = 10
             for offset in [0.0, 180.0] {
-                var arc = Path()
-                arc.addArc(center: CGPoint(x: 12, y: 12), radius: 10,
-                           startAngle: .degrees(offset - 33.48), endAngle: .degrees(offset + 99.98),
-                           clockwise: false)
-                path.addPath(arc)
+                let start = Angle.degrees(offset - 33.48)
+                // Start a new subpath so SwiftUI doesn't join the arcs across the lower-left circle.
+                path.move(to: CGPoint(x: center.x + radius * cos(start.radians),
+                                      y: center.y + radius * sin(start.radians)))
+                path.addArc(center: center, radius: radius, startAngle: start,
+                            endAngle: .degrees(offset + 99.98), clockwise: false)
             }
             path.addEllipse(in: CGRect(x: 9, y: 9, width: 6, height: 6))
             path.addEllipse(in: CGRect(x: 17, y: 3, width: 4, height: 4))
@@ -173,39 +176,43 @@ private struct QueueSummary: View {
                 .frame(width: small || overview ? nil : 112, alignment: .leading)
                 .frame(maxWidth: overview ? .infinity : nil, alignment: .leading)
             if wide {
-                metric("New", data.newCards.formatted())
-                metric("Learning", data.learning.formatted())
-                metric("Review", data.review.formatted())
+                phases
                 let time = Duration.seconds(data.studySeconds)
                 metric("Study time", time.formatted(.units(allowed: [.hours, .minutes, .seconds],
                                                          width: .narrow, maximumUnitCount: 2)))
             } else if !small {
-                VStack(spacing: 0) {
-                    row("New", data.newCards)
-                    row("Learning", data.learning)
-                    row("Review", data.review)
-                }
+                VStack(spacing: 6) { phases }
             }
         }
     }
 
-    private func metric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value).font(.title2.bold().monospacedDigit())
-            Text(label).font(.subheadline)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+    @ViewBuilder private var phases: some View {
+        // Use lighter versions of the app's phase colors on Orbit blue.
+        metric("New", data.newCards.formatted(), tint: Color(red: 0.55, green: 0.88, blue: 1))
+        metric("Learning", data.learning.formatted(), tint: Color(red: 1, green: 0.8, blue: 0.5))
+        metric("Review", data.review.formatted(), tint: Color(red: 0.56, green: 0.96, blue: 0.77))
     }
 
-    private func row(_ title: String, _ count: Int) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-            Spacer(minLength: 4)
-            Text(count, format: .number).fontWeight(.semibold).monospacedDigit()
+    private func metric(_ label: String, _ value: String, tint: Color? = nil) -> some View {
+        let layout = wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
+        return layout {
+            HStack(spacing: 6) {
+                if let tint {
+                    Circle().fill(tint).frame(width: 7, height: 7)
+                } else {
+                    Image(systemName: "clock").accessibilityHidden(true)
+                }
+                Text(label)
+            }
+            .font(.footnote.weight(.medium))
+            if !wide { Spacer(minLength: 0) }
+            Text(value)
+                .font(.system(wide ? .title : .subheadline, design: .rounded, weight: .semibold))
+                .monospacedDigit()
+                .layoutPriority(1)
         }
-        .font(.subheadline)
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
