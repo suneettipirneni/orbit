@@ -47,6 +47,22 @@ export const color = {
   red: pair("#ff878f", "#b72440"),
 };
 export const gradeColors = [color.red, color.orange, color.blue, color.green];
+
+// Keep the stronger fills when iOS Increase Contrast is enabled.
+const reviewTint = (pastel: string, strong: string) =>
+  DynamicColorIOS({
+    light: pastel,
+    dark: pastel,
+    highContrastLight: strong,
+    highContrastDark: strong,
+  });
+export const reviewTints = {
+  again: reviewTint("#D7758C", "#C02747"),
+  hard: reviewTint("#CB8658", "#AE5006"),
+  good: reviewTint("#798EDB", "#1062C9"),
+  easy: reviewTint("#55A38E", "#05765B"),
+};
+
 export function Icon({
   name,
   size = 20,

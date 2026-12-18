@@ -13,6 +13,7 @@ import {
   animation,
   accessibilityLabel,
   scaleEffect,
+  shadow,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -27,9 +28,8 @@ import {
 import { useWindowDimensions, View, Text as Caption } from "react-native";
 
 import { grades, type Grade } from "./collection";
-import { color, glassAvailable, gradeColors, s } from "./ui";
-
-const symbols = ["arrow.counterclockwise", "minus", "checkmark", "chevron.up.2"] as const;
+import { swipeDirections } from "./review-swipe";
+import { color, glassAvailable, reviewTints, s } from "./ui";
 
 export function StudyProgress({ answers, remaining }: { answers: number; remaining: number }) {
   return (
@@ -79,17 +79,17 @@ export function StudyActions({
       {grades.slice(start, start + 4 / rows.length).map((grade, index) => {
         const i = start + index;
         const chosen = selected === grade;
-        const name = grade[0].toUpperCase() + grade.slice(1);
+        const { label: name, icon } = swipeDirections[grade];
         return (
           <Button
             key={grade}
             onPress={() => rate(grade)}
             modifiers={[
-              buttonStyle(glassAvailable ? "glass" : "bordered"),
+              buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
               buttonBorderShape("roundedRectangle", 24),
               controlSize("small"),
               disabled(busy),
-              ...(chosen ? [tint(gradeColors[i])] : []),
+              tint(reviewTints[grade]),
               scaleEffect(chosen ? 0.95 : 1),
               animation(Animation.easeOut({ duration: 0.14 }), chosen),
               accessibilityLabel(name + ", " + intervals[i]),
@@ -97,28 +97,34 @@ export function StudyActions({
           >
             <VStack
               spacing={4}
-              modifiers={[frame({ maxWidth: Infinity, minHeight: compact ? 58 : 82 })]}
+              modifiers={[
+                frame({ maxWidth: Infinity, minHeight: compact ? 58 : 82 }),
+                shadow({ radius: 1, y: 0.5, color: "#1921384D" }),
+              ]}
             >
               {!compact && (
                 <Image
-                  systemName={symbols[i]}
+                  systemName={icon}
                   size={19}
-                  color={gradeColors[i]}
+                  color="#ffffff"
                   modifiers={[frame({ width: 23, height: 23 })]}
                 />
               )}
-              <Text
-                modifiers={[
-                  font({ textStyle: "subheadline", weight: "semibold" }),
-                  foregroundStyle(compact ? gradeColors[i] : "primary"),
-                ]}
-              >
-                {name}
-              </Text>
+              <HStack spacing={5}>
+                {compact && <Image systemName={icon} size={14} color="#ffffff" />}
+                <Text
+                  modifiers={[
+                    font({ textStyle: "subheadline", weight: "semibold" }),
+                    foregroundStyle("#ffffff"),
+                  ]}
+                >
+                  {name}
+                </Text>
+              </HStack>
               <Text
                 modifiers={[
                   font({ textStyle: "footnote", weight: "medium" }),
-                  foregroundStyle(color.muted),
+                  foregroundStyle("#ffffff"),
                 ]}
               >
                 {intervals[i]}
@@ -152,6 +158,7 @@ export function StudyActions({
           <Text
             modifiers={[
               font({ textStyle: "headline" }),
+              foregroundStyle("#ffffff"),
               frame({ maxWidth: Infinity, minHeight: 26 }),
             ]}
           >
