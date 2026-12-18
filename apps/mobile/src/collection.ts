@@ -1,10 +1,9 @@
-import type { StudySetOwner } from "@orbit/study-sync/shelf";
-import {
-  createCardBrowser,
-  type CardBrowserHost,
-  type CardRow,
-  type CardPage,
-} from "@orbit/study-sync/browser";
+import { createReviewer, type Turn } from "@orbit/study-sync/reviewer";
+export { grades, type Grade, type Turn } from "@orbit/study-sync/reviewer";
+import { createStudyClient, type StudyHost } from "@orbit/study-sync/collection";
+export type { Face, Detail } from "@orbit/study-sync/collection";
+import { createShelf } from "@orbit/study-sync/shelf";
+import { createCardBrowser, type CardRow, type CardPage } from "@orbit/study-sync/browser";
 import type {
   ExpoSyncModule,
   ExpoSnapshot,
@@ -18,33 +17,7 @@ import { Alert } from "react-native";
 export type { Deck, Day, Library, CardRow, CardPage };
 
 export type { Draft } from "@orbit/study-sync/editor";
-import type { Draft } from "@orbit/study-sync/editor";
-export type Face = { front: string; back: string; css: string; media: string };
-export type Detail = {
-  face: Face;
-  draft: Draft;
-  noteType?: string;
-  template?: string;
-  reviews: number;
-  queue: number;
-  interval: number;
-  lapses: number;
-  deck: string;
-  history: { timestamp: number; rating: number; milliseconds: number }[];
-};
-export type Turn = {
-  id: string;
-  cardID: string;
-  deckName: string;
-  face: Face;
-  remaining: number;
-  counts: number[];
-  intervals: string[];
-};
-export const grades = ["again", "hard", "good", "easy"] as const;
-export type Grade = (typeof grades)[number];
-
-type StudyModule = StudySetOwner & {
+type StudyModule = {
   hasOrbitProfile(): boolean;
   orbitAccountOrigin(): string | null;
   needsOrbitRecovery(): boolean;
@@ -54,49 +27,21 @@ type StudyModule = StudySetOwner & {
   ownsOrbit(): boolean;
   pairingMaterial(renew: boolean): Promise<string>;
   saveCover(id: string, json: string): Promise<void>;
-  timeMachine(): Promise<string>;
-  clearTimeMachine(): Promise<void>;
-  studySets(includeRefs: boolean): Promise<string>;
-  studySet(id: string): Promise<string>;
-  studyCards(ids: string[], refs: string): Promise<string>;
-  restoreSet(id: string, deletedAt: number): Promise<void>;
-  changeStudyCards(changes: string, incoming: boolean): Promise<number>;
-  undoStudyChanges(step: number): Promise<void>;
-  libraryItems(): Promise<string>;
-  studyTiming(): Promise<string>;
-  reviewDays(boundaries: number[]): Promise<string>;
-  scheduledCounts(today: number, cutoff: number): Promise<string>;
   editTicket(): string;
-  deckSaved(ticket: string, name: string, id: string, expected: string): Promise<boolean>;
-  submitDeck(
-    name: string,
-    id: string | null,
-    expected: string | null,
-    ticket: string | null,
-  ): Promise<string>;
-  deletionPreview(target: "deck" | "note", id: string): Promise<string>;
-  confirmDeletion(target: "deck" | "note", id: string, revision: string): Promise<void>;
-  noteSaved(ticket: string, draft: string): Promise<boolean>;
-  submitNote(draft: string, ticket: string | null): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
   decks(): Promise<string>;
-  matchingCards(query: string): Promise<string[]>;
-  detail(id: string): Promise<string>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
-  next(deck: string): Promise<string>;
-  refreshReview(deck: string, token: string | null, session: string): Promise<string>;
   reviewMediaReady(names: string[]): Promise<boolean>;
-  buryReview(token: string): Promise<void>;
-  grade(token: string, grade: Grade, session: string): Promise<number[]>;
-  gradeResult(token: string, grade: Grade, session: string): Promise<number[] | null>;
-  undoReview(step: number): Promise<void>;
 };
 
 export const db = requireNativeModule<
-  ExpoSyncModule & ExpoSnapshot & ExpoProfile & ExpoEnrollment & CardBrowserHost & StudyModule
+  ExpoSyncModule & ExpoSnapshot & ExpoProfile & ExpoEnrollment & StudyHost & StudyModule
 >("OrbitAnki");
-export const cardBrowser = createCardBrowser(db);
+export const studyShelfClient = createShelf(db);
+export const reviewer = createReviewer(db);
+export const study = createStudyClient(db);
+export const cardBrowser = createCardBrowser(study);
 
 export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -122,7 +67,7 @@ export function report(error: unknown) {
 }
 
 export async function deckTree(): Promise<Deck[]> {
-  const [tree, items] = await Promise.all([db.decks(), db.libraryItems()]);
+  const [tree, items] = await Promise.all([db.decks(), study.libraryItems()]);
   return withCovers(JSON.parse(tree), JSON.parse(items).orbitDeckCovers);
 }
 
@@ -132,7 +77,7 @@ let sequence = 0;
 let opening: { id: string; deck: string; turn: Promise<Turn | null> } | undefined;
 
 export async function nextTurn(deck: string): Promise<Turn | null> {
-  return JSON.parse(await db.next(deck));
+  return reviewer.next(deck);
 }
 
 export function beginStudy(deck: string) {

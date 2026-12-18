@@ -10,7 +10,7 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useRef, useState } from "react";
 import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { db, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
+import { study, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
 
 export default function Editor() {
@@ -24,7 +24,7 @@ export default function Editor() {
 }
 async function prepare(card?: string) {
   if (card) {
-    const detail: Detail = JSON.parse(await db.detail(card));
+    const detail: Detail = await study.detail(card);
     return { currentDeck: detail.deck, draft: detail.draft, choices: [] };
   }
   return {
@@ -111,10 +111,10 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
               return pending.id
                 ? edit(
                     input,
-                    (ticket) => db.submitNote(input, ticket),
-                    (ticket) => db.noteSaved(ticket, input),
+                    (ticket) => study.submitNote(input, ticket),
+                    (ticket) => study.noteSaved(ticket, input),
                   )
-                : db.submitNote(input, null);
+                : study.submitNote(input, null);
             },
             (current, pending) => {
               base.current = current;

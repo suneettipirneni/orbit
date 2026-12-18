@@ -16,7 +16,7 @@ extension OrbitSyncTests {
         // shelf. A failed shelf write must not leave a second packet.
         let deck = try #require(try await phone.decks().first(where: { $0.due > 0 }))
         let card = try #require(try await phone.next(deck.deckId))
-        await #expect(throws: DecodingError.self) {
+        await #expect(throws: OrbitError.self) {
             try await phone.editMembership(.init(op: .create, name: "Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)]))
         }
         #expect(try await phone.pendingOperations() == 0)
@@ -70,7 +70,7 @@ extension OrbitSyncTests {
         let file = root.appending(path: "B/study-sets.json")
         let damaged = Data("{".utf8)
         try damaged.write(to: file)
-        await #expect(throws: DecodingError.self) { _ = try await phone.studySets() }
+        await #expect(throws: OrbitError.self) { _ = try await phone.studySets() }
         #expect(try Data(contentsOf: file) == damaged)
 
         let ref = StudyRef(note_guid: "chapter", card_ord: 0)
@@ -94,7 +94,7 @@ extension OrbitSyncTests {
         let file = root.appending(path: "study-sets.json")
         let damaged = Data("{".utf8)
         try damaged.write(to: file)
-        await #expect(throws: DecodingError.self) {
+        await #expect(throws: OrbitError.self) {
             try await local.editMembership(.init(op: .replace, name: "Exam", refs: [StudyRef(note_guid: "new", card_ord: 1)]))
         }
         #expect(try Data(contentsOf: file) == damaged)

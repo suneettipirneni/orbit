@@ -13,7 +13,7 @@ import { DetailPane } from "./split";
 import { grades } from "./collection";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
-import { db, type Detail } from "./collection";
+import { study, type Detail } from "./collection";
 import { ReadingCard } from "./face";
 import { Count, Icon, Page, LoadError, Skeleton, State, color, gradeColors, s } from "./ui";
 
@@ -43,7 +43,7 @@ export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () =>
   );
 }
 async function loadDetail(id: string): Promise<Detail> {
-  return JSON.parse(await db.detail(id));
+  return await study.detail(id);
 }
 function CardContent({
   id,

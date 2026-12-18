@@ -259,10 +259,11 @@ The [native request adapter](src/expo/connection.ts)
 passes a request ID, URL, headers and optional JSON body to the open profile.
 The native module validates the endpoint, attaches the bearer credential, refuses
 redirects and cancels a request by ID. Only sealed packets cross this boundary.
-For each replay or conflict resolution the owner passes the current review
-watch to Rust. Rust checks the dependencies of the displayed question under
-the collection lock and returns `turnInvalidated`. Both owners retire stale
-tokens before yielding. [ReplayChanges](src/relay/preparation.ts) combines
+The [study core](../anki-core/native/src/study/review.rs) owns the phone’s
+review token and watch. Desktop passes its watch with each replay or
+conflict resolution. Rust checks both under the collection lock, retires
+its stale token and returns `turnInvalidated` so desktop can retire its own
+token before yielding. [ReplayChanges](src/relay/preparation.ts) combines
 that verdict with scheduler changes across the whole page. A local write
 can still interrupt an idle poll. The media actor
 keeps the current review text, staging paths and seed key private. It hands

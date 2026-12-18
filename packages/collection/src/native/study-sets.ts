@@ -1,3 +1,4 @@
+import { matchStudyCards } from "@orbit/study-sync/shelf";
 import { setStorage, openLocalSets } from "./study-set-storage.ts";
 import { prepareTimeline, timeMachine } from "./time-machine.ts";
 import { randomUUID } from "node:crypto";
@@ -33,14 +34,10 @@ function selection(core: CoreCollection, ids: number[]) {
   return cards;
 }
 function resolve(core: CoreCollection, refs: CardRef[]) {
-  const matches = new Map<string, Local | null>();
-  for (const card of localCards(core, {
+  const cards = localCards(core, {
     refs: refs.map(({ note_guid, card_ord }) => ({ note_guid, card_ord })),
-  })) {
-    const key = cardKey(card);
-    matches.set(key, matches.has(key) ? null : card);
-  }
-  return refs.map((ref) => matches.get(cardKey(ref)));
+  });
+  return matchStudyCards(refs, cards, (card) => card);
 }
 function preview(core: CoreCollection, cards: PatchCard[]): PatchPreviewRow[] {
   return resolve(core, cards).map((card, i) => {

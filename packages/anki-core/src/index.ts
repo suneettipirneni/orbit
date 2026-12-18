@@ -20,6 +20,15 @@ function createBackend(language: string) {
   return new CollectionBackend([language]);
 }
 
+// Inspect the original files before OpenCollection can create replacements.
+// This is a trusted host call. The study client never accepts a pathname.
+export function checkProfileFiles(database: string, media: string, linked: boolean) {
+  createBackend("en-US").invoke(
+    "OrbitProfile",
+    JSON.stringify({ action: "checkFiles", database, media, linked }),
+  );
+}
+
 // The standalone backend never opens Anki. Its async media work runs on
 // the worker pool and cannot hold the scheduler's lock or delay close().
 export function openMediaJournal(directory: string, key: string) {

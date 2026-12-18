@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Watch {
+pub(crate) struct Watch {
     card_id: String,
     note_id: String,
     type_id: String,
@@ -31,7 +31,7 @@ fn preset(kind: &[u8]) -> Result<String> {
 }
 
 impl Watch {
-    pub(super) fn capture(db: &Connection, card: &str) -> Result<Self> {
+    pub(crate) fn capture(db: &Connection, card: &str) -> Result<Self> {
         // A filtered deck temporarily borrows a card. The original deck
         // still supplies its preset, so use odid until the card returns.
         let id = card.parse::<i64>().map_err(|_| InvalidQuery)?;

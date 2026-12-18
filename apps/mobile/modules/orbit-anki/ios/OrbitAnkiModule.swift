@@ -179,85 +179,11 @@ public final class OrbitAnkiModule: Module {
         OnAppEntersBackground { Task { await db.flushWidgets() } }
         OnAppEntersForeground { Task { await db.flushWidgets() } }
 
-        AsyncFunction("timeMachine") { () async throws -> String in
-            try await json(db.history())
+        Constant("studyMedia") { db.folder.appending(path: "collection.media").absoluteString }
+        AsyncFunction("study") { (input: String) async throws -> String in
+            try await db.study(input)
         }
-        AsyncFunction("clearTimeMachine") { () async throws in
-            try await db.clearHistory()
-        }
-        AsyncFunction("studySets") { (includeRefs: Bool) async throws -> String in
-            try await json(db.studySets(includeRefs: includeRefs))
-        }
-        AsyncFunction("studySet") { (id: String) async throws -> String in
-            try await json(db.studySet(id))
-        }
-        AsyncFunction("studyCards") { (ids: [String], refs: String) async throws -> String in
-            let cards = try JSONDecoder().decode([StudyRef].self, from: Data(refs.utf8))
-            return try await json(db.studyCards(ids: ids, refs: cards))
-        }
-        AsyncFunction("localMembership") { (name: String) async throws -> String in
-            try await json(db.localMembership(name))
-        }
-        AsyncFunction("editMembership") { (request: String) async throws in
-            try await db.editMembership(JSONDecoder().decode(MembershipEdit.self, from: Data(request.utf8)))
-        }
-        AsyncFunction("restoreSet") { (id: String, deletedAt: Int) async throws in
-            try await db.restoreSet(id, deletedAt: deletedAt)
-        }
-        AsyncFunction("changeStudyCards") { (changes: String, incoming: Bool) async throws -> Int in
-            try await db.changeStudyCards(JSONDecoder().decode([StudyChange].self, from: Data(changes.utf8)), incoming: incoming)
-        }
-        AsyncFunction("undoStudyChanges") { (step: Int) async throws in
-            try await db.undoStudyChanges(step)
-        }
-        AsyncFunction("libraryItems") { () async throws -> String in
-            try await json(db.libraryItems())
-        }
-        AsyncFunction("studyTiming") { () async throws -> String in
-            try await json(db.studyTiming())
-        }
-        AsyncFunction("reviewDays") { (boundaries: [Int]) async throws -> String in
-            try await json(db.reviewDays(boundaries))
-        }
-        AsyncFunction("scheduledCounts") { (today: Int, cutoff: Int) async throws -> String in
-            try await json(db.scheduledCounts(today: today, cutoff: cutoff))
-        }
-        // The editor may have opened before a remote rename arrived.
-        // Pass the name the user actually saw. Returning a comparison
-        // keeps their draft on screen so they can choose what to save.
         Function("editTicket") { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
-        AsyncFunction("deckSaved") { (ticket: String, name: String, id: String, expected: String) async throws -> Bool in
-            try await db.savedEdit(EditTicket.deck(ticket, name: name, deck: id, expected: expected))
-        }
-        AsyncFunction("submitDeck") { (name: String, id: String?, expected: String?, ticket: String?) async throws -> String in
-            if id != nil && expected == nil { throw OrbitError("Reopen the deck to load its current name.") }
-            do {
-                let saved = try await db.saveDeck(name, id: id, expectedPath: expected, commandID: ticket)
-                return try json(saved)
-            } catch let change as DeckNameChanged {
-                return try json(change)
-            }
-        }
-        AsyncFunction("deletionPreview") { (kind: String, id: String) async throws -> String in
-            guard let target = DeletionTarget(rawValue: kind) else { throw OrbitError("Invalid selection.") }
-            return try await json(db.deletionPreview(target, id: id))
-        }
-        AsyncFunction("confirmDeletion") { (kind: String, id: String, revision: String) async throws in
-            guard let target = DeletionTarget(rawValue: kind) else { throw OrbitError("Invalid selection.") }
-            try await db.confirmDeletion(target, id: id, revision: revision)
-        }
-        AsyncFunction("noteSaved") { (ticket: String, draft: String) async throws -> Bool in
-            let note = try JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8))
-            return try await db.savedEdit(EditTicket.note(ticket, note))
-        }
-        AsyncFunction("submitNote") { (draft: String, ticket: String?) async throws -> String in
-            do {
-                try await db.save(JSONDecoder().decode(NoteDraft.self, from: Data(draft.utf8)), commandID: ticket)
-                return "null"
-            } catch let stale as StaleNote {
-                return try json(stale.current)
-            }
-        }
         AsyncFunction("importDeck") { (uri: String, scheduling: Bool) async throws -> String in
             guard let file = URL(string: uri), file.isFileURL else { throw OrbitError("Choose a local deck file.") }
             return try await db.importDeck(file, keepScheduling: scheduling)
@@ -268,55 +194,8 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("decks") { () async throws -> String in
             try await json(db.decks())
         }
-        AsyncFunction("matchingCards") { (query: String) async throws -> [String] in
-            try await db.search(query, scope: "", deckID: nil)
-        }
-        AsyncFunction("filterValues") { (field: String) async throws -> [String] in
-            try await db.filterValues(field)
-        }
-        AsyncFunction("openCardSearch") { (text: String, scope: String, deck: String?) async throws -> String in
-            try await json(db.openCardSearch(text, scope: scope, deckID: deck))
-        }
-        AsyncFunction("readCardPage") { (token: String?, offset: Int, before: String?, limit: Int) async throws -> String in
-            try await json(db.readCardPage(token, offset: offset, before: before, limit: limit))
-        }
-        AsyncFunction("endSearch") { (cursor: String) async in
-            await db.endSearch(cursor)
-        }
-        AsyncFunction("detail") { (id: String) async throws -> String in
-            try await json(db.detail(id))
-        }
-        AsyncFunction("next") { (deck: String) async throws -> String in
-            try await json(db.next(deck))
-        }
-        AsyncFunction("refreshReview") { (deck: String, token: String?, session: String) async throws -> String in
-            try await json(db.refreshReview(deck, preserving: token.flatMap { UUID(uuidString: $0) },
-                                            session: session))
-        }
         AsyncFunction("reviewMediaReady") { (names: [String]) async -> Bool in
             db.reviewMediaReady(names)
-        }
-        AsyncFunction("buryReview") { (token: String) async throws in
-            guard let uuid = UUID(uuidString: token) else { throw OrbitError("Invalid review.") }
-            try await db.buryReview(uuid)
-        }
-        // A token names one showing of a question. Even if the same
-        // card appears again in a minute, a late tap from the previous
-        // showing must never count as the answer to that new turn.
-        AsyncFunction("grade") { (token: String, rating: String, session: String) async throws -> [Int] in
-            guard let uuid = UUID(uuidString: token), let grade = Grade(rawValue: rating) else {
-                throw OrbitError("Invalid rating.")
-            }
-            return try await db.grade(uuid, grade, session: session)
-        }
-        AsyncFunction("gradeResult") { (token: String, rating: String, session: String) async throws -> [Int]? in
-            guard let uuid = UUID(uuidString: token), let grade = Grade(rawValue: rating) else {
-                throw OrbitError("Invalid rating.")
-            }
-            return try await db.gradeResult(uuid, grade, session: session)
-        }
-        AsyncFunction("undoReview") { (step: Int) async throws in
-            try await db.undoReview(step)
         }
     }
 }

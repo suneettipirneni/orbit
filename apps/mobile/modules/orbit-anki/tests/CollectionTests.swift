@@ -65,13 +65,32 @@ struct CollectionTests {
             HistoryEvent(ref: StudyRef(note_guid: "test-\(index)", card_ord: 0),
                          field: "State", before: "Suspended", after: "Active", source: "Browser")
         }
-        try await db.record([events[0]])
-        try await db.record(events)
+        // The legacy Swift writer mixed plain JSON and Foundation zlib
+        // blocks. A new host must preserve both on its first launch.
         let journal = folder.appending(path: "Time Machine")
-        let file = try #require(FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil).last)
-        #expect(try Data(contentsOf: file).count < JSONEncoder().encode(events).count / 2)
-        let result = try await Collection(folder: folder).history()
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
+        let file = journal.appending(path: "\(Int(Date.now.timeIntervalSince1970 / 86400)).jsonl")
+        let encoder = JSONEncoder()
+        let packed = try (encoder.encode(events) as NSData).compressed(using: .zlib) as Data
+        var lines = try encoder.encode([events[0]])
+        lines.append(10)
+        lines.append(try encoder.encode(packed))
+        lines.append(10)
+        try lines.write(to: file)
+        let result = try await db.history()
         #expect(result.map(\.ref) == [events[0].ref] + events.map(\.ref))
+
+        // And an older install can still read the next batch written by Rust.
+        let refs = events.map(\.ref)
+        try await db.editMembership(.init(op: .replace, name: "Exam", refs: refs))
+        let appended = try Data(contentsOf: file).dropFirst(lines.count)
+        let plainSize = try encoder.encode(events).count
+        #expect(appended.count < plainSize / 2)
+        let block = try JSONDecoder().decode(Data.self, from: Data(appended))
+        let plain = try (block as NSData).decompressed(using: .zlib) as Data
+        let decoded = try JSONDecoder().decode([HistoryEvent].self, from: plain)
+        #expect(Set(decoded.map(\.ref)) == Set(refs))
+
     }
     @Test func filterCatalogAndSavedFace() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -82,7 +101,8 @@ struct CollectionTests {
         #expect(try await db.filterValues("deck").contains("Natural history\u{1f}Field guide"))
         #expect(try await db.filterValues("tag").contains("plot::north"))
         let matches = try await db.search(#"(deck:"Natural history" OR tag:other) -is:suspended tag:plot"#, scope: "is:new", deckID: deck)
-        let row = try #require(try await db.page(matches).first)
+        let row = try #require(try await db.readCardPage(nil, offset: 0, before: nil, limit: 60).rows.first)
+        #expect(matches == [row.id])
         // New Basic input is plain text. Editing a saved field accepts Anki HTML.
         let original = try await db.detail(row.id)
         #expect(original.face.front.contains("&lt;b&gt;Moss&lt;/b&gt;"))
@@ -108,7 +128,8 @@ struct CollectionTests {
         #expect(tree.first?.due == 1)
         #expect(tree.reduce(0, { $0 + $1.totalIncludingChildren }) == 1)
         let ids = try await db.search("Ciao", scope: "tag:marked", deckID: deck)
-        let row = try #require(try await db.page(ids).first)
+        let row = try #require(try await db.readCardPage(nil, offset: 0, before: nil, limit: 60).rows.first)
+        #expect(ids == [row.id])
         #expect(row.title == "A < B")
         #expect(row.tags.contains("marked"))
         var draft = try await db.detail(row.id).draft

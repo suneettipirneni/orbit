@@ -23,7 +23,15 @@ import Animated, {
 } from "react-native-reanimated";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/collection";
+import {
+  db,
+  reviewer,
+  message,
+  firstTurn,
+  nextTurn,
+  type Grade,
+  type Turn,
+} from "../src/collection";
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
@@ -80,8 +88,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     ({ id, grade }: { id: string; grade: Grade }) =>
       submitGrade(
         id,
-        (ticket) => db.grade(ticket, grade, session),
-        (ticket) => db.gradeResult(ticket, grade, session),
+        (ticket) => reviewer.grade(ticket, grade, session),
+        (ticket) => reviewer.gradeResult(ticket, grade, session),
       ),
     {
       id: turn?.id,
@@ -92,8 +100,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const [answers, count] = useState(0);
   const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
-  const bury = useMutation((id: string) => db.buryReview(id), reviewWrite);
-  const undoRating = useMutation((step: number) => db.undoReview(step), reviewWrite);
+  const bury = useMutation((id: string) => reviewer.buryReview(id), reviewWrite);
+  const undoRating = useMutation((step: number) => reviewer.undoReview(step), reviewWrite);
   const [error, fail] = useState(ready.error ?? "");
   const { pending: busy, run } = useButtonAction();
   const [selected, select] = useOptimistic<Grade | undefined>(undefined);

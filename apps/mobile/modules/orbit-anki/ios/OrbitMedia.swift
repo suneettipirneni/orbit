@@ -92,19 +92,7 @@ actor OrbitMedia {
     // Both recovery and rotation must inspect the original journal
     // before the first native command can create a fresh one.
     static func checkJournal(in folder: URL) throws {
-        let journal = folder.appending(path: "orbit-media")
-        let files = FileManager.default
-        // Before the first scan, a seed inventory may be all we have.
-        // After initialization it can never reconstruct an unsent upload.
-        let initialized = files.fileExists(atPath: journal.appending(path: "journal.initialized").path)
-        let state = try? journal.appending(path: "state.sqlite")
-            .resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        if state == nil && !initialized {
-            let seed = try? journal.appending(path: "seed.json").resourceValues(forKeys: [.isRegularFileKey])
-            guard seed?.isRegularFile == true else { throw OrbitError("Missing initial attachment inventory.") }
-        } else if state?.isRegularFile != true || (state?.fileSize ?? 0) == 0 {
-            throw OrbitError("Restore the original attachment journal first.")
-        }
+        _ = try Backend().data("OrbitProfile", ["action": "checkJournal", "folder": folder.path])
     }
 
     // Rust checks the journal identity and last receipt before allowing

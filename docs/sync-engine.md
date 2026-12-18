@@ -188,10 +188,12 @@ membership rows so a late offline edit cannot implicitly resurrect a set.
 Restoring changes only visibility. Expiration controls discovery and restore,
 with no physical purge of the encrypted log or local membership rows.
 
-The owner passes the watch for the currently displayed question to each
-replay or conflict resolution. The [Rust core](../packages/anki-core/native/src/sync/review_watch.rs)
+The [study core](../packages/anki-core/native/src/study/review.rs) holds
+the phone’s review token, timer and dependency watch together. Desktop
+passes its own watch with each replay or conflict resolution. The [Rust core](../packages/anki-core/native/src/sync/review_watch.rs)
 checks those dependencies while it holds the collection lock. If the question
-changed, the owner retires the ticket before a new grade can run.
+changed, the core expires its token and reports the change to desktop
+so it can retire its own ticket before another grade runs.
 The [shared client](../packages/sync-client/src/relay/preparation.ts) combines
 that decision with queue changes across the page. The reviewer keeps
 the old face visible until the student continues. Only then does it read the latest
@@ -436,7 +438,7 @@ and checks every commit before Swift can publish the staged directory. The
 ### The first engineering risk is atomic capture
 
 The [desktop reviewer](../packages/anki-renderer/src/node/study/index.ts) and
-[iOS reviewer](../apps/mobile/modules/orbit-anki/ios/Review.swift) use `OrbitAnswerCard`
+[study core](../packages/anki-core/native/src/study/review.rs) use `OrbitAnswerCard`
 for paired collections and `AnswerCard` for local ones. Both reach the same scheduler.
 In the [pinned core](../packages/anki-core/native/build.ts) at 26.09.4,
 `rslib/src/scheduler/answering/mod.rs` writes much more than a rating. A turn can change the
@@ -690,7 +692,7 @@ The relay cannot tell which version the person saw. The [shared Rust preview](..
 checks affected notes and sibling schedules again before deleting. It runs
 locally for desktop and web deck deletion and for iOS deck and note deletion.
 The [React Native hook](../apps/mobile/src/use-deletion.ts) displays the counts.
-The [collection actor](../apps/mobile/modules/orbit-anki/ios/Deletion.swift)
+The [core editor](../packages/anki-core/native/src/study/editor.rs)
 checks the revision and deletes in one uninterrupted turn. A [simulator test](../apps/mobile/modules/orbit-anki/tests/DeletionTests.swift)
 keeps both previews open across an incoming grade.
 When the grade is still offline, the relay orders the competing operations.
@@ -854,7 +856,7 @@ the session during that gap. Undo requires a live row and the matching local
 undo step. Reopening a collection cannot authorize an old undo.
 
 The [Mac and web reviewer](../packages/anki-renderer/src/node/study/log.ts) and
-[iOS actor](../apps/mobile/modules/orbit-anki/ios/ReviewSession.swift) use this
+[study core](../packages/anki-core/native/src/study/receipts.rs) use this
 same lookup. Offline grades count immediately. If the server rejects a grade,
 the session lists it separately while the comparison is open. Even a rejection
 with byte-identical card data invalidates the losing device's undo. No protocol

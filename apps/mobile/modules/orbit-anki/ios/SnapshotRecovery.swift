@@ -50,6 +50,14 @@ extension SnapshotDownload {
 }
 
 extension Collection {
+    func verifySeedContents(_ confirmed: OrbitInvite.Confirmed?) throws {
+        var input: Object = ["action": "verify"]
+        if let confirmed {
+            input["confirmed"] = ["cursor": confirmed.cursor, "checkpoint": confirmed.checkpoint] as Object
+        }
+        try call("OrbitProfile", input)
+    }
+
     func beginSnapshotRecovery() throws {
         try call("OrbitSync", ["action": "beginRecovery"])
     }

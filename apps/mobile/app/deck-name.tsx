@@ -11,7 +11,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Cover } from "../src/custom-cover";
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { db, report, flatten } from "../src/collection";
+import { db, study, report, flatten } from "../src/collection";
 import { color, s } from "../src/ui";
 
 export default function DeckName() {
@@ -61,10 +61,10 @@ export default function DeckName() {
               id && expected != null
                 ? edit(
                     JSON.stringify([id, expected, name]),
-                    (ticket) => db.submitDeck(name, id, expected, ticket),
-                    (ticket) => db.deckSaved(ticket, name, id, expected),
+                    (ticket) => study.submitDeck(name, id, expected, ticket),
+                    (ticket) => study.deckSaved(ticket, name, id, expected),
                   )
-                : db.submitDeck(name, id ?? null, expected ?? null, null),
+                : study.submitDeck(name, id ?? null, expected ?? null, null),
             ));
           // If saving the artwork fails, retry against the new ID instead
           // of creating a second deck. An untouched cover is never written.

@@ -4,7 +4,7 @@ import Foundation
 // bound clock values. No grade, screen, or query-cache policy lives here.
 extension Collection {
     func libraryItems() throws -> LibraryItems {
-        let data = try self.data("OrbitSync", ["action": "libraryItems"])
+        let data = try studyData(["action": "library"])
         return try JSONDecoder().decode(LibraryItems.self, from: data)
     }
 
@@ -14,15 +14,10 @@ extension Collection {
         return try JSONDecoder().decode(Tree.self, from: data).children
     }
 
-    struct Timing: Encodable, Sendable {
-        let today, cutoff: Int
-    }
+    struct Timing: Decodable, Sendable { let today, cutoff: Int }
 
     func studyTiming() throws -> Timing {
-        let timing = try call("SchedTimingToday")
-        let cutoff: String = try timing.read("nextDayAt")
-        guard let seconds = Int(cutoff) else { throw OrbitError("Invalid study day.") }
-        return Timing(today: try timing.read("daysElapsed"), cutoff: seconds)
+        try JSONDecoder().decode(Timing.self, from: studyData(["action": "timing"]))
     }
 
     struct Totals: Codable, Sendable {
@@ -32,26 +27,14 @@ extension Collection {
     }
 
     func reviewDays(_ boundaries: [Int]) throws -> [Totals] {
-        try JSONDecoder().decode([Totals].self, from: data("OrbitSync", [
+        try JSONDecoder().decode([Totals].self, from: studyData([
             "action": "reviewDays", "boundaries": boundaries,
         ]))
     }
 
-    // Group at the database so the bridge transfers at most one row per
-    // day. Anki's DB proxy clears undo for statements not starting in SELECT.
     func scheduledCounts(today: Int, cutoff: Int) throws -> [[Int]] {
-        return try rows("""
-            SELECT day, count(*) FROM (
-              SELECT queue, CASE WHEN due > 1000000000 THEN CAST((due - ?) / 86400 AS INTEGER)
-                ELSE due - ? END AS day FROM (
-                  SELECT queue, CASE WHEN odid != 0 THEN odue ELSE due END AS due
-                  FROM cards WHERE type != 0 AND queue != -1
-                )
-            ) WHERE day BETWEEN 0 AND 6
-              AND (day > 0 OR queue NOT IN (-2, -3)) GROUP BY day
-            """, [cutoff, today]).map { row in
-            guard let counts = row as? [Int] else { throw OrbitError("Invalid schedule.") }
-            return counts
-        }
+        try JSONDecoder().decode([[Int]].self, from: studyData([
+            "action": "scheduledCounts", "today": today, "cutoff": cutoff
+        ]))
     }
 }

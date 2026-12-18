@@ -70,7 +70,7 @@ struct RelayTests {
         #expect(front == "From the Mac\u{1f}" + String(repeating: "Answer.", count: 40000))
         let held = try await phone.refreshReview("1", preserving: open.id)
         #expect(held.turn == nil && held.queuedCardID != nil)
-        #expect(await phone.issued == nil)
+        #expect(try await phone.issuedID() == nil)
         let next = try #require(try await phone.next("1"))
         #expect(held.queuedCardID == next.cardID)
         #expect(next.cardID != open.cardID && next.remaining == 2)
@@ -96,7 +96,7 @@ struct RelayTests {
         let newMember = try await phone.studyCards(ids: [next.cardID]).map(\.ref)
         try await phone.editMembership(.init(op: .add, name: practice.name, id: practice.id, refs: newMember))
         try await phone.editMembership(.init(op: .create, name: "Phone selections", refs: newMember))
-        #expect(await phone.issued?.id == turn.id)
+        #expect(try await phone.issuedID() == turn.id)
         var draft = try await phone.detail(turn.cardID).draft
         #expect(draft.fields == ["<b>Prism</b>[sound:prism.mp3]", "Dispersion"] && draft.tags == "physics")
         // The active review gets both audio chunks before the earlier image

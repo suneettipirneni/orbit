@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { escapeFilterValue } from "@orbit/contracts/search";
-import { cards, db, cardBrowser, type Detail } from "./collection";
+import { cards, study, cardBrowser, type Detail } from "./collection";
 import { Button, color, Icon, s, Skeleton } from "./ui";
 import { SavedCard } from "./card-detail";
 
@@ -13,7 +13,7 @@ const names = (kind: Kind) => cardBrowser.filterValues(kind);
 async function example({ query, deck }: { query: string; deck?: string }, signal: AbortSignal) {
   const page = await cardBrowser.preview(query, deck ?? null);
   if (signal.aborted || !page.rows.length) return { total: 0 };
-  const detail: Detail = JSON.parse(await db.detail(page.rows[0].id));
+  const detail: Detail = await study.detail(page.rows[0].id);
   return { total: page.total, detail };
 }
 
