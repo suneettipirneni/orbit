@@ -29,6 +29,6 @@ jobs:
           npm install -g "$(node -p "require('./package.json').packageManager")"
           pnpm install --frozen-lockfile
       - run: pnpm --filter @orbit/mobile --filter @orbit/web --filter @orbit/desktop check
-      - run: pnpm --filter @orbit/mobile test
+      - run: node --test apps/mobile/test/*.test.ts
       - name: Compare iOS artwork with the Mac renderer
         run: node apps/desktop/test/cover-vectors.ts
