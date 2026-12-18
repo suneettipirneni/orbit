@@ -149,7 +149,10 @@ let firstFocus = true;
 async function library() {
   if (firstFocus) {
     firstFocus = false;
-    if (latestLibrary) return latestLibrary;
+    // A shortcut can open the wizard before Home ever receives focus.
+    // Once another screen has read the tree, the startup copy may predate
+    // a save. Let Home read the committed collection on that first focus.
+    if (latestLibrary && latestLibrary.decks === latestDecks) return latestLibrary;
   }
   return readLibrary();
 }
