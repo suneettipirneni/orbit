@@ -1,10 +1,13 @@
 import { requireNativeModule } from "expo";
 import { Alert, AppState } from "react-native";
-import { use, useCallback, useRef, useState } from "react";
+import { validDeckArt, type DeckArt } from "@orbit/contracts";
+import { useSyncExternalStore, use, useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 export interface Deck {
   deckId: string;
+  art?: DeckArt;
+  inheritedArt?: DeckArt;
   name: string;
   children: Deck[];
   newCount: number;
@@ -57,6 +60,7 @@ export const db = requireNativeModule<{
   changeStudyCards(changes: string, incoming: boolean): Promise<number>;
   undoStudyChanges(step: number): Promise<void>;
   library(): Promise<string>;
+  saveCover(id: string, json: string): Promise<void>;
   saveDeck(name: string, id: string | null): Promise<string>;
   deleteDeck(id: string): Promise<void>;
   sampleDeck(): Promise<void>;
@@ -103,10 +107,39 @@ export function report(error: unknown) {
 // These are display snapshots only. Every focus still reads from the actor.
 let latestLibrary: Library | undefined;
 let latestDecks: Deck[] | undefined;
+// Card rows and review headers only know the deck path. Resolve inherited
+// covers once per tree read, without opening the collection for every row.
+const coverListeners = new Set<() => void>();
+let byPath = new Map<string, DeckArt>();
+function publishDecks(decks: Deck[]) {
+  const covers = new Map<string, DeckArt>();
+  function visit(deck: Deck, prefix: string, parent?: DeckArt) {
+    const path = prefix + deck.name;
+    if (!validDeckArt(deck.art)) delete deck.art;
+    deck.inheritedArt = parent;
+    const art = deck.art ?? parent;
+    if (art) covers.set(path, art);
+    for (const child of deck.children) visit(child, path + "::", art);
+  }
+  for (const deck of decks) visit(deck, "");
+  latestDecks = decks;
+  byPath = covers;
+  for (const notify of coverListeners) notify();
+}
+function subscribeCovers(notify: () => void) {
+  coverListeners.add(notify);
+  return () => {
+    coverListeners.delete(notify);
+  };
+}
+export function useDeckCover(path: string) {
+  return useSyncExternalStore(subscribeCovers, () => byPath.get(path));
+}
+
 async function readLibrary(): Promise<Library> {
   const result: Library = JSON.parse(await db.library());
   latestLibrary = result;
-  latestDecks = result.decks;
+  publishDecks(result.decks);
   return result;
 }
 
@@ -116,14 +149,17 @@ let firstFocus = true;
 async function library() {
   if (firstFocus) {
     firstFocus = false;
-    if (latestLibrary) return latestLibrary;
+    // A shortcut can open the wizard before Home ever receives focus.
+    // Once another screen has read the tree, the startup copy may predate
+    // a save. Let Home read the committed collection on that first focus.
+    if (latestLibrary && latestLibrary.decks === latestDecks) return latestLibrary;
   }
   return readLibrary();
 }
 
 export async function deckTree(): Promise<Deck[]> {
   const result: Deck[] = JSON.parse(await db.decks());
-  latestDecks = result;
+  publishDecks(result);
   return result;
 }
 

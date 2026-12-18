@@ -91,7 +91,14 @@ actor Collection {
     func decks() throws -> [Deck] {
         struct Tree: Decodable { let children: [Deck] }
         let data = try engine().data("DeckTree", ["now": Int(Date.now.timeIntervalSince1970)])
-        return try JSONDecoder().decode(Tree.self, from: data).children
+        var decks = try JSONDecoder().decode(Tree.self, from: data).children
+        let covers = try deckCovers()
+        func attach(_ deck: inout Deck) {
+            deck.art = covers[deck.deckId] as? [String: String]
+            for index in deck.children.indices { attach(&deck.children[index]) }
+        }
+        for index in decks.indices { attach(&decks[index]) }
+        return decks
     }
 
     func library() throws -> Library {

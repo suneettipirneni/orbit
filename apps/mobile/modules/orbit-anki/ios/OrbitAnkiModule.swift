@@ -57,6 +57,9 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("saveDeck") { (name: String, id: String?) async throws -> String in
             try await db.saveDeck(name, id: id)
         }
+        AsyncFunction("saveCover") { (id: String, json: String) async throws in
+            try await db.saveCover(id, json: json)
+        }
         AsyncFunction("deleteDeck") { (id: String) async throws in
             try await db.deleteDeck(id)
         }

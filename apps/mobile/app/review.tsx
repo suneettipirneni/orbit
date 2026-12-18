@@ -1,3 +1,4 @@
+import { DeckMark } from "../src/deck-mark";
 import { ratingFeedbackMs } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
@@ -24,7 +25,7 @@ import { db, message, firstTurn, nextTurn, type Grade, type Turn } from "../src/
 import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { ReviewCard } from "../src/review-card";
 import { StudyActions, StudyProgress } from "../src/study-controls";
-import { Cover, OrbitPlanet, StudyBackdrop } from "../src/artwork";
+import { OrbitPlanet, StudyBackdrop } from "../src/artwork";
 
 const gradeImpact = {
   again: ImpactFeedbackStyle.Heavy,
@@ -141,7 +142,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
           headerStyle: { backgroundColor: color.canvas },
           headerTitle: () => (
             <View style={[s.row, { gap: 9, maxWidth: width * 0.53 }]}>
-              <Cover name={turn?.deckName ?? name ?? ""} width={20} />
+              <DeckMark name={turn?.deckName ?? name ?? ""} width={20} />
               <Text
                 maxFontSizeMultiplier={1.4}
                 style={[s.label, { flexShrink: 1 }]}

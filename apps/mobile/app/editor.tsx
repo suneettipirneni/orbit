@@ -1,3 +1,4 @@
+import { DeckMark } from "../src/deck-mark";
 import { useButtonAction, useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
@@ -5,7 +6,6 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useState } from "react";
 import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { db, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
-import { Cover } from "../src/artwork";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
 
 export default function Editor() {
@@ -116,7 +116,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
           <Text style={s.sub}>Deck</Text>
           {card ? (
             <View style={[s.row, { flex: 1, justifyContent: "flex-end", gap: 7 }]}>
-              <Cover name={currentDeck ?? ""} width={19} />
+              <DeckMark name={currentDeck ?? ""} width={19} />
               <Text style={[s.label, { fontSize: 16, flexShrink: 1 }]}>
                 {currentDeck?.replaceAll("::", " › ")}
               </Text>
