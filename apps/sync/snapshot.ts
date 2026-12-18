@@ -11,12 +11,15 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildConfirmedCopy, verifyReplicaSeed } from "@orbit/collection/native/replica";
+import {
+  buildConfirmedCopy,
+  createSeedWriter,
+  verifyReplicaSeed,
+} from "@orbit/collection/native/replica";
 import { installSeedFile, readSeedManifest } from "./pairing/download.ts";
 import { type Owner, verifier } from "./pairing/grants.ts";
 import { objectId } from "./pairing/format.ts";
 import { signRetention, verifyRetention } from "./pairing/membership.ts";
-import { createSeedWriter } from "@orbit/anki-core";
 
 export async function snapshot(
   root: string,

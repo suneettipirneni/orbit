@@ -337,8 +337,11 @@ test(
     await button(writer, "Largest planet?").click();
     await button(writer, "Edit note").click();
     const tags = writer.getByRole("textbox", { name: "Tags", exact: true });
-    await tags.fill("planets");
-    await tags.press("Enter");
+    // Focus the input as a user would so a late editor mount cannot take
+    // focus. Commit the tag in one input event and wait for its chip.
+    await tags.click();
+    await tags.fill("planets ");
+    await button(writer, "Remove tag planets").waitFor();
     await button(writer, "Save changes").click();
     await branch("planets").waitFor();
     assert.equal(reads, 2);

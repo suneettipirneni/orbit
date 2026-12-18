@@ -7,9 +7,8 @@
 // The invite needs just enough information to start the reverse journey.
 // Keep the private names and the order of the pieces inside the manifest.
 
-import type { RotationSource } from "@orbit/collection/native/replica";
+import { createSeedWriter, type RotationSource } from "@orbit/collection/native/replica";
 import { createHmac, randomBytes } from "node:crypto";
-import { createSeedWriter } from "@orbit/anki-core";
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { recordMediaSeed } from "./media.ts";

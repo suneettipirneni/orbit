@@ -1,10 +1,11 @@
-// The pairing host owns credentials, encryption, staging and publication.
+// The pairing host owns credentials, staging and publication.
 // The collection owns schema checks, portable content and review identity.
 // No database connection or SQL statement crosses this boundary.
 //
 //   local profile -> snapshotSource -> prepareComparison -> compareSnapshots
 //                 -> stageDatabase -> encrypted transfer -> verifyReplicaSeed
 export { snapshotSource, stageDatabase } from "./seed.ts";
+export { createSeedWriter } from "@orbit/anki-core";
 export { buildConfirmedCopy } from "./confirmed.ts";
 export { verifyReplicaSeed } from "./join.ts";
 export { Identities } from "./identity.ts";
