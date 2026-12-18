@@ -117,5 +117,7 @@ test("iOS keeps raw dispatch and SQL behind the literal-only collection bridge",
     "Collection.swift data method",
     "Collection.swift rows sql",
     "Collection.swift rows sql",
+    // Snapshot the live WAL into a bound, private enrollment path.
+    'Enrollment.swift rows "VACUUM INTO ?"',
   ]);
 });

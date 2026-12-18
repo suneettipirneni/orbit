@@ -52,15 +52,20 @@ test(
     const { readFileSync } = await import("node:fs");
     const { randomBytes } = await import("node:crypto");
     const { stripTypeScriptTypes } = await import("node:module");
-    // Run only the browser codec. Stripping its type-only imports keeps
-    // the test independent of generated files and of Node globals.
-    const source = Buffer.from(
-      stripTypeScriptTypes(
+    // A data URL has no base for relative imports. Give the browser both
+    // real modules without adding Node globals or an HTTP fixture server.
+    function source(name: string) {
+      return stripTypeScriptTypes(
         readFileSync(
-          new URL("../../../packages/sync-client/src/relay/packet-encoding.ts", import.meta.url),
+          new URL("../../../packages/sync-client/src/relay/" + name + ".ts", import.meta.url),
           "utf8",
         ),
-      ),
+      );
+    }
+    const moduleUrl = (text: string) =>
+      "data:text/javascript;base64," + Buffer.from(text).toString("base64");
+    const url = moduleUrl(
+      source("packet-encoding").replace("./binary-codec.ts", moduleUrl(source("binary-codec"))),
     );
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     t.after(() => browser.close());
@@ -68,14 +73,14 @@ test(
     const bytes = randomBytes(120 * 1024);
     const value = await page.evaluate(
       async ({ url, hex }) => {
-        const { pack, unpack, supportsBase64 } = await import(url);
-        if (!supportsBase64 || "Buffer" in globalThis)
+        const { pack, unpack } = await import(url);
+        if (!("fromHex" in Uint8Array) || !("fromBase64" in Uint8Array) || "Buffer" in globalThis)
           throw Error("Expected native typed-array codecs");
         const { body } = pack({ id: "0".repeat(24), body: hex });
         return { body, decoded: unpack(body) };
       },
       {
-        url: "data:text/javascript;base64," + source.toString("base64"),
+        url,
         hex: bytes.toString("hex"),
       },
     );
