@@ -1,3 +1,4 @@
+import { RowShortcut } from "./row-shortcut";
 import { useRef, type ReactNode } from "react";
 import {
   AppWindow,
@@ -89,28 +90,28 @@ export function BrowserRowMenu({
           </ContextMenuLabel>
           {single && (
             <ContextMenuItem onClick={() => edit(target)}>
-              <FilePenLine /> Edit note
+              <FilePenLine /> Edit note <RowShortcut command="browser-go-note" />
             </ContextMenuItem>
           )}
           {single && (
             <ContextMenuItem disabled={mode === "notes" && !ready} onClick={() => showCardInfo(id)}>
               <FileChartColumn />
-              Card info
+              Card info <RowShortcut command="browser-card-info" />
             </ContextMenuItem>
           )}
           {preview && (
             <ContextMenuItem disabled={!ready} onClick={() => batch.preview(preview)}>
-              <AppWindow /> Preview
+              <AppWindow /> Preview <RowShortcut command="browser-preview" />
             </ContextMenuItem>
           )}
           <ContextMenuItem
             disabled={!ready}
             onClick={() => batch.dispatch({ type: "open", panel: "move" })}
           >
-            <Layers2 /> Move to deck…
+            <Layers2 /> Move to deck… <RowShortcut command="open-card-move" />
           </ContextMenuItem>
           <ContextMenuItem onClick={() => batch.dispatch({ type: "open", panel: "tags" })}>
-            <Tags /> Edit tags…
+            <Tags /> Edit tags… <RowShortcut command="open-batch-tags" />
           </ContextMenuItem>
         </ContextMenuGroup>
         <ContextMenuSeparator />
@@ -121,34 +122,36 @@ export function BrowserRowMenu({
           </ContextMenuSubTrigger>
           <ContextMenuSubContent aria-label="Note actions">
             {single && (
-              <ContextMenuItem onClick={() => edit({ copy: target })}>Create copy…</ContextMenuItem>
+              <ContextMenuItem onClick={() => edit({ copy: target })}>
+                Create copy… <RowShortcut command="create-note-copy" />
+              </ContextMenuItem>
             )}
             <ContextMenuItem onClick={() => void batch.mark(mode, true)}>
-              Mark notes
+              Mark notes <RowShortcut command="toggle-note-mark" />
             </ContextMenuItem>
             <ContextMenuItem onClick={() => void batch.mark(mode, false)}>
               Unmark notes
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem onClick={() => batch.dispatch({ type: "open", panel: "replace" })}>
-              Find and replace…
+              Find and replace… <RowShortcut command="open-replace" />
             </ContextMenuItem>
             <ContextMenuItem onClick={() => batch.dispatch({ type: "open", panel: "type" })}>
-              Change note type…
+              Change note type… <RowShortcut command="open-change-note-type" />
             </ContextMenuItem>
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuSeparator />
         {exportSelection && (
           <ContextMenuItem onClick={exportSelection}>
-            <Download /> Export selection…
+            <Download /> Export selection… <RowShortcut command="export-selection" />
           </ContextMenuItem>
         )}
         <ContextMenuItem
           variant="destructive"
           onClick={() => batch.dispatch({ type: "open", panel: "delete" })}
         >
-          <Trash2 /> Delete notes…
+          <Trash2 /> Delete notes… <RowShortcut command="open-delete-notes" />
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

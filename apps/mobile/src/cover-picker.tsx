@@ -1,3 +1,13 @@
+import { Button, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
+import {
+  buttonBorderShape,
+  buttonStyle,
+  controlSize,
+  disabled as disable,
+  labelStyle,
+  pickerStyle,
+  tag,
+} from "@expo/ui/swift-ui/modifiers";
 import {
   coverGroups,
   coverOptions,
@@ -7,9 +17,41 @@ import {
 } from "@orbit/contracts";
 import { useState } from "react";
 import { Keyboard, Pressable, Text, View, StyleSheet, useWindowDimensions } from "react-native";
-import { Cover, CoverIcon } from "./custom-cover";
+import { Cover } from "./custom-cover";
 import { CoverOption } from "./cover-option";
-import { color, s } from "./ui";
+import { glassAvailable, s } from "./ui";
+
+function CoverAction({
+  label,
+  icon,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  icon: "arrow.counterclockwise" | "shuffle";
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Host style={{ width: 56, height: 56 }}>
+      <Button
+        label={label}
+        systemImage={icon}
+        onPress={() => {
+          Keyboard.dismiss();
+          onPress();
+        }}
+        modifiers={[
+          labelStyle("iconOnly"),
+          buttonBorderShape("circle"),
+          controlSize("large"),
+          buttonStyle(glassAvailable ? "glass" : "bordered"),
+          disable(disabled),
+        ]}
+      />
+    </Host>
+  );
+}
 
 export function CoverPicker({
   name,
@@ -41,15 +83,12 @@ export function CoverPicker({
       <View
         style={[s.row, { justifyContent: "space-evenly", paddingVertical: customize ? 22 : 14 }]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={reset}
+        <CoverAction
+          label={reset}
+          icon="arrow.counterclockwise"
           disabled={!resettable || disabled}
-          style={[styles.round, !resettable && { opacity: 0.4 }]}
           onPress={() => change(null)}
-        >
-          <CoverIcon name="reset" size={18} tint={color.text} />
-        </Pressable>
+        />
         <View
           accessible
           accessibilityLabel={
@@ -65,15 +104,12 @@ export function CoverPicker({
         >
           <Cover name={title} art={art} width={size} />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Shuffle cover"
+        <CoverAction
+          label="Shuffle cover"
+          icon="shuffle"
           disabled={disabled}
-          style={styles.round}
           onPress={() => change(shuffleCover(art))}
-        >
-          <CoverIcon name="shuffle" size={18} tint={color.text} />
-        </Pressable>
+        />
       </View>
       {customize && (
         <View style={[s.row, { justifyContent: "center", marginBottom: 16 }]}>
@@ -83,33 +119,23 @@ export function CoverPicker({
           </Text>
         </View>
       )}
-      <View style={styles.tabs}>
-        {coverGroups.map(({ label }, i) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            accessibilityState={{ selected: tab === i }}
-            disabled={disabled}
-            onPress={() => {
-              Keyboard.dismiss();
-              select(i);
-            }}
-            style={[styles.tab, tab === i && { borderBottomColor: color.text }]}
-          >
-            <Text
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              style={{
-                fontSize: 14,
-                fontWeight: "600",
-                color: tab === i ? color.text : color.muted,
-              }}
-            >
+      <Host style={{ width: "100%", height: 44 }}>
+        <Picker
+          label="Cover features"
+          selection={tab}
+          onSelectionChange={(index) => {
+            Keyboard.dismiss();
+            select(index);
+          }}
+          modifiers={[pickerStyle("segmented"), disable(disabled)]}
+        >
+          {coverGroups.map(({ label }, index) => (
+            <Option key={label} modifiers={[tag(index)]}>
               {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+            </Option>
+          ))}
+        </Picker>
+      </Host>
       <View
         style={[styles.options, { rowGap: field === "symbol" ? 0 : field === "scene" ? 6 : 12 }]}
       >
@@ -144,27 +170,6 @@ export function CoverPicker({
   );
 }
 const styles = StyleSheet.create({
-  round: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: color.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tabs: {
-    flexDirection: "row",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: color.line,
-  },
-  tab: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 44,
-    borderBottomWidth: 2,
-    borderBottomColor: "transparent",
-  },
   options: {
     flexDirection: "row",
     flexWrap: "wrap",

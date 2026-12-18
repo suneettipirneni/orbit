@@ -1,10 +1,11 @@
 {
   "name": "@orbit/desktop",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "main": "src/main.mjs",
   "scripts": {
+    "build": "node packaging/sidebar-appearance.ts",
     "check": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.ts && node test/editor-audit.ts && node test/statistics-audit.ts && node test/filtered-deck-audit.ts",
     "start": "node packaging/cloze-helper.ts && electron .",

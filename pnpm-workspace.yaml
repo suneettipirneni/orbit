@@ -1,5 +1,29 @@
 packages:
   - apps/*
   - packages/*
+virtualStoreType: global
+# In the global store, these packages can't see the workspace's React types implicitly.
+packageExtensions:
+  cmdk@1.1.1:
+    peerDependencies:
+      "@types/react": "*"
+  expo-camera@58.0.15:
+    peerDependencies:
+      "@types/react": "*"
+  expo-router@58.1.0:
+    peerDependencies:
+      "@types/react": "*"
+  input-otp@1.5.0:
+    peerDependencies:
+      "@types/react": "*"
+  react-native-reanimated@4.7.1:
+    peerDependencies:
+      "@types/react": "*"
+  react-native-svg@15.16.0:
+    peerDependencies:
+      "@types/react": "*"
+  react-native-webview@14.0.1:
+    peerDependencies:
+      "@types/react": "*"
 allowBuilds:
   esbuild: true

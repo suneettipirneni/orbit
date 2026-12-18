@@ -127,10 +127,10 @@ footer a:hover,
   position: relative;
   isolation: isolate;
   overflow-x: clip;
-  padding: clamp(48px, 5vw, 76px) 0 80px;
+  padding: clamp(34px, 3.3vw, 56px) 0 0;
 }
 .constellation {
-  font-size: clamp(94px, 9.3vw, 130px);
+  font-size: clamp(86px, 7.6vw, 110px);
   position: relative;
   margin: 0 auto 0.28em;
   width: 2.6em;
@@ -198,11 +198,11 @@ h2 {
   text-wrap: balance;
 }
 h1 {
-  font-size: clamp(3rem, 5.9vw, 5.4rem);
+  font-size: clamp(3rem, 5.7vw, 5.2rem);
   color: #f6f7f9;
 }
 .intro {
-  max-width: 26em;
+  max-width: 32em;
   width: 90%;
   margin: 1em auto 0;
   font-size: clamp(1.08rem, 1.5vw, 1.38rem);
@@ -269,21 +269,20 @@ h1 {
   text-wrap: balance;
 }
 .preview {
-  width: var(--width);
   background: #111215;
   display: block;
-  margin: clamp(48px, 5vw, 80px) auto 0;
   position: relative;
   border-radius: 18px;
   box-shadow:
     0 32px 64px #0008,
     0 0 0 1px #ffffff38;
+  container-type: inline-size;
   cursor: zoom-in;
 }
-.preview:before {
+.player:before {
   content: "";
   position: absolute;
-  inset: -24% -25%;
+  inset: -12% -4%;
   z-index: -1;
   background: radial-gradient(ellipse closest-side, #215ec947, transparent);
 }
@@ -303,8 +302,8 @@ h1 {
   border-radius: 50%;
   background: #ff5f57;
   box-shadow:
-    min(1.46vw, 17.4px) 0 #febc2e,
-    min(2.92vw, 34.8px) 0 #28c840;
+    1.64cqw 0 #febc2e,
+    3.28cqw 0 #28c840;
 }
 #features,
 #start {
@@ -318,54 +317,46 @@ h2 span {
   color: var(--muted);
 }
 #features {
-  padding-block: 42px 100px;
-}
-.tour {
-  margin-top: 52px;
-  display: grid;
-  grid-template-columns: minmax(275px, 0.48fr) 1fr;
-  gap: 6%;
-  align-items: center;
+  /* Keep the chapter picker and playback controls together on laptop screens. */
+  max-width: clamp(700px, 150svh - 372px, 920px);
+  margin-top: clamp(42px, 4vw, 64px);
+  padding-bottom: 76px;
+  isolation: isolate;
 }
 .chapters {
   list-style: none;
   padding: 0;
 }
-.tour:not(.enhanced) .chapters {
-  grid-column: 1 / -1;
-  max-width: 65ch;
+.chapters li {
+  --chapter: var(--accent);
+  border-bottom: 1px solid var(--line);
 }
-.chapters li + li {
-  border-top: 1px solid var(--line);
+.chapters li:nth-child(2) {
+  --chapter: #4edee1;
+}
+.chapters li:nth-child(3) {
+  --chapter: #ffb340;
+}
+.chapters li:nth-child(4) {
+  --chapter: #ba98ff;
+}
+.chapters li:nth-child(5) {
+  --chapter: #38d99b;
 }
 .chapters a {
-  gap: 12px;
-  padding-block: 18px;
+  gap: 9px;
+  padding-block: 16px;
   color: var(--muted);
-  font-size: 1.18rem;
-  line-height: 1.25;
-  letter-spacing: -0.035em;
   font-weight: 550;
+  letter-spacing: -0.03em;
 }
 .chapters a:hover,
 .chapters [aria-current] {
   color: var(--ink);
 }
 .chapters svg {
-  font-size: 1.15em;
-  color: var(--accent);
-}
-.chapters li:nth-child(2) svg {
-  color: #4edee1;
-}
-.chapters li:nth-child(3) svg {
-  color: #ffb340;
-}
-.chapters li:nth-child(4) svg {
-  color: #ba98ff;
-}
-.chapters li:nth-child(5) svg {
-  color: #38d99b;
+  font-size: 1.3em;
+  color: var(--chapter);
 }
 .chapters a span[aria-hidden] {
   display: none;
@@ -377,27 +368,35 @@ h2 span {
   line-height: 1.55;
   margin: -5px 0 20px;
 }
-.chapters p {
-  margin-left: 35px;
+.enhanced .chapters {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  text-align: center;
 }
 .enhanced .chapters li {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: contents;
 }
-.enhanced .chapters li:has(p[hidden]) {
-  grid-template-rows: auto 0fr;
+.enhanced .chapters a {
+  justify-content: center;
+  box-shadow: inset 0 -1px var(--line);
 }
+.enhanced .chapters a[aria-current] {
+  box-shadow: inset 0 -2px var(--chapter);
+}
+/* Reserve space for the longest chapter so playback never shifts the controls. */
 .enhanced .chapters p {
-  overflow: hidden;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 22px auto 30px;
+  max-width: 65ch;
+  text-wrap: balance;
 }
 .enhanced .chapters p[hidden] {
   display: block;
   visibility: hidden;
-  opacity: 0;
-  margin-block: 0;
 }
 .player {
-  min-width: 0;
+  position: relative;
 }
 .screen {
   position: relative;
@@ -474,6 +473,115 @@ h2 span {
 .questions a:hover {
   text-decoration-color: currentColor;
 }
+.spotlight {
+  width: var(--width);
+  margin: auto;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 0.6fr 1fr;
+  gap: 6%;
+  border-top: 1px solid var(--line);
+  padding: 90px 0;
+}
+.spotlight p {
+  margin-top: 1.2em;
+  color: var(--secondary);
+  line-height: 1.6;
+  max-width: 48ch;
+  font-size: 1.08rem;
+}
+#mobile {
+  grid-template-columns: 0.85fr 1fr;
+  row-gap: 72px;
+}
+.availability-label {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
+}
+#phone-playback:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 14px;
+  font-weight: 550;
+  color: var(--accent);
+}
+#phone-playback:hover {
+  color: white;
+}
+.phone-preview {
+  order: -1;
+  display: block;
+  width: min(85%, 270px);
+  margin-inline: auto;
+  border-radius: 15% / 7%;
+  cursor: zoom-in;
+  box-shadow:
+    0 0 0 4px #18191d,
+    0 0 0 5px #555760,
+    0 22px 44px #0007;
+}
+.phone-preview:focus-visible {
+  outline-offset: 7px;
+}
+.phone-preview video {
+  pointer-events: none;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+.ios-details {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 3.5%;
+  align-items: start;
+}
+.ios-details h3 {
+  margin: 18px 0 0;
+  font-size: 1.25rem;
+  font-weight: 580;
+  letter-spacing: -0.035em;
+}
+.ios-details p {
+  margin: 6px 0 0;
+  font-size: 0.96rem;
+}
+.ios-details p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ios-details p a:hover {
+  color: white;
+}
+/* Focus each preview on the Orbit surface. The links open the complete screen. */
+.ios-details div > a {
+  display: block;
+  cursor: zoom-in;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--canvas);
+}
+.ios-details img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.43;
+  object-fit: cover;
+  object-position: top;
+}
+.ios-details img[src="/iphone-lock.jpg"] {
+  object-position: 50% 94%;
+}
+.ios-details img[src="/iphone-island.jpg"] {
+  mask-image: linear-gradient(black 43%, transparent 96%);
+}
 #start {
   border-top: 1px solid var(--line);
   padding: 90px 0;
@@ -520,24 +628,10 @@ footer a {
   gap: 6px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .enhanced .chapters li {
-    transition: grid-template-rows 400ms cubic-bezier(0.2, 0.85, 0.24, 1);
-  }
-  .enhanced .chapters p {
-    transition:
-      opacity 230ms 110ms,
-      margin 380ms ease;
-  }
-  .enhanced .chapters p[hidden] {
-    transition:
-      opacity 130ms,
-      visibility 130ms,
-      margin 380ms ease;
-  }
   .enhanced .chapters a {
     transition:
       color 200ms,
-      border-color 200ms;
+      box-shadow 200ms;
   }
   :root {
     scroll-behavior: smooth;
@@ -557,19 +651,14 @@ footer a {
   }
 }
 @media (max-width: 900px) {
-  .tour {
-    gap: 4%;
-    grid-template-columns: 260px 1fr;
-  }
   .chapters a {
-    font-size: 1.08rem;
-    padding-block: 15px;
+    font-size: 0.91rem;
+    gap: 6px;
   }
-  .chapters p {
-    margin-left: 0;
-    font-size: 0.92rem;
+  .spotlight h2 {
+    font-size: 2.4rem;
   }
-  .actions {
+  .spotlight p {
     font-size: 1rem;
   }
 }
@@ -581,15 +670,15 @@ footer a {
     display: none;
   }
   .hero {
-    padding: 44px 0 48px;
+    padding: 38px 0 0;
   }
   .constellation {
-    font-size: min(26vw, 110px);
+    font-size: min(23vw, 96px);
     margin-bottom: 26px;
   }
   h1 {
     font-size: clamp(2.4rem, 11.7vw, 4rem);
-    max-width: 10em;
+    max-width: min(9em, 92%);
     margin: auto;
   }
 
@@ -597,26 +686,31 @@ footer a {
     max-width: 23em;
   }
   #features {
-    padding: 28px 0 64px;
+    margin-top: 32px;
+    padding-bottom: 48px;
+    width: 92%;
   }
-  .tour {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    margin-top: 30px;
+  .spotlight {
+    display: block;
+    padding: 54px 0;
   }
-  .player,
-  .chapters {
-    width: 100%;
+  .spotlight p {
+    margin: 16px 0 0;
   }
-  .tour.enhanced .chapters {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    align-items: start;
-    gap: 8px 2px;
+  .ios-details {
+    margin: 52px auto 0;
+    max-width: 420px;
+    grid-template-columns: 1fr;
   }
-  .enhanced .chapters li {
-    display: contents;
+  .ios-details p {
+    margin-top: 6px;
+  }
+  .phone-preview,
+  .preview {
+    margin-top: 32px;
+  }
+  .preview {
+    border-radius: 9px;
   }
   .enhanced .chapters a {
     flex-direction: column;
@@ -625,11 +719,6 @@ footer a {
     text-align: center;
     padding: 12px 0 8px;
     letter-spacing: -0.02em;
-    border-bottom: 2px solid transparent;
-    height: 100%;
-  }
-  .enhanced .chapters a[aria-current] {
-    border-color: var(--accent);
   }
   .enhanced .chapters svg {
     font-size: 1.4rem;
@@ -644,11 +733,9 @@ footer a {
   .enhanced .chapters a span[aria-hidden] {
     display: block;
   }
-  .enhanced .chapters p,
-  .enhanced .chapters p[hidden] {
-    grid-column: 1/-1;
-    grid-row: 2;
-    margin: 10px 0 0;
+  .enhanced .chapters p {
+    margin: 16px auto 22px;
+    font-size: 0.92rem;
   }
   .availability {
     margin-top: 24px;
@@ -708,11 +795,6 @@ footer a {
   #details {
     font-size: 0.76rem;
   }
-  .preview {
-    width: 92%;
-    border-radius: 9px;
-    margin-top: 42px;
-  }
   .controls {
     gap: 0;
   }
@@ -722,6 +804,11 @@ footer a {
   }
   .progress {
     margin-inline: 10px;
+  }
+}
+@media (max-width: 400px) {
+  .github {
+    display: none;
   }
 }
 @media (max-width: 365px) {

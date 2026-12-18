@@ -95,7 +95,7 @@ test(
       // path in that bundle. Development Electron still tests persistence
       // when its secure store is available.
       if (app.isPackaged) safeStorage.isAsyncEncryptionAvailable = async () => false;
-      shell.openExternal = async (url) => {
+      shell.openExternal = async (url: string) => {
         process.env.ORBIT_TEST_HANDOFF = url;
       };
     });

@@ -1,3 +1,4 @@
+import { RowShortcut } from "./row-shortcut";
 import { Fragment } from "react";
 import { CalendarClock, Flag } from "lucide-react";
 import {
@@ -30,6 +31,7 @@ export function RowSchedulingMenu({
             <ContextMenuItem key={flag} onClick={() => void batch.change({ action: "flag", flag })}>
               <CardFlag index={flag} />
               {flagName(flag, labels)}
+              {flag !== 0 && <RowShortcut command={`browser-toggle-flag-${flag}`} />}
             </ContextMenuItem>
           ))}
         </ContextMenuSubContent>
@@ -40,7 +42,7 @@ export function RowSchedulingMenu({
         </ContextMenuSubTrigger>
         <ContextMenuSubContent aria-label="Scheduling">
           <ContextMenuItem onClick={() => batch.dispatch({ type: "open", panel: "schedule" })}>
-            Change scheduling…
+            Change scheduling… <RowShortcut command="open-schedule" />
           </ContextMenuItem>
           {queueActions.map((group) => (
             <Fragment key={group[0].action}>
@@ -48,6 +50,9 @@ export function RowSchedulingMenu({
               {group.map(({ action, label }) => (
                 <ContextMenuItem key={action} onClick={() => void batch.change({ action })}>
                   {label}
+                  {(action === "suspend" || action === "bury") && (
+                    <RowShortcut command={`browser-toggle-${action}`} />
+                  )}
                 </ContextMenuItem>
               ))}
             </Fragment>

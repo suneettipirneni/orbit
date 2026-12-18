@@ -23,6 +23,7 @@ interface Props {
   focusCommands?: string;
   returnFocus: () => HTMLElement | null;
   previewSearch: PreviewSearch;
+  previewCommand: boolean;
   card: BrowserCard;
   flagLabels: Record<string, string>;
   wide: boolean;
@@ -47,6 +48,7 @@ export function CardInspector({
   revision,
   prepared,
   previewSearch,
+  previewCommand,
   onEdit,
   onCopy,
   onInfo,
@@ -109,7 +111,11 @@ export function CardInspector({
             Edit note
           </Button>
           {desktop ? (
-            <Button variant="outline" action={preview}>
+            <Button
+              variant="outline"
+              data-workspace-command={previewCommand ? "browser-preview" : undefined}
+              action={preview}
+            >
               <AppWindow />
               Preview
             </Button>

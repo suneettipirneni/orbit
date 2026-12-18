@@ -32,6 +32,7 @@ export async function installRuntime(app: string, version: string) {
     "packages/study-sync/src/provision",
     "apps/sync/cloudflare/enrollment.ts",
     "apps/sync/pairing",
+    "apps/desktop/dist/orbit-sidebar.node",
     "apps/web/dist",
     "apps/api/src",
     "apps/api/package.json",

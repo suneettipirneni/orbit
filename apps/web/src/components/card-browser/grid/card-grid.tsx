@@ -100,6 +100,7 @@ export function CardGrid({
               Use arrow keys to move between cells. Hold Shift to extend a range, then copy it.
               Space checks a card. Shift+Space checks or clears rows from the last checkbox, across
               pages. Command+A or Control+A selects all search results. Enter opens the current row.
+              Drag up or down to check or clear rows. Drag sideways to select cells for copying.
               Drag a checked card's title onto a sidebar deck to move the checked cards. Move deck
               in the selection toolbar provides the same action with the keyboard.
             </>
@@ -221,7 +222,6 @@ const GridRow = memo(function GridRow({
     <TableRow
       ref={measure}
       data-index={row}
-
       data-browser-row={card.id}
       aria-rowindex={absoluteRow}
       aria-selected={selectedForBatch}
@@ -234,13 +234,10 @@ const GridRow = memo(function GridRow({
           aria-label={change ? change.label + " · " + card.question : "Select " + card.question}
           checked={selectedForBatch}
           disabled={disabled}
-          onPointerDown={(event) => events.current.rowDrag.start(event, row)}
-          onPointerMove={(e) => events.current.rowDrag.move(e)}
-          onPointerUp={(event) => events.current.rowDrag.end(event)}
-          onPointerCancel={(event) => events.current.rowDrag.end(event, true)}
-          onLostPointerCapture={(event) => events.current.rowDrag.end(event)}
+          onPointerDown={(event) => events.current.rowDrag.start(event, row, true)}
           onClick={(event) => {
-            if (events.current.rowDrag.click()) events.current.checkRow(row, event.shiftKey);
+            if (events.current.rowDrag.click(event.detail))
+              events.current.checkRow(row, event.shiftKey);
           }}
         />
       </TableCell>
@@ -284,6 +281,7 @@ const GridRow = memo(function GridRow({
             onFocus={() => events.current.range.focusCell(p)}
             onKeyDown={(e) => void events.current.range.keyDown(e, p)}
             onPointerDown={(e) => {
+              if (!change) events.current.rowDrag.start(e, row);
               if (
                 !e.shiftKey &&
                 e.target instanceof Element &&
@@ -295,15 +293,21 @@ const GridRow = memo(function GridRow({
                 events.current.range.pointerDown(p, e.shiftKey);
               }
             }}
-            onPointerEnter={(e) => events.current.range.enter(p, e.buttons)}
-            onClick={() => {
-              if (events.current.range.click()) events.current.select(card.id);
+            onPointerMove={(e) => {
+              if (!events.current.rowDrag.active()) events.current.range.enter(p, e.buttons);
+            }}
+            onClick={(e) => {
+              if (events.current.range.click() && events.current.rowDrag.click(e.detail))
+                events.current.select(card.id);
             }}
           >
             {key === "question" ? (
               <Button
                 draggable={draggable}
-                onDragStart={(e) => events.current.deckDrag?.row(card.id, true).onDragStart(e)}
+                onDragStart={(e) => {
+                  if (events.current.rowDrag.active()) e.preventDefault();
+                  else events.current.deckDrag?.row(card.id, true).onDragStart(e);
+                }}
                 onDragEnd={() => events.current.deckDrag?.row(card.id, true).onDragEnd()}
                 variant="ghost"
                 size="xs"

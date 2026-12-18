@@ -43,7 +43,7 @@ export default function Root() {
             name="deck-name"
             options={{
               presentation: "modal",
-              headerShown: false,
+              title: "New deck",
             }}
           />
         </Stack>
