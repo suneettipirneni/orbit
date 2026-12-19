@@ -78,6 +78,37 @@ struct HomeWidgetTests {
     }
 
     #if os(iOS)
+    @MainActor @Test func preparedAnswersStayPrivateAndFollowTheCurrentTurn() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            HomeReview.reset()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let db = Collection(folder: folder)
+        func show(_ word: String) throws {
+            let state: [String: Any] = [
+                "deck": "test", "session": "test", "reviewed": 0, "revealed": false,
+                "turn": ["id": word, "remaining": 2, "intervals": ["1m"],
+                         "face": ["front": "Question", "back": "<b>\(word)</b>"]] as [String: Any]
+            ]
+            let json = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+            HomeReview.update(activity: "test", json: json, db: db) { _ in }
+        }
+        try show("First")
+        await HomeReview.installationChanged(activity: "test", enabled: true)
+        let stale = try #require(HomeReview.snapshot)
+        try show("Second")
+        await HomeReview.perform(nonce: stale.nonce, action: "reveal")
+        let question = try #require(HomeReview.snapshot)
+        #expect(question.question == "Question" && question.image == nil && question.answer == nil)
+        await HomeReview.perform(nonce: question.nonce, action: "reveal")
+        #expect(HomeReview.snapshot?.image?.label == "Second")
+        try show("Third")
+        let next = try #require(HomeReview.snapshot)
+        await HomeReview.perform(nonce: next.nonce, action: "reveal")
+        #expect(HomeReview.snapshot?.image?.label == "Third")
+    }
+
     @MainActor @Test func richCardFitsTheWholeSideAndHidesTheAnswer() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

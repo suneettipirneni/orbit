@@ -83,7 +83,7 @@ struct ActiveReviewView: View {
                         ZStack {
                             face(card, wide: wide, tall: tall)
                                 .id(card.nonce)
-                                .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+                                .transition(.opacity)
                         }
                         .id(card.reviewed)
                         .transition(reduceMotion ? .opacity : .push(from: .trailing))
@@ -93,6 +93,7 @@ struct ActiveReviewView: View {
                     }
                 }
                 .clipped()
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: card?.nonce)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(showsBackground && rendering == .fullColor ? Color.white : .primary)
@@ -177,14 +178,27 @@ struct ActiveReviewView: View {
         }
     }
 
+    private func reviewButton<Label: View>(_ nonce: String, _ action: String,
+                                           @ViewBuilder label: () -> Label) -> some View {
+        Group {
+            if #available(iOS 27.0, *) {
+                Button(intent: DirectReviewAction(nonce, action), label: label)
+            } else {
+                Button(intent: ReviewAction(nonce, action), label: label)
+            }
+        }
+        .buttonStyle(.plain)
+        .invalidatableContent()
+    }
+
     @ViewBuilder
     private func actions(_ card: HomeReviewSnapshot, spacious: Bool) -> some View {
         if !card.revealed && card.answer == nil {
-            Button(intent: ReviewAction(card.nonce, "reveal")) {
+            reviewButton(card.nonce, "reveal") {
                 Text("Show answer").font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(.white.opacity(0.18), in: Capsule())
-            }.buttonStyle(.plain)
+            }
         } else {
             HStack(spacing: 6) {
                 rating("Again", "xmark.circle.fill", 0, card, spacious)
@@ -197,7 +211,7 @@ struct ActiveReviewView: View {
 
     private func rating(_ label: String, _ symbol: String, _ index: Int,
                         _ card: HomeReviewSnapshot, _ spacious: Bool) -> some View {
-        Button(intent: ReviewAction(card.nonce, label.lowercased())) {
+        reviewButton(card.nonce, label.lowercased()) {
             VStack(spacing: 2) {
                 HStack(spacing: 4) {
                     if spacious { Image(systemName: symbol).font(.caption).accessibilityHidden(true) }
@@ -210,7 +224,7 @@ struct ActiveReviewView: View {
             .lineLimit(1).minimumScaleFactor(0.65)
             .frame(maxWidth: .infinity, minHeight: spacious ? 58 : 48)
             .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 15))
-        }.buttonStyle(.plain)
+        }
     }
 }
 

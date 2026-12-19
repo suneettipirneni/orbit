@@ -40,7 +40,16 @@ private final class CardMedia: NSObject, WKURLSchemeHandler {
 @MainActor
 final class HomeReviewRenderer: NSObject, WKNavigationDelegate {
     private var ready = false
-    private var failed = false
+    private let navigation = AsyncThrowingStream<Void, Error>.makeStream()
+
+    // Loan one warm WebKit process to successive sides of this review. A
+    // concurrent render gets its own view and never navigates an in-flight one.
+    @MainActor final class Pool {
+        // WKWebView's delegate is weak. Keep navigation blocked even while idle.
+        fileprivate var idle: (web: WKWebView, delegate: HomeReviewRenderer)?
+        fileprivate let media: URL
+        init(media: URL) { self.media = media }
+    }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard !ready, action.targetFrame?.isMainFrame == true,
@@ -49,9 +58,20 @@ final class HomeReviewRenderer: NSObject, WKNavigationDelegate {
         return .allow
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ready = true }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        ready = true
+        self.navigation.continuation.finish()
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
-                 withError error: Error) { failed = true }
+                 withError error: Error) { self.navigation.continuation.finish(throwing: error) }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!,
+                 withError error: Error) { self.navigation.continuation.finish(throwing: error) }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        navigation.continuation.finish(throwing: URLError(.cannotLoadFromNetwork))
+    }
 
     private static func resource(_ name: String) -> String? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "js") else { return nil }
@@ -61,21 +81,31 @@ final class HomeReviewRenderer: NSObject, WKNavigationDelegate {
     private static let renderer = resource("card-snapshot")
     private static let math = resource("temml.min")
 
-    func render(_ face: HomeReviewTurn.Face, revealed: Bool, media: URL) async throws -> HomeReviewSnapshot.RenderedFace? {
+    func render(_ face: HomeReviewTurn.Face, revealed: Bool, media: URL, pool: Pool? = nil) async throws -> HomeReviewSnapshot.RenderedFace? {
         guard let renderer = Self.renderer else { return nil }
         let side = revealed ? face.back : face.front
         let content = side.replacingOccurrences(of: #"\[sound:[^\]]+\]"#, with: "<audio></audio>",
                                                options: [.regularExpression, .caseInsensitive])
             .replacingOccurrences(of: #"\[\[type:[^\]]+\]\]"#, with: "<input placeholder='Type in Orbit'>",
                                   options: .regularExpression)
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        configuration.setURLSchemeHandler(CardMedia(folder: media), forURLScheme: "orbit-card")
-        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 1), configuration: configuration)
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 1)
+        let web: WKWebView
+        if let warm = pool?.idle, pool?.media == media {
+            pool?.idle = nil
+            web = warm.web
+            web.frame = frame
+        } else {
+            let configuration = WKWebViewConfiguration()
+            configuration.websiteDataStore = .nonPersistent()
+            configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+            configuration.setURLSchemeHandler(CardMedia(folder: media), forURLScheme: "orbit-card")
+            web = WKWebView(frame: frame, configuration: configuration)
+        }
         web.navigationDelegate = self
         web.overrideUserInterfaceStyle = .light
-        defer { web.stopLoading() }
+        defer {
+            web.stopLoading()
+        }
         web.loadHTMLString("""
         <!doctype html><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -86,12 +116,13 @@ final class HomeReviewRenderer: NSObject, WKNavigationDelegate {
         table{max-width:100%} *{animation:none!important;transition:none!important}
         </style><body class="card">\(content)</body>
         """, baseURL: URL(string: "orbit-card://media/"))
-        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
-        while !ready {
-            guard !failed else { throw URLError(.cannotLoadFromNetwork) }
-            guard ContinuousClock.now < deadline else { throw URLError(.timedOut) }
-            try await Task.sleep(for: .milliseconds(25))
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(8))
+            navigation.continuation.finish(throwing: URLError(.timedOut))
         }
+        defer { timeout.cancel() }
+        for try await _ in navigation.stream {}
+        try Task.checkCancellation()
         // Only bundled code runs, in a world isolated from the card.
         let math = side.contains("\\") || side.contains("$") ? Self.math ?? "" : ""
         let script = math + "\n" + renderer + "\nreturn await renderCard();"
@@ -128,6 +159,7 @@ final class HomeReviewRenderer: NSObject, WKNavigationDelegate {
             ctx.scaleBy(x: scale, y: -scale)
             ctx.drawPDFPage(page)
         }
+        if pool?.media == media, !Task.isCancelled { pool?.idle = (web, self) }
         return .init(data: data, label: info["label"] as? String ?? "Card",
                      needsApp: info["needsApp"] as? Bool ?? true)
     }
