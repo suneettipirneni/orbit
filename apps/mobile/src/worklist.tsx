@@ -1,3 +1,4 @@
+import { useCardRevision } from "./card-revision";
 import { DeckMark } from "./deck-mark";
 import { useAsyncRead, type ReadResult } from "@orbit/react-hooks";
 import { router, useIsFocused } from "expo-router";
@@ -168,13 +169,17 @@ export function StudyQueue({ decks, open }: { decks: Deck[]; open: (id: string) 
 // The preview consumes just the first page. Never leave a search cursor open
 // while a user is studying, or when they switch decks mid-request.
 async function recent(deck: string | undefined) {
-  const page = await cardBrowser.preview("", deck ?? null);
-  return page.rows.slice(0, deck ? 6 : 4);
+  const page = await cardBrowser.preview("", deck ?? null, deck ? 6 : 4);
+  return page.rows;
 }
 
 export function RecentCards({ deck }: { deck?: Deck }) {
   const focused = useIsFocused();
-  const { source } = useAsyncRead(recent, deck?.deckId, undefined, { enabled: focused });
+  const revision = useCardRevision();
+  const { source } = useAsyncRead(recent, deck?.deckId, revision, {
+    enabled: focused,
+    reuseOnResume: true,
+  });
   return (
     <View style={[s.panel, { flexGrow: 1 }]}>
       <CardHeader inset title="Recently added">

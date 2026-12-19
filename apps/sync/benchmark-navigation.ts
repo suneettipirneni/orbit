@@ -1,3 +1,5 @@
+import { frameSamples, traceFrames } from "./test/navigation/frames.ts";
+import { ownerDiagnostics, rendererDiagnostics } from "./test/navigation/diagnostics.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright-core";
@@ -7,7 +9,10 @@ import { fixture } from "./test/fixture.ts";
 import { modes, profile, seed } from "./test/navigation/profile.ts";
 import { navigation, search } from "./test/navigation/timing.ts";
 
-const repetitions = Number(process.env.ORBIT_NAV_SAMPLES ?? 500);
+const frames = process.env.ORBIT_NAV_FRAMES === "1";
+if (frames && process.env.ORBIT_NAV_TRACE === "1")
+  throw Error("Capture frame and forced-layout traces separately");
+const repetitions = Number(process.env.ORBIT_NAV_SAMPLES ?? (frames ? 24 : 500));
 const launches = Number(process.env.ORBIT_NAV_LAUNCHES ?? 2);
 assert([repetitions, launches].every((n) => Number.isSafeInteger(n) && n > 0));
 function summary(values: number[]) {
@@ -23,7 +28,12 @@ for (const mode of modes) {
     const searches: number[] = [];
     for (let i = 0; i < launches; i++) {
       const { databasePath, network, loss } = await profile(fixture(t), source, mode);
-      const engine = startWorkspaceEngine({ databasePath, profile: "Benchmark" });
+      const owner = process.env.ORBIT_NAV_TRACE === "1" ? ownerDiagnostics() : undefined;
+      const engine = startWorkspaceEngine(
+        { databasePath, profile: "Benchmark" },
+        undefined,
+        owner?.launch,
+      );
       // Hold both exchange calls past the final frame. No retry timeout
       // can make a blocked render look responsive under this condition.
       let release!: () => void;
@@ -66,8 +76,20 @@ for (const mode of modes) {
             requests[command] = (requests[command] ?? 0) + 1;
           }
         });
+        const renderer = owner && (await rendererDiagnostics(page));
         await page.goto(api.url, { waitUntil: "domcontentloaded" });
-        await page.locator('[data-destination="Deck library"]').first().waitFor();
+        // Locator retries back off by hundreds of milliseconds. Sample on
+        // each frame so the cold number reflects the populated UI.
+        await page.waitForFunction(
+          () => !!document.querySelector('[data-destination="Deck library"]'),
+        );
+        const initialJs = await page.evaluate(() =>
+          performance
+            .getEntriesByType("resource")
+            .filter((entry) => entry.name.endsWith(".js"))
+            .reduce((sum, entry) => sum + (entry as PerformanceResourceTiming).decodedBodySize, 0),
+        );
+        await renderer?.capture("startup");
         const phases: number[] = [];
         if (mode === "storm") {
           await page.exposeFunction("setRelayOnline", (online: boolean) => {
@@ -75,7 +97,33 @@ for (const mode of modes) {
             network!.setOnline(online);
           });
         }
+        const stop = frames && (await traceFrames(page));
         const result = await navigation(page, repetitions);
+        if (stop) {
+          const events = await stop();
+          const budget = (times: number[]) => ({
+            ...(times.length ? summary(times) : { n: 0 }),
+            missing: repetitions - times.length,
+            under60Hz: times.filter((ms) => ms < 1000 / 60).length,
+            under120Hz: times.filter((ms) => ms < 1000 / 120).length,
+          });
+          for (const destination of ["browser", "library"] as const) {
+            const { clicks, dom, main, presentation } = frameSamples(events, destination);
+            assert.equal(clicks, repetitions);
+            console.log(
+              JSON.stringify({
+                mode,
+                i,
+                destination,
+                clicks,
+                dom: budget(dom),
+                main: budget(main),
+                presentation: budget(presentation),
+              }),
+            );
+          }
+        }
+        await renderer?.capture("navigation");
         network?.check();
         loss?.check();
         if (mode === "storm") {
@@ -95,10 +143,17 @@ for (const mode of modes) {
           assert.equal(status.pending, 0);
         }
         const grids = requests.browseCardGrid;
-        searches.push(...(await search(page)));
+        const samples = await search(page);
+        searches.push(...samples);
         // Searches use a different result set but the same sidebar. No
         // writes occur in this fixture, so extra reads indicate lost reuse.
         assert.equal(grids, 1);
+        if (mode === "local") {
+          assert.equal(requests.library, 1);
+          assert.equal(requests.browseCardGrid, grids + samples.length);
+          // One overview and one full report, regardless of tab switches.
+          assert.equal(requests.statistics, 2);
+        }
         assert.equal(requests.browserSidebarCatalog, 1);
         assert.deepEqual(errors, []);
         if (mode === "healthy") assert(replies.includes(200), JSON.stringify(replies));
@@ -109,11 +164,23 @@ for (const mode of modes) {
           assert(requests.orbitMediaStep > 0);
           assert.deepEqual(replies, []);
         }
+        if (renderer && owner) {
+          await renderer.capture("search");
+          console.log(
+            JSON.stringify({
+              mode,
+              i,
+              owner: owner.report(summary),
+              renderer: await renderer.report(summary),
+            }),
+          );
+        }
         runs.push(result);
         console.log(
           JSON.stringify({
             mode,
             i,
+            initialJs,
             cold: result.cold,
             firstBrowser: result.firstBrowser,
             firstReturn: result.firstReturn,
@@ -138,6 +205,10 @@ for (const mode of modes) {
         search: summary(searches),
         browser: summary(runs.flatMap((r) => r.browser)),
         library: summary(runs.flatMap((r) => r.decks)),
+        paced: process.env.ORBIT_NAV_PACED === "1",
+        settled: process.env.ORBIT_NAV_SETTLED === "1",
+        trace: process.env.ORBIT_NAV_TRACE === "1",
+        steps: process.env.ORBIT_NAV_TRACE === "1" && process.env.ORBIT_NAV_STEPS === "1",
       }),
     );
   });

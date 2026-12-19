@@ -7,6 +7,7 @@ import {
   withCovers,
   workspaceDecks,
   type Deck,
+  type Preferences,
 } from "../src/home/index.ts";
 
 test("calendar days follow the scheduler's local rollover across both clock changes", () => {
@@ -81,4 +82,53 @@ test("Home joins covers by deck ID, preserves limits and fills empty forecast da
   assert.equal(home.savedSearches.Pending, "is:due");
   assert.equal(home.flagLabels["1"], "Star");
   assert.deepEqual(workspaceDecks(home.decks).deckCovers, [["Science::Earth", art]]);
+});
+
+test("Home retains untouched rows through refreshes, grades and cover changes", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const row: Deck = {
+    deckId: "1",
+    name: "A",
+    newCount: 1,
+    learnCount: 0,
+    reviewCount: 0,
+    filtered: false,
+    totalIncludingChildren: 1,
+    children: [],
+  };
+  const art = { tone: "iris", scene: "city", symbol: "geology", lettering: "serif" } as const;
+  const tree = [
+    { ...row, children: [{ ...row, deckId: "2", name: "Child" }] },
+    { ...row, deckId: "3", name: "B" },
+  ];
+  let cover = true;
+  const home = client.preload(
+    homeQuery({
+      decks: async () => structuredClone(tree),
+      preferences: async (): Promise<Preferences> => ({
+        orbitDeckCovers: cover ? { 1: { ...art } } : {},
+        savedFilters: {},
+        flagLabels: {},
+      }),
+      timing: async () => ({ today: 1, cutoff: 1800000000 }),
+      forecast: async () => [],
+      reviews: async () => [],
+    }),
+  );
+  await home.ready;
+  const first = home.getSnapshot()!;
+  await home.refresh();
+  assert.equal(home.getSnapshot(), first);
+  tree[0].children[0].newCount = 0;
+  await home.refresh();
+  const graded = home.getSnapshot()!;
+  assert.equal(graded.decks[1], first.decks[1]);
+  assert.equal(graded.decks[0].children[0].newCount, 0);
+  assert.equal(first.decks[0].children[0].newCount, 1);
+  assert.equal(graded.decks[0].art, first.decks[0].art);
+  cover = false;
+  await home.refresh();
+  assert.equal(home.getSnapshot()!.decks[0].children[0].inheritedArt, undefined);
+  assert.deepEqual(graded.decks[0].children[0].inheritedArt, art);
 });

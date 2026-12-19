@@ -801,6 +801,21 @@ export interface Commands
     output: NoteResults;
   };
   noteDetails: { input: { noteId: number }; output: NoteDetails };
+  cardInspector: {
+    input: { cardId: number };
+    output: Pick<
+      CardInfo,
+      | "question"
+      | "fields"
+      | "questionMedia"
+      | "answerMedia"
+      | "tags"
+      | "reviews"
+      | "lapses"
+      | "intervalDays"
+      | "log"
+    > & { logCount: number };
+  };
   cardInfo: { input: { cardId: number }; output: CardInfo };
   reviewCardInfo: { input: { position: ReviewCardPosition }; output: CardInfo | null };
   cardFields: { input: { cardId: number }; output: CardFields };

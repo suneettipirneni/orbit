@@ -48,6 +48,7 @@ function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: num
         showsHorizontalScrollIndicator={false}
         style={edge}
         data={decks}
+        removeClippedSubviews
         windowSize={3}
         initialNumToRender={4}
         decelerationRate="fast"

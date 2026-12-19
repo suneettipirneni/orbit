@@ -9,10 +9,10 @@ import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { deckQuery } from "./deck-query";
 import { StudyOutlook } from "./study-outlook";
 import { MetricStrip } from "./metric-strip";
-import { useStatistics } from "../statistics/use-statistics";
+import type { useOutlook } from "../statistics/use-statistics";
 import { OrganizePanel } from "./organization/organize-panel";
 import { useDeckOrganization } from "./organization/use-deck-organization";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Activity, Suspense, useEffect, useRef, useState } from "react";
 import { DeckCustomizer } from "./deck-customizer";
 import { LibraryHeading } from "./library-heading";
 import type { DeckRow, Library, NativeAction } from "@orbit/contracts";
@@ -29,6 +29,7 @@ interface Props {
   data: Library & { desktop: boolean; fetchedAt: number };
   deck?: DeckRow;
   active: boolean;
+  outlook: ReturnType<typeof useOutlook>;
   browseCard: (id: number) => void;
   browseDeck: (id?: number) => void;
   showStatistics: (id: number) => void;
@@ -79,6 +80,7 @@ export function DeckLibrary({
   data,
   deck,
   active,
+  outlook,
   manageFields,
   browseDeck,
   browseCard,
@@ -105,9 +107,6 @@ export function DeckLibrary({
   const ready = (d: DeckRow) => d.new + d.learning + d.review > 0;
   const nextDeck = deck && ready(deck) ? deck : top.find(ready);
   useIdleReviewer(data.desktop && active && !!nextDeck);
-  // A paired owner can prove that only deck names or note text
-  // changed. Older and unpaired owners still refresh on each fetch.
-  const outlook = useStatistics(7, undefined, data.outlookRevision ?? data.fetchedAt);
   const scheduled = useScheduledCards(
     deck ? deckQuery(data.decks, deck.id) : "",
     data.fetchedAt,
@@ -120,7 +119,7 @@ export function DeckLibrary({
     !data.reviewed &&
     !outlook.data?.history.some((day) => day.answers.some(Boolean));
   return (
-    <div className="library-workspace">
+    <div className="library-workspace" aria-hidden={!active || undefined}>
       <div className="workspace-body">
         <div className="library-column">
           <div className="content">
@@ -130,9 +129,11 @@ export function DeckLibrary({
               newDeck={onCreate}
               addNote={() => native("addNote")}
             />
-            <AccessNotice />
-            <ConflictNotice />
-            {!data.desktop && <AttachmentHistory />}
+            <Activity mode={active ? "visible" : "hidden"}>
+              <AccessNotice />
+              <ConflictNotice />
+              {!data.desktop && <AttachmentHistory />}
+            </Activity>
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -191,6 +192,7 @@ export function DeckLibrary({
               </div>
               <div className="study-worklist">
                 <DeckTable
+                  active={active}
                   tree={tree}
                   action={data.desktop ? "study" : "browse"}
                   open={data.desktop ? (id) => native("study", id) : browseDeck}
@@ -292,7 +294,7 @@ export function DeckLibrary({
           )
         )}
       </div>
-      {editingCover && tree.paths.has(editingCover.id) && (
+      {active && editingCover && tree.paths.has(editingCover.id) && (
         <DeckCustomizer
           deckId={editingCover.id}
           path={tree.paths.get(editingCover.id)!}

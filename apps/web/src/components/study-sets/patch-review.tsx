@@ -3,7 +3,7 @@ import { TableCell, TableRow } from "@orbit/ui/components/ui/table";
 import { CardGrid } from "../card-browser/grid/card-grid";
 import { useGridOptions } from "../card-browser/grid/grid-options";
 import type { CardGridResults, CardSort } from "@orbit/contracts";
-import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo } from "react";
 import type { PatchDecision, PatchPreview, PatchStatus } from "@orbit/contracts";
 import {
   Dialog,
@@ -26,48 +26,7 @@ const labels: Record<PatchStatus, string> = {
 };
 const size = 50;
 const noExtend = () => {};
-export function PatchInbox({ refresh }: { refresh: () => void }) {
-  const [preview, set] = useState<PatchPreview | null>(null);
-  const [error, fail] = useState("");
-  const pending = useRef<AbortController | null>(null);
-  const load = useCallback(() => {
-    pending.current?.abort();
-    const controller = new AbortController();
-    pending.current = controller;
-    return request("studyPatchPreview", {}, controller.signal).then(
-      (next) => {
-        if (!controller.signal.aborted) set(next);
-      },
-      (e) => {
-        if (!controller.signal.aborted) fail(e.message);
-      },
-    );
-  }, []);
-  useEffect(() => {
-    window.addEventListener("orbit:studyPatch", load);
-    void load();
-    return () => {
-      window.removeEventListener("orbit:studyPatch", load);
-      pending.current?.abort();
-    };
-  }, [load]);
-  async function decide(input: PatchDecision) {
-    fail("");
-    try {
-      await request("decideStudyPatch", input);
-      if (input.action !== "cancel") refresh();
-    } catch (e) {
-      fail((e as Error).message);
-    }
-    await load();
-  }
-  return preview ? (
-    <Review key={preview.token} preview={preview} error={error} decide={decide} />
-  ) : error ? (
-    <p role="alert">{error}</p>
-  ) : null;
-}
-function Review({
+export default function Review({
   preview,
   error,
   decide,

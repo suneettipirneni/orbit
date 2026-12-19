@@ -96,7 +96,12 @@ export function StatisticsBody({
   // Use the chart column boundary for the summary metrics above it.
   const plotWidth = columns ? (width - 20) * 0.56 : undefined;
   // Let long values and Dynamic Type move a tile onto its own row.
-  const tile = { minWidth: 145, maxWidth: "100%", flexGrow: 1, flexShrink: 1 } as const;
+  const tile = {
+    minWidth: fontScale > 1.15 ? "100%" : 145,
+    maxWidth: "100%",
+    flexGrow: 1,
+    flexShrink: 1,
+  } as const;
   const days = data.days;
   const day = days.find((d) => d.date === selected);
   const counts = days.map((d) => sum(d.ratings));

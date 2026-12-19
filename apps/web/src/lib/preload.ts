@@ -17,6 +17,12 @@ export function preload<T>(promise: Promise<T>): Promise<T> & ReactPromise<T> {
   return result;
 }
 
+// A value already in memory can be consumed during this render, before
+// promise reactions run. Keep React's thenable protocol in one place.
+export function fulfilled<T>(value: T) {
+  return Object.assign(Promise.resolve(value), { status: "fulfilled" as const, value });
+}
+
 export async function waitForPreload(read: Promise<unknown>, budget: number) {
   let timeout: number | undefined;
   await Promise.race([

@@ -13,7 +13,7 @@ function fixture() {
       return JSON.stringify({ token, total: ids.length });
     },
     async readCardPage(token, offset, before, limit) {
-      assert.equal(limit, 60);
+      assert.ok(limit > 0 && limit <= 60);
       if (token && !open.has(token)) throw Error("Search ended");
       assert.equal(before, token || offset === 0 ? null : ids[offset - 1]);
       const page = ids.slice(offset, offset + limit);
@@ -88,4 +88,29 @@ test("empty pages stop and a failed first read releases its snapshot", async () 
   };
   await assert.rejects(browser.browse("test", "", null), /Lost profile/);
   assert.equal(open.size, 0);
+});
+
+test("small previews request only visible cards and close filtered cursors", async () => {
+  const { browser, host, open, ids } = fixture();
+  const read = host.readCardPage;
+  const limits: number[] = [];
+  host.readCardPage = (...args) => {
+    limits.push(args[3]);
+    return read(...args);
+  };
+  for (const [term, deck, limit] of [
+    ["", null, 4],
+    ["", "1", 6],
+    ["note:Basic", null, 1],
+  ] as const) {
+    const preview = await browser.preview(term, deck, limit);
+    assert.equal(preview.total, ids.length);
+    assert.deepEqual(
+      preview.rows.map((r) => r.id),
+      ids.slice(0, limit),
+    );
+    assert.equal(open.size, 0);
+  }
+  await browser.browse("", "", null);
+  assert.deepEqual(limits, [4, 6, 1, 60]);
 });

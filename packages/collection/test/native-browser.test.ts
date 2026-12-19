@@ -96,3 +96,44 @@ test("default grid windows match Anki IDs, clamp pages and see changes immediate
   assert.equal(routes.cardGridSource({ ...input, query: '"Window 12"' }).total, 1);
   assert.equal(routes.noteGridSource({ ...input, scope: "suspended" }).total, 0);
 });
+
+test("inspecting cards leaves scheduling data untouched and matches the latest Card Info entries", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "orbit-inspector-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  using core = openCollection(join(dir, "collection.anki2"), { create: true });
+  const routes = browserCommands(core);
+  const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+  const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
+  note.fields = ["<b>Planet</b>", "Earth"];
+  const { noteId } = core.invoke<{ noteId: string }>("AddNote", { note, deckId: 1 });
+  const cardId = Number(core.invoke<{ cids: string[] }>("CardsOfNote", { nid: noteId }).cids[0]);
+  assert.equal(routes.cardInspector({ cardId }).logCount, 0);
+  core.query("UPDATE cards SET type=2,queue=2,reps=12,lapses=2,ivl=14,data='' WHERE id=?", [
+    cardId,
+  ]);
+  for (let i = 0; i < 12; i++)
+    core.query("INSERT INTO revlog VALUES (?,?,-1,?,14,7,2500,?,1)", [
+      Date.now() - (12 - i) * 86400000,
+      cardId,
+      1 + (i % 4),
+      3000 + i * 1000,
+    ]);
+  const before = core.query("SELECT * FROM cards");
+  const preview = routes.cardInspector({ cardId });
+  assert.deepEqual(core.query("SELECT * FROM cards"), before);
+  const full = routes.cardInfo({ cardId });
+  assert.deepEqual(core.query("SELECT * FROM cards"), before);
+  assert.equal(preview.logCount, 12);
+  assert.deepEqual(preview.log, full.log.slice(0, 8));
+  for (const key of [
+    "fields",
+    "question",
+    "questionMedia",
+    "answerMedia",
+    "tags",
+    "reviews",
+    "intervalDays",
+    "lapses",
+  ] as const)
+    assert.deepEqual(preview[key], full[key]);
+});

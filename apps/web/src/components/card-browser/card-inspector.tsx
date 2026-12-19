@@ -1,3 +1,4 @@
+import type { prepareFace } from "../card-preview/use-preview-face";
 import { InlineCardPreview } from "../card-preview/inline-card-preview";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
@@ -12,12 +13,13 @@ import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { request } from "../../lib/api";
 import { FieldValues } from "./note-fields";
-import { type InspectorRead, useBrowserDetails, loadCardInfo } from "./use-note-fields";
+import { type InspectorRead, useBrowserDetails, loadCardInspector } from "./use-note-fields";
 import { InspectorHistory } from "./inspector-history";
 import { SideMedia } from "../card-info/side-media";
 
 interface Props {
-  prepared?: InspectorRead<Awaited<ReturnType<typeof loadCardInfo>>>;
+  initialPreview?: ReturnType<typeof prepareFace>;
+  prepared?: InspectorRead<Awaited<ReturnType<typeof loadCardInspector>>>;
   mark: ReactNode;
   navigation: ReactNode;
   focusCommands?: string;
@@ -46,6 +48,7 @@ export function CardInspector({
   open,
   desktop,
   revision,
+  initialPreview,
   prepared,
   previewSearch,
   previewCommand,
@@ -60,7 +63,7 @@ export function CardInspector({
     fields: info,
     boundary,
     error,
-  } = useBrowserDetails(loadCardInfo, card.id, revision, prepared);
+  } = useBrowserDetails(loadCardInspector, card.id, revision, prepared);
   const question = info?.question || card.question;
   function preview(signal: AbortSignal) {
     setEditError(undefined);
@@ -82,7 +85,12 @@ export function CardInspector({
           failure={() => null}
         >
           {(info) => (
-            <InlineCardPreview cardId={card.id} revision={revision} alternate="Fields">
+            <InlineCardPreview
+              initial={initialPreview}
+              cardId={card.id}
+              revision={revision}
+              alternate="Fields"
+            >
               <div className="inspector-answer inspector-reading">
                 <FieldValues fields={info.fields} />
                 <SideMedia media={info.questionMedia} />

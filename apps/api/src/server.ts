@@ -1021,7 +1021,10 @@ export async function listen(
         );
       } else if (command === "cardFields" && Number.isSafeInteger(input?.cardId))
         result = await cardFields(input.cardId);
-      else if (command === "cardInfo" && Number.isSafeInteger(input?.cardId))
+      else if (
+        (command === "cardInspector" || command === "cardInfo") &&
+        Number.isSafeInteger(input?.cardId)
+      )
         result = await call(command, { cardId: input.cardId });
       else if (command === "noteDetails" && Number.isSafeInteger(input?.noteId))
         result = await reads.current(

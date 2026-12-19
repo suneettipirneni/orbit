@@ -2,14 +2,19 @@ import { router } from "expo-router";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { sum, type Library } from "./collection";
 import { Ring, StudyMetric } from "./study-charts";
-import { color, Icon, Legend, names, phaseCounts, phases, s, Week } from "./ui";
+import { color, Icon, Legend, names, phases, s, Week } from "./ui";
 
 export function Today({ data, expanded }: { data: Library; expanded?: boolean }) {
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale > 1.35 || width < 365;
   // The scheduler already includes each root's descendants. Show the mix
   // of available cards, without assuming a daily goal or counting repeats.
-  const counts = names.map((_, i) => sum(data.decks.map((d) => phaseCounts(d)[i])));
+  const counts = [0, 0, 0];
+  for (const deck of data.decks) {
+    counts[0] += deck.newCount;
+    counts[1] += deck.learnCount;
+    counts[2] += deck.reviewCount;
+  }
   const total = sum(counts);
   const answers = data.days.map((day) => sum(day.ratings));
   const time = data.days.map((day) => day.seconds);

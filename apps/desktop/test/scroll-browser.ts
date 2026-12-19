@@ -4,12 +4,12 @@ import type { Page } from "playwright-core";
 export async function scrollBrowser(page: Page, edge: "start" | "end", total = 52) {
   const viewport = page.locator(".browser-table").locator("..");
   if (edge === "end") {
-    while (
-      Number(await page.locator("[data-loaded-rows]").getAttribute("data-loaded-rows")) < total
-    ) {
-      const before = Number(
-        await page.locator("[data-loaded-rows]").getAttribute("data-loaded-rows"),
-      );
+    const loaded = page.locator("[data-loaded-rows]");
+    for (;;) {
+      // The last page can arrive between two Playwright calls. Compare
+      // and wait against the same snapshot, even if it arrives mid-scroll.
+      const before = Number(await loaded.getAttribute("data-loaded-rows"));
+      if (before >= total) break;
       await viewport.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });

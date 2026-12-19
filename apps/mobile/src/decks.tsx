@@ -334,6 +334,7 @@ export function DeckList({
         ]}
         data={rows}
         keyExtractor={deckKey}
+        removeClippedSubviews
         windowSize={7}
         initialNumToRender={10}
         ListHeaderComponent={

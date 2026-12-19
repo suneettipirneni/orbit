@@ -10,14 +10,14 @@ function loadReport(input: Commands["statistics"]["input"], signal: AbortSignal)
 function loadHours(input: Commands["hourlyReviews"]["input"], signal: AbortSignal) {
   return request("hourlyReviews", input, signal);
 }
-export function useStatistics(
-  days: StatisticsDays,
-  deckId: number | undefined,
-  revision: number | string,
-) {
-  const input = useMemo(() => ({ days, deckId }), [days, deckId]);
-  return useAsyncRead(loadReport, input, revision, { reuseOnResume: true });
+// Keep an in-flight overview alive across short visits to other tabs. A
+// hidden library should not start a fresh scan for each edit in the browser.
+export function useOutlook(active: boolean, revision: number | string) {
+  const [visibleRevision, setRevision] = useState(revision);
+  if (active && visibleRevision !== revision) setRevision(revision);
+  return useAsyncRead(loadReport, outlookInput, visibleRevision, { reuseOnResume: true });
 }
+const outlookInput = { days: 7 } as const;
 export function useHourlyReviews(days: HourlyPeriod, search: string, revision: number) {
   const input = useMemo(() => ({ days, search }), [days, search]);
   return useAsyncRead(loadHours, input, revision, { keepPrevious: true });

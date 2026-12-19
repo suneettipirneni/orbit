@@ -1,3 +1,4 @@
+import { coverAt, deckIndex } from "../src/deck-index";
 import { type DeckArt, defaultDeckArt, coverGroups } from "@orbit/contracts";
 import { CoverPicker } from "../src/cover-picker";
 import { defaultTone } from "../src/cover-art";
@@ -11,7 +12,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Cover } from "../src/custom-cover";
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
-import { study, report, flatten } from "../src/collection";
+import { study, report } from "../src/collection";
 import { s } from "../src/ui";
 
 export default function DeckName() {
@@ -26,13 +27,16 @@ export default function DeckName() {
   const { data, error } = useLibrary();
   const [draft, setDraft] = useState<DeckArt | null>();
   const [created, setCreated] = useState<string>();
-  const rows = flatten(data?.decks ?? []);
-  const deck = rows.find((d) => d.deckId === id);
+  const index = data && deckIndex(data.decks);
+  const deck = id && index ? index.byId.get(id) : undefined;
   const current = deck?.art;
   const title = (customize ? (deck?.path ?? name) : name).trim();
-  const parent = rows.filter((d) => d.art && title.startsWith(d.path + "::")).at(-1);
+  const parent =
+    data && title.includes("::")
+      ? coverAt(data.decks, title.slice(0, title.lastIndexOf("::")))
+      : undefined;
   const selected = draft === undefined ? current : draft;
-  const art = selected ?? parent?.art ?? defaultDeckArt(defaultTone(title));
+  const art = selected ?? parent ?? defaultDeckArt(defaultTone(title));
   const [saved, compare] = useState<string>();
   const { pending: busy, run } = useButtonAction();
   const write = useCollectionWrite();

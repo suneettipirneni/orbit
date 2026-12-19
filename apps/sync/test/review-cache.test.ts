@@ -9,7 +9,8 @@ import { devices } from "./three-devices.ts";
 
 // Earlier versions of CardStats filled in a missing last-review timestamp
 // outside a transaction. Quit before the next save and only this device
-// has the extra field. Reproduce that write with Anki's original reader.
+// has the extra field. The current reader must leave the row untouched.
+// Seed the exact legacy representation before reopening with sync enabled.
 async function upgraded(t: TestContext, override?: string) {
   const group = await devices(t);
   const {
@@ -22,6 +23,8 @@ async function upgraded(t: TestContext, override?: string) {
   {
     using old = openCollection(path);
     old.invoke("CardStats", { cid });
+    assert.deepEqual(old.query("SELECT data FROM cards WHERE id=?", [cid]), [["{}"]]);
+    old.query("UPDATE cards SET data=json_set(data,'$.lrt',0) WHERE id=?", [cid]);
     assert.deepEqual(old.query("SELECT data FROM cards WHERE id=?", [cid]), [['{"lrt":0}']]);
     if (override) old.query("UPDATE cards SET data=? WHERE id=?", [override, cid]);
   }
@@ -87,7 +90,13 @@ test("an old timestamp from an actual review merges alongside an independent fla
   copyFileSync(path, copy);
   {
     using old = openCollection(copy);
+    const before = old.query("SELECT data FROM cards WHERE id=?", [cid]);
     old.invoke("CardStats", { cid });
+    assert.deepEqual(old.query("SELECT data FROM cards WHERE id=?", [cid]), before);
+    old.query("UPDATE cards SET data=json_set(data,'$.lrt',?) WHERE id=?", [
+      Math.trunc(at / 1000),
+      cid,
+    ]);
     assert.deepEqual(old.query("SELECT json_extract(data,'$.lrt') FROM cards WHERE id=?", [cid]), [
       [Math.trunc(at / 1000)],
     ]);

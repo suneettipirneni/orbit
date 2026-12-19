@@ -1,0 +1,386 @@
+# Orbit performance pass · December 19, 2026
+
+## What changed
+
+Opening Card Info used to populate a missing last-review timestamp on disk
+for an unpaired profile. That write could invalidate the library, statistics,
+sidebar and grid while navigating. The native build now derives the timestamp
+in memory on all profiles. A regression test compares the complete card row
+before and after the inspector and full statistics calls. The inspector also
+skips the FSRS history calculation. Anki still reads the card's log, but only
+the latest eight events and the total count go to the renderer.
+
+The workspace starts its local read alongside the code download, displays
+progress while it is pending, and subscribes directly to first publication.
+The browser, deck builder and patch review load on demand. The profile owns the
+outlook and the opening page's inspector. A revision change invalidates them.
+Live frames and typed answers remain specific to each visit.
+
+On iOS, the native table feed handles edits and one clock handles elapsed
+time. Focus changes share a deadline, so rapid switches cannot delay a tick.
+The unfiltered browser retains its primary-key cursor until a write or reset.
+Filtered searches still release native cursors on blur. Home reuses unchanged
+snapshot branches, and a weakly held index serves deck and artwork lookups.
+Only bundled cover vectors share a bounded parse cache.
+
+## First pass on local navigation
+
+Compared with 711bb36 on the same Mac, using the production web renderer,
+Chrome 159.0.8154.110, reduced motion, a 1360 × 900 viewport, a local API
+and release collection engine. Each launch used a new browser and a fresh
+copy of a generated 500-deck collection with 100,000 cards and 1,000,000
+reviews. Both runs used frame polling. The timer waits for populated,
+hit-testable content and a paint opportunity. Cold time begins at page
+navigation, excluding process launch. The results are local samples and can
+vary with machine load.
+
+| Operation            | Samples per build | Baseline median | First pass median |
+| -------------------- | ----------------: | --------------: | ----------------: |
+| Cold library         |                 5 |        504.8 ms |          221.0 ms |
+| First browser        |                 5 |        216.5 ms |          169.3 ms |
+| First library return |                 5 |         33.5 ms |           46.0 ms |
+| First Statistics     |                 5 |        139.1 ms |          105.8 ms |
+| Submitted search     |                25 |        107.5 ms |           91.4 ms |
+| Warm browser         |                60 |         42.0 ms |           46.6 ms |
+| Warm library         |                60 |         26.7 ms |           28.1 ms |
+
+Initial decoded JS fell from 1,392,730 to 1,010,083 bytes. For 12 round trips
+and five searches the library went from six reads to one, the grid from 11 to
+six, statistics from 16 to two and the sidebar catalog from five to one.
+The warm medians were slower in this comparison. The browser p95 went from
+68.2 to 66.3 ms and the library p95 from 32.3 to 38.1 ms.
+
+### Interleaved verification
+
+To check for changes in host load, I rebuilt 711bb36 separately and ran
+four pairs of two-launch batches, reversing the order every pair. Both
+builds used the updated timer. Only the baseline omitted the new assertions
+on redundant reads, so its existing invalidations were measurable.
+
+| Operation            |       Original |      Updated |
+| -------------------- | -------------: | -----------: |
+| Cold library         |       505.6 ms |     192.5 ms |
+| First browser        |       216.6 ms |     131.8 ms |
+| First Statistics     |       133.2 ms |      93.9 ms |
+| First library return |        33.5 ms |      33.9 ms |
+| Search               | 105.6–106.6 ms | 74.0–86.8 ms |
+| Warm browser         |   41.1–42.1 ms | 39.4–46.4 ms |
+| Warm library         |   25.3–27.2 ms | 27.7–28.8 ms |
+
+Single figures are medians over eight launches. Ranges show the four
+batch medians, each covering ten searches or 24 warm visits per destination.
+Cold start, first opens and search improved consistently. The warm browser
+results overlap, and the warm library return was modestly slower.
+
+### Additional diagnostics
+
+Separate Chrome runs with instrumentation enabled recorded zero collection
+commits, six inspector requests including five searches and one long task
+each. After garbage collection the 40 and 200 round-trip runs retained 17.18
+and 17.94 MB of JS heap respectively, both with 2,413 DOM nodes, 925 listeners
+and two documents. This checks for large retention trends over the sampled
+interval. It cannot exclude a small leak. The 200-loop browser and library
+p95s were 57.1 and 34.2 ms. The renderer spent 5.27 s in script and 4.60 s
+recalculating styles cumulatively, including startup and search.
+
+A short selector trace recorded 2.44 million match attempts over four
+round trips and the initial route changes. The cost was spread across
+selectors. The most expensive individual rule, the shared thin scrollbar
+style, accounted for about 5% of measured selector time. The tracing
+overhead was substantial, so these results only identify where work went.
+
+A separate Electron tour visited Study sets, Time Machine, Note types, Collection
+media, Collection tools, Backups, Sync, Settings, Statistics, Card browser and
+Deck library three times. Each pass ended at 1,511 DOM nodes and 499 listeners.
+The browser was the most expensive destination. The final visit requested
+a new frame and face while reusing the grid, sidebar and inspector.
+
+The rich review workload ran 40 turns per combination of local or stalled sync
+and full or reduced motion. All 160 turns had feedback, with zero blank frames
+and zero long tasks during the measured intervals. The note benchmark verified
+1,000 saves with reopen per condition across local, healthy, offline, stalled,
+lost-reply and reconnect runs. Reconnect was rerun separately after temporary
+storage filled. Note timings during storage pressure are unsuitable for a
+latency comparison.
+
+## Warm navigation follow-up
+
+The library regression had two parts. In a 24-loop comparison the original
+renderer requested the overview 25 times and regularly showed its fallback
+when the deck rows became usable. The first pass reused the overview and
+returned with a populated chart. Removing chart paint alone saved very little.
+React still had to reconnect effects, remeasure the table and recalculate
+styles across the library on each switch. The old timer checked a deck row
+and could finish before the overview was present.
+
+On wide screens the library now keeps its measured layout. CSS skips the
+inactive subtree and clips its box out of hit testing. Keyboard shortcuts,
+dialogs and notice subscriptions follow the active destination. Compact
+screens retain the previous hide and restore behavior. The Electron test
+checks focus exclusion, search text and the deck under the pointer after a
+round trip.
+
+The browser was rebuilding the tree and grid even when the data was warm.
+A CPU profile attributed 38% of non-idle samples to stacks through scrollTo,
+including forced layout. In an intermediate allocation profile, per-item
+context menus accounted for about 23% of sampled bytes including children.
+The browser now uses one tree menu, shares immutable hierarchy indexes, and
+reads an already loaded catalog synchronously. Native row controls avoid
+per-cell subscriptions. Both tables budget overscan by height. The grid
+skips redundant initial scrolling and checks pagination after layout, so a
+hidden table cannot request an extra page during search.
+
+### Renderer work
+
+Using the first pass as the comparison, 32 instrumented visits per destination
+gave the following medians. These samples isolate work in the renderer.
+Checking the hit target from a mutation observer can force layout, and
+collecting DevTools counters between clicks changes frame cadence.
+
+| Metric                            | First pass | After UI changes |
+| --------------------------------- | ---------: | ---------------: |
+| Library click to hit-testable row |    14.1 ms |           6.6 ms |
+| Library task time                 |    22.2 ms |          10.9 ms |
+| Library style recalculations      |         25 |                2 |
+| Browser click to hit-testable row |    28.2 ms |          22.5 ms |
+| Browser task time                 |    42.2 ms |          36.7 ms |
+| Browser style recalculations      |         89 |               38 |
+
+Separate V8 profiles of those builds used three warm-up round trips.
+Sampling every 150 µs over 40 trips produced 11,132 and 7,239 non-idle samples.
+Heap sampling at a 16 KiB interval over 18 trips, including objects collected
+by minor and major GC, estimated 154.6 MB and 92.4 MB allocated. These are
+estimates of transient allocations. After forced GC in the 32-visit runs,
+the JS heap occupied 17.1 MB and 15.6 MB respectively.
+
+### Full card preview
+
+The grid can be interactive well before a card appears. In the 32-visit
+UI trial all library returns had a populated chart and none of the browser
+returns had finished the preview at the row checkpoint. The native preview
+call itself took a median 0.8 ms. Starting the face and frame URL reads while
+React builds the grid still left a fresh sandbox loading the same seven
+scripts and styles from loopback on every visit.
+
+An experiment versioning just those assets looked faster on the clock.
+Checking actual requests showed all 133 asset responses still transferred
+bodies across 19 sandbox loads, totaling 10.2 MB. Server logging confirmed
+recurring requests for the bridge script. The experiment was discarded.
+
+Instead, after a preview finishes, the browser can prepare one empty sandbox
+during idle time. It expires after 15 seconds. Mounting checks the authoritative
+URL for the current profile and policy, moves the empty frame without a
+reload, then opens a fresh message channel. Templates, media, typed input
+and live card frames are never shared between visits. An immediate switch
+can cancel the idle job. The fallback loads normally when atomic DOM moves
+or idle callbacks are unavailable. This shifts startup work into idle time
+and can load one unused frame at the end of a browsing session.
+
+Each group below used 34 local round trips. The timer required a populated
+chart or a finished card frame with the loading indicator gone, followed by
+a paint opportunity. Clicks were spaced 120–136 ms apart after each sample
+to vary their position in a 60 Hz refresh cycle.
+
+| Destination          | First pass median / p95 |  UI changes only | UI and idle frame |
+| -------------------- | ----------------------: | ---------------: | ----------------: |
+| Library with outlook |          22.8 / 38.9 ms |   12.0 / 28.8 ms |    10.3 / 17.2 ms |
+| Browser with preview |        128.2 / 157.5 ms | 117.3 / 174.1 ms |    71.6 / 95.2 ms |
+
+Repeating the two endpoints in reverse order, again with 34 trips each,
+gave 18.0 → 13.3 ms for the library and 116.8 → 87.0 ms for the browser.
+The corresponding p95 times were 35.6 → 18.9 ms and 148.1 → 95.1 ms.
+Both runs improved, with different absolute timings. These are local Chrome
+samples. They do not measure display presentation, physical iOS performance
+or network sync.
+
+### Rapid switches
+
+Without the dwell or the preview requirement, 40 back-to-back warm visits
+gave the following results. Starting every click from a frame callback
+makes the end time sensitive to refresh boundaries and work from the last
+screen. Even with less CPU work and faster hit testing, the median library
+frame checkpoint regressed by 1.6 ms. Its p95 improved by 2.8 ms.
+
+| Destination | First pass median / p95 | Final median / p95 |
+| ----------- | ----------------------: | -----------------: |
+| Library row |          27.9 / 37.2 ms |     29.5 / 34.4 ms |
+| Browser row |          44.6 / 65.6 ms |     38.9 / 56.5 ms |
+
+### Where the remaining library time goes
+
+The rapid test starts each warm click inside a frame callback. It waits for
+a populated, hit-testable row and then deliberately waits one more callback.
+As a control, changing a 20 × 20 button's color in the same harness took
+33.3 ms at that checkpoint. The corresponding Chrome presentation event
+arrived in 3.9 ms. The checkpoint includes the phase of the preceding
+navigation and can obscure substantial changes in renderer work.
+
+Separate diagnostic runs on the same large local collection measured elapsed
+time from click through the end of the main frame containing the first paint
+after activation, then matched Chrome's presentation event. The earlier
+runs used the current navigation button as the activation signal. The current
+harness additionally requires the expected row, since a button highlight can
+precede content. These rapid runs allow the preview to finish later.
+
+| Destination and build               | Trips | Main frame median / p95 | Chrome presentation median / p95 |
+| ----------------------------------- | ----: | ----------------------: | -------------------------------: |
+| Library, first pass                 |    32 |          16.2 / 18.8 ms |                   33.2 / 34.0 ms |
+| Library, before isolating the queue |    32 |            7.1 / 9.3 ms |                   33.8 / 34.8 ms |
+| Library, isolated queue             |    24 |            6.3 / 7.9 ms |                   34.0 / 34.8 ms |
+| Browser, isolated queue             |    24 |          25.7 / 28.4 ms |                   44.7 / 48.3 ms |
+
+Moving shortcut ownership and changing callbacks outside the memoized table
+let unchanged rows skip sorting and reconciliation. The time to the active
+library DOM fell from 3.3 to 2.6 ms. The small regression in the old timer
+does not appear in library CPU work. The presentation delay is real in
+headless Chrome. The compositor can still be processing the preceding
+browser frame when the library finishes. A later, heavily loaded validation
+run matched all 24 populated paints. Library main frame and presentation
+medians rose to 14 and 35 ms, and browser medians to 40.1 and 60.6 ms.
+No presentation in that validation run beat 16.67 ms.
+
+For one frame at 60 Hz the entire path must fit in 16.67 ms, or 8.33 ms
+at 120 Hz. Browser remount, virtual row measurement and synchronous layout
+already exceed the 60 Hz budget before presentation. The next experiment
+is to keep just the measured grid and its scroll container mounted for a
+matching profile, query and revision. Selection, keyboard focus, observers,
+preview sandbox and editor lifetime must remain isolated per visit. Measure
+the idle cost and retained memory as well as the first displayed frame.
+Recheck the compositor delay on a real display with paced input. Switching
+routers or tuning V8 alone would leave this layout and display work intact.
+
+### Verification after the library redesign
+
+On 01871bd with the local performance changes, three new traces each
+matched 32 clicks per destination through presentation. The paced runs
+added 120–136 ms between switches. The settled run also required the
+library outlook or the browser preview to be ready. Each row shows
+median / p95 elapsed milliseconds from the click.
+
+| Destination | Input and readiness |  Main frame | Chrome presentation |
+| ----------- | ------------------- | ----------: | ------------------: |
+| Library     | Rapid, row          |  7.4 / 11.3 |         31.7 / 33.3 |
+| Library     | Paced, row          | 10.0 / 25.0 |         24.7 / 43.9 |
+| Library     | Paced, settled      |  7.7 / 12.4 |         21.1 / 29.0 |
+| Browser     | Rapid, row          | 28.4 / 33.2 |         47.6 / 53.5 |
+| Browser     | Paced, row          | 30.4 / 58.0 |         50.7 / 88.0 |
+| Browser     | Paced, settled      | 55.0 / 92.5 |         62.1 / 95.2 |
+
+All 32 rapid library returns completed their main frame within 16.67 ms.
+Across all three traces, none of the 192 switches reached presentation
+within that budget. Pausing helped median library presentation even as
+its main frame took longer, but the tail was worse. Each run used a fresh
+browser, so the difference cannot be attributed entirely to pacing.
+Browser row readiness alone already exceeded the budget before waiting
+for preview. In a separate 34-visit paced and settled run without tracing,
+the frame callback medians were 11.4 ms for Library and 65.0 ms for Browser.
+Those callbacks cannot establish when pixels were displayed.
+
+## iOS Simulator
+
+On an iPhone 18 Pro simulator with a release native host and production Hermes
+bundles, ten trips through Statistics, Browse and Decks took full Home reads
+from 21 to one. Deck JSON fell from 2,898,063 characters to 138,003. The
+unfiltered first page went from ten requests to one. This comparison isolates
+the effect of changing focus refreshes after the preview and snapshot changes.
+
+In a separate preview test, asking the bridge for four visible cards instead
+of 60 reduced the median of 35 warm page calls from 1.078 to 0.176 ms and the
+result from 5,139 to 378 characters. This measures the native page round trip
+only. JavaScript frame intervals do not establish physical display latency.
+The ordinary entry point was smoke-tested on an iPhone 17e simulator with a
+synthetic grade and return to Decks. The simulator reused a local release
+binary. A separate pairing host rebuilt the current native engine for the
+simulator. It exchanged decks, edits, reviews, progress and media with a Mac
+and matched stock Anki for FSRS, custom scheduling, filtered decks, preview
+and day rollover. Over 1,000 grade and undo pairs after warmup, simulator
+AnswerCard took 0.64 ms median and 1.50 ms p95. Undo took 0.59 ms median
+and 1.38 ms p95. Each pair reproduced the reference scheduling snapshots.
+These timings cover native calls with sync capture enabled and exclude
+queue preparation, display and network work.
+
+### Native tab timing
+
+After merging the five-tab redesign (01871bd), I used the same iPhone 18 Pro
+release simulator host with a new production Hermes bundle. These tests cover
+the tab paths and exclude the new native review keyboard view. The collection
+contained 500 decks, 100,000 cards and 1,000,000 reviews. Each run switched
+tabs 30 times through Expo followed by 30 direct RN Screens selections on
+the main thread. Dropping the first cycle leaves nine samples per tab and
+path. The warm Expo visits made no calls to the eight instrumented readers.
+Startup read the four-card preview separately from the first full Browse page.
+
+A native sample showed UIKit traversing the view hierarchy during window and
+inherited tint changes. The lists now detach clipped native cells while keeping
+the React virtualization window. Browse also takes its pushed presentation
+from the owning screen instead of subscribing to global route changes.
+
+I varied only `removeClippedSubviews` in the same test bundle. The gallery
+pair ran with the default first and the list pair with clipping first.
+The table shows default → clipped medians in milliseconds. View counts
+include the destination hierarchy after selection. The last column measures
+time from direct native dispatch to the first display-link callback with the
+destination attached to the window.
+
+| Layout  | Tab        |      Views | Expo selection | Native selection | Native attachment |
+| ------- | ---------- | ---------: | -------------: | ---------------: | ----------------: |
+| Gallery | Decks      |  423 → 343 |    78.0 → 49.8 |      37.6 → 46.6 |       49.4 → 50.0 |
+| Gallery | Browse     |  465 → 153 |    73.9 → 67.4 |      50.5 → 44.7 |       51.3 → 49.3 |
+| Gallery | Statistics |  252 → 252 |    62.5 → 57.8 |      25.6 → 42.8 |       38.2 → 43.4 |
+| List    | Decks      | 1097 → 189 |    97.6 → 71.6 |      52.3 → 28.3 |       53.6 → 49.5 |
+| List    | Browse     |  465 → 153 |    77.4 → 68.6 |      33.6 → 24.1 |       34.7 → 28.8 |
+| List    | Statistics |  252 → 252 |    67.1 → 63.4 |      25.6 → 21.9 |       27.3 → 23.2 |
+
+Browse had 67% fewer attached views and the deck list had 83% fewer.
+The gallery started with fewer views and lost 19%. All Expo medians fell,
+but the direct native gallery selection took longer and even Statistics,
+with an unchanged view count, varied between runs. Each configuration had
+only one launch. The count reduction is reproducible across both Browse
+runs. The timing differences are estimates, especially for the gallery.
+No clipped warm Decks or Browse selection met 16.67 ms on either path.
+Window attachment is an intermediate step before physical presentation.
+Physical taps, iPad split views and ProMotion still need device verification.
+
+Separate scroll checks moved the list, gallery and Browse off the first
+screen and captured the destinations after repeated switches. Visible
+rows stayed populated. The pinned gallery filters keep their transparent
+container so content scrolls beneath the pills. The scroll runs included
+user-origin events during replay and were excluded from the timing table.
+
+## Reproduction
+
+Use the [navigation fixture](../apps/sync/test/navigation/profile.ts) and
+the [build prerequisites](sync-measurements.md) for the release engine and app.
+Run timing samples separately from diagnostic runs.
+
+```sh
+ORBIT_NAV_FRAMES=1 ORBIT_NAV_LAUNCHES=1 ORBIT_NAV_SAMPLES=32 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_NAV_FRAMES=1 ORBIT_NAV_PACED=1 ORBIT_NAV_LAUNCHES=1 ORBIT_NAV_SAMPLES=32 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_NAV_FRAMES=1 ORBIT_NAV_PACED=1 ORBIT_NAV_SETTLED=1 ORBIT_NAV_LAUNCHES=1 ORBIT_NAV_SAMPLES=32 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_NAV_LAUNCHES=5 ORBIT_NAV_SAMPLES=12 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_NAV_TRACE=1 ORBIT_NAV_LAUNCHES=1 ORBIT_NAV_SAMPLES=200 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_NAV_TRACE=1 ORBIT_NAV_STEPS=1 ORBIT_NAV_LAUNCHES=1 ORBIT_NAV_SAMPLES=32 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_NAV_PACED=1 ORBIT_NAV_SETTLED=1 ORBIT_NAV_LAUNCHES=1 ORBIT_NAV_SAMPLES=34 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts
+ORBIT_REVIEW_TURNS=40 ORBIT_REVIEW_RICH=1 node --test --test-name-pattern='review local|review stalled' apps/sync/benchmark-review.ts
+node --test apps/sync/benchmark-note.ts
+node apps/desktop/test/responsiveness.ts
+```
+
+The [iOS diagnostic entry](../apps/mobile/test/navigation-entry.js) is opt-in.
+Use it as the Expo embed entry file for a separate release simulator app with
+a generated collection. It navigates ten loops and records only command names,
+timings, route names and character counts in Documents/orbit-navigation.json.
+Check that the simulator stays foregrounded and that the report timestamp
+belongs to the current run. Leave the normal app entry unchanged.
+
+For native timing, compile [the observer](../apps/mobile/test/navigation-observer.m)
+only in that disposable iPhone simulator target with ARC, UIKit, QuartzCore
+and the header search path `apps/mobile/node_modules/react-native-screens/ios/tabs/host`.
+Set `ORBIT_NAV_SIMULATOR=1` in the test launch environment. Keep the app in
+the foreground without interacting until Documents/native.json is written.
+The observer stops after the switches or 65 seconds. The report checks the
+expected selection order and origins and rejects incomplete runs.
+
+```sh
+node apps/mobile/test/navigation-report.mjs "$DOCUMENTS/orbit-navigation.json" "$DOCUMENTS/native.json"
+```

@@ -18,7 +18,20 @@ const query = (label: string, value: string): SourceNode => ({
 function section(key: Category, label: string, children: SourceNode[]): SourceNode {
   return { key, label, children };
 }
-function deckNodes(decks: DeckRow[]) {
+// Library and catalog arrays are immutable snapshots. Their hierarchy
+// survives a browser visit, while expansion and selection stay local.
+// Weak keys release even large trees when the owning snapshot is replaced.
+function bySnapshot<T>(build: (items: T[]) => SourceNode[]) {
+  const trees = new WeakMap<T[], SourceNode[]>();
+  return (items: T[]) => {
+    const cached = trees.get(items);
+    if (cached) return cached;
+    const nodes = build(items);
+    trees.set(items, nodes);
+    return nodes;
+  };
+}
+const deckNodes = bySnapshot((decks: DeckRow[]) => {
   const roots: SourceNode[] = [];
   const byId = new Map<number, { path: string; node: SourceNode }>();
   for (const deck of decks) {
@@ -34,8 +47,8 @@ function deckNodes(decks: DeckRow[]) {
     byId.set(deck.id, { path, node });
   }
   return roots;
-}
-function tagNodes(names: string[]) {
+});
+const tagNodes = bySnapshot((names: string[]) => {
   const roots: SourceNode[] = [];
   const byName = new Map<string, SourceNode>();
   for (const name of names) {
@@ -50,8 +63,8 @@ function tagNodes(names: string[]) {
     byName.set(name, node);
   }
   return roots;
-}
-function typeNodes(types: SidebarType[]): SourceNode[] {
+});
+const typeNodes = bySnapshot((types: SidebarType[]): SourceNode[] => {
   return types.map(({ name, fields, templates }) => ({
     key: "note:" + name,
     label: name,
@@ -69,7 +82,7 @@ function typeNodes(types: SidebarType[]): SourceNode[] {
       })),
     ],
   }));
-}
+});
 export function sourceNodes(
   decks: DeckRow[],
   saved: SavedSearch[],

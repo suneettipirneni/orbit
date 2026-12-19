@@ -33,7 +33,10 @@ host.resources_build_phase.add_file_reference(project.new_file(fixture)) if fixt
   end
 end
 
-sources = Dir[File.join(root, 'ios', '*.swift')].reject { |path| path.end_with?('OrbitAnkiModule.swift', 'CardSearchView.swift') }
+# The pairing host links the collection engine without Expo, like Package.swift.
+sources = Dir[File.join(root, 'ios', '*.swift')].reject do |path|
+  path.end_with?('OrbitAnkiModule.swift', 'CardSearchView.swift', 'ReviewKeysView.swift')
+end
 sources << File.join(__dir__, 'Host.swift')
 host.add_file_references(sources.map { |path| project.new_file(path) })
 tests.add_file_references(Dir[File.join(root, 'tests', '*.swift')].map { |path| project.new_file(path) })
