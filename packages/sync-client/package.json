@@ -10,8 +10,8 @@
     "./react": "./src/react/index.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "check": "tsc -p tsconfig.json",
+    "build": "tsrs -p tsconfig.build.json",
+    "check": "tsrs -p tsconfig.json",
     "coverage": "node --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 --test --test-concurrency=3 test/*.test.js",
     "test": "node --test test/*.test.js"
   },
