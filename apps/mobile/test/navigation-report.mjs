@@ -7,6 +7,7 @@ const { visits, calls } = read(process.argv[2]);
 const events = read(process.argv[3]);
 const selections = events.filter(([kind]) => kind === "selection");
 const native = events.filter(([kind]) => kind === "native");
+const writes = events.filter(([kind]) => kind === "apply");
 const frames = events.filter(([kind]) => kind === "frame");
 assert.equal(visits.length, 30);
 assert.equal(native.length, 30);
@@ -54,7 +55,15 @@ const rows = selections.map(([, accepted, key, origin, tab], index) => {
     ([, ts, , , selected, attached]) => ts >= accepted && ts < end && selected === tab && attached,
   );
   assert(frame, "No attached destination before the next switch");
-  return { tab, origin, accepted: accepted - start, observed: frame[1] - start };
+  const row = { tab, origin, accepted: accepted - start, observed: frame[1] - start };
+  if (!writes.length) return row;
+  const matches = writes.filter(
+    ([, begin, finish, selected]) =>
+      selected === tab && start <= begin && begin <= finish && finish <= accepted,
+  );
+  assert.equal(matches.length, 1, "Expected a single native write for this selection");
+  const [, begin, finish] = matches[0];
+  return { ...row, beforeWrite: begin - start, nativeWrite: finish - begin };
 });
 for (const origin of [1, 2]) {
   for (const [offset, screen] of ["Decks", "Statistics", "Browse"].entries()) {
@@ -65,6 +74,10 @@ for (const origin of [1, 2]) {
         path: origin === 1 ? "Expo" : "native",
         screen,
         attachedViews: events.find(([kind, index]) => kind === "views" && index === tab)?.[2],
+        ...(writes.length && {
+          beforeWrite: summary(warm.map((r) => r.beforeWrite)),
+          nativeWrite: summary(warm.map((r) => r.nativeWrite)),
+        }),
         accepted: summary(warm.map((r) => r.accepted)),
         observed: summary(warm.map((r) => r.observed)),
       }),
