@@ -93,8 +93,11 @@
     outline: 1px solid #ffffff30;
     outline-offset: -1px;
   }
-  .cover-front {
+  /* Only paper textures and imprints size their contents in cqi. */
+  .deck-cover:is([data-paper], [data-printed]) .cover-front {
     container-type: inline-size;
+  }
+  .cover-front {
     color: #fff3d7;
   }
   .deck-cover[data-printed] .cover-front {

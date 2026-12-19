@@ -11,7 +11,7 @@ const kinds = { note: "Note types", card: "Card templates" };
 const names = (kind: Kind) => cardBrowser.filterValues(kind);
 
 async function example({ query, deck }: { query: string; deck?: string }, signal: AbortSignal) {
-  const page = await cardBrowser.preview(query, deck ?? null);
+  const page = await cardBrowser.preview(query, deck ?? null, 1);
   if (signal.aborted || !page.rows.length) return { total: 0 };
   const detail: Detail = await study.detail(page.rows[0].id);
   return { total: page.total, detail };

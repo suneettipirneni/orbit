@@ -1,11 +1,17 @@
 import { Badge } from "@orbit/ui/components/ui/badge";
-import type { CardInfo } from "@orbit/contracts";
+import type { Commands } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { ArrowUpRight, History } from "lucide-react";
 import { ReviewRating } from "../card-info/review-rating";
 import { date, interval, seconds, time } from "../card-info/format";
 
-export function InspectorHistory({ card, onInfo }: { card: CardInfo; onInfo: () => void }) {
+export function InspectorHistory({
+  card,
+  onInfo,
+}: {
+  card: Commands["cardInspector"]["output"];
+  onInfo: () => void;
+}) {
   return (
     <section
       aria-label="Review history"
@@ -15,7 +21,7 @@ export function InspectorHistory({ card, onInfo }: { card: CardInfo; onInfo: () 
         <div className="flex items-center gap-1">
           <h3 className="text-section">Review history</h3>
           <Badge variant="outline">
-            {card.log.length}
+            {card.logCount}
             <span className="sr-only"> entries</span>
           </Badge>
         </div>
@@ -44,7 +50,7 @@ export function InspectorHistory({ card, onInfo }: { card: CardInfo; onInfo: () 
       )}
       {card.log.length > 0 ? (
         <ul className="grid grid-cols-[minmax(0,1fr)_auto_minmax(2.5rem,auto)] gap-x-2 divide-y divide-divider">
-          {card.log.slice(0, 8).map((row) => (
+          {card.log.map((row) => (
             <li
               className="col-span-full grid min-h-8 grid-cols-subgrid items-center text-control tabular-nums"
               key={row.timestamp + "-" + row.rating}

@@ -1,8 +1,9 @@
+import { cardRevision, useCardRevision } from "./card-revision";
 import { Row } from "./browser-row";
 import { useSavedSearches } from "./use-library";
 import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
-import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
+import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
 import { pendingRead } from "@orbit/react-hooks";
@@ -43,13 +44,12 @@ const scopes = [
 
 const keyFor = (item: CardRow) => item.id;
 
-export default function Browse() {
+export default function Browse({ pushed = false }: { pushed?: boolean }) {
   const { deck, name, card } = useLocalSearchParams<{
     deck?: string;
     name?: string;
     card?: string;
   }>();
-  const pushed = useSegments().at(-1) === "cards";
   const { wide, pad } = useStudyLayout();
   // The pinned search field sits outside the list's automatic scroll insets.
   const headerHeight = useHeaderHeight();
@@ -91,10 +91,20 @@ export default function Browse() {
   const scoped = members
     ? "cid:" + members.join(",") + (scopes[scope] ? " " + scopes[scope] : "")
     : scopes[scope];
+  const rowsRevision = useCardRevision();
+  // Only the all-cards list uses a stateless primary-key cursor. Filtered
+  // searches own native snapshots and must release them on blur.
+  const retained = useRef<
+    | { revision: typeof rowsRevision; initial: typeof initial; cursor: CardPage["cursor"] }
+    | undefined
+  >(undefined);
   useFocusEffect(
     useCallback(() => {
       if (!ready) return;
       let active = true;
+      const unfiltered = !term && !scoped && !deck;
+      const prior = retained.current;
+      retained.current = undefined;
       let cursor: CardPage["cursor"];
       async function fetchPage() {
         if (!active) return;
@@ -106,11 +116,16 @@ export default function Browse() {
             : await cardBrowser.browse(term, scoped, deck || null);
           // The native actor closes search cursors when a sync page lands.
           // Drop a late page even if React has yet to clean up this effect.
-          if (!active || (client.getSnapshot().revision ?? 0) !== revision) {
+          if (
+            !active ||
+            cardRevision() !== rowsRevision ||
+            (client.getSnapshot().revision ?? 0) !== revision
+          ) {
             if (page.cursor) void cardBrowser.close(page.cursor);
             return;
           }
           cursor = page.cursor;
+          if (unfiltered) retained.current = { revision: rowsRevision, initial, cursor };
           loadMore.current = cursor ? fetchPage : undefined;
           initial.resolve(page);
           startTransition(() => {
@@ -120,22 +135,43 @@ export default function Browse() {
             );
           });
         } catch (e) {
-          if (active && (client.getSnapshot().revision ?? 0) === revision) fail(message(e));
+          if (
+            active &&
+            cardRevision() === rowsRevision &&
+            (client.getSnapshot().revision ?? 0) === revision
+          ) {
+            retained.current = undefined;
+            fail(message(e));
+          }
         }
       }
       const timer = term ? setTimeout(fetchPage, 90) : undefined;
-      if (!term) void fetchPage();
+      if (unfiltered && prior && prior.revision === rowsRevision && prior.initial === initial) {
+        cursor = prior.cursor;
+        retained.current = prior;
+        loadMore.current = cursor ? fetchPage : undefined;
+      } else if (!term) void fetchPage();
       return () => {
         active = false;
         clearTimeout(timer);
         loadMore.current = undefined;
         if (cursor) void cardBrowser.close(cursor);
       };
-    }, [deck, term, scoped, initial, ready, revision, client]),
+    }, [deck, term, scoped, initial, ready, revision, rowsRevision, client]),
   );
   const split = !pad && (wide || !!selected);
 
-  const active = result?.rows.find((item) => item.id === selected)?.id ?? result?.rows[0]?.id;
+  const active =
+    selected && result?.rows.some((item) => item.id === selected) ? selected : result?.rows[0]?.id;
+  const toggleCard = useCallback((id: string) => {
+    choose((current) => {
+      if (!current) return current;
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
   const list = (
     <>
       {examples && (
@@ -190,12 +226,7 @@ export default function Browse() {
               </>
             }
             checked={checked}
-            toggle={(id) => {
-              const next = new Set(checked);
-              if (next.has(id)) next.delete(id);
-              else next.add(id);
-              choose(next);
-            }}
+            toggle={toggleCard}
             initial={initial.promise}
             selection={split || columns ? active : undefined}
             select={split || columns ? select : undefined}
@@ -446,6 +477,8 @@ function CardList({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[s.page, { gap: 0 }, select && { paddingHorizontal: 10 }]}
         style={[s.screen, select && { backgroundColor: "transparent" }]}
+        removeClippedSubviews
+        windowSize={7}
         data={result.rows}
         keyExtractor={keyFor}
         onEndReachedThreshold={0.75}

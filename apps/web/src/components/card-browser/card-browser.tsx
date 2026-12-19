@@ -669,6 +669,11 @@ export function CardBrowser({
               />
             ) : (
               <CardInspector
+                initialPreview={
+                  !inspectorSelection.read && firstInspector?.id === entry.id
+                    ? firstInspector.preview
+                    : undefined
+                }
                 prepared={
                   inspectorSelection.read?.card ??
                   (firstInspector?.id === entry.id ? firstInspector.card : undefined)

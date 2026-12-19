@@ -162,6 +162,7 @@ export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number })
         }}
         onMomentumScrollEnd={(e) => select(Math.round(e.nativeEvent.contentOffset.x / stride))}
         initialNumToRender={2}
+        removeClippedSubviews
         windowSize={3}
         renderItem={({ item }) => <Feature deck={item} width={width} />}
       />

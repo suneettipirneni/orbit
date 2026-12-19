@@ -2,6 +2,24 @@
   .library-workspace {
     @apply flex min-h-0 min-w-0 flex-1 flex-col;
   }
+  /* The wide canvas has its own scrollport. Keep the library's measured
+     rows between visits. Hide its contents from focus and clip the empty
+     box out of hit testing without changing inherited styles on every cell. */
+  .library-workspace[aria-hidden="true"] {
+    display: none;
+  }
+  @supports (content-visibility: hidden) {
+    @media (min-width: 1200px) {
+      .library-workspace[aria-hidden="true"] {
+        display: flex;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        content-visibility: hidden;
+        clip-path: inset(100%);
+      }
+    }
+  }
   .library-column {
     @apply flex min-h-0 min-w-0 flex-1 flex-col;
   }

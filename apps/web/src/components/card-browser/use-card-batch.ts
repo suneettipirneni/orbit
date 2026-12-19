@@ -61,12 +61,16 @@ export function useCardBatch(onChanged: () => void, mode: BrowserMode, revision:
       dispatch({ type: "submit" });
       try {
         const message = await operation(inspectedNote ? [inspectedNote] : [...state.ids], signal);
-        dispatch({
-          type: "saved",
-          keepSelection: keepSelection || !!inspectedNote,
-          ...(typeof message === "string" ? { message } : message),
+        // After await, rejoin the action transition so the result becomes
+        // visible in the same commit that re-enables the grid.
+        startTransition(() => {
+          dispatch({
+            type: "saved",
+            keepSelection: keepSelection || !!inspectedNote,
+            ...(typeof message === "string" ? { message } : message),
+          });
+          onChanged();
         });
-        onChanged();
       } catch (reason) {
         dispatch({
           type: "failed",
@@ -275,8 +279,10 @@ export function useCardBatch(onChanged: () => void, mode: BrowserMode, revision:
       dispatch({ type: "submit" });
       try {
         await request(undo.command, { ticket: undo.ticket }, signal);
-        dispatch({ type: "saved", message: undo.message });
-        onChanged();
+        startTransition(() => {
+          dispatch({ type: "saved", message: undo.message });
+          onChanged();
+        });
       } catch (e) {
         dispatch({ type: "failed", message: (e as Error).message });
       }

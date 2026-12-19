@@ -94,6 +94,8 @@ export function StudyMetric({
         </View>
         <Text
           maxFontSizeMultiplier={2}
+          numberOfLines={time ? undefined : 1}
+          adjustsFontSizeToFit={!time}
           style={[s.value, { fontSize: today ? 23 : 29, letterSpacing: -0.6 }]}
         >
           {value}

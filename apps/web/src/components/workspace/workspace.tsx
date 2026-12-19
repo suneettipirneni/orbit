@@ -1,17 +1,15 @@
 import { PublishReviewHandoff } from "../sync/review-handoff";
 import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useReportNavigation } from "../statistics/use-statistics";
+import { useReportNavigation, useOutlook } from "../statistics/use-statistics";
 
-import { FilteredBuilder } from "../filtered-deck/builder";
 import { useBrowserCache } from "../card-browser/browser-cache";
-import { CardBrowser } from "../card-browser/card-browser";
 import type { EditorNavigation } from "../note-editor/use-editor-navigation";
 import { EditorLayoutSelect, useEditorLayout } from "../card-browser/editor-layout";
 import { SidebarProvider, SidebarInset } from "@orbit/ui/components/ui/sidebar";
 import { TooltipProvider } from "@orbit/ui/components/ui/tooltip";
 import { WorkspaceLocation, WorkspaceSidebarToggle } from "./workspace-path";
 import { nativeSidebar } from "../../lib/window-controls";
-import { PatchInbox } from "../study-sets/patch-review";
+import { PatchInbox } from "../study-sets/patch-inbox";
 import { DesktopPrompts } from "./desktop-prompts";
 import { ProfileManager } from "../settings/profile-manager";
 import { DesktopExit } from "./desktop-exit";
@@ -23,6 +21,7 @@ import {
   lazy,
   Suspense,
   useReducer,
+  useSyncExternalStore,
   useState,
   useRef,
   type CSSProperties,
@@ -43,6 +42,12 @@ import { useWorkspaceEvents } from "./use-workspace-events";
 import { useWebStudy } from "../study-review/use-web-study";
 import { useWorkspaceEditor } from "./use-workspace-editor";
 
+const CardBrowser = lazy(() =>
+  import("../card-browser/card-browser").then((m) => ({ default: m.CardBrowser })),
+);
+const FilteredBuilder = lazy(() =>
+  import("../filtered-deck/builder").then((m) => ({ default: m.FilteredBuilder })),
+);
 const TimeMachine = lazy(() => import("../time-machine/time-machine"));
 const StudySetLibrary = lazy(() => import("../study-sets/study-set-library"));
 const Statistics = lazy(() =>
@@ -123,12 +128,16 @@ function CollectionLoading() {
 }
 
 export function Workspace({ initial }: { initial: LibraryQuery }) {
+  // Show progress immediately on a slow open. Subscribe to the first local
+  // snapshot so a fast one can paint without waiting for a Suspense retry.
+  // The query also publishes a value on failure to mount the Retry screen.
+  const ready = useSyncExternalStore(initial.subscribe, () => initial.hasValue);
   return (
     <>
       <DesktopExit />
       {window.orbitQuit && <PublishReviewHandoff />}
       <Suspense fallback={<CollectionLoading />}>
-        <OpenWorkspace initial={initial} />
+        {ready ? <OpenWorkspace initial={initial} /> : <CollectionLoading />}
       </Suspense>
     </>
   );
@@ -197,6 +206,8 @@ function ProfileWorkspace({
     dispatchNavigation,
   ] = useReducer(navigate, undefined, initialNavigation);
   const browserCache = useBrowserCache(data.fetchedAt);
+  // Paired owners can distinguish text-only changes from schedule edits.
+  const outlook = useOutlook(screen === "Deck library", data.outlookRevision ?? data.fetchedAt);
   const reports = useReportNavigation(screen === "Statistics", data.fetchedAt);
   const [destination, selectDestination] = useOptimistic(screen);
   const [navigating, startNavigation] = useTransition();
@@ -224,6 +235,7 @@ function ProfileWorkspace({
   }
   function dispatch(action: NavigationAction, statisticsDeck = selected) {
     function commit() {
+      let browserReady = false;
       if (action.type === "navigate") {
         if (
           action.screen === "Card browser" &&
@@ -231,7 +243,7 @@ function ProfileWorkspace({
           !action.cardQuery &&
           action.browserMode !== "notes"
         )
-          browserCache.prepare(wide);
+          browserReady = browserCache.prepare(wide);
         else browserCache.cancel();
       }
       if (action.type === "navigate" && action.screen === "Statistics") {
@@ -246,7 +258,8 @@ function ProfileWorkspace({
         action.type === "navigate" &&
         (action.screen !== "Card browser" ||
           (screen !== action.screen && !action.cardQuery && action.browserMode !== "notes")) &&
-        action.screen !== "Deck library"
+        action.screen !== "Deck library" &&
+        !browserReady
       ) {
         startNavigation(() => {
           selectDestination(action.screen);
@@ -280,6 +293,12 @@ function ProfileWorkspace({
   );
   const pinned = new Set(data.pinnedDecks);
   const deck = data.decks.find((d) => d.id === selected) || data.decks[0];
+  // The browser inspector has its own open state. While away, keep the
+  // library in the layout that navigation will restore on return.
+  const libraryDetails =
+    screen === "Deck library"
+      ? detailsOpen && (wide || editor === undefined)
+      : wide && selected !== undefined;
   const { preview, chooseFile } = useImportFile(
     () => dispatch({ type: "navigate", screen: "Import" }),
     setError,
@@ -287,13 +306,11 @@ function ProfileWorkspace({
   function deckBuilt(id: number) {
     dispatch({ type: "created", id });
   }
-  async function native(
-    action: NativeAction,
-    deckId = screen === "Deck library" ? deck?.id : undefined,
-  ) {
+  // Only return a promise for actual asynchronous work. Marking a dialog
+  // trigger pending disables it and loses the focus target while opening.
+  function native(action: NativeAction, deckId = screen === "Deck library" ? deck?.id : undefined) {
     if (action === "study" && !data.desktop && deckId !== undefined) {
-      await startStudy(deckId);
-      return;
+      return startStudy(deckId);
     }
     if (action === "import") {
       chooseFile();
@@ -307,7 +324,7 @@ function ProfileWorkspace({
       if (editor === undefined) setEditor("new");
       return;
     }
-    await request("native", {
+    return request("native", {
       action,
       deckId,
     }).catch((e: Error) => setError(e.message));
@@ -542,8 +559,9 @@ function ProfileWorkspace({
                   )}
                 </div>
               ) : null}
-              <Activity mode={screen === "Deck library" ? "visible" : "hidden"}>
+              <Activity mode={wide || screen === "Deck library" ? "visible" : "hidden"}>
                 <DeckLibrary
+                  outlook={outlook}
                   key={data.profile}
                   manageFields={() => dispatch({ type: "fields", open: true })}
                   refresh={refresh}
@@ -568,7 +586,7 @@ function ProfileWorkspace({
                     })
                   }
                   wide={wide}
-                  detailsOpen={detailsOpen && (wide || editor === undefined)}
+                  detailsOpen={libraryDetails}
                   error={error}
                   onCreate={() => dispatch({ type: "create", open: true })}
                   onSelect={(id) => dispatch({ type: "selectDeck", id })}

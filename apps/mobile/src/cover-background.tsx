@@ -1,3 +1,4 @@
+import { CoverVector } from "./cover-vector";
 import type { DeckArt } from "@orbit/contracts";
 import {
   Svg,
@@ -9,7 +10,6 @@ import {
   Pattern,
   Path,
   Circle,
-  SvgXml,
 } from "react-native-svg";
 import { StyleSheet, View } from "react-native";
 import { palette, scenes } from "../assets/cover-vectors.json";
@@ -133,7 +133,7 @@ export function CoverBackground({
       </Svg>
       {!!scene && (
         <View style={StyleSheet.absoluteFill}>
-          <SvgXml
+          <CoverVector
             width="100%"
             height="100%"
             xml={

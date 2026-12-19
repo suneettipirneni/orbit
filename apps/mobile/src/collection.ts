@@ -44,13 +44,6 @@ export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const cards = (n: number) => n + (n === 1 ? " card" : " cards");
 
-export function flatten(decks: Deck[], parent = ""): (Deck & { path: string })[] {
-  return decks.flatMap((d) => {
-    const path = parent + d.name;
-    return [{ ...d, path }, ...flatten(d.children, path + "::")];
-  });
-}
-
 export function message(error: unknown) {
   return (
     String(error instanceof Error ? error.message : error)

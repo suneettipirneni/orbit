@@ -1,3 +1,4 @@
+import { deckIndex } from "../src/deck-index";
 import { DeckMark } from "../src/deck-mark";
 import { FieldRecovery } from "../src/field-recovery";
 import { DraftComparison } from "../src/draft-comparison";
@@ -10,7 +11,7 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Suspense, use, useRef, useState } from "react";
 import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { study, flatten, deckTree, report, type Detail, type Draft } from "../src/collection";
+import { study, deckTree, report, type Detail, type Draft } from "../src/collection";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
 
 export default function Editor() {
@@ -30,7 +31,7 @@ async function prepare(card?: string) {
   return {
     currentDeck: "",
     draft: undefined,
-    choices: flatten(await deckTree()).filter((d) => !d.filtered),
+    choices: deckIndex(await deckTree()).rows.filter((d) => !d.filtered),
   };
 }
 type EditorData = Awaited<ReturnType<typeof prepare>>;

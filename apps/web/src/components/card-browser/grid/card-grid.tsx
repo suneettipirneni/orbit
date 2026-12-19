@@ -8,8 +8,8 @@ import { VirtualSpacer } from "../virtual-spacer";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { TableBody, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
 import { RowMenuBody } from "../row-menu-body";
-import { Button } from "@orbit/ui/button";
-import { Checkbox } from "@orbit/ui/components/ui/checkbox";
+import { GridTitleButton } from "@orbit/ui/components/ui/button";
+import { RowCheckbox } from "@orbit/ui/components/ui/checkbox";
 import type { Rule } from "../filters/expression";
 import { DueCell } from "./due-cell";
 import { TagCell } from "./tag-cell";
@@ -229,7 +229,7 @@ const GridRow = memo(function GridRow({
       data-inspected={inspected || undefined}
     >
       <TableCell className="grid-check py-0">
-        <Checkbox
+        <RowCheckbox
           tabIndex={-1}
           aria-label={change ? change.label + " · " + card.question : "Select " + card.question}
           checked={selectedForBatch}
@@ -302,16 +302,13 @@ const GridRow = memo(function GridRow({
             }}
           >
             {key === "question" ? (
-              <Button
+              <GridTitleButton
                 draggable={draggable}
                 onDragStart={(e) => {
                   if (events.current.rowDrag.active()) e.preventDefault();
                   else events.current.deckDrag?.row(card.id, true).onDragStart(e);
                 }}
                 onDragEnd={() => events.current.deckDrag?.row(card.id, true).onDragEnd()}
-                variant="ghost"
-                size="xs"
-                className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
                 id={(change ? "review-card-" : "card-") + card.id}
                 aria-pressed={inspected}
                 aria-haspopup={wide ? undefined : "dialog"}
@@ -341,7 +338,7 @@ const GridRow = memo(function GridRow({
                 ) : (
                   <BrowserFieldText value={value} appearance={card.appearance} title />
                 )}
-              </Button>
+              </GridTitleButton>
             ) : key === "noteFld" || key === "answer" ? (
               <BrowserFieldText value={value} appearance={card.appearance} />
             ) : key === "deck" ? (

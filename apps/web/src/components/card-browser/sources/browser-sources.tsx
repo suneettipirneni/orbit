@@ -50,7 +50,12 @@ export function BrowserSources({
   const tree = useSourceTree();
   const commands = useSidebarFocus(host, disabled);
   const { isMobile, setOpenMobile } = useSidebar();
-  const { source, fields, error } = useBrowserDetails(cache.sidebar, !!host, cache.revision);
+  const { source, fields, error } = useBrowserDetails(
+    cache.sidebar,
+    !!host,
+    cache.revision,
+    host ? cache.sidebarSnapshot() : undefined,
+  );
   const [selection, setSelection] = useState<{ key: string; query: string }>();
   const [failure, setFailure] = useState("");
   const ticketRef = usePendingSearch(JSON.stringify([current, mode, disabled]), cache.revision);

@@ -122,26 +122,26 @@ export function SourceTree({
           Select decks or tags, then drag one selected branch to a parent.
         </p>
       )}
-      <SidebarMenu
-        ref={list}
-        role="tree"
-        aria-label="Browser sources"
-        aria-multiselectable={selecting || undefined}
-      >
-        {windowed.visible.map(({ index: i, gap }) => {
-          const { node, depth, expanded, category } = rows[i];
-          const branch = !!node.children?.length;
-          const Arrow = expanded ? ChevronDown : ChevronRight;
-          const Icon = icons[category];
-          return (
-            <SidebarMenuItem
-              role="none"
-              key={node.key}
-              ref={windowed.measure}
-              data-index={i}
-              style={{ marginTop: gap }}
-            >
-              <SourceContextMenu node={node} manage={manage}>
+      <SourceContextMenu rows={rows} manage={manage}>
+        <SidebarMenu
+          ref={list}
+          role="tree"
+          aria-label="Browser sources"
+          aria-multiselectable={selecting || undefined}
+        >
+          {windowed.visible.map(({ index: i, gap }) => {
+            const { node, depth, expanded, category } = rows[i];
+            const branch = !!node.children?.length;
+            const Arrow = expanded ? ChevronDown : ChevronRight;
+            const Icon = icons[category];
+            return (
+              <SidebarMenuItem
+                role="none"
+                key={node.key}
+                ref={windowed.measure}
+                data-index={i}
+                style={{ marginTop: gap }}
+              >
                 <SidebarMenuButton
                   {...drag.props(node)}
                   data-row-focus=""
@@ -214,12 +214,12 @@ export function SourceTree({
                     </span>
                   )}
                 </SidebarMenuButton>
-              </SourceContextMenu>
-            </SidebarMenuItem>
-          );
-        })}
-        {windowed.bottom > 0 && <li aria-hidden="true" style={{ height: windowed.bottom }} />}
-      </SidebarMenu>
+              </SidebarMenuItem>
+            );
+          })}
+          {windowed.bottom > 0 && <li aria-hidden="true" style={{ height: windowed.bottom }} />}
+        </SidebarMenu>
+      </SourceContextMenu>
     </>
   );
 }

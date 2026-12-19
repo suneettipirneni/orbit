@@ -1,3 +1,4 @@
+import { deckIndex } from "./deck-index";
 import { usePreference } from "./preferences";
 import { padContentWidth, useStudyLayout } from "./layout";
 import { Button, List, Menu, Section, Text, ToolbarItem } from "@expo/ui/swift-ui";
@@ -13,7 +14,7 @@ import { View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 
-import { type Library, due, flatten } from "./collection";
+import { type Library, due } from "./collection";
 import { Page } from "./ui";
 
 import { DetailPane, StudySplit } from "./split";
@@ -53,16 +54,17 @@ export function LibrarySplit({
 }) {
   const [expanded, expand] = useState(true);
 
-  const decks = flatten(data.decks);
-  const selected = decks.find((d) => d.deckId === selection);
+  const { rows: decks, byId } = deckIndex(data.decks);
+  const selected = byId.get(selection);
   const active = selected?.deckId ?? "today";
   const row = (id: string) => [
     tag(id),
     ...(id === active ? [accessibilityAddTraits(["isSelected"])] : []),
   ];
   const actions = useDeckActions(selected, onDelete);
+  const needle = query.trim().toLowerCase();
   const visible = decks.filter(
-    (d) => (!available || due(d)) && d.path.toLowerCase().includes(query.trim().toLowerCase()),
+    (d) => (!available || due(d)) && d.path.toLowerCase().includes(needle),
   );
   const add = (
     <ToolbarItem placement="topBarTrailing">

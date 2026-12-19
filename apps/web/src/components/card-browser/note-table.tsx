@@ -8,8 +8,8 @@ import { BrowserFieldText } from "./grid/browser-field-text";
 import { ColumnHeader } from "./grid/column-header";
 import { tableSizing } from "./grid/table-sizing";
 import { RowMenuBody } from "./row-menu-body";
-import { Button } from "@orbit/ui/button";
-import { Checkbox } from "@orbit/ui/components/ui/checkbox";
+import { Button, GridTitleButton } from "@orbit/ui/components/ui/button";
+import { RowCheckbox } from "@orbit/ui/components/ui/checkbox";
 import { PageCheckbox } from "./page-checkbox";
 import { TagCell } from "./grid/tag-cell";
 import { NoteMarkIcon, hasNoteMark } from "./note-mark";
@@ -208,7 +208,7 @@ const NoteRow = memo(function NoteRow({
       }}
     >
       <TableCell className="batch-check-cell py-0" onClick={(e) => e.stopPropagation()}>
-        <Checkbox
+        <RowCheckbox
           aria-label={"Select " + row.title}
           disabled={disabled}
           checked={checked}
@@ -223,7 +223,7 @@ const NoteRow = memo(function NoteRow({
         if (key === "noteFld")
           return (
             <TableHead className="h-table-row px-2 py-0" key={key} data-column={key} scope="row">
-              <Button
+              <GridTitleButton
                 draggable={draggable}
                 onDragStart={(e) => {
                   if (events.current.rowDrag.active()) e.preventDefault();
@@ -231,9 +231,6 @@ const NoteRow = memo(function NoteRow({
                 }}
                 onDragEnd={() => events.current.deckDrag?.row(row.id).onDragEnd()}
                 title={row.title}
-                variant="ghost"
-                size="xs"
-                className="w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1"
                 id={"note-" + row.id}
                 aria-pressed={inspected}
                 aria-haspopup={wide ? undefined : "dialog"}
@@ -247,7 +244,7 @@ const NoteRow = memo(function NoteRow({
               >
                 {hasNoteMark(row.tags) && <NoteMarkIcon marked />}
                 <BrowserFieldText value={row.title} appearance={row.appearance} title />
-              </Button>
+              </GridTitleButton>
             </TableHead>
           );
         const value = noteValue(row, key);
