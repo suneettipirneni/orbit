@@ -1,6 +1,12 @@
 import { deepEqual, equal } from "node:assert/strict";
 import test from "node:test";
-import { answerFits, swipeDirections, swipePreview } from "../src/review-swipe.ts";
+import {
+  answerFits,
+  flight,
+  stackLayers,
+  swipeDirections,
+  swipePreview,
+} from "../src/review-swipe.ts";
 
 test("each rating has a status symbol independent of its swipe direction", () => {
   for (const [grade, icon, x, y] of [
@@ -36,4 +42,25 @@ test("a fitting question cannot enable swipe grading before the answer is measur
   equal(answerFits({ y: 130, height: 296 }, 452, 26), true);
   equal(answerFits({ y: 130, height: 296 }, 452, 40), false);
   equal(answerFits({ y: 130, height: 296 }, 320, 26), false);
+});
+
+test("release preserves the drag arc and fast swipes leave sooner without changing the grade", () => {
+  const slow = flight("good", 390, 840, 82, -21, 0, 0);
+  const fast = flight("good", 390, 840, 82, -21, 1400, -310);
+  equal(slow.y, -21);
+  equal(fast.y < slow.y, true);
+  equal(fast.duration < slow.duration, true);
+  equal(fast.x >= 390, true);
+  equal(flight("again", 390, 840, -422, 0, 240, 0).x < -422, true);
+  equal(flight("easy", 390, 840, 17, -80, -15, -1000).y < 0, true);
+  equal(flight("hard", 390, 840, 18, 99, 0, 1000).x, 18);
+});
+
+test("the stack thins to a single card as the queue runs out", () => {
+  deepEqual(stackLayers(80), [4, 3, 2, 1]);
+  deepEqual(stackLayers(4), [3, 2, 1]);
+  deepEqual(stackLayers(3), [2, 1]);
+  deepEqual(stackLayers(2), [1]);
+  deepEqual(stackLayers(1), []);
+  deepEqual(stackLayers(0), []);
 });

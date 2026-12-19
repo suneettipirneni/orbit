@@ -110,7 +110,7 @@ export function Outlook({
         <View style={{ flexDirection: "row", marginTop: peak ? -height : 0 }}>
           {days.map((item) => {
             const { date, isToday } = item;
-            const tint = day === item || isToday ? color.blue : color.muted;
+            const emphasized = day ? day === item : isToday;
             return (
               <Pressable
                 key={date.getTime()}
@@ -134,51 +134,21 @@ export function Outlook({
                 style={({ pressed }) => ({
                   flex: 1,
                   alignItems: "center",
-                  gap: 3,
-                  paddingTop: peak ? height + 8 : 8,
-                  paddingBottom: 8,
+                  minHeight: 44,
+                  justifyContent: "center",
+                  paddingTop: peak ? height + 8 : 0,
                   borderRadius: 12,
                   opacity: pressed ? 0.55 : 1,
                 })}
               >
-                {peak > 0 && (
-                  <Text
-                    style={[
-                      s.label,
-                      { fontSize: expanded ? 17 : 15, fontVariant: ["tabular-nums"] },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    maxFontSizeMultiplier={1.4}
-                  >
-                    {item.total}
-                  </Text>
-                )}
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   maxFontSizeMultiplier={1.3}
-                  style={[s.caption, { color: tint }]}
+                  style={[s.caption, emphasized && { color: color.blue, fontWeight: "700" }]}
                 >
-                  {isToday ? "Today" : date.toLocaleDateString("en", { weekday: "short" })}
+                  {date.toLocaleDateString("en", { weekday: "short" })}
                 </Text>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  maxFontSizeMultiplier={1.3}
-                  style={[s.caption, { color: tint, fontSize: expanded ? 14 : 12 }]}
-                >
-                  {date.toLocaleDateString("en", { month: "short", day: "numeric" })}
-                </Text>
-                <Dot
-                  tint={
-                    day === item || (!day && !peak && isToday)
-                      ? color.blue
-                      : !peak
-                        ? color.line
-                        : "transparent"
-                  }
-                />
               </Pressable>
             );
           })}

@@ -109,7 +109,10 @@ export function ReadingCard({
         }}
       >
         <Animated.View entering={showQuestion} layout={moveQuestion} style={{ gap: 14 }}>
-          <Text maxFontSizeMultiplier={1.5} style={[s.sub, { textAlign: "center" }]}>
+          <Text
+            maxFontSizeMultiplier={1.5}
+            style={[s.label, { textAlign: "center", color: color.muted, fontSize: 15 }]}
+          >
             Question
           </Text>
           <Text
@@ -119,7 +122,7 @@ export function ReadingCard({
               s.title,
               {
                 fontSize: spacious ? (revealed ? 24 : 34) : revealed ? 19 : 26,
-                fontWeight: "500",
+                fontWeight: revealed ? "500" : "600",
                 textAlign: "center",
               },
             ]}
@@ -137,7 +140,7 @@ export function ReadingCard({
             >
               <Text
                 maxFontSizeMultiplier={1.5}
-                style={[s.sub, { textAlign: "center", color: color.blue }]}
+                style={[s.label, { textAlign: "center", color: color.blue, fontSize: 15 }]}
               >
                 Answer
               </Text>

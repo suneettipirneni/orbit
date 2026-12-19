@@ -50,7 +50,7 @@ export function FirstSession({
 
 export function SessionCard({ name, tone, cover, count, onStudy, onBrowse }: SessionCardProps) {
   return (
-    <section className="session-card" aria-label="Next study session">
+    <section className="session-card" data-cover={tone} aria-label="Next study session">
       {name ? (cover ?? <DeckCover key={name} large tone={tone} />) : <OrbitPlanet celebrate />}
       <div key={"identity-" + name} className="session-identity">
         <p>

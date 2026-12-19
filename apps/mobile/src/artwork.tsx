@@ -1,7 +1,5 @@
-import { coverColors } from "./cover-art";
 export { Cover } from "./custom-cover";
 import { useId } from "react";
-import { View } from "react-native";
 import {
   Svg,
   G,
@@ -12,7 +10,6 @@ import {
   Stop,
   LinearGradient,
   RadialGradient,
-  Rect,
 } from "react-native-svg";
 
 // Native rendering of packages/ui's OrbitPlanet and DeckCover artwork.
@@ -100,31 +97,5 @@ export function OrbitPlanet({ celebrate = false }: { celebrate?: boolean }) {
         )}
       </G>
     </Svg>
-  );
-}
-// Keep color at the edges of the card so the reading area stays quiet.
-export function StudyBackdrop({ name }: { name: string }) {
-  const [base, accent] = coverColors(name);
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-    >
-      <Svg width="100%" height="100%" viewBox="0 0 400 800" preserveAspectRatio="none" aria-hidden>
-        <Defs>
-          <RadialGradient id="upper" cx="0%" cy="29%" rx="83%" ry="29%">
-            <Stop offset="0" stopColor={base} stopOpacity={0.56} />
-            <Stop offset="1" stopColor={base} stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient id="lower" cx="100%" cy="68%" rx="80%" ry="29%">
-            <Stop offset="0" stopColor={accent} stopOpacity={0.39} />
-            <Stop offset="0.56" stopColor={base} stopOpacity={0.16} />
-            <Stop offset="1" stopColor={base} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width="400" height="800" fill="url(#upper)" />
-        <Rect width="400" height="800" fill="url(#lower)" />
-      </Svg>
-    </View>
   );
 }

@@ -212,7 +212,7 @@ function CardContent({
         <Stack.Screen
           options={{
             title: "Card",
-            headerTransparent: false,
+            headerTransparent: true,
           }}
         />
       )}
