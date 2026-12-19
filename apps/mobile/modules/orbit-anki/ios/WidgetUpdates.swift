@@ -5,7 +5,7 @@ extension Collection {
     // WidgetKit can need a snapshot after React Native has suspended.
     // Coalesce edits and flush on backgrounding without a JS round trip.
     func widgetsChanged() {
-        guard widgetFile != nil else { return }
+        guard widgetFile != nil || sendWatchToday != nil else { return }
         widgetRefresh?.cancel()
         widgetRefresh = Task { [weak self] in
             try? await Task.sleep(for: .seconds(15))
@@ -16,10 +16,15 @@ extension Collection {
 
     func flushWidgets() {
         guard widgetRefresh != nil || lastSnapshot?.isCurrent(at: .now) != true else { return }
-        guard let widgetFile, let snapshot = try? widgetSnapshot() else { return }
+        guard widgetFile != nil || sendWatchToday != nil, let snapshot = try? widgetSnapshot() else { return }
         widgetRefresh?.cancel()
         widgetRefresh = nil
         guard snapshot != lastSnapshot else { return }
+        sendWatchToday?(WatchToday(snapshot))
+        guard let widgetFile else {
+            lastSnapshot = snapshot
+            return
+        }
         do {
             try JSONEncoder().encode(snapshot).write(to: widgetFile, options: .atomic)
             lastSnapshot = snapshot
@@ -38,7 +43,7 @@ extension Collection {
         try JSONDecoder().decode(Timing.self, from: studyData(["action": "timing"]))
     }
 
-    private func widgetSnapshot() throws -> WidgetSnapshot {
+    func widgetSnapshot() throws -> WidgetSnapshot {
         let timing = try studyTiming()
         let end = Date(timeIntervalSince1970: Double(timing.cutoff))
         let boundaries = try (-7 ... 0).map { offset in

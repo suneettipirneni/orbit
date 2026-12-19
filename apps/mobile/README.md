@@ -94,6 +94,64 @@ Starting a review with cards available starts a Live Activity when enabled in iO
 
 The Expo plugin in `widgets/with-widgets.js` adds the SwiftUI extension at prebuild. For an existing generated project, run `pnpm exec expo prebuild --platform ios --no-clean` from `apps/mobile`, then rebuild the native app. For device builds, sign both `app.orbitflashcards.mobile` and `app.orbitflashcards.mobile.widgets` with the same team and enable the App Group `group.app.orbitflashcards.mobile` for both targets.
 
+## Apple Watch
+
+Orbit for watchOS 26 or later is a SwiftUI companion. Open Orbit on the paired
+iPhone after installation. **Today** shows the number of cards ready to study.
+The ring shows the proportions of new, learning and review cards. Turn the
+Digital Crown for queue counts, answers and study time. If the iPhone is
+unavailable, the watch can show the last totals until
+Anki’s next study day. Only aggregate counts, time and dates use persistent
+Watch Connectivity context.
+
+- Choose **Study** and a top-level deck for a short review with your iPhone
+  nearby. The number remaining appears below the clock. Scroll to the end
+  of the question for **Show answer**, or use Double Tap on supported
+  watches, then pick a rating. The iPhone saves the grade.
+- Choose **Join review** to follow a review already open on iPhone. Revealing
+  or rating on either device acts on the same presentation. For a card that
+  needs the phone display, use **Remote** to control it from the watch.
+- Choose **Remote → iPhone** for buttons alone, including on media cards.
+  Leave the review open on iPhone. A rating always needs an explicit tap.
+- For **Remote → iPad**, tap the watch icon in the iPad review toolbar,
+  open the iPad remote on the watch, allow Bluetooth and approve the request
+  on iPad. Keep the review in the foreground. Tap the icon again to stop.
+  This connection uses Bluetooth LE directly. It sends a temporary turn ID
+  and button states without card text, media or account data.
+
+The watch never queues ratings for later delivery. If a connection drops,
+reopen the deck to confirm the latest saved state. Remote presses use the
+host review’s normal grading, undo and sync behavior.
+
+Plain Basic cards use native text. For formatted cards the iPhone renders
+Anki’s HTML and CSS with local images and fonts in an ephemeral WebKit view.
+Only the requested side travels to the watch in small image fragments with
+an accessibility label. Stock Image Occlusion masks are drawn from Anki’s
+shape data. The snapshot is static, so interactive mask toggles are omitted.
+Deck scripts and network resources are disabled. Use the host display for
+audio, video, typed answers, script-based templates and MathJax. If media
+is missing or the image exceeds the transfer limit, the watch offers no
+rating for the incomplete card.
+
+The [Expo plugin](watch/with-watch.js) embeds OrbitWatch in the iPhone app.
+Install the watchOS SDK in Xcode, regenerate the native project and refresh
+CocoaPods after adding the target or native source files.
+
+```sh
+cd apps/mobile
+pnpm exec expo prebuild --platform ios --no-install
+cd ios
+pod install --no-repo-update
+xcodebuild -project Orbit.xcodeproj -target OrbitWatch -sdk watchsimulator -configuration Debug build
+```
+
+For devices, sign `app.orbitflashcards.mobile.watchkitapp` with the same
+team as Orbit. Use a paired phone and watch for Watch Connectivity and a
+physical iPad and watch for Bluetooth. Check that a phone reveal updates
+the watch, a watch rating advances both screens once, and Undo on the host
+restores that answer. End the session and check that the remote can no
+longer rate it.
+
 ## Study and transfer
 
 Start with a note, import an Anki deck package from Files, or choose the optional six-card Astronomy deck. Use the plus button in Decks to add a note or deck. Enter `Languages::Italian` for a nested deck. Search accepts Anki search syntax, including `tag:marked`. Tap a suggestion to complete a search using deck names, tags, note types or card templates from your collection. Tap a token in the iOS search field to edit or remove the filter. Backspace also removes selected tokens. Orbit keeps up to 12 recent searches on the device. Focus an empty search and tap the trash icon to clear them.

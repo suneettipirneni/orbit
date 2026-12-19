@@ -1,3 +1,4 @@
+import { useWatchReview } from "../src/use-watch-review";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { usePreference } from "../src/preferences";
 import { DeckMark } from "../src/deck-mark";
@@ -17,7 +18,7 @@ import {
   useOptimistic,
   useState,
 } from "react";
-import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Platform, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   FadeInDown,
   ReduceMotion,
@@ -219,6 +220,13 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       }
     });
   }
+  const remote = useWatchReview(
+    focused && !error ? (turn?.id ?? null) : null,
+    revealed,
+    busy || !!change,
+    showAnswer,
+    rate,
+  );
   return (
     <>
       <Stack.Screen
@@ -249,6 +257,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         />
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
+        {Platform.OS === "ios" && Platform.isPad && turn && (
+          <Stack.Toolbar.Button
+            icon={remote.nearby ? "applewatch.radiowaves.left.and.right" : "applewatch"}
+            accessibilityLabel={
+              remote.nearby ? "Stop Apple Watch Remote" : "Enable Apple Watch Remote"
+            }
+            onPress={remote.toggle}
+          />
+        )}
         <Stack.Toolbar.Button
           icon="arrow.uturn.backward"
           accessibilityLabel="Undo rating"
