@@ -134,7 +134,14 @@ function Feature({ deck, width }: { deck: Deck; width: number }) {
 export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number }) {
   const { edge, padding } = usePageEdges();
   const [page, select] = useState(0);
-  const width = Math.min(406, room - (decks.length > 1 ? 34 : 0));
+  // Keep a peek on phones. On wider windows, snap by one full tile
+  // and stop once the last group fills the available width.
+  const columns = Math.max(1, Math.min(decks.length, Math.floor((room + 14) / 310)));
+  const width =
+    columns > 1 ? (room + 14) / columns - 14 : Math.min(406, room - (decks.length > 1 ? 34 : 0));
+  const positions = decks.length - columns + 1;
+  const extra = columns > 1 ? 0 : room - width;
+  const center = decks.length === 1 ? extra / 2 : 0;
   const stride = width + 14;
   return (
     <View style={{ gap: 10 }}>
@@ -150,17 +157,17 @@ export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number })
         disableIntervalMomentum
         contentContainerStyle={{
           gap: 14,
-          paddingLeft: padding.paddingLeft,
-          paddingRight: padding.paddingRight + room - width,
+          paddingLeft: padding.paddingLeft + center,
+          paddingRight: padding.paddingRight + extra - center,
         }}
         onMomentumScrollEnd={(e) => select(Math.round(e.nativeEvent.contentOffset.x / stride))}
         initialNumToRender={2}
         windowSize={3}
         renderItem={({ item }) => <Feature deck={item} width={width} />}
       />
-      {decks.length > 1 && (
+      {positions > 1 && (
         <View style={[s.row, { justifyContent: "center", gap: 8 }]} aria-hidden>
-          {decks.map((d, i) => (
+          {decks.slice(0, positions).map((d, i) => (
             <View
               key={d.deckId}
               style={{
@@ -168,7 +175,7 @@ export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number })
                 height: 7,
                 borderRadius: 4,
                 backgroundColor: color.text,
-                opacity: i === Math.min(page, decks.length - 1) ? 1 : 0.21,
+                opacity: i === Math.min(page, positions - 1) ? 1 : 0.21,
               }}
             />
           ))}

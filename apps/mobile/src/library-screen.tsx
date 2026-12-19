@@ -47,7 +47,7 @@ function Decks({ library }: { library: boolean }) {
   const [pairing, setPairing] = useState(false);
   const today = !library;
   const query = useDeferredValue(draft);
-  const split = library && !pad && (wide || selection !== "today");
+  const split = library && (!pad || !gallery) && (wide || selection !== "today");
   const searchRef = useCompactSearch(split, draft);
   const { pending: busy, run: start } = useButtonAction();
   function run(action: () => Promise<void>) {

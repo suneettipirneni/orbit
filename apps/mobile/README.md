@@ -4,7 +4,7 @@ Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Today,
 
 In Decks, filter the catalog by study phase, swipe through featured decks or browse shelves by availability. Tap a cover for details or touch and hold for quick actions. Search includes subdecks. Browsing inside a deck leaves the Browse tab independent. The editor and deck naming open as sheets.
 
-Settings includes Orbit Sync and device preferences for appearance, the deck gallery, recent cards, swipe ratings and haptic feedback. Turn off Deck gallery to see the expandable deck list. These preferences stay on the device when switching collections.
+Settings includes Orbit Sync and device preferences for appearance, the deck gallery, recent cards, swipe ratings and haptic feedback. Turn off Deck gallery to see the deck list. On a wide iPad, both the deck list and Browse use a native sidebar beside the selected item. Use the sidebar button to give the detail more room. These preferences stay on the device when switching collections.
 
 Study is a full-screen session. The stack thins as the queue shrinks. The background colors reflect the session’s ratings. Reduce Transparency uses a solid surface and Reduce Motion stops the background and card movement. At large text sizes the ratings move into two rows.
 

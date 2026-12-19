@@ -23,13 +23,12 @@ export default function Card() {
 }
 export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const focused = useIsFocused();
-  const { pad } = useStudyLayout();
   const revision = useSyncStatus((state) => state.revision ?? 0);
   const { source } = useAsyncRead(loadDetail, id, revision, { enabled: focused });
   return (
     <Suspense
       fallback={
-        onDeleted && !pad ? (
+        onDeleted ? (
           <DetailPane>
             <CardLoading />
           </DetailPane>
@@ -60,7 +59,7 @@ function CardContent({
   const result = use(source);
   if (result.error !== undefined) {
     const error = <LoadError error={result.error} />;
-    return onDeleted && !pad ? <DetailPane>{error}</DetailPane> : error;
+    return onDeleted ? <DetailPane>{error}</DetailPane> : error;
   }
   const detail = result.data;
   const noteID = detail?.draft.id;
@@ -172,7 +171,7 @@ function CardContent({
       </View>
     </Page>
   );
-  if (onDeleted && !pad)
+  if (onDeleted)
     return (
       <DetailPane
         actions={
@@ -208,14 +207,12 @@ function CardContent({
     );
   return (
     <>
-      {!onDeleted && (
-        <Stack.Screen
-          options={{
-            title: "Card",
-            headerTransparent: true,
-          }}
-        />
-      )}
+      <Stack.Screen
+        options={{
+          title: "Card",
+          headerTransparent: true,
+        }}
+      />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon="pencil"

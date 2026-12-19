@@ -19,6 +19,7 @@ import {
 import { CatalogFeature, CatalogImage } from "./catalog-feature";
 import { cards, due, type Deck } from "./collection";
 import { DeckLink, study } from "./deck-link";
+import { padContentWidth } from "./layout";
 import { CardHeader, Icon, usePageEdges, color, glassAvailable, pageInset, s } from "./ui";
 
 const filters = {
@@ -32,7 +33,10 @@ type Filter = keyof typeof filters;
 
 function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: number }) {
   const { edge, padding } = usePageEdges();
-  const width = Math.min(218, Math.max(150, room * 0.46));
+  const width =
+    room >= 600
+      ? (room + 12) / Math.floor((room + 12) / 200) - 12
+      : Math.min(218, Math.max(150, room * 0.46));
   if (!decks.length) return null;
   return (
     <View style={{ gap: 10 }}>
@@ -100,7 +104,7 @@ function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: num
 export function DeckGallery({ decks, notices }: { decks: Deck[]; notices: ReactNode }) {
   const { width } = useWindowDimensions();
   const [pane, measure] = useState(width);
-  const { padding, page } = usePageEdges();
+  const { padding, page } = usePageEdges(padContentWidth);
   const room = Math.min(pane, page.maxWidth) - padding.paddingLeft - padding.paddingRight;
   // Native sticky headers dock at the very top of the screen, underneath
   // the transparent navigation bar. Follow its collapsing lower edge.
