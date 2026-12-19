@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "node native/build.ts",
-    "check": "tsc -p tsconfig.json",
+    "check": "tsrs -p tsconfig.json",
     "test": "node --test test/*.test.ts"
   }
 }

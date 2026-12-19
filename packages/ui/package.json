@@ -17,7 +17,7 @@
     "./lib/highlighter": "./src/lib/highlighter.tsx"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json"
+    "check": "tsrs -p tsconfig.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
