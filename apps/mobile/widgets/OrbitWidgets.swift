@@ -5,6 +5,7 @@ import WidgetKit
 struct OrbitWidgets: WidgetBundle {
     var body: some Widget {
         QueueWidget()
+        ActiveReviewWidget()
         ActivityWidget()
         ForecastWidget()
         OverviewWidget()

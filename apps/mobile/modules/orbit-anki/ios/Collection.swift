@@ -97,6 +97,11 @@ actor Collection {
         guard let input = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object else {
             throw OrbitError("Invalid study request.")
         }
+        return try phoneStudy(input)
+    }
+
+    // The phone UI and Home Screen widget share one review and Watch mirror.
+    func phoneStudy(_ input: Object) throws -> String {
         let result = try studyResult(input)
         // Keep the existing render in memory while the phone owns the turn.
         // A wrist glance must never issue another next command or reset its timer.

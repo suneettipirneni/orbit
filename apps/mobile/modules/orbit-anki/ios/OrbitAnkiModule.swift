@@ -32,7 +32,7 @@ public final class OrbitAnkiModule: Module {
 
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
-        Events("onTablesChanged", "onCollectionWake", "onMediaWake", "onWatchReview", "onWatchPair")
+        Events("onTablesChanged", "onCollectionWake", "onMediaWake", "onWatchReview", "onWatchPair", "onHomeReview")
         View(CardSearchView.self) {
             Events("onSearch")
             Prop("value") { (view: CardSearchView, value: SearchValue) in
@@ -49,7 +49,10 @@ public final class OrbitAnkiModule: Module {
         let companion = watch
         OnCreate {
             companion.activate()
-            DispatchQueue.main.async { ReviewActivity.reset() }
+            DispatchQueue.main.async {
+                ReviewActivity.reset()
+                HomeReview.reset()
+            }
         }
         Function("approveWatch") { (id: String) in
             Task { @MainActor in companion.approve(id) }
@@ -74,6 +77,13 @@ public final class OrbitAnkiModule: Module {
             }
         }
 
+        Function("homeReview") { [weak self] (activity: String, state: String?) in
+            DispatchQueue.main.async { [weak self] in
+                HomeReview.update(activity: activity, json: state, db: db) { [weak self] event in
+                    self?.sendEvent("onHomeReview", event)
+                }
+            }
+        }
         // Keep the profile chooser available if the selected copy needs
         // repair. The user can still switch explicitly to the original.
         Function("hasOrbitProfile") { OrbitProfile.installed || OrbitProfile.selected }
@@ -197,7 +207,10 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitMediaSeed") { (id: String, bytes: Data?) async throws -> String in
             try await db.transfers.seed(owner: db, id: id, bytes: bytes)
         }
-        OnAppEntersBackground { Task { await db.flushWidgets() } }
+        OnAppEntersBackground {
+            Task { await db.flushWidgets() }
+            Task { @MainActor in HomeReview.checkInstallation() }
+        }
         OnAppEntersForeground { Task { await db.flushWidgets() } }
 
         Constant("studyMedia") { db.folder.appending(path: "collection.media").absoluteString }

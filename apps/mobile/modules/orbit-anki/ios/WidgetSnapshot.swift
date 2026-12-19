@@ -1,6 +1,6 @@
 import Foundation
 
-// The only collection data shared with the extension. Never include card or deck content.
+// Aggregate widgets never include card or deck content. Active Review has a separate, expiring file.
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     let dayStart, nextDay: Date
     let newCards, learning, review: Int

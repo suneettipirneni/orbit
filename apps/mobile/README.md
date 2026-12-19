@@ -80,15 +80,20 @@ any database write.
 
 Open Orbit once after installation. In the Home Screen widget gallery, search for **Orbit** and choose a layout.
 
-| Widget           | Home Screen                | Lock Screen                   |
-| ---------------- | -------------------------- | ----------------------------- |
-| Study Queue      | Small, medium              | Circular, rectangular, inline |
-| Review Activity  | Small, medium              | Rectangular, inline           |
-| Upcoming Reviews | Small, medium              | Rectangular                   |
-| Study Overview   | Large, extra large on iPad | —                             |
-| Quick Actions    | Small, medium              | —                             |
+| Widget           | Home Screen                                        | Lock Screen                   |
+| ---------------- | -------------------------------------------------- | ----------------------------- |
+| Study Queue      | Small, medium                                      | Circular, rectangular, inline |
+| Active Review    | Large, extra large, extra large portrait on iOS 27 | —                             |
+| Review Activity  | Small, medium                                      | Rectangular, inline           |
+| Upcoming Reviews | Small, medium                                      | Rectangular                   |
+| Study Overview   | Large, extra large on iPad                         | —                             |
+| Quick Actions    | Small, medium                                      | —                             |
 
-Tap the queue to open Today or Decks. Activity and Forecast open the corresponding chart in Statistics. Quick Actions also links to the note editor and Browse. The widgets read local totals from the last collection refresh. At Anki’s next study day, open Orbit to recalculate the schedule. The shared file contains counts, study time and day boundaries. Deck names, notes and the collection database stay in the app.
+Add **Active Review** to your Home Screen, start a deck in Orbit and return to the Home Screen without closing the session. Tap **Show answer**, then **Again**, **Hard**, **Good** or **Easy** to save your rating and advance. Basic cards use native text. Orbit renders formatted cards, clozes, equations and diagrams on the phone and fits each side above the controls as a single image. Resume in Orbit for undo, typing, playback, missing media or cards that exceed the rendering limits. Card scripts do not run in the widget renderer. Available sizes depend on the device.
+
+Active Review shares a protected snapshot of the current question with the widget, including the answer only once it’s revealed. The snapshot expires after an hour of inactivity and clears when the review ends. If iOS ends Orbit’s process, reopen the app and start a review. Deck names, scheduler tickets and the database stay in the app.
+
+Tap the queue to open Today or Decks. Activity and Forecast open the corresponding chart in Statistics. Quick Actions also links to the note editor and Browse. The other widgets read local totals from the last collection refresh. At Anki’s next study day, open Orbit to recalculate the schedule. Their separate shared file contains counts, study time and day boundaries.
 
 Starting a review with cards available starts a Live Activity when enabled in iOS. The Lock Screen and Dynamic Island show session progress. Grading and undo update the counts. Finishing the queue or leaving the review ends the activity.
 

@@ -41,6 +41,16 @@ type StudyModule = {
     nearby: boolean,
   ): Promise<void>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
+  homeReview(activity: string, state: string | null): void;
+  addListener(
+    event: "onHomeReview",
+    listener: (event: {
+      activity: string;
+      action: Grade | "reveal" | "error";
+      steps: number[];
+      page?: string;
+    }) => void,
+  ): { remove(): void };
   reviewMediaReady(names: string[]): Promise<boolean>;
 };
 
