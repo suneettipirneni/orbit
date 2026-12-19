@@ -1,13 +1,13 @@
 import { deepEqual, equal } from "node:assert/strict";
 import test from "node:test";
-import { swipeDirections, swipePreview } from "../src/review-swipe.ts";
+import { answerFits, swipeDirections, swipePreview } from "../src/review-swipe.ts";
 
-test("the four rating arrows and the swipe targets agree", () => {
+test("each rating has a status symbol independent of its swipe direction", () => {
   for (const [grade, icon, x, y] of [
-    ["again", "arrow.left", -1, 0],
-    ["hard", "arrow.down", 0, 1],
-    ["good", "arrow.right", 1, 0],
-    ["easy", "arrow.up", 0, -1],
+    ["again", "xmark.circle.fill", -1, 0],
+    ["hard", "exclamationmark.triangle.fill", 0, 1],
+    ["good", "checkmark.circle.fill", 1, 0],
+    ["easy", "star.fill", 0, -1],
   ] as const) {
     const direction = swipeDirections[grade];
     equal(direction.icon, icon);
@@ -27,4 +27,13 @@ test("pulling back, moving diagonally or changing direction updates the release 
   equal(swipePreview(-20, -79, 80)?.progress, 79 / 80);
   equal(swipePreview(0, 0, 80), null);
   equal(swipePreview(120, 120, 80), null);
+});
+
+test("a fitting question cannot enable swipe grading before the answer is measured", () => {
+  equal(answerFits(undefined, 500, 26), false);
+  equal(answerFits({ y: 130, height: 0 }, 452, 26), false);
+  equal(answerFits({ y: 130, height: 340 }, 452, 26), false);
+  equal(answerFits({ y: 130, height: 296 }, 452, 26), true);
+  equal(answerFits({ y: 130, height: 296 }, 452, 40), false);
+  equal(answerFits({ y: 130, height: 296 }, 320, 26), false);
 });

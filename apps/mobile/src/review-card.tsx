@@ -6,7 +6,7 @@ import {
   GestureDetector,
   GestureHandlerRootView,
   usePanGesture,
-  type PanGestureActiveEvent,
+  type PanGestureEvent,
 } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -56,9 +56,17 @@ export function ReviewCard({
   }, [deal]);
   const preview = useSharedValue<SwipePreview | null>(null);
   const threshold = Math.min(100, Math.min(width, height) * 0.2);
-  function onUpdate(event: PanGestureActiveEvent) {
+  // iOS resets pan translation at activation. A fast swipe can cross
+  // the threshold before then, so measure from the initial touch.
+  const start = useSharedValue({ x: 0, y: 0 });
+  function onBegin(event: PanGestureEvent) {
     "worklet";
-    const { translationX, translationY } = event;
+    start.set({ x: event.absoluteX, y: event.absoluteY });
+  }
+  function onUpdate(event: PanGestureEvent) {
+    "worklet";
+    const translationX = event.absoluteX - start.get().x;
+    const translationY = event.absoluteY - start.get().y;
     preview.set(swipePreview(translationX, translationY, threshold));
     if (!reduced) {
       x.set(translationX);
@@ -66,9 +74,13 @@ export function ReviewCard({
       y.set(threshold * Math.tanh(translationY / threshold));
     }
   }
-  function onDeactivate(event: PanGestureActiveEvent & { canceled: boolean }) {
+  function onDeactivate(event: PanGestureEvent & { canceled: boolean }) {
     "worklet";
-    const target = swipePreview(event.translationX, event.translationY, threshold);
+    const target = swipePreview(
+      event.absoluteX - start.get().x,
+      event.absoluteY - start.get().y,
+      threshold,
+    );
     preview.set(null);
     if (!event.canceled && target?.progress === 1) {
       scheduleOnRN(rate, target.grade);
@@ -77,10 +89,12 @@ export function ReviewCard({
       y.set(withSpring(0, spring));
     }
   }
-  // Only the handle recognizes pans when the content needs its own scroll gestures.
+  // The handle is a sibling of the reading area. A scroll that drifts
+  // onto it cannot start a rating, even at the end of the answer.
   const cardPan = usePanGesture({
     minDistance: 10,
     maxPointers: 1,
+    onBegin,
     onUpdate,
     onDeactivate,
     enabled: enabled && fits,
@@ -88,9 +102,10 @@ export function ReviewCard({
   const handlePan = usePanGesture({
     minDistance: 10,
     maxPointers: 1,
+    onBegin,
     onUpdate,
     onDeactivate,
-    enabled: enabled && !fits,
+    enabled,
   });
 
   // Both taps and swipes leave in the accepted direction during the existing
@@ -118,30 +133,30 @@ export function ReviewCard({
 
   return (
     <GestureHandlerRootView>
-      <GestureDetector gesture={cardPan}>
-        <Animated.View style={[styles.card, motion]}>
-          {solid ? (
-            <View style={[s.panel, styles.surface]} />
-          ) : (
-            <GlassView pointerEvents="none" glassEffectStyle="regular" style={styles.surface} />
-          )}
+      <Animated.View style={[styles.card, motion]}>
+        {solid ? (
+          <View style={[s.panel, styles.surface]} />
+        ) : (
+          <GlassView pointerEvents="none" glassEffectStyle="regular" style={styles.surface} />
+        )}
+        <GestureDetector gesture={cardPan}>
           <ReadingCard spacious={spacious} face={turn.face} revealed={revealed} onFits={setFits} />
-          {revealed && (
-            <GestureDetector gesture={handlePan}>
-              <Animated.View style={[styles.handle, handleStyle]} aria-hidden>
-                <Icon
-                  name="arrow.up.and.down.and.arrow.left.and.right"
-                  size={15}
-                  tint={color.muted}
-                />
-                <Text maxFontSizeMultiplier={1.3} style={s.caption}>
-                  {fits ? "Swipe to rate" : "Swipe here to rate"}
-                </Text>
-              </Animated.View>
-            </GestureDetector>
-          )}
-        </Animated.View>
-      </GestureDetector>
+        </GestureDetector>
+        {revealed && (
+          <GestureDetector gesture={handlePan}>
+            <Animated.View style={[styles.handle, handleStyle]} aria-hidden>
+              <Icon
+                name="arrow.up.and.down.and.arrow.left.and.right"
+                size={15}
+                tint={color.muted}
+              />
+              <Text maxFontSizeMultiplier={1.3} style={s.caption}>
+                {fits ? "Swipe to rate" : "Swipe here to rate"}
+              </Text>
+            </Animated.View>
+          </GestureDetector>
+        )}
+      </Animated.View>
       {revealed &&
         grades.map((grade, i) => (
           <RatingPreview
