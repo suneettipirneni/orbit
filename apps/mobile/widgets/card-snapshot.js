@@ -29,7 +29,11 @@ async function renderCard() {
   const masks = body.querySelectorAll("[data-shape]");
   if (masks.length || body.querySelector("#image-occlusion-canvas")) {
     const image = body.querySelector("#image-occlusion-container img") || document.images[0];
-    if (!image?.naturalWidth || !masks.length) return null;
+    if (
+      !image?.naturalWidth ||
+      !body.querySelector(".cloze[data-shape],.cloze-highlight[data-shape]")
+    )
+      return null;
     // Keep a single aspect ratio for the image and every mask. Avoid a
     // canvas readback, which needs the GPU process even for a static card.
     const w = image.naturalWidth;
@@ -47,16 +51,16 @@ async function renderCard() {
     for (const mask of masks) {
       const d = mask.dataset;
       const inactive = mask.classList.contains("cloze-inactive");
-      if (inactive && (!d.occludeinactive || d.occludeinactive === "0")) continue;
+      if (inactive && d.occludeinactive !== "1") continue;
       const highlight = mask.classList.contains("cloze-highlight");
       if (!["rect", "ellipse", "polygon", "text"].includes(d.shape)) return null;
       const node = document.createElementNS(overlay.namespaceURI, d.shape);
-      const x = (Number(d.left) || 0) * w;
-      const y = (Number(d.top) || 0) * h;
-      node.setAttribute(
-        "transform",
-        "translate(" + x + " " + y + ") rotate(" + (Number(d.angle) || 0) + ")",
-      );
+      const x = Number(d.left ?? 0) * w;
+      const y = Number(d.top ?? 0) * h;
+      // Anki stores rotations in ten-thousandths of a turn.
+      const degrees = (Number(d.angle ?? 0) * 360) / 10000;
+      if (![x, y, degrees].every(Number.isFinite)) return null;
+      node.setAttribute("transform", `translate(${x} ${y}) rotate(${degrees})`);
       if (d.shape === "rect") {
         if (!(d.width > 0 && d.height > 0)) return null;
         node.setAttribute("width", d.width * w);
@@ -74,9 +78,11 @@ async function renderCard() {
             return [a * w, b * h];
           });
         if (points.length < 3 || !points.flat().every(Number.isFinite)) return null;
-        node.setAttribute("points", points.join(" "));
+        const left = Math.min(...points.map(([a]) => a));
+        const top = Math.min(...points.map(([, b]) => b));
+        node.setAttribute("points", points.map(([a, b]) => [a - left, b - top]).join(" "));
       } else {
-        node.setAttribute("font-size", (Number(d.fontSize) || 0.05) * h);
+        node.setAttribute("font-size", Number(d.fontSize ?? 0.05) * Number(d.scale ?? 1) * h);
         node.setAttribute("dominant-baseline", "hanging");
         node.textContent = d.text;
       }
@@ -100,6 +106,7 @@ async function renderCard() {
     image.alt = "";
     layer.append(image, overlay);
     body.querySelector("#image-occlusion-canvas")?.remove();
+    body.querySelector("#toggle")?.remove();
     for (const mask of masks) mask.remove();
   }
 

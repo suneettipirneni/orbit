@@ -99,7 +99,7 @@ struct HomeWidgetTests {
         let full = try #require(UIImage(data: answer.data)?.cgImage)
         #expect(full.height > 360 && full.height <= 1024)
         #expect(full.width <= 640)
-        let mask = #"<img src="test%20figure.svg"><div class="cloze" data-shape="rect" data-width="0.5" data-height="1"></div>"#
+        let mask = #"<img src="test%20figure.svg"><div class="cloze" data-shape="rect" data-left="0.5" data-top="1" data-angle="5000" data-width="0.5" data-height="1"></div>"#
         let masked = try await HomeReviewRenderer().render(.init(front: mask, back: ""), revealed: false, media: folder)
         let diagramFace = try #require(masked)
         #expect(!diagramFace.needsApp)
