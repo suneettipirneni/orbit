@@ -19,7 +19,7 @@ import {
 import { CatalogFeature, CatalogImage } from "./catalog-feature";
 import { cards, due, type Deck } from "./collection";
 import { DeckLink, study } from "./deck-link";
-import { CardHeader, Icon, ScreenFrame, color, glassAvailable, pageInset, s } from "./ui";
+import { CardHeader, Icon, usePageEdges, color, glassAvailable, pageInset, s } from "./ui";
 
 const filters = {
   "All decks": (_deck: Deck) => true,
@@ -31,6 +31,7 @@ const filters = {
 type Filter = keyof typeof filters;
 
 function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: number }) {
+  const { edge, padding } = usePageEdges();
   const width = Math.min(218, Math.max(150, room * 0.46));
   if (!decks.length) return null;
   return (
@@ -41,13 +42,13 @@ function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: num
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.edge}
+        style={edge}
         data={decks}
         windowSize={3}
         initialNumToRender={4}
         decelerationRate="fast"
         snapToInterval={width + 12}
-        contentContainerStyle={{ paddingHorizontal: pageInset, gap: 12 }}
+        contentContainerStyle={{ ...padding, gap: 12 }}
         keyExtractor={(deck) => deck.deckId}
         renderItem={({ item: deck }) => (
           <View style={{ width }}>
@@ -99,7 +100,8 @@ function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: num
 export function DeckGallery({ decks, notices }: { decks: Deck[]; notices: ReactNode }) {
   const { width } = useWindowDimensions();
   const [pane, measure] = useState(width);
-  const room = Math.min(pane, 720) - pageInset * 2;
+  const { padding, page } = usePageEdges();
+  const room = Math.min(pane, page.maxWidth) - padding.paddingLeft - padding.paddingRight;
   // Native sticky headers dock at the very top of the screen, underneath
   // the transparent navigation bar. Follow its collapsing lower edge.
   const header = useHeaderHeight();
@@ -117,94 +119,90 @@ export function DeckGallery({ decks, notices }: { decks: Deck[]; notices: ReactN
   const ready = filtered.filter((deck) => due(deck) > 0);
   const featured = (ready.length ? ready : filtered).slice(0, 5);
   return (
-    <ScreenFrame>
-      <Animated.ScrollView
-        style={s.screen}
-        onLayout={(e) => measure(e.nativeEvent.layout.width)}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={[s.page, { paddingTop: 0, gap: 0 }]}
+    <Animated.ScrollView
+      style={s.screen}
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      contentContainerStyle={[s.page, page, { paddingTop: 0, gap: 0 }]}
+    >
+      {/* Keep pinned controls clear of the side clock even while artwork scrolls beneath the tabs. */}
+      <Animated.View
+        style={[{ marginHorizontal: -pageInset, paddingVertical: 10, zIndex: 1 }, pinned]}
       >
-        <Animated.View style={[styles.edge, { paddingVertical: 10, zIndex: 1 }, pinned]}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: pageInset, gap: 10 }}
-          >
-            {options.map((name) => (
-              <Pressable
-                key={name}
-                accessibilityRole="button"
-                accessibilityState={{ selected: name === selected }}
-                onPress={() => choose(name)}
-                style={({ pressed }) => [
-                  styles.filter,
-                  {
-                    opacity: pressed ? 0.65 : 1,
-                    backgroundColor:
-                      name === selected
-                        ? color.text
-                        : glassAvailable
-                          ? "transparent"
-                          : color.surface,
-                  },
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: pageInset, gap: 10 }}
+        >
+          {options.map((name) => (
+            <Pressable
+              key={name}
+              accessibilityRole="button"
+              accessibilityState={{ selected: name === selected }}
+              onPress={() => choose(name)}
+              style={({ pressed }) => [
+                styles.filter,
+                {
+                  opacity: pressed ? 0.65 : 1,
+                  backgroundColor:
+                    name === selected ? color.text : glassAvailable ? "transparent" : color.surface,
+                },
+              ]}
+            >
+              {glassAvailable && name !== selected && (
+                <GlassView
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { borderRadius: 30 }]}
+                  glassEffectStyle="regular"
+                />
+              )}
+              <Text
+                maxFontSizeMultiplier={1.6}
+                style={[
+                  s.label,
+                  { fontSize: 16, color: name === selected ? color.bg : color.text },
                 ]}
               >
-                {glassAvailable && name !== selected && (
-                  <GlassView
-                    pointerEvents="none"
-                    style={[StyleSheet.absoluteFill, { borderRadius: 30 }]}
-                    glassEffectStyle="regular"
-                  />
-                )}
-                <Text
-                  maxFontSizeMultiplier={1.6}
-                  style={[
-                    s.label,
-                    { fontSize: 16, color: name === selected ? color.bg : color.text },
-                  ]}
-                >
-                  {name}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </Animated.View>
-        {notices}
-        <View key={selected} style={{ gap: 22, paddingTop: 14 }}>
-          {room > 60 && <CatalogFeature key={room} decks={featured} room={room} />}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/deck-name")}
-            style={({ pressed }) => [
-              s.row,
-              s.panel,
-              { padding: 10, paddingRight: 16, borderRadius: 32, opacity: pressed ? 0.65 : 1 },
-            ]}
-          >
-            <View style={styles.add}>
-              <Icon name="rectangle.stack.badge.plus" size={19} />
-            </View>
-            <Text style={[s.label, { flex: 1 }]}>Create a deck</Text>
-            <Icon name="chevron.right" size={14} />
-          </Pressable>
-          <Shelf title="Ready to study" decks={ready} room={room} />
-          <Shelf title="Caught up" decks={filtered.filter(filters["Caught up"])} room={room} />
-          <Shelf
-            title="Empty decks"
-            decks={filtered.filter((d) => !d.totalIncludingChildren)}
-            room={room}
-          />
-        </View>
-      </Animated.ScrollView>
-    </ScreenFrame>
+                {name}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Animated.View>
+      {notices}
+      <View key={selected} style={{ gap: 22, paddingTop: 14 }}>
+        {room > 60 && <CatalogFeature key={room} decks={featured} room={room} />}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/deck-name")}
+          style={({ pressed }) => [
+            s.row,
+            s.panel,
+            { padding: 10, paddingRight: 16, borderRadius: 32, opacity: pressed ? 0.65 : 1 },
+          ]}
+        >
+          <View style={styles.add}>
+            <Icon name="rectangle.stack.badge.plus" size={19} />
+          </View>
+          <Text style={[s.label, { flex: 1 }]}>Create a deck</Text>
+          <Icon name="chevron.right" size={14} />
+        </Pressable>
+        <Shelf title="Ready to study" decks={ready} room={room} />
+        <Shelf title="Caught up" decks={filtered.filter(filters["Caught up"])} room={room} />
+        <Shelf
+          title="Empty decks"
+          decks={filtered.filter((d) => !d.totalIncludingChildren)}
+          room={room}
+        />
+      </View>
+    </Animated.ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  edge: { marginHorizontal: -pageInset },
   filter: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 30 },
   play: {
     position: "absolute",

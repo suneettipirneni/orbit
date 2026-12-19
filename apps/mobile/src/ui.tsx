@@ -1,5 +1,5 @@
 import { useStudyLayout } from "./layout";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button as NativeButton, Host, Label } from "@expo/ui/swift-ui";
 import {
   buttonStyle,
@@ -166,25 +166,39 @@ export function ScreenFrame({
     </SafeAreaView>
   );
 }
+// The Duo's tab strip can sit along either side. Inset the resting
+// content, keeping the scroll viewport wide enough to pass under glass.
+export function usePageEdges(maxWidth = 720) {
+  const inSplit = useContext(InSplitView);
+  const insets = useSafeAreaInsets();
+  const left = inSplit ? 0 : insets.left;
+  const right = inSplit ? 0 : insets.right;
+  const padding = { paddingLeft: pageInset + left, paddingRight: pageInset + right };
+  return {
+    padding,
+    page: { ...padding, maxWidth: maxWidth + left + right },
+    edge: { marginLeft: -padding.paddingLeft, marginRight: -padding.paddingRight },
+  };
+}
+
 export function Page({
   children,
   compact = false,
   editing = false,
   maxWidth = 720,
 }: PropsWithChildren<{ compact?: boolean; editing?: boolean; maxWidth?: number }>) {
+  const edges = usePageEdges(maxWidth);
   return (
-    <ScreenFrame>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets={editing}
-        keyboardShouldPersistTaps="handled"
-        style={s.screen}
-        contentContainerStyle={[s.page, { maxWidth }, compact && { gap: 18, paddingTop: 8 }]}
-      >
-        {children}
-      </ScrollView>
-    </ScreenFrame>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets={editing}
+      keyboardShouldPersistTaps="handled"
+      style={s.screen}
+      contentContainerStyle={[s.page, edges.page, compact && { gap: 18, paddingTop: 8 }]}
+    >
+      {children}
+    </ScrollView>
   );
 }
 export function Skeleton({ width = "100%", height = 16 }: Pick<ViewStyle, "width" | "height">) {

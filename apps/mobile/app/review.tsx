@@ -42,6 +42,7 @@ import { reviewWrite } from "../src/review-write";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReviewCard } from "../src/review-card";
 import { StudyActions, StudyProgress } from "../src/study-controls";
+import { ReviewKeys } from "../src/review-keys";
 import { ReviewMesh } from "../src/review-mesh";
 import { OrbitPlanet } from "../src/artwork";
 
@@ -259,6 +260,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         <LoadError error={error} retry={() => run(() => load().catch((e) => fail(message(e))))} />
       ) : turn ? (
         <View style={{ flex: 1, backgroundColor: color.canvas }}>
+          {focused && (
+            <ReviewKeys
+              id={turn.id}
+              revealed={revealed}
+              enabled={!busy && !change}
+              reveal={showAnswer}
+              rate={rate}
+            />
+          )}
           {!solid && <ReviewMesh ratings={ratings} active={focused} />}
           <View
             style={[

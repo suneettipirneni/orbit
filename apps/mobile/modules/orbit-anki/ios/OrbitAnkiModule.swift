@@ -37,6 +37,12 @@ public final class OrbitAnkiModule: Module {
                 view.apply(value)
             }
         }
+        View(ReviewKeysView.self) {
+            Events("onShortcut")
+            Prop("presentation") { (view: ReviewKeysView, value: String) in
+                view.presentation = value
+            }
+        }
         OnCreate { DispatchQueue.main.async { ReviewActivity.reset() } }
         Function("reviewActivity") { (id: String, reviewed: Int, remaining: Int) in
             DispatchQueue.main.async {

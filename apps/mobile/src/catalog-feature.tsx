@@ -9,7 +9,7 @@ import { CoverBackground } from "./cover-background";
 import { CoverIcon } from "./custom-cover";
 import { study } from "./deck-link";
 import { useDeckRoutes } from "./layout";
-import { color, pageInset, s } from "./ui";
+import { color, usePageEdges, s } from "./ui";
 
 const artFor = (deck: Deck) =>
   deck.art ?? deck.inheritedArt ?? defaultDeckArt(defaultTone(deck.name));
@@ -132,6 +132,7 @@ function Feature({ deck, width }: { deck: Deck; width: number }) {
 }
 
 export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number }) {
+  const { edge, padding } = usePageEdges();
   const [page, select] = useState(0);
   const width = Math.min(406, room - (decks.length > 1 ? 34 : 0));
   const stride = width + 14;
@@ -142,15 +143,15 @@ export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number })
         data={decks}
         key={width}
         keyExtractor={(d) => d.deckId}
-        style={{ marginHorizontal: -pageInset }}
+        style={edge}
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
         snapToInterval={stride}
         disableIntervalMomentum
         contentContainerStyle={{
           gap: 14,
-          paddingLeft: pageInset,
-          paddingRight: pageInset + room - width,
+          paddingLeft: padding.paddingLeft,
+          paddingRight: padding.paddingRight + room - width,
         }}
         onMomentumScrollEnd={(e) => select(Math.round(e.nativeEvent.contentOffset.x / stride))}
         initialNumToRender={2}

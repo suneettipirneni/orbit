@@ -8,7 +8,7 @@ import { cards, due, type Deck } from "./collection";
 import { CoverBackground } from "./cover-background";
 import { CoverIcon } from "./custom-cover";
 import { EditCoverButton, study } from "./deck-link";
-import { color, Icon, pageInset, s } from "./ui";
+import { color, Icon, usePageEdges, s } from "./ui";
 
 function SessionPoster({ deck, width }: { deck: Deck; width: number }) {
   const art = deck.art ?? deck.inheritedArt ?? defaultDeckArt(defaultTone(deck.name));
@@ -99,6 +99,7 @@ function SessionPoster({ deck, width }: { deck: Deck; width: number }) {
 }
 
 export function NextSessions({ decks }: { decks: Deck[] }) {
+  const { edge, padding } = usePageEdges();
   const [width, measure] = useState(0);
   const ready = decks.filter((deck) => due(deck) > 0);
   const itemWidth = ready.length > 1 ? width - 20 : width;
@@ -127,8 +128,8 @@ export function NextSessions({ decks }: { decks: Deck[] }) {
           showsHorizontalScrollIndicator={false}
           decelerationRate="fast"
           snapToInterval={itemWidth + 12}
-          contentContainerStyle={{ gap: 12, paddingHorizontal: pageInset }}
-          style={{ marginHorizontal: -pageInset }}
+          contentContainerStyle={{ gap: 12, ...padding }}
+          style={edge}
           initialNumToRender={2}
           windowSize={3}
           keyExtractor={(deck) => deck.deckId}
