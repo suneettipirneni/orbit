@@ -1,11 +1,21 @@
 import type { Grade } from "./collection";
 
 export const swipeDirections = {
-  again: { x: -1, y: 0, icon: "arrow.left", label: "Again" },
-  hard: { x: 0, y: 1, icon: "arrow.down", label: "Hard" },
-  good: { x: 1, y: 0, icon: "arrow.right", label: "Good" },
-  easy: { x: 0, y: -1, icon: "arrow.up", label: "Easy" },
+  again: { x: -1, y: 0, icon: "xmark.circle.fill", label: "Again" },
+  hard: { x: 0, y: 1, icon: "exclamationmark.triangle.fill", label: "Hard" },
+  good: { x: 1, y: 0, icon: "checkmark.circle.fill", label: "Good" },
+  easy: { x: 0, y: -1, icon: "star.fill", label: "Easy" },
 } as const satisfies Record<Grade, { x: number; y: number; icon: string; label: string }>;
+
+// Only a measured native answer can give its scroll area to the rating gesture.
+// Web content can grow as attachments load, so it always keeps its scroll area.
+export function answerFits(
+  answer: { y: number; height: number } | undefined,
+  viewport: number,
+  padding: number,
+) {
+  return !!answer && answer.height > 0 && answer.y + answer.height + padding <= viewport + 1;
+}
 
 export type SwipePreview = { grade: Grade; progress: number };
 
