@@ -1,3 +1,4 @@
+import { desktopUpdates } from "./updates/controller.ts";
 import { accountFile, installSyncAccount } from "./sync-account.ts";
 import { installCardNetworkPolicy } from "./card-network.ts";
 import { startDesktopCollection } from "./collection-process.ts";
@@ -118,6 +119,7 @@ async function start() {
       return profile.choose(window, (e) => desktopNotice(window, "Switch profile", e));
     window.webContents.send("orbit:event", action);
   }
+  const updates = desktopUpdates(window, origin, () => quit.stopping || profile.pending);
   const { updateHistory, setStudySession } = installMenu(
     window,
     (action) => {
@@ -130,6 +132,7 @@ async function start() {
         .catch((error) => desktopNotice(window, "Study session", error));
     },
     openInfo,
+    updates.item,
   );
   const study = desktopStudy({
     workspace: window,
@@ -193,7 +196,10 @@ async function start() {
       await profiles.prepareQuit();
       await transfers.prepareQuit();
     },
-    profile.cancel,
+    () => {
+      profile.cancel();
+      updates.cancel();
+    },
   );
   // Renderer calls already wait for the owner to open the profile.
   const content = firstContent(window);
@@ -221,9 +227,10 @@ async function start() {
     study.reset();
     summary.close();
     info.close();
-    quit.allowExit();
     await server.close();
     profiles.collectionClosed();
+    if (!profile.pending) await updates.closed(code);
+    quit.allowExit();
     await profile.closed(code);
     if (!quit.stopping && code !== 0) {
       if (!window.isDestroyed()) window.hide();

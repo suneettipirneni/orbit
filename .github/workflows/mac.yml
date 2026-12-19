@@ -4,6 +4,11 @@ on:
     paths:
       - .github/workflows/mac.yml
       - apps/desktop/packaging/**
+      - apps/desktop/native/SwapUpdate.c
+      - apps/desktop/src/updates/**
+      - apps/desktop/test/updates.test.ts
+      - apps/desktop/test/packaged-update.ts
+      - apps/web/src/components/workspace/desktop-update.tsx
       - apps/desktop/test/packaged-collection.ts
   push:
     tags: ["v*"]
@@ -20,6 +25,8 @@ jobs:
   package:
     runs-on: macos-26
     timeout-minutes: 60
+    env:
+      PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -46,10 +53,35 @@ jobs:
           echo "$RUNNER_TEMP/dmg/bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm package:mac
+      - run: node --test apps/desktop/test/updates.test.ts
+      - name: Package with the update verification key
+        env:
+          ORBIT_UPDATE_PUBLIC_KEY: ${{ vars.ORBIT_UPDATE_PUBLIC_KEY }}
+        run: |
+          if [[ "$PUBLISH" != true ]]; then
+            node -e 'process.stdout.write(require("node:crypto").generateKeyPairSync("ed25519").privateKey.export({type:"pkcs8",format:"pem"}))' > "$RUNNER_TEMP/test.pem"
+            export ORBIT_UPDATE_PUBLIC_KEY="$(node -e 'process.stdout.write(require("node:crypto").createPublicKey(require("fs").readFileSync(process.argv[1])).export({type:"spki",format:"pem"}))' "$RUNNER_TEMP/test.pem")"
+          fi
+          : "${ORBIT_UPDATE_PUBLIC_KEY:?Configure ORBIT_UPDATE_PUBLIC_KEY before publishing}"
+          pnpm package:mac
       - run: node apps/desktop/test/packaged-collection.ts
       - name: Build, mount and verify the Apple silicon disk image
         run: bash apps/desktop/packaging/dmg.sh
+      - name: Archive the verified app
+        working-directory: apps/desktop/dist
+        run: ditto -c -k --keepParent Orbit.app Orbit-macOS-arm64.zip
+      - name: Sign and verify the update manifest
+        env:
+          ORBIT_UPDATE_PRIVATE_KEY: ${{ env.PUBLISH == 'true' && secrets.ORBIT_UPDATE_PRIVATE_KEY || '' }}
+        working-directory: apps/desktop/dist
+        run: |
+          if [[ "$PUBLISH" != true ]]; then
+            export ORBIT_UPDATE_PRIVATE_KEY="$(cat "$RUNNER_TEMP/test.pem")"
+          fi
+          : "${ORBIT_UPDATE_PRIVATE_KEY:?Configure the release signing secret}"
+          node ../packaging/sign-update.ts
+          shasum -a 256 Orbit-macOS-arm64.zip Orbit-macOS-arm64.json >> SHA256SUMS
+      - run: node apps/desktop/test/packaged-update.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apple-silicon-mac
@@ -57,6 +89,8 @@ jobs:
           compression-level: 0
           path: |
             apps/desktop/dist/Orbit-macOS-arm64.dmg
+            apps/desktop/dist/Orbit-macOS-arm64.zip
+            apps/desktop/dist/Orbit-macOS-arm64.json
             apps/desktop/dist/SHA256SUMS
 
   publish:
@@ -75,7 +109,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.package.outputs.tag }}
         run: |
-          gh release create "$TAG" Orbit-macOS-arm64.dmg SHA256SUMS \
+          gh release create "$TAG" Orbit-macOS-arm64.dmg Orbit-macOS-arm64.zip Orbit-macOS-arm64.json SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Orbit $TAG" \
             --generate-notes --notes "For Apple silicon Macs only. Open the DMG and drag Orbit into Applications.
 
