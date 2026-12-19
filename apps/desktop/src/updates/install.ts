@@ -7,6 +7,17 @@ import { archive, download, type Release } from "./release.ts";
 const run = promisify(execFile);
 export const keyFile = "orbit-update.pem";
 
+// The release job ships thin Apple silicon executables. Check the Mach-O
+// header without requiring Xcode command line tools on the user's Mac.
+export function isArm64Executable(header: Buffer) {
+  return (
+    header.length >= 32 &&
+    header.readUInt32LE(0) === 0xfeedfacf && // MH_MAGIC_64
+    header.readUInt32LE(4) === 0x0100000c && // CPU_TYPE_ARM64
+    header.readUInt32LE(12) === 2
+  ); // MH_EXECUTE
+}
+
 export async function stageUpdate(
   installed: string,
   cache: string,
@@ -37,7 +48,8 @@ export async function stageUpdate(
     (await readFile(join(staged, "Contents/Resources", keyFile), "utf8")) !== key
   )
     throw Error("Unexpected Orbit application.");
-  await run("/usr/bin/lipo", ["-verify_arch", "arm64", join(staged, "Contents/MacOS/Orbit")]);
+  if (!isArm64Executable(await readFile(join(staged, "Contents/MacOS/Orbit"))))
+    throw Error("Expected an Apple silicon executable.");
   async function verify() {
     await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", staged]);
     if ((await stat(installed)).ino !== original.ino) throw Error("Orbit has been replaced.");

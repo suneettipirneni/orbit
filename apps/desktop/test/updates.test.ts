@@ -1,3 +1,4 @@
+import { isArm64Executable } from "../src/updates/install.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
@@ -82,4 +83,16 @@ test("rejects truncated, corrupt and oversized packages, reuses only verified do
     },
   );
   assert.equal(await readFile(path, "utf8"), contents);
+});
+
+test("accepts only complete thin Apple silicon executable headers", () => {
+  const header = Buffer.alloc(32);
+  header.set(Buffer.from("cffaedfe0c0000010000000002000000", "hex"));
+  assert.ok(isArm64Executable(header));
+  assert.ok(!isArm64Executable(header.subarray(0, 16)));
+  header[4] = 7; // x86_64
+  assert.ok(!isArm64Executable(header));
+  header[4] = 12;
+  header[12] = 6; // dynamic library
+  assert.ok(!isArm64Executable(header));
 });
