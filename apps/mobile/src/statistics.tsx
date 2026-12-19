@@ -32,12 +32,14 @@ function Ratings({ days, day }: { days: Day[]; day?: Day }) {
           flexGrow: 1,
           gap: 18,
           flexDirection: inline ? "row" : "column",
+          flexWrap: inline ? "wrap" : "nowrap",
+          justifyContent: "center",
           alignItems: "center",
         }}
       >
         {total > 0 ? (
           <View
-            style={{ alignItems: "center", justifyContent: "center", flexGrow: 1 }}
+            style={{ alignItems: "center", justifyContent: "center", flexGrow: inline ? 0 : 1 }}
             accessible
             accessibilityLabel={total + (total === 1 ? " answer" : " answers")}
           >
@@ -54,22 +56,27 @@ function Ratings({ days, day }: { days: Day[]; day?: Day }) {
           </Text>
         )}
         {total > 0 && (
-          <View style={{ gap: 12, ...(inline ? { flex: 1 } : { width: "100%" }) }}>
+          // Keep the legend's intrinsic width so it wraps below the ring before labels break.
+          <View style={{ gap: 12, ...(inline ? { flexGrow: 1 } : { width: "100%" }) }}>
             {entries.map(({ x, y, color: tint }) => (
-              <View key={x} accessible style={[s.row, { gap: 7 }]}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tint }} />
-                <Text style={[s.body, { flex: 1, textTransform: "capitalize" }]}>{x}</Text>
-                <Text style={[s.label, { fontVariant: ["tabular-nums"] }]}>
-                  {y.toLocaleString()}
-                </Text>
-                <Text
-                  style={[
-                    s.sub,
-                    { minWidth: 42, textAlign: "right", fontVariant: ["tabular-nums"] },
-                  ]}
-                >
-                  {Math.round((y / total) * 100) + "%"}
-                </Text>
+              <View key={x} accessible style={[s.row, { gap: 7, flexWrap: "wrap" }]}>
+                <View style={[s.row, { gap: 7, flexGrow: 1 }]}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tint }} />
+                  <Text style={[s.body, { textTransform: "capitalize" }]}>{x}</Text>
+                </View>
+                <View style={[s.row, { gap: 7, flexWrap: "wrap", maxWidth: "100%" }]}>
+                  <Text style={[s.label, { fontVariant: ["tabular-nums"] }]}>
+                    {y.toLocaleString()}
+                  </Text>
+                  <Text
+                    style={[
+                      s.sub,
+                      { minWidth: 42, textAlign: "right", fontVariant: ["tabular-nums"] },
+                    ]}
+                  >
+                    {Math.round((y / total) * 100) + "%"}
+                  </Text>
+                </View>
               </View>
             ))}
           </View>
