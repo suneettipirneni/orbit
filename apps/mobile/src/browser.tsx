@@ -17,7 +17,17 @@ import { CardSearch } from "./card-search";
 import { StudySplit, DetailPane } from "./split";
 import { CardInspector } from "./card-detail";
 
-import { ScreenFrame, groupRow, cardInset, Icon, LoadError, Skeleton, color, s } from "./ui";
+import {
+  ScreenFrame,
+  InSplitView,
+  groupRow,
+  cardInset,
+  Icon,
+  LoadError,
+  Skeleton,
+  color,
+  s,
+} from "./ui";
 
 const labels = ["All cards", "Due", "New", "Learning", "Review", "Marked", "Suspended", "Buried"];
 const scopes = [
@@ -49,7 +59,11 @@ export default function Browse() {
   const [measured, setMeasured] = useState(false);
   const client = useSyncClient();
   const revision = useSyncStatus((state) => state.revision ?? 0);
-  const ready = !wide || measured;
+  const ready = pad || !wide || measured;
+  const [width, measure] = useState(0);
+  // The native tab sidebar already owns navigation on iPad. Measure the
+  // remaining pane, including changes from window resizing and sidebar toggles.
+  const columns = pad && width >= 680;
   const [selected, select] = useState<string | undefined>(card);
   const [examples, openExamples] = useState(false);
   const [text, query] = useState("");
@@ -119,7 +133,7 @@ export default function Browse() {
       };
     }, [deck, term, scoped, initial, ready, revision, client]),
   );
-  const split = wide || !!selected;
+  const split = !pad && (wide || !!selected);
 
   const active = result?.rows.find((item) => item.id === selected)?.id ?? result?.rows[0]?.id;
   const list = (
@@ -183,8 +197,8 @@ export default function Browse() {
               choose(next);
             }}
             initial={initial.promise}
-            selection={split ? active : undefined}
-            select={split ? select : undefined}
+            selection={split || columns ? active : undefined}
+            select={split || columns ? select : undefined}
             page={result}
             scope={scope}
             text={text}
@@ -212,13 +226,15 @@ export default function Browse() {
           reset(pendingRead<CardPage>());
         }}
       />
+    ) : pad ? (
+      empty
     ) : (
       <DetailPane>{empty}</DetailPane>
     );
   if (split)
     return (
       <StudySplit
-        title={name || (pad ? "Browse" : "Cards")}
+        title={name || "Cards"}
         selected={!!selected}
         onBack={() => select(undefined)}
         actions={
@@ -328,21 +344,54 @@ export default function Browse() {
     <>
       <Stack.Screen
         options={{
-          title: name || "Browse",
+          title: pad ? "" : name || "Browse",
           headerBackVisible: pushed,
           headerTransparent: true,
         }}
       />
-      {!pushed && <Stack.Toolbar placement="left">{filterMenu}</Stack.Toolbar>}
-      <Stack.Toolbar placement="right">
-        {pushed ? filterMenu : null}
+      {!pad && !pushed && <Stack.Toolbar placement="left">{filterMenu}</Stack.Toolbar>}
+      <Stack.Toolbar placement={pad ? "left" : "right"}>
+        {pad || pushed ? filterMenu : null}
         <Stack.Toolbar.Button
           icon="plus"
           accessibilityLabel="Add note"
           onPress={() => router.push({ pathname: "/editor", params: { deck: deck || undefined } })}
         />
       </Stack.Toolbar>
-      <View style={[s.screen, { paddingTop: headerHeight }]}>{list}</View>
+      {pad ? (
+        <ScreenFrame>
+          <InSplitView value={true}>
+            <View
+              style={[s.screen, { flexDirection: "row", paddingTop: headerHeight }]}
+              onLayout={(e) => measure(e.nativeEvent.layout.width)}
+            >
+              <View
+                style={
+                  columns
+                    ? {
+                        width: Math.min(380, width * 0.39),
+                        borderRightWidth: 1,
+                        borderColor: color.line,
+                      }
+                    : s.screen
+                }
+              >
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  style={[s.title, { fontSize: 34, marginHorizontal: 20, marginTop: 6 }]}
+                >
+                  {name || "Browse"}
+                </Text>
+                {list}
+              </View>
+              {columns && <View style={s.screen}>{detail}</View>}
+            </View>
+          </InSplitView>
+        </ScreenFrame>
+      ) : (
+        <View style={[s.screen, { paddingTop: headerHeight }]}>{list}</View>
+      )}
     </>
   );
 }

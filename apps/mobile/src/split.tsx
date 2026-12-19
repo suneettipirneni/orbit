@@ -8,7 +8,6 @@ import {
   type NavigationSplitViewVisibility,
 } from "@expo/ui/swift-ui";
 import {
-  containerBackground,
   navigationTitle,
   navigationBarTitleDisplayMode,
   searchable,
@@ -42,12 +41,7 @@ export function useCompactSearch(split: boolean, query: string) {
 
 export function DetailPane({ actions, children }: { actions?: ReactNode; children: ReactElement }) {
   return (
-    <Toolbar
-      modifiers={[
-        navigationBarTitleDisplayMode("inline"),
-        containerBackground(color.bg, "navigation"),
-      ]}
-    >
+    <Toolbar modifiers={[navigationBarTitleDisplayMode("inline")]}>
       <RNHostView>
         <View style={{ flex: 1 }}>{children}</View>
       </RNHostView>
@@ -77,15 +71,13 @@ export function StudySplit({
   selected: boolean;
   onBack: () => void;
 }) {
-  const { wide, width, pad } = useStudyLayout();
+  const { wide, width } = useStudyLayout();
 
   const text = useNativeState(query);
 
   const [visibility, setVisibility] = useState<NavigationSplitViewVisibility>("all");
 
-  // The iPad split view receives the tab bar's safe area from UIKit.
-  // Insetting its host would also stop the sidebar material below the tabs.
-  const reserveTabSpace = !pad && wide && width < 930;
+  const reserveTabSpace = wide && width < 930;
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
