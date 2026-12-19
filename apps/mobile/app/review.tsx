@@ -160,6 +160,50 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     fail,
   );
   const latest = receipts[0];
+  // A Home Screen action has already committed on the collection actor.
+  // Adopt the issued turn directly so returning to Orbit preserves its timer.
+  useEffect(() => {
+    const listener = db.addListener("onHomeReview", (event) => {
+      if (event.activity !== activity) return;
+      const { action, steps, page } = event;
+      if (action === "reveal") return reveal(true);
+      if (action === "error") return fail("This review changed. Reload the current card.");
+      count((n) => n + 1);
+      setRatings((local) => [action, ...local]);
+      setReceipts((local) => reviewSteps(local, steps, "grade"));
+      if (!page) return fail("Rating saved. Reload to continue studying.");
+      const next: Turn | undefined = JSON.parse(page).turn;
+      if (next) next.face.media = db.studyMedia;
+      present(next ?? null);
+    });
+    return () => {
+      listener.remove();
+      db.homeReview(activity, null);
+    };
+  }, [activity, present]);
+  useEffect(() => {
+    if (!focused || !turn || error || change || busy) {
+      db.homeReview(activity, null);
+      return;
+    }
+    const { front, back, css } = turn.face;
+    db.homeReview(
+      activity,
+      JSON.stringify({
+        session,
+        deck,
+        reviewed: answers,
+        revealed,
+        turn: {
+          id: turn.id,
+          remaining: turn.remaining,
+          intervals: turn.intervals,
+          face:
+            front.length + back.length + css.length <= 2_000_000 ? { front, back, css } : undefined,
+        },
+      }),
+    );
+  }, [activity, session, deck, answers, turn, revealed, focused, error, change, busy]);
   const load = () => nextTurn(deck).then(present);
   useEffect(() => {
     if (!glassAvailable) return;

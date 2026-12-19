@@ -5,6 +5,9 @@ require 'xcodeproj'
 root = File.expand_path('..', __dir__)
 project = Xcodeproj::Project.new(File.join(root, '.build', 'Pairing.xcodeproj'))
 host = project.new_target(:application, 'PairingHost', :ios, '18.0')
+%w[widgets/card-snapshot.js node_modules/temml/dist/temml.min.js].each do |file|
+  host.resources_build_phase.add_file_reference(project.new_file(File.expand_path("../../#{file}", root)))
+end
 tests = project.new_target(:unit_test_bundle, 'CollectionTests', :ios, '18.0')
 tests.add_dependency(host)
 fixture = ENV['ORBIT_RECEIPT_FIXTURE']

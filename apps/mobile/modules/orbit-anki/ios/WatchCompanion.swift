@@ -58,6 +58,9 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
 
     func session(_ session: WCSession, didReceiveMessageData data: Data,
                  replyHandler: @escaping (Data) -> Void) {
+        // WatchConnectivity leaves the async reply block unannotated. Only
+        // this task owns it after handoff and calls it exactly once.
+        nonisolated(unsafe) let respond = replyHandler
         Task { [collection] in
             let reply: WatchReply
             if let request = try? JSONDecoder().decode(WatchRequest.self, from: data) {
@@ -65,7 +68,7 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
             } else {
                 reply = .unavailable
             }
-            replyHandler((try? reply.encoded()) ?? Data())
+            respond((try? reply.encoded()) ?? Data())
         }
     }
 }

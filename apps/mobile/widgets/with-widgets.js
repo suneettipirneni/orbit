@@ -6,8 +6,8 @@ module.exports = function withWidgets(config) {
     const project = config.modResults;
     const name = "OrbitWidgets";
     const objects = project.hash.project.objects;
-    const existing = project.findTargetKey(name) ?? project.findTargetKey(`"${name}"`);
-    let target = objects.PBXNativeTarget[existing];
+    let targetID = project.findTargetKey(name) ?? project.findTargetKey(`"${name}"`);
+    let target = objects.PBXNativeTarget[targetID];
     if (!target) {
       // xcode only adds the host dependency when both sections exist.
       objects.PBXContainerItemProxy ??= {};
@@ -19,21 +19,56 @@ module.exports = function withWidgets(config) {
         config.ios.bundleIdentifier + ".widgets",
       );
       target = pbxNativeTarget;
+      targetID = uuid;
       const product = objects.PBXFileReference[target.productReference];
       delete product.fileEncoding;
       delete product.lastKnownFileType;
       project.addBuildPhase([], "PBXSourcesBuildPhase", "Sources", uuid);
       const group = project.addPbxGroup([], name, '".."');
       project.addToPbxGroup(group.uuid, project.getFirstProject().firstProject.mainGroup);
-      for (const file of [
-        "modules/orbit-anki/ios/WidgetSnapshot.swift",
-        "modules/orbit-anki/ios/ReviewAttributes.swift",
-        "widgets/ReviewLiveActivity.swift",
-        "widgets/OrbitWidgets.swift",
-        "widgets/StudyViews.swift",
-      ]) {
-        const source = project.addSourceFile(file, { target: uuid }, group.uuid);
-        delete objects.PBXFileReference[source.fileRef].explicitFileType;
+    }
+    // Also update existing projects on a non-clean Expo prebuild. The intent
+    // needs target membership in both processes, with a single file reference.
+    const groupID =
+      project.findPBXGroupKey({ name }) ?? project.findPBXGroupKey({ name: `"${name}"` });
+    // Only Orbit renders HTML. WidgetKit receives the visible pixels.
+    for (const file of [
+      "widgets/card-snapshot.js",
+      "node_modules/temml/dist/temml.min.js",
+      "node_modules/temml/LICENSE",
+    ]) {
+      if (project.hasFile(file)) continue;
+      const resource = project.addResourceFile(
+        file,
+        { target: project.getFirstTarget().uuid },
+        groupID,
+      );
+      const reference = objects.PBXFileReference[resource.fileRef];
+      delete reference.explicitFileType;
+      delete reference.fileEncoding;
+      reference.lastKnownFileType = file.endsWith(".js") ? "sourcecode.javascript" : "text";
+    }
+    for (const file of [
+      "modules/orbit-anki/ios/WidgetSnapshot.swift",
+      "modules/orbit-anki/ios/HomeReviewSnapshot.swift",
+      "modules/orbit-anki/ios/ReviewAttributes.swift",
+      "widgets/ReviewLiveActivity.swift",
+      "widgets/OrbitWidgets.swift",
+      "widgets/StudyViews.swift",
+      "widgets/ActiveReviewWidget.swift",
+      "widgets/ReviewAction.swift",
+    ]) {
+      if (project.hasFile(file)) continue;
+      const source = project.addSourceFile(file, { target: targetID }, groupID);
+      delete objects.PBXFileReference[source.fileRef].explicitFileType;
+      if (file === "widgets/ReviewAction.swift") {
+        const host = {
+          ...source,
+          uuid: project.generateUuid(),
+          target: project.getFirstTarget().uuid,
+        };
+        project.addToPbxBuildFileSection(host);
+        project.addToPbxSourcesBuildPhase(host);
       }
     }
     const list = objects.XCConfigurationList[target.buildConfigurationList];
@@ -46,6 +81,7 @@ module.exports = function withWidgets(config) {
         IPHONEOS_DEPLOYMENT_TARGET: "18.0",
         MARKETING_VERSION: config.version,
         SWIFT_VERSION: "5.0",
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: '"$(inherited) ORBIT_WIDGET_EXTENSION"',
         TARGETED_DEVICE_FAMILY: '"1,2"',
       });
     }
