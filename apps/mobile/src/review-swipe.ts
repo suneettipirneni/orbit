@@ -30,3 +30,35 @@ export function swipePreview(x: number, y: number, threshold: number): SwipePrev
   const grade = horizontal > vertical ? (x < 0 ? "again" : "good") : y < 0 ? "easy" : "hard";
   return { grade, progress: Math.min(distance / threshold, 1) };
 }
+
+// The scheduler includes the current turn in remaining.
+export function stackLayers(remaining: number) {
+  return [4, 3, 2, 1].filter((depth) => depth < remaining);
+}
+
+export const maxFlightMs = 215;
+
+// Only the live displacement can arm a rating. Velocity shapes the flight
+// after release, so a fast flick back to center can never submit an answer.
+export function flight(
+  grade: Grade,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+) {
+  "worklet";
+  const direction = swipeDirections[grade];
+  const speed = Math.max(0, vx * direction.x + vy * direction.y);
+  const duration = Math.max(135, maxFlightMs - speed * 0.04);
+  const drift = duration / 2000;
+  return {
+    x: direction.x ? direction.x * Math.max(width, Math.abs(x) + width * 0.45) : x + vx * drift,
+    y: direction.y
+      ? direction.y * Math.max(height * 0.8, Math.abs(y) + height * 0.35)
+      : y + vy * drift,
+    duration,
+  };
+}

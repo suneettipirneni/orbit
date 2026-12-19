@@ -13,7 +13,7 @@ let package = Package(
             name: "OrbitAnki",
             dependencies: ["COrbit"],
             path: "ios",
-            exclude: ["OrbitAnki.podspec", "OrbitAnkiModule.swift", "CardSearchView.swift", "Orbit.h"],
+            exclude: ["OrbitAnki.podspec", "OrbitAnkiModule.swift", "CardSearchView.swift", "ReviewKeysView.swift", "Orbit.h"],
             linkerSettings: [
                 .linkedFramework("Security"), .linkedFramework("SystemConfiguration"),
                 .linkedLibrary("iconv"), .linkedLibrary("c++"), .linkedLibrary("z"),

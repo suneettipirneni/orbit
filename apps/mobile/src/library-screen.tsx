@@ -1,3 +1,5 @@
+import { DeckGallery } from "./deck-gallery";
+import { setPreference, usePreference } from "./preferences";
 import { addSampleDeck } from "@orbit/study-sync/editor";
 import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
@@ -17,9 +19,12 @@ import { Alert, Text, View } from "react-native";
 import { db, study, due, report } from "./collection";
 import { useLibrary } from "./use-library";
 import { managePairing } from "./pairing";
-import { Queue, PlanetPair, Session, Today } from "./decks";
+import { Queue, PlanetPair, Session } from "./decks";
+import { DailyActivity } from "./daily-activity";
+import { NextSessions } from "./next-sessions";
+import { Today } from "./today";
 import { OrbitPlanet } from "./artwork";
-import { Button, LoadError, Skeleton, color, s } from "./ui";
+import { Button, Page, LoadError, Skeleton, color, s } from "./ui";
 
 export function LibraryScreen({ library = false }: { library?: boolean }) {
   return (
@@ -30,6 +35,8 @@ export function LibraryScreen({ library = false }: { library?: boolean }) {
 }
 
 function Decks({ library }: { library: boolean }) {
+  const recent = usePreference("recent");
+  const gallery = usePreference("gallery");
   const write = useCollectionWrite();
   const pause = useProfilePause();
   const { data, error, refresh } = useLibrary();
@@ -38,9 +45,9 @@ function Decks({ library }: { library: boolean }) {
   const [draft, setQuery] = useState("");
   const [available, setAvailable] = useState(false);
   const [pairing, setPairing] = useState(false);
-  const today = pad && !library;
+  const today = !library;
   const query = useDeferredValue(draft);
-  const split = !pad && (wide || selection !== "today");
+  const split = library && !pad && (wide || selection !== "today");
   const searchRef = useCompactSearch(split, draft);
   const { pending: busy, run: start } = useButtonAction();
   function run(action: () => Promise<void>) {
@@ -112,6 +119,20 @@ function Decks({ library }: { library: boolean }) {
               <Stack.Toolbar.MenuAction isOn={available} onPress={() => setAvailable(true)}>
                 Available today
               </Stack.Toolbar.MenuAction>
+              <Stack.Toolbar.MenuAction
+                icon="square.grid.2x2"
+                isOn={gallery}
+                onPress={() => setPreference("gallery", true)}
+              >
+                Gallery
+              </Stack.Toolbar.MenuAction>
+              <Stack.Toolbar.MenuAction
+                icon="list.bullet"
+                isOn={!gallery}
+                onPress={() => setPreference("gallery", false)}
+              >
+                List
+              </Stack.Toolbar.MenuAction>
             </Stack.Toolbar.Menu>
           </Stack.Toolbar>
         </>
@@ -175,7 +196,7 @@ function Decks({ library }: { library: boolean }) {
   const next = decks.find((d) => due(d) > 0);
   const fresh = !decks.some((d) => d.totalIncludingChildren);
   const warning = error ? <RefreshNotice retry={refresh} /> : null;
-  const lead = (
+  const notices = (
     <>
       {warning}
       {pairing ? (
@@ -185,41 +206,47 @@ function Decks({ library }: { library: boolean }) {
       ) : (
         <SyncNotice />
       )}
-      {fresh ? (
-        <View style={{ gap: 18, paddingTop: 14 }}>
-          <PlanetPair />
-          <View style={{ gap: 6, alignItems: "center" }}>
-            <Text maxFontSizeMultiplier={1.8} style={[s.title, { textAlign: "center" }]}>
-              Start your collection
-            </Text>
-            <Text style={[s.sub, { textAlign: "center", maxWidth: 285 }]}>
-              Write your first note or bring in a deck you already study.
-            </Text>
-          </View>
-          <View style={{ gap: 10 }}>
-            <Button icon="plus" label="Create first note" press={() => router.push("/editor")} />
-            <Button
-              icon="tray.and.arrow.down"
-              secondary
-              label="Import deck"
-              disabled={busy}
-              action={() => start(() => pick().catch(report))}
-            />
-          </View>
-        </View>
-      ) : next ? (
-        <Session deck={next} />
-      ) : (
-        <View
-          style={[
-            { alignItems: "center", justifyContent: "center", gap: 6 },
-            pad && [s.panel, s.pad, { flexGrow: 1 }],
-          ]}
-        >
-          <OrbitPlanet celebrate />
-          <Text style={s.title}>All caught up</Text>
-        </View>
-      )}
+    </>
+  );
+  const session = fresh ? (
+    <View style={{ gap: 18, paddingTop: 14 }}>
+      <PlanetPair />
+      <View style={{ gap: 6, alignItems: "center" }}>
+        <Text maxFontSizeMultiplier={1.8} style={[s.title, { textAlign: "center" }]}>
+          Start your collection
+        </Text>
+        <Text style={[s.sub, { textAlign: "center", maxWidth: 285 }]}>
+          Write your first note or bring in a deck you already study.
+        </Text>
+      </View>
+      <View style={{ gap: 10 }}>
+        <Button icon="plus" label="Create first note" press={() => router.push("/editor")} />
+        <Button
+          icon="tray.and.arrow.down"
+          secondary
+          label="Import deck"
+          disabled={busy}
+          action={() => start(() => pick().catch(report))}
+        />
+      </View>
+    </View>
+  ) : next ? (
+    <Session deck={next} />
+  ) : (
+    <View
+      style={[
+        { alignItems: "center", justifyContent: "center", gap: 6 },
+        pad && [s.panel, s.pad, { flexGrow: 1 }],
+      ]}
+    >
+      <OrbitPlanet celebrate />
+      <Text style={s.title}>All caught up</Text>
+    </View>
+  );
+  const lead = (
+    <>
+      {notices}
+      {session}
     </>
   );
   const sample = fresh && !decks.some((d) => d.name === "Astronomy") && (
@@ -231,6 +258,28 @@ function Decks({ library }: { library: boolean }) {
       action={() => run(() => write(() => addSampleDeck(study)))}
     />
   );
+  if (today && !pad)
+    return (
+      <>
+        {header}
+        <Page compact>
+          {notices}
+          {fresh ? (
+            <>
+              {session}
+              {sample}
+            </>
+          ) : (
+            <>
+              <DailyActivity days={data.days} />
+              {next ? <NextSessions decks={decks} /> : session}
+              <Outlook data={data} />
+              {recent && <RecentCards />}
+            </>
+          )}
+        </Page>
+      </>
+    );
   if (today)
     return (
       <>
@@ -263,6 +312,13 @@ function Decks({ library }: { library: boolean }) {
         sample={sample}
       />
     );
+  if (gallery && !searching && !fresh)
+    return (
+      <>
+        {header}
+        <DeckGallery decks={decks} notices={notices} />
+      </>
+    );
   return (
     <>
       {header}
@@ -272,29 +328,18 @@ function Decks({ library }: { library: boolean }) {
         available={available}
         resetFilter={() => setAvailable(false)}
         header={
-          searching || (library && !fresh) ? (
+          searching ? (
             warning
+          ) : fresh ? (
+            lead
           ) : (
             <>
-              {lead}
-              {!fresh && <Today data={data} />}
+              {notices}
+              {!pad && <Today data={data} />}
             </>
           )
         }
-        footer={
-          !searching &&
-          (!library || fresh) && (
-            <View style={{ gap: 20 }}>
-              {!fresh && (
-                <>
-                  <Outlook data={data} />
-                  <RecentCards />
-                </>
-              )}
-              {sample}
-            </View>
-          )
-        }
+        footer={!searching && sample}
       />
     </>
   );

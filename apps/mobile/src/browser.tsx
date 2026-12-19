@@ -3,6 +3,7 @@ import { useSavedSearches } from "./use-library";
 import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
 import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
 import { pendingRead } from "@orbit/react-hooks";
 import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
@@ -16,7 +17,17 @@ import { CardSearch } from "./card-search";
 import { StudySplit, DetailPane } from "./split";
 import { CardInspector } from "./card-detail";
 
-import { ScreenFrame, InSplitView, Icon, LoadError, Skeleton, color, s } from "./ui";
+import {
+  ScreenFrame,
+  InSplitView,
+  groupRow,
+  cardInset,
+  Icon,
+  LoadError,
+  Skeleton,
+  color,
+  s,
+} from "./ui";
 
 const labels = ["All cards", "Due", "New", "Learning", "Review", "Marked", "Suspended", "Buried"];
 const scopes = [
@@ -31,9 +42,6 @@ const scopes = [
 ];
 
 const keyFor = (item: CardRow) => item.id;
-function Separator() {
-  return <View style={[s.line, { marginLeft: 0 }]} />;
-}
 
 export default function Browse() {
   const { deck, name, card } = useLocalSearchParams<{
@@ -43,6 +51,8 @@ export default function Browse() {
   }>();
   const pushed = useSegments().at(-1) === "cards";
   const { wide, pad } = useStudyLayout();
+  // The pinned search field sits outside the list's automatic scroll insets.
+  const headerHeight = useHeaderHeight();
 
   // Let SwiftUI measure the sidebar before React lays out the result rows.
   // Doing both during a native stack transition can block text measurement.
@@ -336,8 +346,7 @@ export default function Browse() {
         options={{
           title: pad ? "" : name || "Browse",
           headerBackVisible: pushed,
-          headerTransparent: false,
-          headerStyle: { backgroundColor: color.bg },
+          headerTransparent: true,
         }}
       />
       {!pad && !pushed && <Stack.Toolbar placement="left">{filterMenu}</Stack.Toolbar>}
@@ -353,7 +362,7 @@ export default function Browse() {
         <ScreenFrame>
           <InSplitView value={true}>
             <View
-              style={[s.screen, { flexDirection: "row" }]}
+              style={[s.screen, { flexDirection: "row", paddingTop: headerHeight }]}
               onLayout={(e) => measure(e.nativeEvent.layout.width)}
             >
               <View
@@ -381,7 +390,7 @@ export default function Browse() {
           </InSplitView>
         </ScreenFrame>
       ) : (
-        list
+        <View style={[s.screen, { paddingTop: headerHeight }]}>{list}</View>
       )}
     </>
   );
@@ -414,16 +423,19 @@ function CardList({
 }) {
   const result = page ?? use(initial);
   const renderRow = useCallback(
-    ({ item }: { item: CardRow }) => (
-      <Row
-        item={item}
-        inDeck={inDeck}
-        selected={checked ? checked.has(item.id) : selection === item.id}
-        selecting={!!checked}
-        select={checked ? toggle : select}
-      />
+    ({ item, index }: { item: CardRow; index: number }) => (
+      <View style={!select && groupRow(index, result.rows.length)}>
+        {!select && index > 0 && <View style={[s.line, { marginLeft: cardInset }]} />}
+        <Row
+          item={item}
+          inDeck={inDeck}
+          selected={checked ? checked.has(item.id) : selection === item.id}
+          selecting={!!checked}
+          select={checked ? toggle : select}
+        />
+      </View>
     ),
-    [inDeck, selection, select, checked, toggle],
+    [inDeck, selection, select, checked, toggle, result.rows.length],
   );
   return (
     <ScreenFrame transparent>
@@ -439,9 +451,9 @@ function CardList({
         onEndReachedThreshold={0.75}
         onEndReached={more}
         ListHeaderComponent={
-          <View style={{ gap: 14, paddingBottom: 10, paddingHorizontal: select ? 10 : 0 }}>
+          <View style={{ gap: 6, paddingBottom: 12, paddingHorizontal: select ? 10 : 0 }}>
             {tools}
-            <Text accessibilityLiveRegion="polite" style={s.caption}>
+            <Text accessibilityLiveRegion="polite" accessibilityRole="header" style={s.heading}>
               {cards(result.total)}
             </Text>
           </View>
@@ -455,7 +467,6 @@ function CardList({
             </Text>
           </View>
         }
-        ItemSeparatorComponent={select ? undefined : Separator}
         renderItem={renderRow}
       />
     </ScreenFrame>

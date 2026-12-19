@@ -1,3 +1,4 @@
+import { usePreference } from "./preferences";
 import { padContentWidth, useStudyLayout } from "./layout";
 import { Button, List, Menu, Section, Text, ToolbarItem } from "@expo/ui/swift-ui";
 import {
@@ -18,7 +19,7 @@ import { Page } from "./ui";
 import { DetailPane, StudySplit } from "./split";
 import { DeckBody, useDeckActions } from "./deck-detail";
 import { StudyQueue, RecentCards } from "./worklist";
-import { Today } from "./decks";
+import { Today } from "./today";
 import { Outlook } from "./outlook";
 
 export function LibrarySplit({
@@ -213,6 +214,7 @@ export function LibraryOverview({
   sample: ReactNode;
   select: (id: string) => void;
 }) {
+  const showRecent = usePreference("recent");
   const { pad } = useStudyLayout();
   const { fontScale } = useWindowDimensions();
   const [width, measure] = useState(0);
@@ -231,7 +233,7 @@ export function LibraryOverview({
       <Outlook data={data} expanded={pad} />
     </View>
   );
-  const recent = (
+  const recent = showRecent && (
     <View key="recent" style={cell}>
       <RecentCards />
     </View>

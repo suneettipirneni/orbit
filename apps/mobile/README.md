@@ -1,10 +1,16 @@
 # Orbit mobile
 
-Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Decks, Statistics and Browse have independent native navigation stacks. Find decks filters the library. Browse cards stays inside the selected deck, leaving the Browse tab independent. Touch and hold a deck to see quick actions. The editor and deck naming open as sheets.
+Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Today, Decks, Statistics, Browse and Settings have independent native navigation stacks. On iPhone, choose a day in Today to see its answers and study time. Swipe through Up next to choose a session. The colored rings show the mix of answers for each day.
 
-Study is a full-screen session. Expo UI supplies the deck picker, chart controls, study progress and rating buttons. The review card uses Liquid Glass where supported, with a solid surface on older systems and when Reduce Transparency is on. At large text sizes the ratings move into two rows.
+In Decks, filter the catalog by study phase, swipe through featured decks or browse shelves by availability. Tap a cover for details or touch and hold for quick actions. Search includes subdecks. Browsing inside a deck leaves the Browse tab independent. The editor and deck naming open as sheets.
 
-After **Show answer**, tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Release when the bar fills to rate, or drag back toward the center to cancel. On scrollable answers and custom templates, start from **Swipe here to rate** at the bottom of the card so you can still scroll the content. Reduce Motion keeps the preview and skips the card movement.
+Settings includes Orbit Sync and device preferences for appearance, the deck gallery, recent cards, swipe ratings and haptic feedback. Turn off Deck gallery to see the expandable deck list. These preferences stay on the device when switching collections.
+
+Study is a full-screen session. The stack thins as the queue shrinks. The background colors reflect the session’s ratings. Reduce Transparency uses a solid surface and Reduce Motion stops the background and card movement. At large text sizes the ratings move into two rows.
+
+With a hardware keyboard, press **Space** or **Return** to reveal the answer. Press either key again for **Good**, or use **1** for Again, **2** for Hard, **3** for Good and **4** for Easy. Number keys have no effect until the answer is visible.
+
+Tap a question or use **Show answer** to reveal the answer with light haptic feedback. Use the button for cards with interactive controls. Then tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Let go when **Release to rate** appears, or drag back toward the center to cancel. On scrollable answers and custom templates, start from the grabber at the bottom of the card so you can still scroll the content.
 
 ## Where study behavior lives
 

@@ -41,8 +41,14 @@
   .statistics .stat-metrics button {
     @apply rounded-xl border-line;
   }
-  .statistics .stat-metrics button:not([aria-pressed="true"]) .activity-sparkline {
-    @apply text-muted-foreground;
+  .stat-metrics [data-measure="answers"] {
+    --metric-color: var(--phase-review);
+  }
+  .stat-metrics [data-measure="milliseconds"] {
+    --metric-color: var(--icon-templates);
+  }
+  .statistics .stat-metrics button svg {
+    color: var(--metric-color);
   }
   .statistics .stat-metrics button[aria-pressed="true"] .metric-total {
     @apply text-accent-foreground;

@@ -1,5 +1,5 @@
 import { useStudyLayout } from "./layout";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button as NativeButton, Host, Label } from "@expo/ui/swift-ui";
 import {
   buttonStyle,
@@ -29,19 +29,20 @@ import { sum, type Day, type Deck } from "./collection";
 
 const pair = (dark: string, light: string) => DynamicColorIOS({ dark, light });
 export const color = {
-  bg: pair("#000000", "#ffffff"),
+  bg: pair("#000000", "#f2f2f7"),
   canvas: pair("#111215", "#f5f6f9"),
   violet: pair("#b094ff", "#6d40be"),
   selected: pair("#152f50", "#dfedff"),
-  surface: pair("#191a1e", "#f5f6f9"),
+  surface: pair("#1c1c1e", "#ffffff"),
   inset: pair("#24262c", "#ffffff"),
   raised: pair("#393940", "#e9ebf1"),
-  text: pair("#f3f4f7", "#171d27"),
-  muted: pair("#aaadb8", "#596476"),
+  text: pair("#fafafa", "#141416"),
+  muted: pair("#aeafb6", "#61616b"),
   line: pair("#383a41", "#dcdee6"),
-  blue: pair("#62b4ff", "#0861c4"),
-  action: "#0968d9",
-  green: pair("#35d8a5", "#08795c"),
+  blue: pair("#5ab2ff", "#0063cd"),
+  action: "#0068d9",
+  green: pair("#42e7b1", "#007962"),
+  activeDay: pair("#143d35", "#d9f7ed"),
   onGreen: pair("#081e20", "#ffffff"),
   orange: pair("#ffbd53", "#9c5700"),
   red: pair("#ff878f", "#b72440"),
@@ -86,6 +87,8 @@ export function Icon({
 }
 export const glassAvailable = isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 
+export const inlineButtonWidth = (fontScale: number) => 50 + 122 * Math.min(1.7, fontScale);
+
 export function Button({
   label,
   press,
@@ -117,7 +120,7 @@ export function Button({
         inline
           ? {
               maxWidth: "100%",
-              width: 50 + 122 * Math.min(1.7, fontScale),
+              width: inlineButtonWidth(fontScale),
               height: 34 + 20 * Math.min(1.7, fontScale),
             }
           : { width: "100%" }
@@ -163,25 +166,39 @@ export function ScreenFrame({
     </SafeAreaView>
   );
 }
+// The Duo's tab strip can sit along either side. Inset the resting
+// content, keeping the scroll viewport wide enough to pass under glass.
+export function usePageEdges(maxWidth = 720) {
+  const inSplit = useContext(InSplitView);
+  const insets = useSafeAreaInsets();
+  const left = inSplit ? 0 : insets.left;
+  const right = inSplit ? 0 : insets.right;
+  const padding = { paddingLeft: pageInset + left, paddingRight: pageInset + right };
+  return {
+    padding,
+    page: { ...padding, maxWidth: maxWidth + left + right },
+    edge: { marginLeft: -padding.paddingLeft, marginRight: -padding.paddingRight },
+  };
+}
+
 export function Page({
   children,
   compact = false,
   editing = false,
   maxWidth = 720,
 }: PropsWithChildren<{ compact?: boolean; editing?: boolean; maxWidth?: number }>) {
+  const edges = usePageEdges(maxWidth);
   return (
-    <ScreenFrame>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets={editing}
-        keyboardShouldPersistTaps="handled"
-        style={s.screen}
-        contentContainerStyle={[s.page, { maxWidth }, compact && { gap: 18, paddingTop: 8 }]}
-      >
-        {children}
-      </ScrollView>
-    </ScreenFrame>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets={editing}
+      keyboardShouldPersistTaps="handled"
+      style={s.screen}
+      contentContainerStyle={[s.page, edges.page, compact && { gap: 18, paddingTop: 8 }]}
+    >
+      {children}
+    </ScrollView>
   );
 }
 export function Skeleton({ width = "100%", height = 16 }: Pick<ViewStyle, "width" | "height">) {
@@ -210,12 +227,15 @@ export function TabStack({ rootTitle }: { rootTitle?: string }) {
         const root = route.name === "index";
         const large = (root && !!rootTitle) || (pad && route.name === "deck");
         const split =
-          !pad && wide && ((root && rootTitle !== "Statistics") || route.name === "cards");
+          !pad &&
+          wide &&
+          ((root && (!rootTitle || rootTitle === "Decks")) || route.name === "cards");
         return {
           title: root ? (rootTitle ?? "") : "",
           headerShown: !split,
           headerLargeTitleEnabled: large,
-          headerTransparent: large,
+          headerTransparent: true,
+          scrollEdgeEffects: { top: "soft", bottom: "soft" },
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           headerBackButtonDisplayMode: "minimal",
@@ -225,10 +245,18 @@ export function TabStack({ rootTitle }: { rootTitle?: string }) {
     />
   );
 }
-// List rows supply their own insets. Keep the title aligned with padded cards
-// without shrinking the rows' touch targets or their pressed backgrounds.
 export const cardInset = 18;
 export const pageInset = 20;
+// Virtualized lists paint the rounded group one row at a time.
+export function groupRow(index: number, length: number) {
+  return [
+    s.panel,
+    index > 0 && { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+    index < length - 1 && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  ];
+}
+
+// List rows supply their own insets to preserve full-width touch targets.
 export function CardHeader({
   title,
   inset = false,
@@ -254,7 +282,8 @@ export function Week({ days }: { days: Day[] }) {
     <View style={{ flexDirection: "row", gap: 4, flexWrap: "wrap" }}>
       {days.map((day, i) => {
         const date = new Date(day.date),
-          active = sum(day.ratings) > 0;
+          active = sum(day.ratings) > 0,
+          today = i === days.length - 1;
         return (
           <View
             key={day.date}
@@ -266,9 +295,9 @@ export function Week({ days }: { days: Day[] }) {
               borderRadius: 12,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active ? color.green : color.raised,
+              backgroundColor: active ? (today ? color.green : color.activeDay) : color.raised,
               borderWidth: 1.5,
-              borderColor: i === 6 ? color.green : "transparent",
+              borderColor: today ? color.green : "transparent",
             }}
           >
             <Text
@@ -276,7 +305,7 @@ export function Week({ days }: { days: Day[] }) {
               style={{
                 fontSize: 12,
                 fontWeight: "600",
-                color: active ? color.onGreen : color.muted,
+                color: active ? (today ? color.onGreen : color.green) : color.muted,
               }}
             >
               {date.toLocaleDateString("en", { weekday: "narrow" })}
@@ -361,8 +390,22 @@ export function Legend({ counts, hideEmpty }: { counts: number[]; hideEmpty?: bo
   );
 }
 export const phaseCounts = (d: Deck) => [d.newCount, d.learnCount, d.reviewCount];
-export function Counts({ deck }: { deck: Deck }) {
-  return <Legend counts={phaseCounts(deck)} />;
+export function PhaseTotals({ counts }: { counts: number[] }) {
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale > 1.3 || width < 350;
+  if (stacked) return <Legend counts={counts} />;
+  return (
+    <View style={[s.row, { gap: 6 }]}>
+      {counts.map((count, i) => (
+        <View key={names[i]} accessible style={{ flex: 1, alignItems: "center", gap: 2 }}>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={[s.value, { color: phases[i] }]}>
+            {count.toLocaleString()}
+          </Text>
+          <Text style={s.caption}>{names[i]}</Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 export const s = StyleSheet.create({
   caption: { fontSize: 13, color: color.muted, fontWeight: "500" },
@@ -380,9 +423,7 @@ export const s = StyleSheet.create({
   center: { justifyContent: "center", alignItems: "center", gap: 18, padding: 24 },
   panel: {
     backgroundColor: color.surface,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
+    borderRadius: 24,
     borderCurve: "continuous",
     overflow: "hidden",
   },
@@ -395,11 +436,11 @@ export const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   title: { color: color.text, fontSize: 26, fontWeight: "700", letterSpacing: -0.55 },
-  heading: { color: color.text, fontSize: 18, fontWeight: "600", letterSpacing: -0.3 },
+  heading: { color: color.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.45 },
   label: { color: color.text, fontSize: 17, fontWeight: "600", letterSpacing: -0.25 },
   body: { color: color.text, fontSize: 17 },
   sub: { color: color.muted, fontSize: 15 },
-  value: { fontSize: 22, fontWeight: "600", color: color.text, fontVariant: ["tabular-nums"] },
+  value: { fontSize: 22, fontWeight: "700", color: color.text, fontVariant: ["tabular-nums"] },
   line: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   item: {
     flexDirection: "row",

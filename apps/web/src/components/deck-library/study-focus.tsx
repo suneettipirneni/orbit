@@ -1,7 +1,7 @@
 import { Play, Table2 } from "lucide-react";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { Button } from "@orbit/ui/button";
-import { DeckMark } from "./deck-mark";
+import { DeckMark, useDeckArt } from "./deck-mark";
 import { CoverButton } from "./deck-customizer";
 import type { DeckRow } from "@orbit/contracts";
 import { SessionCard } from "@orbit/ui/components/session-card";
@@ -19,8 +19,10 @@ export function StudyFocus({
   browse: (id: number) => void;
   customize: (id: number, trigger: HTMLElement) => void;
 }) {
+  const { art } = useDeckArt(deckPath ?? deck?.name ?? "");
   return (
     <SessionCard
+      tone={deck ? art.tone : undefined}
       name={deck?.name}
       cover={
         deck && (

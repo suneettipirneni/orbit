@@ -38,6 +38,8 @@ export function letteringStyle(style: DeckArt["lettering"]): TextStyle {
   return { fontWeight: "600", letterSpacing: -0.4 };
 }
 
+export const fannedWidth = (width: number) => width * 1.22;
+
 // Mac uses a 90 × 110 front plate. The wizard samples crop that plate
 // square, while list rows use the simplified small variant from the same SVG.
 export function Cover({
@@ -65,7 +67,7 @@ export function Cover({
       accessible={false}
       pointerEvents="none"
       style={{
-        width: sample ? width : width * 1.22,
+        width: sample ? width : fannedWidth(width),
         height: sample ? width : height * 1.12,
         alignItems: "center",
         justifyContent: "center",

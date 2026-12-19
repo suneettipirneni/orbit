@@ -2,7 +2,7 @@ import { DeckMark } from "./deck-mark";
 import { memo } from "react";
 import { Pressable, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { Icon, State, s, color } from "./ui";
+import { Icon, State, s, color, cardInset } from "./ui";
 import { useDeckRoutes } from "./layout";
 import type { CardRow } from "./collection";
 export const Row = memo(function Row({
@@ -31,7 +31,7 @@ export const Row = memo(function Row({
       accessibilityState={{ selected, disabled, checked: selecting ? selected : undefined }}
       style={({ pressed }) => [
         s.item,
-        { paddingHorizontal: select ? 10 : 0, opacity: pressed ? 0.6 : 1 },
+        { paddingHorizontal: select ? 10 : cardInset, opacity: pressed ? 0.6 : 1 },
         selected && { backgroundColor: color.selected, borderRadius: 16 },
       ]}
       onPress={() =>
@@ -54,7 +54,7 @@ export const Row = memo(function Row({
           {item.title}
         </Text>
         <View style={[s.row, { gap: 9, flexWrap: "wrap" }]}>
-          <DeckMark name={item.deck} width={14} />
+          <DeckMark name={item.deck} width={16} />
           <Text
             style={[s.caption, { flexShrink: 1 }]}
             numberOfLines={large ? undefined : 1}
@@ -67,7 +67,7 @@ export const Row = memo(function Row({
         </View>
       </View>
       {item.marked && <Icon name="star.fill" tint={color.orange} size={16} />}
-      {!select && <Icon name="chevron.right" tint={color.muted} size={14} />}
+      {!select && <Icon name="chevron.right" tint={color.muted} size={12} />}
     </Pressable>
   );
 });

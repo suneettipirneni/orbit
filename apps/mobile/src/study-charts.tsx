@@ -1,6 +1,7 @@
 import { Chart, Host, type ChartDataPoint } from "@expo/ui/swift-ui";
 import { Text, View } from "react-native";
-import { s } from "./ui";
+import { sum } from "./collection";
+import { s, Icon, color } from "./ui";
 
 export function Ring({
   data,
@@ -22,19 +23,19 @@ export function Ring({
       <Host style={{ position: "absolute", width: size, height: size }}>
         <Chart
           type="pie"
-          data={marks}
+          data={marks.length ? marks : [{ x: "empty", y: 1, color: color.raised }]}
           showGrid={false}
           animate={false}
           pieStyle={{
             innerRadius: 0.75,
-            angularInset: marks.length === 1 ? 0 : 1.4,
-            cornerRadius: marks.length === 1 ? 0 : 3,
+            angularInset: marks.length <= 1 ? 0 : 1.4,
+            cornerRadius: marks.length <= 1 ? 0 : 3,
             opacity: 1,
           }}
         />
       </Host>
       <Text
-        style={[s.value, { fontSize: size * 0.205, maxWidth: size * 0.62 }]}
+        style={[s.value, { fontSize: size * 0.24, maxWidth: size * 0.62 }]}
         maxFontSizeMultiplier={1.2}
         adjustsFontSizeToFit
         numberOfLines={1}
@@ -47,6 +48,80 @@ export function Ring({
       >
         {label}
       </Text>
+    </View>
+  );
+}
+
+export function duration(seconds: number) {
+  if (seconds < 60) return seconds + " sec";
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60
+    ? minutes + " min"
+    : Math.floor(minutes / 60) + " hr" + (minutes % 60 ? " " + (minutes % 60) + " min" : "");
+}
+
+// Both summaries read the same seven study days. On Today, only the
+// rightmost bar contributes to the displayed value.
+export function StudyMetric({
+  values,
+  time = false,
+  today = false,
+}: {
+  values: number[];
+  time?: boolean;
+  today?: boolean;
+}) {
+  const label = time ? "Study time" : today ? "Reviewed" : "Answers";
+  const total = today ? (values.at(-1) ?? 0) : sum(values);
+  const value = time ? duration(total) : total.toLocaleString();
+  const tint = time ? color.violet : color.green;
+  const peak = Math.max(1, ...values);
+  return (
+    <View
+      accessible
+      accessibilityLabel={label + ", " + value}
+      style={[
+        today ? s.between : { justifyContent: "space-between" },
+        { gap: today ? 6 : 10, flexGrow: 1 },
+      ]}
+    >
+      <View style={{ gap: 2, maxWidth: "100%" }}>
+        <View style={[s.row, { gap: 5 }]}>
+          <Icon name={time ? "clock" : "checkmark.circle.fill"} tint={tint} size={16} />
+          <Text style={[s.label, { fontSize: today ? 14 : 16, color: tint, flexShrink: 1 }]}>
+            {label}
+          </Text>
+        </View>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={[s.value, { fontSize: today ? 23 : 29, letterSpacing: -0.6 }]}
+        >
+          {value}
+        </Text>
+      </View>
+      <View
+        aria-hidden
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-end",
+          gap: today ? 3 : 6,
+          height: today ? 32 : 40,
+          ...(!today && { justifyContent: "space-between", maxWidth: 260 }),
+        }}
+      >
+        {values.map((n, i) => (
+          <View
+            key={i}
+            style={{
+              height: n ? Math.max(3, (n / peak) * (today ? 32 : 40)) : 2,
+              width: today ? 5 : 10,
+              borderRadius: today ? 3 : 4,
+              backgroundColor: n ? tint : color.line,
+              opacity: today && i < values.length - 1 ? 0.38 : 1,
+            }}
+          />
+        ))}
+      </View>
     </View>
   );
 }
