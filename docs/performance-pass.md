@@ -347,6 +347,51 @@ rows stayed populated. The pinned gallery filters keep their transparent
 container so content scrolls beneath the pills. The scroll runs included
 user-origin events during replay and were excluded from the timing table.
 
+## Reusing small deck landscapes on e49c9ec
+
+The browser remounted the same landscape paths for each grid and sidebar
+row. The sidebar virtualizer's initial scroll triggered layout of the whole
+new workspace. Hiding the sidebar alone saved little. In separate 12-switch
+Chrome traces, the first synchronous scroll averaged 11.4 ms before and
+9.4 ms after reusing the small landscapes. The full browser still unmounts
+on exit, including its card preview sandbox.
+
+I alternated production bundles in Chrome 159 in baseline, updated, updated,
+baseline order. Each fresh profile ran 32 rapid switches per destination
+on the 500-deck fixture. These are the two run medians in milliseconds,
+including the frame that painted a populated row.
+
+| Destination | Stage        |    Baseline | Shared artwork |
+| ----------- | ------------ | ----------: | -------------: |
+| Browser     | DOM          | 21.2 / 21.3 |    17.8 / 17.8 |
+| Browser     | Main frame   | 25.4 / 25.5 |    21.9 / 21.9 |
+| Browser     | Presentation | 44.1 / 44.4 |    41.0 / 40.7 |
+| Library     | DOM          |   2.6 / 2.5 |      3.1 / 3.1 |
+| Library     | Main frame   |   6.3 / 6.2 |      7.2 / 7.2 |
+| Library     | Presentation | 33.0 / 32.8 |    30.8 / 30.8 |
+
+The library spent about 1 ms more through its main frame. Its main-frame
+p95 stayed within 8.1 ms on both updated runs. Presentation improved in
+both directions but still missed 16.67 ms. Rapid switches can overlap the
+previous frame's presentation. These results do not predict physical tap
+latency or time to a fully loaded preview. The CSS grew by 1.21 kB gzipped.
+
+On the same release iPhone simulator host with fresh Hermes bundles, the
+small default marks reduced attached views from 153 to 113 in Browse and
+189 to 169 in the deck list. Separate scrolled screenshots showed populated
+marks. With nine warm visits per tab, Expo acceptance medians moved from
+69.0 to 66.9 ms in Browse and 75.1 to 76.2 ms in Decks. Direct Decks varied
+from 33.9 to 52.1 ms. The lower view count did not deliver a reliable tab
+latency improvement. These measurements exclude the new native extensions.
+
+A separate instrumented run measured the synchronous RN Screens selection
+write. Direct replay reached the write in about 0.1 ms, then spent 45.1 ms
+inside it for Browse and 52.7 ms for Decks. Expo took 40.6 and 42.6 ms to
+reach the write, then spent 28.5 and 33.5 ms inside it respectively. Each
+number is a phase median. The write includes synchronous UIKit callbacks.
+The warm Expo switches issued no instrumented collection reads. An improvement to route dispatch alone cannot meet the frame
+budget on this simulator.
+
 ## Reproduction
 
 Use the [navigation fixture](../apps/sync/test/navigation/profile.ts) and
@@ -376,7 +421,11 @@ belongs to the current run. Leave the normal app entry unchanged.
 For native timing, compile [the observer](../apps/mobile/test/navigation-observer.m)
 only in that disposable iPhone simulator target with ARC, UIKit, QuartzCore
 and the header search path `apps/mobile/node_modules/react-native-screens/ios/tabs/host`.
-Set `ORBIT_NAV_SIMULATOR=1` in the test launch environment. Keep the app in
+Set `ORBIT_NAV_SIMULATOR=1` in the test launch environment. Optionally set
+`ORBIT_NAV_PHASES=1` to time the RN Screens call to
+`applySelectedScreenController:` in the simulator. The report pairs each
+switch with its own write and splits time before and inside the call.
+Keep the app in
 the foreground without interacting until Documents/native.json is written.
 The observer stops after the switches or 65 seconds. The report checks the
 expected selection order and origins and rejects incomplete runs.

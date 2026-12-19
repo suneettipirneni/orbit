@@ -1,6 +1,7 @@
 // Compile only in the isolated iPhone simulator benchmark with navigation-entry.js.
 // Observe the actual tabs controller. Never include this in the app target.
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import <QuartzCore/QuartzCore.h>
 #import "RNSTabsNavigationState.h"
 
@@ -43,6 +44,8 @@ static NSNumber *milliseconds(void) {
   NSUInteger _selections;
   NSUInteger _framesSinceSelection;
   double _deadline;
+  Method _applyMethod;
+  IMP _originalApply;
 }
 
 + (void)load {
@@ -60,6 +63,28 @@ static NSNumber *milliseconds(void) {
   [clock addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 
+// Only the diagnostic simulator can opt into measuring RN Screens' write
+// to UIKit. Time the synchronous call separately from delivery to RN Screens.
+// Leave UIKit itself and the shipping Orbit target untouched.
+- (void)measureSelection:(UITabBarController *)tabs {
+  SEL selector = NSSelectorFromString(@"applySelectedScreenController:");
+  Method method = class_getInstanceMethod(tabs.class, selector);
+  if (!method || method_getNumberOfArguments(method) != 3 ||
+      ![NSStringFromClass(tabs.class) isEqualToString:@"RNSTabBarController"]) {
+    [NSException raise:NSInternalInconsistencyException format:@"Check the RN Screens tab API"];
+  }
+  _applyMethod = method;
+  _originalApply = method_getImplementation(method);
+  IMP original = _originalApply;
+  NSMutableArray *events = _events;
+  IMP measured = imp_implementationWithBlock(^(UITabBarController *controller, UIViewController *destination) {
+    NSNumber *begin = milliseconds();
+    ((void (*)(id, SEL, id))original)(controller, selector, destination);
+    [events addObject:@[@"apply", begin, milliseconds(), @(controller.selectedIndex)]];
+  });
+  method_setImplementation(method, measured);
+}
+
 - (void)observeTabs {
   for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
     if (![scene isKindOfClass:UIWindowScene.class]) continue;
@@ -68,6 +93,7 @@ static NSNumber *milliseconds(void) {
       if (![tabs respondsToSelector:@selector(addNavigationStateObserver:)]) continue;
       _tabs = tabs;
       [tabs addNavigationStateObserver:self];
+      if (NSProcessInfo.processInfo.environment[@"ORBIT_NAV_PHASES"]) [self measureSelection:tabs];
       return;
     }
   }
@@ -87,6 +113,7 @@ static NSNumber *milliseconds(void) {
   }
   if ((_selections >= 60 && _framesSinceSelection >= 20) || CACurrentMediaTime() > _deadline) {
     [clock invalidate];
+    if (_applyMethod) imp_removeBlock(method_setImplementation(_applyMethod, _originalApply));
     NSData *data = [NSJSONSerialization dataWithJSONObject:_events options:0 error:nil];
     NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/native.json"];
     [data writeToFile:path atomically:YES];

@@ -22,7 +22,7 @@ The core keeps the displayed card’s token, timer and dependencies together. A 
 
 Tap the cover on a deck to customize it. The creation sheet and cover editor use the same choices as Mac from `packages/contracts/src/deck-art.ts`. The native renderer draws the desktop SVG paths locally, including separate compositions for miniatures and covers with text or symbols.
 
-After changing the desktop art, run `node apps/desktop/test/cover-vectors.ts --write` from the workspace root with Chrome installed. Commit the updated `apps/mobile/assets/cover-vectors.json`. Running the command without `--write` checks that the two match, as part of `pnpm test:mac`.
+After changing the desktop art, run `node apps/desktop/test/cover-vectors.ts --write` from the workspace root with Chrome installed. Commit the updated `apps/mobile/assets/cover-vectors.json`, `apps/mobile/assets/deck-marks/` and `packages/ui/src/compact-covers.css`. The small default marks use the same simplified landscape paths as the full renderer. Running the command without `--write` checks the generated artwork as part of `pnpm test:mac`.
 
 ## Run locally
 

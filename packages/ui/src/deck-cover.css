@@ -220,6 +220,13 @@
     width: 15px;
     margin-inline: 2px;
   }
+  .deck-cover[data-compact] .cover-front::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+  }
   .deck-cover[data-mini]::before {
     display: none;
   }
@@ -250,6 +257,7 @@
   }
   :root[data-theme="light"] .deck-cover::before,
   :root[data-theme="light"] .deck-cover::after,
+  :root[data-theme="light"] .deck-cover[data-compact] .cover-front::before,
   :root[data-theme="light"] .deck-cover .cover-front > svg {
     box-shadow:
       inset 0 0 0 1px #ffffff38,

@@ -1,9 +1,24 @@
 import { defaultDeckArt, type DeckArt } from "@orbit/contracts";
-import { Text, View, type ColorValue, type TextStyle } from "react-native";
+import { Image, Text, View, type ColorValue, type TextStyle } from "react-native";
 import { CoverVector } from "./cover-vector";
 import { icons, palette, scenes } from "../assets/cover-vectors.json";
 import { CoverBackground } from "./cover-background";
-import { defaultTone } from "./cover-art";
+import { compactCoverTone, defaultTone } from "./cover-art";
+
+// Metro must see literal asset paths. Each reused front plate replaces the
+// two SVG trees in small list marks. Custom art and large covers stay live.
+const plates = {
+  teal: require("../assets/deck-marks/teal.png"),
+  iris: require("../assets/deck-marks/iris.png"),
+  berry: require("../assets/deck-marks/berry.png"),
+  rose: require("../assets/deck-marks/rose.png"),
+  amber: require("../assets/deck-marks/amber.png"),
+  lagoon: require("../assets/deck-marks/lagoon.png"),
+  indigo: require("../assets/deck-marks/indigo.png"),
+  lime: require("../assets/deck-marks/lime.png"),
+  gold: require("../assets/deck-marks/gold.png"),
+  midnight: require("../assets/deck-marks/midnight.png"),
+} satisfies Record<DeckArt["tone"], number>;
 
 export function CoverIcon({
   name,
@@ -54,6 +69,7 @@ export function Cover({
   sample?: boolean;
 }) {
   const { ridge, back } = palette[art.tone];
+  const plate = compactCoverTone(art, width, sample);
   const large = sample || width >= 52;
   const title = large && art.lettering !== "hidden" ? name.split("::").at(-1)?.trim() : undefined;
   const printed = art.symbol !== "none" || !!title;
@@ -115,7 +131,11 @@ export function Cover({
           { overflow: "hidden" },
         ]}
       >
-        <CoverBackground {...{ art, width, large, printed, paper }} />
+        {plate ? (
+          <Image source={plates[plate]} style={{ width, height }} accessible={false} />
+        ) : (
+          <CoverBackground {...{ art, width, large, printed, paper }} />
+        )}
         {printed && (
           <View
             style={{

@@ -259,6 +259,8 @@ export function DeckCover({
   const paper = scene in motifs || ["plain", "grid", "ruled", "dots", "contours"].includes(scene);
   const title = large && lettering !== "hidden" ? name : undefined;
   const printed = symbol !== "none" || !!title;
+  // Rows reuse a decoded landscape instead of mounting the same paths per cell.
+  const compact = mini && !large && !printed && scene === defaultDeckArt(tone).scene;
   return (
     <span
       aria-hidden="true"
@@ -271,35 +273,38 @@ export function DeckCover({
       data-motif={scene in motifs || undefined}
       data-printed={printed || undefined}
       data-mini={mini || undefined}
+      data-compact={compact || undefined}
       data-large={large || undefined}
     >
       <span className="cover-front">
-        <svg
-          className="size-full"
-          viewBox="0 0 90 110"
-          preserveAspectRatio="xMidYMid slice"
-          fill="none"
-        >
-          {paper ? (
-            <>
-              {(large || !printed) && <PaperArt scene={scene} printed={printed} large={large} />}
-              {large && (
-                <rect
-                  x="5"
-                  y="5"
-                  width="80"
-                  height="100"
-                  rx="4"
-                  stroke="currentColor"
-                  strokeWidth=".6"
-                  opacity=".5"
-                />
-              )}
-            </>
-          ) : (
-            <DeckLandscape scene={scene} large={large} printed={printed} />
-          )}
-        </svg>
+        {!compact && (
+          <svg
+            className="size-full"
+            viewBox="0 0 90 110"
+            preserveAspectRatio="xMidYMid slice"
+            fill="none"
+          >
+            {paper ? (
+              <>
+                {(large || !printed) && <PaperArt scene={scene} printed={printed} large={large} />}
+                {large && (
+                  <rect
+                    x="5"
+                    y="5"
+                    width="80"
+                    height="100"
+                    rx="4"
+                    stroke="currentColor"
+                    strokeWidth=".6"
+                    opacity=".5"
+                  />
+                )}
+              </>
+            ) : (
+              <DeckLandscape scene={scene} large={large} printed={printed} />
+            )}
+          </svg>
+        )}
         {printed && (
           <span className="cover-imprint">
             <CoverSymbol symbol={symbol} />
