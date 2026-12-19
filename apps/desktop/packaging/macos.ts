@@ -1,3 +1,6 @@
+import { keyFile } from "../src/updates/install.ts";
+import { createPublicKey } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { buildClozeHelper } from "./cloze-helper.ts";
 import { installThirdPartyNotices } from "./third-party-notices.ts";
 import { execFileSync } from "node:child_process";
@@ -38,6 +41,20 @@ try {
   await installThirdPartyNotices(resources);
   await copy(join(root, "licenses"), join(resources, "licenses"));
   await installAppIcon(staging, resources);
+  if (process.env.ORBIT_UPDATE_PUBLIC_KEY) {
+    const key = createPublicKey(process.env.ORBIT_UPDATE_PUBLIC_KEY);
+    if (key.asymmetricKeyType !== "ed25519") throw Error("Expected an Ed25519 update key.");
+    await writeFile(join(resources, keyFile), key.export({ type: "spki", format: "pem" }));
+    await mkdir(join(contents, "Helpers"), { recursive: true });
+    execFileSync("xcrun", [
+      "clang",
+      "-O2",
+      "-mmacosx-version-min=13.0",
+      join(root, "apps/desktop/native/SwapUpdate.c"),
+      "-o",
+      join(contents, "Helpers/OrbitSwap"),
+    ]);
+  }
   buildClozeHelper(join(contents, "Helpers", "OrbitCloze"));
   await copy(
     join(root, "apps/web/node_modules/lucide-react/LICENSE"),

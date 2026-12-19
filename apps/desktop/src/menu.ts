@@ -2,7 +2,14 @@ import { browserGoMenu, bindBrowserGoMenu } from "./browser-go-menu.ts";
 import type { ReviewCardPosition } from "@orbit/contracts";
 import { browserActionShortcuts } from "@orbit/contracts";
 import { installCollectionHistory } from "./collection-history-menu.ts";
-import { app, ipcMain, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import {
+  app,
+  ipcMain,
+  Menu,
+  type BrowserWindow,
+  type MenuItem,
+  type MenuItemConstructorOptions,
+} from "electron";
 
 const views = [
   ["Card Browser", "browse", "CommandOrControl+Shift+B"],
@@ -61,6 +68,7 @@ export function installMenu(
   applyHistory: Parameters<typeof installCollectionHistory>[2],
   studyAction: (command: "endStudySession" | "editReviewNote", id: string) => void,
   openInfo: (position: ReviewCardPosition) => void,
+  updateItem: MenuItem,
 ) {
   let sessionId: string | null = null;
   function openWorkspaceView(name: string, detail?: { second: boolean }) {
@@ -143,6 +151,7 @@ export function installMenu(
     window,
     applyHistory,
   );
+  if (process.platform === "darwin") menu.items[0].submenu!.insert(1, updateItem);
   Menu.setApplicationMenu(menu);
   const updateBrowserGo = bindBrowserGoMenu(menu, window);
   ipcMain.on("orbit:available", (event, ids: unknown) => {

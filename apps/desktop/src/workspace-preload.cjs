@@ -22,6 +22,15 @@ if (process.isMainFrame) {
   document.addEventListener("focusin", prepare);
   document.addEventListener("pointerdown", prepare);
   contextBridge.exposeInMainWorld("orbitNativeSidebar", process.platform === "darwin");
+  let version = "";
+  ipcRenderer.on("orbit:update-ready", (_event, target) => {
+    version = target;
+    window.dispatchEvent(new Event("orbit:update-ready"));
+  });
+  contextBridge.exposeInMainWorld("orbitUpdates", {
+    version: () => version,
+    restart: () => ipcRenderer.send("orbit:update-restart"),
+  });
   let previewOpen = false;
   ipcRenderer.on("orbit:preview-open", (_event, open) => {
     previewOpen = open;

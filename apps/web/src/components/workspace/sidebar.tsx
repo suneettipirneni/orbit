@@ -1,3 +1,4 @@
+import { DesktopUpdate } from "./desktop-update";
 import { BrowserPause } from "../sync/browser-pause";
 import { Button } from "@orbit/ui/button";
 import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
@@ -231,6 +232,7 @@ export function Sidebar({
         {desktop && (
           <SidebarFooter>
             <SidebarMenu ref={accountTrack} className="selection-track">
+              <DesktopUpdate />
               <SidebarActions
                 entries={accountActions}
                 current={
