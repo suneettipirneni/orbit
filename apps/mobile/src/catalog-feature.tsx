@@ -1,4 +1,5 @@
 import { defaultDeckArt, defaultTone } from "@orbit/contracts";
+import { GlassView } from "expo-glass-effect";
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,7 +10,7 @@ import { CoverBackground } from "./cover-background";
 import { CoverIcon } from "./custom-cover";
 import { study } from "./deck-link";
 import { useDeckRoutes } from "./layout";
-import { color, usePageEdges, s } from "./ui";
+import { color, glassAvailable, usePageEdges, s } from "./ui";
 
 const artFor = (deck: Deck) =>
   deck.art ?? deck.inheritedArt ?? defaultDeckArt(defaultTone(deck.name));
@@ -33,7 +34,20 @@ export function CatalogImage({ deck, width }: { deck: Deck; width: number }) {
       />
       {art.symbol !== "none" && (
         <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
-          <View style={{ backgroundColor: "#08173599", padding: 12, borderRadius: 44 }}>
+          <View
+            style={{
+              padding: 12,
+              borderRadius: 44,
+              backgroundColor: glassAvailable ? "transparent" : "#08173599",
+            }}
+          >
+            {glassAvailable && (
+              <GlassView
+                glassEffectStyle="regular"
+                colorScheme="dark"
+                style={[StyleSheet.absoluteFill, { borderRadius: 44 }]}
+              />
+            )}
             <CoverIcon name={art.symbol} tint="#fff" size={width > 240 ? 46 : 28} />
           </View>
         </View>
