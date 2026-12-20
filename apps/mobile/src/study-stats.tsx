@@ -34,10 +34,10 @@ function digits(value: number, reduced: boolean, countsDown: boolean) {
 export function StudyPhases({ counts }: { counts: number[] }) {
   const reduced = useReducedMotion();
   const { height, width } = useWindowDimensions();
-  const compact = height < 740 || width < 375;
+  const compact = height < 740 || width < 375 || counts.some((value) => value >= 1000);
   return (
     <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
-      <HStack spacing={6} modifiers={[dynamicTypeSize({ max: "xxLarge" })]}>
+      <HStack alignment="bottom" spacing={6} modifiers={[dynamicTypeSize({ max: "xxLarge" })]}>
         {names.map((name, i) => (
           <VStack
             key={name}
