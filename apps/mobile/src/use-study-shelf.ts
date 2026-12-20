@@ -1,5 +1,7 @@
-import { updateMembership, type StudySet } from "@orbit/study-sync/shelf";
 import { useEffect } from "react";
+
+import { updateMembership, type StudySet } from "@orbit/study-sync/shelf";
+
 import { useLazyQuery, useSyncClient } from "@orbit/sync-client/react";
 import { studyShelf } from "@orbit/study-sync";
 import type { CardRef } from "@orbit/contracts/study-sets";

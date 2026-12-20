@@ -1,5 +1,6 @@
+import { useAbortRef } from "./use-abort-ref";
 import { withCleanup } from "./with-cleanup";
-import { useLayoutEffect, useOptimistic, useRef, useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 
 export type ButtonAction = (signal: AbortSignal) => void | Promise<unknown>;
 
@@ -11,13 +12,12 @@ function isPromise(value: unknown): value is PromiseLike<unknown> {
 // before React commits the disabled prop, including from a keyboard shortcut.
 export function useButtonAction() {
   const [pending, start] = useTransition();
-  const active = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => active.current?.abort(), []);
+  const activeRef = useAbortRef();
 
   function claim() {
-    if (pending || active.current) return;
+    if (pending || activeRef.current) return;
     const controller = new AbortController();
-    active.current = controller;
+    activeRef.current = controller;
     return controller;
   }
   function activate(handler?: () => unknown, action?: ButtonAction) {
@@ -27,11 +27,11 @@ export function useButtonAction() {
     try {
       if (handler) result = handler();
     } catch (error) {
-      active.current = null;
+      activeRef.current = null;
       throw error;
     }
     if (!action && !isPromise(result)) {
-      active.current = null;
+      activeRef.current = null;
       return true;
     }
     start(async () => {
@@ -47,7 +47,7 @@ export function useButtonAction() {
           }
         },
         () => {
-          active.current = null;
+          activeRef.current = null;
         },
       );
     });
@@ -73,7 +73,7 @@ export function useButtonAction() {
         await action(controller.signal);
       },
       () => {
-        active.current = null;
+        activeRef.current = null;
       },
     );
   }

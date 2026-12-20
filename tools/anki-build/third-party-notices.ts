@@ -4,17 +4,27 @@ import { mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync, statSy
 import { dirname, join, basename } from "node:path";
 
 interface Package {
+  /** Identifier for this package. */
   id: string;
+  /** Name identifying this package. */
   name: string;
+  /** Resolved version of this dependency. */
   version: string;
+  /** SPDX license expression from the package manifest. */
   license: string | null;
+  /** Path to the license text supplied by the package. */
   license_file: string | null;
+  /** Location of the Cargo manifest. */
   manifest_path: string;
+  /** Repository hosting the package source. */
   repository: string | null;
+  /** Registry or Git origin reported by Cargo. */
   source: string | null;
 }
 interface Metadata {
+  /** Packages discovered by Cargo. */
   packages: Package[];
+  /** Resolved dependency graph for the build. */
   resolve: {
     root: string;
     nodes: { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] }[];

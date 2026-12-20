@@ -2,23 +2,39 @@ import { textGeometry, escapeMaskText, unescapeMaskText } from "./mask-text.ts";
 import { polygonBox, type Point } from "./polygon.ts";
 export type Shape = "rect" | "ellipse" | "polygon" | "text";
 export interface Box {
+  /** Horizontal coordinate. */
   x: number;
+  /** Vertical coordinate. */
   y: number;
+  /** Width of the bounding box. */
   w: number;
+  /** Height of the bounding box. */
   h: number;
+  /** Rotation applied to the selected shape. */
   angle?: number;
+  /** Coordinates defining the shape. */
   points?: Point[];
+  /** Text displayed for this entry. */
   text?: string;
+  /** Font size used when laying out the box. */
   fs?: number;
+  /** Factor applied to the displayed dimensions. */
   scale?: number;
+  /** Color used for the interior of the shape. */
   fill?: string;
 }
 export interface Mask extends Box {
+  /** Zero-based position in Anki's stored order. */
   ordinal: number;
+  /** Positions in the original card or field order. */
   ordinals: number[];
+  /** Geometry of the annotation. */
   shape: Shape;
+  /** Beginning of the selected range. */
   start: number;
+  /** End of the selected range. */
   end: number;
+  /** Opaque value identifying the current operation. */
   token: string;
 }
 const maskTokens = /\{\{c([\d,]+)::image-occlusion:([^:}]+)((?:[^}]|}(?!}))*?)\}\}/gi;

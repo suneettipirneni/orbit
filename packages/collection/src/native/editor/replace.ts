@@ -10,9 +10,13 @@ import {
 } from "./tickets.ts";
 
 interface Scope extends UndoReceipt {
+  /** Identifiers included in this selection. */
   ids: number[];
+  /** Note fields in schema order. */
   fields: Set<string>;
+  /** Selected resolution or action. */
   choice?: string;
+  /** Number of items represented by this entry. */
   count: number;
 }
 

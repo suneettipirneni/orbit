@@ -9,19 +9,26 @@ const labels = {
   suspended: "Suspended",
   buried: "Buried",
 };
+interface StateFilterProps {
+  /** Current value presented by the control. */
+  value: CardScope;
+  /** Reports the edited value to the owner. */
+  change: (scope: CardScope) => void;
+  /** Human-readable text identifying this control. */
+  label?: string;
+  /** Identifier for this state filter. */
+  id?: string;
+  /** Size variant for the control. */
+  size?: "sm" | "default";
+}
+
 export function StateFilter({
   value,
   change,
   id,
   size = "sm",
   label = "Filter by card state",
-}: {
-  value: CardScope;
-  change: (scope: CardScope) => void;
-  label?: string;
-  id?: string;
-  size?: "sm" | "default";
-}) {
+}: StateFilterProps) {
   return (
     <SelectField
       size={size}

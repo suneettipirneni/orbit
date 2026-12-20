@@ -9,9 +9,20 @@ import { managePairing } from "../../../src/pairing";
 import { setPreference, usePreference, type Preferences } from "../../../src/preferences";
 import { Page, Icon, color, s } from "../../../src/ui";
 
-type RowProps = { icon: ComponentProps<typeof Icon>["name"]; tint: string; title: string };
+interface SettingRowProps {
+  /** Symbol displayed alongside the label. */
+  icon: ComponentProps<typeof Icon>["name"];
+  /** Color applied to the foreground. */
+  tint: string;
+  /** Heading shown to the user. */
+  title: string;
+}
 
-function Row({ icon, tint, title, children }: RowProps & { children: ReactNode }) {
+interface RowProps extends SettingRowProps {
+  /** Content rendered inside this component. */
+  children: ReactNode;
+}
+export function Row({ icon, tint, title, children }: RowProps) {
   return (
     <View style={[s.item, { paddingVertical: 11, gap: 12 }]}>
       <View
@@ -32,7 +43,12 @@ function Row({ icon, tint, title, children }: RowProps & { children: ReactNode }
   );
 }
 
-function Toggle({ name, ...row }: RowProps & { name: Exclude<keyof Preferences, "appearance"> }) {
+interface ToggleProps extends SettingRowProps {
+  /** Symbol or setting key to look up. */
+  name: Exclude<keyof Preferences, "appearance">;
+}
+
+export function Toggle({ name, ...row }: ToggleProps) {
   const value = usePreference(name);
   return (
     <Pressable
@@ -48,11 +64,20 @@ function Toggle({ name, ...row }: RowProps & { name: Exclude<keyof Preferences, 
   );
 }
 
-function Divider() {
+export function Divider() {
   return <View style={[s.line, { marginLeft: 60 }]} />;
 }
 
-function Group({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
+interface GroupProps {
+  /** Heading shown to the user. */
+  title: string;
+  /** Content rendered inside this component. */
+  children: ReactNode;
+  /** Note associated with the current card or edit. */
+  note?: string;
+}
+
+export function Group({ title, children, note }: GroupProps) {
   return (
     <View style={{ gap: 8 }}>
       <Text accessibilityRole="header" style={[s.label, { marginLeft: 12 }]}>
@@ -64,7 +89,7 @@ function Group({ title, children, note }: { title: string; children: ReactNode; 
   );
 }
 
-function SyncSettings() {
+export function SyncSettings() {
   const pause = useProfilePause();
   const [busy, setBusy] = useState(false);
   function manage() {
@@ -131,7 +156,7 @@ function SyncSettings() {
   );
 }
 
-export default function SettingsScreen() {
+export function SettingsScreen() {
   const appearance = usePreference("appearance");
   return (
     <Page compact>
@@ -169,3 +194,5 @@ export default function SettingsScreen() {
     </Page>
   );
 }
+
+export default SettingsScreen;

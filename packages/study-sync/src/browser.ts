@@ -1,14 +1,18 @@
 import type { CollectionField } from "@orbit/contracts/search";
 
 export interface CardBrowserHost {
+  /** Loads suggestions matching a browser filter. */
   filterValues(field: CollectionField): Promise<string[]>;
+  /** Opens the card search view. */
   openCardSearch(text: string, scope: string, deck: string | null): Promise<string>;
+  /** Loads a page of cards matching the browser query. */
   readCardPage(
     token: string | null,
     offset: number,
     before: string | null,
     limit: number,
   ): Promise<string>;
+  /** Dismisses the active search. */
   endSearch(token: string): Promise<void>;
 }
 

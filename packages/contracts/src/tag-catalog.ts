@@ -49,7 +49,9 @@ function validTag(name: unknown): name is string {
   );
 }
 export interface TagCatalogCommands {
+  /** Request tag catalog. */
   tagCatalog: { input: Record<string, never>; output: { ticket: string; names: string[] } };
+  /** Change tag catalog. */
   changeTagCatalog: {
     input: { ticket: string; action: TagCatalogAction };
     output: { changed: number; undoTicket?: string };

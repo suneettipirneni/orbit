@@ -1,5 +1,5 @@
 import type { CoreCollection } from "@orbit/anki.js";
-import { renderFaces } from "@orbit/anki-renderer/node";
+import { renderFaces } from "@orbit/anki.js/node";
 import type { Commands, CardInfo } from "@orbit/contracts";
 import { cardState } from "../../card-state.ts";
 import {

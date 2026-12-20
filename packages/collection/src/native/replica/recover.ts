@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { rm } from "node:fs/promises";
 import { openCollection } from "@orbit/anki.js";
-import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
+import { snapshotAnkiDatabase } from "@orbit/anki.js/node/snapshot";
 import { replayRecovery, type OutboxPage } from "@orbit/sync-client";
 import { replica } from "../orbit-sync.ts";
 import type { SnapshotConfig } from "./confirmed.ts";

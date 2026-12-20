@@ -36,7 +36,9 @@ export interface SyncPage extends SyncRecovery {
   interrupted?: boolean;
   /** Only the local owner can prove that the active view is unaffected. */
   activeChanged?: boolean;
+  /** Amount of seed data still to transfer. */
   seedRemaining?: number;
+  /** Number of incoming entries still to process. */
   receiving?: number;
   /** Last position applied locally, including decisions that left the visible card unchanged. */
   cursor: number;
@@ -60,7 +62,9 @@ export type SyncCounts = Pick<
 
 /** Dependency hints from a sibling session that already committed locally. */
 export interface SyncChange {
+  /** Keys identifying the relevant entries. */
   keys: readonly string[];
+  /** Whether the active collection changed during sync. */
   activeChanged?: boolean;
 }
 
@@ -98,6 +102,7 @@ export interface SyncAdapter {
     visible: () => void,
     progress: (change?: SyncChange) => void,
   ): () => void;
+  /** Reports a change to the underlying data. */
   changed?(keys: readonly string[], activeChanged: boolean): void;
 }
 

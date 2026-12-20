@@ -1,26 +1,25 @@
 import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
-import { useEffect, useState } from "react";
+import { useRefreshRevision } from "../../lib/use-refresh-revision";
+import { useState } from "react";
 import type { Commands } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
 export interface WebSummary {
+  /** Identifier for this web summary. */
   id: string;
+  /** Runs an action from the review summary. */
   act: (input: Commands["reviewSummaryAction"]["input"]) => Promise<void>;
+  /** Leaves the current view. */
   exit: () => void;
 }
 
 const load = (id: string | undefined, signal: AbortSignal) =>
   request("reviewSummary", { id }, signal);
 export function useReviewSummary(web?: WebSummary) {
-  const [revision, setRevision] = useState(0);
+  const revision = useRefreshRevision();
   const { source, data: summary } = useAsyncRead(load, web?.id, revision);
   const [error, setError] = useState("");
   const { pending, run } = useButtonAction();
-  useEffect(() => {
-    const refresh = () => setRevision((v) => v + 1);
-    window.addEventListener("orbit:refresh", refresh);
-    return () => window.removeEventListener("orbit:refresh", refresh);
-  }, []);
   function act(action: Commands["reviewSummaryAction"]["input"]["action"], rating?: number) {
     if (!summary) return;
     return run(async (signal) => {

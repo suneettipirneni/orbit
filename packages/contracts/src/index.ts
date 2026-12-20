@@ -24,6 +24,7 @@ import type { TypeChangeCommands } from "./note-type-change.ts";
 import type { WorkspaceCommands } from "./workspace.ts";
 
 export * from "./deck-art.ts";
+export * from "./deck-path.ts";
 export { submitCommand } from "@orbit/sync-client";
 export type { ProfileOperation, ProfileOverview } from "./profiles.ts";
 export { validBrowserToggle } from "./browser-toggle.ts";
@@ -70,6 +71,7 @@ export * from "./study-sets.ts";
 export * from "./export.ts";
 export { validSyncSettings } from "./sync.ts";
 export type {
+  CommitNotice,
   CollectionTransfer,
   FullSyncDirection,
   SyncOverview,
@@ -167,7 +169,7 @@ export {
   type CollectionHistoryState,
   type ReviewSummary,
 } from "./workspace.ts";
-export type { BrowserTemplateSettings } from "@orbit/anki-renderer/types";
+export type { BrowserTemplateSettings } from "@orbit/anki.js/types";
 
 /**
  * Collection and host operations share this type. A command is only exposed

@@ -15,6 +15,21 @@ const checks = {
   ],
 } satisfies Record<Exclude<CheckTab, "Duplicates">, [string, string]>;
 
+interface CheckActionsProps {
+  /** Currently selected tab. */
+  tab: Exclude<CheckTab, "Duplicates">;
+  /** Starts work through the shared action controller. */
+  run: (tab: CheckTab) => void;
+  /** Number of items checked. */
+  checked?: number;
+  /** Number of items represented by this entry. */
+  count?: number;
+  /** Render in the surrounding flow. */
+  inline?: boolean;
+  /** Whether the current action is waiting for completion. */
+  pending?: boolean;
+}
+
 export function CheckActions({
   tab,
   run,
@@ -22,14 +37,7 @@ export function CheckActions({
   count,
   inline = false,
   pending = false,
-}: {
-  tab: Exclude<CheckTab, "Duplicates">;
-  run: (tab: CheckTab) => void;
-  checked?: number;
-  count?: number;
-  inline?: boolean;
-  pending?: boolean;
-}) {
+}: CheckActionsProps) {
   const [action, description] = checks[tab];
   if (!inline && !pending && checked === undefined) {
     return (

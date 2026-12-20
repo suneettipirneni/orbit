@@ -1,68 +1,36 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { ProfileDialog, type ProfileFormProps, type ProfileControlProps } from "./profile-dialog";
 import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { Button } from "@orbit/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@orbit/ui/components/ui/dialog";
+import { DialogFooter } from "@orbit/ui/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@orbit/ui/components/ui/field";
 import { Textarea } from "@orbit/ui/components/ui/textarea";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 const load = (_: unknown, signal?: AbortSignal) => request("cardNetworkSettings", {}, signal);
 
-export function CardNetworkControl({ profile, refresh }: { profile: string; refresh: () => void }) {
-  const [open, setOpen] = useState(false);
-  const { pending: busy, run: runAction } = useButtonAction();
+export function CardNetworkControl({ profile, refresh }: ProfileControlProps) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!busy) setOpen(next);
-      }}
-    >
-      <DialogTrigger render={<Button variant="secondary" />}>Manage domains</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Card network access</DialogTitle>
-          <DialogDescription>
-            Choose which domains card scripts in {profile} may contact. Approved domains may receive
-            content sent by those scripts.
-          </DialogDescription>
-        </DialogHeader>
-        {open && (
-          <LoadDomains
-            profile={profile}
-            busy={busy}
-            runAction={runAction}
-            close={() => setOpen(false)}
-            saved={() => {
-              setOpen(false);
-              refresh();
-            }}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <ProfileDialog
+      profile={profile}
+      refresh={refresh}
+      trigger="Manage domains"
+      title="Card network access"
+      description={
+        <>
+          Choose which domains card scripts in {profile} may contact. Approved domains may receive
+          content sent by those scripts.
+        </>
+      }
+      form={LoadDomains}
+    />
   );
 }
-interface Props {
-  profile: string;
-  busy: boolean;
-  runAction: RunAction;
-  close: () => void;
-  saved: () => void;
-}
-function LoadDomains(props: Props) {
-  const result = useBrowserDetails(load, props.profile, 0);
+
+export function LoadDomains(props: ProfileFormProps) {
+  const result = useAsyncRead(load, props.profile, 0);
   return (
     <Read
       source={result.source}
@@ -76,14 +44,12 @@ function LoadDomains(props: Props) {
     </Read>
   );
 }
-function DomainForm({
-  profile,
-  previous,
-  busy,
-  runAction,
-  close,
-  saved,
-}: Props & { previous: string[] }) {
+interface DomainFormProps extends ProfileFormProps {
+  /** Value before this change. */
+  previous: string[];
+}
+
+export function DomainForm({ profile, previous, busy, runAction, close, saved }: DomainFormProps) {
   const [value, setValue] = useState(previous.join("\n"));
   const [error, setError] = useState("");
   useExitGuard("Card network access", value !== previous.join("\n"), busy);

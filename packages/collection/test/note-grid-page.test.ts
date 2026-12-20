@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { noteSortColumns, type NoteColumnKey, type NoteSortColumn } from "@orbit/contracts";
@@ -9,8 +8,7 @@ import { startEngine, python, root } from "./legacy-engine.ts";
 import { readNoteGridPage } from "../src/note-grid-page.ts";
 
 test("all Notes columns and full-result sort orders agree with Anki for mixed sibling cards", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-note-grid-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const expected: {
     cards: number[];

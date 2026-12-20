@@ -41,7 +41,6 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "@orbit/anki-renderer": "workspace:*",
     "@orbit/anki.js": "workspace:*",
     "@orbit/contracts": "workspace:*",
     "@orbit/study-sync": "workspace:*",

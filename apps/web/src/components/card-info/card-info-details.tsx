@@ -3,15 +3,16 @@ import { CardOverview } from "./card-overview";
 import { ReviewActivity } from "./review-activity";
 import { NoteDetails } from "./note-details";
 
-export function CardInfoDetails({
-  card,
-  asOf,
-  detached,
-}: {
+interface CardInfoDetailsProps {
+  /** Card being displayed or edited. */
   card: CardInfo;
+  /** Time at which the snapshot was captured. */
   asOf: number;
+  /** Whether this view runs in its own window. */
   detached?: boolean;
-}) {
+}
+
+export function CardInfoDetails({ card, asOf, detached }: CardInfoDetailsProps) {
   return (
     <>
       <CardOverview card={card} revision={asOf} />

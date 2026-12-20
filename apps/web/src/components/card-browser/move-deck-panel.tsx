@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -6,7 +7,6 @@ import { X } from "lucide-react";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "./use-note-fields";
 import type { CardBatch } from "./use-card-batch";
 import { DeckDestinationList } from "./deck-destination-list";
 
@@ -14,20 +14,17 @@ const loadDestinations = (_: unknown, signal?: AbortSignal) =>
   request("moveDestinations", {}, signal);
 const moveTrigger = () =>
   document.getElementById("open-card-move") ?? document.getElementById("card-search");
-export function MoveDeckPanel({
-  wide,
-  batch,
-  revision,
-}: {
+interface MoveDeckPanelProps {
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Version used to detect changes to the move deck panel. */
   revision: number;
-}) {
-  const {
-    source: read,
-    fields: decks,
-    error,
-  } = useBrowserDetails(loadDestinations, undefined, revision);
+}
+
+export function MoveDeckPanel({ wide, batch, revision }: MoveDeckPanelProps) {
+  const { source: read, data: decks, error } = useAsyncRead(loadDestinations, undefined, revision);
   const [deckId, select] = useState<number>();
   const deck = decks?.find((d) => d.id === deckId);
   const count = batch.cardIds?.size ?? 0;

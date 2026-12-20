@@ -1,8 +1,11 @@
 import { useEffect, useEffectEvent } from "react";
 
 interface ExitGuard {
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Whether the current draft has unsaved changes. */
   dirty: boolean;
+  /** Whether an operation is still in progress. */
   busy: boolean;
 }
 const guards = new Set<() => ExitGuard>();

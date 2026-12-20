@@ -1,4 +1,4 @@
-import { foldAnkiName } from "@orbit/anki-renderer/node";
+import { foldAnkiName } from "@orbit/anki.js/node";
 
 export function orderedNames<T extends { name: string }>(
   items: T[],

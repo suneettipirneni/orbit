@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { _electron } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 
 function processes() {
   return execFileSync("ps", ["-ww", "-axo", "pid=,ppid=,command="], { encoding: "utf8" })

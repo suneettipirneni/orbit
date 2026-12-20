@@ -2,8 +2,11 @@ import type { BrowserWindow, Rectangle } from "electron";
 import { createWindow } from "./window.ts";
 
 export interface SummaryWindowRequest {
+  /** Identifier for this summary window request. */
   id: string;
+  /** Heading shown to the user. */
   title: string;
+  /** Region available for positioning. */
   bounds: Rectangle;
 }
 

@@ -43,11 +43,13 @@ export type LiveQuery<T> = {
 };
 
 export interface Resource<T> extends Store<T> {
+  /** Stable key used to match this entry across updates. */
   readonly key: string;
   /** Resolve a retained route handle after eviction. A closed profile stays closed. */
   current(): Resource<T>;
   /** Shared promise for the current cold read. Stable once a snapshot exists. */
   readonly ready: Promise<void>;
+  /** Whether a snapshot is available for synchronous reads. */
   readonly hasValue: boolean;
   /** The latest read error. A subsequent successful read clears it. */
   getError(): unknown;

@@ -1,19 +1,27 @@
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { useMediaStatus } from "@orbit/sync-client/react";
 import { useReducer } from "react";
 import type { MediaCheck, MediaFile } from "@orbit/contracts";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import type { KindFilter, MediaSort } from "./media-toolbar";
 interface State {
+  /** Search expression used to select matching records. */
   query: string;
+  /** Discriminator used to interpret this use media library. */
   kind: KindFilter;
+  /** Ordering applied to the result set. */
   sort: MediaSort;
+  /** Ordered entries to display. */
   list: boolean;
+  /** Zero-based page to read or display. */
   page: number;
+  /** Current selection in the use media library. */
   selected?: string;
+  /** Target to bring into view after loading. */
   locate?: string;
+  /** Failure to report for the current operation. */
   error: string;
+  /** Version used to detect changes to the use media library. */
   revision: number;
 }
 const initial: State = {
@@ -40,11 +48,11 @@ export function useMediaLibrary(
     initial,
   );
   const installed = useMediaStatus((state) => state.revision ?? 0);
-  const { source, fields, error } = useBrowserDetails(
-    listFiles,
-    profile,
-    [revision, s.revision, installed].join(":"),
-  );
+  const {
+    source,
+    data: fields,
+    error,
+  } = useAsyncRead(listFiles, profile, [revision, s.revision, installed].join(":"));
   const files = fields ?? [];
   const filtered = files.filter(
     (f) =>

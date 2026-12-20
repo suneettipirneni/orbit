@@ -3,13 +3,14 @@ import { sum } from "./series";
 
 export type ActivityMeasure = "answers" | "milliseconds";
 
-export function ActivitySparkline({
-  history,
-  measure,
-}: {
+interface ActivitySparklineProps {
+  /** Review activity grouped by study day. */
   history: StudyDay[];
+  /** Quantity plotted by the activity view. */
   measure: ActivityMeasure;
-}) {
+}
+
+export function ActivitySparkline({ history, measure }: ActivitySparklineProps) {
   if (!history.length) return null;
   const daily = history.map((day) => sum(day[measure]));
   const peak = Math.max(0, ...daily);

@@ -18,11 +18,15 @@ const start = "<!-- sync:summary -->";
 const end = "<!-- /sync:summary -->";
 
 interface Check {
+  /** Current progress or outcome. */
   status: "verified" | "partial" | "open";
+  /** Supporting text that explains the choice. */
   description: string;
 }
 interface Slice {
+  /** Name identifying this slice. */
   name: string;
+  /** Checks included in this slice. */
   checks: Check[];
 }
 

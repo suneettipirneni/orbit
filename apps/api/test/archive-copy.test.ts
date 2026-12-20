@@ -1,13 +1,12 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { chmod, copyFile, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, copyFile, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { verifyArchiveCopy } from "../src/verify-archive-copy.ts";
 
 test("a metadata change during staging requires matching archive bytes", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-archive-copy-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const source = join(dir, "source");
   const copy = join(dir, "snapshot");
   const time = new Date("2020-01-01T00:00:00Z");

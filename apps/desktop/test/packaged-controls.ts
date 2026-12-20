@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 import {
   assertAlignedControls,
   assertInputFitsGroup,

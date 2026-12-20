@@ -7,9 +7,13 @@ import type { BackupSettings } from "@orbit/contracts";
 import { BackupSettingsForm } from "./backup-settings-form";
 
 interface Props {
+  /** Whether this view runs independently of the workspace. */
   standalone?: boolean;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Configuration saved for this operation. */
   settings: BackupSettings;
+  /** Reloads the current view after a change. */
   refresh: () => void;
 }
 

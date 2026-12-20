@@ -55,20 +55,22 @@ const labels = {
   buryInterdayLearning: "Interday learning siblings",
 } satisfies Record<PresetKey, string>;
 export interface SettingProps {
+  /** Value before the current edits. */
   original: PresetSettings;
+  /** Unsaved changes being edited. */
   draft: Draft;
+  /** Failures reported during processing. */
   errors: Map<PresetKey, string>;
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
+  /** Opens the selected item for editing. */
   edit: (key: PresetKey, value: string | boolean) => void;
 }
-export function Setting({
-  field,
-  original,
-  draft,
-  errors,
-  fsrs,
-  edit,
-}: SettingProps & { field: PresetKey }) {
+interface SettingFieldProps extends SettingProps {
+  /** Field to display or modify. */
+  field: PresetKey;
+}
+export function Setting({ field, original, draft, errors, fsrs, edit }: SettingFieldProps) {
   const id = useId();
   const label = labels[field];
   const value = draft[field] ?? displayValue(field, original[field]);

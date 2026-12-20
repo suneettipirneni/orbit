@@ -1,4 +1,4 @@
-import type { AudioVideoTag, RenderedFace } from "@orbit/anki-renderer/types";
+import type { AudioVideoTag, RenderedFace } from "@orbit/anki.js/types";
 
 function identity(tag: AudioVideoTag) {
   return JSON.stringify(

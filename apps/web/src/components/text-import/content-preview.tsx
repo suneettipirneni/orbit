@@ -13,13 +13,14 @@ import { regularColumns } from "./mapping";
 import { useState } from "react";
 import type { ImportOptions, TextPreview } from "@orbit/contracts";
 
-export function ContentPreview({
-  file,
-  options: o,
-}: {
+interface ContentPreviewProps {
+  /** File selected for this operation. */
   file: TextPreview;
+  /** Settings that control this operation. */
   options: ImportOptions;
-}) {
+}
+
+export function ContentPreview({ file, options: o }: ContentPreviewProps) {
   const [raw, setRaw] = useState(false);
   const type = file.types.find((t) => t.id === o.typeId);
   const columns = file.labels.map((name, i) => [name || "Column " + (i + 1), i + 1] as const);

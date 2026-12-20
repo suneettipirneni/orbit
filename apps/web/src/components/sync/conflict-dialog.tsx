@@ -19,7 +19,12 @@ import { Button } from "@orbit/ui/button";
 
 // The library is also available in browser-only workspaces without
 // desktop sync settings. Keep the comparison mounted after the last save.
-export function ConflictNotice({ initial = 0 }: { initial?: number }) {
+interface ConflictNoticeProps {
+  /** Starting value before any local edits. */
+  initial?: number;
+}
+
+export function ConflictNotice({ initial = 0 }: ConflictNoticeProps) {
   const unresolved = useSyncStatus((status) =>
     status.lastSync || status.cursor ? status.conflicts : initial,
   );
@@ -49,13 +54,14 @@ export function ConflictNotice({ initial = 0 }: { initial?: number }) {
     </Dialog>
   );
 }
-export function Comparisons({
-  cardId,
-  externalRevision,
-}: {
+interface ComparisonsProps {
+  /** Identifier of the card in the collection. */
   cardId?: string;
+  /** Change counter supplied by the owning window. */
   externalRevision?: number;
-}) {
+}
+
+export function Comparisons({ cardId, externalRevision }: ComparisonsProps) {
   const { data, error, refresh, pending, decide, older, newest } = useConflicts(
     cardId,
     externalRevision,

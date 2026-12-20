@@ -5,7 +5,7 @@ import { attachments as host } from "./sync";
 import { Button, s } from "./ui";
 
 export function FieldRecovery(props: RecoveryField) {
-  const { available, open, setOpen, files, error } = useFieldRecovery(props.html);
+  const { available, open, toggle, files, error, change } = useFieldRecovery(props);
   if (!available) return null;
   return (
     <View style={{ gap: 8 }}>
@@ -13,7 +13,7 @@ export function FieldRecovery(props: RecoveryField) {
         secondary
         disabled={props.disabled}
         label={open ? "Hide saved versions" : "Saved versions"}
-        press={() => setOpen(!open)}
+        press={toggle}
       />
       {open && (
         <>
@@ -35,14 +35,7 @@ export function FieldRecovery(props: RecoveryField) {
                 {name}
               </Text>
               <Suspense fallback={<Text style={s.sub}>Reading saved versions…</Text>}>
-                <Versions
-                  {...props}
-                  name={name}
-                  change={(html) => {
-                    props.change(html);
-                    setOpen(false);
-                  }}
-                />
+                <Versions {...props} name={name} change={change} />
               </Suspense>
             </View>
           ))}
@@ -52,36 +45,30 @@ export function FieldRecovery(props: RecoveryField) {
   );
 }
 
-function Versions(props: RecoveryField & { name: string }) {
-  const { page, retry, older, newest, copy } = useFieldVersions(host, props, props.name);
-  if (!page) return <Button secondary label="Retry saved versions" press={retry} />;
-  if (!page.entries.length) return <Text style={s.sub}>No saved versions for this file.</Text>;
-  const disabled = props.disabled || copy.pending;
+interface VersionsProps extends RecoveryField {
+  /** File name within the selected source. */
+  name: string;
+}
+
+export function Versions(props: VersionsProps) {
+  const { entries, retry, older, newest, disabled, failed } = useFieldVersions(
+    host,
+    props,
+    props.name,
+  );
+  if (!entries) return <Button secondary label="Retry saved versions" press={retry} />;
+  if (!entries.length) return <Text style={s.sub}>No saved versions for this file.</Text>;
   return (
     <>
-      {page.entries.map(({ cursor, previous, incoming }) => (
+      {entries.map(({ cursor, choices }) => (
         <View key={cursor} style={{ gap: 8 }}>
           <Text style={s.sub}>Change {cursor}</Text>
-          {(
-            [
-              ["earlier", previous],
-              ["later", incoming],
-            ] as const
-          ).map(
-            ([label, digest]) =>
-              digest && (
-                <Button
-                  key={label}
-                  secondary
-                  disabled={disabled}
-                  label={"Use " + label + " version"}
-                  press={() => void copy.run({ cursor, digest }).catch(() => undefined)}
-                />
-              ),
-          )}
+          {choices.map(({ label, apply }) => (
+            <Button key={label} secondary disabled={disabled} label={label} press={apply} />
+          ))}
         </View>
       ))}
-      {copy.error !== undefined && (
+      {failed && (
         <Text accessibilityRole="alert" style={s.sub}>
           Couldn’t verify this copy. Your field is unchanged.
         </Text>

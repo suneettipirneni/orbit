@@ -3,19 +3,20 @@ import { MarkButton } from "./note-mark";
 import type { CardBatch } from "./use-card-batch";
 import { useRowTagSummary } from "./use-tag-summary";
 
-export function SelectionMark({
-  batch,
-  mode,
-  revision,
-  current,
-}: {
+interface SelectionMarkProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Determines how to interpret the current input. */
   mode: "cards" | "notes";
+  /** Version used to detect changes to the selection mark. */
   revision: number;
+  /** Value in effect when this snapshot was taken. */
   current?: number;
-}) {
+}
+
+export function SelectionMark({ batch, mode, revision, current }: SelectionMarkProps) {
   const currentId = current && batch.ids.has(current) ? current : [...batch.ids][0];
-  const { fields, error } = useRowTagSummary(mode, currentId, revision);
+  const { data: fields, error } = useRowTagSummary(mode, currentId, revision);
   const markCount = fields?.tags.find((tag) => tag.name.toLowerCase() === "marked")?.notes ?? 0;
   const marked = !!fields && fields.notes === markCount;
   return (

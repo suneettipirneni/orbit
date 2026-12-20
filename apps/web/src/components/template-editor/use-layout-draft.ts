@@ -6,16 +6,27 @@ import type { LayoutPreview, NoteTemplate, TemplateLayout } from "@orbit/contrac
 import { request } from "../../lib/api";
 import type { SourceTab } from "./source-editor";
 interface State {
+  /** Templates included in this use layout draft. */
   templates: NoteTemplate[];
+  /** Styles shared by the card templates. */
   css: string;
+  /** Currently selected tab. */
   tab: SourceTab;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Zero-based position in Anki's stored order. */
   ordinal: number;
+  /** Which side to display. */
   side: LayoutPreview["side"];
+  /** Answer text entered by the learner. */
   typed: string;
+  /** Ordering rule used to arrange the entries. */
   order: (number | null)[];
+  /** Whether the operation is awaiting confirmation. */
   confirming: boolean;
+  /** Whether to discard pending edits. */
   discard: boolean;
+  /** Failure to report for the current operation. */
   error: string;
 }
 export function useLayoutDraft(

@@ -13,6 +13,27 @@ import { Button } from "@orbit/ui/button";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import type { Mask, Shape } from "./masks";
+interface MaskToolbarProps {
+  /** Current editing tool. */
+  tool: Shape | "select";
+  /** Reports the chosen item to the owner. */
+  choose: (tool: Shape | "select") => void;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Current selection in the mask toolbar. */
+  selected?: Mask;
+  /** Whether this change can still be reversed. */
+  canUndo: boolean;
+  /** Whether a reversed change can be reapplied. */
+  canRedo: boolean;
+  /** Undoes or redoes a mask edit. */
+  history: (direction: "undo" | "redo") => void;
+  /** Starts adding an item. */
+  add: () => void;
+  /** Removes the current item. */
+  remove: () => void;
+}
+
 export function MaskToolbar({
   tool,
   choose,
@@ -23,17 +44,7 @@ export function MaskToolbar({
   history,
   add,
   remove,
-}: {
-  tool: Shape | "select";
-  choose: (tool: Shape | "select") => void;
-  disabled: boolean;
-  selected?: Mask;
-  canUndo: boolean;
-  canRedo: boolean;
-  history: (direction: "undo" | "redo") => void;
-  add: () => void;
-  remove: () => void;
-}) {
+}: MaskToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ViewSwitch

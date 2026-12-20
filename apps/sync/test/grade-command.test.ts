@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { studyActions } from "../../api/src/study/actions.ts";
 import { StudySession } from "../../api/src/study/session.ts";
-import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { fixture } from "./fixture.ts";
 

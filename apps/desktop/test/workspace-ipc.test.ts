@@ -1,8 +1,8 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import type { BrowserWindow } from "electron";
@@ -43,8 +43,7 @@ function workspace() {
   return { window: window as unknown as BrowserWindow, event };
 }
 test("account IPC serializes sign-in, keeps unavailable storage ephemeral and expires the session", async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), "orbit-login-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  const folder = testDirectory(t);
   const { window, event } = workspace();
   const account = {
     id: "student",
@@ -104,8 +103,7 @@ test(
   "cloze suggestions validate selection, cancel work on navigation and release IPC handlers",
   { skip: process.platform === "win32" },
   async (t) => {
-    const folder = await mkdtemp(join(tmpdir(), "orbit-cloze-"));
-    t.after(() => rm(folder, { recursive: true, force: true }));
+    const folder = testDirectory(t);
     const executable = join(folder, "helper");
     await writeFile(executable, '#!/bin/sh\ncat >/dev/null\necho \'{"answer":"Basalt"}\'\n', {
       mode: 0o700,
@@ -158,8 +156,7 @@ test("files opened before launch are deduplicated and drain in order after a fai
 
 test("profile discovery honors saved choices, ignores stale choices and protects an occupied default path", async (t) => {
   const { desktopProfile } = await import("../src/profiles.ts");
-  const base = await mkdtemp(join(tmpdir(), "orbit-profiles-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   const read = () => desktopProfile(base, base);
   assert.equal((await read()).create, true);
   await writeFile(join(base, "User 1"), "occupied");
@@ -176,8 +173,7 @@ test("profile discovery honors saved choices, ignores stale choices and protects
 });
 
 test("a paired profile retains its origin through account errors and sign-out", async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), "orbit-paired-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  const folder = testDirectory(t);
   const { window, event } = workspace();
   t.after(() => {
     window.emit("closed");

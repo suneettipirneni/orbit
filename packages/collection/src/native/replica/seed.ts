@@ -7,7 +7,7 @@
 import { lstat } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { openCollection } from "@orbit/anki.js";
-import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
+import { snapshotAnkiDatabase } from "@orbit/anki.js/node/snapshot";
 import { readStudySeed } from "../study-set-storage.ts";
 import { reseedRotationCopy, type RotationSource } from "@orbit/anki.js/maintenance";
 

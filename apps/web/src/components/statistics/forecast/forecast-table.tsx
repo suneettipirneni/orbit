@@ -9,15 +9,16 @@ import {
 } from "@orbit/ui/components/ui/table";
 import type { forecastSeries } from "./series";
 import { Button } from "@orbit/ui/button";
-export function ForecastTable({
-  bars,
-  browse,
-  pending,
-}: {
+interface ForecastTableProps {
+  /** Data points grouped by chart category. */
   bars: ReturnType<typeof forecastSeries>["bars"];
+  /** Opens the matching cards in the browser. */
   browse: (lower: number, upper: number) => void;
+  /** Whether the current action is waiting for completion. */
   pending: boolean;
-}) {
+}
+
+export function ForecastTable({ bars, browse, pending }: ForecastTableProps) {
   const rows = cumulativeRows(bars);
   const total = rows.at(-1)?.cumulative ?? 0;
   return (

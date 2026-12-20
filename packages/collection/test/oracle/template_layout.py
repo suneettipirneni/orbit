@@ -16,7 +16,7 @@ def model_for(col, model_id):
 
 
 # Anki treats SQL without a SELECT prefix as a write and clears collection undo.
-_RECORDS = (Path(__file__).resolve().parents[3] / "anki-renderer/src/node/template/note-type-records.sql").read_text()
+_RECORDS = (Path(__file__).resolve().parents[3] / "anki.js/src/node/template/note-type-records.sql").read_text()
 
 def revision(col, model):
     digest = sha256(col.path.encode() + b"\0")

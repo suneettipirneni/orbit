@@ -12,8 +12,11 @@ import type { InitialFace, InitialQueue } from "./use-study-queue";
 
 type Opening = { id: string; initial: InitialQueue; initialFace: InitialFace };
 export interface BrowserReview {
+  /** Submits the current form values. */
   submit: (operation: () => Promise<WebStudy | null>) => Promise<WebStudy | null>;
+  /** Reports completion to the caller. */
   finish: () => void;
+  /** Leaves the current view. */
   exit: () => void;
 }
 
@@ -35,9 +38,14 @@ export async function openReview({ id, next }: WebStudy): Promise<Opening> {
   return { id, initial, initialFace };
 }
 
-export function WebReview({ initial, exit }: { initial: Opening; exit: (query?: string) => void }) {
-  const [opening, open] = useState(initial);
-  const [finished, finish] = useState(false);
+interface WebReviewProps {
+  /** Starting value before any local edits. */
+  initial: Opening;
+  /** Leaves the current view. */
+  exit: (query?: string) => void;
+}
+
+function useReviewTitle(finished: boolean) {
   useEffect(() => {
     const original = document.title;
     document.title = finished ? "Orbit · Review summary" : "Orbit · Study";
@@ -45,6 +53,12 @@ export function WebReview({ initial, exit }: { initial: Opening; exit: (query?: 
       document.title = original;
     };
   }, [finished]);
+}
+
+export function WebReview({ initial, exit }: WebReviewProps) {
+  const [opening, open] = useState(initial);
+  const [finished, finish] = useState(false);
+  useReviewTitle(finished);
   const mutation = useMutation((operation: () => Promise<WebStudy | null>) => operation(), {
     lane: "review",
   });

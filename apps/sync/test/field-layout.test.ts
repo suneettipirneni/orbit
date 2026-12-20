@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { checkReplicas, step, signal } from "./deck-fixture.ts";
-import { devices } from "./three-devices.ts";
-
-type Peer = Awaited<ReturnType<typeof devices>>["a"];
+import { devices, type Peer } from "./three-devices.ts";
 
 // Both slots deliberately start with the same text. Anki can reorder
 // the field definitions without changing a single byte of this note's

@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../../lib/async-content";
 import { Alert, AlertTitle, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -7,7 +8,6 @@ import { Layers2, X } from "lucide-react";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../use-note-fields";
 import type { CardBatch } from "../use-card-batch";
 import type { BrowserMode } from "../use-card-search";
 
@@ -15,15 +15,16 @@ const trigger = () => document.getElementById("search-options-trigger");
 const load = (key: string, signal?: AbortSignal) =>
   request("replaceScope", JSON.parse(key), signal);
 
-export function ReplacePanel({
-  batch,
-  wide,
-  mode,
-}: {
+interface ReplacePanelProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Determines how to interpret the current input. */
   mode: BrowserMode;
-}) {
+}
+
+export function ReplacePanel({ batch, wide, mode }: ReplacePanelProps) {
   const [draft, patch] = useReducer(
     (s: ReplaceDraft, p: Partial<ReplaceDraft>) => ({ ...s, ...p }),
     {
@@ -39,7 +40,7 @@ export function ReplacePanel({
   const key = JSON.stringify(
     entire ? { mode: "collection", ids: [] } : { mode, ids: [...batch.ids] },
   );
-  const { source, fields: scope, error } = useBrowserDetails(load, key, 0);
+  const { source, data: scope, error } = useAsyncRead(load, key, 0);
   const field = draft.target.startsWith("field:") ? draft.target.slice(6) : "";
   const valid =
     scope && scope.notes > 0 && draft.search !== "" && (!field || scope.fields.includes(field));

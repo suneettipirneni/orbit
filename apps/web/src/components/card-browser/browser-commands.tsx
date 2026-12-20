@@ -1,18 +1,9 @@
 import { Button } from "@orbit/ui/button";
 
-import type { CardBrowserProps, BrowserResults } from "./use-browser-results";
-import type { BrowserSelectionControls } from "./use-browser-selection";
+import type { BrowserViewProps } from "./use-browser-selection";
 
 // Electron menu commands target these IDs even when the toolbar is hidden.
-export function BrowserCommands({
-  results,
-  selection,
-  options,
-}: {
-  results: BrowserResults;
-  selection: BrowserSelectionControls;
-  options: CardBrowserProps;
-}) {
+export function BrowserCommands({ results, selection, options }: BrowserViewProps) {
   const { editing, searchesOpen } = options;
   const { batch, search, changeSearch, result } = results;
   const { browserBlocked, openCardInfo, selectAllMatches } = selection;

@@ -22,10 +22,15 @@ export type Home = {
 // The database groups rows before crossing the bridge. A collection of
 // 100,000 cards still sends at most seven daily counts and seven totals.
 export interface HomeReads {
+  /** Reads the deck list for the home screen. */
   decks(): Promise<Deck[]>;
+  /** Loads the current profile preferences. */
   preferences(): Promise<Preferences>;
+  /** Reads the study day and its cutoff. */
   timing(): Promise<{ today: number; cutoff: number }>;
+  /** Loads review totals for the requested period. */
   reviews(boundaries: number[]): Promise<ReviewTotals[]>;
+  /** Reads upcoming review counts by day. */
   forecast(today: number, cutoff: number): Promise<[number, number][]>;
 }
 

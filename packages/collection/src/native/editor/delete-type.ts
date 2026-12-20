@@ -10,7 +10,9 @@ import {
 } from "./tickets.ts";
 
 interface Target extends UndoReceipt {
+  /** Identifier of the Anki note type. */
   modelId: number;
+  /** Content fingerprint used to detect changes. */
   digest: string;
 }
 

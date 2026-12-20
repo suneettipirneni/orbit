@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { openCollection } from "@orbit/anki.js";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { editBacklog } from "./backlog-fixture.ts";
-import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 
 assert(process.send);
 const [, , folder, url, phase, commandId] = process.argv;

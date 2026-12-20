@@ -15,9 +15,13 @@ import type { WritableStore } from "../store.ts";
 import type { SyncAdapter, SyncCounts, SyncPage, RecoveryReason, SyncState } from "./types.ts";
 
 export interface Readers {
+  /** Current progress or outcome. */
   status: WritableStore<SyncState>;
+  /** Restricts which records the operation can affect. */
   scope: "collection" | "media";
+  /** Marks dependent queries for refresh. */
   invalidate(keys: readonly string[]): void;
+  /** Host integration used to connect the sync session. */
   adapter: SyncAdapter;
 }
 

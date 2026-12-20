@@ -7,15 +7,16 @@ import { request } from "../../lib/api";
 
 import type { TypeChange } from "./use-type-library";
 
-export function TypeChangeNotice({
-  result,
-  close,
-  restored,
-}: {
+interface TypeChangeNoticeProps {
+  /** Result returned for the current type change notice. */
   result: TypeChange;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reports that restoration completed. */
   restored: () => void;
-}) {
+}
+
+export function TypeChangeNotice({ result, close, restored }: TypeChangeNoticeProps) {
   const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   function undo() {

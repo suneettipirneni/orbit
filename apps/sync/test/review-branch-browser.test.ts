@@ -3,10 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "playwright-core";
-import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
-import { listen } from "../../api/src/server.ts";
-import { openPage, answer, fixture } from "./fixture.ts";
+import { openWorkspacePage, answer, fixture } from "./fixture.ts";
 
 test(
   "an open review comparison follows an arriving second step with the same conflict count",
@@ -32,19 +29,9 @@ test(
     assert.equal(a.status().conflicts, 1);
     a.db.close();
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Review",
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Review", {
+      viewport: { width: 390, height: 800 },
     });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser, { viewport: { width: 390, height: 800 } });
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     page.on("console", (msg) => {

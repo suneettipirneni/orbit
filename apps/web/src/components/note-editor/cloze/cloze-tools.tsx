@@ -3,8 +3,11 @@ import { Button } from "@orbit/ui/button";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
 
 interface Props {
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Next unused cloze number. */
   next: number;
+  /** Formats the supplied value for display. */
   format: (command: "cloze" | "repeatCloze") => void;
 }
 

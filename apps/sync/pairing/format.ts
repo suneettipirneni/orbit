@@ -14,28 +14,45 @@ export const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).
 export const objectId = /^[0-9a-f]{64}$/;
 
 export interface Invite {
+  /** Version used to distinguish successive snapshots. */
   version: 1 | 2;
+  /** Address used to reach this resource. */
   url: string;
+  /** Opaque value identifying the current operation. */
   token: string;
+  /** Description of the files required for this transfer. */
   manifest: string;
+  /** Credential used to access this sync session. */
   secret: string;
   // Only derived invitations name a parent. The operator keeps the
   // original digest even when selecting a newer database for the join.
+  /** Original value before applying changes. */
   base?: string;
 }
 export interface SeedFile {
+  /** Whether to transfer the file in the background. */
   background?: boolean;
+  /** File name within the selected source. */
   name: string;
+  /** File size in bytes. */
   size: number;
+  /** SHA-256 digest of the file contents. */
   sha256: string;
+  /** Ordered pieces of the transfer payload. */
   chunks: string[];
 }
 export interface Manifest {
+  /** Version used to distinguish successive snapshots. */
   version: 1;
+  /** Stable key used to match this entry across updates. */
   key: string;
+  /** Previous entry in the snapshot chain. */
   predecessor?: string;
+  /** Whether the user has approved the proposed change. */
   confirmed?: { base: string; cursor: number; checkpoint: string };
+  /** Local database backing the collection. */
   database: SeedFile;
+  /** Media resources associated with the collection. */
   media: SeedFile[];
 }
 

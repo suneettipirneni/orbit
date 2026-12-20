@@ -1,5 +1,6 @@
+import { useAbortRef } from "./use-abort-ref";
 import { withCleanup } from "./with-cleanup";
-import { startTransition, useActionState, useLayoutEffect, useOptimistic, useRef } from "react";
+import { startTransition, useActionState, useOptimistic } from "react";
 
 export type ValueAction<T> = (next: T, signal: AbortSignal) => void | Promise<void>;
 export type ChangeProps<T, Event extends string = "onChange"> =
@@ -9,8 +10,7 @@ export type ChangeProps<T, Event extends string = "onChange"> =
 // Abort at dispatch time, before React starts the next queued Action. A native
 // operation may finish anyway, so skip superseded entries and ignore stale errors.
 export function useLatestAction<T>(action: ValueAction<T>, optimistic?: (next: T) => void) {
-  const active = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => active.current?.abort(), []);
+  const activeRef = useAbortRef();
   const [, submit, pending] = useActionState(
     async (_state: null, { next, signal }: { next: T; signal: AbortSignal }) => {
       if (signal.aborted) return null;
@@ -23,7 +23,7 @@ export function useLatestAction<T>(action: ValueAction<T>, optimistic?: (next: T
           }
         },
         () => {
-          if (active.current?.signal === signal) active.current = null;
+          if (activeRef.current?.signal === signal) activeRef.current = null;
         },
       );
       return null;
@@ -32,9 +32,9 @@ export function useLatestAction<T>(action: ValueAction<T>, optimistic?: (next: T
   );
 
   function change(next: T) {
-    active.current?.abort();
+    activeRef.current?.abort();
     const controller = new AbortController();
-    active.current = controller;
+    activeRef.current = controller;
     startTransition(() => {
       optimistic?.(next);
       submit({ next, signal: controller.signal });

@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { InputGroup } from "@orbit/ui/components/ui/input-group";
 import { SourceCompletions } from "./source-completions";
@@ -6,18 +7,31 @@ import { sourceDocument, sourceNodes, sourceText, type SourceKind } from "./docu
 import { completionKey, editing } from "./editing";
 
 interface Props {
+  /** Discriminator used to interpret this source code. */
   kind: SourceKind;
+  /** Whether the view is hosted inside another surface. */
   embedded?: boolean;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Current value presented by the control. */
   value: string;
+  /** Reports the edited value to the owner. */
   change: (value: string) => void;
+  /** Note fields in schema order. */
   fields?: string[];
+  /** Prevents interaction while keeping the control visible. */
   disabled?: boolean;
+  /** Identifier for this source code. */
   id?: string;
+  /** Whether to hide this element. */
   hidden?: boolean;
+  /** Whether the current input fails validation. */
   invalid?: boolean;
+  /** Text direction for the input. */
   dir?: "rtl" | "ltr";
+  /** Handles the focus event. */
   onFocus?: () => void;
+  /** Supplies the editor instance or clears it on detach. */
   ready?: (editor: Editor | null) => void;
 }
 function useSyncSource(editor: Editor | null, value: string, kind: SourceKind, disabled: boolean) {
@@ -28,7 +42,7 @@ function useSyncSource(editor: Editor | null, value: string, kind: SourceKind, d
       editor.commands.setContent(sourceDocument(value, kind), { emitUpdate: false });
   }, [editor, value, kind, disabled]);
 }
-export default function SourceCode({
+export function SourceCode({
   kind,
   embedded = false,
   label,
@@ -86,3 +100,5 @@ export default function SourceCode({
     </InputGroup>
   );
 }
+
+export default SourceCode;

@@ -6,7 +6,12 @@ import { parse, SvgAst, type SvgProps } from "react-native-svg";
 const vectors = new Map<string, ReturnType<typeof parse>>();
 const capacity = 48;
 
-export function CoverVector({ xml, ...props }: SvgProps & { xml: string }) {
+interface CoverVectorProps extends SvgProps {
+  /** SVG source for the deck artwork. */
+  xml: string;
+}
+
+export function CoverVector({ xml, ...props }: CoverVectorProps) {
   let ast = vectors.get(xml);
   if (ast === undefined) {
     ast = parse(xml);

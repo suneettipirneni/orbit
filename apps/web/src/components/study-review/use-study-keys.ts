@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
 
 type Rating = 1 | 2 | 3 | 4;
 
@@ -9,7 +9,7 @@ export function useStudyKeys(
   answer: boolean,
   active: boolean,
 ) {
-  const keydown = useEffectEvent((event: KeyboardEvent) => {
+  useEventListener("window", "keydown", (event: KeyboardEvent) => {
     if (!active || event.defaultPrevented || event.repeat || event.isComposing || event.metaKey)
       return;
     if (
@@ -43,9 +43,4 @@ export function useStudyKeys(
     event.preventDefault();
     run(action);
   });
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => keydown(event);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, []);
 }

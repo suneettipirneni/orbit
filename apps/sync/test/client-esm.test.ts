@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,8 +13,7 @@ test(
   },
   async (t) => {
     const { chromium } = await import("playwright-core");
-    const dir = mkdtempSync(join(tmpdir(), "orbit-client-"));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const dir = testDirectory(t);
     // A clean output folder catches stale .js files hiding a missing export.
     // Serve the emitted graph directly so a bundler cannot fix broken paths.
     execFileSync(process.execPath, [

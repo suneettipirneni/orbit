@@ -16,6 +16,21 @@ import { palette, scenes } from "./cover-art";
 
 // Native SVG has no CSS variables. Supply the same palette that Chrome
 // resolved for the desktop cover. The paths themselves come from DeckCover.
+interface CoverBackgroundProps {
+  /** Cover illustration and styling for this deck. */
+  art: DeckArt;
+  /** Horizontal extent available for layout. */
+  width: number;
+  /** Use the larger presentation. */
+  large: boolean;
+  /** Render artwork using the printed style. */
+  printed: boolean;
+  /** Use the paper texture behind the artwork. */
+  paper: boolean;
+  /** Whether the viewport is wider than it is tall. */
+  landscape?: boolean;
+}
+
 export function CoverBackground({
   art,
   width,
@@ -23,14 +38,7 @@ export function CoverBackground({
   printed,
   paper,
   landscape = false,
-}: {
-  art: DeckArt;
-  width: number;
-  large: boolean;
-  printed: boolean;
-  paper: boolean;
-  landscape?: boolean;
-}) {
+}: CoverBackgroundProps) {
   const { cover, ridge, deep, horizon } = palette[art.tone];
   const iconOnly = !large && printed;
   const pattern = ["grid", "ruled", "dots"].includes(art.scene);

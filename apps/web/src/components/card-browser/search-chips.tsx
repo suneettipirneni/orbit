@@ -12,16 +12,27 @@ import {
 } from "./search-query";
 
 interface Props {
+  /** Deck paths available in the collection. */
   deckNames?: ReadonlyMap<number, string>;
+  /** Whether to show the change history. */
   changes?: boolean;
+  /** Search expression used to select matching records. */
   query: string;
+  /** Parsed sections of the search expression. */
   parts: SearchPart[];
+  /** Logical operator following the final search token. */
   trailing?: Conjunction;
+  /** Content rendered inside this component. */
   children: ReactNode;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Opens the selected item for editing. */
   edit: (start: number, end: number, anchor?: HTMLButtonElement) => void;
+  /** Current selection in the search chips. */
   selected?: number;
+  /** Removes the current item. */
   remove: (term: SearchTerm, index: number) => void;
+  /** Starts replacement of the selected media file. */
   replace: (start: number, end: number, value: string) => void;
 }
 

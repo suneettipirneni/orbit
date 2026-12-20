@@ -2,23 +2,24 @@ import { ToggleGroup, ToggleGroupItem } from "@orbit/ui/components/ui/toggle-gro
 import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import type { Row } from "./field-draft";
-export function FieldList({
-  rows,
-  selected,
-  sort,
-  select,
-  add,
-  remove,
-  move,
-}: {
+interface FieldListProps {
+  /** Rows in display order. */
   rows: Row[];
+  /** Current selection in the field list. */
   selected: number;
+  /** Ordering applied to the result set. */
   sort: number;
+  /** Reports the chosen item to the owner. */
   select: (key: number) => void;
+  /** Starts adding an item. */
   add: () => void;
+  /** Removes the current item. */
   remove: () => void;
+  /** Moves the selection to its new location. */
   move: (from: number, to: number) => void;
-}) {
+}
+
+export function FieldList({ rows, selected, sort, select, add, remove, move }: FieldListProps) {
   const index = rows.findIndex((r) => r.key === selected);
   return (
     <section className="field-list">

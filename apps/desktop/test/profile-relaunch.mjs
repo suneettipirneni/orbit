@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { execFileSync, spawn } from "node:child_process";
 import { chromium } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 const dir = await mkdtemp(join(tmpdir(), "orbit-real-relaunch-"));
 const marker = "--orbit-relaunch-check=" + dir.split("/").at(-1);
 let browser, page;

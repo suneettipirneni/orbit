@@ -1,4 +1,4 @@
-import { foldAnkiName } from "@orbit/anki-renderer/node";
+import { foldAnkiName } from "@orbit/anki.js/node";
 
 // Orbit historically groups tag paths with Unicode 15.1 full case folding.
 // These are the differences from Anki's pinned unicase table.

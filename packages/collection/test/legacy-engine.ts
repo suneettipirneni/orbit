@@ -22,7 +22,7 @@ export function startEngine(
       ...env,
       PYTHONPATH: [
         env.PYTHONPATH ?? process.env.PYTHONPATH,
-        join(root, "packages/anki-renderer/test/oracle"),
+        join(root, "packages/anki.js/test/oracle"),
       ]
         .filter(Boolean)
         .join(delimiter),

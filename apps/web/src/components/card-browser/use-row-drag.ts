@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
+import { useCommittedRef } from "@orbit/react-hooks";
+import { useEffect, useRef, type PointerEvent } from "react";
 import { createRowDrag } from "./row-drag-session";
 
 /** The gutter always selects rows. On row content, reserve horizontal drags for cells and decks. */
@@ -10,10 +11,7 @@ export function useRowDrag(
 ) {
   const drag = useRef<ReturnType<typeof createRowDrag>>(undefined);
   const suppressClick = useRef(false);
-  const currentRows = useRef(rows);
-  useLayoutEffect(() => {
-    currentRows.current = rows;
-  }, [rows]);
+  const currentRows = useCommittedRef(rows);
   const first = rows[0]?.id;
   // A replaced page, disabled grid, or unmount must not leave capture, listeners or an RAF alive.
   useEffect(() => {

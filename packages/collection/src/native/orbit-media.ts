@@ -23,13 +23,7 @@ import {
   type Packet,
 } from "@orbit/sync-client";
 
-interface MediaState {
-  cursor: number;
-  pending: number;
-  conflicts: number;
-  receiving: number;
-  seedRemaining?: number;
-}
+type MediaState = NonNullable<Commands["orbitMediaStatus"]["output"]>;
 
 // Directory events only shorten the idle poll. Native reconciliation on open
 // and after a timeout covers missed events, sleep, imports and external edits.

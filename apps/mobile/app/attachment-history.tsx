@@ -1,5 +1,5 @@
 import { useButtonAction, withCleanup } from "@orbit/react-hooks";
-import { useAttachmentHistory } from "@orbit/study-sync/react";
+import { attachmentVersions, useAttachmentHistory } from "@orbit/study-sync/react";
 import { File } from "expo-file-system";
 import { Stack, router } from "expo-router";
 import { shareAsync } from "expo-sharing";
@@ -8,7 +8,7 @@ import { Text, View } from "react-native";
 import { attachments } from "../src/sync";
 import { Button, Page, s } from "../src/ui";
 
-export default function AttachmentHistory() {
+export function AttachmentHistory() {
   return (
     <>
       <Stack.Toolbar placement="right">
@@ -31,7 +31,7 @@ export default function AttachmentHistory() {
   );
 }
 
-function Versions() {
+export function Versions() {
   const { page, retry, newest, older } = useAttachmentHistory(attachments.read);
   // All rows share one claim. Two quick presses on different versions
   // must never present two system share sheets over each other.
@@ -65,31 +65,26 @@ function Versions() {
           {error}
         </Text>
       )}
-      {page.entries.map(({ cursor, name, previous, incoming }) => (
-        <View key={cursor} style={[s.panel, s.pad, { gap: 14 }]}>
+      {page.entries.map((entry) => (
+        <View key={entry.cursor} style={[s.panel, s.pad, { gap: 14 }]}>
           <Text accessibilityRole="header" selectable style={s.label}>
-            {name}
+            {entry.name}
           </Text>
-          <Text style={s.sub}>Change {cursor}</Text>
-          {previous ? (
-            <Button
-              disabled={busy}
-              secondary
-              label="Share earlier version"
-              press={() => share(cursor, previous)}
-            />
-          ) : (
-            <Text style={s.sub}>Earlier version · Deleted</Text>
-          )}
-          {incoming ? (
-            <Button
-              disabled={busy}
-              secondary
-              label="Share later version"
-              press={() => share(cursor, incoming)}
-            />
-          ) : (
-            <Text style={s.sub}>Later version · Deleted</Text>
+          <Text style={s.sub}>Change {entry.cursor}</Text>
+          {attachmentVersions(entry).map(({ label, digest }) =>
+            digest ? (
+              <Button
+                key={label}
+                disabled={busy}
+                secondary
+                label={"Share " + label.toLowerCase() + " version"}
+                press={() => share(entry.cursor, digest)}
+              />
+            ) : (
+              <Text key={label} style={s.sub}>
+                {label} version · Deleted
+              </Text>
+            ),
           )}
         </View>
       ))}
@@ -98,3 +93,5 @@ function Versions() {
     </>
   );
 }
+
+export default AttachmentHistory;

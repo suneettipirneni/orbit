@@ -1,18 +1,11 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { ProfileDialog, type ProfileFormProps, type ProfileControlProps } from "./profile-dialog";
 import { Read } from "../../lib/async-content";
 import { lazy, Suspense, useState } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import { Button } from "@orbit/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@orbit/ui/components/ui/dialog";
+import { DialogFooter } from "@orbit/ui/components/ui/dialog";
 import {
   Field,
   FieldDescription,
@@ -21,59 +14,25 @@ import {
   FieldLabel,
 } from "@orbit/ui/components/ui/field";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 const SourceCode = lazy(() => import("../source-code/source-code"));
 const load = (_: unknown, signal?: AbortSignal) => request("customScheduling", {}, signal);
 
-export function CustomSchedulingControl({
-  profile,
-  refresh,
-}: {
-  profile: string;
-  refresh: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const { pending: busy, run: runAction } = useButtonAction();
+export function CustomSchedulingControl({ profile, refresh }: ProfileControlProps) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!busy) setOpen(value);
-      }}
-    >
-      <DialogTrigger render={<Button variant="secondary" />}>Edit rules</DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Custom scheduling</DialogTitle>
-          <DialogDescription>
-            Collection-wide rules for {profile}. Applies to every deck.
-          </DialogDescription>
-        </DialogHeader>
-        {open && (
-          <LoadRules
-            profile={profile}
-            busy={busy}
-            runAction={runAction}
-            close={() => setOpen(false)}
-            saved={() => {
-              setOpen(false);
-              refresh();
-            }}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <ProfileDialog
+      profile={profile}
+      refresh={refresh}
+      trigger="Edit rules"
+      title="Custom scheduling"
+      description={<>Collection-wide rules for {profile}. Applies to every deck.</>}
+      className="sm:max-w-2xl"
+      form={LoadRules}
+    />
   );
 }
-interface Props {
-  profile: string;
-  busy: boolean;
-  runAction: RunAction;
-  close: () => void;
-  saved: () => void;
-}
-function LoadRules(props: Props) {
-  const result = useBrowserDetails(load, props.profile, 0);
+
+export function LoadRules(props: ProfileFormProps) {
+  const result = useAsyncRead(load, props.profile, 0);
   return (
     <Read source={result.source} fallback={<SkeletonRows aria-label="Loading rules" rows={3} />}>
       {(fields) => {
@@ -82,14 +41,12 @@ function LoadRules(props: Props) {
     </Read>
   );
 }
-function RuleForm({
-  profile,
-  busy,
-  runAction,
-  close,
-  saved,
-  previous,
-}: Props & { previous: string }) {
+interface RuleFormProps extends ProfileFormProps {
+  /** Value before this change. */
+  previous: string;
+}
+
+export function RuleForm({ profile, busy, runAction, close, saved, previous }: RuleFormProps) {
   const [source, setSource] = useState(previous);
   const [error, setError] = useState("");
   useExitGuard("Custom scheduling", source !== previous, busy);

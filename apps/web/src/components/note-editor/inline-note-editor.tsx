@@ -9,12 +9,16 @@ import { useAsyncRead } from "@orbit/react-hooks";
 import { loadEditableNote, useEditableNote } from "./use-editable-note";
 import type { EditorNavigation } from "./use-editor-navigation";
 
-type Props = {
+interface Props {
+  /** Destination of the current operation. */
   target: NoteEditorTarget;
+  /** Reference used to restore keyboard navigation. */
   navigationRef: Ref<EditorNavigation>;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-};
+}
 export function InlineNoteEditor(props: Props) {
   const { target, close } = props;
   const { source } = useAsyncRead(loadEditableNote, target);
@@ -41,12 +45,12 @@ export function InlineNoteEditor(props: Props) {
   );
 }
 
-function Content({
-  initial,
-  navigationRef,
-  close,
-  saved,
-}: Props & { initial: Awaited<ReturnType<typeof loadEditableNote>> }) {
+interface ContentProps extends Props {
+  /** Starting value before any local edits. */
+  initial: Awaited<ReturnType<typeof loadEditableNote>>;
+}
+
+export function Content({ initial, navigationRef, close, saved }: ContentProps) {
   const { note, error, templatesSaved } = useEditableNote(initial);
   return (
     <>

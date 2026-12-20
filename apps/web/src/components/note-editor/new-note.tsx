@@ -6,19 +6,20 @@ import { NoteForm } from "./note-form";
 import { request } from "../../lib/api";
 import { entryReducer, type EntryControls } from "./entry-session";
 
-export function NewNote({
-  templatesSaved,
-  options,
-  deckId,
-  close,
-  saved,
-}: {
+interface NewNoteProps {
+  /** Reports the saved templates and their note type. */
   templatesSaved: (modelId: number, templates: NoteTemplate[]) => void;
+  /** Settings that control this operation. */
   options: CreationOptions;
+  /** Identifier of the deck in the collection. */
   deckId?: number;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-}) {
+}
+
+export function NewNote({ templatesSaved, options, deckId, close, saved }: NewNoteProps) {
   const [state, dispatch] = useReducer(entryReducer, {
     deckId: options.decks.find((d) => d.id === deckId)?.id ?? options.deckId,
     modelId: options.modelId,

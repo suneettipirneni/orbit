@@ -3,8 +3,11 @@ import { startAudioEncoder } from "./audio-encoder";
 import { useEffect, useRef, useState } from "react";
 
 interface Capture {
+  /** Stream of changes being synchronized. */
   stream?: MediaStream;
+  /** Active recording session. */
   recorder?: MediaRecorder;
+  /** Interval handle for stopping periodic capture. */
   timer?: ReturnType<typeof setInterval>;
 }
 function release(capture: Capture) {

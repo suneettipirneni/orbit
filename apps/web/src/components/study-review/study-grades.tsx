@@ -11,12 +11,19 @@ import {
 export type { Rating };
 
 interface Props {
+  /** Whether the answer is visible. */
   answer: boolean;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Current selection in the study grades. */
   selected?: Rating;
+  /** Intervals included in this study grades. */
   intervals?: string[];
+  /** Replays the current card's audio. */
   replay?: () => void;
+  /** Shows the answer for the current card. */
   reveal: () => void;
+  /** Applies the selected grade to the card. */
   rate: (value: Rating) => void;
 }
 export function StudyGrades({

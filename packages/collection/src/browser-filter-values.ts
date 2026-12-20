@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { withReadOnlyCollection } from "./read-only-collection.ts";
 import { tmpdir } from "node:os";
 import type { Commands } from "@orbit/contracts";
-import { foldAnkiName, withAnkiMetadataRead } from "@orbit/anki-renderer/node";
+import { foldAnkiName, withAnkiMetadataRead } from "@orbit/anki.js/node";
 import { tagCaseFold } from "./tag-case-fold.ts";
 
 type Field = Commands["browserFilterValues"]["input"]["field"];

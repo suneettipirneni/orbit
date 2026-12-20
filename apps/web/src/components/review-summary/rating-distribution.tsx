@@ -3,15 +3,16 @@ import { Button } from "@orbit/ui/button";
 import { ArrowUpRight } from "lucide-react";
 import type { ReviewSummary } from "@orbit/contracts";
 import { ratingValues, ratingName, RatingMark } from "@orbit/ui/components/rating-mark";
-export function RatingDistribution({
-  ratings,
-  pending,
-  browse,
-}: {
+interface RatingDistributionProps {
+  /** Answer counts by grade. */
   ratings: ReviewSummary["ratings"];
+  /** Whether the current action is waiting for completion. */
   pending: boolean;
+  /** Opens the matching cards in the browser. */
   browse: (rating?: number) => void;
-}) {
+}
+
+export function RatingDistribution({ ratings, pending, browse }: RatingDistributionProps) {
   const total = ratings.reduce((sum, count) => sum + count, 0);
   return (
     <section className="summary-ratings" aria-labelledby="ratings-title">

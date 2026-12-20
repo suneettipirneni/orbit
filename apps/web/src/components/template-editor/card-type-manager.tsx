@@ -15,17 +15,18 @@ import { Button } from "@orbit/ui/button";
 import { TemplateDeckField } from "./template-deck-field";
 import { editOrder, nameError, type TypeOrder } from "./card-type-order";
 
-export function CardTypeManager({
-  initial,
-  counts,
-  close,
-  apply,
-}: {
+interface CardTypeManagerProps {
+  /** Starting value before any local edits. */
   initial: TypeOrder;
+  /** Totals grouped by category. */
   counts: number[];
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Commits the current choices. */
   apply: (draft: TypeOrder) => void;
-}) {
+}
+
+export function CardTypeManager({ initial, counts, close, apply }: CardTypeManagerProps) {
   const [draft, edit] = useReducer(editOrder, initial);
   const { templates, index, order } = draft;
   const error = nameError(templates);

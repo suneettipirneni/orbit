@@ -13,9 +13,13 @@ import {
 
 type Change = Commands["scheduleCards"]["input"]["change"];
 interface Batch extends UndoReceipt {
+  /** Identifiers included in this selection. */
   ids: number[];
+  /** Content fingerprint used to detect changes. */
   digest: string;
+  /** Number of items represented by this entry. */
   count: number;
+  /** Outcome recorded when applying the change. */
   applied?: Change;
 }
 function snapshot(core: CoreCollection, ids: number[]) {

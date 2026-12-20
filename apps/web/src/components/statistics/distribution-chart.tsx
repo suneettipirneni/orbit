@@ -13,19 +13,23 @@ import { ReviewCount } from "./review-count";
 import { useDistributionDrilldown } from "./use-distribution-drilldown";
 
 interface Options {
+  /** Current presentation of the data. */
   view: Distribution;
+  /** Plot inactive cards separately. */
   separate: boolean;
+  /** Failure to report for the current operation. */
   error?: string;
 }
-export function DistributionChart({
-  data,
-  scope,
-  browse,
-}: {
+interface DistributionChartProps {
+  /** Snapshot used to render the distribution chart. */
   data: CardDistributions;
+  /** Restricts which records the operation can affect. */
   scope: string;
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
-}) {
+}
+
+export function DistributionChart({ data, scope, browse }: DistributionChartProps) {
   const drilldown = useDistributionDrilldown(scope, browse);
   const [options, patch] = useReducer(
     (state: Options, update: Partial<Options>) => ({ ...state, ...update }),

@@ -1,14 +1,12 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
 
 test("paired checkpoint spacing is connection-local and preserves full durability and custom host limits", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "orbit-checkpoint-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const root = testDirectory(t);
   const path = join(root, "collection.anki2");
   const key = randomBytes(32).toString("hex");
   for (const readers of [false, true]) {

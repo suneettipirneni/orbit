@@ -1,9 +1,10 @@
-import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFilterValues } from "@orbit/study-sync/react";
+
+import { useLayoutEffect, type KeyboardEvent, useId, useRef, useState } from "react";
 import { useSearchHistory } from "./use-search-history";
 import type { BrowserMode } from "./use-card-search";
-import { useSearchShortcut } from "./use-search-shortcut";
+import { useSearchShortcut } from "../../lib/use-search-shortcut";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "./use-note-fields";
 import {
   completeTerm,
   completionTarget,
@@ -12,24 +13,28 @@ import {
   searchParts,
   type SearchTerm,
   searchTerms,
-  type CollectionField,
   type Suggestion,
 } from "./search-query";
 import type { BrowserFilters } from "./filters/use-browser-filters";
 import type { DeckRow } from "@orbit/contracts";
 import { deckPaths } from "../../lib/deck-paths";
 
-const loadNames = (field: CollectionField | undefined, signal: AbortSignal) =>
-  field ? request("browserFilterValues", { field }, signal) : Promise.resolve(undefined);
-
 export interface SearchInputProps {
+  /** Decks included in this search input. */
   decks?: DeckRow[];
+  /** Conditions applied to the visible results. */
   filters: BrowserFilters;
+  /** Determines how to interpret the current input. */
   mode: BrowserMode | "changes";
+  /** Search expression used to select matching records. */
   query: string;
+  /** Unsaved changes being edited. */
   draft: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Updates the search text before submission. */
   onDraft: (value: string) => void;
+  /** Applies the submitted search expression. */
   onSearch: (value: string) => void;
 }
 
@@ -43,7 +48,7 @@ export function useSearchCompletion({
   onDraft,
   onSearch,
 }: SearchInputProps) {
-  const input = useSearchShortcut();
+  const input = useSearchShortcut("browser");
   const changes = mode === "changes";
   const { history, load } = useSearchHistory(changes);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -55,17 +60,11 @@ export function useSearchCompletion({
     end?: number;
     anchor?: HTMLButtonElement;
   }>();
-  const terms = useMemo(() => searchTerms(draft), [draft]);
+  const terms = searchTerms(draft);
   const [editing, setEditing] = useState<"term" | "query">();
-  const { parts, prefix, join } = useMemo(
-    () => searchParts(draft, terms, editing),
-    [draft, terms, editing],
-  );
+  const { parts, prefix, join } = searchParts(draft, terms, editing);
   const hasDeckIds = parts.some(({ term }) => term.key === "did");
-  const deckNames = useMemo(
-    () => (hasDeckIds && decks ? deckPaths(decks) : undefined),
-    [hasDeckIds, decks],
-  );
+  const deckNames = hasDeckIds && decks ? deckPaths(decks) : undefined;
   const last = parts.at(-1)?.term;
   const row = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -107,7 +106,9 @@ export function useSearchCompletion({
     cursor?.draft === draft && !disabled
       ? completionTarget(draft, terms, cursor.caret, cursor.end)
       : undefined;
-  const { fields: names, error } = useBrowserDetails(loadNames, target?.collection, undefined);
+  const { data: names, error } = useFilterValues(target?.collection, (field, signal) =>
+    request("browserFilterValues", { field }, signal),
+  );
   const items = target ? searchSuggestions(target, names, changes) : [];
   const status =
     target?.collection && !items.length

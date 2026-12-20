@@ -21,7 +21,16 @@ import {
 } from "./ui";
 
 export { study } from "./deck-link";
-function Glow({ name, art, left }: { name: string; art: Deck["art"]; left: boolean }) {
+interface GlowProps {
+  /** Name identifying this glow. */
+  name: string;
+  /** Cover illustration and styling for this deck. */
+  art: Deck["art"];
+  /** Position the glow on the left edge. */
+  left: boolean;
+}
+
+export function Glow({ name, art, left }: GlowProps) {
   const [color] = coverColors(name, art);
   return (
     <View
@@ -59,15 +68,16 @@ export function PlanetPair() {
     </View>
   );
 }
-export function Session({
-  deck,
-  path: suppliedPath,
-  detail = false,
-}: {
+interface SessionProps {
+  /** Deck in scope for this operation. */
   deck: Deck;
+  /** Full deck path, including parent names. */
   path?: string;
+  /** Additional information for this item. */
   detail?: boolean;
-}) {
+}
+
+export function Session({ deck, path: suppliedPath, detail = false }: SessionProps) {
   const path = suppliedPath ?? deck.name;
   const ready = due(deck);
   const { fontScale, width } = useWindowDimensions();

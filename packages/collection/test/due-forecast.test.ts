@@ -1,16 +1,14 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { openCollection } from "@orbit/anki.js";
 import { cardDistributionCommands } from "../src/native/card-distributions.ts";
 import { seedDistributions } from "./fixtures/card-distributions.ts";
 
 test("native due forecast retains backlog and long horizons and saves only its own preference", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   seedDistributions(path);
   {
@@ -53,8 +51,7 @@ test("native due forecast retains backlog and long horizons and saves only its o
 });
 
 test("repeat Statistics visits reuse only the current unmodified deck forecast", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-revisit-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   const { fsrsId } = seedDistributions(path);
   using core = openCollection(path, { allowSnapshotReaders: true });
@@ -100,8 +97,7 @@ test("repeat Statistics visits reuse only the current unmodified deck forecast",
 });
 
 test("whole-collection forecast matches Anki across batches, queues, filtered decks and rollover", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-parity-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   seedDistributions(path);
   using core = openCollection(path);
@@ -131,8 +127,7 @@ test("whole-collection forecast matches Anki across batches, queues, filtered de
 });
 
 test("forecast drilldown matches native bucket membership for every queue and filtered due", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-search-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   seedDistributions(path);
   using core = openCollection(path);

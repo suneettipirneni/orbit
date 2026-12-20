@@ -564,7 +564,7 @@ would let both notes use the same name, even if one image shows rainfall
 and the other shows temperature. Whichever file arrived last would then
 appear on both cards.
 
-For a paired profile, the [attachment writer](../packages/anki-renderer/src/node/media/write.ts)
+For a paired profile, the [attachment writer](../packages/anki.js/src/node/media/write.ts)
 computes a SHA-256 digest while saving the file. It adds the first 32 hex
 characters to the filename before returning it to the editor. The editor
 stores this name in the note. Here the suffixes are shortened for display.
@@ -597,7 +597,7 @@ the same content names.
 
 Some templates assemble a filename at review time. For example, the name
 `_map-{{Back}}.png` depends on what the student is studying. The
-[exporter](../packages/anki-renderer/src/node/package/template-files.ts)
+[exporter](../packages/anki.js/src/node/package/template-files.ts)
 reads the selected notes to find the actual names. Copying every file
 that starts with `_map-` could accidentally share another deck's images.
 
@@ -633,7 +633,7 @@ _map-{{#City}}{{City}}{{/City}}{{^City}}world{{/City}}.png
     City = <br>     -> _map-world.png
 ```
 
-The [section scanner](../packages/anki-renderer/src/node/package/template-sections.ts)
+The [section scanner](../packages/anki.js/src/node/package/template-sections.ts)
 uses the same empty-field rule as card rendering. If an image appears
 on several faces, any visible reference is enough to include it. A
 condition that depends on a card variable such as `c1` may be true for a

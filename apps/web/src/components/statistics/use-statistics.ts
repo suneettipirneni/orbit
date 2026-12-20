@@ -1,16 +1,8 @@
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, startTransition, useState } from "react";
 import type { StatisticsDays, HourlyPeriod, Commands } from "@orbit/contracts";
 import { preload } from "../../lib/preload";
 import { request } from "../../lib/api";
-import { useAsyncRead, readResult } from "@orbit/react-hooks";
+import { useAbortRef, useAsyncRead, readResult } from "@orbit/react-hooks";
 
 function loadReport(input: Commands["statistics"]["input"], signal: AbortSignal) {
   return request("statistics", input, signal);
@@ -27,7 +19,7 @@ export function useOutlook(active: boolean, revision: number | string) {
 }
 const outlookInput = { days: 7 } as const;
 export function useHourlyReviews(days: HourlyPeriod, search: string, revision: number) {
-  const input = useMemo(() => ({ days, search }), [days, search]);
+  const input = { days, search };
   return useAsyncRead(loadHours, input, revision, { keepPrevious: true });
 }
 
@@ -59,15 +51,15 @@ export type ReportRequest = ReturnType<typeof prepareReport>;
 
 export function useReportNavigation(active: boolean, revision: number) {
   const [report, setReport] = useState<ReportRequest>();
-  const controller = useRef<AbortController | null>(null);
-  const cancel = useCallback(() => {
-    controller.current?.abort();
-    controller.current = null;
-  }, []);
+  const controllerRef = useAbortRef();
+  const cancel = () => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+  };
   function open(days: StatisticsDays, deckId?: number) {
     cancel();
-    controller.current = new AbortController();
-    const { signal } = controller.current;
+    controllerRef.current = new AbortController();
+    const { signal } = controllerRef.current;
     // The last report is already held by the workspace. Reuse its successful
     // history only for the same collection revision, scope and period. The
     // native forecast also reads graph preferences, which change independently.
@@ -89,8 +81,8 @@ export function useReportNavigation(active: boolean, revision: number) {
         : prepareReport(days, deckId, revision, signal);
     startTransition(() => setReport(next));
   }
+
   const refresh = useEffectEvent(open);
-  useEffect(() => cancel, [cancel]);
   useEffect(() => {
     if (active && report && revision !== report.revision) refresh(report.days, report.deckId);
   }, [active, revision, report]);

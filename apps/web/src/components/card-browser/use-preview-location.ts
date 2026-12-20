@@ -1,4 +1,6 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useLatestRequest } from "@orbit/react-hooks";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
+import { useState } from "react";
 import type { PreviewLocation } from "@orbit/contracts";
 import { request } from "../../lib/api";
 import type { CardSearch } from "./use-card-search";
@@ -11,14 +13,17 @@ export function usePreviewLocation(
   select: (id: number, page: number) => void,
 ) {
   const [error, setError] = useState<string>();
-  const apply = useEffectEvent(select);
+
   const { query, scope, mode, sort } = search;
   const column = sort?.column;
   const direction = sort?.direction;
-  useEffect(() => {
-    if (!enabled) return;
-    let generation = 0;
-    function receive(event: Event) {
+  const pending = useLatestRequest(
+    JSON.stringify([enabled, query, scope, mode, column, direction, pageSize]),
+  );
+  useEventListener(
+    "window",
+    "orbit:previewLocation",
+    (event) => {
       const location = (event as CustomEvent<PreviewLocation>).detail;
       const origin = location?.search;
       if (
@@ -30,34 +35,34 @@ export function usePreviewLocation(
         origin.sort?.direction !== direction
       )
         return;
-      const current = ++generation;
+      const signal = pending.begin();
       async function locate() {
         const [ids, id] = await Promise.all([
-          request("browserMatchIds", {
-            mode,
-            query,
-            scope,
-            order: { sort: column && direction ? { column, direction } : undefined },
-          }),
+          request(
+            "browserMatchIds",
+            {
+              mode,
+              query,
+              scope,
+              order: { sort: column && direction ? { column, direction } : undefined },
+            },
+            signal,
+          ),
           mode === "notes"
-            ? request("cardInfo", { cardId: location.cardId }).then((card) => card.noteId)
+            ? request("cardInfo", { cardId: location.cardId }, signal).then((card) => card.noteId)
             : location.cardId,
         ]);
-        if (current !== generation) return;
+        if (signal.aborted) return;
         const index = ids.indexOf(id);
         if (index < 0) return;
-        apply(id, Math.floor(index / pageSize));
+        select(id, Math.floor(index / pageSize));
         setError(undefined);
       }
       void locate().catch((reason: Error) => {
-        if (current === generation) setError(reason.message);
+        if (!signal.aborted) setError(reason.message);
       });
-    }
-    window.addEventListener("orbit:previewLocation", receive);
-    return () => {
-      generation++;
-      window.removeEventListener("orbit:previewLocation", receive);
-    };
-  }, [enabled, query, scope, mode, column, direction, pageSize]);
+    },
+    { enabled },
+  );
   return error;
 }

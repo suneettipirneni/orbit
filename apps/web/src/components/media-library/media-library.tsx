@@ -15,6 +15,23 @@ import { AssetCollection } from "./asset-collection";
 import { MediaInspector } from "./media-inspector";
 import { MediaToolbar } from "./media-toolbar";
 
+interface MediaLibraryProps {
+  /** Delivers the completed media check report. */
+  checked: (report: MediaCheck) => void;
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Version used to detect changes to the media library. */
+  revision: number;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Whether the surface is currently visible. */
+  open: boolean;
+  /** Updates the controlled visibility. */
+  setOpen: (open: boolean) => void;
+  /** Opens the matching cards in the browser. */
+  browse: (query: string) => void;
+}
+
 export function MediaLibrary({
   checked,
   profile,
@@ -23,15 +40,7 @@ export function MediaLibrary({
   open,
   setOpen,
   browse,
-}: {
-  checked: (report: MediaCheck) => void;
-  profile: string;
-  revision: number;
-  wide: boolean;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  browse: (query: string) => void;
-}) {
+}: MediaLibraryProps) {
   const {
     s,
     patch,

@@ -5,15 +5,16 @@ import { InputGroup, InputGroupInput } from "@orbit/ui/components/ui/input-group
 import { X } from "lucide-react";
 import { itemColor } from "../../lib/item-color";
 
-export function TagEditor({
-  value,
-  change,
-  deactivate,
-}: {
+interface TagEditorProps {
+  /** Current value presented by the control. */
   value: string;
+  /** Reports the edited value to the owner. */
   change: (value: string) => void;
+  /** Ends tag editing. */
   deactivate: () => void;
-}) {
+}
+
+export function TagEditor({ value, change, deactivate }: TagEditorProps) {
   const tokens = value.split(/\s+/);
   const pending = tokens.pop() || "";
   const tags = tokens.filter(Boolean);

@@ -18,15 +18,16 @@ export const accountActions: Entry[] = [
   ["settings", "Settings", Settings],
 ];
 
-export function SidebarActions({
-  entries,
-  native,
-  current,
-}: {
+interface SidebarActionsProps {
+  /** Items returned in this page. */
   entries: Entry[];
+  /** Dispatches an action to the desktop host. */
   native: (action: NativeAction) => void;
+  /** Value in effect when this snapshot was taken. */
   current?: NativeAction;
-}) {
+}
+
+export function SidebarActions({ entries, native, current }: SidebarActionsProps) {
   return entries.map(([action, label, Icon]) => (
     <SidebarMenuItem key={action}>
       <SidebarMenuButton

@@ -11,17 +11,18 @@ import { Button } from "@orbit/ui/button";
 import { fields, changeFields, rule, type Field, type Rule } from "./expression";
 import { RuleValue } from "./rule-value";
 
-export function FieldFilter({
-  field,
-  column,
-  compact = false,
-  apply,
-}: {
+interface FieldFilterProps {
+  /** Field to display or modify. */
   field: Field;
+  /** Column used to locate or order the value. */
   column?: string;
+  /** Use condensed spacing when space is limited. */
   compact?: boolean;
+  /** Commits the current choices. */
   apply: (item: Rule) => void;
-}) {
+}
+
+export function FieldFilter({ field, column, compact = false, apply }: FieldFilterProps) {
   const triggerId = useId();
   const [draft, edit] = useState<Rule | null>(null);
   const label = column ? "Filter by " + column.toLowerCase() : "Add " + field + " filter";

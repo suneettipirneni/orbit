@@ -6,19 +6,20 @@ import { CoverButton } from "./deck-customizer";
 import type { DeckRow } from "@orbit/contracts";
 import { SessionCard } from "@orbit/ui/components/session-card";
 
-export function StudyFocus({
-  deck,
-  deckPath,
-  study,
-  browse,
-  customize,
-}: {
+interface StudyFocusProps {
+  /** Deck in scope for this operation. */
   deck?: DeckRow;
+  /** Full hierarchical deck name. */
   deckPath?: string;
+  /** Starts a review session. */
   study: () => void;
+  /** Opens the matching cards in the browser. */
   browse: (id: number) => void;
+  /** Opens the customization controls. */
   customize: (id: number, trigger: HTMLElement) => void;
-}) {
+}
+
+export function StudyFocus({ deck, deckPath, study, browse, customize }: StudyFocusProps) {
   const { art } = useDeckArt(deckPath ?? deck?.name ?? "");
   return (
     <SessionCard
@@ -40,17 +41,18 @@ export function StudyFocus({
   );
 }
 
-export function CollectionFocus({
-  next,
-  roots,
-  deckCount,
-  browse,
-}: {
+interface CollectionFocusProps {
+  /** Next deck offered for study and the action to start it. */
   next?: { name: string; study: () => void };
+  /** Top-level decks in this collection. */
   roots: DeckRow[];
+  /** Number of decks included. */
   deckCount: number;
+  /** Opens the matching cards in the browser. */
   browse: () => void;
-}) {
+}
+
+export function CollectionFocus({ next, roots, deckCount, browse }: CollectionFocusProps) {
   // Each root already includes all its descendants.
   const cards = roots.reduce((total, deck) => total + deck.total, 0);
   const covers = roots.filter((deck) => deck.total).slice(0, 3);

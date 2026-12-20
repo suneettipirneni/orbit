@@ -24,19 +24,26 @@ function amount(count: number, history: boolean) {
   return history ? count + (count === 1 ? " answer" : " answers") : count + " due";
 }
 
+interface OutlookProps {
+  /** Snapshot used to render the outlook. */
+  data: Library;
+  /** Content rendered inside this component. */
+  children?: ReactNode;
+  /** Activity snapshot for the current session. */
+  activity?: boolean;
+  /** Whether the nested content is visible. */
+  expanded?: boolean;
+  /** Handles the activity day event. */
+  onActivityDay?: (date?: number) => void;
+}
+
 export function Outlook({
   data,
   activity = false,
   expanded = false,
   onActivityDay,
   children,
-}: {
-  data: Library;
-  children?: ReactNode;
-  activity?: boolean;
-  expanded?: boolean;
-  onActivityDay?: (date?: number) => void;
-}) {
+}: OutlookProps) {
   const [mode, setMode] = useState(activity ? 1 : 0);
   const [selected, select] = useState<number>();
   const history = mode === 1;

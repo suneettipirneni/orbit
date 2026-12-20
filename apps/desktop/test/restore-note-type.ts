@@ -1,10 +1,9 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 import { seedLegacyNoteType } from "../../../packages/collection/test/fixtures/legacy-note-type.ts";
 import { chooseOption } from "./choose-option.ts";
 
@@ -12,10 +11,7 @@ const profile = await mkdtemp(join(tmpdir(), "orbit-restore-type-"));
 try {
   const path = join(profile, "User 1", "collection.anki2");
   const source = seedLegacyNoteType(path);
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
-  });
+  const app = await launchDesktop(profile);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

@@ -44,7 +44,15 @@ test("a tag move deduplicates nested branches and cannot move a branch into itse
 });
 
 test("deck art keeps the original root color, and a shuffled preview preserves the chosen symbol", () => {
-  assert.equal(defaultTone("Café"), defaultTone("CAFE\u0301::Food"));
+  const cases = {
+    Math: "teal",
+    "Science::Optics": "rose",
+    日本語: "teal",
+    Café: "amber",
+    "CAFE\u0301::Vocab": "amber",
+    "🌍": "iris",
+  };
+  for (const [path, tone] of Object.entries(cases)) assert.equal(defaultTone(path), tone);
   const art = {
     ...defaultDeckArt("iris"),
     symbol: coverGroups.find((g) => g.field === "symbol")!.choices[1],

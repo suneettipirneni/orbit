@@ -35,3 +35,5 @@ export async function devices(t: TestContext, extraCards = 0) {
   const mediaConfig = { Mac: config, phone: configFor(phone), tablet: { ...config, token } };
   return { a, b, c, ids, at, key: config.key, mediaConfig, reopen: () => connect(phone) };
 }
+
+export type Peer = Awaited<ReturnType<typeof devices>>["a"];

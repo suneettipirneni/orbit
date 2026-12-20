@@ -5,13 +5,14 @@ import { ArrowUpRight, History } from "lucide-react";
 import { ReviewRating } from "../card-info/review-rating";
 import { date, interval, seconds, time } from "../card-info/format";
 
-export function InspectorHistory({
-  card,
-  onInfo,
-}: {
+interface InspectorHistoryProps {
+  /** Card being displayed or edited. */
   card: Commands["cardInspector"]["output"];
+  /** Handles the info event. */
   onInfo: () => void;
-}) {
+}
+
+export function InspectorHistory({ card, onInfo }: InspectorHistoryProps) {
   return (
     <section
       aria-label="Review history"

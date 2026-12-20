@@ -7,6 +7,26 @@ type Column<Key extends string> = { key: Key; width: number; defaultWidth: numbe
 
 // Keep the leading controls, column tracks and scroll boundary identical across
 // card browsing, patch review and historical changes.
+interface BrowserGridProps<Key extends string> extends Omit<
+  ComponentProps<typeof Table>,
+  "onScrollCapture"
+> {
+  /** Columns included in this browser grid. */
+  columns: Column<Key>[];
+  /** Key of the primary selection. */
+  primary: Key;
+  /** Arrangement of fields and templates. */
+  layout: ColumnLayout<Key>;
+  /** Whether the requested data is available. */
+  loaded: number;
+  /** Observes scrolling during event capture. */
+  onScrollCapture?: ComponentProps<"div">["onScrollCapture"];
+  /** Supporting text that explains the choice. */
+  description?: ReactNode;
+  /** Width reserved for the status column. */
+  statusWidth?: number;
+}
+
 export function BrowserGrid<Key extends string>({
   columns,
   primary,
@@ -18,15 +38,7 @@ export function BrowserGrid<Key extends string>({
   children,
   className,
   ...props
-}: Omit<ComponentProps<typeof Table>, "onScrollCapture"> & {
-  columns: Column<Key>[];
-  primary: Key;
-  layout: ColumnLayout<Key>;
-  loaded: number;
-  onScrollCapture?: ComponentProps<"div">["onScrollCapture"];
-  description?: ReactNode;
-  statusWidth?: number;
-}) {
+}: BrowserGridProps<Key>) {
   const sizing = tableSizing(columns, primary, layout);
   return (
     <div

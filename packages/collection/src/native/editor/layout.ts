@@ -1,5 +1,5 @@
 import type { CoreCollection } from "@orbit/anki.js";
-import { renderFace } from "@orbit/anki-renderer/node";
+import { renderFace } from "@orbit/anki.js/node";
 import type { Commands, LayoutChange, NoteTemplate } from "@orbit/contracts";
 import { regularDeckNames } from "../decks/branches.ts";
 import { noteTags } from "../../editor-source.ts";

@@ -12,4 +12,4 @@
 
 The selected note has one card in the Japanese child deck and another in a separate deck. A second note has three fields, so the exporter must pad two-field notes when both types are in scope.
 
-`historical.sqlite.gz` contains the original `collection.anki2` entry from Anki’s `update1.apkg` fixture. [Original archive, provenance and license](../../../../anki-renderer/test/fixtures/anki-2.1.49/README.md)
+`historical.sqlite.gz` contains the original `collection.anki2` entry from Anki’s `update1.apkg` fixture. [Original archive, provenance and license](../../../../anki.js/test/fixtures/anki-2.1.49/README.md)

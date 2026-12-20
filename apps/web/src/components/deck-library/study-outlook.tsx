@@ -8,17 +8,18 @@ import type { DeckRow, StudyStatistics } from "@orbit/contracts";
 import { dateLabel, sum, duration } from "../statistics/series";
 import { DeckMark } from "./deck-mark";
 
-export function StudyOutlook({
-  decks,
-  data,
-  error,
-  select,
-}: {
+interface StudyOutlookProps {
+  /** Decks included in this study outlook. */
   decks: DeckRow[];
+  /** Snapshot used to render the study outlook. */
   data?: StudyStatistics;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Reports the chosen item to the owner. */
   select: (id: number) => void;
-}) {
+}
+
+export function StudyOutlook({ decks, data, error, select }: StudyOutlookProps) {
   const [period, setPeriod] = useState<"forecast" | "history" | "availability">("forecast");
   const leaders =
     period !== "availability"

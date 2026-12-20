@@ -25,14 +25,20 @@ import {
 import type { useWorkspaceNavigation } from "./use-workspace-navigation";
 
 type Library = ReturnType<typeof useLibrary>;
-type ScreenProps = Pick<Library, "refresh" | "toggleRail"> & {
+interface ScreenProps extends Pick<Library, "refresh" | "toggleRail"> {
+  /** Snapshot used to render the screen. */
   data: NonNullable<Library["data"]>;
+  /** Workspace that owns this view. */
   workspace: ReturnType<typeof useWorkspaceNavigation>;
+  /** Files included in the current scope. */
   files: ReturnType<typeof useImportFile>;
+  /** Dispatches an action to the desktop host. */
   native: (action: NativeAction, deckId?: number) => void | Promise<void | null>;
+  /** Element that hosts the source panel. */
   sourceHost: HTMLDivElement | null;
+  /** Starts an export for the current scope. */
   onExport: (selection: ExportSelection) => void;
-};
+}
 
 export function ActiveScreen({
   workspace,

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
-import { renderBrowserFaces, snapshotAnkiDatabase } from "@orbit/anki-renderer/node";
+import { renderBrowserFaces, snapshotAnkiDatabase } from "@orbit/anki.js/node";
 import type { FilteredDraft } from "@orbit/contracts";
 import { readFilteredPreview } from "./filtered-preview.ts";
 import { filteredDeckConfig } from "./filtered-sample-config.ts";

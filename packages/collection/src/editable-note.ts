@@ -1,8 +1,8 @@
 import { readEditorSource, noteRevision, scalarOrder } from "./editor-source.ts";
 import { editorFields } from "./editor-fields.ts";
 import { tmpdir } from "node:os";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
-import { readEditorNotetype } from "@orbit/anki-renderer/node/template";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
+import { readEditorNotetype } from "@orbit/anki.js/node/template";
 import type { EditTarget, EditableNote } from "@orbit/contracts";
 
 export function readEditableNote(

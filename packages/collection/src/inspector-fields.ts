@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import { fieldTextWithMedia } from "@orbit/anki-renderer/node/field-text";
-import { readEditorNotetype } from "@orbit/anki-renderer/node/template";
+import { fieldTextWithMedia } from "@orbit/anki.js/node/field-text";
+import { readEditorNotetype } from "@orbit/anki.js/node/template";
 import { readEditorSource } from "./editor-source.ts";
 
 export function readInspectorFields(db: DatabaseSync, path: string, noteId: number) {

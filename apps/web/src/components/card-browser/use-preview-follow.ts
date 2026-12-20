@@ -4,6 +4,7 @@ import { request } from "../../lib/api";
 
 declare global {
   interface Window {
+    /** Native bridge for preview open. */
     orbitPreviewOpen?: () => boolean;
   }
 }
@@ -15,9 +16,10 @@ export function usePreviewFollow(enabled: boolean, id: number | undefined, searc
   const column = sort?.column;
   const direction = sort?.direction;
   useEffect(() => {
-    if (!enabled || !id || !window.orbitPreviewOpen?.()) return;
     const controller = new AbortController();
     const { signal } = controller;
+
+    if (!enabled || !id || !window.orbitPreviewOpen?.()) return;
     async function follow() {
       const cardId =
         mode === "notes"
@@ -43,9 +45,7 @@ export function usePreviewFollow(enabled: boolean, id: number | undefined, searc
     void follow().catch((reason: Error) => {
       if (!signal.aborted) setError(reason.message);
     });
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [enabled, id, query, scope, mode, column, direction]);
   return error;
 }

@@ -7,12 +7,19 @@ import { scopedSearch } from "./filters/expression";
 import { useStudySearchShortcut } from "./use-study-search-shortcut";
 
 interface Props {
+  /** Display name of the study set. */
   setTitle?: string;
+  /** Unsaved changes being edited. */
   draft: string;
+  /** Restricts which records the operation can affect. */
   scope: CardScope;
+  /** Saved searches available in the current scope. */
   searches: SavedSearch[];
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Reports the identifier of the completed deck. */
   built: (id: number) => void;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
 }
 

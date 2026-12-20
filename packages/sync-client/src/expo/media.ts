@@ -5,10 +5,15 @@ import type { ProfileChannel } from "../profile/adapter.ts";
 import { connection, counts, singleStep, type ExpoConnection } from "./connection.ts";
 
 export interface ExpoMedia extends ExpoConnection {
+  /** Native bridge for media status. */
   orbitMediaStatus(): Promise<string>;
+  /** Native bridge for media plan. */
   orbitMediaPlan(): Promise<string>;
+  /** Native bridge for media journal. */
   orbitMediaJournal(request: string): Promise<string>;
+  /** Native bridge for media seed. */
   orbitMediaSeed(id: string, bytes: Uint8Array | null): Promise<string>;
+  /** Registers a listener for host updates. */
   addListener(event: "onMediaWake", listener: () => void): { remove(): void };
 }
 

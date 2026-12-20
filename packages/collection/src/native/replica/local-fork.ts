@@ -14,7 +14,7 @@ import { rename } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { openCollection, openMediaJournal, stripReplicaFromSnapshot } from "@orbit/anki.js";
 import { checkRecoveryProfile, copyRecoveryMedia } from "@orbit/anki.js/maintenance";
-import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
+import { snapshotAnkiDatabase } from "@orbit/anki.js/node/snapshot";
 import { forkActiveSets } from "../study-set-storage.ts";
 import { checkSnapshotSchema, collectionTables } from "./seed.ts";
 import { inspectReplica } from "./inspect.ts";

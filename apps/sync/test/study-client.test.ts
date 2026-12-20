@@ -1,5 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import { join } from "node:path";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { createShelf, updateMembership } from "../../../packages/study-sync/src/shelf.ts";
@@ -142,8 +141,7 @@ test("mobile editing escapes plain text, detects renamed decks and rechecks dele
 });
 
 test("an offline mobile shelf survives reopening and rejects replacement from a stale read", async (t) => {
-  const folder = mkdtempSync(join(tmpdir(), "orbit-local-shelf-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const folder = testDirectory(t);
   const path = join(folder, "collection.anki2");
   function openShelf(db: CoreCollection) {
     db.invoke("OrbitStudyStorage", { folder, paired: false });

@@ -6,7 +6,12 @@ import {
   CollapsibleTrigger,
 } from "@orbit/ui/components/ui/collapsible";
 
-export function ErrorDetails({ message }: { message: string }) {
+interface ErrorDetailsProps {
+  /** Text to present to the user. */
+  message: string;
+}
+
+export function ErrorDetails({ message }: ErrorDetailsProps) {
   return (
     <Collapsible>
       <CollapsibleTrigger render={<Button variant="ghost" size="sm" />} className="group -ml-2">

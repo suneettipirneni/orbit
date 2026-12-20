@@ -21,6 +21,25 @@ import { grades, type Grade } from "./collection";
 import { swipeDirections } from "./review-swipe";
 import { color, glassAvailable, reviewTints } from "./ui";
 
+interface StudyActionsProps {
+  /** Use condensed spacing when space is limited. */
+  compact: boolean;
+  /** Arrange items along the vertical axis. */
+  vertical: boolean;
+  /** Whether the answer has been shown. */
+  revealed: boolean;
+  /** Intervals included in this study actions. */
+  intervals: string[];
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Current selection in the study actions. */
+  selected?: Grade;
+  /** Applies the selected grade to the card. */
+  rate: (grade: Grade) => void;
+  /** Shows the answer for the current card. */
+  reveal: () => void;
+}
+
 export function StudyActions({
   compact,
   vertical,
@@ -30,16 +49,7 @@ export function StudyActions({
   selected,
   rate,
   reveal,
-}: {
-  compact: boolean;
-  vertical: boolean;
-  revealed: boolean;
-  intervals: string[];
-  busy: boolean;
-  selected?: Grade;
-  rate: (grade: Grade) => void;
-  reveal: () => void;
-}) {
+}: StudyActionsProps) {
   const Stack = vertical ? VStack : HStack;
   const actions = (
     <Stack spacing={vertical ? 6 : 9}>

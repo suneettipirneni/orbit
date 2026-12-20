@@ -13,7 +13,12 @@ export function ratingName(value: Rating) {
   return ratings[value - 1].label;
 }
 
-export function RatingMark({ value }: { value: Rating }) {
+interface RatingMarkProps {
+  /** Current value presented by the control. */
+  value: Rating;
+}
+
+export function RatingMark({ value }: RatingMarkProps) {
   const { Icon } = ratings[value - 1];
   return (
     <span className="rating-mark" data-rating={value} aria-hidden="true">

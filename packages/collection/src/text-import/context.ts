@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { TextImportContext } from "@orbit/contracts";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
 import { addingDefaults, collectionSettings } from "../adding-defaults.ts";
 
 import { orderedNames } from "../ordered-names.ts";

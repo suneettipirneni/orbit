@@ -20,6 +20,23 @@ import { LibraryEditor } from "./library-editor";
 import { CreateType } from "./create-type";
 import { TypeInspector } from "./type-inspector";
 
+interface TypeLibraryProps {
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Whether the desktop host is available. */
+  desktop: boolean;
+  /** Version used to detect changes to the type library. */
+  revision: number;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Whether the surface is currently visible. */
+  open: boolean;
+  /** Updates the controlled visibility. */
+  setOpen: (b: boolean) => void;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+}
+
 export function TypeLibrary({
   profile,
   desktop,
@@ -28,15 +45,7 @@ export function TypeLibrary({
   open,
   setOpen,
   refresh,
-}: {
-  profile: string;
-  desktop: boolean;
-  revision: number;
-  wide: boolean;
-  open: boolean;
-  setOpen: (b: boolean) => void;
-  refresh: () => void;
-}) {
+}: TypeLibraryProps) {
   const { source, types, error, s, patch, current, idx, select, visible } = useTypeLibrary(
     profile,
     revision,

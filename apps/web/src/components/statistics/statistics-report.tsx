@@ -7,19 +7,26 @@ import { CalendarForecast } from "./calendar-forecast";
 import { ReviewDetails } from "./review-details";
 import { StatisticsSummary } from "./statistics-summary";
 
+interface StatisticsReportProps {
+  /** Snapshot used to render the statistics report. */
+  data: StudyStatistics;
+  /** Estimated workload for upcoming study days. */
+  forecast: ReportRequest["forecast"];
+  /** Identifier of the deck in the collection. */
+  deckId?: number;
+  /** Review activity grouped by hour. */
+  hourly: ReactNode;
+  /** Opens the matching cards in the browser. */
+  browse: (query: string) => void;
+}
+
 export function StatisticsReport({
   data,
   forecast,
   deckId,
   hourly,
   browse,
-}: {
-  data: StudyStatistics;
-  forecast: ReportRequest["forecast"];
-  deckId?: number;
-  hourly: ReactNode;
-  browse: (query: string) => void;
-}) {
+}: StatisticsReportProps) {
   const { browseReviews, error } = useReviewDrilldown(deckId, browse);
   return (
     <>

@@ -1,21 +1,12 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { openCollection } from "@orbit/anki.js";
 import { validPresetChange } from "@orbit/contracts";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("optimizer health check is global, persisted, undoable and consumed by native training", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-fsrs-health-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const deck = core.invoke<{ name: string }>("NewDeck");
   deck.name = "Other";
   const other = Number(core.invoke<{ id: string }>("AddDeck", deck).id);
@@ -60,8 +51,7 @@ test("optimizer health check is global, persisted, undoable and consumed by nati
   assert.equal(view(other).fsrsHealthCheck, false);
   core.invoke("Redo");
   assert.equal(view().fsrsHealthCheck, true);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   assert.equal(view(other).fsrsHealthCheck, true);
   const spy = t.mock.method(core, "invokeAsync");

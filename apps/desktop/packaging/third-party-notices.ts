@@ -101,7 +101,6 @@ export async function installThirdPartyNotices(resources: string) {
     "packages/collection",
     "packages/anki-core",
     "packages/anki.js",
-    "packages/anki-renderer",
     "packages/ui",
   ])
     await visit(join(root, workspace));

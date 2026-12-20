@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { Read } from "../../lib/async-content";
 import { useReducer } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
@@ -18,25 +18,26 @@ import { LabeledField } from "@orbit/ui/components/labeled-field";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { Textarea } from "@orbit/ui/components/ui/textarea";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 
 const load = (modelId: number, signal?: AbortSignal) =>
   request("latexSettings", { modelId }, signal);
 type Values = Pick<LatexSettings, "header" | "footer" | "svg">;
 interface Draft extends Partial<Values> {
+  /** Failure to report for the current operation. */
   error?: string;
 }
 
-export function LatexSettingsDialog({
-  type,
-  close,
-  saved,
-}: {
+interface LatexSettingsDialogProps {
+  /** Discriminator used to interpret this latex settings dialog. */
   type: CatalogType;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-}) {
-  const { source: read, fields: source, error } = useBrowserDetails(load, type.id, undefined);
+}
+
+export function LatexSettingsDialog({ type, close, saved }: LatexSettingsDialogProps) {
+  const { source: read, data: source, error } = useAsyncRead(load, type.id, undefined);
   const { pending: busy, run: execute } = useButtonAction();
   const [draft, patch] = useReducer(
     (state: Draft, update: Partial<Draft>) => ({ ...state, ...update }),

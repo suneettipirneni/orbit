@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { parentPort, workerData } from "node:worker_threads";
-import { fieldMediaReferences } from "@orbit/anki-renderer/node";
+import { fieldMediaReferences } from "@orbit/anki.js/node";
 import type { NoteIndex } from "./note-index.ts";
 
 const db = new DatabaseSync(workerData.path, { readOnly: true, allowExtension: false });

@@ -4,7 +4,9 @@ import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-function BubbleGroup({ className, ...props }: React.ComponentProps<"div">) {
+interface BubbleGroupProps extends React.ComponentProps<"div"> {}
+
+export function BubbleGroup({ className, ...props }: BubbleGroupProps) {
   return (
     <div
       data-slot="bubble-group"
@@ -38,18 +40,21 @@ const bubbleVariants = cva(
     defaultVariants: {
       variant: "default",
     },
-  }
+  },
 )
 
-function Bubble({
+interface BubbleProps
+  extends React.ComponentProps<"div">, VariantProps<typeof bubbleVariants> {
+  /** Alignment within the available space. */
+  align?: "start" | "end"
+}
+
+export function Bubble({
   variant = "default",
   align = "start",
   className,
   ...props
-}: React.ComponentProps<"div"> &
-  VariantProps<typeof bubbleVariants> & {
-    align?: "start" | "end"
-  }) {
+}: BubbleProps) {
   return (
     <div
       data-slot="bubble"
@@ -61,21 +66,19 @@ function Bubble({
   )
 }
 
-function BubbleContent({
-  className,
-  render,
-  ...props
-}: useRender.ComponentProps<"div">) {
+interface BubbleContentProps extends useRender.ComponentProps<"div"> {}
+
+export function BubbleContent({ className, render, ...props }: BubbleContentProps) {
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
         className: cn(
           "w-fit max-w-full min-w-0 overflow-hidden rounded-xl border border-transparent px-3 py-2 text-sm leading-relaxed wrap-break-word group-data-[align=end]/bubble:self-end [button]:text-left [button,a]:transition-colors [button,a]:outline-none [button,a]:focus-visible:border-ring [button,a]:focus-visible:ring-2 [button,a]:focus-visible:ring-ring/25",
-          className
+          className,
         ),
       },
-      props
+      props,
     ),
     render,
     state: {
@@ -101,18 +104,22 @@ const bubbleReactionsVariants = cva(
       side: "bottom",
       align: "end",
     },
-  }
+  },
 )
 
-function BubbleReactions({
+interface BubbleReactionsProps extends React.ComponentProps<"div"> {
+  /** Alignment within the available space. */
+  align?: "start" | "end"
+  /** Which side to display. */
+  side?: "top" | "bottom"
+}
+
+export function BubbleReactions({
   side = "bottom",
   align = "end",
   className,
   ...props
-}: React.ComponentProps<"div"> & {
-  align?: "start" | "end"
-  side?: "top" | "bottom"
-}) {
+}: BubbleReactionsProps) {
   return (
     <div
       data-slot="bubble-reactions"
@@ -123,5 +130,3 @@ function BubbleReactions({
     />
   )
 }
-
-export { BubbleGroup, Bubble, BubbleContent, BubbleReactions }

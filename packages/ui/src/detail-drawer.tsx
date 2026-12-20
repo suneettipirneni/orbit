@@ -12,18 +12,31 @@ import {
 import type { ReactNode } from "react";
 
 interface DetailDrawerProps {
+  /** Render in the surrounding flow. */
   inline: boolean;
+  /** Spacing used between adjacent items. */
   density?: "compact" | "default";
+  /** Whether to use the reading layout. */
   reading?: ReactNode;
+  /** Heading shown to the user. */
   title: string;
+  /** Supporting text that explains the choice. */
   description: string;
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
+  /** Restores focus to the originating control. */
   returnFocus: () => HTMLElement | null;
+  /** Icon displayed on the dismiss control. */
   closeIcon: ReactNode;
+  /** Content identifying the item being inspected. */
   identity?: ReactNode;
+  /** Secondary content displayed beside the main control. */
   accessory?: ReactNode;
+  /** Content rendered inside this component. */
   children: ReactNode;
+  /** Controls available for this item. */
   actions?: ReactNode;
 }
 

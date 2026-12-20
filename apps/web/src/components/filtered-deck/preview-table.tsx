@@ -11,17 +11,18 @@ import { ListFilter } from "lucide-react";
 import type { FilteredPreview } from "@orbit/contracts";
 import { usePreviewColumns } from "./preview-columns";
 
-export function PreviewTable({
-  headingRef,
-  actions,
-  result,
-  random,
-}: {
+interface PreviewTableProps {
+  /** Element used to focus the heading. */
   headingRef: Ref<HTMLHeadingElement>;
+  /** Controls available for this item. */
   actions: ReactNode;
+  /** Result returned for the current preview table. */
   result?: FilteredPreview;
+  /** Randomize the order of affected cards. */
   random: boolean;
-}) {
+}
+
+export function PreviewTable({ headingRef, actions, result, random }: PreviewTableProps) {
   const { menu, columns } = usePreviewColumns();
   const width = columns.reduce((sum, col) => sum + col.width, 0);
   return (

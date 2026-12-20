@@ -9,21 +9,35 @@ import { request } from "../../../lib/api";
 import { evaluateDraft, type Draft } from "./draft";
 
 export interface PresetFormProps {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Original preset form input before local changes. */
   source: DeckPresets;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Starts work through the shared action controller. */
   runAction: RunAction;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
 }
 interface State {
+  /** Current selection in the use preset form. */
   selected: number;
+  /** Keep the existing deck-to-preset assignment. */
   preserveAssignment: boolean;
+  /** Unsaved changes being edited. */
   draft: Draft;
+  /** Scheduler settings for the current preset. */
   scheduler: FsrsDraft;
+  /** Text available to copy. */
   copy: string | null;
+  /** Proposed replacement name. */
   rename: string | null;
+  /** Propagate the preset to descendant decks. */
   applyToChildren: boolean;
+  /** Failure to report for the current operation. */
   error: string;
 }
 export function usePresetForm({ source, busy, runAction, saved }: PresetFormProps) {

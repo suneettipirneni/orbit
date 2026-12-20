@@ -20,10 +20,10 @@ test("desktop indirect commands and database access stay within reviewed call si
     // open and close through the synchronous lifecycle check.
     ...Array(2).fill("anki.js/index.ts invoke method"),
     "anki.js/index.ts invokeAsync method",
-    "anki-renderer/node/collection.ts invoke key",
-    "anki-renderer/node/collection/services.ts invoke method",
-    "anki-renderer/node/faces/context.ts invoke method",
-    "anki-renderer/node/faces/render-nodes.ts invoke method",
+    "anki.js/node/collection.ts invoke key",
+    "anki.js/node/collection/services.ts invoke method",
+    "anki.js/node/faces/context.ts invoke method",
+    "anki.js/node/faces/render-nodes.ts invoke method",
     'collection/native/browser/search.ts invoke mode === "notes" ? "SearchNotes" : "SearchCards"',
     "collection/native/decks/fsrs-optimization.ts invokeAsync method",
     // Live commands covered by the retry and two-device tests.
@@ -40,7 +40,7 @@ test("desktop indirect commands and database access stay within reviewed call si
     "collection/native/editor/model.ts query records",
     // Local sidecars, stock Anki full-sync timestamps and journal modes.
     "collection/native/study-set-storage.ts open studyPath(path, created)",
-    'anki-renderer/node/media/sync-entry.ts open directory + ".db2"',
+    'anki.js/node/media/sync-entry.ts open directory + ".db2"',
     "collection/native/sync/account.ts query UPDATE",
     ...Array(4).fill("collection/native/sync/collection.ts query PRAGMA"),
     // Copies used for simulation, preview, import, export and recovery.
@@ -60,13 +60,13 @@ test("desktop indirect commands and database access stay within reviewed call si
       (op) => "anki.js/maintenance/rotation.ts query " + op,
     ),
     ...["path", "stagePath", "finalPath"].map(
-      (name) => "anki-renderer/node/package/deck-database.ts open " + name,
+      (name) => "anki.js/node/package/deck-database.ts open " + name,
     ),
     ...["read-metadata", "schema11", "write-collection"].map(
-      (name) => "anki-renderer/node/package/" + name + ".ts open snapshot",
+      (name) => "anki.js/node/package/" + name + ".ts open snapshot",
     ),
-    "anki-renderer/node/package/unpack-collection.ts open path",
-    "anki-renderer/node/template/snapshot.ts open path",
+    "anki.js/node/package/unpack-collection.ts open path",
+    "anki.js/node/template/snapshot.ts open path",
   ];
   assert.deepEqual(desktopSites(), expected.sort());
 });

@@ -1,4 +1,4 @@
-import { useEffectEvent, useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useLiveQuery, useQueryError } from "@orbit/sync-client/react";
 import { useValueAction } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
@@ -24,23 +24,25 @@ export function useLibrary(library: LibraryQuery) {
   function setData(change: (value: Data) => Data) {
     library.update((current) => (current ? change(current) : current));
   }
-  const onRefresh = useEffectEvent(refresh);
+
   useStudyDayRefresh(data?.nextDayAt, refresh);
+  const onRefresh = useEffectEvent(refresh);
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     function refreshNow() {
       void onRefresh();
     }
     // Focusing a card iframe blurs the parent window, but the document
     // still has focus. Refreshing on the way back would discard typed input.
     function leaving() {
-      if (!document.hasFocus()) window.addEventListener("focus", refreshNow, { once: true });
+      if (!document.hasFocus())
+        window.addEventListener("focus", refreshNow, { once: true, signal });
     }
-    window.addEventListener("blur", leaving);
+    window.addEventListener("blur", leaving, { signal });
     if (!window.orbitQuit) leaving();
-    return () => {
-      window.removeEventListener("blur", leaving);
-      window.removeEventListener("focus", refreshNow);
-    };
+    return () => controller.abort();
   }, []);
 
   const rail = useValueAction(data?.sidebarCollapsed ?? false, async (collapsed, signal) => {

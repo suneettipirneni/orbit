@@ -1,25 +1,14 @@
+import { browserTest, reactPage } from "./react-page.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {} from "../../web/test/cache-transition.tsx";
 
 test(
   "React keeps the visible page during a transition and releases retired profiles",
-  {
-    skip: !process.env.ORBIT_SYNC_BROWSER,
-    timeout: 30000,
-  },
+  browserTest,
   async (t) => {
-    const { chromium } = await import("playwright-core");
-    const { bundle } = await import("../../web/test/bundle.ts");
-    const code = await bundle("./cache-transition.tsx", true);
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    t.after(() => browser.close());
-    const page = await browser.newPage();
-    page.setDefaultTimeout(4500);
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.addScriptTag({ content: code });
-    assert.deepEqual(errors, []);
+    const page = await reactPage(t, "./cache-transition.tsx");
+
     const session = await page.context().newCDPSession(page);
     const collect = async () => {
       await session.send("HeapProfiler.collectGarbage");
@@ -55,6 +44,5 @@ test(
     assert.equal(closed.total, 12 * 129 + 1);
     assert.equal(closed.live, 0);
     assert.equal(closed.retained, 0);
-    assert.deepEqual(errors, []);
   },
 );

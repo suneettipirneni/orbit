@@ -1,8 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { ExportRequest } from "@orbit/contracts";
+import { isSubdeck, type ExportRequest } from "@orbit/contracts";
 
 interface MetadataRow {
+  /** Identifier for this metadata row. */
   id: string;
+  /** Name identifying this metadata row. */
   name: string;
 }
 export function exportMetadata(db: DatabaseSync) {
@@ -67,7 +69,7 @@ export function selectTextExportRows(
     const name = decks.get(String(deckId));
     if (name === undefined) throw Error("The selected deck no longer exists.");
     const family = [...decks].filter(
-      ([id, child]) => id === String(deckId) || child.startsWith(name + "::"),
+      ([id, child]) => id === String(deckId) || isSubdeck(child, name),
     );
     db.prepare(`insert into export_rows select ${exportCards ? "id" : "distinct nid"} from cards
                 where did in (select value from json_each(?))`).run(

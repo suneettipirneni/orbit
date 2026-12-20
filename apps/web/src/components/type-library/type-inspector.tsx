@@ -6,6 +6,35 @@ import { Braces, Pencil, X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { entryKey, type CatalogEntry } from "./catalog-entry";
+interface TypeInspectorProps {
+  /** Record selected for inspection. */
+  entry: CatalogEntry;
+  /** Profile that owns this collection or request. */
+  profile?: string;
+  /** Version used to detect changes to the type inspector. */
+  revision: number;
+  /** Zero-based position in the containing list. */
+  index: number;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Dismisses the current surface. */
+  close: () => void;
+  /** Opens the selected item for editing. */
+  edit: () => void;
+  /** Opens the field editor for the selected note type. */
+  fields: () => void;
+  /** Removes the current item. */
+  remove: () => void;
+  /** Restores the selected item. */
+  restore: () => void;
+  /** Opens the LaTeX settings for this note type. */
+  latex: () => void;
+  /** Starts adding an item. */
+  add: () => void;
+  /** Reports the chosen item to the owner. */
+  select: (index: number) => void;
+}
+
 export function TypeInspector({
   entry,
   profile,
@@ -20,21 +49,7 @@ export function TypeInspector({
   latex,
   add,
   select,
-}: {
-  entry: CatalogEntry;
-  profile?: string;
-  revision: number;
-  index: number;
-  wide: boolean;
-  close: () => void;
-  edit: () => void;
-  fields: () => void;
-  remove: () => void;
-  restore: () => void;
-  latex: () => void;
-  add: () => void;
-  select: (index: number) => void;
-}) {
+}: TypeInspectorProps) {
   const { type } = entry,
     template = type.templates[Math.max(0, index)];
   return (

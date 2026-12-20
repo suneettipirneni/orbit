@@ -14,7 +14,7 @@
     "test:covers": "node test/cover-vectors.ts"
   },
   "dependencies": {
-    "@orbit/anki-renderer": "workspace:*",
+    "@orbit/anki.js": "workspace:*",
     "@orbit/api": "workspace:*",
     "@orbit/collection": "workspace:*",
     "@orbit/contracts": "workspace:*",
@@ -22,7 +22,6 @@
   },
   "devDependencies": {
     "@electron/osx-sign": "2.7.2",
-    "@orbit/anki.js": "workspace:*",
     "electron": "45.5.0",
     "playwright-core": "1.64.1"
   },

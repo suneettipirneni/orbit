@@ -10,17 +10,18 @@ import {
 } from "@orbit/ui/components/ui/table";
 import { SelectField } from "@orbit/ui/components/select-field";
 import type { TagChoice } from "./use-study-draft";
-export function TagRules({
-  rules,
-  query,
-  setQuery,
-  change,
-}: {
+interface TagRulesProps {
+  /** Conditions used to build the search. */
   rules: Map<string, TagChoice>;
+  /** Search expression used to select matching records. */
   query: string;
+  /** Replaces the current search expression. */
   setQuery: (query: string) => void;
+  /** Reports the edited value to the owner. */
   change: (name: string, value: TagChoice) => void;
-}) {
+}
+
+export function TagRules({ rules, query, setQuery, change }: TagRulesProps) {
   const visible = [...rules].filter(([tag]) => tag.toLowerCase().includes(query.toLowerCase()));
   const selected = [...rules].filter(([, rule]) => rule !== "any");
   return (

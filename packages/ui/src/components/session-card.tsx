@@ -6,21 +6,28 @@ import { DeckCover } from "./deck-cover";
 import { Button } from "./ui/button";
 
 interface SessionCardProps {
+  /** Name identifying this session card. */
   name?: string;
+  /** Color treatment used to distinguish this item. */
   tone?: DeckArt["tone"];
+  /** Artwork selected for the deck. */
   cover?: ReactNode;
+  /** Number of items represented by this entry. */
   count: number;
+  /** Handles the study event. */
   onStudy: () => void;
+  /** Handles the browse event. */
   onBrowse?: () => void;
 }
 
-export function FirstSession({
-  create,
-  importCards,
-}: {
+interface FirstSessionProps {
+  /** Creates an item from the supplied values. */
   create: () => void;
+  /** Opens the card import flow. */
   importCards?: () => void;
-}) {
+}
+
+export function FirstSession({ create, importCards }: FirstSessionProps) {
   return (
     <section className="first-session" aria-label="Next study session">
       <div className="first-session-art" aria-hidden="true">

@@ -3,9 +3,7 @@ import { openBytes, sealFixture } from "./packet-fixture.ts";
 import test, { type TestContext } from "node:test";
 import { answer } from "./fixture.ts";
 import { checkReplicas, signal } from "./deck-fixture.ts";
-import { devices } from "./three-devices.ts";
-
-type Peer = Awaited<ReturnType<typeof devices>>["a"];
+import { devices, type Peer } from "./three-devices.ts";
 
 // Rebuild the previous JSON format from a writer with just one pending
 // grade or undo. This checks the binary reader against an independent

@@ -1,7 +1,7 @@
-import { use, useEffect, useRef, useState } from "react";
+import { use, useState } from "react";
 import { preload, waitForPreload } from "../../lib/preload";
 import type { CardSearch } from "./use-card-search";
-import { readResult, useAsyncRead } from "@orbit/react-hooks";
+import { useLatestRequest, readResult, useAsyncRead } from "@orbit/react-hooks";
 
 import { request } from "../../lib/api";
 
@@ -25,23 +25,16 @@ export type InspectorRead<T> = ReturnType<typeof prepareInspector<T>>;
 // Start the read from the selection event. Waiting for the inspector to mount
 // would require committing a fallback before even starting a local read.
 export function useInspectorSelection(search: CardSearch, revision: number, id?: number) {
-  const controller = useRef<AbortController | undefined>(undefined);
+  const pending = useLatestRequest(search, revision);
   function begin(next: number) {
-    controller.current?.abort();
-    const request = new AbortController();
-    controller.current = request;
+    const signal = pending.begin();
     const read =
       search.mode === "cards"
-        ? { card: prepareInspector(loadCardInspector(next, request.signal)) }
-        : { note: prepareInspector(loadNoteDetails(next, request.signal)) };
+        ? { card: prepareInspector(loadCardInspector(next, signal)) }
+        : { note: prepareInspector(loadNoteDetails(next, signal)) };
     return { search, revision, id: next, read };
   }
   const [selection, setSelection] = useState<ReturnType<typeof begin>>();
-  useEffect(() => {
-    if (selection?.search !== search || selection.revision !== revision)
-      controller.current?.abort();
-  }, [selection, search, revision]);
-  useEffect(() => () => controller.current?.abort(), []);
   const read =
     selection &&
     selection.search === search &&

@@ -1,7 +1,8 @@
+import { deckLeaf, joinDeckPath } from "@orbit/contracts";
 import { isDeepStrictEqual } from "node:util";
 import type { CoreCollection } from "@orbit/anki.js";
-import { foldAnkiName } from "@orbit/anki-renderer/node";
-import { branch, deckNames } from "./branches.ts";
+import { foldAnkiName } from "@orbit/anki.js/node";
+import { branch, deckInfo, deckNames } from "./branches.ts";
 import { ticketBook, undo, undoStatus, canUndo, type Applied } from "./tickets.ts";
 
 export function moveBranchCommands(core: CoreCollection) {
@@ -23,14 +24,14 @@ export function moveBranchCommands(core: CoreCollection) {
       )
         throw Error("Choose valid source decks and destination.");
       const snapshot = deckNames(core);
-      const selected = [...new Set(deckIds)].map((id) => branch(core, id));
+      const selected = [...new Set(deckIds)].map((id) => branch(core, id, snapshot));
       const roots = selected.filter(
         (item) =>
           !selected.some(
             (parent) => parent.id !== item.id && parent.children.some((c) => c.id === item.id),
           ),
       );
-      const parent = parentId === null ? undefined : branch(core, parentId);
+      const parent = parentId === null ? undefined : deckInfo(core, parentId);
       if (
         parent &&
         (parent.filtered ||
@@ -43,9 +44,7 @@ export function moveBranchCommands(core: CoreCollection) {
       const occupied = new Set(
         snapshot.filter((d) => !moved.has(d.id)).map((d) => foldAnkiName(d.path)),
       );
-      const paths = roots.map((root) =>
-        [parent?.path, root.path.split("::").at(-1)].filter(Boolean).join("::"),
-      );
+      const paths = roots.map((root) => joinDeckPath(parent?.path, deckLeaf(root.path)));
       for (let i = 0; i < roots.length; i++) {
         for (const item of [roots[i], ...roots[i].children]) {
           const path = foldAnkiName(paths[i] + item.path.slice(roots[i].path.length));

@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 import type { BrowserMode } from "./use-card-search";
 
+async function resolve([ids]: readonly [Set<number>, number], signal: AbortSignal) {
+  const result = await request("browserSelection", { noteIds: [...ids] }, signal);
+  return { cards: new Set(result.cardIds), first: result.firstCardIds };
+}
+
 interface SelectionCards {
+  /** Cards in the current selection. */
   cards?: Set<number>;
+  /** First group of selected card identifiers. */
   first?: number[];
+  /** Failure to report for the current operation. */
   error?: string;
 }
 
@@ -13,33 +21,8 @@ export function useSelectionCards(
   ids: Set<number>,
   revision: number,
 ): SelectionCards {
-  const [resolved, setResolved] = useState<
-    SelectionCards & {
-      ids: Set<number>;
-      revision: number;
-    }
-  >();
-  useEffect(() => {
-    if (mode !== "notes" || !ids.size) return;
-    let current = true;
-    request("browserSelection", { noteIds: [...ids] }).then(
-      (result) => {
-        if (current)
-          setResolved({
-            ids,
-            revision,
-            cards: new Set(result.cardIds),
-            first: result.firstCardIds,
-          });
-      },
-      (error: Error) => {
-        if (current) setResolved({ ids, revision, error: error.message });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [mode, ids, revision]);
-  if (mode === "cards") return { cards: ids };
-  return resolved?.ids === ids && resolved.revision === revision ? resolved : {};
+  const { data, error } = useAsyncRead(resolve, [ids, revision] as const, undefined, {
+    enabled: mode === "notes" && ids.size > 0,
+  });
+  return mode === "cards" ? { cards: ids } : (data ?? { error });
 }

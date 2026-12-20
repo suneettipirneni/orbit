@@ -32,13 +32,21 @@ export const WorkspaceLocation = createContext<{
 } | null>(null);
 
 interface Props {
+  /** Heading shown to the user. */
   title: string;
+  /** Additional information for this item. */
   detail?: ReactNode;
+  /** Additional controls for this view. */
   tools?: ReactNode;
+  /** Show editing tools next to the content. */
   inlineTools?: boolean;
+  /** Content rendered inside this component. */
   children?: ReactNode;
+  /** Returns to the card browser. */
   backToBrowser?: () => void;
+  /** Identifier of the heading. */
   headingId?: string;
+  /** Element used to focus the heading. */
   headingRef?: Ref<HTMLHeadingElement>;
 }
 

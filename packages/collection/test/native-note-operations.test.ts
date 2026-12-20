@@ -1,18 +1,10 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "@orbit/anki.js";
 import { editorCommands } from "../src/native/editor/index.ts";
 
 async function fixture(t: TestContext) {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-node-notes-"));
-  const core = openCollection(join(dir, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const editor = editorCommands(core);
   const type = (name: string) =>
     Number(core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: name }).ntid);

@@ -1,10 +1,14 @@
+import { useResizeObserver } from "@orbit/ui/hooks/use-resize-observer";
 import { tickStep } from "d3-array";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { number, sum } from "./series";
 
 export interface Bar {
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Short label used on the chart axis. */
   axisLabel?: string;
+  /** Values in display order. */
   values: readonly number[];
 }
 
@@ -53,28 +57,26 @@ function layout(bars: Bar[], count: number, width: number, fractional: boolean) 
   return { paths, totals, ticks, labels };
 }
 
-export function BarChart({
-  bars,
-  series,
-  unit,
-  title,
-}: {
+interface BarChartProps {
+  /** Data points grouped by chart category. */
   bars: Bar[];
+  /** Labels for the plotted series. */
   series: string[];
+  /** Unit used for axis labels and values. */
   unit: string;
+  /** Heading shown to the user. */
   title: string;
-}) {
+}
+
+export function BarChart({ bars, series, unit, title }: BarChartProps) {
   const gradient = useId();
   const plot = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(480);
   const [active, inspect] = useState<number>();
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width) setWidth(entry.contentRect.width);
-    });
-    observer.observe(plot.current!);
-    return () => observer.disconnect();
-  }, []);
+  useResizeObserver(plot, (_, { contentRect: rect }) => {
+    if (rect.width) setWidth(rect.width);
+  });
+
   const { paths, totals, ticks, labels } = layout(bars, series.length, width, unit === "minutes");
   const color = (i: number) => (series.length === 1 ? "var(--chart-1)" : ratings[i]);
   const selected = active === undefined ? undefined : bars[active];

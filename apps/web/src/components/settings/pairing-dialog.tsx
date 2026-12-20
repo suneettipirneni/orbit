@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@orbit/ui/components/ui/dialog";
 import { Button } from "@orbit/ui/button";
 import { drawCode, scanInvitation } from "@orbit/study-sync/pairing";
 import qrcode from "qrcode-generator";
 import jsQR from "jsqr";
 
-function Code({ value }: { value: string }) {
+interface CodeProps {
+  /** Current value presented by the control. */
+  value: string;
+}
+
+export function Code({ value }: CodeProps) {
   const qr = qrcode(0, "M");
   qr.addData(value, "Byte");
   qr.make();
@@ -23,9 +28,15 @@ function Code({ value }: { value: string }) {
   );
 }
 
-function Scanner({ found }: { found: (code: string) => void }) {
+interface ScannerProps {
+  /** Reports the result of scanning a pairing code. */
+  found: (code: string) => void;
+}
+
+function usePairingCamera(found: ScannerProps["found"]) {
   const ref = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
+  const report = useEffectEvent(found);
   useEffect(() => {
     const video = ref.current!;
     const canvas = document.createElement("canvas");
@@ -51,7 +62,7 @@ function Scanner({ found }: { found: (code: string) => void }) {
         try {
           scanInvitation(result.data);
           stop();
-          found(result.data);
+          report(result.data);
           return;
         } catch {
           setError("Scan a code from Orbit Sync.");
@@ -67,9 +78,17 @@ function Scanner({ found }: { found: (code: string) => void }) {
         video.srcObject = camera;
         frame = video.requestVideoFrameCallback(read);
       })
-      .catch(() => setError("Allow camera access in System Settings, then reopen the scanner."));
+      .catch(() => {
+        if (!stopped) setError("Allow camera access in System Settings, then reopen the scanner.");
+      });
     return stop;
-  }, [found]);
+  }, []);
+
+  return { ref, error };
+}
+
+export function Scanner({ found }: ScannerProps) {
+  const { ref, error } = usePairingCamera(found);
   return (
     <>
       <video ref={ref} muted autoPlay playsInline className="w-full rounded-xl" />
@@ -78,15 +97,16 @@ function Scanner({ found }: { found: (code: string) => void }) {
   );
 }
 
-export function PairingDialog({
-  value,
-  close,
-  join,
-}: {
+interface PairingDialogProps {
+  /** Current value presented by the control. */
   value?: string;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Attempts to pair using the submitted code. */
   join: (code: string) => Promise<boolean>;
-}) {
+}
+
+export function PairingDialog({ value, close, join }: PairingDialogProps) {
   const [code, found] = useState("");
   return (
     <Dialog

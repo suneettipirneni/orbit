@@ -1,7 +1,12 @@
 import { useId } from "react";
 
+interface OrbitPlanetProps {
+  /** Show the completion animation. */
+  celebrate?: boolean;
+}
+
 /** Decorative companion for the two quiet ends of a study session. */
-export function OrbitPlanet({ celebrate = false }: { celebrate?: boolean }) {
+export function OrbitPlanet({ celebrate = false }: OrbitPlanetProps) {
   const id = useId();
   const ring = "url(#" + id + "-ring)";
   const star = "M0-9Q1-1 8 0 1 1 0 9-1 1-8 0-1-1 0-9Z";

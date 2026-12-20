@@ -1,15 +1,13 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
 
 test("background RPCs use the open collection and preserve protobuf values and error codes", async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "orbit-background-rpc-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   using core = openCollection(join(directory, "collection.anki2"), { create: true });
   const input = { did: "1" };
   assert.deepEqual(
@@ -26,8 +24,7 @@ test(
   "a pending sync can report progress and be aborted on the same collection",
   { timeout: 15000 },
   async (t) => {
-    const directory = mkdtempSync(join(tmpdir(), "orbit-sync-rpc-"));
-    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const directory = testDirectory(t);
     const server = createServer();
     server.listen(0, "127.0.0.1");
     await once(server, "listening");

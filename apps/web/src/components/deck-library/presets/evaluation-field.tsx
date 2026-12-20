@@ -11,7 +11,14 @@ import { Field, FieldContent, FieldDescription, FieldTitle } from "@orbit/ui/com
 import type { EvaluationResult } from "@orbit/contracts";
 import type { EvaluationState } from "./use-preset-optimization";
 
-function Scores({ label, result }: { label: string; result: EvaluationResult }) {
+interface ScoresProps {
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Result returned for the current scores. */
+  result: EvaluationResult;
+}
+
+export function Scores({ label, result }: ScoresProps) {
   return (
     <TableRow>
       <TableHead scope="row" className="text-left font-normal">
@@ -23,15 +30,16 @@ function Scores({ label, result }: { label: string; result: EvaluationResult }) 
   );
 }
 
-export function EvaluationField({
-  state,
-  disabled,
-  evaluate,
-}: {
+interface EvaluationFieldProps {
+  /** Current state of the evaluation field. */
   state: EvaluationState;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Evaluates the scheduler against review history. */
   evaluate: () => void;
-}) {
+}
+
+export function EvaluationField({ state, disabled, evaluate }: EvaluationFieldProps) {
   return (
     <div className="grid gap-2 border-t pt-3">
       <Field orientation="horizontal" className="items-start gap-3">

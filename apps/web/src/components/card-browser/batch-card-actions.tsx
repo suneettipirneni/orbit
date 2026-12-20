@@ -16,15 +16,16 @@ import {
 import { CardFlag, flagName } from "./card-flag";
 import type { CardBatch } from "./use-card-batch";
 
-export function BatchCardActions({
-  batch,
-  labels,
-  onExport,
-}: {
+interface BatchCardActionsProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Display text indexed by the corresponding key. */
   labels: Record<string, string>;
+  /** Starts an export for the current scope. */
   onExport?: () => void;
-}) {
+}
+
+export function BatchCardActions({ batch, labels, onExport }: BatchCardActionsProps) {
   const cardsDisabled = batch.saving || !batch.cardIds?.size;
   const commands = [
     {

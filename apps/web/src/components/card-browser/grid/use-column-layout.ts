@@ -7,7 +7,9 @@ export const clampWidth = (width: number) =>
   Math.min(maxColumnWidth, Math.max(minColumnWidth, Math.round(width)));
 
 interface SavedLayout<Key extends string> {
+  /** Ordering rule used to arrange the entries. */
   order: Key[];
+  /** Widths of the visible columns. */
   widths: Partial<Record<Key, number>>;
 }
 

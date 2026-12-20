@@ -10,21 +10,29 @@ import {
 import { InputGroup, InputGroupInput, InputGroupAddon } from "@orbit/ui/components/ui/input-group";
 import type { FsrsDraft, fsrsValues } from "./fsrs-draft";
 
-function RetentionField({
+interface RetentionFieldProps {
+  /** Identifier for this retention field. */
+  id: string;
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Current value presented by the control. */
+  value: string;
+  /** Hint shown while the input is empty. */
+  placeholder?: string;
+  /** Whether the current input fails validation. */
+  invalid: boolean;
+  /** Reports the edited value to the owner. */
+  change: (v: string) => void;
+}
+
+export function RetentionField({
   id,
   label,
   value,
   placeholder,
   invalid,
   change,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  placeholder?: string;
-  invalid: boolean;
-  change: (v: string) => void;
-}) {
+}: RetentionFieldProps) {
   const advice =
     !invalid && value.trim() !== "" && Number(value) < 80
       ? "Below 80% retention can produce very long intervals and more forgotten cards."
@@ -53,15 +61,16 @@ function RetentionField({
     </Field>
   );
 }
-export function FsrsFields({
-  values,
-  change,
-  presetOnly = false,
-}: {
+interface FsrsFieldsProps {
+  /** Values in display order. */
   values: ReturnType<typeof fsrsValues>;
+  /** Reports the edited value to the owner. */
   change: (draft: FsrsDraft) => void;
+  /** Limit the editor to preset settings. */
   presetOnly?: boolean;
-}) {
+}
+
+export function FsrsFields({ values, change, presetOnly = false }: FsrsFieldsProps) {
   return (
     <div className="grid gap-4">
       {presetOnly && !values.enabled && (

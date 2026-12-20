@@ -13,8 +13,11 @@ import {
 import type { Call, ImportCollection, ImportOptions, TextPreview } from "@orbit/contracts";
 
 interface Draft {
+  /** Directory containing the requested files. */
   folder: string;
+  /** Collection associated with this operation. */
   collection: ImportCollection;
+  /** Preview of the proposed result. */
   preview: TextPreview;
 }
 const ticket = () => randomBytes(16).toString("hex");

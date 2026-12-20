@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 // Both the sync and desktop suites own Playwright in their own workspaces.
 interface CoveragePage {
+  /** Reports whether the page can still be instrumented. */
   isClosed(): boolean;
+  /** Browser instrumentation for collecting executed JavaScript ranges. */
   coverage: {
     startJSCoverage(options: { resetOnNavigation: boolean }): Promise<void>;
     stopJSCoverage(): Promise<{ url: string }[]>;

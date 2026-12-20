@@ -6,10 +6,14 @@ import { request } from "../../lib/api";
 import { reparseOptions } from "./mapping";
 
 interface State {
+  /** File selected for this operation. */
   file: TextPreview;
+  /** Settings that control this operation. */
   options: ImportOptions;
 
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Latest result for text import. */
   result?: ImportReport;
 }
 export function useTextImport(initial: TextPreview, close: () => void) {

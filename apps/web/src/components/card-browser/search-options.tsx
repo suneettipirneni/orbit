@@ -11,7 +11,14 @@ import {
 
 export const searchOptionsTrigger = () => document.getElementById("search-options-trigger");
 
-export function SearchOptions({ disabled, children }: { disabled: boolean; children: ReactNode }) {
+interface SearchOptionsProps {
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Content rendered inside this component. */
+  children: ReactNode;
+}
+
+export function SearchOptions({ disabled, children }: SearchOptionsProps) {
   const [opening, setOpening] = useState(false);
   function command(id: string) {
     setOpening(true);

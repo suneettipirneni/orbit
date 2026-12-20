@@ -27,8 +27,11 @@ export interface PauseStorage {
 type State = "loading" | "unpaired" | "running" | "paused" | "saving" | "error";
 
 export interface ProfilePause extends Store<State> {
+  /** Attaches the host adapter to the sync client. */
   connect(client: SyncClient, adapter: SyncAdapter): () => void;
+  /** Changes whether synchronization may proceed. */
   setPaused(paused: boolean): Promise<void>;
+  /** Repeats the failed operation. */
   retry(): void;
 }
 

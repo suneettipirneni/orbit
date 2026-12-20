@@ -27,22 +27,37 @@ import {
 } from "./masks";
 
 interface State {
+  /** Current editing tool. */
   tool: Shape | "select";
+  /** Current selection in the mask editor. */
   selected?: number;
+  /** Original mask editor input before local changes. */
   source: boolean;
+  /** Hide the others in the mask editor. */
   hideOthers: boolean;
+  /** Group containing the current item. */
   group: number;
+  /** Operation available to undo. */
   undo: string[];
+  /** Operation available to redo. */
   redo: string[];
 }
 interface Props {
+  /** Marks the element being edited. */
   activate: () => void;
+  /** Image displayed behind the annotations. */
   image: string;
+  /** Shapes hiding portions of the image. */
   masks: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Applies the new image. */
   changeImage: (value: string) => void;
+  /** Applies the new masks. */
   changeMasks: (value: string) => void;
+  /** Reports whether image upload is in progress. */
   uploading: (busy: boolean) => void;
+  /** Reports an error to the surrounding view. */
   report: (message: string) => void;
 }
 export function MaskEditor({

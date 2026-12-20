@@ -1,15 +1,13 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
 import { seedBrowserAppearance } from "./fixtures/browser-appearance.ts";
 import { browserCommands } from "../src/native/browser/index.ts";
 
 test("grid font and sort-field direction agree with Anki's rows for both modes and cloze ordinals", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-browser-font-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const { reverse, normal } = seedBrowserAppearance(path);
   using core = openCollection(path);

@@ -32,7 +32,7 @@ import {
 } from "@orbit/sync-client/react";
 import type { SyncOverview } from "@orbit/contracts";
 
-function MediaStatus() {
+export function MediaStatus() {
   const media = useMediaStatus((state) => state);
   return (
     <>
@@ -53,7 +53,12 @@ function MediaStatus() {
   );
 }
 
-export function OrbitStatus({ state: initial }: { state: NonNullable<SyncOverview["orbit"]> }) {
+interface OrbitStatusProps {
+  /** Current state of the orbit status. */
+  state: NonNullable<SyncOverview["orbit"]>;
+}
+
+export function OrbitStatus({ state: initial }: OrbitStatusProps) {
   const paused = useSyncPaused();
   // Use the persisted outbox counts until the session reports its first page.
   const state = useSyncStatus((status) =>

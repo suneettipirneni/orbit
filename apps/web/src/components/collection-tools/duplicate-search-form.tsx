@@ -5,13 +5,14 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbit/ui/componen
 import { SelectField } from "@orbit/ui/components/select-field";
 import type { useDuplicateCriteria } from "./use-duplicate-criteria";
 
-export function DuplicateSearchForm({
-  criteria,
-  submit,
-}: {
+interface DuplicateSearchFormProps {
+  /** Conditions used to select matching records. */
   criteria: ReturnType<typeof useDuplicateCriteria>;
+  /** Submits the current form values. */
   submit: () => void;
-}) {
+}
+
+export function DuplicateSearchForm({ criteria, submit }: DuplicateSearchFormProps) {
   const { field, fields, choose, query, setQuery } = criteria;
   return (
     <form

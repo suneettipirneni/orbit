@@ -10,48 +10,59 @@ import { cn } from "cn"
 import { Button } from "@orbit/ui/components/ui/button"
 import { ArrowDownIcon } from "lucide-react"
 
-function MessageScrollerProvider(
-  props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>
-) {
+interface MessageScrollerProviderProps extends React.ComponentProps<
+  typeof MessageScrollerPrimitive.Provider
+> {}
+
+export function MessageScrollerProvider(props: MessageScrollerProviderProps) {
   return <MessageScrollerPrimitive.Provider {...props} />
 }
 
-function MessageScroller({
-  className,
-  ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Root>) {
+interface MessageScrollerProps extends React.ComponentProps<
+  typeof MessageScrollerPrimitive.Root
+> {}
+
+export function MessageScroller({ className, ...props }: MessageScrollerProps) {
   return (
     <MessageScrollerPrimitive.Root
       data-slot="message-scroller"
       className={cn(
         "group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function MessageScrollerViewport({
+interface MessageScrollerViewportProps extends React.ComponentProps<
+  typeof MessageScrollerPrimitive.Viewport
+> {}
+
+export function MessageScrollerViewport({
   className,
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Viewport>) {
+}: MessageScrollerViewportProps) {
   return (
     <MessageScrollerPrimitive.Viewport
       data-slot="message-scroller-viewport"
       className={cn(
         "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function MessageScrollerContent({
+interface MessageScrollerContentProps extends React.ComponentProps<
+  typeof MessageScrollerPrimitive.Content
+> {}
+
+export function MessageScrollerContent({
   className,
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Content>) {
+}: MessageScrollerContentProps) {
   return (
     <MessageScrollerPrimitive.Content
       data-slot="message-scroller-content"
@@ -61,25 +72,34 @@ function MessageScrollerContent({
   )
 }
 
-function MessageScrollerItem({
+interface MessageScrollerItemProps extends React.ComponentProps<
+  typeof MessageScrollerPrimitive.Item
+> {}
+
+export function MessageScrollerItem({
   className,
   scrollAnchor = false,
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Item>) {
+}: MessageScrollerItemProps) {
   return (
     <MessageScrollerPrimitive.Item
       data-slot="message-scroller-item"
       scrollAnchor={scrollAnchor}
       className={cn(
         "min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function MessageScrollerButton({
+interface MessageScrollerButtonProps
+  extends
+    React.ComponentProps<typeof MessageScrollerPrimitive.Button>,
+    Pick<React.ComponentProps<typeof Button>, "variant" | "size"> {}
+
+export function MessageScrollerButton({
   direction = "end",
   className,
   children,
@@ -87,8 +107,7 @@ function MessageScrollerButton({
   variant = "secondary",
   size = "icon-sm",
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+}: MessageScrollerButtonProps) {
   return (
     <MessageScrollerPrimitive.Button
       data-slot="message-scroller-button"
@@ -98,15 +117,14 @@ function MessageScrollerButton({
       direction={direction}
       className={cn(
         "absolute inset-s-1/2 -translate-x-1/2 border-border bg-background text-foreground transition-[translate,scale,opacity] duration-200 hover:bg-muted hover:text-foreground data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-400 data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-4 data-[direction=start]:data-[active=false]:-translate-y-full rtl:translate-x-1/2 data-[direction=start]:[&_svg]:rotate-180",
-        className
+        className,
       )}
       render={render ?? <Button variant={variant} size={size} />}
       {...props}
     >
       {children ?? (
         <>
-          <ArrowDownIcon
-          />
+          <ArrowDownIcon />
           <span className="sr-only">
             {direction === "end" ? "Scroll to end" : "Scroll to start"}
           </span>
@@ -116,14 +134,4 @@ function MessageScrollerButton({
   )
 }
 
-export {
-  MessageScrollerProvider,
-  MessageScroller,
-  MessageScrollerViewport,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerButton,
-  useMessageScroller,
-  useMessageScrollerScrollable,
-  useMessageScrollerVisibility,
-}
+export { useMessageScroller, useMessageScrollerScrollable, useMessageScrollerVisibility }

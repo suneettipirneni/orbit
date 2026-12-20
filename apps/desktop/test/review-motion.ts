@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 import { root } from "@orbit/collection";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-review-motion-"));

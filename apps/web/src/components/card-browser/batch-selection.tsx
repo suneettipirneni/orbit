@@ -4,6 +4,21 @@ import { X } from "lucide-react";
 import type { CardBatch } from "./use-card-batch";
 import type { BrowserMode, BrowserResults } from "./use-card-search";
 
+interface BatchSelectionProps {
+  /** Group of records to process together. */
+  batch: CardBatch;
+  /** Result returned for the current batch selection. */
+  result?: BrowserResults;
+  /** Determines how to interpret the current input. */
+  mode: BrowserMode;
+  /** Version used to detect changes to the batch selection. */
+  revision: number;
+  /** Selects all eligible items. */
+  selectAll: () => void;
+  /** Commands exposed to keyboard and menu navigation. */
+  commands: React.ReactNode;
+}
+
 export function BatchSelection({
   batch,
   result,
@@ -11,14 +26,7 @@ export function BatchSelection({
   revision,
   selectAll,
   commands,
-}: {
-  batch: CardBatch;
-  result?: BrowserResults;
-  mode: BrowserMode;
-  revision: number;
-  selectAll: () => void;
-  commands: React.ReactNode;
-}) {
+}: BatchSelectionProps) {
   const count = useRef<HTMLElement>(null);
   const offerAll =
     result &&

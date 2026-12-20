@@ -8,7 +8,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-action bg-linear-to-b from-white/4 to-transparent shadow-action active:shadow-none text-action-foreground hover:bg-primary-hover active:brightness-90",
+        default:
+          "bg-action bg-linear-to-b from-white/4 to-transparent shadow-action active:shadow-none text-action-foreground hover:bg-primary-hover active:brightness-90",
         outline:
           "border-input/80 bg-raised text-ink shadow-control hover:border-control-hover hover:bg-muted active:shadow-none hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         secondary:
@@ -37,14 +38,15 @@ const buttonVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
+  },
 )
 
-type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & {
+interface ButtonProps extends ButtonPrimitive.Props, VariantProps<typeof buttonVariants> {
+  /** Performs the operation when the control is activated. */
   action?: ButtonAction
 }
 
-function Button({
+export function Button({
   action,
   onClick,
   disabled,
@@ -83,11 +85,17 @@ const gridTitleStyle = cn(
   buttonVariants({
     variant: "ghost",
     size: "xs",
-    className: "w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1",
-  })
+    className:
+      "w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1",
+  }),
 )
 
-function GridTitleButton(props: Omit<React.ComponentProps<"button">, "type" | "className">) {
+interface GridTitleButtonProps extends Omit<
+  React.ComponentProps<"button">,
+  "type" | "className"
+> {}
+
+export function GridTitleButton(props: GridTitleButtonProps) {
   return (
     <button
       {...props}
@@ -99,4 +107,4 @@ function GridTitleButton(props: Omit<React.ComponentProps<"button">, "type" | "c
   )
 }
 
-export { Button, buttonVariants, GridTitleButton }
+export { buttonVariants }

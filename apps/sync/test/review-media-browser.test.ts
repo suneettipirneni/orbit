@@ -1,16 +1,13 @@
-import { silentWav } from "../../../packages/anki-renderer/test/fixtures/silence.ts";
+import { silentWav } from "../../../packages/anki.js/test/fixtures/silence.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "playwright-core";
-import { listen } from "../../api/src/server.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
-import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
-import { openPage, fixture } from "./fixture.ts";
+import { openWorkspacePage, fixture } from "./fixture.ts";
 
 test(
   "missing media pauses timed grades until the card is deferred or all files arrive in place",
@@ -54,19 +51,7 @@ test(
     const media = openOrbitMedia(join(phone, "collection.media"), configFor(phone));
     cleanup.push(() => media.close());
 
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Review",
-    });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser, {
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Review", {
       viewport: { width: 390, height: 760 },
       reducedMotion: "reduce",
     });

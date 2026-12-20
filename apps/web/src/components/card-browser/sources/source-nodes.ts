@@ -1,13 +1,21 @@
 import type { DeckRow, SavedSearch, SidebarTerm, SidebarType } from "@orbit/contracts";
+import { deckPaths } from "../../../lib/deck-paths";
 import { flagName } from "../card-flag";
 export type Category = "saved" | "sets" | "today" | "states" | "flags" | "decks" | "types" | "tags";
 export interface SourceNode {
+  /** Stable key used to match this entry across updates. */
   key: string;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Individual condition in the search. */
   term?: SidebarTerm;
+  /** Nested entries belonging to this source node. */
   children?: SourceNode[];
+  /** Card flag used to mark this entry. */
   flag?: number;
+  /** Identifier of the deck in the collection. */
   deckId?: number;
+  /** Identifier of the study set. */
   setId?: string;
 }
 const query = (label: string, value: string): SourceNode => ({
@@ -33,18 +41,19 @@ function bySnapshot<T>(build: (items: T[]) => SourceNode[]) {
 }
 const deckNodes = bySnapshot((decks: DeckRow[]) => {
   const roots: SourceNode[] = [];
-  const byId = new Map<number, { path: string; node: SourceNode }>();
+  const paths = deckPaths(decks);
+  const byId = new Map<number, SourceNode>();
   for (const deck of decks) {
     const parent = deck.parentId === null ? undefined : byId.get(deck.parentId);
-    const path = parent ? parent.path + "::" + deck.name : deck.name;
+    const path = paths.get(deck.id)!;
     const node: SourceNode = {
       key: "deck:" + path,
       deckId: deck.id,
       label: deck.name,
       term: { kind: "deck", value: path },
     };
-    (parent ? (parent.node.children ??= []) : roots).push(node);
-    byId.set(deck.id, { path, node });
+    (parent ? (parent.children ??= []) : roots).push(node);
+    byId.set(deck.id, node);
   }
   return roots;
 });
@@ -158,10 +167,15 @@ export function sourceNodes(
   ];
 }
 export interface SourceRow {
+  /** Tree node being displayed. */
   node: SourceNode;
+  /** Nesting level in the deck tree. */
   depth: number;
+  /** Parent entry in the hierarchy. */
   parent?: string;
+  /** Whether the nested content is visible. */
   expanded: boolean;
+  /** Classification used for filtering and grouping. */
   category: Category;
 }
 export function visibleSources(nodes: SourceNode[], expanded: Set<string>, filter: string) {

@@ -14,7 +14,9 @@ function dateKey(date: Date) {
   ].join("-");
 }
 
-function ReviewDay({ children, modifiers, ...props }: ComponentProps<typeof CalendarDayButton>) {
+interface ReviewDayProps extends ComponentProps<typeof CalendarDayButton> {}
+
+export function ReviewDay({ children, modifiers, ...props }: ReviewDayProps) {
   return (
     <CalendarDayButton
       {...props}
@@ -35,13 +37,14 @@ function ReviewDay({ children, modifiers, ...props }: ComponentProps<typeof Cale
   );
 }
 
-export function ReviewCalendar({
-  history,
-  browse,
-}: {
+interface ReviewCalendarProps {
+  /** Review activity grouped by study day. */
   history: StudyStatistics["history"];
+  /** Opens matching cards in the browser. */
   browse: BrowseReviews;
-}) {
+}
+
+export function ReviewCalendar({ history, browse }: ReviewCalendarProps) {
   const months = [...new Set(history.map((d) => d.date.slice(0, 7)))];
   const [index, setIndex] = useState(months.length - 1);
   const month = months[Math.min(index, months.length - 1)];

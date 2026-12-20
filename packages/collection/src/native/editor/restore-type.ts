@@ -15,9 +15,13 @@ import {
 import { typeContents } from "./type-contents.ts";
 
 interface Target extends UndoReceipt {
+  /** Identifier of the Anki note type. */
   modelId: number;
+  /** Value before the current edits. */
   original: StockNoteType | null;
+  /** Content fingerprint used to detect changes. */
   digest: string;
+  /** Outcome recorded when applying the change. */
   applied?: StockNoteType;
 }
 

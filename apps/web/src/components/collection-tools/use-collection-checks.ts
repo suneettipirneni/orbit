@@ -6,12 +6,18 @@ import { request } from "../../lib/api";
 export const tabs = ["Media files", "Empty cards", "Duplicates", "Database"] as const;
 export type CheckTab = (typeof tabs)[number];
 interface State {
+  /** Currently selected tab. */
   tab: CheckTab;
 
+  /** Failure to report for the current operation. */
   error: string;
+  /** Media resources associated with the collection. */
   media?: MediaCheck;
+  /** Content to show when there are no matching items. */
   empty?: EmptyCardReport;
+  /** Result of the latest cleanup and its undo information. */
   cleanup?: { message: string; undoTicket?: string };
+  /** Policy for handling existing notes. */
   duplicates?: {
     query: string;
     field: string;
@@ -19,7 +25,9 @@ interface State {
     message?: string;
     undoTicket?: string;
   };
+  /** Database connection used by the collection owner. */
   db?: DatabaseCheck;
+  /** Completion information by check. */
   finished: Partial<Record<CheckTab, number>>;
 }
 export function useCollectionChecks(media: MediaCheck | undefined, query: string) {

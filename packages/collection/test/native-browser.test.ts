@@ -1,18 +1,10 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki.js";
 import { browserCommands } from "../src/native/browser/index.ts";
 
 test("browser edits resolve exact selections and undo only their own scheduling or tag change", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-native-browser-"));
-  const core = openCollection(join(dir, "collection.anki2"), { create: true, language: "en-US" });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t, { language: "en-US" });
   const routes = browserCommands(core);
   const model = core
     .invoke<{ entries: { name: string; id: string }[] }>("GetNotetypeNames")
@@ -57,12 +49,7 @@ test("browser edits resolve exact selections and undo only their own scheduling 
 });
 
 test("default grid windows match Anki IDs, clamp pages and see changes immediately", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-grid-window-"));
-  const core = openCollection(join(dir, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const routes = browserCommands(core);
   const input = { query: " ", scope: "all", page: 100, includeRetrievability: false } as const;
   const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
@@ -98,9 +85,7 @@ test("default grid windows match Anki IDs, clamp pages and see changes immediate
 });
 
 test("inspecting cards leaves scheduling data untouched and matches the latest Card Info entries", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-inspector-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  using core = openCollection(join(dir, "collection.anki2"), { create: true });
+  const { core } = await testCollection(t);
   const routes = browserCommands(core);
   const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
   const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });

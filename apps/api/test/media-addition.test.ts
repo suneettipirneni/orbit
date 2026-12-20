@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
@@ -10,8 +10,7 @@ import type { Call, Commands } from "@orbit/contracts";
 import { addMedia, storeAttachment } from "../src/media-addition.ts";
 
 async function fixture(t: TestContext, naming?: "anki" | "content") {
-  const base = await mkdtemp(join(tmpdir(), "orbit-media-add-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   const directory = join(base, "node.media");
   await mkdir(directory);
   const context = { directory, naming, profile: "User 1", collectionId: "one" };

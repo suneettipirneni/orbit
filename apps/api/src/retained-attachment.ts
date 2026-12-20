@@ -5,7 +5,7 @@
 import { openArchivedAttachment } from "@orbit/collection";
 import type { ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
-import { writeCollectionMedia } from "@orbit/anki-renderer/node";
+import { writeCollectionMedia } from "@orbit/anki.js/node";
 import type { Call, Commands } from "@orbit/contracts";
 import { requireCurrentMedia } from "./media-context.ts";
 

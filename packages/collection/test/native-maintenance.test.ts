@@ -1,10 +1,10 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
-import { inspectAnkiPackage } from "@orbit/anki-renderer/node";
+import { inspectAnkiPackage } from "@orbit/anki.js/node";
 import { maintenanceCommands } from "../src/native/maintenance/index.ts";
 
 function addNote(core: CoreCollection, fields: string[], type = "Basic") {
@@ -15,8 +15,7 @@ function addNote(core: CoreCollection, fields: string[], type = "Basic") {
 }
 
 test("live media check rechecks identity and usage before trash, restores original bytes", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-owner-media-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using core = openCollection(join(dir, "collection.anki2"), {
     create: true,
     allowSnapshotReaders: true,
@@ -59,8 +58,7 @@ test("live media check rechecks identity and usage before trash, restores origin
 });
 
 test("empty card cleanup retains a sibling, validates previews, can undo only its own operation; repair creates a current backup", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-owner-maintain-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using core = openCollection(join(dir, "collection.anki2"), {
     create: true,
     language: "en-US",
@@ -112,8 +110,7 @@ test("empty card cleanup retains a sibling, validates previews, can undo only it
 });
 
 test("keep notes removes empty siblings and retains one card on an all-empty note", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-owner-empty-siblings-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using core = openCollection(join(dir, "collection.anki2"), { create: true });
   const commands = maintenanceCommands(core);
   const nid = addNote(core, ["alpha", "beta"], "Basic (and reversed card)");
@@ -147,8 +144,7 @@ test("keep notes removes empty siblings and retains one card on an all-empty not
 });
 
 test("a local-only media check still normalizes a filename and the note that uses it", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-local-media-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using core = openCollection(join(dir, "collection.anki2"), { create: true });
   const nid = addNote(core, ["Listen", "[sound:sky^.mp3]"]);
   const original = join(core.mediaDirectory, "sky^.mp3");

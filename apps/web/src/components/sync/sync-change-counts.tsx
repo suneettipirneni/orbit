@@ -8,11 +8,12 @@ import {
 } from "@orbit/ui/components/ui/table";
 import type { CollectionTransfer } from "@orbit/contracts";
 
-export function SyncChangeCounts({
-  counts,
-}: {
+interface SyncChangeCountsProps {
+  /** Totals grouped by category. */
   counts: NonNullable<CollectionTransfer["counts"]>;
-}) {
+}
+
+export function SyncChangeCounts({ counts }: SyncChangeCountsProps) {
   return (
     <Table aria-label="Collection changes" className="min-w-0 table-auto tabular-nums">
       <TableHeader>

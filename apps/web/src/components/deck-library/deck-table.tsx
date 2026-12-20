@@ -1,11 +1,13 @@
+import { useCommittedRef } from "@orbit/react-hooks";
+import { useSearchShortcut } from "../../lib/use-search-shortcut";
 import { useCollectionWindow } from "../../lib/use-collection-window";
-import { Fragment, memo, useCallback, useLayoutEffect, type RefObject } from "react";
+import { Fragment, type RefObject } from "react";
 import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { KeyHint } from "@orbit/ui/components/key-hint";
 import { PaneHeader } from "@orbit/ui/components/pane-header";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyEvent } from "react";
+import { useState, type KeyboardEvent as ReactKeyEvent } from "react";
 import { QueueHead } from "./queue-head";
 import { orderQueue, type QueueOrder, type QueueColumn } from "./queue-order";
 import { ResultMessage } from "@orbit/ui/components/result-message";
@@ -23,67 +25,42 @@ import type { useDeckTree } from "./use-deck-tree";
 import { ArrowUpRight, ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
 
 interface QueueProps {
+  /** Hierarchy shown in the sidebar. */
   tree: ReturnType<typeof useDeckTree>;
+  /** Render in the surrounding flow. */
   inline: boolean;
+  /** Current selection in the queue. */
   selected: number | undefined;
+  /** Primary action offered to the user. */
   action: "study" | "browse";
 }
 interface QueueActions {
+  /** Reports the chosen item to the owner. */
   select: (id: number) => void;
+  /** Opens the requested item. */
   open: (id: number) => void;
 }
 
-export function DeckTable({
-  active,
-  select,
-  open,
-  ...queue
-}: QueueProps & QueueActions & { active: boolean }) {
+interface DeckTableProps extends QueueProps, QueueActions {
+  /** Whether this view currently owns interaction. */
+  active: boolean;
+}
+
+export function DeckTable({ active, select, open, ...queue }: DeckTableProps) {
   // Navigation changes the workspace callbacks and shortcut ownership,
   // but neither changes the virtual window or any of its cells.
-  const actions = useRef({ select, open });
-  useLayoutEffect(() => {
-    actions.current = { select, open };
-  }, [select, open]);
-  const searchInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!active) return;
-    function search(event: KeyboardEvent) {
-      if (
-        event.key !== "/" ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.isComposing ||
-        event.defaultPrevented
-      )
-        return;
-      if (
-        document.querySelector('[aria-modal="true"],[role="menu"],[data-slot="popover-content"]') ||
-        (event.target instanceof Element &&
-          event.target.closest('input,select,textarea,[contenteditable=true],[role="textbox"]'))
-      )
-        return;
-      event.preventDefault();
-      searchInput.current?.focus();
-    }
-    window.addEventListener("keydown", search);
-    return () => window.removeEventListener("keydown", search);
-  }, [active]);
+  const actions = useCommittedRef({ select, open });
+  const searchInput = useSearchShortcut("library", active);
   return <Queue {...queue} actions={actions} searchInput={searchInput} />;
 }
 
-const Queue = memo(function Queue({
-  tree,
-  selected,
-  inline,
-  action,
-  actions,
-  searchInput,
-}: QueueProps & {
+interface QueueViewProps extends QueueProps {
+  /** Controls available for this item. */
   actions: RefObject<QueueActions>;
+  /** Ref to the search control used by keyboard shortcuts. */
   searchInput: RefObject<HTMLInputElement | null>;
-}) {
+}
+export function Queue({ tree, selected, inline, action, actions, searchInput }: QueueViewProps) {
   const {
     query,
     setQuery,
@@ -101,7 +78,7 @@ const Queue = memo(function Queue({
   const flat = Boolean(query.trim()) || availableOnly;
   const sorted = orderQueue(rows, order, flat);
   const [focused, setFocused] = useState<number>();
-  const rowKey = useCallback((index: number) => sorted[index].id, [sorted]);
+  const rowKey = (index: number) => sorted[index].id;
   const windowed = useCollectionWindow(
     motion.body,
     ".library-column > .content",
@@ -406,4 +383,4 @@ const Queue = memo(function Queue({
       </footer>
     </section>
   );
-});
+}

@@ -18,31 +18,51 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import type { DeckRow, NativeAction } from "@orbit/contracts";
+import { joinDeckPath, type DeckRow, type NativeAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { FilterMaintenance } from "../filtered-deck/maintenance";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 
 interface Props {
+  /** Content shown for scheduled cards. */
   scheduled: React.ReactNode;
+  /** Opens the customization controls. */
   customize: (trigger: HTMLElement) => void;
+  /** Opens deck organization controls. */
   organize: () => void;
+  /** Reports a completed deletion to the owner. */
   deleted: (path: string, ticket?: string) => void;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Opens the filter for the selected deck. */
   editFilter: () => void;
+  /** Whether the item is pinned for quick access. */
   pinned: boolean;
+  /** Handles the pin event. */
   onPin: (pinned: boolean, signal: AbortSignal) => Promise<void>;
+  /** Deck in scope for this operation. */
   deck: DeckRow;
+  /** Full hierarchical deck name. */
   deckPath?: string;
+  /** Handles the browse event. */
   onBrowse: () => void;
+  /** Handles the statistics event. */
   onStatistics: () => void;
+  /** Immediate descendants of the selected deck. */
   childrenDecks: DeckRow[];
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Render in the surrounding flow. */
   inline: boolean;
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
+  /** Handles selection of an item. */
   onSelect: (id: number) => void;
+  /** Handles the action event. */
   onAction: (action: NativeAction) => void;
+  /** Restores focus to the originating control. */
   returnFocus: () => HTMLElement | null;
 }
 
@@ -185,7 +205,7 @@ export function DeckDetails({
               key={child.id}
               onClick={() => onSelect(child.id)}
             >
-              <DeckMark name={path + "::" + child.name} />
+              <DeckMark name={joinDeckPath(path, child.name)} />
               {child.name}
               <span className="subdeck-count" aria-label={child.total + " cards"}>
                 {child.total}

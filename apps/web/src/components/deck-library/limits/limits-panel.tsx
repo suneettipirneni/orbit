@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { Read } from "../../../lib/async-content";
 import { LimitPolicies } from "./limit-policies";
 import { FieldError } from "@orbit/ui/components/ui/field";
@@ -10,28 +10,33 @@ import type { DeckLimits, LimitOverrides, LimitPolicies as Policies } from "@orb
 import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../../card-browser/use-note-fields";
 import { LimitFields, type DraftLimits } from "./limit-fields";
 
 interface Props {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Name identifying this limits panel. */
   name: string;
+  /** Render in the surrounding flow. */
   inline: boolean;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reloads the current view after a change. */
   refresh: () => void;
 }
 const load = (deckId: number, signal?: AbortSignal) => request("deckLimits", { deckId }, signal);
-function Frame({
-  panel,
-  actions,
-  children,
-  busy,
-}: {
+interface FrameProps {
+  /** Currently selected panel. */
   panel: Props;
+  /** Controls available for this item. */
   actions?: ReactNode;
+  /** Content rendered inside this component. */
   children: ReactNode;
+  /** Whether an operation is still in progress. */
   busy?: boolean;
-}) {
+}
+
+export function Frame({ panel, actions, children, busy }: FrameProps) {
   return (
     <DetailDrawer
       density="compact"
@@ -51,7 +56,7 @@ function Frame({
   );
 }
 export function LimitsPanel(props: Props) {
-  const { source: read } = useBrowserDetails(load, props.deckId, 0);
+  const { source: read } = useAsyncRead(load, props.deckId, 0);
   const frame = (message: ReactNode) => <Frame panel={props}>{message}</Frame>;
   return (
     <Read
@@ -65,7 +70,14 @@ export function LimitsPanel(props: Props) {
 }
 
 const keys = ["deckNew", "deckReview", "todayNew", "todayReview"] as const;
-function LimitsForm({ panel, source }: { panel: Props; source: DeckLimits }) {
+interface LimitsFormProps {
+  /** Currently selected panel. */
+  panel: Props;
+  /** Original limits form input before local changes. */
+  source: DeckLimits;
+}
+
+export function LimitsForm({ panel, source }: LimitsFormProps) {
   const initial = (key: keyof LimitOverrides) => source.overrides[key]?.toString() ?? "";
   const { pending: busy, run: execute } = useButtonAction();
   const [draft, patch] = useReducer(

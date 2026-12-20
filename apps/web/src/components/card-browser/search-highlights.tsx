@@ -1,3 +1,4 @@
+import { useScroll } from "@orbit/ui/hooks/use-scroll";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { tokenTone, type SearchTerm } from "./search-query";
 
@@ -19,15 +20,19 @@ export function suggestionAnchor(input: HTMLInputElement, offset: number) {
 }
 
 interface Props {
+  /** Input supplied to this operation. */
   input: RefObject<HTMLInputElement | null>;
+  /** Search expression used to select matching records. */
   query: string;
+  /** Leading portion of the search expression. */
   prefix: number;
+  /** Parsed conditions in the search expression. */
   terms: SearchTerm[];
 }
 
 // Paint on the native search control so selection, copying and IME still operate
 // on the exact string sent to Anki.
-export function SearchHighlights({ input, query, terms, prefix }: Props) {
+function useSearchHighlights({ input, query, terms, prefix }: Props) {
   const mirror = useRef<HTMLDivElement>(null);
   // Keep one native input for the complete query, including copy/select-all and
   // desktop shortcuts. Only the suffix following the chips needs to paint here.
@@ -45,28 +50,7 @@ export function SearchHighlights({ input, query, terms, prefix }: Props) {
         prefix && measure ? -measure.getBoundingClientRect().width + "px" : "",
       );
     }
-    // Chromium can scroll into a negative text-indent when the query shortens.
-    const keepPrefixHidden = () => {
-      if (field.scrollLeft < 0) field.scrollTo({ left: 0 });
-    };
-    keepPrefixHidden();
-    if (!prefix) return;
-    field.addEventListener("scroll", keepPrefixHidden);
-    return () => field.removeEventListener("scroll", keepPrefixHidden);
-  }, [input, prefix, query]);
-  useLayoutEffect(() => {
-    const field = input.current;
-    if (!field) return;
-    if (!nativeRanges) {
-      const layer = mirror.current;
-      if (!layer) return;
-      function sync() {
-        if (layer && field) layer.scrollLeft = field.scrollLeft;
-      }
-      sync();
-      field.addEventListener("scroll", sync);
-      return () => field.removeEventListener("scroll", sync);
-    }
+    if (!nativeRanges) return;
     const ranges: ValueRange[] = [];
     const colors = new Map<string, Highlight>();
     function paint(tone: string, start: number, end: number) {
@@ -88,8 +72,18 @@ export function SearchHighlights({ input, query, terms, prefix }: Props) {
       for (const name of colors.keys()) CSS.highlights.delete(name);
       for (const range of ranges) range.disconnect();
     };
-  }, [input, terms, prefix]);
+  }, [input, terms, prefix, query]);
+  useScroll(input, (field) => {
+    // Chromium can scroll into a negative text-indent when the query shortens.
+    if (field.scrollLeft < 0) field.scrollTo({ left: 0 });
+    if (mirror.current) mirror.current.scrollLeft = field.scrollLeft;
+  });
 
+  return mirror;
+}
+
+export function SearchHighlights({ input, query, terms, prefix }: Props) {
+  const mirror = useSearchHighlights({ input, query, terms, prefix });
   if (nativeRanges) return null;
   // Older webviews can still show the value backgrounds under the real text.
   return (

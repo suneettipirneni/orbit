@@ -3,13 +3,21 @@ import { Field, FieldLabel, FieldSet, FieldLegend } from "@orbit/ui/components/u
 import { SelectField } from "@orbit/ui/components/select-field";
 
 interface Props {
+  /** Heading shown to the user. */
   title: string;
+  /** Label identifying the destination value. */
   targetLabel: string;
+  /** Label identifying the source value. */
   sourceLabel: string;
+  /** Available destinations for this operation. */
   targets: string[];
+  /** Available sources for the mapping. */
   sources: string[];
+  /** Values in display order. */
   values: number[];
+  /** Content to show when there are no matching items. */
   empty: string;
+  /** Reports the edited value to the owner. */
   change: (values: number[]) => void;
 }
 export function MappingGroup({

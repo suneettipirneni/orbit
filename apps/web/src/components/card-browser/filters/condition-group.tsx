@@ -5,15 +5,16 @@ import { FieldLabel } from "@orbit/ui/components/ui/field";
 import { RuleValue } from "./rule-value";
 import { Plus, ListTree, Trash2 } from "lucide-react";
 import { fields, changeFields, rule, group, type Group, type Rule, type Field } from "./expression";
-function Condition({
-  value,
-  change,
-  history,
-}: {
+interface ConditionProps {
+  /** Whether to include historical changes. */
   history: boolean;
+  /** Current value presented by the control. */
   value: Rule;
+  /** Reports the edited value to the owner. */
   change: (rule: Rule) => void;
-}) {
+}
+
+export function Condition({ value, change, history }: ConditionProps) {
   const { field } = value;
   return (
     <>
@@ -31,17 +32,18 @@ function Condition({
     </>
   );
 }
-export function ConditionGroup({
-  value,
-  change,
-  remove,
-  history = false,
-}: {
+interface ConditionGroupProps {
+  /** Whether to include historical changes. */
   history?: boolean;
+  /** Current value presented by the control. */
   value: Group;
+  /** Reports the edited value to the owner. */
   change: (g: Group) => void;
+  /** Removes the current item. */
   remove?: () => void;
-}) {
+}
+
+export function ConditionGroup({ value, change, remove, history = false }: ConditionGroupProps) {
   const newRule = () => rule(history ? "change" : "state");
   function update(index: number, next: Rule | Group) {
     change({ ...value, items: value.items.map((item, i) => (i === index ? next : item)) });

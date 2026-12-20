@@ -7,9 +7,13 @@ import { NoteTable } from "./note-table";
 import { CardGrid } from "./grid/card-grid";
 import { Button } from "@orbit/ui/button";
 
-import type { CardBrowserProps, BrowserResults } from "./use-browser-results";
-import type { BrowserSelectionControls } from "./use-browser-selection";
-function GridLoading({ mode }: { mode: "cards" | "notes" }) {
+import type { BrowserViewProps } from "./use-browser-selection";
+interface GridLoadingProps {
+  /** Determines how to interpret the current input. */
+  mode: "cards" | "notes";
+}
+
+export function GridLoading({ mode }: GridLoadingProps) {
   return (
     <div role="status" aria-label={"Loading " + mode} className="min-h-0 overflow-hidden border-t">
       <Skeleton className="h-8 rounded-none" />
@@ -25,15 +29,7 @@ function GridLoading({ mode }: { mode: "cards" | "notes" }) {
   );
 }
 
-export function BrowserGrid({
-  results,
-  selection,
-  options: props,
-}: {
-  results: BrowserResults;
-  selection: BrowserSelectionControls;
-  options: CardBrowserProps;
-}) {
+export function BrowserGrid({ results, selection, options: props }: BrowserViewProps) {
   const { wide, flagLabels, desktop, onEdit, searchesOpen, showSearches } = props;
   const {
     search,

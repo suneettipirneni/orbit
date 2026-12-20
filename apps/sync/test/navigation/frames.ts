@@ -1,12 +1,19 @@
 import type { Page } from "playwright-core";
 
 interface TraceEvent {
+  /** Name emitted by the trace producer. */
   name: string;
+  /** Process identifier in the trace. */
   pid: number;
+  /** Thread identifier in the trace. */
   tid: number;
+  /** Trace timestamp in microseconds. */
   ts: number;
+  /** Event duration in microseconds. */
   dur?: number;
+  /** Phase code in the Chrome trace event format. */
   ph?: string;
+  /** Additional data recorded with the trace event. */
   args?: {
     id?: string;
     begin_frame_id?: number | { sequence_number?: number };

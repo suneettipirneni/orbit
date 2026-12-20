@@ -2,7 +2,14 @@ import { Badge } from "@orbit/ui/components/ui/badge";
 import type { CardInfo } from "@orbit/contracts";
 import { date, interval, number, percent } from "./format";
 
-function Fact({ label, value }: { label: string; value: string | number }) {
+interface FactProps {
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Current value presented by the control. */
+  value: string | number;
+}
+
+export function Fact({ label, value }: FactProps) {
   return (
     <div>
       <dt>{label}</dt>
@@ -10,7 +17,12 @@ function Fact({ label, value }: { label: string; value: string | number }) {
     </div>
   );
 }
-export function Schedule({ card }: { card: CardInfo }) {
+interface ScheduleProps {
+  /** Card being displayed or edited. */
+  card: CardInfo;
+}
+
+export function Schedule({ card }: ScheduleProps) {
   const queued = card.dueDate === null && card.duePosition !== null;
   return (
     <div className="grid content-start divide-y divide-line border-t border-line bg-chrome/40 @min-[800px]:border-t-0 @min-[800px]:border-l [&_section]:p-4 [&_header]:mb-3 [&_header]:flex [&_header]:items-center [&_header]:gap-2 [&_h3]:text-control [&_h3]:font-semibold [&_dl]:grid [&_dl]:grid-cols-2 [&_dl]:gap-x-4 [&_dl]:gap-y-3 [&_dd]:mt-1 [&_dd]:text-control [&_dd]:font-medium [&_dd]:tabular-nums">

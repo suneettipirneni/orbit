@@ -4,11 +4,17 @@ import { useOptimistic, useReducer } from "react";
 import type { PresetSimulation, SimulationResult } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 interface State {
+  /** Identifies the in-progress job for cancellation. */
   job?: string;
+  /** Whether the estimate is being calculated. */
   estimating?: boolean;
+  /** Whether a stop request is awaiting confirmation. */
   stopping: boolean;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Estimated workload for upcoming study days. */
   forecast?: { input: PresetSimulation; result: SimulationResult };
+  /** Simulation inputs paired with their latest estimate. */
   estimate?: { input: PresetSimulation; retentionPercent: number };
 }
 export function useSimulation(runAction: RunAction) {

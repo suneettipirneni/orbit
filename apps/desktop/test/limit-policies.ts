@@ -1,9 +1,8 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 import { openCollection } from "@orbit/anki.js";
 import { limitCommands } from "../../../packages/collection/src/native/decks/limits.ts";
 
@@ -33,10 +32,7 @@ try {
       policy: { newCardsIgnoreReviewLimit: false, applyAllParentLimits: false },
     });
   }
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
-  });
+  const app = await launchDesktop(profile);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

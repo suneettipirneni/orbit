@@ -1,45 +1,23 @@
 import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
-import { openCollection } from "@orbit/anki.js";
+import { seedLecture } from "./fixtures/profile.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-lecture-"));
-const profile = join(dir, "profiles", "User 1");
+const profiles = join(dir, "profiles");
 const output = process.env.ORBIT_STUDY_EVIDENCE;
-await mkdir(profile, { recursive: true });
 try {
-  const core = openCollection(join(profile, "collection.anki2"), { create: true });
-  const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
-  for (const front of [
-    "What determines net filtration pressure?",
-    "Where is renin released?",
-    "Which cells form the filtration slits?",
-    "What does the macula densa detect?",
-    "How is filtration fraction calculated?",
-    "Where is most filtered water reabsorbed?",
-  ]) {
-    const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
-    note.fields = [front, "Example answer"];
-    core.invoke("AddNote", { note, deckId: 1 });
-  }
-  const rows = core.query(
-    "SELECT c.id,n.guid FROM cards c JOIN notes n ON c.nid=n.id ORDER BY c.id DESC",
-  );
-  core.invoke("BuryOrSuspendCards", {
-    cardIds: rows.map((r) => Number(r[0])),
-    mode: "SUSPEND",
-  });
+  const { core, ids } = await seedLecture(profiles);
   const store = studySetStore(core, "User 1", "test");
   const browser = store.tracked("Browser");
   const now = Date.now,
     end = now(),
     start = store.routes.timeMachine().today;
-  const ids = rows.map((r) => Number(r[0]));
   try {
     for (const [index, part] of [
       0.08, 0.12, 0.18, 0.27, 0.29, 0.33, 0.35, 0.38, 0.42, 0.47, 0.59, 0.72, 0.74, 0.76, 0.82,
@@ -79,7 +57,7 @@ try {
   const app = await _electron.launch({
     executablePath: createRequire(import.meta.url)("electron"),
     args: [electronEntry],
-    env: { ...process.env, ORBIT_DATA_DIR: join(dir, "profiles") } as Record<string, string>,
+    env: { ...process.env, ORBIT_DATA_DIR: profiles } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();

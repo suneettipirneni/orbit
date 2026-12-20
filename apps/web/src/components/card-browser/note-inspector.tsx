@@ -17,22 +17,39 @@ import { type InspectorRead, useBrowserDetails, loadNoteDetails } from "./use-no
 import { FieldValues, NoteTags } from "./note-fields";
 
 interface Props {
+  /** Resource prepared before opening this view. */
   prepared?: InspectorRead<Awaited<ReturnType<typeof loadNoteDetails>>>;
+  /** Opens a preview of the matching cards. */
   previewSearch: PreviewSearch;
+  /** Whether the preview command is available. */
   previewCommand: boolean;
+  /** Icon displayed next to the label. */
   mark: ReactNode;
+  /** Controls for moving between results. */
   navigation: ReactNode;
+  /** Keyboard commands exposed for moving focus. */
   focusCommands?: string;
+  /** Restores focus to the originating control. */
   returnFocus: () => HTMLElement | null;
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Note associated with the current card or edit. */
   note: BrowserNote;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Version used to detect changes to the note inspector. */
   revision: number;
+  /** Handles the info event. */
   onInfo: () => void;
+  /** Opens the selected item for editing. */
   onEdit: () => void;
+  /** Handles the copy event. */
   onCopy: () => void;
+  /** Handles the show cards event. */
   onShowCards: (query: string) => void;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
 }
 export function NoteInspector({

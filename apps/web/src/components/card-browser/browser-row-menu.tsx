@@ -28,14 +28,23 @@ import { count } from "./use-card-batch";
 import { RowSchedulingMenu } from "./row-scheduling-menu";
 
 interface Props {
+  /** Content rendered inside this component. */
   children: ReactNode;
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Determines how to interpret the current input. */
   mode: BrowserMode;
+  /** Display text indexed by the corresponding key. */
   labels: Record<string, string>;
+  /** Preview of the proposed result. */
   preview?: PreviewSearch;
+  /** Opens the selected item for editing. */
   edit: (target: NoteEditorTarget) => void;
+  /** Starts an export for the selected records. */
   exportSelection?: () => void;
+  /** Moves keyboard focus to the requested row. */
   focusRow: (id: number) => void;
+  /** Opens the selected card’s details. */
   showCardInfo: (id: number) => void;
 }
 export function BrowserRowMenu({

@@ -1,5 +1,6 @@
-import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { useEffect } from "react";
+import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
+
 import { Layers2 } from "lucide-react";
 import {
   Dialog,
@@ -21,15 +22,26 @@ export function prepareOptions(deckId: number) {
 }
 
 interface Props {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Name identifying this deck options. */
   name: string;
+  /** Settings that control this operation. */
   options?: ReturnType<typeof prepareOptions>;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reloads the current view after a change. */
   refresh: () => void;
 }
-export function DeckOptions({ deckId, name, options, close, refresh }: Props) {
+function usePresetDialog(options: Props["options"]) {
   const { pending: busy, run: runAction } = useButtonAction();
   useEffect(() => options?.cancel, [options]);
+
+  return { busy, runAction };
+}
+
+export function DeckOptions({ deckId, name, options, close, refresh }: Props) {
+  const { busy, runAction } = usePresetDialog(options);
   return (
     <Dialog
       open={!!options}

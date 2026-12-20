@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -11,8 +10,7 @@ import { readMoveDestinations } from "../src/move-destinations.ts";
 import { python } from "./legacy-engine.ts";
 
 test("bulk selections and regular-deck counts match Anki with a sibling in a filtered deck", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-batch-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const expected = JSON.parse(
     execFileSync(python, [join(import.meta.dirname, "fixtures/browser-batch.py"), path], {
@@ -60,8 +58,7 @@ test("bulk selections and regular-deck counts match Anki with a sibling in a fil
 });
 
 test("bulk tags handle more than SQLite's bind limit and count every sibling once", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-large-batch-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const db = new DatabaseSync(path);
   try {

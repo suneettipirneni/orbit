@@ -1,3 +1,4 @@
+import type { TimelineCard } from "./timeline-queries.ts";
 import { matchStudyCards } from "@orbit/study-sync/shelf";
 import { setStorage, openLocalSets } from "./study-set-storage.ts";
 import { prepareTimeline, timeMachine } from "./time-machine.ts";
@@ -17,7 +18,7 @@ import {
 import { selectedIds } from "./browser/selection.ts";
 import { studyTiming } from "./library.ts";
 
-type Local = PatchCard & { id: number; title: string; deck: string };
+type Local = PatchCard & TimelineCard;
 type Input<K extends keyof StudySetCommands> = StudySetCommands[K]["input"];
 type NativeCard = Omit<Local, keyof CardRef | "id"> & { id: string; ref: CardRef };
 function localCards(core: CoreCollection, input: { ids: string[] } | { refs: CardRef[] }): Local[] {

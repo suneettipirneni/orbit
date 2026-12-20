@@ -6,6 +6,7 @@ import {
   studyBoundaries,
   withCovers,
   workspaceDecks,
+  visitDeckTree,
   type Deck,
   type Preferences,
 } from "../src/home/index.ts";
@@ -30,21 +31,26 @@ test("calendar days follow the scheduler's local rollover across both clock chan
   }
 });
 
+const art = { tone: "iris", scene: "city", symbol: "geology", lettering: "serif" } as const;
+
+function deck(deckId: string, name: string, children: Deck[] = []): Deck {
+  return {
+    deckId,
+    name,
+    children,
+    newCount: 1,
+    learnCount: 0,
+    reviewCount: 0,
+    filtered: false,
+    totalIncludingChildren: 1,
+  };
+}
+
 test("Home joins covers by deck ID, preserves limits and fills empty forecast days", async (t) => {
   const client = createSyncClient();
   t.after(() => client.dispose());
-  const art = { tone: "iris", scene: "city", symbol: "geology", lettering: "serif" } as const;
-  const child: Deck = {
-    deckId: "2",
-    name: "Earth",
-    children: [],
-    newCount: 4,
-    reviewCount: 0,
-    learnCount: 0,
-    filtered: false,
-    totalIncludingChildren: 7,
-  };
-  const tree = [{ ...child, deckId: "1", name: "Science", newCount: 1, children: [child] }];
+  const child = { ...deck("2", "Earth"), newCount: 4, totalIncludingChildren: 7 };
+  const tree = [{ ...deck("1", "Science", [child]), totalIncludingChildren: 7 }];
   const query = homeQuery({
     decks: async () => tree,
     preferences: async () => ({
@@ -87,21 +93,7 @@ test("Home joins covers by deck ID, preserves limits and fills empty forecast da
 test("Home retains untouched rows through refreshes, grades and cover changes", async (t) => {
   const client = createSyncClient();
   t.after(() => client.dispose());
-  const row: Deck = {
-    deckId: "1",
-    name: "A",
-    newCount: 1,
-    learnCount: 0,
-    reviewCount: 0,
-    filtered: false,
-    totalIncludingChildren: 1,
-    children: [],
-  };
-  const art = { tone: "iris", scene: "city", symbol: "geology", lettering: "serif" } as const;
-  const tree = [
-    { ...row, children: [{ ...row, deckId: "2", name: "Child" }] },
-    { ...row, deckId: "3", name: "B" },
-  ];
+  const tree = [deck("1", "A", [deck("2", "Child")]), deck("3", "B")];
   let cover = true;
   const home = client.preload(
     homeQuery({
@@ -131,4 +123,29 @@ test("Home retains untouched rows through refreshes, grades and cover changes", 
   await home.refresh();
   assert.equal(home.getSnapshot()!.decks[0].children[0].inheritedArt, undefined);
   assert.deepEqual(graded.decks[0].children[0].inheritedArt, art);
+});
+
+test("a subdeck list preserves its prefix and skips only collapsed descendants", () => {
+  const tree = [deck("1", "Earth", [deck("9223372036854775807", "Rocks")]), deck("2", "Sky")];
+  const visible = (expanded: boolean) => {
+    const rows: [string, string | undefined, number][] = [];
+    visitDeckTree(
+      tree,
+      (deck, path, parent, depth) => {
+        rows.push([path, parent?.deckId, depth]);
+        return deck.deckId !== "1" || expanded;
+      },
+      "Science",
+    );
+    return rows;
+  };
+  assert.deepEqual(visible(false), [
+    ["Science::Earth", undefined, 0],
+    ["Science::Sky", undefined, 0],
+  ]);
+  assert.deepEqual(visible(true), [
+    ["Science::Earth", undefined, 0],
+    ["Science::Earth::Rocks", "1", 1],
+    ["Science::Sky", undefined, 0],
+  ]);
 });

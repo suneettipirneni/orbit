@@ -14,7 +14,7 @@ const host: RecoveryHost = {
 };
 
 export function FieldRecovery(props: RecoveryField) {
-  const { available, open, setOpen, files, error } = useFieldRecovery(props.html);
+  const { available, open, toggle, files, error, change } = useFieldRecovery(props);
   if (!available) return null;
   return (
     <div className="grid justify-items-start gap-2 text-sm">
@@ -24,7 +24,7 @@ export function FieldRecovery(props: RecoveryField) {
         variant="ghost"
         aria-expanded={open}
         disabled={props.disabled}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
         Saved versions
       </Button>
@@ -44,14 +44,7 @@ export function FieldRecovery(props: RecoveryField) {
             <section className="grid gap-1 min-w-0" key={name}>
               <strong className="[overflow-wrap:anywhere]">{name}</strong>
               <Suspense fallback={<p role="status">Reading saved versions…</p>}>
-                <Versions
-                  {...props}
-                  name={name}
-                  change={(html) => {
-                    props.change(html);
-                    setOpen(false);
-                  }}
-                />
+                <Versions {...props} name={name} change={change} />
               </Suspense>
             </section>
           ))}
@@ -61,45 +54,44 @@ export function FieldRecovery(props: RecoveryField) {
   );
 }
 
-function Versions(props: RecoveryField & { name: string }) {
-  const { page, retry, older, newest, copy } = useFieldVersions(host, props, props.name);
-  if (!page)
+interface VersionsProps extends RecoveryField {
+  /** File name within the selected source. */
+  name: string;
+}
+
+export function Versions(props: VersionsProps) {
+  const { entries, retry, older, newest, disabled, failed } = useFieldVersions(
+    host,
+    props,
+    props.name,
+  );
+  if (!entries)
     return (
       <Button type="button" variant="outline" onClick={retry}>
         Retry saved versions
       </Button>
     );
-  if (!page.entries.length) return <p>No saved versions for this file.</p>;
+  if (!entries.length) return <p>No saved versions for this file.</p>;
   return (
     <>
-      {page.entries.map(({ cursor, previous, incoming }) => (
+      {entries.map(({ cursor, choices }) => (
         <div key={cursor} className="flex flex-wrap items-center gap-2">
           <span>Change {cursor}</span>
-          {(
-            [
-              ["earlier", previous],
-              ["later", incoming],
-            ] as const
-          ).map(
-            ([label, digest]) =>
-              digest && (
-                <Button
-                  key={label}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={props.disabled || copy.pending}
-                  onClick={() => void copy.run({ cursor, digest }).catch(() => undefined)}
-                >
-                  Use {label} version
-                </Button>
-              ),
-          )}
+          {choices.map(({ label, apply }) => (
+            <Button
+              key={label}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={apply}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
       ))}
-      {copy.error !== undefined && (
-        <p role="alert">Couldn’t verify this copy. Your field is unchanged.</p>
-      )}
+      {failed && <p role="alert">Couldn’t verify this copy. Your field is unchanged.</p>}
       {newest && (
         <Button type="button" variant="outline" onClick={newest}>
           Newest

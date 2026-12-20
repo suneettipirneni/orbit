@@ -52,7 +52,12 @@ export function describe(row: CardChange) {
   return field;
 }
 
-export function ChangeKind({ row }: { row: TimeRow }) {
+interface ChangeKindProps {
+  /** Current record in the table. */
+  row: TimeRow;
+}
+
+export function ChangeKind({ row }: ChangeKindProps) {
   const kind = changeLabel(row);
   const Icon =
     kind === "Study sets"
@@ -83,8 +88,18 @@ export function ChangeKind({ row }: { row: TimeRow }) {
 }
 
 type Side = "before" | "after";
-type Props = { row: CardChange };
-function Value({ row, side }: { row: CardChange; side: Side }) {
+interface Props {
+  /** Current record in the table. */
+  row: CardChange;
+}
+interface ValueProps {
+  /** Current record in the table. */
+  row: CardChange;
+  /** Which side to display. */
+  side: Side;
+}
+
+export function Value({ row, side }: ValueProps) {
   const value = row[side];
   if (value === "∅" || !value)
     return <span className="text-muted-foreground">{value === "∅" ? "—" : "Empty"}</span>;
@@ -122,7 +137,7 @@ function tagChanges(row: TimeRow) {
     ...[...after].filter((t) => !before.has(t)).map((tag) => ({ tag, added: true })),
   ];
 }
-function Arrow() {
+export function Arrow() {
   return <ArrowRight aria-hidden="true" className="tm-arrow" />;
 }
 

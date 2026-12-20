@@ -7,19 +7,20 @@ const SourceCode = lazy(() => import("../source-code/source-code"));
 export type SourceTab = "front" | "back" | "css";
 export const names = { front: "Front template", back: "Back template", css: "Styling" };
 
-export function SourceEditor({
-  tab,
-  value,
-  fields,
-  change,
-  disabled,
-}: {
+interface SourceEditorProps {
+  /** Currently selected tab. */
   tab: SourceTab;
+  /** Current value presented by the control. */
   value: string;
+  /** Note fields in schema order. */
   fields: string[];
+  /** Reports the edited value to the owner. */
   change: (v: string) => void;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
-}) {
+}
+
+export function SourceEditor({ tab, value, fields, change, disabled }: SourceEditorProps) {
   const editor = useRef<Editor | null>(null);
   return (
     <section className="source-panel" aria-label={names[tab]}>

@@ -1,7 +1,7 @@
 import { PublishReviewHandoff } from "../sync/review-handoff";
 import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { DesktopExit } from "./desktop-exit";
-import { useSyncExternalStore, useEffect, Activity, Suspense } from "react";
+import { useEffect, useSyncExternalStore, Activity, Suspense } from "react";
 import { Button } from "@orbit/ui/button";
 import type { LibraryQuery } from "./library-query";
 import { DeckCovers } from "../deck-library/deck-mark";
@@ -9,7 +9,7 @@ import { useLibrary } from "./use-library";
 import { useWebStudy } from "../study-review/use-web-study";
 
 import { ProfileWorkspace } from "./profile-workspace";
-function CollectionLoading() {
+export function CollectionLoading() {
   return (
     <main
       role="status"
@@ -32,7 +32,12 @@ function CollectionLoading() {
   );
 }
 
-export function Workspace({ initial }: { initial: LibraryQuery }) {
+interface WorkspaceProps {
+  /** Starting value before any local edits. */
+  initial: LibraryQuery;
+}
+
+export function Workspace({ initial }: WorkspaceProps) {
   // Show progress immediately on a slow open. Subscribe to the first local
   // snapshot so a fast one can paint without waiting for a Suspense retry.
   // The query also publishes a value on failure to mount the Retry screen.
@@ -48,13 +53,17 @@ export function Workspace({ initial }: { initial: LibraryQuery }) {
   );
 }
 
-function OpenWorkspace({ initial }: { initial: LibraryQuery }) {
-  const library = useLibrary(initial);
-  const review = useWebStudy(library.setError);
+function useWorkspaceReady() {
   useEffect(() => {
     performance.mark("orbit:library-ready");
     window.dispatchEvent(new Event("orbit:content"));
   }, []);
+}
+
+export function OpenWorkspace({ initial }: WorkspaceProps) {
+  const library = useLibrary(initial);
+  const review = useWebStudy(library.setError);
+  useWorkspaceReady();
   if (!library.data)
     return (
       <main className="loading">

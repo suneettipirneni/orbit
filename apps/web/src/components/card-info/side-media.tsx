@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -8,12 +9,16 @@ import { useState } from "react";
 import type { CardInfo } from "@orbit/contracts";
 import { Play } from "lucide-react";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { AttachmentPlayer } from "../note-editor/attachment-player";
 
 const imageFor = (name: string, signal?: AbortSignal) => request("noteImage", { name }, signal);
-function SideImage({ name }: { name: string }) {
-  const { fields, error } = useBrowserDetails(imageFor, name, 0);
+interface SideImageProps {
+  /** File name within the selected source. */
+  name: string;
+}
+
+export function SideImage({ name }: SideImageProps) {
+  const { data: fields, error } = useAsyncRead(imageFor, name, 0);
   return fields?.url ? (
     <img className="side-image" alt={name} src={fields.url} />
   ) : (
@@ -23,7 +28,12 @@ function SideImage({ name }: { name: string }) {
     </small>
   );
 }
-export function SideMedia({ media }: { media: CardInfo["answerMedia"] }) {
+interface SideMediaProps {
+  /** Media resources associated with the collection. */
+  media: CardInfo["answerMedia"];
+}
+
+export function SideMedia({ media }: SideMediaProps) {
   const [playing, setPlaying] = useState<string>();
   if (!media.length) return null;
   const files = media.filter((m) => m.kind !== "image");

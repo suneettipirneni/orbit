@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction, type RunAction } from "@orbit/react-hooks";
 import { Read } from "../../../lib/async-content";
 import { searchOptionsTrigger } from "../search-options";
 import { useState, type ReactNode } from "react";
@@ -14,11 +14,17 @@ import {
   DialogTrigger,
 } from "@orbit/ui/components/ui/dialog";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../use-note-fields";
 import { TagCatalogForm } from "./tag-catalog-form";
 
 const load = (_: unknown, signal?: AbortSignal) => request("tagCatalog", {}, signal);
-export function ManageTags({ disabled, refresh }: { disabled: boolean; refresh: () => void }) {
+interface ManageTagsProps {
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+}
+
+export function ManageTags({ disabled, refresh }: ManageTagsProps) {
   const [open, setOpen] = useState(false);
   return (
     <TagManagerDialog
@@ -41,6 +47,21 @@ export function ManageTags({ disabled, refresh }: { disabled: boolean; refresh: 
     </TagManagerDialog>
   );
 }
+interface TagManagerDialogProps {
+  /** Whether the surface is currently visible. */
+  open: boolean;
+  /** Requests a change in visibility. */
+  onOpenChange: (open: boolean) => void;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+  /** Name supplied when the view opens. */
+  initialName?: string;
+  /** Content rendered inside this component. */
+  children?: ReactNode;
+  /** Restores focus to the originating control. */
+  returnFocus?: () => HTMLElement | null;
+}
+
 export function TagManagerDialog({
   open,
   onOpenChange,
@@ -48,14 +69,7 @@ export function TagManagerDialog({
   initialName,
   children,
   returnFocus,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  refresh: () => void;
-  initialName?: string;
-  children?: ReactNode;
-  returnFocus?: () => HTMLElement | null;
-}) {
+}: TagManagerDialogProps) {
   const { pending: busy, run: runAction } = useButtonAction();
   return (
     <Dialog
@@ -85,13 +99,19 @@ export function TagManagerDialog({
     </Dialog>
   );
 }
-function TagCatalogLoader(props: {
+interface TagCatalogLoaderProps {
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Starts work through the shared action controller. */
   runAction: RunAction;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Name supplied when the view opens. */
   initialName?: string;
-}) {
-  const { source } = useBrowserDetails(load, null, 0);
+}
+
+export function TagCatalogLoader(props: TagCatalogLoaderProps) {
+  const { source } = useAsyncRead(load, null, 0);
   return (
     <Read source={source} fallback={<SkeletonRows aria-label="Loading tags" rows={5} />}>
       {(fields) => <TagCatalogForm initial={fields} {...props} />}

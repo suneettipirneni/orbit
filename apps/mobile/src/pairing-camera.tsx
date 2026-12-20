@@ -6,7 +6,12 @@ import qrcode from "qrcode-generator";
 import { drawCode, scanInvitation, type Invitation } from "@orbit/study-sync/pairing";
 import { Button, s } from "./ui";
 
-export function PrivateCode({ value }: { value: string }) {
+interface PrivateCodeProps {
+  /** Current value presented by the control. */
+  value: string;
+}
+
+export function PrivateCode({ value }: PrivateCodeProps) {
   const qr = qrcode(0, "M");
   qr.addData(value, "Byte");
   qr.make();
@@ -23,7 +28,12 @@ export function PrivateCode({ value }: { value: string }) {
   );
 }
 
-export function PairingCamera({ found }: { found: (invite: Invitation | null) => void }) {
+interface PairingCameraProps {
+  /** Reports the result of scanning a pairing code. */
+  found: (invite: Invitation | null) => void;
+}
+
+export function PairingCamera({ found }: PairingCameraProps) {
   const [permission, request] = useCameraPermissions();
   const read = useRef(false);
   if (!permission) return null;

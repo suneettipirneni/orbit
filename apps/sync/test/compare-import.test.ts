@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
-import { contentMediaFilename } from "../../../packages/anki-renderer/src/node/media-filename.ts";
+import { contentMediaFilename } from "../../../packages/anki.js/src/node/media-filename.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";

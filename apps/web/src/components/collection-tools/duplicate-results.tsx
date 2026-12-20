@@ -3,6 +3,23 @@ import { Button } from "@orbit/ui/button";
 import type { DuplicateGroup } from "@orbit/contracts";
 import { CheckPassed } from "./check-passed";
 import { ResultsTable } from "./results-table";
+interface DuplicateResultsProps {
+  /** Applies or removes the duplicate tag. */
+  tagDuplicates: (undo?: boolean) => Promise<void>;
+  /** Text to present to the user. */
+  message?: string;
+  /** Handle used to reverse the last change. */
+  undoTicket?: string;
+  /** Rows in display order. */
+  rows: DuplicateGroup[];
+  /** Opens the matching cards in the browser. */
+  browse: (query: string) => void;
+  /** Field to display or modify. */
+  field: string;
+  /** Search expression used to select matching records. */
+  query: string;
+}
+
 export function DuplicateResults({
   rows,
   browse,
@@ -11,15 +28,7 @@ export function DuplicateResults({
   tagDuplicates,
   message,
   undoTicket,
-}: {
-  tagDuplicates: (undo?: boolean) => Promise<void>;
-  message?: string;
-  undoTicket?: string;
-  rows: DuplicateGroup[];
-  browse: (query: string) => void;
-  field: string;
-  query: string;
-}) {
+}: DuplicateResultsProps) {
   if (!rows.length)
     return (
       <CheckPassed>

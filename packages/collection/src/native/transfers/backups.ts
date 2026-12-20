@@ -4,9 +4,13 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 interface Limits {
+  /** Number of daily backups to retain. */
   daily: number;
+  /** Number of weekly backups to retain. */
   weekly: number;
+  /** Number of monthly backups to retain. */
   monthly: number;
+  /** Minimum minutes between automatic backups. */
   minimumIntervalMins: number;
 }
 function preferences(core: CoreCollection) {

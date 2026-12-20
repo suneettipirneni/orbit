@@ -1,4 +1,5 @@
 import type { CoreCollection } from "@orbit/anki.js";
+import { availableDeckName } from "../deck-name.ts";
 import { deckNames } from "./decks/branches.ts";
 import { validDeckArt, type DeckArt, type Commands } from "@orbit/contracts";
 import { config, setConfig } from "./config.ts";
@@ -93,15 +94,7 @@ export function libraryCommands(
     },
     createDeck({ name, art }: Commands["createDeck"]["input"]) {
       if (art !== undefined && !validDeckArt(art)) throw Error("Choose a valid deck cover.");
-      name = name.trim();
-      if (!name || [...name].length > 256 || name.split("::").some((part) => !part.trim()))
-        throw Error("Enter a valid deck name.");
-      try {
-        core.invoke("GetDeckIdByName", { val: name });
-        throw Error("A deck with that name already exists.");
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ANKI_NOT_FOUND_ERROR") throw error;
-      }
+      name = availableDeckName(core, name);
       const deck = core.invoke<{ name: string }>("NewDeck");
       deck.name = name;
       const id = Number(core.invoke<{ id: string }>("AddDeck", deck).id);

@@ -7,7 +7,7 @@
 import { cardKey } from "@orbit/contracts";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { deckFold } from "@orbit/anki-renderer/node/snapshot";
+import { deckFold } from "@orbit/anki.js/node/snapshot";
 import { Identities } from "./identity.ts";
 
 function hash(value: unknown) {
@@ -37,17 +37,27 @@ function models(db: DatabaseSync, names: Identities<string>) {
 }
 
 interface Note {
+  /** Identifier for this note. */
   id: string;
+  /** Portable note identifier preserved across collections. */
   guid: string;
+  /** Note fields in schema order. */
   fields: string;
+  /** Body content to render. */
   content: string;
+  /** Note type used to interpret the fields. */
   model: string;
+  /** Number of cards in the current scope. */
   cards: number;
+  /** Number of reviews in the current scope. */
   reviews: number;
 }
 interface Card {
+  /** Note associated with the current card or edit. */
   note: Note;
+  /** Portable identity of the referenced record. */
   reference: string;
+  /** Current state of the card. */
   state: string;
 }
 

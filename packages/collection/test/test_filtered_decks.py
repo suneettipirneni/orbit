@@ -9,7 +9,7 @@ from anki.collection import Collection
 from anki.cards import Card
 from anki.scheduler_pb2 import CardAnswer
 package = Path(__file__).resolve().parents[1]
-sys.path.extend([str(package / "test/oracle"), str(package.parent / "anki-renderer/test/oracle")])
+sys.path.extend([str(package / "test/oracle"), str(package.parent / "anki.js/test/oracle")])
 from collection_snapshot import allow_snapshot_readers
 from filtered_decks import build, manage, options
 

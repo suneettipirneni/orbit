@@ -1,9 +1,8 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 import { openCollection } from "@orbit/anki.js";
 import { seedHistory } from "../../../packages/collection/test/fsrs-history.ts";
 
@@ -35,10 +34,7 @@ try {
   } finally {
     core.close();
   }
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
-  });
+  const app = await launchDesktop(directory);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

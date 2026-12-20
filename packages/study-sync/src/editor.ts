@@ -2,11 +2,17 @@
 // note, the local owner returns its current contents without writing. Every
 // retry must compare that exact revision again inside the owner's transaction.
 export interface Draft {
+  /** Identifier for this editor. */
   id?: string;
+  /** Version used to detect changes to the editor. */
   revision?: { identity: string; contents: string };
+  /** Identifier of the deck in the collection. */
   deckID: string;
+  /** Labels included in this editor. */
   labels: string[];
+  /** Note fields in schema order. */
   fields: string[];
+  /** Tags attached to the notes. */
   tags: string;
 }
 export type Difference = { index?: number; saved: string };

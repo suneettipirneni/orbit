@@ -12,6 +12,7 @@ import { currentExitGuards } from "./use-exit-guard";
 
 declare global {
   interface Window {
+    /** Desktop bridge for quit. */
     orbitQuit?: {
       respond: (id: string, accepted: boolean) => void;
       ready: (ready: boolean) => void;
@@ -22,6 +23,9 @@ declare global {
 function useDesktopExit() {
   const [pending, setPending] = useState<{ id: string; labels: string[] }>();
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     const request = (event: Event) => {
       const id: unknown = (event as CustomEvent).detail;
       if (typeof id !== "string") return;
@@ -39,11 +43,11 @@ function useDesktopExit() {
       } else if (!guards.length) window.orbitQuit?.respond(id, true);
       else setPending({ id, labels: [...new Set(guards.map((guard) => guard.label))] });
     };
-    window.addEventListener("orbit:requestQuit", request);
+    window.addEventListener("orbit:requestQuit", request, { signal });
     window.orbitQuit?.ready(true);
     return () => {
+      controller.abort();
       window.orbitQuit?.ready(false);
-      window.removeEventListener("orbit:requestQuit", request);
     };
   }, []);
   function respond(accepted: boolean) {

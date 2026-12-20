@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -5,21 +6,21 @@ import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { useReducer, useRef } from "react";
-import { AnkiCard, type AnkiCardHandle } from "@orbit/anki-renderer";
+import { AnkiCard, type AnkiCardHandle } from "@orbit/anki.js/react";
 import type { EditableNote, LayoutPreview } from "@orbit/contracts";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { loadLayout } from "../template-editor/load-layout";
 import { useTemplatePreview } from "../template-editor/use-template-preview";
 
-function DraftFace({
-  frame,
-  input,
-  change,
-}: {
+interface DraftFaceProps {
+  /** Isolated frame used to display the rendered card. */
   frame: string;
+  /** Input supplied to this operation. */
   input: LayoutPreview;
+  /** Reports the edited value to the owner. */
   change: (side: LayoutPreview["side"], typed?: string) => void;
-}) {
+}
+
+export function DraftFace({ frame, input, change }: DraftFaceProps) {
   const card = useRef<AnkiCardHandle>(null);
   const { face, source } = useTemplatePreview(input);
   return (
@@ -68,16 +69,17 @@ function DraftFace({
   );
 }
 
-export function DraftPreview({
-  note,
-  values,
-  tags,
-}: {
+interface DraftPreviewProps {
+  /** Note associated with the current card or edit. */
   note: EditableNote;
+  /** Values in display order. */
   values: string[];
+  /** Tags attached to the notes. */
   tags: string;
-}) {
-  const { source: read, error } = useBrowserDetails(loadLayout, note.modelId, note.templates);
+}
+
+export function DraftPreview({ note, values, tags }: DraftPreviewProps) {
+  const { source: read, error } = useAsyncRead(loadLayout, note.modelId, note.templates);
   const [s, patch] = useReducer(
     (
       previous: { index: number; side: LayoutPreview["side"]; typed: string },

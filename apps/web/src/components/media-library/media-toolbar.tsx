@@ -4,6 +4,27 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import type { MediaFile, MediaKind } from "@orbit/contracts";
 export type KindFilter = MediaKind | "All";
 export type MediaSort = "name" | "recent" | "size";
+interface MediaToolbarProps {
+  /** Files included in the current scope. */
+  files: MediaFile[];
+  /** Search expression used to select matching records. */
+  query: string;
+  /** Discriminator used to interpret this media toolbar. */
+  kind: KindFilter;
+  /** Ordered entries to display. */
+  list: boolean;
+  /** Ordering applied to the result set. */
+  sort: MediaSort;
+  /** Updates the search text. */
+  search: (q: string) => void;
+  /** Narrows the results to matching items. */
+  filter: (kind: KindFilter) => void;
+  /** Switches between list and grid layouts. */
+  view: (list: boolean) => void;
+  /** Sets the sort order for media results. */
+  order: (sort: MediaSort) => void;
+}
+
 export function MediaToolbar({
   files,
   query,
@@ -14,17 +35,7 @@ export function MediaToolbar({
   filter,
   view,
   order,
-}: {
-  files: MediaFile[];
-  query: string;
-  kind: KindFilter;
-  list: boolean;
-  sort: MediaSort;
-  search: (q: string) => void;
-  filter: (kind: KindFilter) => void;
-  view: (list: boolean) => void;
-  order: (sort: MediaSort) => void;
-}) {
+}: MediaToolbarProps) {
   const kinds = ["All", "Image", "SVG", "Audio", "Video", "Other"] as const;
   return (
     <div className="grid gap-4">

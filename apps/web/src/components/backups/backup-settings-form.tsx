@@ -34,19 +34,26 @@ const labels = {
   minimumMinutes: "Minimum time between backups",
 } as const;
 
+interface BackupSettingsFormProps {
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Starting value before any local edits. */
+  initial: BackupSettings;
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Starts work through the shared action controller. */
+  runAction: RunAction;
+  /** Dismisses the current surface. */
+  close: () => void;
+}
+
 export function BackupSettingsForm({
   profile,
   initial,
   busy,
   runAction,
   close,
-}: {
-  profile: string;
-  initial: BackupSettings;
-  busy: boolean;
-  runAction: RunAction;
-  close: () => void;
-}) {
+}: BackupSettingsFormProps) {
   const [previous] = useState(initial);
   const [dirty, setDirty] = useState(false);
   useExitGuard("Backup settings", dirty, busy);

@@ -1,14 +1,19 @@
 // Detect host capabilities without importing Node or requiring its globals
 // in a browser or React Native bundle. Both codecs must round-trip Base64.
 interface Binary {
+  /** Encodes the bytes as hexadecimal. */
   toHex(): string;
+  /** Encodes the bytes as Base64. */
   toBase64(): string;
 }
 interface TypedCodec {
+  /** Decodes a hexadecimal string into bytes. */
   fromHex(value: string): Binary;
+  /** Decodes a Base64 string into bytes. */
   fromBase64(value: string): Binary;
 }
 interface BufferCodec {
+  /** Converts input to a buffer for encoding. */
   from(value: string, encoding: "hex" | "base64"): { toString(format: "base64" | "hex"): string };
 }
 

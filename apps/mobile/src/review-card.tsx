@@ -30,18 +30,74 @@ import { color, Icon, reviewTints, s } from "./ui";
 
 const spring = { stiffness: 275, damping: 25, mass: 0.86 };
 
-type ReviewCardProps = {
+interface ReviewCardProps {
+  /** Current review turn. */
   turn: Turn;
+  /** Background cards visible beneath the active card. */
   layers: number[];
+  /** Position within the current sequence. */
   step: number;
+  /** Use the layout with additional reading space. */
   spacious: boolean;
+  /** Use an opaque surface when transparency is unavailable. */
   solid: boolean;
+  /** Whether the answer has been shown. */
   revealed: boolean;
+  /** Whether this behavior is active. */
   enabled: boolean;
+  /** Current selection in the review card. */
   selected?: Grade;
+  /** Applies the selected grade to the card. */
   rate: (grade: Grade) => void;
+  /** Shows the answer for the current card. */
   reveal: () => void;
-};
+}
+
+function useCardMotion(
+  revealed: boolean,
+  selected: Grade | undefined,
+  width: number,
+  height: number,
+  step: number,
+) {
+  const reduced = useReducedMotion();
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const deal = useSharedValue(reduced ? 0 : 1);
+  const exit = useSharedValue(0);
+  const velocity = useSharedValue({ x: 0, y: 0 });
+  const lift = useDerivedValue(() => {
+    const drag = Math.hypot(x.get(), y.get());
+    return Math.min(1, Math.max(exit.get(), drag / 230)) * 0.8;
+  });
+  useEffect(() => {
+    deal.set(withSpring(0, spring));
+  }, [deal]);
+  // Follow the release trajectory. Tapping a rating starts from rest.
+  useEffect(() => {
+    if (!revealed || !selected || reduced) return;
+    const speed = velocity.get();
+    const end = flight(selected, width, height, x.get(), y.get(), speed.x, speed.y);
+    const timing = { duration: end.duration, easing: Easing.bezier(0.25, 0.16, 0.55, 1) };
+    x.set(withTiming(end.x, timing));
+    y.set(withTiming(end.y, timing));
+    exit.set(withTiming(1, timing));
+  }, [revealed, selected, reduced, width, height, x, y, exit, velocity]);
+  const handleStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 - Math.hypot(x.get(), y.get()) / 60),
+  }));
+  const motion = useAnimatedStyle(() => ({
+    opacity: Math.min(1, (1 - exit.get()) * 2),
+    transform: [
+      { translateX: x.get() },
+      { translateY: y.get() + step * 0.2 * deal.get() },
+      { scaleX: 1 - 0.008 * deal.get() },
+      { rotate: Math.max(-14, Math.min(14, x.get() / 16)) + "deg" },
+    ],
+  }));
+
+  return { reduced, x, y, velocity, lift, motion, handleStyle };
+}
 
 export function ReviewCard({
   turn,
@@ -57,20 +113,14 @@ export function ReviewCard({
 }: ReviewCardProps) {
   const { width, height } = useWindowDimensions();
   const swipe = usePreference("swipe");
-  const reduced = useReducedMotion();
   const [fits, setFits] = useState(false);
-  const x = useSharedValue(0);
-  const y = useSharedValue(0);
-  const deal = useSharedValue(reduced ? 0 : 1);
-  const exit = useSharedValue(0);
-  const velocity = useSharedValue({ x: 0, y: 0 });
-  const lift = useDerivedValue(() => {
-    const drag = Math.hypot(x.get(), y.get());
-    return Math.min(1, Math.max(exit.get(), drag / 230)) * 0.8;
-  });
-  useEffect(() => {
-    deal.set(withSpring(0, spring));
-  }, [deal]);
+  const { reduced, x, y, velocity, lift, motion, handleStyle } = useCardMotion(
+    revealed,
+    selected,
+    width,
+    height,
+    step,
+  );
   const preview = useSharedValue<SwipePreview | null>(null);
   const threshold = Math.min(78, Math.min(width, height) * 0.17);
   // iOS resets pan translation at activation. A fast swipe can cross
@@ -138,29 +188,6 @@ export function ReviewCard({
     enabled: swipe && enabled && revealed,
   });
 
-  // Follow the release trajectory. Tapping a rating starts from rest.
-  useEffect(() => {
-    if (!revealed || !selected || reduced) return;
-    const speed = velocity.get();
-    const end = flight(selected, width, height, x.get(), y.get(), speed.x, speed.y);
-    const timing = { duration: end.duration, easing: Easing.bezier(0.25, 0.16, 0.55, 1) };
-    x.set(withTiming(end.x, timing));
-    y.set(withTiming(end.y, timing));
-    exit.set(withTiming(1, timing));
-  }, [revealed, selected, reduced, width, height, x, y, exit, velocity]);
-  const handleStyle = useAnimatedStyle(() => ({
-    opacity: Math.max(0, 1 - Math.hypot(x.get(), y.get()) / 60),
-  }));
-  const motion = useAnimatedStyle(() => ({
-    opacity: Math.min(1, (1 - exit.get()) * 2),
-    transform: [
-      { translateX: x.get() },
-      { translateY: y.get() + step * 0.2 * deal.get() },
-      { scaleX: 1 - 0.008 * deal.get() },
-      { rotate: Math.max(-14, Math.min(14, x.get() / 16)) + "deg" },
-    ],
-  }));
-
   return (
     <GestureHandlerRootView>
       <View style={{ flex: 1 }}>
@@ -223,17 +250,18 @@ export function ReviewCard({
   );
 }
 
-function RatingPreview({
-  grade,
-  solid,
-  interval,
-  preview,
-}: {
+interface RatingPreviewProps {
+  /** Grade assigned to the review. */
   grade: Grade;
+  /** Use an opaque surface when transparency is unavailable. */
   solid: boolean;
+  /** Review interval recorded by the scheduler. */
   interval: string;
+  /** Preview of the proposed result. */
   preview: SharedValue<SwipePreview | null>;
-}) {
+}
+
+export function RatingPreview({ grade, solid, interval, preview }: RatingPreviewProps) {
   const reduced = useReducedMotion();
   const { label, icon } = swipeDirections[grade];
   const tint = reviewTints[grade];

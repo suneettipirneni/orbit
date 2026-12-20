@@ -1,6 +1,6 @@
 import foundations from "../../../packages/ui/src/foundations.css?raw";
 import typography from "../../../packages/ui/src/typography.css?raw";
-import studyFace from "../../../packages/anki-renderer/frame/study-face.css?raw";
+import studyFace from "../../../packages/anki.js/frame/study-face.css?raw";
 import theme from "../../../packages/ui/src/theme.css?raw";
 import ratings from "../../../packages/ui/src/study-ratings.css?raw";
 import phases from "../src/components/workspace/accents.css?raw";
@@ -35,7 +35,12 @@ export function contrast(a: string, b: string) {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 type Sample = { label: string; name: string };
-function Swatches({ items }: { items: Sample[] }) {
+interface SwatchesProps {
+  /** Items included in this swatches. */
+  items: Sample[];
+}
+
+export function Swatches({ items }: SwatchesProps) {
   return (
     <dl className="swatches">
       {items.map(({ label, name }) => (

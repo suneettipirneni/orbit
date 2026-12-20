@@ -38,7 +38,12 @@ client.connect({
   },
 });
 
-function Page({ id }: { id: number }) {
+interface PageProps {
+  /** Identifier for this page. */
+  id: number;
+}
+
+export function Page({ id }: PageProps) {
   const title = useSyncQuery(pages[id], (row) => row.name);
   const revision = useAttachmentRevision(new Set(["file"]));
   const action = useMutation(async () => save.promise);
@@ -51,7 +56,7 @@ function Page({ id }: { id: number }) {
     </>
   );
 }
-function Screen() {
+export function Screen() {
   const [id, show] = useState(0);
   const [pending, start] = useTransition();
   return (
@@ -84,6 +89,7 @@ const controls = {
 };
 declare global {
   interface Window {
+    /** Browser test controls for observing sync reads. */
     asyncSync: typeof controls;
   }
 }

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Text, View } from "react-native";
 import { reviewMedia, useMediaRevision, useReviewMediaAvailability } from "@orbit/study-sync/react";
 import { db, type Face } from "./collection";
@@ -8,21 +7,19 @@ const check = (names: string[]) => db.reviewMediaReady(names);
 
 // A missing attachment is a reason to offer a choice. The rest of the
 // prompt can still be usable, so never dismiss or rate it automatically.
-export function ReviewMediaNotice({
-  face,
-  revealed,
-  busy,
-  deferCard,
-}: {
+interface ReviewMediaNoticeProps {
+  /** Rendered side of the current card. */
   face: Face;
+  /** Whether the answer has been shown. */
   revealed: boolean;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Defers the current card without recording an answer. */
   deferCard: () => void;
-}) {
-  const { names, keys } = useMemo(
-    () => reviewMedia(revealed ? [face.front, face.back] : [face.front]),
-    [revealed, face],
-  );
+}
+
+export function ReviewMediaNotice({ face, revealed, busy, deferCard }: ReviewMediaNoticeProps) {
+  const { names, keys } = reviewMedia(revealed ? [face.front, face.back] : [face.front]);
   const revision = useMediaRevision(keys);
   const { warning } = useReviewMediaAvailability(names, revision, check);
   if (!warning) return null;

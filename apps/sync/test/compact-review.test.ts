@@ -3,10 +3,9 @@ import test, { type TestContext } from "node:test";
 import { checkReplicas } from "./deck-fixture.ts";
 import { answer } from "./fixture.ts";
 import { openFixture, sealFixture } from "./packet-fixture.ts";
-import { devices } from "./three-devices.ts";
+import { devices, type Peer } from "./three-devices.ts";
 
 const description = "Offline astronomy notes. ".repeat(4000);
-type Peer = Awaited<ReturnType<typeof devices>>["a"];
 
 function describe(peer: Peer, text: string) {
   const deck = peer.db.invoke<{ normal: { description: string } }>("GetDeck", { did: 1 });

@@ -1,14 +1,19 @@
 import { ToggleGroup, ToggleGroupItem } from "@orbit/ui/components/ui/toggle-group";
 
+interface UnusedPresetScopeProps {
+  /** Keep the existing deck-to-preset assignment. */
+  preserveAssignment: boolean;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Reports the edited value to the owner. */
+  change: (preserve: boolean) => void;
+}
+
 export function UnusedPresetScope({
   preserveAssignment,
   disabled,
   change,
-}: {
-  preserveAssignment: boolean;
-  disabled: boolean;
-  change: (preserve: boolean) => void;
-}) {
+}: UnusedPresetScopeProps) {
   return (
     <ToggleGroup
       aria-label="Preset action"

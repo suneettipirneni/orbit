@@ -217,9 +217,9 @@ importers:
       '@imagemagick/magick-wasm':
         specifier: ^0.0.46
         version: 0.0.46
-      '@orbit/anki-renderer':
+      '@orbit/anki.js':
         specifier: workspace:*
-        version: link:../../packages/anki-renderer
+        version: link:../../packages/anki.js
       '@orbit/collection':
         specifier: workspace:*
         version: link:../../packages/collection
@@ -229,9 +229,9 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@orbit/anki-renderer':
+      '@orbit/anki.js':
         specifier: workspace:*
-        version: link:../../packages/anki-renderer
+        version: link:../../packages/anki.js
       '@orbit/api':
         specifier: workspace:*
         version: link:../api
@@ -248,9 +248,6 @@ importers:
       '@electron/osx-sign':
         specifier: 2.7.2
         version: 2.7.2(supports-color@8.1.1)
-      '@orbit/anki.js':
-        specifier: workspace:*
-        version: link:../../packages/anki.js
       electron:
         specifier: 45.5.0
         version: 45.5.0(supports-color@8.1.1)
@@ -394,9 +391,6 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.0
-      '@orbit/anki-renderer':
-        specifier: workspace:*
-        version: link:../../packages/anki-renderer
       '@orbit/anki.js':
         specifier: workspace:*
         version: link:../../packages/anki.js
@@ -409,6 +403,9 @@ importers:
       '@orbit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@orbit/react-hooks':
+        specifier: workspace:*
+        version: link:../../packages/react-hooks
       '@orbit/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -460,9 +457,9 @@ importers:
       '@lezer/javascript':
         specifier: ^1.5.7
         version: 1.5.7
-      '@orbit/anki-renderer':
+      '@orbit/anki.js':
         specifier: workspace:*
-        version: link:../../packages/anki-renderer
+        version: link:../../packages/anki.js
       '@orbit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -548,7 +545,7 @@ importers:
 
   packages/anki-core: {}
 
-  packages/anki-renderer:
+  packages/anki.js:
     dependencies:
       '@fluent/bundle':
         specifier: ^0.19.1
@@ -556,12 +553,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
-      '@orbit/anki-unicase':
+      '@orbit/anki-core':
         specifier: workspace:*
-        version: link:../anki-unicase
-      '@orbit/anki.js':
-        specifier: workspace:*
-        version: link:../anki.js
+        version: link:../anki-core
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1
@@ -594,19 +588,8 @@ importers:
         specifier: ^7.1.0
         version: 7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)
 
-  packages/anki-unicase: {}
-
-  packages/anki.js:
-    dependencies:
-      '@orbit/anki-core':
-        specifier: workspace:*
-        version: link:../anki-core
-
   packages/collection:
     dependencies:
-      '@orbit/anki-renderer':
-        specifier: workspace:*
-        version: link:../anki-renderer
       '@orbit/anki.js':
         specifier: workspace:*
         version: link:../anki.js
@@ -622,9 +605,9 @@ importers:
 
   packages/contracts:
     dependencies:
-      '@orbit/anki-renderer':
+      '@orbit/anki.js':
         specifier: workspace:*
-        version: link:../anki-renderer
+        version: link:../anki.js
       '@orbit/sync-client':
         specifier: workspace:*
         version: link:../sync-client

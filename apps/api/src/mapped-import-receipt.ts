@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { openAnkiImportLog } from "@orbit/anki-renderer/node";
+import { openAnkiImportLog } from "@orbit/anki.js/node";
 import type { Commands, ImportCollection, ImportReport } from "@orbit/contracts";
 
 export function mappedImportReceipt(

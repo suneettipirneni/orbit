@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { startNodeProcess, type CommitNotice } from "./process-channel.ts";
-import type { Call } from "@orbit/contracts";
+import { startNodeProcess } from "./process-channel.ts";
+import type { Call, CommitNotice } from "@orbit/contracts";
 
 type Listener = (notice: CommitNotice) => void;
 export type WorkspaceCall = Call & {
@@ -8,10 +8,15 @@ export type WorkspaceCall = Call & {
 };
 
 export interface ProfileSource {
+  /** Filesystem path to the collection database. */
   databasePath: string;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Language used to load localized text. */
   language?: string;
+  /** Allow creating a collection if none exists. */
   create?: boolean;
+  /** Allow synchronization to start automatically. */
   automaticSync?: boolean;
   /** Desktop keeps device preferences in its private per-profile settings directory. */
   pauseFile?: string;

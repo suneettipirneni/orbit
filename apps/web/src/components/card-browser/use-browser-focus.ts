@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
+import { useRef } from "react";
 import type { BrowserMode, BrowserResults } from "./use-card-search";
 import type { NoteEditorTarget } from "@orbit/contracts";
 
@@ -38,7 +39,7 @@ export function useBrowserFocus({
     if (target instanceof HTMLInputElement) target.select();
     return target;
   }
-  const navigate = useEffectEvent((destination: Destination) => {
+  function navigate(destination: Destination) {
     const modal = Array.from(
       document.querySelectorAll('[role="dialog"][data-open], [role="alertdialog"][data-open]'),
     ).at(-1);
@@ -71,39 +72,35 @@ export function useBrowserFocus({
       }
     }
     return true;
-  });
-  useEffect(() => {
-    function command(event: Event) {
-      const id = (event as CustomEvent<string>).detail;
-      if (id === searchCommand) navigate("search");
-      else if (id === "browser-go-results") navigate("results");
-      else if (id === "browser-go-note") navigate("note");
-    }
-    function shortcut(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        !(event.ctrlKey || event.metaKey) ||
-        document.querySelector('[role="menu"],[role="listbox"]')
-      )
-        return;
-      const destination =
-        !event.shiftKey && event.code === "KeyF"
-          ? "search"
-          : event.shiftKey && event.code === "KeyL"
-            ? "results"
-            : event.shiftKey && event.code === "KeyE"
-              ? "note"
-              : undefined;
-      if (destination && navigate(destination)) event.preventDefault();
-    }
-    window.addEventListener("orbit:workspace-command", command);
-    window.addEventListener("keydown", shortcut);
-    return () => {
-      window.removeEventListener("orbit:workspace-command", command);
-      window.removeEventListener("keydown", shortcut);
-    };
-  }, []);
+  }
+
+  function command(event: Event) {
+    const id = (event as CustomEvent<string>).detail;
+    if (id === searchCommand) navigate("search");
+    else if (id === "browser-go-results") navigate("results");
+    else if (id === "browser-go-note") navigate("note");
+  }
+  function shortcut(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      !(event.ctrlKey || event.metaKey) ||
+      document.querySelector('[role="menu"],[role="listbox"]')
+    )
+      return;
+    const destination =
+      !event.shiftKey && event.code === "KeyF"
+        ? "search"
+        : event.shiftKey && event.code === "KeyL"
+          ? "results"
+          : event.shiftKey && event.code === "KeyE"
+            ? "note"
+            : undefined;
+    if (destination && navigate(destination)) event.preventDefault();
+  }
+  useEventListener("window", "orbit:workspace-command", command);
+  useEventListener("window", "keydown", shortcut);
+
   return { commands, returnFocus };
 }

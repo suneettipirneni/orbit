@@ -10,16 +10,25 @@ import {
 } from "./ui/select";
 
 interface Choice {
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Value associated with this choice. */
   value: string | number;
+  /** Prevents interaction while keeping the control visible. */
   disabled?: boolean;
 }
 
-type Props = Omit<ComponentProps<typeof SelectTrigger>, "children" | "value" | "onChange"> & {
+interface Props extends Omit<
+  ComponentProps<typeof SelectTrigger>,
+  "children" | "value" | "onChange"
+> {
+  /** Content shown before the main controls. */
   leading?: ReactNode;
+  /** Items included in this select field. */
   items: readonly Choice[];
+  /** Current value presented by the control. */
   value: string | number;
-} & ChangeProps<string, "onValueChange">;
+}
 
 export function SelectField({
   items,
@@ -30,7 +39,7 @@ export function SelectField({
   disabled,
   size = "default",
   ...trigger
-}: Props) {
+}: Props & ChangeProps<string, "onValueChange">) {
   const { displayed, change, pending } = useValueAction(String(value), changeAction);
   const choices = items.map((item) => ({ ...item, value: String(item.value) }));
   return (

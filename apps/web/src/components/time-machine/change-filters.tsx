@@ -3,7 +3,14 @@ import { SearchInput } from "../card-browser/search-input";
 import { FilterBuilder } from "../card-browser/filters/filter-builder";
 import { useBrowserFilters } from "../card-browser/filters/use-browser-filters";
 
-export function ChangeSearch({ query, submit }: { query: string; submit: (s: string) => void }) {
+interface ChangeSearchProps {
+  /** Search expression used to select matching records. */
+  query: string;
+  /** Submits the current form values. */
+  submit: (s: string) => void;
+}
+
+export function ChangeSearch({ query, submit }: ChangeSearchProps) {
   const [edit, setEdit] = useState<{ base: string; draft: string }>();
   const draft = edit?.base === query ? edit.draft : query;
   function apply(next: string) {

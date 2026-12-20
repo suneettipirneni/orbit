@@ -100,10 +100,15 @@ export function tokenTone(key: string) {
 }
 
 export interface SearchTerm {
+  /** Start offset in the original query. */
   start: number;
+  /** End offset in the original query. */
   end: number;
+  /** Search operator preceding the value. */
   key: string;
+  /** Offset where the search term's value begins. */
   valueStart: number;
+  /** Whether the search term has a closing delimiter. */
   closed: boolean;
 }
 
@@ -139,15 +144,23 @@ export function searchTerms(query: string) {
 }
 
 export interface SearchPart {
+  /** Individual condition in the search. */
   term: SearchTerm;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Opening parentheses for this part. */
   open: string;
+  /** Closing parentheses for this part. */
   close: string;
+  /** Logical operator connecting adjacent search terms. */
   join?: Conjunction;
 }
 export interface Conjunction {
+  /** Human-readable text identifying this control. */
   label: "AND" | "OR";
+  /** Start offset in the original query. */
   start: number;
+  /** End offset in the original query. */
   end: number;
 }
 
@@ -220,9 +233,13 @@ export function completionTarget(
 
 type Target = NonNullable<ReturnType<typeof completionTarget>>;
 export interface Suggestion {
+  /** Stable key used to match this entry across updates. */
   key: string;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Text displayed for this entry. */
   text: string;
+  /** Whether all required work has finished. */
   complete: boolean;
 }
 

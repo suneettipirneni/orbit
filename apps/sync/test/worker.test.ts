@@ -143,7 +143,7 @@ test("the owner rejects a stale grade before React reads the new template or pre
   const { startWorkspaceEngine } =
     await import("../../../packages/collection/src/native/engine.ts");
   const { updateTemplates } =
-    await import("../../../packages/anki-renderer/src/node/collection/notetypes.ts");
+    await import("../../../packages/anki.js/src/node/collection/notetypes.ts");
   const { presetCommands } =
     await import("../../../packages/collection/src/native/decks/presets.ts");
   const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);

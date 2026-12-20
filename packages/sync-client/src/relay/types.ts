@@ -19,7 +19,9 @@ import type { SyncCounts, SyncPage } from "../session/types.ts";
  * would correctly reject as a collision.
  */
 export interface Packet {
+  /** Identifier for this packet. */
   id: string;
+  /** Main content of the view. */
   body: string;
 }
 
@@ -32,11 +34,13 @@ export interface Packet {
  * have no collection verdict.
  */
 export interface ReceivedPacket extends Packet {
+  /** Outcome of applying the incoming packet. */
   verdict?: "accepted" | "rebased" | "conflict" | "staged" | "legacy";
 }
 
 /** A bounded group of local changes paired with the saved position to pull from. */
 export interface OutboxPage {
+  /** Position in the ordered change stream. */
   cursor: number;
   /**
    * A fingerprint of the IDs saved so far. For example, two collections
@@ -52,6 +56,7 @@ export interface OutboxPage {
    * saved cursor at 300 until all the intervening pieces have arrived.
    */
   receipt?: { cursor: number; checkpoint: string };
+  /** Outgoing packets awaiting delivery. */
   packets: Packet[];
   /** Optional fixed-width opaque media labels. Never include raw filenames. */
   index?: string;
@@ -85,6 +90,7 @@ export interface RelayStore {
   ): AsyncValue<{ changed: string[] }>;
   /** Verify and checkpoint initial bytes outside the ordered incremental log. */
   seedChunk?(id: string, bytes: Uint8Array): AsyncValue<{ changed: string[] }>;
+  /** Records a failed initial sync. */
   seedFailed?(id: string): AsyncValue<void>;
   /**
    * Save up to 16 small entries in order. Stop before the first failure.
@@ -95,11 +101,14 @@ export interface RelayStore {
   applyGroup?(
     entries: (ReceivedPacket & { cursor: number })[],
   ): AsyncValue<{ applied: number; changed: string[] }>;
+  /** Reads the latest sync counts from storage. */
   status(): AsyncValue<SyncCounts>;
 }
 
 export interface PacketCodec {
+  /** Converts the value to its wire representation. */
   encode(hex: string): string;
+  /** Parses the wire representation. */
   decode(base64: string): string | undefined;
 }
 
@@ -136,10 +145,15 @@ export type LogEntry = ReceivedPacket & { cursor: number };
 export interface ExchangeResult {
   /** Used by read-ahead and preview receipts. Compute the saved cursor’s digest locally. */
   checkpoints?: { end: string; head: string };
+  /** Zero-based page to read or display. */
   page: OutboxPage;
+  /** Latest log position reported by the relay. */
   head: number;
+  /** Log entries returned by the relay. */
   changes: LogEntry[];
+  /** Preview of the proposed result. */
   preview?: LogEntry[];
+  /** Render in the surrounding flow. */
   inline?: Response;
 }
 
@@ -149,7 +163,10 @@ export interface ExchangeResult {
  * the local store before claiming that anything has been saved.
  */
 export interface RelayAdapter {
+  /** Reads sync counts without contacting the relay. */
   local(): Promise<SyncCounts>;
+  /** Performs one page of relay synchronization. */
   step(wait: boolean, signal: AbortSignal): Promise<SyncPage>;
+  /** Sends pending operations and reads the relay response. */
   exchange(signal: AbortSignal, wait?: boolean): Promise<ExchangeResult>;
 }

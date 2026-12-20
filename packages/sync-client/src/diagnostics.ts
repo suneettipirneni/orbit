@@ -16,16 +16,19 @@
 // card text or arbitrary server errors in the same objects.
 
 export interface QueueSample {
+  /** Number of changes waiting to sync. */
   pending: number;
   /** Unix seconds of the oldest pending save. Null if any time is unknown. */
   oldestQueuedAt: number | null;
 }
 
 export interface StreamSample extends QueueSample {
+  /** Position in the ordered change stream. */
   cursor: number;
 }
 
 export interface DeviceSample {
+  /** Collection associated with this operation. */
   collection: StreamSample;
   /** A device that hasn't opened its media journal has no media cursor yet. */
   media: StreamSample | null;
@@ -34,7 +37,9 @@ export interface DeviceSample {
 }
 
 export interface RelaySample {
+  /** Collection associated with this operation. */
   collection: { cursor: number };
+  /** Media resources associated with the collection. */
   media: { cursor: number };
 }
 

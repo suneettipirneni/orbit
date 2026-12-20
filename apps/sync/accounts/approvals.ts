@@ -1,7 +1,9 @@
 // Both hosts have SQLite. The native host opens one separate grant file per
 // collection, while the Worker reads grants in its own Durable Object.
 export interface Store {
+  /** Executes a SQL statement against the store. */
   exec(sql: string): void;
+  /** Prepares a reusable SQL statement. */
   prepare(sql: string): {
     all(...values: string[]): Record<string, unknown>[];
     get(...values: string[]): Record<string, unknown> | undefined;

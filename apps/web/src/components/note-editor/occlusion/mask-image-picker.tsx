@@ -4,6 +4,21 @@ import { ImagePlus } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { Input } from "@orbit/ui/components/ui/input";
 import { uploadImage } from "../field-images";
+interface MaskImagePickerProps {
+  /** File name within the selected source. */
+  name: string | null;
+  /** Whether the mask image picker has image. */
+  hasImage: boolean;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Applies the new image. */
+  changeImage: (html: string) => void;
+  /** Reports whether image upload is in progress. */
+  uploading: (busy: boolean) => void;
+  /** Reports an error to the surrounding view. */
+  report: (message: string) => void;
+}
+
 export function MaskImagePicker({
   name,
   hasImage,
@@ -11,14 +26,7 @@ export function MaskImagePicker({
   changeImage,
   uploading,
   report,
-}: {
-  name: string | null;
-  hasImage: boolean;
-  disabled: boolean;
-  changeImage: (html: string) => void;
-  uploading: (busy: boolean) => void;
-  report: (message: string) => void;
-}) {
+}: MaskImagePickerProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <header className="flex flex-wrap items-center gap-2">

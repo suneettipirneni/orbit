@@ -11,7 +11,7 @@ from transfer_dialogs import prompt
 
 
 def import_historical(name, complete):
-    fixtures = Path(__file__).resolve().parents[3] / "packages/anki-renderer/test/fixtures/anki-2.1.49"
+    fixtures = Path(__file__).resolve().parents[3] / "packages/anki.js/test/fixtures/anki-2.1.49"
     yield from choose_import(fixtures, name)
     yield button("Import", prompt)
     yield complete

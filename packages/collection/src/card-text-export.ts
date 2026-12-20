@@ -4,7 +4,7 @@ import {
   snapshotModels,
   createExportRenderDiagnostics,
   localizedExportDiagnostics,
-} from "@orbit/anki-renderer/node/template";
+} from "@orbit/anki.js/node/template";
 import type { ExportRequest } from "@orbit/contracts";
 import { exportField, tsvRecord } from "./note-text-fields.ts";
 import { exportMetadata, selectTextExportRows } from "./note-text-scope.ts";

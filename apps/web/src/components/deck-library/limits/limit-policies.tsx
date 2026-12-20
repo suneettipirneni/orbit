@@ -20,15 +20,16 @@ const rules = [
     description: "Apply parent-deck limits when studying a subdeck on its own.",
   },
 ] as const;
-export function LimitPolicies({
-  value,
-  disabled,
-  change,
-}: {
+interface LimitPoliciesProps {
+  /** Current value presented by the control. */
   value: Policies;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports the edited value to the owner. */
   change: (value: Policies) => void;
-}) {
+}
+
+export function LimitPolicies({ value, disabled, change }: LimitPoliciesProps) {
   return (
     <FieldSet disabled={disabled} className="mt-5 gap-3">
       <FieldLegend variant="label">Collection rules</FieldLegend>

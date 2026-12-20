@@ -7,22 +7,32 @@ import { applyCollection } from "./collection.ts";
 import { counts, type ExpoConnection } from "./connection.ts";
 
 export interface ExpoSnapshot {
+  /** Prepares a native collection snapshot for transfer. */
   prepareOrbitSnapshot(mode: "pair" | "rotate" | "rebuild", source: string): Promise<string>;
+  /** Native bridge for snapshot request. */
   orbitSnapshotRequest(
     id: string,
     headers: Record<string, string>,
     body: string,
   ): ReturnType<ExpoConnection["orbitRequest"]>;
+  /** Native bridge for snapshot status. */
   orbitSnapshotStatus(id: string): Promise<string>;
+  /** Native bridge for snapshot pending. */
   orbitSnapshotPending(id: string): Promise<string>;
+  /** Native bridge for snapshot apply. */
   orbitSnapshotApply(id: string, entries: string): Promise<string>;
+  /** Releases the prepared native snapshot. */
   finishOrbitSnapshot(id: string, publish: boolean): Promise<void>;
 }
 
 interface Plan {
+  /** Identifier for this plan. */
   id: string;
+  /** Address used to reach this resource. */
   url: string;
+  /** Whether the user has approved the proposed change. */
   confirmed?: { cursor: number; checkpoint: string };
+  /** Whether to regenerate the requested content. */
   rebuild: boolean;
 }
 

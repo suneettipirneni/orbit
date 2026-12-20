@@ -1,3 +1,4 @@
+import { _electron } from "playwright-core";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { root } from "@orbit/collection";
@@ -15,3 +16,10 @@ export const electronEntry = join(
 export const desktopLaunch = process.env.ORBIT_COVERAGE
   ? { executablePath: createRequire(import.meta.url)("electron"), args: [electronEntry] }
   : { executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit") };
+
+export function launchDesktop(directory: string) {
+  return _electron.launch({
+    ...desktopLaunch,
+    env: { ...process.env, ORBIT_DATA_DIR: directory },
+  });
+}

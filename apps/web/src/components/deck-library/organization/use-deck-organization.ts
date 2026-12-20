@@ -4,8 +4,11 @@ import { request } from "../../../lib/api";
 
 type Receipt = { message: string; ticket?: string; originalPath?: string; deletion?: boolean };
 interface State {
+  /** Item whose value is being edited. */
   editing?: number;
+  /** Latest result for deck organization. */
   result?: Receipt;
+  /** Failure to report for the current operation. */
   error: string;
 }
 const initial: State = { error: "" };

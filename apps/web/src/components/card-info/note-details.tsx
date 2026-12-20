@@ -6,7 +6,12 @@ import {
 import { Button } from "@orbit/ui/button";
 import { FileText, ChevronDown } from "lucide-react";
 import type { CardInfo } from "@orbit/contracts";
-export function NoteDetails({ card }: { card: CardInfo }) {
+interface NoteDetailsProps {
+  /** Card being displayed or edited. */
+  card: CardInfo;
+}
+
+export function NoteDetails({ card }: NoteDetailsProps) {
   return (
     <Collapsible className="card-note-details">
       <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group" />}>

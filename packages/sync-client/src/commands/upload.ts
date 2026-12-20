@@ -13,8 +13,11 @@ import type { SyncState } from "../session/types.ts";
 import type { Store } from "../store.ts";
 
 export interface UploadReceipt {
+  /** Identifies a single operation across retries. */
   operationId: string;
+  /** Current state of the upload receipt. */
   state: "recorded";
+  /** Position in the ordered change stream. */
   cursor: number;
 }
 

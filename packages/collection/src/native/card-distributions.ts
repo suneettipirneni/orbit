@@ -5,17 +5,27 @@ import { forecastCardSearch } from "./forecast-search.ts";
 import type { CardDistributions, Commands, Histogram } from "@orbit/contracts";
 
 interface Graphs {
+  /** Card totals grouped by category. */
   cardCounts: CardDistributions["cardCounts"];
+  /** Histogram of scheduled review intervals. */
   intervals: { intervals: Histogram };
+  /** Distribution of card ease factors. */
   eases: { eases: Histogram };
+  /** FSRS estimate of how difficult the card is to remember. */
   difficulty: { eases: Histogram };
+  /** FSRS memory stability in days. */
   stability: { intervals: Histogram };
+  /** Estimated probability of recalling the card. */
   retrievability: { retrievability: Histogram };
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
 }
 interface FutureDue {
+  /** Upcoming reviews grouped by due day. */
   futureDue: Histogram;
+  /** Whether reviews from earlier days remain overdue. */
   haveBacklog: boolean;
+  /** Estimated reviews per day. */
   dailyLoad: number;
 }
 

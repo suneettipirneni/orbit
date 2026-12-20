@@ -3,7 +3,14 @@ import { ScrollArea } from "@orbit/ui/components/ui/scroll-area";
 
 type Messages = SyncActivity["mediaLog"];
 
-function MessageList({ messages, label }: { messages: Messages; label: string }) {
+interface MessageListProps {
+  /** Messages collected during the operation. */
+  messages: Messages;
+  /** Human-readable text identifying this control. */
+  label: string;
+}
+
+export function MessageList({ messages, label }: MessageListProps) {
   return (
     <ol aria-label={label} className="divide-y divide-line">
       {messages.map(({ id, at, message }) => (
@@ -25,13 +32,14 @@ function MessageList({ messages, label }: { messages: Messages; label: string })
   );
 }
 
-export function MediaLogMessages({
-  messages,
-  latestRun,
-}: {
+interface MediaLogMessagesProps {
+  /** Messages collected during the operation. */
   messages: Messages;
+  /** Identifier of the most recent media transfer. */
   latestRun: string | null;
-}) {
+}
+
+export function MediaLogMessages({ messages, latestRun }: MediaLogMessagesProps) {
   const split = messages.findIndex((message) => message.run !== latestRun);
   const latest = split < 0 ? messages : messages.slice(0, split);
   return (

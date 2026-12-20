@@ -5,12 +5,23 @@
 // After either outcome return to the newest page because the resolved
 // entry may have moved or disappeared while the action was in flight.
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { ConflictDecision } from "@orbit/sync-client";
 import type { ConflictEntry } from "@orbit/contracts/study-conflicts";
 import { useSyncClient, useSyncStatus } from "@orbit/sync-client/react";
 import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { inspectStudyConflicts } from "./inspect.ts";
+
+async function inspect([conflicts, before, cardId, empty]: readonly [
+  Parameters<typeof inspectStudyConflicts>[0],
+  number | null,
+  string | undefined,
+  boolean,
+]) {
+  return empty
+    ? { entries: [], total: 0, next: null }
+    : inspectStudyConflicts(conflicts, before, cardId);
+}
 
 // Both native and web compare one local page at a time. Keep it visible
 // across refreshes, but bind each decision to the version the user saw.
@@ -32,17 +43,9 @@ export function useConflicts(cardId?: string, externalRevision?: number) {
   // that case. A detached inspector has no sync session, so it passes
   // the revision from its owning window and reads the local page directly.
   const empty = cardId !== undefined && externalRevision === undefined && revision === "empty";
-  // useAsyncRead replaces its resource when the loader changes identity.
-  const inspect = useCallback(
-    async (cursor: number | null) =>
-      empty
-        ? { entries: [], total: 0, next: null }
-        : inspectStudyConflicts(conflicts, cursor, cardId),
-    [cardId, conflicts, empty],
-  );
   const { data, error } = useAsyncRead(
     inspect,
-    before,
+    [conflicts, before, cardId, empty] as const,
     [revision, externalRevision, attempt].join("/"),
   );
   function refresh() {

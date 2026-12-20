@@ -20,30 +20,55 @@ import type { BrowserCache } from "./browser-cache";
 import { useCardSearch, type CardSearch } from "./use-card-search";
 
 export interface CardBrowserProps {
+  /** Resources retained for reuse across renders. */
   cache: BrowserCache;
+  /** Decks included in this card browser. */
   decks: DeckRow[];
+  /** Element that hosts the source panel. */
   sourceHost: HTMLElement | null;
+  /** Mode supplied when the view opens. */
   initialMode?: "cards" | "notes";
+  /** Query supplied when the view opens. */
   initialQuery?: string;
+  /** Set supplied when the view opens. */
   initialSet?: StudySetEntry;
+  /** Named searches available in this profile. */
   savedSearches: SavedSearch[];
+  /** Whether the saved searches panel is visible. */
   searchesOpen: boolean;
+  /** Controls visibility of saved searches. */
   showSearches: (open: boolean) => void;
+  /** Whether card details are visible. */
   cardInfo: boolean;
+  /** Opens details for the selected review card. */
   showInfo: (open: boolean) => void;
+  /** Item whose value is being edited. */
   editing: boolean;
+  /** Whether a row is currently editable in place. */
   inlineEditing?: boolean;
+  /** Actions supplied by the active editor. */
   editorControls?: ReactNode;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Version used to detect changes to the card browser. */
   revision: number;
+  /** Handles the add event. */
   onAdd: () => void;
+  /** Handles the deck built event. */
   onDeckBuilt: (id: number) => void;
+  /** Starts an export for the current scope. */
   onExport?: (selection: ExportSelection) => void;
+  /** Display names for card flags. */
   flagLabels: Record<string, string>;
+  /** Handles the changed event. */
   onChanged: () => void;
+  /** Opens the selected item for editing. */
   onEdit: (target: NoteEditorTarget, selected?: () => void) => void;
 }
 

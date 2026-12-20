@@ -1,5 +1,7 @@
 import { TabStack } from "../../../src/ui";
 
-export default function DeckStack() {
+export function DeckStack() {
   return <TabStack rootTitle="Today" />;
 }
+
+export default DeckStack;

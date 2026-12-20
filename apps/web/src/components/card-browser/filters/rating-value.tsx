@@ -2,7 +2,14 @@ import { InputGroup, InputGroupInput, InputGroupAddon } from "@orbit/ui/componen
 import { SelectField } from "@orbit/ui/components/select-field";
 import type { Rule } from "./expression";
 
-export function RatingValue({ value, change }: { value: Rule; change: (next: Rule) => void }) {
+interface RatingValueProps {
+  /** Current value presented by the control. */
+  value: Rule;
+  /** Reports the edited value to the owner. */
+  change: (next: Rule) => void;
+}
+
+export function RatingValue({ value, change }: RatingValueProps) {
   const exact = value.op === "on";
   return (
     <div className="rating-filter-value">

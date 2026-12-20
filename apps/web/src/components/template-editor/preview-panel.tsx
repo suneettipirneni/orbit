@@ -6,21 +6,22 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
 import { usePreviewSize } from "./use-preview-size";
 import { useRef, useState } from "react";
-import { AnkiCard, type AnkiCardHandle } from "@orbit/anki-renderer";
+import { AnkiCard, type AnkiCardHandle } from "@orbit/anki.js/react";
 import type { LayoutPreview } from "@orbit/contracts";
 import { useTemplatePreview } from "./use-template-preview";
 
-export function PreviewPanel({
-  frame,
-  input,
-  changeSide,
-  changeOrdinal,
-}: {
+interface PreviewPanelProps {
+  /** Isolated frame used to display the rendered card. */
   frame: string;
+  /** Input supplied to this operation. */
   input: LayoutPreview;
+  /** Applies the new ordinal. */
   changeOrdinal: (n: number) => void;
+  /** Applies the new side. */
   changeSide: (side: LayoutPreview["side"], typed?: string) => void;
-}) {
+}
+
+export function PreviewPanel({ frame, input, changeSide, changeOrdinal }: PreviewPanelProps) {
   const [width, setWidth] = useState(400);
   const { viewport, style } = usePreviewSize(width);
   const card = useRef<AnkiCardHandle>(null);

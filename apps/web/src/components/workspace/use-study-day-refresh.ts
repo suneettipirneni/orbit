@@ -4,6 +4,9 @@ import { useEffect, useEffectEvent } from "react";
 export function useStudyDayRefresh(nextDayAt: number | undefined, refresh: () => Promise<void>) {
   const onRefresh = useEffectEvent(refresh);
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     if (!nextDayAt || !Number.isFinite(nextDayAt)) return;
     const boundary = nextDayAt * 1000;
     let timer: ReturnType<typeof setTimeout>;
@@ -21,10 +24,10 @@ export function useStudyDayRefresh(nextDayAt: number | undefined, refresh: () =>
       if (document.visibilityState === "visible") check();
     }
     check();
-    document.addEventListener("visibilitychange", visible);
+    document.addEventListener("visibilitychange", visible, { signal });
     return () => {
+      controller.abort();
       clearTimeout(timer);
-      document.removeEventListener("visibilitychange", visible);
     };
   }, [nextDayAt]);
 }

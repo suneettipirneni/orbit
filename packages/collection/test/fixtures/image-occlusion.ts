@@ -1,8 +1,11 @@
 import { openCollection } from "@orbit/anki.js";
 
 interface NativeMaskNote {
+  /** Content above the main body. */
   header: string;
+  /** Encoded source image for the occlusion editor. */
   imageData: string;
+  /** Masks applied to the source image. */
   occlusions: {
     ordinal: number;
     shapes: { shape: string; properties: { name: string; value: string }[] }[];

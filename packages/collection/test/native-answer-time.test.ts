@@ -1,20 +1,11 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { openCollection } from "@orbit/anki.js";
-import { studyScheduler } from "../../anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("answer time limit validates and caps actual native revlog durations without ending study early", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-answer-time-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
   for (const title of ["One", "Two"]) {
     const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
@@ -58,8 +49,7 @@ test("answer time limit validates and caps actual native revlog durations withou
       expected,
     );
   }
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   const reopened = presetCommands(core).deckPresets({ deckId: 1 });
   assert.equal(
     reopened.presets.find((p) => p.id === reopened.assigned)!.settings.capAnswerTimeToSecs,

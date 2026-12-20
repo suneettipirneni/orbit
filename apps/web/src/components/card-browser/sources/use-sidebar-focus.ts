@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
+import { useLayoutEffect, useRef } from "react";
 import { useSidebar } from "@orbit/ui/components/ui/sidebar";
 
 const treeCommand = "browser-go-sidebar";
@@ -11,7 +12,7 @@ export function useSidebarFocus(host: HTMLElement | null, disabled: boolean) {
     el.focus();
     return true;
   }
-  const run = useEffectEvent((id: string) => {
+  function run(id: string) {
     if (disabled || id !== treeCommand) return false;
     const modal = Array.from(
       document.querySelectorAll('[role="dialog"][data-open],[role="alertdialog"][data-open]'),
@@ -23,7 +24,7 @@ export function useSidebarFocus(host: HTMLElement | null, disabled: boolean) {
     if (isMobile) setOpenMobile(true);
     else setOpen(true);
     return true;
-  });
+  }
   useLayoutEffect(() => {
     if (!host || !waiting.current) return;
     // The sheet establishes its focus trap on mount, before the requested target receives focus.
@@ -38,25 +39,21 @@ export function useSidebarFocus(host: HTMLElement | null, disabled: boolean) {
     });
     return () => cancelAnimationFrame(frame);
   }, [host]);
-  useEffect(() => {
-    const command = (e: Event) => run((e as CustomEvent<string>).detail);
-    function key(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        !(e.metaKey || e.ctrlKey) ||
-        document.querySelector('[role="menu"],[role="listbox"]')
-      )
-        return;
-      const id = e.altKey && !e.shiftKey && e.code === "KeyL" ? treeCommand : "";
-      if (run(id)) e.preventDefault();
-    }
-    window.addEventListener("orbit:workspace-command", command);
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("orbit:workspace-command", command);
-      window.removeEventListener("keydown", key);
-    };
-  }, []);
+
+  const command = (e: Event) => run((e as CustomEvent<string>).detail);
+  function key(e: KeyboardEvent) {
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      !(e.metaKey || e.ctrlKey) ||
+      document.querySelector('[role="menu"],[role="listbox"]')
+    )
+      return;
+    const id = e.altKey && !e.shiftKey && e.code === "KeyL" ? treeCommand : "";
+    if (run(id)) e.preventDefault();
+  }
+  useEventListener("window", "orbit:workspace-command", command);
+  useEventListener("window", "keydown", key);
+
   return disabled ? undefined : treeCommand;
 }

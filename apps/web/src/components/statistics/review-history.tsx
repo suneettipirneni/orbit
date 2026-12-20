@@ -11,13 +11,14 @@ import {
 import type { StudyDay } from "@orbit/contracts";
 import { BarChart } from "./bar-chart";
 import { dateLabel, duration, number, ratings, sum, totals } from "./series";
-export function ReviewHistory({
-  history,
-  metric,
-}: {
+interface ReviewHistoryProps {
+  /** Review activity grouped by study day. */
   history: StudyDay[];
+  /** Quantity to display in this view. */
   metric: ActivityMeasure;
-}) {
+}
+
+export function ReviewHistory({ history, metric }: ReviewHistoryProps) {
   const [bucket, setBucket] = useState(history.length > 90 ? 30 : 1);
   const bars = Array.from({ length: Math.ceil(history.length / bucket) }, (_, i) => {
     const days = history.slice(i * bucket, (i + 1) * bucket);

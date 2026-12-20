@@ -5,15 +5,16 @@ import { useState } from "react";
 import { Bookmark, Pencil, Search } from "lucide-react";
 import type { SavedSearch } from "@orbit/contracts";
 
-export function SavedSearchList({
-  saved,
-  run,
-  edit,
-}: {
+interface SavedSearchListProps {
+  /** Saved searches available in the current profile. */
   saved: SavedSearch[];
+  /** Starts work through the shared action controller. */
   run: (query: string) => void;
+  /** Opens the selected item for editing. */
   edit: (item: SavedSearch) => void;
-}) {
+}
+
+export function SavedSearchList({ saved, run, edit }: SavedSearchListProps) {
   const [filter, setFilter] = useState("");
   const term = filter.trim().toLocaleLowerCase();
   const entries = saved.filter((item) =>

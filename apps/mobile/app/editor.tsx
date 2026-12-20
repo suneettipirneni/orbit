@@ -14,7 +14,7 @@ import { Alert, Text, TextInput, View, useWindowDimensions } from "react-native"
 import { study, deckTree, report, type Detail, type Draft } from "../src/collection";
 import { Icon, Page, LoadError, Skeleton, color, s } from "../src/ui";
 
-export default function Editor() {
+export function Editor() {
   const { card, deck } = useLocalSearchParams<{ card?: string; deck?: string }>();
   const { source } = useAsyncRead(prepare, card);
   return (
@@ -35,15 +35,16 @@ async function prepare(card?: string) {
   };
 }
 type EditorData = Awaited<ReturnType<typeof prepare>>;
-function EditorContent({
-  source,
-  card,
-  deck,
-}: {
+interface EditorContentProps {
+  /** Read started by the owner for this view. */
   source: Promise<ReadResult<EditorData>>;
+  /** Card being displayed or edited. */
   card?: string;
+  /** Deck name or path in the collection. */
   deck?: string;
-}) {
+}
+
+export function EditorContent({ source, card, deck }: EditorContentProps) {
   const result = use(source);
   if (result.error !== undefined)
     return (
@@ -54,7 +55,16 @@ function EditorContent({
     );
   return <NoteForm data={result.data} card={card} deck={deck} />;
 }
-function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?: string }) {
+interface NoteFormProps {
+  /** Snapshot used to render the note form. */
+  data: EditorData;
+  /** Card being displayed or edited. */
+  card?: string;
+  /** Deck name or path in the collection. */
+  deck?: string;
+}
+
+export function NoteForm({ data, card, deck }: NoteFormProps) {
   const { choices, currentDeck } = data;
   const [draft, set] = useState<Draft>(
     () =>
@@ -280,7 +290,7 @@ function NoteForm({ data, card, deck }: { data: EditorData; card?: string; deck?
   );
 }
 
-function EditorLoading() {
+export function EditorLoading() {
   return (
     <View
       accessible
@@ -297,3 +307,5 @@ function EditorLoading() {
     </View>
   );
 }
+
+export default Editor;

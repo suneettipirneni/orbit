@@ -1,16 +1,15 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
-import { inspectAnkiPackage, openAnkiImportLog, writeDeckPackage } from "@orbit/anki-renderer/node";
+import { inspectAnkiPackage, openAnkiImportLog, writeDeckPackage } from "@orbit/anki.js/node";
 import { transferCommands } from "../src/native/transfers/index.ts";
 
 test("native transfer owner imports staged text and deck packages, preserves reports and backs up a live WAL", async (t) => {
-  const temp = mkdtempSync(join(tmpdir(), "orbit-owner-transfers-"));
-  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const temp = testDirectory(t);
   using core = openCollection(join(temp, "Profile", "collection.anki2"), {
     create: true,
     language: "en-US",

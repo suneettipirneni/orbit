@@ -19,6 +19,22 @@ export function useSyncQuery<T, S>(options: LiveQuery<T>, select?: (data: T) => 
 const idle = () => () => {};
 const empty = () => undefined;
 
+/** Read a live view inline without suspending its parent. Passing null
+ * drops the subscription and hides any previous result immediately. */
+export function useQuerySnapshot<T>(options: LiveQuery<T> | null) {
+  const client = useSyncClient();
+  const handle = options && client.preload(options);
+  const subscribe = handle?.subscribe ?? idle;
+  const read = () => (handle?.hasValue ? handle.getSnapshot() : undefined);
+  const data = useSyncExternalStore(subscribe, read, read);
+  const error = useSyncExternalStore(
+    subscribe,
+    handle?.getError ?? empty,
+    handle?.getError ?? empty,
+  );
+  return { data, error };
+}
+
 /**
  * For a menu opened by an action, wait for local data without suspending
  * the entire screen. Only visibility lives in React. The resource handles
@@ -37,15 +53,7 @@ export function useLazyQuery<T>(options: LiveQuery<T>) {
   // Moving to another item dismisses this item's menu. Merely hiding
   // its data would let an old open request revive it on back navigation.
   if (opened && !enabled) setOpened(undefined);
-  const handle = enabled ? client.preload(options) : undefined;
-  const subscribe = handle?.subscribe ?? idle;
-  const read = () => (handle?.hasValue ? handle.getSnapshot() : undefined);
-  const data = useSyncExternalStore(subscribe, read, read);
-  const error = useSyncExternalStore(
-    subscribe,
-    handle?.getError ?? empty,
-    handle?.getError ?? empty,
-  );
+  const { data, error } = useQuerySnapshot(enabled ? options : null);
   async function open() {
     const page = client.preload(options);
     const request = { client, key: options.key };

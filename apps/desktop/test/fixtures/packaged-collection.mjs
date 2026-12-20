@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { containsReplicaData, stripReplicaFromSnapshot } from "@orbit/anki.js";
 import { join } from "node:path";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { foldAnkiName, openAnkiCollection } from "@orbit/anki.js/node";
 
+assert.equal(foldAnkiName("Straße"), "strasse");
 assert.equal(process.permission.has("child"), false);
 // Exercise the shared SQL asset through the packaged wrapper before opening Anki.
 const snapshot = new DatabaseSync(":memory:");

@@ -8,14 +8,23 @@ export const modes = {
 } as const;
 export type Action = keyof typeof modes;
 interface Draft {
+  /** Primary action offered to the user. */
   action: Action;
+  /** Study days included in this view. */
   days: string;
+  /** Beginning of the selected range. */
   start: string;
+  /** Position within the current sequence. */
   step: string;
+  /** Randomize the order of affected cards. */
   random: boolean;
+  /** Offset to apply to the schedule. */
   shift: boolean;
+  /** Return cards to their original queue positions. */
   restorePosition: boolean;
+  /** Clear review and lapse counts when rescheduling. */
   resetCounts: boolean;
+  /** Grade assigned to the answer. */
   rating: ManualRating | "";
 }
 function command(d: Draft, scope: ScheduleScope): ScheduleChange | undefined {

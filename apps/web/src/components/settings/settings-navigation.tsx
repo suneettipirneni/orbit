@@ -3,13 +3,14 @@ import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { Button } from "@orbit/ui/button";
 export type SettingsSection = "workspace" | "collection" | "account";
 
-export function SettingsNavigation({
-  section,
-  onChange,
-}: {
+interface SettingsNavigationProps {
+  /** Section currently being displayed. */
   section: SettingsSection;
+  /** Reports the edited value to the owner. */
   onChange: (section: SettingsSection) => void;
-}) {
+}
+
+export function SettingsNavigation({ section, onChange }: SettingsNavigationProps) {
   const track = useSelectionTrack<HTMLElement>(section);
   return (
     <nav

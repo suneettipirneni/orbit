@@ -1,11 +1,10 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { _electron } from "playwright-core";
 import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 
@@ -36,10 +35,7 @@ for (const mode of ["stopped", "running", "hidden"] as const) {
     } finally {
       core.close();
     }
-    const app = await _electron.launch({
-      ...desktopLaunch,
-      env: { ...process.env, ORBIT_DATA_DIR: base } as Record<string, string>,
-    });
+    const app = await launchDesktop(base);
     try {
       const page = await app.firstWindow();
       await using _coverage = await rendererCoverage(page);

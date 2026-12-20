@@ -1,5 +1,5 @@
-import { withCleanup } from "@orbit/react-hooks";
-import { use, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useTimeout, withCleanup } from "@orbit/react-hooks";
+import { useEffect, useEffectEvent, use, useRef, useState } from "react";
 import { preload, waitForPreload } from "../../lib/preload";
 import type { Commands, PreparedStudyTurn } from "@orbit/contracts";
 import type { WebStudy } from "@orbit/contracts/study-review";
@@ -35,7 +35,12 @@ export type InitialFace = ReturnType<typeof prepareFace> | undefined;
 type Presentation = { card: StudyCard | null; revision: number; initialFace: InitialFace };
 type QueueView = Presentation & { retiring?: Presentation };
 
-export function useStudyQueue(id: string, initial: InitialQueue, initialFace: InitialFace) {
+export function useStudyQueue(
+  id: string,
+  initial: InitialQueue,
+  initialFace: InitialFace,
+  finish?: () => void,
+) {
   const ready = use(initial);
   const [result, setResult] = useState<QueueView>({
     card: ready.data ?? null,
@@ -43,6 +48,11 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
     initialFace,
   });
   const [error, setError] = useState(ready.error ?? "");
+  const onFinished = useEffectEvent(() => finish?.());
+  useEffect(() => {
+    if (!result.card && !error) onFinished();
+  }, [result.card, error]);
+
   // A queued refresh may resolve after the prepared turn arrived but
   // before React has committed its render. Compare against the latest
   // published presentation so it cannot trigger a duplicate face load.
@@ -151,12 +161,15 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
     else void refresh();
   });
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     if (!id) return;
-    window.addEventListener("orbit:refresh", changed);
+    window.addEventListener("orbit:refresh", changed, { signal });
     return () => {
+      controller.abort();
       handoff.current = null;
       reading.current?.abort();
-      window.removeEventListener("orbit:refresh", changed);
     };
   }, [id]);
   // A slow or broken template cannot leave the previous answer covering
@@ -168,12 +181,6 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
         : current,
     );
   }
-  const expire = useEffectEvent(release);
-  useEffect(() => {
-    if (!result.retiring) return;
-    const revision = result.revision;
-    const timer = window.setTimeout(() => expire(revision), 150);
-    return () => window.clearTimeout(timer);
-  }, [result.retiring, result.revision]);
+  useTimeout(result.revision, result.retiring ? 150 : null, release);
   return { result, error, advance, release, refresh: () => refresh(undefined, true) };
 }

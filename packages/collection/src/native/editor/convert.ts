@@ -12,22 +12,35 @@ import {
 } from "./tickets.ts";
 
 interface Selection {
+  /** Identifiers included in this selection. */
   ids: number[];
+  /** Identifier of the source. */
   sourceId: number;
+  /** Content fingerprint used to detect changes. */
   digest: string;
+  /** Entries indexed by their original ordinal. */
   byOrdinal: Map<number, number>;
 }
 interface Plan extends UndoReceipt {
+  /** Items included in the current selection. */
   selection: Selection;
+  /** Identifier of the target. */
   targetId: number;
+  /** Schema describing the selected item. */
   definition: string;
+  /** Selected resolution or action. */
   choice?: string;
 }
 interface Info {
+  /** Source field names in schema order. */
   oldFieldNames: string[];
+  /** Source template names in schema order. */
   oldTemplateNames: string[];
+  /** Destination field names in schema order. */
   newFieldNames: string[];
+  /** Destination template names in schema order. */
   newTemplateNames: string[];
+  /** Input supplied to this operation. */
   input: { newFields: number[]; newTemplates: number[]; isCloze: boolean };
 }
 function changeInfo(core: CoreCollection, selection: Selection, targetId: number) {

@@ -34,22 +34,33 @@ import { migrateStudySets } from "./study-set-storage.ts";
 import { mediaJobs } from "./orbit-media-jobs.ts";
 import { openOrbitMedia } from "./orbit-media.ts";
 interface Config {
+  /** Stable key used to match this entry across updates. */
   key: string;
+  /** Storage key for the initial snapshot. */
   seedKey?: string;
+  /** Opaque value identifying the current operation. */
   token: string;
+  /** Address used to reach this resource. */
   url: string;
 }
 interface ApplyResult extends ReplayReceipt {
+  /** Conflicting change that requires a decision. */
   conflict?: boolean;
+  /** Whether the operation is still being prepared. */
   preparing?: boolean;
+  /** Whether the operation is waiting for another step. */
   waiting?: boolean;
 }
 interface GroupResult extends ApplyResult {
+  /** Outcome recorded when applying the change. */
   applied: number;
 }
 interface Status {
+  /** Position in the ordered change stream. */
   cursor: number;
+  /** Number of changes waiting to sync. */
   pending: number;
+  /** Number of unresolved changes. */
   conflicts: number;
 }
 

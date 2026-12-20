@@ -9,15 +9,16 @@ import {
 } from "@orbit/ui/components/ui/input-group";
 import type { Box, Mask } from "./masks";
 
-export function MaskTextFields({
-  mask,
-  disabled,
-  change,
-}: {
+interface MaskTextFieldsProps {
+  /** Occlusion shape currently being edited. */
   mask: Mask;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports the edited value to the owner. */
   change: (box: Box) => void;
-}) {
+}
+
+export function MaskTextFields({ mask, disabled, change }: MaskTextFieldsProps) {
   const { draft, setDraft, error } = useMaskTextDraft(mask.text ?? "");
   return (
     <FieldGroup className="gap-2">

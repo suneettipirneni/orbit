@@ -4,15 +4,25 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
 import { ViewSwitch } from "./view-switch";
 
 interface CatalogToolbarProps {
+  /** Additional CSS classes applied to the rendered element. */
   className?: string;
+  /** CSS classes for the search control. */
   searchClassName?: string;
+  /** Accessible label for the search field. */
   searchLabel: string;
+  /** Hint shown while the input is empty. */
   placeholder: string;
+  /** Search expression used to select matching records. */
   query: string;
+  /** Applies the submitted search expression. */
   onSearch: (query: string) => void;
+  /** Conditions applied to the visible results. */
   filters: ReactNode;
+  /** Ordering applied to the result set. */
   sort: ReactNode;
+  /** Ordered entries to display. */
   list: boolean;
+  /** Handles the view change event. */
   onViewChange: (list: boolean) => void;
 }
 

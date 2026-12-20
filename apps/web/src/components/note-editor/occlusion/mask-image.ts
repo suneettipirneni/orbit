@@ -1,6 +1,6 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { request } from "../../../lib/api";
 import { localImageName } from "../field-images";
-import { useBrowserDetails } from "../../card-browser/use-note-fields";
 
 function imageName(html: string) {
   const template = document.createElement("template");
@@ -19,7 +19,7 @@ async function load(name: string | null, signal?: AbortSignal) {
 }
 export function useMaskImage(html: string) {
   const name = imageName(html);
-  const { source, fields, error } = useBrowserDetails(load, name, name);
+  const { source, data: fields, error } = useAsyncRead(load, name, name);
   return {
     source,
     image: fields,

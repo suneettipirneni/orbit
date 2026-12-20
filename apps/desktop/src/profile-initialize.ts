@@ -1,4 +1,4 @@
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 
 try {
   const collection = await openAnkiCollection(process.argv[2], { create: true });

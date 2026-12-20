@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { lstat, mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { lstat, mkdir, rename, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import type { Call, Commands } from "@orbit/contracts";
@@ -8,8 +8,7 @@ import { listProfileBackups, resolveProfileBackup } from "../src/profile-backups
 import { inspectProfileBackup } from "../src/inspect-backup.ts";
 
 test("backup inventory orders regular archives and binds inspection to the selected file and collection", async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), "orbit-backup-files-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  const folder = testDirectory(t);
   let location = { folder, profile: "One", collectionId: "original" };
   const summary = {
     current: { notes: 2, cards: 3, reviews: 4, decks: 1 },

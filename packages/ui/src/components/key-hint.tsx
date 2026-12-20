@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import { Kbd } from "./ui/kbd";
 
-export function KeyHint({ keys, children }: { keys: readonly string[]; children: ReactNode }) {
+interface KeyHintProps {
+  /** Keys identifying the relevant entries. */
+  keys: readonly string[];
+  /** Content rendered inside this component. */
+  children: ReactNode;
+}
+
+export function KeyHint({ keys, children }: KeyHintProps) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
       {children}

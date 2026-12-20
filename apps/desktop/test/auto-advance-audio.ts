@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { root } from "@orbit/collection";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 
 const waitForAudio = process.argv[2] !== "no-wait";
 const nativeFocus = process.argv.includes("--native-focus");

@@ -19,10 +19,15 @@ export function readPreviewCursor(params: URLSearchParams): PreviewCursor | unde
 }
 
 interface State {
+  /** Identifier of the card shown in the preview. */
   id: number;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Which side to display. */
   side: "question" | "answer";
+  /** Answer text entered by the learner. */
   typed: string;
+  /** Failure to report for the current operation. */
   error: string;
 }
 type Action =

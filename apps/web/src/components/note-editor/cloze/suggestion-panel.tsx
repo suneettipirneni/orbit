@@ -8,15 +8,16 @@ import { useState } from "react";
 import { answerIndex, applySuggestion, type Passage } from "./selection";
 import { useClozeSuggestion } from "./use-cloze-suggestion";
 
-export function SuggestionPanel({
-  passage,
-  ordinal,
-  close,
-}: {
+interface SuggestionPanelProps {
+  /** Source text for the cloze suggestion. */
   passage: Passage;
+  /** Zero-based position in Anki's stored order. */
   ordinal: number;
+  /** Dismisses the current surface. */
   close: () => void;
-}) {
+}
+
+export function SuggestionPanel({ passage, ordinal, close }: SuggestionPanelProps) {
   const { source, result, retry } = useClozeSuggestion(passage.text);
   const [edited, setEdited] = useState<string>();
   const [error, setError] = useState("");

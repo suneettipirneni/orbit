@@ -3,9 +3,13 @@ import { useReducer, useOptimistic } from "react";
 import type { Commands } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 interface State {
+  /** Current stage of the operation. */
   phase: "idle" | "running" | "ready" | "applying";
+  /** Identifies the in-progress job for cancellation. */
   job?: string;
+  /** Latest result for batch optimization. */
   result?: Commands["optimizeAllPresets"]["output"];
+  /** Failure to report for the current operation. */
   error: string;
 }
 export function useBatchOptimization(deckId: number, runAction: RunAction, saved: () => void) {

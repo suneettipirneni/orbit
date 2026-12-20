@@ -1,7 +1,7 @@
 import { SelectField } from "@orbit/ui/components/select-field";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
 import { Input } from "@orbit/ui/components/ui/input";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { ChangeSearch } from "./change-filters";
 import { parseChangeQuery } from "./change-query";
@@ -41,6 +41,27 @@ function readMembers(input: { collectionId: string; id: string }, signal: AbortS
 function cardCount(n: number) {
   return n.toLocaleString() + (n === 1 ? " card" : " cards");
 }
+interface ResultsProps {
+  /** Input supplied to this operation. */
+  input: Comparison;
+  /** Narrows the results to matching items. */
+  filter: (input: Comparison) => void;
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Whether the desktop host is available. */
+  desktop: boolean;
+  /** Opens the matching cards in the browser. */
+  browse: (ids: number[]) => void;
+  /** Content to show when there are no matching items. */
+  empty: boolean;
+  /** Study sets available to the current profile. */
+  sets: SetSummary[];
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+  /** Restricts the view to the selected source. */
+  scopeTo: (id: string) => void;
+}
+
 export function Results({
   input,
   filter,
@@ -51,17 +72,7 @@ export function Results({
   sets,
   refresh,
   scopeTo,
-}: {
-  input: Comparison;
-  filter: (input: Comparison) => void;
-  profile: string;
-  desktop: boolean;
-  browse: (ids: number[]) => void;
-  empty: boolean;
-  sets: SetSummary[];
-  refresh: () => void;
-  scopeTo: (id: string) => void;
-}) {
+}: ResultsProps) {
   const { data, error } = useAsyncRead(compare, input, undefined, { keepPrevious: true });
   const pending = !error && input !== data?.input;
   const [message, notify] = useState("");
@@ -80,16 +91,17 @@ export function Results({
   const singleDay = new Date(shown.from).toDateString() === new Date(shown.to).toDateString();
   const ids = data?.ids ?? noCards;
   const cards = cardCount(ids.length);
-  const destination = useMemo(() => ({ collectionId, id: target }), [collectionId, target]);
+  const destination = { collectionId, id: target };
   const members = useAsyncRead(readMembers, destination, undefined, {
     enabled: dialog === "save" && !!target,
   });
-  const additions = useMemo(() => {
+  function getAdditions() {
     if (!target) return ids;
     if (!members.data) return [];
     const present = new Set(members.data.ids);
     return ids.filter((id) => !present.has(id));
-  }, [target, members.data, ids]);
+  }
+  const additions = getAdditions();
   const skipped = ids.length - additions.length;
   function update(changes: Partial<Comparison>) {
     notify("");

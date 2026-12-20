@@ -1,9 +1,11 @@
 import { useButtonAction, withCleanup } from "@orbit/react-hooks";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { request } from "../../lib/api";
 
 export interface SignInError {
+  /** Text to present to the user. */
   message: string;
+  /** Field to display or modify. */
   field?: "username" | "password";
 }
 
@@ -12,19 +14,19 @@ export function useSyncSignIn(close: () => void) {
   const { pending: busy, run } = useButtonAction();
   const [error, setError] = useState<SignInError>();
 
-  useEffect(
-    () => () => {
-      const ticket = attempt.current;
-      attempt.current = null;
-      if (ticket) void request("cancelSyncSignIn", { ticket }).catch(() => {});
-    },
-    [],
-  );
-
   async function submit(profile: string, version: string, username: string, password: string) {
     return run(async (signal) => {
       const ticket = crypto.randomUUID().replaceAll("-", "");
       attempt.current = ticket;
+      signal.addEventListener(
+        "abort",
+        () => {
+          if (attempt.current !== ticket) return;
+          attempt.current = null;
+          void request("cancelSyncSignIn", { ticket }).catch(() => {});
+        },
+        { once: true },
+      );
       setError(undefined);
 
       await withCleanup(

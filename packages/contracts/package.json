@@ -16,7 +16,7 @@
     "check": "tsrs -p tsconfig.json"
   },
   "dependencies": {
-    "@orbit/anki-renderer": "workspace:*",
+    "@orbit/anki.js": "workspace:*",
     "@orbit/sync-client": "workspace:*"
   }
 }

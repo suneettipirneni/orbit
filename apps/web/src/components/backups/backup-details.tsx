@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { Read } from "../../lib/async-content";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -17,24 +17,24 @@ import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import type { BackupFile, CollectionCounts } from "@orbit/contracts";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { dateTime, fileSize } from "./format";
 
 const inspect = (id: string, signal?: AbortSignal) => request("inspectBackup", { id }, signal);
-export function BackupPanel({
-  file,
-  profile,
-  current,
-  wide,
-  close,
-}: {
+interface BackupPanelProps {
+  /** File selected for this operation. */
   file: BackupFile;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Value in effect when this snapshot was taken. */
   current: CollectionCounts;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Dismisses the current surface. */
   close: () => void;
-}) {
-  const { source: read, fields, error } = useBrowserDetails(inspect, file.id, 0);
+}
+
+export function BackupPanel({ file, profile, current, wide, close }: BackupPanelProps) {
+  const { source: read, data: fields, error } = useAsyncRead(inspect, file.id, 0);
   const { pending: busy, run: execute } = useButtonAction();
   const [failure, setFailure] = useState("");
   function act(action: "restoreBackup" | "backupFolder") {

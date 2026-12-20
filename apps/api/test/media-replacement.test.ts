@@ -1,16 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import {
-  mkdtemp,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  symlink,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { Call, Commands } from "@orbit/contracts";
@@ -18,8 +8,7 @@ import { listMedia } from "../src/media-inventory.ts";
 import { replaceMedia } from "../src/media-replacement.ts";
 
 async function fixture(t: TestContext) {
-  const base = await mkdtemp(join(tmpdir(), "orbit-media-replace-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   const directory = join(base, "collection.media");
   await mkdir(directory);
   const name = "Area & Angles.svg",

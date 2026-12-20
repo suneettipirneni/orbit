@@ -1,27 +1,28 @@
 import { DeckMark } from "./deck-mark";
-import { memo } from "react";
+
 import { Pressable, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Icon, State, s, color, cardInset } from "./ui";
 import { useDeckRoutes } from "./layout";
 import type { CardRow } from "./collection";
-export const Row = memo(function Row({
-  item,
-  selecting,
-  status,
-  disabled,
-  inDeck,
-  selected,
-  select,
-}: {
+interface RowProps {
+  /** Whether this item belongs to the current selection. */
   selected: boolean;
+  /** Whether batch selection is active. */
   selecting?: boolean;
+  /** Current progress or outcome. */
   status?: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled?: boolean;
+  /** Reports the chosen item to the owner. */
   select?: (id: string) => void;
+  /** Entry being rendered. */
   item: CardRow;
+  /** Whether to display the row in a deck context. */
   inDeck: boolean;
-}) {
+}
+
+export function Row({ item, selecting, status, disabled, inDeck, selected, select }: RowProps) {
   const routes = useDeckRoutes();
   const large = useWindowDimensions().fontScale > 1.4;
   return (
@@ -70,4 +71,4 @@ export const Row = memo(function Row({
       {!select && <Icon name="chevron.right" tint={color.muted} size={12} />}
     </Pressable>
   );
-});
+}

@@ -1,15 +1,16 @@
 import { Clock3 } from "lucide-react";
 import { useReviewTimer } from "./use-review-timer";
 
-export function ReviewTimer({
-  elapsedMs,
-  paused,
-  limitSeconds,
-}: {
+interface ReviewTimerProps {
+  /** Time already spent on this turn in milliseconds. */
   elapsedMs: number;
+  /** Whether automatic activity is paused. */
   paused: boolean;
+  /** Maximum displayed duration in seconds. */
   limitSeconds: number;
-}) {
+}
+
+export function ReviewTimer({ elapsedMs, paused, limitSeconds }: ReviewTimerProps) {
   const seconds = useReviewTimer(elapsedMs, paused, limitSeconds);
   const label = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (

@@ -11,16 +11,25 @@ import {
 } from "@orbit/contracts";
 export type { SimulationResult } from "@orbit/contracts";
 export interface SimulationOptions extends ForecastOptions {
+  /** Identifier of the deck in the collection. */
   deckId: number;
 }
 interface SimulationConfig extends FsrsConfig {
+  /** Upper bound on the review interval in days. */
   maximumReviewInterval: number;
+  /** Order in which due cards are presented. */
   reviewOrder: string;
+  /** Assumed recall rate for older review history. */
   historicalRetention: number;
+  /** Delays between initial learning steps. */
   learnSteps: number[];
+  /** Delays used after a failed review. */
   relearnSteps: number[];
+  /** Relative workload weights for each weekday. */
   easyDaysPercentages: number[];
+  /** How to handle a card that reaches the leech threshold. */
   leechAction: string;
+  /** Lapses required before a card is treated as a leech. */
   leechThreshold: number;
 }
 function shortSteps(steps: number[]) {

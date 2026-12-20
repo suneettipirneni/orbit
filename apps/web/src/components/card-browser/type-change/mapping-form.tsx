@@ -3,6 +3,23 @@ import type { TypeChangeScope, TypeMapping, TypeConversion } from "@orbit/contra
 import { MappingGroup } from "./mapping-group";
 import type { CardBatch } from "../use-card-batch";
 
+interface MappingFormProps {
+  /** Restricts which records the operation can affect. */
+  scope: TypeChangeScope;
+  /** Correspondence between source and target fields. */
+  mapping: TypeMapping;
+  /** Group of records to process together. */
+  batch: CardBatch;
+  /** Destination of the current operation. */
+  target: number;
+  /** Values in display order. */
+  values: TypeConversion;
+  /** Reports the edited value to the owner. */
+  change: (next: TypeConversion) => void;
+  /** Whether this behavior is active. */
+  enabled: boolean;
+}
+
 export function MappingForm({
   scope,
   mapping,
@@ -11,15 +28,7 @@ export function MappingForm({
   values,
   change,
   enabled,
-}: {
-  scope: TypeChangeScope;
-  mapping: TypeMapping;
-  batch: CardBatch;
-  target: number;
-  values: TypeConversion;
-  change: (next: TypeConversion) => void;
-  enabled: boolean;
-}) {
+}: MappingFormProps) {
   const { fields, cards } = values;
   const unused = mapping.sources.filter((_, i) => !fields.includes(i));
   const destination = scope.types.find((t) => t.id === target)!.name;

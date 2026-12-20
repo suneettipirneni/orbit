@@ -1,3 +1,4 @@
+import { useBroadcast } from "../../lib/use-broadcast";
 // A review window can show a question while its picture is still on the
 // way. The workspace hears about completed files first. It sends their
 // local keys to the review window, which intersects that list with the
@@ -5,9 +6,9 @@
 // the card frame. This avoids reloading the question for every file in
 // a large import and hides unrelated filenames from card scripts.
 
-import type { AnkiCardHandle, RenderedFace } from "@orbit/anki-renderer";
+import type { AnkiCardHandle, RenderedFace } from "@orbit/anki.js/react";
 import { reviewMedia, useReviewMediaAvailability } from "@orbit/study-sync/react";
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { request } from "../../lib/api";
 import { mediaChannel } from "./media-channel";
 
@@ -21,21 +22,16 @@ export function useReviewMedia(
   face?: RenderedFace,
 ) {
   const [revision, installed] = useState(0);
-  const { keys: visible, names } = useMemo(() => visibleMedia(question, face), [question, face]);
-  useEffect(() => {
-    if (!visible.size) return;
-    const channel = mediaChannel();
-    channel.onmessage = ({ data }) => {
-      if (!Array.isArray(data)) return;
-      // Never disclose unrelated filenames to a sandboxed card template.
-      const matches = data.filter((key) => visible.has(key));
-      if (matches.length) {
-        frame.current?.refreshMedia(matches.map((key) => key.slice(6)));
-        installed((previous) => previous + 1);
-      }
-    };
-    return () => channel.close();
-  }, [frame, visible]);
+  const { keys: visible, names } = visibleMedia(question, face);
+  useBroadcast(visible.size ? mediaChannel : null, (data) => {
+    if (!Array.isArray(data)) return;
+    // Never disclose unrelated filenames to a sandboxed card template.
+    const matches = data.filter((key) => visible.has(key));
+    if (matches.length) {
+      frame.current?.refreshMedia(matches.map((key) => key.slice(6)));
+      installed((previous) => previous + 1);
+    }
+  });
   return useReviewMediaAvailability(names, revision, check);
 }
 

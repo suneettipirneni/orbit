@@ -1,9 +1,13 @@
 import { insertCloze } from "./insert-cloze";
 
 export interface Passage {
+  /** Field to display or modify. */
   field: HTMLElement;
+  /** Text displayed for this entry. */
   text: string;
+  /** Beginning of the selected range. */
   start: number;
+  /** Field content with markup preserved. */
   html: string;
 }
 

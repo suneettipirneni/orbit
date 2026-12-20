@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import type { ReactNode } from "react";
 import { Read } from "../../../lib/async-content";
 import { LabeledField } from "@orbit/ui/components/labeled-field";
@@ -10,23 +10,34 @@ import { useReducer } from "react";
 import { X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
-import { submitCommand, type DeckOrganization, type DeckRow } from "@orbit/contracts";
+import {
+  joinDeckPath,
+  normalizeDeckLeaf,
+  submitCommand,
+  type DeckOrganization,
+  type DeckRow,
+} from "@orbit/contracts";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../../card-browser/use-note-fields";
 import { BranchPreview } from "./branch-preview";
 
 interface Props {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Decks included in this organize panel. */
   decks: DeckRow[];
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: (path: string, originalPath: string, ticket?: string) => void;
+  /** Restores focus to the originating control. */
   returnFocus?: () => HTMLElement | null;
 }
 const load = (deckId: number, signal?: AbortSignal) =>
   request("organizeDeckOptions", { deckId }, signal);
 export function OrganizePanel(props: Props) {
-  const { source: read } = useBrowserDetails(load, props.deckId, 0);
+  const { source: read } = useAsyncRead(load, props.deckId, 0);
   const frame = (message: ReactNode) => (
     <DetailDrawer
       open
@@ -53,11 +64,19 @@ export function OrganizePanel(props: Props) {
   );
 }
 interface Draft {
+  /** Name identifying this organize panel. */
   name: string;
+  /** Identifier of the immediate parent deck. */
   parentId: number | null;
+  /** Failure to report for the current operation. */
   error: string;
 }
-function DeckForm({
+interface DeckFormProps extends Props {
+  /** Original deck form input before local changes. */
+  source: DeckOrganization;
+}
+
+export function DeckForm({
   source,
   wide,
   close,
@@ -65,7 +84,7 @@ function DeckForm({
   deckId,
   decks,
   returnFocus,
-}: Props & { source: DeckOrganization }) {
+}: DeckFormProps) {
   const { pending: busy, run: execute } = useButtonAction();
   const [draft, patch] = useReducer((s: Draft, p: Partial<Draft>) => ({ ...s, ...p }), {
     name: source.name,
@@ -73,8 +92,8 @@ function DeckForm({
     error: "",
   });
   const parent = source.parents.find((entry) => entry.id === draft.parentId);
-  const name = draft.name.replace(/^[\s:]+|[\s:]+$/g, "").normalize("NFC");
-  const path = parent ? parent.path + "::" + name : name;
+  const name = normalizeDeckLeaf(draft.name);
+  const path = joinDeckPath(parent?.path, name);
   const valid = !!name && !draft.name.includes("::") && path !== source.path;
   async function submit() {
     if (!valid) return;

@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useStudyEvent } from "./use-study-event";
+import { useEffect, useState } from "react";
 import { Alert, AppState } from "react-native";
 import { db, type Grade } from "./collection";
 
@@ -17,36 +18,33 @@ export function useWatchReview(
   rate: (grade: Grade) => void,
 ) {
   const [nearby, setNearby] = useState(false);
-  const press = useEffectEvent((event: { token: string; action: Grade | "reveal" }) => {
+  useStudyEvent("onWatchReview", (event) => {
     if (!token || busy || event.token !== token) return;
     // Reuse the on-screen controls' transition lock, sync receipts and undo.
     if (event.action === "reveal") {
       if (!revealed) reveal();
     } else if (revealed) rate(event.action);
   });
+  useStudyEvent("onWatchPair", ({ id }) => {
+    if (!id) {
+      setNearby(false);
+      Alert.alert("Remote unavailable", "Check Bluetooth and Orbit’s Bluetooth permission.");
+      return;
+    }
+    Alert.alert(
+      "Allow Apple Watch?",
+      "Allow the nearby watch to reveal and rate cards for this review?",
+      [
+        { text: "Cancel", style: "cancel", onPress: () => setNearby(false) },
+        { text: "Allow", onPress: () => db.approveWatch(id) },
+      ],
+    );
+  });
   useEffect(() => {
-    const control = db.addListener("onWatchReview", (event) => press(event));
-    const pair = db.addListener("onWatchPair", ({ id }) => {
-      if (!id) {
-        setNearby(false);
-        Alert.alert("Remote unavailable", "Check Bluetooth and Orbit’s Bluetooth permission.");
-        return;
-      }
-      Alert.alert(
-        "Allow Apple Watch?",
-        "Allow the nearby watch to reveal and rate cards for this review?",
-        [
-          { text: "Cancel", style: "cancel", onPress: () => setNearby(false) },
-          { text: "Allow", onPress: () => db.approveWatch(id) },
-        ],
-      );
-    });
     const state = AppState.addEventListener("change", (next) => {
       if (next === "background") setNearby(false);
     });
     return () => {
-      control.remove();
-      pair.remove();
       state.remove();
       publish(null);
     };

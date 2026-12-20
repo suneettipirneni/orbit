@@ -2,6 +2,21 @@ import { Button } from "@orbit/ui/button";
 import { Field, FieldContent, FieldTitle, FieldDescription } from "@orbit/ui/components/ui/field";
 import type { useRetentionWorkload } from "./use-retention-workload";
 
+interface RetentionWorkloadProps {
+  /** Current state of the retention workload. */
+  state: ReturnType<typeof useRetentionWorkload>["state"];
+  /** Identifies equivalent reads in the query cache. */
+  cacheKey: string;
+  /** Value preceding the change. */
+  before: number;
+  /** Value following the change. */
+  after: number;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Estimates workload for the chosen retention target. */
+  estimate: () => void;
+}
+
 export function RetentionWorkload({
   state,
   cacheKey,
@@ -9,14 +24,7 @@ export function RetentionWorkload({
   after,
   disabled,
   estimate,
-}: {
-  state: ReturnType<typeof useRetentionWorkload>["state"];
-  cacheKey: string;
-  before: number;
-  after: number;
-  disabled: boolean;
-  estimate: () => void;
-}) {
+}: RetentionWorkloadProps) {
   const baseline = Math.round(before);
   const target = Math.round(after);
   const current = state.key === cacheKey;

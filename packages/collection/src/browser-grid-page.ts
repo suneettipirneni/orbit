@@ -1,6 +1,28 @@
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import type { BrowserPage } from "@orbit/contracts";
 
+// Both queries alias the displayed card as c. For a note this is the first
+// sibling, even when a different sibling matched the search.
+const cardData = "iif(json_valid(c.data), c.data, '{}')";
+export const gridScheduleColumns = `coalesce(json_extract(${cardData}, '$.pos'),
+    CASE WHEN c.type = 0 THEN c.due END) AS originalPosition,
+  json_extract(${cardData}, '$.d') AS difficulty,
+  json_extract(${cardData}, '$.s') AS stability`;
+
+export function gridSchedule({
+  originalPosition,
+  difficulty,
+  stability,
+}: Record<string, SQLOutputValue>) {
+  // FSRS memory state is meaningful only when both values are present.
+  const memory = typeof difficulty === "number" && typeof stability === "number";
+  return {
+    originalPosition: originalPosition === null ? null : Number(originalPosition),
+    difficulty: memory ? difficulty : null,
+    stability: memory ? stability : null,
+  };
+}
+
 export async function readBrowserGridPage<P extends BrowserPage<{ id: number }>, R>(
   path: string,
   sql: string,

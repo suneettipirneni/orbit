@@ -1,57 +1,23 @@
-import { useWatchReview } from "../src/use-watch-review";
+import { deckLeaf } from "@orbit/contracts";
 import { useHeaderHeight } from "expo-router/react-navigation";
-import { usePreference } from "../src/preferences";
 import { handoffMessages, useReviewHandoff } from "@orbit/study-sync/react";
-import { maxFlightMs, stackLayers } from "../src/review-swipe";
-import { retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
-import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
-import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
-import { useMutation } from "@orbit/sync-client/react";
-import {
-  Suspense,
-  use,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useOptimistic,
-  useState,
-} from "react";
+import { stackLayers } from "../src/review-swipe";
+import { retainedAnswerNotice } from "@orbit/contracts/study-review";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useAsyncRead, type ReadResult } from "@orbit/react-hooks";
+import { useEffect, Suspense, use, useState } from "react";
 import { AccessibilityInfo, Platform, Text, View, useWindowDimensions } from "react-native";
-import Animated, {
-  FadeInDown,
-  ReduceMotion,
-  useReducedMotion,
-  ZoomIn,
-} from "react-native-reanimated";
-import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
+import Animated, { FadeInDown, ReduceMotion, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  db,
-  reviewer,
-  message,
-  firstTurn,
-  nextTurn,
-  type Grade,
-  type Turn,
-} from "../src/collection";
+import { firstTurn, type Turn } from "../src/collection";
 import { Button, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
-import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
-import { reviewSteps } from "../src/review-steps";
-import { reviewWrite } from "../src/review-write";
+import { useReviewSession } from "../src/use-review-session";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReviewCard } from "../src/review-card";
 import { StudyStats } from "../src/study-stats";
 import { StudyActions } from "../src/study-controls";
 import { ReviewKeys } from "../src/review-keys";
 import { OrbitPlanet } from "../src/artwork";
-
-const gradeImpact = {
-  again: ImpactFeedbackStyle.Heavy,
-  hard: ImpactFeedbackStyle.Rigid,
-  good: ImpactFeedbackStyle.Light,
-  easy: ImpactFeedbackStyle.Soft,
-} satisfies Record<Grade, ImpactFeedbackStyle>;
 
 const celebrate = ZoomIn.springify()
   .damping(15)
@@ -62,21 +28,26 @@ const showActions = FadeInDown.duration(260)
   .withInitialValues({ opacity: 0.3, transform: [{ translateY: 14 }] })
   .reduceMotion(ReduceMotion.System);
 
-export default function Review() {
-  const { deck, name, session } = useLocalSearchParams<{
-    deck: string;
-    name: string;
-    session?: string;
-  }>();
-  return <StartReview key={session ?? deck} deck={deck} session={session} name={name} />;
+interface ReviewParams {
+  /** Deck name or path in the collection. */
+  deck: string;
+  /** Deck name used to resolve its path and artwork. */
+  name: string;
+  /** Identifier for the current session. */
+  session?: string;
+}
+
+export function Review() {
+  const params = useLocalSearchParams<{ [K in keyof ReviewParams]: ReviewParams[K] }>();
+  return <StartReview key={params.session ?? params.deck} {...params} />;
 }
 
 type InitialTurn = Promise<ReadResult<Turn | null>>;
-function openTurn({ deck, session }: { deck: string; session?: string }) {
+function openTurn([deck, session]: readonly [string, string | undefined]) {
   return firstTurn(deck, session);
 }
-function StartReview({ deck, session, name }: { deck: string; session?: string; name: string }) {
-  const key = useMemo(() => ({ deck, session }), [deck, session]);
+export function StartReview({ deck, session, name }: ReviewParams) {
+  const key = [deck, session] as const;
   const { source } = useAsyncRead(openTurn, key);
   return (
     <Suspense fallback={<ReviewLoading />}>
@@ -85,183 +56,60 @@ function StartReview({ deck, session, name }: { deck: string; session?: string; 
   );
 }
 
-function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initial: InitialTurn }) {
-  const ready = use(initial);
-  const [turn, set] = useState(ready.data ?? null);
-  const activity = useId();
-  const session = ready.data?.id ?? activity;
-  const answer = useMutation(
-    ({ id, grade }: { id: string; grade: Grade }) =>
-      submitGrade(
-        id,
-        (ticket) => reviewer.grade(ticket, grade, session),
-        (ticket) => reviewer.gradeResult(ticket, grade, session),
-      ),
-    {
-      id: turn?.id,
-      ...reviewWrite,
-    },
-  );
-  const [revealed, reveal] = useState(false);
-  const [answers, count] = useState(0);
-  const [retained, setRetained] = useState(0);
-  const [receipts, setReceipts] = useState<number[]>([]);
-  const bury = useMutation((id: string) => reviewer.buryReview(id), reviewWrite);
-  const undoRating = useMutation((step: number) => reviewer.undoReview(step), reviewWrite);
-  const [error, fail] = useState(ready.error ?? "");
-  const { pending: busy, run } = useButtonAction();
-  // A queued React transition can outlive the grade animation. Keep its
-  // feedback attached to the exact presentation that was answered.
-  const [rating, select] = useOptimistic<{ id: string; grade: Grade } | null>(null);
-  const selected = rating && rating.id === turn?.id ? rating.grade : undefined;
-  const haptics = usePreference("haptics");
-  const reduceMotion = useReducedMotion();
-  const focused = useIsFocused();
-  const remaining = turn?.remaining ?? 0;
-  useEffect(() => {
-    if (!busy || error) db.reviewActivity(activity, answers, focused && !error ? remaining : 0);
-  }, [activity, answers, busy, error, focused, remaining]);
-  useEffect(() => () => db.reviewActivity(activity, 0, 0), [activity]);
+interface ReviewTurnProps {
+  /** Deck name or path in the collection. */
+  deck: string;
+  /** Deck name used to resolve its path and artwork. */
+  name: string;
+  /** Starting value before any local edits. */
+  initial: InitialTurn;
+}
+
+function useSolidControls() {
   const [solid, setSolid] = useState(!glassAvailable);
-
-  const header = useHeaderHeight();
-  const { bottom, left, right } = useSafeAreaInsets();
-  const { width, height, fontScale } = useWindowDimensions();
-  const safeWidth = width - left - right;
-  const spacious = safeWidth >= 640 && height >= 530;
-  const layers = stackLayers(remaining);
-  const step = height < 580 ? 2 : 3.5;
-  const sideControls = Platform.OS === "ios" && !Platform.isPad && width > height;
-  const compactRatings =
-    sideControls || height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
-  const short = sideControls || height < 500 || (fontScale > 1.6 && height < 660);
-
-  const present = useCallback((next: Turn | null) => {
-    reveal(false);
-    set(next);
-    fail("");
-  }, []);
-  const retain = useCallback((steps: number[], progress?: ReviewProgress) => {
-    if (progress) {
-      count(progress.answers);
-      setRetained(progress.retainedAnswers);
-    }
-    setReceipts((local) => reviewSteps(local, steps, "refresh"));
-  }, []);
-  const change = useReviewChanges(
-    deck,
-    session,
-    turn,
-    focused && !busy,
-    present,
-    set,
-    retain,
-    fail,
-  );
-  const latest = receipts[0];
-  // A Home Screen action has already committed on the collection actor.
-  // Adopt the issued turn directly so returning to Orbit preserves its timer.
-  useEffect(() => {
-    const listener = db.addListener("onHomeReview", (event) => {
-      if (event.activity !== activity) return;
-      const { action, steps, page } = event;
-      if (action === "reveal") return reveal(true);
-      if (action === "error") return fail("This review changed. Reload the current card.");
-      count((n) => n + 1);
-      setReceipts((local) => reviewSteps(local, steps, "grade"));
-      if (!page) return fail("Rating saved. Reload to continue studying.");
-      const next: Turn | undefined = JSON.parse(page).turn;
-      if (next) next.face.media = db.studyMedia;
-      present(next ?? null);
-    });
-    return () => {
-      listener.remove();
-      db.homeReview(activity, null);
-    };
-  }, [activity, present]);
-  useEffect(() => {
-    if (!focused || !turn || error || change || busy) {
-      db.homeReview(activity, null);
-      return;
-    }
-    const { front, back, css } = turn.face;
-    db.homeReview(
-      activity,
-      JSON.stringify({
-        session,
-        deck,
-        reviewed: answers,
-        revealed,
-        turn: {
-          id: turn.id,
-          remaining: turn.remaining,
-          intervals: turn.intervals,
-          face:
-            front.length + back.length + css.length <= 2_000_000 ? { front, back, css } : undefined,
-        },
-      }),
-    );
-  }, [activity, session, deck, answers, turn, revealed, focused, error, change, busy]);
-  const load = () => nextTurn(deck).then(present);
   useEffect(() => {
     if (!glassAvailable) return;
     const sub = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setSolid);
     void AccessibilityInfo.isReduceTransparencyEnabled().then(setSolid);
     return () => sub.remove();
   }, []);
-  function deferCard() {
-    if (!turn || change) return;
-    run(async (signal) => {
-      try {
-        await bury.run(turn.id);
-        if (signal.aborted) return;
-        // Anki's newest undo item is now a burial. Hiding Undo rating
-        // prevents it from targeting an older answer across that boundary.
-        setReceipts([]);
-        await load();
-      } catch (e) {
-        fail(message(e));
-      }
-    });
-  }
-  function showAnswer() {
-    if (!focused || busy || change || revealed) return;
-    reveal(true);
-    if (haptics) void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
-  }
-  async function applyRating(grade: Grade | undefined, signal: AbortSignal) {
-    if (grade && turn) {
-      // Acknowledge the accepted rating without delaying or failing the grade.
-      if (haptics) void impactAsync(gradeImpact[grade]).catch(() => {});
-      if (!reduceMotion) select({ id: turn.id, grade });
-      // Save immediately, but let rating feedback finish before nextTurn
-      // issues another card and starts its timer.
-      const [steps] = await Promise.all([
-        answer.run({ id: turn.id, grade }),
-        reduceMotion ? undefined : new Promise<void>((resolve) => setTimeout(resolve, maxFlightMs)),
-      ]);
-      if (signal.aborted) return;
-      count((n) => n + 1);
-      setReceipts((local) => reviewSteps(local, steps, "grade"));
-    } else if (!grade && latest) {
-      await undoRating.run(latest);
-      if (signal.aborted) return;
-      count((n) => n - 1);
-      setReceipts((local) => local.filter((step) => step !== latest));
-    }
-    if (!signal.aborted) await load();
-  }
-  function rate(grade?: Grade) {
-    if (change) return;
-    run((signal) => applyRating(grade, signal).catch((e) => fail(message(e))));
-  }
-  const remote = useWatchReview(
-    focused && !error ? (turn?.id ?? null) : null,
+
+  return solid;
+}
+
+export function ReviewTurn({ deck, name, initial }: ReviewTurnProps) {
+  const {
+    turn,
+    answers,
+    retained,
     revealed,
-    busy || !!change,
+    selected,
+    focused,
+    busy,
+    error,
+    change,
+    remote,
+    undo,
+    canUndo,
+    deferCard,
     showAnswer,
     rate,
-  );
+    retry,
+  } = useReviewSession(deck, use(initial));
+
+  const header = useHeaderHeight();
+  const { bottom, left, right } = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const safeWidth = width - left - right;
+  const spacious = safeWidth >= 640 && height >= 530;
+  const layers = stackLayers(turn?.remaining ?? 0);
+  const step = height < 580 ? 2 : 3.5;
+  const sideControls = Platform.OS === "ios" && !Platform.isPad && width > height;
+  const compactRatings =
+    sideControls || height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
+  const short = sideControls || height < 500 || (fontScale > 1.6 && height < 660);
+
+  const solid = useSolidControls();
   const mediaNotice = turn && !change && (
     <ReviewMediaNotice
       key={turn.id}
@@ -276,7 +124,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     <>
       <Stack.Screen
         options={{
-          title: turn?.deckName.split("::").at(-1) || name || "Study",
+          title: (turn && deckLeaf(turn.deckName)) || name || "Study",
           scrollEdgeEffects: { top: "soft" },
           headerTransparent: true,
         }}
@@ -302,12 +150,12 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         <Stack.Toolbar.Button
           icon="arrow.uturn.backward"
           accessibilityLabel="Undo rating"
-          onPress={() => rate()}
-          disabled={!latest || busy || !!change}
+          onPress={undo}
+          disabled={!canUndo}
         />
       </Stack.Toolbar>
       {error ? (
-        <LoadError error={error} retry={() => run(() => load().catch((e) => fail(message(e))))} />
+        <LoadError error={error} retry={retry} />
       ) : turn ? (
         <View style={{ flex: 1, backgroundColor: color.canvas }}>
           {focused && (
@@ -387,11 +235,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                     <Text accessibilityRole="alert" style={[s.sub, { textAlign: "center" }]}>
                       {change.message}
                     </Text>
-                    <Button
-                      label={change.action}
-                      disabled={busy}
-                      press={() => run(() => load().catch((e) => fail(message(e))))}
-                    />
+                    <Button label={change.action} disabled={busy} press={retry} />
                   </View>
                 ) : (
                   <StudyActions
@@ -430,7 +274,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
 
 // Mount this subscription only once the queue ends. The active card
 // does not need to render again when an upload is acknowledged.
-function ReviewHandoffNotice() {
+export function ReviewHandoffNotice() {
   const reason = useReviewHandoff();
   return (
     reason && (
@@ -441,7 +285,7 @@ function ReviewHandoffNotice() {
   );
 }
 
-function ReviewLoading() {
+export function ReviewLoading() {
   return (
     <View
       accessible
@@ -454,3 +298,5 @@ function ReviewLoading() {
     </View>
   );
 }
+
+export default Review;

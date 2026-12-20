@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { Button } from "@orbit/ui/button";
@@ -17,40 +17,17 @@ function readSteps(input: ChangeHistory, signal: AbortSignal) {
   return request("changeHistory", input, signal);
 }
 
-export function ChangeTimeline({
-  row,
-  comparison,
-  singleDay,
-}: {
+interface ChangeTimelineProps {
+  /** Current record in the table. */
   row: TimeRow;
+  /** Range and scope of the snapshots being compared. */
   comparison: Comparison;
+  /** Whether the range covers one study day. */
   singleDay: boolean;
-}) {
-  const [whole, setWhole] = useState(false);
-  const [page, setPage] = useState(0);
-  const { from, to, setId, collectionId } = comparison;
-  const input = useMemo(
-    () => ({
-      from,
-      to,
-      setId,
-      collectionId,
-      page,
-      ref: row.ref,
-      field: whole ? undefined : row.field,
-    }),
-    [from, to, setId, collectionId, page, row, whole],
-  );
-  const shown = whole || row.steps > 1;
-  const { data, error } = useAsyncRead(readSteps, input, undefined, { enabled: shown });
+}
+
+function useVisibleTimeline(data: Awaited<ReturnType<typeof readSteps>> | undefined) {
   const timeline = useRef<HTMLDivElement>(null);
-  const count = whole ? row.cardSteps : row.steps;
-  const start = page * historyPageSize;
-  const end = Math.min(start + historyPageSize, count);
-  function changeScope(all: boolean) {
-    setWhole(all);
-    setPage(0);
-  }
   useLayoutEffect(() => {
     // Reveal the first steps even when the disclosure was at the bottom of the grid.
     const panel = timeline.current?.closest(".tm-inspector");
@@ -63,6 +40,32 @@ export function ChangeTimeline({
     if (room > 0 && overflow > 0) viewport.scrollTop += Math.min(room, overflow);
   }, [data]);
 
+  return timeline;
+}
+
+export function ChangeTimeline({ row, comparison, singleDay }: ChangeTimelineProps) {
+  const [whole, setWhole] = useState(false);
+  const [page, setPage] = useState(0);
+  const { from, to, setId, collectionId } = comparison;
+  const input = {
+    from,
+    to,
+    setId,
+    collectionId,
+    page,
+    ref: row.ref,
+    field: whole ? undefined : row.field,
+  };
+  const shown = whole || row.steps > 1;
+  const { data, error } = useAsyncRead(readSteps, input, undefined, { enabled: shown });
+  const count = whole ? row.cardSteps : row.steps;
+  const start = page * historyPageSize;
+  const end = Math.min(start + historyPageSize, count);
+  function changeScope(all: boolean) {
+    setWhole(all);
+    setPage(0);
+  }
+  const timeline = useVisibleTimeline(data);
   if (!shown)
     return (
       <Button variant="link" size="sm" className="mt-1" onClick={() => changeScope(true)}>

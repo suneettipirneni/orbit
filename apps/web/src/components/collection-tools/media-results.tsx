@@ -15,19 +15,20 @@ import { Button } from "@orbit/ui/button";
 import type { MediaCheck } from "@orbit/contracts";
 import { fileSize } from "../backups/format";
 import { ResultsTable } from "./results-table";
-export function MediaResults({
-  data,
-  browse,
-  trash,
-  restore,
-  toolbarHeader,
-}: {
+interface MediaResultsProps {
+  /** Snapshot used to render the media results. */
   data: MediaCheck;
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
+  /** Moves selected files to the trash. */
   trash: (ids: string[]) => void;
+  /** Restores the selected item. */
   restore: () => void;
+  /** Content displayed above the result toolbar. */
   toolbarHeader?: ReactNode;
-}) {
+}
+
+export function MediaResults({ data, browse, trash, restore, toolbarHeader }: MediaResultsProps) {
   const [selected, select] = useState<string[]>([]);
   const rows = [...data.missing.map((name) => ({ name, id: "", size: null })), ...data.unused];
   const actions = (

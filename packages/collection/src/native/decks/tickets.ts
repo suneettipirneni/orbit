@@ -18,7 +18,9 @@ export function ticketBook<T>(label: string) {
   };
 }
 export interface Applied {
+  /** Position within the current sequence. */
   step?: number;
+  /** Whether the change has been reversed. */
   undone?: boolean;
 }
 export function undoStatus(core: CoreCollection) {

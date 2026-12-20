@@ -1,21 +1,22 @@
 import { createSyncClient } from "../client.ts";
 import { createProfilePause, type PauseStorage } from "../profile/pause.ts";
 import type { RowBatch } from "../queries/types.ts";
+import type { AttachmentPage } from "../types.ts";
 import type { ConflictHost } from "../conflicts/types.ts";
 
-interface AttachmentPage {
-  entries: { cursor: number; name: string; previous: string | null; incoming: string | null }[];
-  next: number | null;
-}
-
 export interface ExpoProfile {
+  /** Registers a listener for host updates. */
   addListener(
     event: "onTablesChanged",
     listener: (change: { tables: string[]; rows?: RowBatch }) => void,
   ): { remove(): void };
+  /** Native bridge for pause. */
   orbitPause(paused: boolean | null): Promise<boolean | null>;
+  /** Native bridge for journal. */
   orbitJournal(request: string): Promise<string>;
+  /** Native bridge for media journal. */
   orbitMediaJournal(request: string): Promise<string>;
+  /** Exports a conflicting media version for comparison. */
   exportMediaConflict(cursor: number, digest: string): Promise<string>;
 }
 

@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { Commands, NoteDetails } from "@orbit/contracts";
@@ -15,8 +14,7 @@ for (const normalization of ["normalized", "raw"]) {
   test(
     "Node inspector and duplicate results agree with Anki for " + normalization + " fields",
     async (t) => {
-      const dir = await mkdtemp(join(tmpdir(), "orbit-inspector-read-"));
-      t.after(() => rm(dir, { recursive: true, force: true }));
+      const dir = testDirectory(t);
       const path = join(dir, "collection.anki2");
       const expected: {
         details: [number, NoteDetails][];

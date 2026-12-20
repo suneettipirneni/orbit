@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
@@ -9,8 +9,7 @@ import { sidebarCatalog, sidebarSearch } from "../src/native/browser/sidebar.ts"
 import { seedSidebar } from "./fixtures/browser-sidebar.ts";
 
 test("browser sources query the registered tag tree, note model ordinals and nonempty fields", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-sidebar-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   await mkdir(join(dir, "profile"));
   const path = join(dir, "profile", "collection.anki2");
   const { fern, moss, quartz, shale } = seedSidebar(path);

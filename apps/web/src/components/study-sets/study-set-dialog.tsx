@@ -34,8 +34,39 @@ function localDate(value: number) {
 }
 
 export interface SetDialog {
+  /** Operation the dialog will perform. */
   op: Operation;
+  /** Identifiers included in this selection. */
   ids: number[];
+}
+
+interface StudySetDialogProps {
+  /** Active dialog and its input. */
+  dialog: SetDialog;
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Reports whether the dialog is waiting for an operation. */
+  wait: (busy: boolean) => void;
+  /** Snapshot used to populate the details view. */
+  info: Info;
+  /** Current selection in the study set dialog. */
+  active?: Source;
+  /** Heading shown to the user. */
+  title?: string;
+  /** Determines how to interpret the current input. */
+  mode: CardSearch["mode"];
+  /** Failure to report for the current operation. */
+  error?: string;
+  /** Reports an error to the surrounding view. */
+  fail: (message: string) => void;
+  /** Dismisses the current surface. */
+  close: () => void;
+  /** Opens the matching cards in the browser. */
+  browse: (scope: SetScope) => Promise<void>;
+  /** Group of records to process together. */
+  batch: CardBatch;
+  /** Leaves the current view. */
+  exit: () => void;
 }
 
 export function StudySetDialog({
@@ -52,21 +83,7 @@ export function StudySetDialog({
   browse,
   batch,
   exit,
-}: {
-  dialog: SetDialog;
-  busy: boolean;
-  wait: (busy: boolean) => void;
-  info: Info;
-  active?: Source;
-  title?: string;
-  mode: CardSearch["mode"];
-  error?: string;
-  fail: (message: string) => void;
-  close: () => void;
-  browse: (scope: SetScope) => Promise<void>;
-  batch: CardBatch;
-  exit: () => void;
-}) {
+}: StudySetDialogProps) {
   const { op, ids } = dialog;
   const [name, rename] = useState(() =>
     op === "rename" ? (title ?? "") : op === "share" ? title || "Selected cards" : "",

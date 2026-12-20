@@ -1,5 +1,5 @@
 import { webStudy } from "./study/web.ts";
-import { ankiAssetsDirectory } from "@orbit/anki-renderer/node";
+import { ankiAssetsDirectory } from "@orbit/anki.js/node";
 import { exportSession } from "./export-session.ts";
 import { batchReader } from "./batch-reader.ts";
 import { collectionReads } from "./collection-reads.ts";
@@ -17,9 +17,13 @@ import type {
 } from "@orbit/contracts";
 
 export interface ListenerOptions {
+  /** Opens the preview view. */
   openPreview?: (id: number, cursor?: PreviewCursor, follow?: boolean) => Promise<void>;
+  /** Directory holding files awaiting import. */
   importStaging?: string;
+  /** Writes the selected records to the requested file. */
   exportFile?: (options: ExportRequest) => Promise<ExportResult>;
+  /** Resolves the location used to preview the resource. */
   previewLocation?: (location: PreviewLocation) => void;
 }
 

@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
-import { devices } from "./three-devices.ts";
+import { devices, type Peer } from "./three-devices.ts";
 
 export const signal = () => AbortSignal.timeout(5000);
-type Peer = Awaited<ReturnType<typeof devices>>["a"];
 export const step = (peer: Peer) => peer.step(false, signal());
 
 export async function deckFixture(t: TestContext) {

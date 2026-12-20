@@ -1,8 +1,8 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -25,8 +25,7 @@ for (const stop of [false, true]) {
     "quitting " + (stop ? "can stop an existing" : "waits for an automatic") + " media upload",
     { timeout: 9000 },
     async (t) => {
-      const dir = mkdtempSync(join(tmpdir(), "orbit-sync-quit-"));
-      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      const dir = testDirectory(t);
       const core = openCollection(join(dir, "collection.anki2"), { create: true, language: "en" });
       const mod = Number(core.query("SELECT mod FROM col")[0][0]);
       let upload: ServerResponse | undefined,

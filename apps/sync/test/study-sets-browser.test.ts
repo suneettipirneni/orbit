@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
-import { openPage, fixture } from "./fixture.ts";
+import { openWorkspacePage, fixture } from "./fixture.ts";
 
 test(
   "a mounted study shelf receives peer edits and restores a deleted set offline",
@@ -13,10 +13,6 @@ test(
     timeout: 30000,
   },
   async (t) => {
-    const { chromium } = await import("playwright-core");
-    const { startWorkspaceEngine } =
-      await import("../../../packages/collection/src/native/engine.ts");
-    const { listen } = await import("../../api/src/server.ts");
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     const server = await startRelay();
     config.url = server.url;
@@ -27,19 +23,7 @@ test(
     const { editStudySet: edit, studySets: list } = store.routes;
     const sync = () => peer.step(false, AbortSignal.timeout(5000));
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Study",
-    });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser);
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Study");
     page.setDefaultTimeout(6000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

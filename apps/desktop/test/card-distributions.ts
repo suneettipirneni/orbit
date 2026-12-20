@@ -1,19 +1,15 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 import { seedDistributions } from "../../../packages/collection/test/fixtures/card-distributions.ts";
 import { chooseOption } from "./choose-option.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-packaged-distributions-"));
 try {
   const { classicId, fsrsId } = seedDistributions(join(profile, "User 1", "collection.anki2"));
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
-  });
+  const app = await launchDesktop(profile);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

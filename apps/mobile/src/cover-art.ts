@@ -1,8 +1,11 @@
-import { defaultDeckArt, defaultTone, type DeckArt } from "@orbit/contracts";
+import type { Deck } from "@orbit/study-sync/home";
+import { defaultDeckArt, defaultTone, resolveDeckArt, type DeckArt } from "@orbit/contracts";
 import vectors from "../assets/cover-vectors.json" with { type: "json" };
 export const { palette, icons, scenes } = vectors;
 
-export { defaultTone };
+export function artFor(deck: Deck) {
+  return resolveDeckArt(deck.name, deck.art, deck.inheritedArt);
+}
 
 export function coverColors(name: string, art?: DeckArt) {
   const { cover, horizon } = palette[art?.tone ?? defaultTone(name)];

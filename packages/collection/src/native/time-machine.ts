@@ -8,13 +8,11 @@ import {
   type SetSummary,
 } from "@orbit/contracts";
 import { deckSnapshot, snapshot, absent } from "./timeline-snapshot.ts";
-import { timelineQueries, retention } from "./timeline-queries.ts";
-import { appendEvents, unpack, type StoredChange } from "./timeline-log.ts";
+import { timelineQueries, retention, type ResolveCards } from "./timeline-queries.ts";
+import { appendEvents, unpack, type StoredChange, type TimelineEvent } from "./timeline-log.ts";
 import { undoStatus } from "./editor/tickets.ts";
 import { studyTiming } from "./library.ts";
 
-type Event = CardRef & CardChange;
-type Card = { id: number; title: string; deck: string };
 export { prepareTimeline } from "./timeline-log.ts";
 
 // Undefined means the RPC has no tracked targets. An empty list still
@@ -59,7 +57,7 @@ export function timeMachine(
   core: CoreCollection,
   storage: () => DatabaseSync,
   collectionId: string,
-  resolve: (refs: CardRef[]) => (Card | null | undefined)[],
+  resolve: ResolveCards,
   listSets: () => SetSummary[],
   readSet: (id: string) => CardRef[],
 ) {
@@ -78,7 +76,7 @@ export function timeMachine(
         "Some changes could not be recorded. Check the free space and permissions for this profile.";
     }
   }
-  function append(events: Event[], step: number | null) {
+  function append(events: TimelineEvent[], step: number | null) {
     if (!events.length) return;
     purge();
     appendEvents(storage(), events, step);
@@ -104,7 +102,7 @@ export function timeMachine(
       record(() => {
         if (method === "AddNote") ids = [(result as { noteId: string }).noteId];
         const time = Date.now();
-        const events: Event[] = [];
+        const events: TimelineEvent[] = [];
         const after = read();
         for (const key of new Set([...before.keys(), ...after.keys()])) {
           const old = before.get(key),
@@ -145,7 +143,7 @@ export function timeMachine(
     record(() => {
       const time = Date.now(),
         origin = "Study set" as const;
-      const events: Event[] = [];
+      const events: TimelineEvent[] = [];
       if (oldName !== name)
         events.push({
           time,

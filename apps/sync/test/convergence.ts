@@ -3,9 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { CoreCollection } from "@orbit/anki.js";
-import type { devices } from "./three-devices.ts";
-
-type Peer = Awaited<ReturnType<typeof devices>>["a"];
+import type { Peer } from "./three-devices.ts";
 
 // Compare the facts a new device must learn. A card's ID identifies the
 // same card on every copy, but an undo step, upload sequence or receipt

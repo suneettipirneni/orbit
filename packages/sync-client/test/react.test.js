@@ -4,6 +4,7 @@ import { act, Component, createElement } from "react";
 import { createProfilePause } from "@orbit/sync-client";
 import {
   useSyncQuery,
+  useQuerySnapshot,
   useLiveQuery,
   useQueryError,
   useSyncClient,
@@ -61,6 +62,46 @@ test("two readers share one cold read and retain content through a failed peer r
   assert.equal(text(), "bag/2/");
   assert.equal(reads, 3);
   assert.equal(errors.mock.callCount(), 0);
+});
+
+test("inline queries follow the selected key without suspending or reviving late data", async (t) => {
+  const first = Promise.withResolvers();
+  let key = null;
+  let loads = 0;
+  function Screen() {
+    const { data, error } = useQuerySnapshot(
+      key === null
+        ? null
+        : {
+            key,
+            refreshWhenInactive: false,
+            dependencies: ["catalog"],
+            load: () => {
+              loads++;
+              if (key === "first") return first.promise;
+              if (loads === 3) throw Error("offline");
+              return "second";
+            },
+          },
+    );
+    return error?.message ?? data ?? "typing";
+  }
+  const { render, text, fallbacks, client } = await mount(t, Screen);
+  assert.equal(loads, 0);
+  key = "first";
+  await render();
+  assert.equal(text(), "typing");
+  key = "second";
+  await render();
+  await act(async () => first.resolve("late"));
+  assert.equal(text(), "second");
+  assert.equal(loads, 2);
+  await act(async () => client.invalidate(["catalog"]));
+  assert.equal(text(), "offline");
+  key = null;
+  await render();
+  assert.equal(text(), "typing");
+  assert.equal(fallbacks(), 0);
 });
 
 test("a dismissed or failed menu stays closed when its cache later receives data", async (t) => {

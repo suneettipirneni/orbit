@@ -32,17 +32,23 @@ const labels = {
   "no-history": "No review history",
   failed: "Could not fit",
 };
+interface BatchOptimizationDialogProps {
+  /** Identifier of the deck in the collection. */
+  deckId: number;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Starts work through the shared action controller. */
+  runAction: RunAction;
+  /** Notifies the owner after a successful save. */
+  saved: () => void;
+}
+
 export function BatchOptimizationDialog({
   deckId,
   disabled,
   runAction,
   saved,
-}: {
-  deckId: number;
-  disabled: boolean;
-  runAction: RunAction;
-  saved: () => void;
-}) {
+}: BatchOptimizationDialogProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -90,17 +96,18 @@ export function BatchOptimizationDialog({
     </>
   );
 }
-function BatchForm({
-  deckId,
-  runAction,
-  close,
-  saved,
-}: {
+interface BatchFormProps {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Starts work through the shared action controller. */
   runAction: RunAction;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-}) {
+}
+
+export function BatchForm({ deckId, runAction, close, saved }: BatchFormProps) {
   const { state, run, stop, apply } = useBatchOptimization(deckId, runAction, saved);
   const running = state.phase === "running",
     applying = state.phase === "applying";

@@ -1,7 +1,7 @@
+import { apiPost } from "./fixtures/routes.ts";
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { python, root } from "@orbit/collection/test-engine";
@@ -9,8 +9,7 @@ import type { Commands } from "@orbit/contracts";
 import { listen } from "../src/server.ts";
 
 test("the web field picker rejects an old collection even when its path is reused", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-fields-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const fixture = JSON.parse(
     execFileSync(
       python,
@@ -27,16 +26,8 @@ test("the web field picker rejects an old collection even when its path is reuse
     return { databasePath, collectionId } as Commands[typeof command]["output"];
   }, false);
   try {
-    const url = new URL(server.url);
-    const openPicker = () =>
-      fetch(url.origin + "/api", {
-        method: "POST",
-        headers: {
-          authorization: "Bearer " + url.hash.slice(1),
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ command: "fieldTypes", input: {} }),
-      });
+    const post = apiPost(server);
+    const openPicker = () => post("fieldTypes", {});
     const stale = await openPicker();
     assert.equal(stale.status, 400);
     assert.match((await stale.json()).error, /open collection changed/i);

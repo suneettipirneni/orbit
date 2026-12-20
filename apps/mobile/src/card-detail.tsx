@@ -17,11 +17,18 @@ import { study, type Detail } from "./collection";
 import { ReadingCard } from "./face";
 import { Count, Icon, Page, LoadError, Skeleton, State, color, gradeColors, s } from "./ui";
 
-export default function Card() {
+export function Card() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return <CardInspector id={id} />;
 }
-export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
+interface CardInspectorProps {
+  /** Identifier for this card inspector. */
+  id: string;
+  /** Handles the deleted event. */
+  onDeleted?: () => void;
+}
+
+export function CardInspector({ id, onDeleted }: CardInspectorProps) {
   const focused = useIsFocused();
   const { pad } = useStudyLayout();
   const revision = useSyncStatus((state) => state.revision ?? 0);
@@ -45,15 +52,16 @@ export function CardInspector({ id, onDeleted }: { id: string; onDeleted?: () =>
 async function loadDetail(id: string): Promise<Detail> {
   return await study.detail(id);
 }
-function CardContent({
-  id,
-  source,
-  onDeleted,
-}: {
+interface CardContentProps {
+  /** Handles the deleted event. */
   onDeleted?: () => void;
+  /** Identifier for this card content. */
   id: string;
+  /** Read started by the owner for this view. */
   source: Promise<ReadResult<Detail>>;
-}) {
+}
+
+export function CardContent({ id, source, onDeleted }: CardContentProps) {
   const { pending, remove: deleteNote } = useDeletion("note", onDeleted ?? router.back);
   const { pad } = useStudyLayout();
   const routes = useDeckRoutes();
@@ -241,7 +249,12 @@ function CardContent({
     </>
   );
 }
-export function SavedCard({ detail }: { detail: Detail }) {
+interface SavedCardProps {
+  /** Additional information for this item. */
+  detail: Detail;
+}
+
+export function SavedCard({ detail }: SavedCardProps) {
   const [side, setSide] = useState("Front");
 
   return (
@@ -281,15 +294,16 @@ export function SavedCard({ detail }: { detail: Detail }) {
   );
 }
 
-function Property({
-  icon,
-  title,
-  children,
-}: {
+interface PropertyProps {
+  /** Symbol displayed alongside the label. */
   icon: SFSymbol;
+  /** Heading shown to the user. */
   title: string;
+  /** Content rendered inside this component. */
   children: ReactNode;
-}) {
+}
+
+export function Property({ icon, title, children }: PropertyProps) {
   const stack = useWindowDimensions().fontScale > 1.4;
   return (
     <View style={stack ? { gap: 7 } : s.row}>
@@ -304,7 +318,7 @@ function Property({
   );
 }
 
-function CardLoading() {
+export function CardLoading() {
   return (
     <View
       accessible
@@ -319,3 +333,5 @@ function CardLoading() {
     </View>
   );
 }
+
+export default Card;

@@ -1,6 +1,6 @@
 import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands } from "@orbit/contracts";
-import { validateCustomScheduling } from "@orbit/anki-renderer/node";
+import { validateCustomScheduling } from "@orbit/anki.js/node";
 
 export function customSchedulingCommands(core: CoreCollection, profile: string) {
   const read = () =>

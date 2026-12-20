@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import type { CoreCollection } from "@orbit/anki.js";
-import { studyScheduler } from "../../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { fixture } from "../fixture.ts";
 
 const directory = fileURLToPath(

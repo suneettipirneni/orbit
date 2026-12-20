@@ -7,20 +7,28 @@ export type EnrollmentPlan = {
   manifest: string;
 };
 export interface ExpoEnrollment {
+  /** Native directory holding device enrollment data. */
   readonly orbitEnrollmentDirectory: string;
+  /** Stages enrollment data before publication. */
   stageOrbit(endpoint: string, nonce: string, resume: boolean): Promise<void>;
+  /** Marks enrollment as being published. */
   publishingOrbit(nonce: string): Promise<void>;
+  /** Completes the native enrollment flow. */
   finishOrbit(): Promise<void>;
 }
 
 interface Reservation {
+  /** Address used to reach this resource. */
   url: string;
+  /** Whether this request created the reservation. */
   created: boolean;
+  /** Transfers the reserved resource. */
   transfer(
     plan: EnrollmentPlan,
     read: (digest: string) => Promise<Uint8Array>,
     progress: (done: number, total: number) => void,
   ): Promise<void>;
+  /** Publishes the staged resource. */
   publish(plan: EnrollmentPlan): Promise<void>;
 }
 

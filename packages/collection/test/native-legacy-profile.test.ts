@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -13,8 +13,7 @@ const fixture = (name: string) =>
   readFileSync(new URL("./fixtures/legacy-profile/" + name + ".pickle", import.meta.url));
 const schema = "CREATE TABLE profiles(name TEXT PRIMARY KEY COLLATE NOCASE,data BLOB NOT NULL)";
 test("read-only preference migration handles stock Qt data, memoized values and older protocols", (t) => {
-  const base = mkdtempSync(join(tmpdir(), "orbit-prefs-"));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   assert.deepEqual(readLegacyGlobal(base), {});
   assert.equal(readLegacyProfile(base, "A"), null);
   assert.deepEqual(readdirSync(base), []);
@@ -69,8 +68,7 @@ test("read-only preference migration handles stock Qt data, memoized values and 
 });
 
 test("readers observe committed WAL state alone and reject damaged records without recording their contents", (t) => {
-  const base = mkdtempSync(join(tmpdir(), "orbit-prefs-wal-"));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   using writer = new DatabaseSync(join(base, "prefs21.db"));
   writer.exec("PRAGMA journal_mode=WAL;");
   writer.exec(schema);

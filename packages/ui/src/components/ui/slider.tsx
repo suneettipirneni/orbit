@@ -1,14 +1,16 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 import { cn } from "cn"
 
-function Slider({
+interface SliderProps extends SliderPrimitive.Root.Props {}
+
+export function Slider({
   className,
   defaultValue,
   value,
   min = 0,
   max = 100,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderProps) {
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -47,5 +49,3 @@ function Slider({
     </SliderPrimitive.Root>
   )
 }
-
-export { Slider }

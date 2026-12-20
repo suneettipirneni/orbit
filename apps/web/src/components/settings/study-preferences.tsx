@@ -1,73 +1,33 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction, type RunAction } from "@orbit/react-hooks";
+import { ProfileDialog, type ProfileFormProps, type ProfileControlProps } from "./profile-dialog";
 import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 import type { StudyPreferences } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@orbit/ui/components/ui/dialog";
+import { DialogFooter } from "@orbit/ui/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@orbit/ui/components/ui/field";
 import { Input } from "@orbit/ui/components/ui/input";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 
 const load = (_: unknown, signal?: AbortSignal) => request("studyPreferences", {}, signal);
 
-export function StudyPreferenceControl({
-  profile,
-  refresh,
-}: {
-  profile: string;
-  refresh: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const { pending: saving, run: runAction } = useButtonAction();
+export function StudyPreferenceControl({ profile, refresh }: ProfileControlProps) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) setOpen(next);
-      }}
-    >
-      <DialogTrigger render={<Button variant="secondary" />}>Configure</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Study preferences</DialogTitle>
-          <DialogDescription>{profile}</DialogDescription>
-        </DialogHeader>
-        {open && (
-          <StudyPreferenceFields
-            profile={profile}
-            busy={saving}
-            runAction={runAction}
-            close={() => setOpen(false)}
-            saved={() => {
-              setOpen(false);
-              refresh();
-            }}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <ProfileDialog
+      profile={profile}
+      refresh={refresh}
+      trigger="Configure"
+      title="Study preferences"
+      description={profile}
+      form={StudyPreferenceFields}
+    />
   );
 }
-type FormProps = {
-  profile: string;
-  busy: boolean;
-  runAction: RunAction;
-  close: () => void;
-  saved: () => void;
-};
-function StudyPreferenceFields(props: FormProps) {
-  const result = useBrowserDetails(load, props.profile, 0);
+
+export function StudyPreferenceFields(props: ProfileFormProps) {
+  const result = useAsyncRead(load, props.profile, 0);
   return (
     <Read
       source={result.source}
@@ -79,14 +39,19 @@ function StudyPreferenceFields(props: FormProps) {
     </Read>
   );
 }
-function PreferenceForm({
+interface PreferenceFormProps extends ProfileFormProps {
+  /** Value before this change. */
+  previous: StudyPreferences;
+}
+
+export function PreferenceForm({
   previous,
   profile,
   busy,
   runAction,
   close,
   saved,
-}: FormProps & { previous: StudyPreferences }) {
+}: PreferenceFormProps) {
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   useExitGuard("Study preferences", dirty, busy);

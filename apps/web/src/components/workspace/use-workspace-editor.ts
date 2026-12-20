@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
+import { useState } from "react";
 import type { NoteEditorTarget, ReviewEditTarget } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
@@ -7,7 +8,7 @@ type Target = NoteEditorTarget | "new";
 export function useWorkspaceEditor(report: (message: string) => void) {
   const [open, setOpen] = useState<{ target: Target; review?: ReviewEditTarget }>();
 
-  const reviewEdit = useEffectEvent((event: Event) => {
+  useEventListener("window", "orbit:editReviewNote", (event: Event) => {
     const review = (event as CustomEvent<ReviewEditTarget>).detail;
     if (
       !review ||
@@ -39,10 +40,6 @@ export function useWorkspaceEditor(report: (message: string) => void) {
     }
     setOpen({ target: { cardId: review.cardId }, review });
   });
-  useEffect(() => {
-    window.addEventListener("orbit:editReviewNote", reviewEdit);
-    return () => window.removeEventListener("orbit:editReviewNote", reviewEdit);
-  }, []);
 
   function close() {
     setOpen(undefined);

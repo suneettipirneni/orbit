@@ -18,23 +18,41 @@ import { InspectorHistory } from "./inspector-history";
 import { SideMedia } from "../card-info/side-media";
 
 interface Props {
+  /** Preview supplied when the view opens. */
   initialPreview?: ReturnType<typeof prepareFace>;
+  /** Resource prepared before opening this view. */
   prepared?: InspectorRead<Awaited<ReturnType<typeof loadCardInspector>>>;
+  /** Icon displayed next to the label. */
   mark: ReactNode;
+  /** Controls for moving between results. */
   navigation: ReactNode;
+  /** Keyboard commands exposed for moving focus. */
   focusCommands?: string;
+  /** Restores focus to the originating control. */
   returnFocus: () => HTMLElement | null;
+  /** Opens a preview of the matching cards. */
   previewSearch: PreviewSearch;
+  /** Whether the preview command is available. */
   previewCommand: boolean;
+  /** Card being displayed or edited. */
   card: BrowserCard;
+  /** Display names for card flags. */
   flagLabels: Record<string, string>;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Opens the selected item for editing. */
   onEdit: () => void;
+  /** Handles the copy event. */
   onCopy: () => void;
+  /** Handles the info event. */
   onInfo: () => void;
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Version used to detect changes to the card inspector. */
   revision: number;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
 }
 export function CardInspector({

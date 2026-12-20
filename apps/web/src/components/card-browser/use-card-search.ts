@@ -1,10 +1,9 @@
-import { pendingRead, readResult, withCleanup } from "@orbit/react-hooks";
+import { useAbortRef, pendingRead, readResult, withCleanup } from "@orbit/react-hooks";
 import {
-  startTransition,
-  use,
-  useMemo,
   useEffect,
   useEffectEvent,
+  startTransition,
+  use,
   useReducer,
   useRef,
   useState,
@@ -22,9 +21,13 @@ function pageRead(search: CardSearch) {
   return { search, ...pendingRead<BrowserResults>() };
 }
 interface GridOptions {
+  /** Include the answer in card rows. */
   cardAnswer: boolean;
+  /** Include recall estimates in card rows. */
   cardRetrievability: boolean;
+  /** Include rendered sides in note rows. */
   noteFaces: boolean;
+  /** Include recall estimates in note rows. */
   noteRetrievability: boolean;
 }
 function gridInput(
@@ -60,15 +63,25 @@ function startGrid(search: CardSearch, visible: GridOptions, revision: number) {
   return { search, revision, controller, input, read, ready };
 }
 interface State {
+  /** Current grid results and display state. */
   grid?: ReturnType<typeof startGrid>;
+  /** Search expression used to narrow the results. */
   search: CardSearch;
+  /** Unsaved changes being edited. */
   draft: string;
+  /** Latest result for card search. */
   result?: BrowserResults;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Current selection in the use card search. */
   selected?: number;
+  /** Boundary to focus after loading a page. */
   edge?: "first" | "last";
+  /** Target to bring into view after loading. */
   locate?: { id: number; pageSize: number };
+  /** File suffix identifying the selected format. */
   extension?: Promise<void>;
+  /** Failure encountered while loading another page. */
   extensionError?: string;
 }
 type Action =
@@ -207,14 +220,8 @@ export function useCardSearch(
     result: opening.page?.result,
   });
   const search = state.search;
-  const firstPage = useMemo(() => pageRead(search), [search]);
-  const refreshPage = useEffectEvent(() => {
-    const current = state.result;
-    const index = current?.rows.findIndex((row) => row.id === state.selected) ?? -1;
-    return current && index >= 0
-      ? current.page + Math.floor(index / current.pageSize)
-      : search.page;
-  });
+  const [firstPage, replacePage] = useState(() => pageRead(search));
+  if (firstPage.search !== search) replacePage(pageRead(search));
 
   const extensionRequest = useRef<AbortController | null>(null);
   const extensionDirection = useRef<"before" | "after">("after");
@@ -234,17 +241,16 @@ export function useCardSearch(
       ? state.grid
       : undefined;
   const immediate = grid ? use(grid.ready) : undefined;
-  const pendingGrid = useRef<AbortController | null>(null);
-  useEffect(() => () => pendingGrid.current?.abort(), []);
+  const pendingGridRef = useAbortRef();
   function send(action: Action) {
     if (action.type !== "search" || action.locate || action.search.mode === search.mode)
       return dispatch(action);
     // Only a mode switch can retain the current grid. A submitted query
     // must replace its result set immediately so follow-up sorting, selection
     // and bulk actions cannot accidentally operate on the previous search.
-    pendingGrid.current?.abort();
+    pendingGridRef.current?.abort();
     const next = startGrid(action.search, visible, cache.revision);
-    pendingGrid.current = next.controller;
+    pendingGridRef.current = next.controller;
     startTransition(() => dispatch({ ...action, grid: next }));
   }
   const pageKey = openingPageKey(search, includeAnswer, includeRetrievability);
@@ -254,10 +260,17 @@ export function useCardSearch(
     pageKey === opening.page?.key
       ? opening.page
       : undefined;
+  const refreshPage = useEffectEvent(() => {
+    const current = state.result;
+    const index = current?.rows.findIndex((row) => row.id === state.selected) ?? -1;
+    return current && index >= 0
+      ? current.page + Math.floor(index / current.pageSize)
+      : search.page;
+  });
   useEffect(() => {
     const openingRead = !locate && search === opening.search ? cache.take(pageKey) : undefined;
     const controller = openingRead?.controller ?? grid?.controller ?? new AbortController();
-    if (pendingGrid.current === controller) pendingGrid.current = null;
+    if (pendingGridRef.current === controller) pendingGridRef.current = null;
     const { signal } = controller;
     function cancel() {
       controller.abort();
@@ -318,6 +331,7 @@ export function useCardSearch(
     );
     return cancel;
   }, [
+    pendingGridRef,
     cache,
     opening.search,
     cached,

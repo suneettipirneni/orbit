@@ -6,19 +6,20 @@ import { LibraryTable } from "./library-table";
 import { itemColor } from "../../lib/item-color";
 import { Braces, Check, Layers2, PanelsTopLeft } from "lucide-react";
 import { entryKey, type CatalogEntry } from "./catalog-entry";
-export function LibraryResults({
-  profile,
-  entries,
-  list,
-  selected,
-  choose,
-}: {
+interface LibraryResultsProps {
+  /** Profile that owns this collection or request. */
   profile?: string;
+  /** Items returned in this page. */
   entries: CatalogEntry[];
+  /** Ordered entries to display. */
   list: boolean;
+  /** Current selection in the library results. */
   selected?: string;
+  /** Reports the chosen item to the owner. */
   choose: (e: CatalogEntry) => void;
-}) {
+}
+
+export function LibraryResults({ profile, entries, list, selected, choose }: LibraryResultsProps) {
   if (list) return <LibraryTable entries={entries} selected={selected} choose={choose} />;
   return (
     <div className="type-results" data-list="false">

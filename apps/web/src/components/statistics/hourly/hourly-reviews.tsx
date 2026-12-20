@@ -18,6 +18,21 @@ const ranges = hourlyPeriods.map((value) => ({
   label: value ? "Last " + value + " days" : "All time",
 }));
 
+interface HourlyReviewsProps {
+  /** Search expression used to narrow the results. */
+  search: string;
+  /** Study days included in this view. */
+  days: HourlyPeriod;
+  /** Reference to the table containing these rows. */
+  table: boolean;
+  /** Updates the days for this view. */
+  setDays: (value: HourlyPeriod) => void;
+  /** Updates the table for this view. */
+  setTable: (value: boolean) => void;
+  /** Version used to detect changes to the hourly reviews. */
+  revision: number;
+}
+
 export function HourlyReviews({
   search,
   days,
@@ -25,14 +40,7 @@ export function HourlyReviews({
   setDays,
   setTable,
   revision,
-}: {
-  search: string;
-  days: HourlyPeriod;
-  table: boolean;
-  setDays: (value: HourlyPeriod) => void;
-  setTable: (value: boolean) => void;
-  revision: number;
-}) {
+}: HourlyReviewsProps) {
   const { data: hours, source } = useHourlyReviews(days, search, revision);
   const total = hours?.reduce((s, h) => s + h.total, 0) ?? 0;
   const correct = hours?.reduce((s, h) => s + h.correct, 0) ?? 0;
@@ -83,7 +91,7 @@ export function HourlyReviews({
   );
 }
 
-function HourlyLoading() {
+export function HourlyLoading() {
   return (
     <div
       role="status"

@@ -13,18 +13,19 @@ import { count, type CardBatch } from "./use-card-batch";
 const trigger = () =>
   document.getElementById("open-batch-tags") ?? document.getElementById("card-search");
 
-export function BatchTagPanel({
-  browserMode,
-  batch,
-  wide,
-  revision,
-}: {
+interface BatchTagPanelProps {
+  /** Whether the browser lists cards or notes. */
   browserMode: "cards" | "notes";
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Version used to detect changes to the batch tag panel. */
   revision: number;
-}) {
-  const { source: read, fields: scope, error } = useTagSummary(browserMode, batch.ids, revision);
+}
+
+export function BatchTagPanel({ browserMode, batch, wide, revision }: BatchTagPanelProps) {
+  const { source: read, data: scope, error } = useTagSummary(browserMode, batch.ids, revision);
   const [mode, setMode] = useState<TagMode>(batch.tagMode ?? "add");
   const [draft, setDraft] = useState("");
   const selected = batch.ids.size;

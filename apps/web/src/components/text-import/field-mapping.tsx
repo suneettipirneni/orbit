@@ -12,15 +12,16 @@ import { mapType, regularColumns } from "./mapping";
 import type { ImportOptions, TextPreview } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 
-export function FieldMapping({
-  file,
-  options: o,
-  patch,
-}: {
+interface FieldMappingProps {
+  /** File selected for this operation. */
   file: TextPreview;
+  /** Settings that control this operation. */
   options: ImportOptions;
+  /** Applies only the supplied changes to the draft. */
   patch: (change: Partial<ImportOptions>) => void;
-}) {
+}
+
+export function FieldMapping({ file, options: o, patch }: FieldMappingProps) {
   const type = file.types.find((t) => t.id === o.typeId);
   const sample = file.rows[0] ?? [];
   function column(label: string, value: number, change: (n: number) => void) {

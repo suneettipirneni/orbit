@@ -2,19 +2,20 @@ import { GripVertical } from "lucide-react";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
 import { Checkbox } from "@orbit/ui/components/ui/checkbox";
 
-export function TagBranchChoice({
-  name,
-  selected,
-  busy,
-  filtered,
-  check,
-}: {
+interface TagBranchChoiceProps {
+  /** Name identifying this tag branch choice. */
   name: string;
+  /** Whether this item belongs to the current selection. */
   selected: boolean;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Whether the deck is populated by a search. */
   filtered: boolean;
+  /** Updates membership in the checked selection. */
   check: (name: string, on: boolean) => void;
-}) {
+}
+
+export function TagBranchChoice({ name, selected, busy, filtered, check }: TagBranchChoiceProps) {
   const parts = name.split("::");
   return (
     <FieldLabel className="min-h-8 w-full cursor-pointer items-center px-2 text-control font-normal">

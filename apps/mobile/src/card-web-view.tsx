@@ -1,6 +1,6 @@
 import { uuid } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import WebView from "react-native-webview";
 import { useMediaRevision } from "@orbit/study-sync/react";
 import { cardDocument, revealOnTap } from "./card-document";
@@ -18,35 +18,43 @@ function discard(folder: Directory) {
 }
 
 type Page = {
-  document: ReturnType<typeof cardDocument>;
+  html: string;
   revision: number;
   media: string;
   uri?: string;
   directory?: string;
 };
 
-export function CardWebView({
-  face,
-  revealed,
-  dark,
-  onReveal,
-}: {
+interface CardWebViewProps {
+  /** Rendered side of the current card. */
   face: Face;
+  /** Whether the answer has been shown. */
   revealed: boolean;
+  /** Use the dark appearance. */
   dark: boolean;
+  /** Requests the answer for the current card. */
   onReveal?: () => void;
-}) {
+}
+
+function useCardPage(face: Face, revealed: boolean, dark: boolean) {
   const { css, media } = face;
   const side = revealed ? face.back : face.front;
-  const document = useMemo(() => cardDocument(side, css, dark), [side, css, dark]);
+  const document = cardDocument(side, css, dark);
+  const { html } = document;
+
   const revision = useMediaRevision(document.keys);
   const [page, setPage] = useState<Page>();
 
   // WKWebView only applies allowingReadAccessToURL to a file navigation.
   // Give each face its own temporary directory, never the collection or profile.
+  const files = useEffectEvent(() => document.names);
   useEffect(() => {
-    if (!document.names.length) return;
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const names = files();
+    if (!names.length) return;
+
     const cache = new Directory(Paths.cache, "orbit-review");
     if (!cleared) {
       discard(cache);
@@ -56,31 +64,35 @@ export function CardWebView({
     async function prepare() {
       folder.create({ intermediates: true });
       const file = new File(folder, uuid.v4() + ".html");
-      await file.write(document.html);
-      for (const name of document.names) {
-        if (!active) return;
+      await file.write(html);
+      for (const name of names) {
+        if (signal.aborted) return;
         try {
           await new File(media, name).copy(folder);
         } catch {
           // Missing media can arrive later via sync. Keep the rest readable.
         }
       }
-      if (active) setPage({ document, revision, media, uri: file.uri, directory: folder.uri });
+      if (!signal.aborted) setPage({ html, revision, media, uri: file.uri, directory: folder.uri });
     }
     void prepare().catch(() => {
-      if (active) setPage({ document, revision, media });
+      if (!signal.aborted) setPage({ html, revision, media });
     });
     return () => {
-      active = false;
+      controller.abort();
       discard(folder);
     };
-  }, [document, media, revision]);
+  }, [html, media, revision]);
 
   // Never flash an earlier answer while a new face is being prepared.
   const current =
-    page?.document === document && page.revision === revision && page.media === media
-      ? page
-      : undefined;
+    page?.html === html && page.revision === revision && page.media === media ? page : undefined;
+
+  return { document, current };
+}
+
+export function CardWebView({ face, revealed, dark, onReveal }: CardWebViewProps) {
+  const { document, current } = useCardPage(face, revealed, dark);
   if (document.names.length && !current) return null;
   return (
     <WebView<object>

@@ -15,15 +15,16 @@ import { request } from "../../../lib/api";
 import type { ReportRequest } from "../use-statistics";
 import { BarChart } from "../bar-chart";
 import { forecastSeries, type Forecast } from "./series";
-export function DueForecast({
-  data,
-  source,
-  browse,
-}: {
+interface DueForecastProps {
+  /** Snapshot used to render the due forecast. */
   data: StudyStatistics;
+  /** Original due forecast input before local changes. */
   source: ReportRequest["forecast"];
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
-}) {
+}
+
+export function DueForecast({ data, source, browse }: DueForecastProps) {
   return (
     <Card role="region" className="stat-panel @container" aria-label="Due forecast">
       <Read
@@ -43,15 +44,16 @@ export function DueForecast({
     </Card>
   );
 }
-function ForecastChart({
-  data,
-  search,
-  browse,
-}: {
+interface ForecastChartProps {
+  /** Snapshot used to render the forecast chart. */
   data: Forecast;
+  /** Search expression used to narrow the results. */
   search: string;
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
-}) {
+}
+
+export function ForecastChart({ data, search, browse }: ForecastChartProps) {
   const drilldown = useForecastDrilldown(search, browse);
   const [state, patch] = useReducer(
     (
@@ -140,7 +142,7 @@ function ForecastChart({
   );
 }
 
-function ForecastLoading() {
+export function ForecastLoading() {
   return (
     <div
       role="status"

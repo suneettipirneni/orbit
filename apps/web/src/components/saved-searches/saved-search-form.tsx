@@ -8,14 +8,21 @@ import { Trash2 } from "lucide-react";
 import { StateFilter } from "../card-browser/state-filter";
 
 export interface Expression {
+  /** Search expression used to select matching records. */
   query: string;
+  /** Restricts which records the operation can affect. */
   scope: CardScope;
 }
 interface Props {
+  /** Value before the current edits. */
   original?: SavedSearch;
+  /** Value in effect when this snapshot was taken. */
   current: Expression;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Submits the current form values. */
   submit: (name: string, expression: Expression) => void;
+  /** Removes the current item. */
   remove: () => void;
 }
 export function SavedSearchForm({ original, current, busy, submit, remove }: Props) {

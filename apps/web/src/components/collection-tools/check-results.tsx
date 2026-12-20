@@ -9,17 +9,18 @@ import {
 import type { ReactNode } from "react";
 import { tabs, type CheckTab } from "./use-collection-checks";
 
-export function CheckResults({
-  tab,
-  counts,
-  select,
-  children,
-}: {
+interface CheckResultsProps {
+  /** Currently selected tab. */
   tab: CheckTab;
+  /** Totals grouped by category. */
   counts: (number | undefined)[];
+  /** Reports the chosen item to the owner. */
   select: (tab: CheckTab) => void;
+  /** Content rendered inside this component. */
   children: ReactNode;
-}) {
+}
+
+export function CheckResults({ tab, counts, select, children }: CheckResultsProps) {
   const options = tabs.map((value, index) => ({
     value,
     label: counts[index] === undefined ? value : value + " (" + counts[index] + ")",

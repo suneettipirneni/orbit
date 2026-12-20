@@ -8,7 +8,12 @@ import { authenticate, post, register, supportsPasskeys, type Account, type Run 
 import { AccountId, Confirm, EditName } from "@orbit/ui/components/account-controls";
 
 const unsupported = "Passkeys need a supported browser and HTTPS or localhost.";
-export function SignIn({ run }: { run: Run }) {
+interface SignInProps {
+  /** Runs the selected account action. */
+  run: Run;
+}
+
+export function SignIn({ run }: SignInProps) {
   const [create, setCreate] = useState(false);
   const [password, setPassword] = useState(!supportsPasskeys);
   return (
@@ -119,7 +124,14 @@ export function SignIn({ run }: { run: Run }) {
   );
 }
 
-export function Security({ account, run }: { account: Account; run: Run }) {
+interface SecurityProps {
+  /** Account associated with the current session. */
+  account: Account;
+  /** Runs the selected account action. */
+  run: Run;
+}
+
+export function Security({ account, run }: SecurityProps) {
   const last = !account.password && account.keys.length === 1;
   return (
     <div className="grid gap-5">
@@ -205,15 +217,16 @@ export function Security({ account, run }: { account: Account; run: Run }) {
   );
 }
 
-export function DesktopApproval({
-  account,
-  run,
-  done,
-}: {
+interface DesktopApprovalProps {
+  /** Account associated with the current session. */
   account: Account;
+  /** Runs the selected account action. */
   run: Run;
+  /** Reports completion to the caller. */
   done: () => void;
-}) {
+}
+
+export function DesktopApproval({ account, run, done }: DesktopApprovalProps) {
   const [approved, setApproved] = useState(false);
   return (
     <main className="px-4 pt-[10vh]">

@@ -1,6 +1,6 @@
 import { createSyncClient, type Resource, type SyncClient } from "@orbit/sync-client";
 import { SyncProvider, useLiveQuery } from "@orbit/sync-client/react";
-import { Suspense, useLayoutEffect, useState, useTransition } from "react";
+import { useLayoutEffect, Suspense, useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 
@@ -30,18 +30,34 @@ function read(client: SyncClient, profile: number, n: number, gate?: Promise<voi
   });
 }
 
-function Result({ handle }: { handle: Resource<Page> }) {
+interface ResultProps {
+  /** Resource handle retained by the caller. */
+  handle: Resource<Page>;
+}
+
+export function Result({ handle }: ResultProps) {
   const page = useLiveQuery(handle);
   return <output>{page.label}</output>;
 }
 
-function Search({ first }: { first: Resource<Page> }) {
+interface SearchProps {
+  /** Initial page of results. */
+  first: Resource<Page>;
+}
+
+function useTestNavigation(first: Resource<Page>) {
   const [current, setCurrent] = useState(first);
   const [pending, start] = useTransition();
   useLayoutEffect(() => {
     navigate = (handle) => start(() => setCurrent(handle));
     back = () => navigate(first);
   }, [first]);
+
+  return { current, pending };
+}
+
+export function Search({ first }: SearchProps) {
+  const { current, pending } = useTestNavigation(first);
   return (
     <section data-pending={pending}>
       <Suspense fallback="Loading">
@@ -105,6 +121,7 @@ const probe = {
 };
 declare global {
   interface Window {
+    /** Test instrumentation for observing the operation. */
     probe: typeof probe;
   }
 }

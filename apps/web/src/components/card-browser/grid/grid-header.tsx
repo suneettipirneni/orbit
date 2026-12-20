@@ -20,16 +20,27 @@ const filterFields: Partial<Record<ColumnKey, Field>> = {
   lapses: "lapses",
 };
 interface Props {
+  /** Review state for the current selection. */
   review?: boolean;
+  /** Narrows the results to matching items. */
   filterBy?: (item: Rule) => void;
+  /** Column definitions in display order. */
   columns: typeof availableColumns;
+  /** Arrangement of fields and templates. */
   layout: ColumnLayout;
+  /** Whether the item is pinned for quick access. */
   pinned: boolean;
+  /** Ordering applied to the result set. */
   sort?: CardSort;
+  /** Changes the ordering of the result rows. */
   sortBy: (column: CardSortColumn) => void;
+  /** Number of items represented by this entry. */
   count: number;
+  /** Total number of matching items. */
   total: number;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Runs every available check. */
   checkAll: (checked: boolean) => void;
 }
 export function GridHeader({

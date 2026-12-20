@@ -14,19 +14,20 @@ import { Row } from "./browser-row";
 
 import { resolveReview, type Review, loadHistory, pickPatch, sharePatch } from "./study-set-review";
 
-export function StudySets({
-  selected,
-  toggle,
-  finish,
-  refresh,
-  browse,
-}: {
+interface StudySetsProps {
+  /** Identifiers included in the selection. */
   selected?: Set<string>;
+  /** Switches the current selection or visibility. */
   toggle: () => void;
+  /** Reports completion to the caller. */
   finish: () => void;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Opens the matching cards in the browser. */
   browse: (ids: string[]) => void;
-}) {
+}
+
+export function StudySets({ selected, toggle, finish, refresh, browse }: StudySetsProps) {
   const write = useCollectionWrite();
   const [history, timeline] = useState<{ events: HistoricalChange[]; sets: StudySet[] }>();
   const { shelf, deleted, refresh: readShelf, closeShelf, restore, update } = useStudyShelf();

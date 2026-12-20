@@ -1,18 +1,26 @@
 import { Suspense, use, useId, ViewTransition, type ReactNode } from "react";
 
-export function Resolve<T>({
-  source,
-  children,
-}: {
+interface ResolveProps<T> {
+  /** Read started by the owner for this view. */
   source: Promise<T>;
+  /** Renders the child content using the supplied arguments. */
   children: (value: T) => ReactNode;
-}) {
+}
+
+export function Resolve<T>({ source, children }: ResolveProps<T>) {
   return children(use(source));
 }
 
 // Pair the fallback with its own content. A screen that mounts already
 // resolved has no matching snapshot and must not animate on navigation.
-function Reveal({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+interface RevealProps {
+  /** Content to display when the primary content is unavailable. */
+  fallback: ReactNode;
+  /** Content rendered inside this component. */
+  children: ReactNode;
+}
+
+export function Reveal({ fallback, children }: RevealProps) {
   const name = useId();
   return (
     <Suspense
@@ -29,15 +37,16 @@ function Reveal({ fallback, children }: { fallback: ReactNode; children: ReactNo
   );
 }
 
-export function AsyncContent<T>({
-  source,
-  fallback,
-  children,
-}: {
+interface AsyncContentProps<T> {
+  /** Read started by the owner for this view. */
   source: Promise<T>;
+  /** Content to display when the primary content is unavailable. */
   fallback: ReactNode;
+  /** Renders the child content using the supplied arguments. */
   children: (value: T) => ReactNode;
-}) {
+}
+
+export function AsyncContent<T>({ source, fallback, children }: AsyncContentProps<T>) {
   return (
     <Reveal fallback={fallback}>
       <Resolve source={source}>{children}</Resolve>
@@ -45,17 +54,18 @@ export function AsyncContent<T>({
   );
 }
 
-export function Read<T>({
-  source,
-  fallback,
-  children,
-  failure,
-}: {
+interface ReadProps<T> {
+  /** Read started by the owner for this view. */
   source: Promise<import("@orbit/react-hooks").ReadResult<T>>;
+  /** Content to display when the primary content is unavailable. */
   fallback: ReactNode;
+  /** Renders the child content using the supplied arguments. */
   children: (data: T) => ReactNode;
+  /** Renders a message when the read fails. */
   failure?: (message: string) => ReactNode;
-}) {
+}
+
+export function Read<T>({ source, fallback, children, failure }: ReadProps<T>) {
   return (
     <AsyncContent fallback={fallback} source={source}>
       {(result) =>
@@ -73,15 +83,16 @@ export function Read<T>({
   );
 }
 
-export function Report({
-  source,
-  fallback,
-  children,
-}: {
+interface ReportProps {
+  /** Read started by the owner for this view. */
   source?: Promise<unknown>;
+  /** Content to display when the primary content is unavailable. */
   fallback: ReactNode;
+  /** Content rendered inside this component. */
   children?: ReactNode;
-}) {
+}
+
+export function Report({ source, fallback, children }: ReportProps) {
   return (
     <Suspense fallback={fallback}>
       {source ? <Resolve source={source}>{() => children}</Resolve> : children}

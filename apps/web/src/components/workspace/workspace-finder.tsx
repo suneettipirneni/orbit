@@ -16,6 +16,29 @@ import { DeckMark } from "../deck-library/deck-mark";
 import { screenIcons } from "./screen-icons";
 import type { Screen } from "./navigation";
 
+interface WorkspaceFinderProps {
+  /** Whether the surface is currently visible. */
+  open: boolean;
+  /** Updates the controlled visibility. */
+  setOpen: (open: boolean) => void;
+  /** Decks included in this workspace finder. */
+  decks: DeckRow[];
+  /** Whether the desktop host is available. */
+  desktop: boolean;
+  /** Navigates to the requested destination. */
+  navigate: (screen: Screen) => void;
+  /** Starts deck creation. */
+  createDeck: () => void;
+  /** Starts a new note. */
+  addNote: () => void;
+  /** Starts a review session. */
+  studyDeck: (id: number) => void;
+  /** Reports the chosen item to the owner. */
+  select: (id: number) => void;
+  /** Updates the search text. */
+  search: (query: string) => void;
+}
+
 export function WorkspaceFinder({
   open,
   setOpen,
@@ -27,18 +50,7 @@ export function WorkspaceFinder({
   addNote,
   studyDeck,
   search,
-}: {
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  decks: DeckRow[];
-  desktop: boolean;
-  navigate: (screen: Screen) => void;
-  createDeck: () => void;
-  addNote: () => void;
-  studyDeck: (id: number) => void;
-  select: (id: number) => void;
-  search: (query: string) => void;
-}) {
+}: WorkspaceFinderProps) {
   const [query, setQuery] = useState("");
 
   if (!open) return null;

@@ -6,10 +6,15 @@ import { request } from "../../lib/api";
 import { initialDraft, reduceDraft } from "./field-draft";
 
 export interface FieldFormProps {
+  /** Schema used to edit the selected field. */
   def: FieldDefinition;
+  /** Note types available in the collection. */
   models: { id: number; name: string }[];
+  /** Reports the chosen item to the owner. */
   choose: (id: number) => void;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
 }
 export function useFieldForm({ def, choose, close, saved }: FieldFormProps) {

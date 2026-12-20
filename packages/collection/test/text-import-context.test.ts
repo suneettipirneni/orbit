@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
@@ -12,8 +12,7 @@ import { python } from "./legacy-engine.ts";
 import { readTextImportContext } from "../src/text-import/context.ts";
 
 test("text import targets and remembered defaults match Anki's open collection", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-import-targets-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const oracle = new URL("./fixtures/text-import-targets.py", import.meta.url);
   const cases = JSON.parse(
     execFileSync(python, [fileURLToPath(oracle), dir], { encoding: "utf8" }),

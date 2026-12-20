@@ -6,6 +6,19 @@ import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 
 type Choice = string | number | boolean;
 
+interface ViewSwitchProps<T extends Choice> {
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Current value presented by the control. */
+  value: T;
+  /** Settings that control this operation. */
+  options: readonly { value: T; label: ReactNode; name?: string }[];
+  /** Additional CSS classes applied to the rendered element. */
+  className?: string;
+  /** Size variant for the control. */
+  size?: ComponentProps<typeof ToggleGroup>["size"];
+}
+
 export function ViewSwitch<T extends Choice>({
   label,
   value,
@@ -14,13 +27,7 @@ export function ViewSwitch<T extends Choice>({
   changeAction,
   className,
   size = "sm",
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: ReactNode; name?: string }[];
-  className?: string;
-  size?: ComponentProps<typeof ToggleGroup>["size"];
-} & ChangeProps<T>) {
+}: ViewSwitchProps<T> & ChangeProps<T>) {
   const { displayed, change, pending } = useValueAction(value, changeAction);
   const track = useSelectionTrack<HTMLDivElement>(displayed);
   return (

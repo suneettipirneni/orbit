@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { useMediaStatus, useMutation } from "@orbit/sync-client/react";
-import { useAttachmentHistory } from "@orbit/study-sync/react";
+import { attachmentVersions, useAttachmentHistory } from "@orbit/study-sync/react";
 import { Button } from "@orbit/ui/button";
 import {
   Dialog,
@@ -36,7 +36,7 @@ export function AttachmentHistory() {
   );
 }
 
-function HistoryPage() {
+export function HistoryPage() {
   const { page, retry, newest, older } = useAttachmentHistory((before, signal) =>
     request("orbitMediaConflictPage", { before }, signal),
   );
@@ -51,12 +51,19 @@ function HistoryPage() {
     );
   return (
     <>
-      {page.entries.map(({ cursor, name, previous, incoming }) => (
-        <section key={cursor} className="grid min-w-0 gap-2 border-t pt-3 text-sm">
-          <h3 className="font-semibold [overflow-wrap:anywhere]">{name}</h3>
-          <p className="text-muted-foreground">Change {cursor}</p>
-          <Version cursor={cursor} name={name} label="Earlier" digest={previous} />
-          <Version cursor={cursor} name={name} label="Later" digest={incoming} />
+      {page.entries.map((entry) => (
+        <section key={entry.cursor} className="grid min-w-0 gap-2 border-t pt-3 text-sm">
+          <h3 className="font-semibold [overflow-wrap:anywhere]">{entry.name}</h3>
+          <p className="text-muted-foreground">Change {entry.cursor}</p>
+          {attachmentVersions(entry).map(({ label, digest }) => (
+            <Version
+              key={label}
+              cursor={entry.cursor}
+              name={entry.name}
+              label={label}
+              digest={digest}
+            />
+          ))}
         </section>
       ))}
       <div className="flex gap-2">
@@ -75,17 +82,18 @@ function HistoryPage() {
   );
 }
 
-function Version({
-  cursor,
-  name,
-  label,
-  digest,
-}: {
+interface VersionProps {
+  /** Position used to resume the version. */
   cursor: number;
+  /** Name identifying this version. */
   name: string;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Content fingerprint used to detect changes. */
   digest: string | null;
-}) {
+}
+
+export function Version({ cursor, name, label, digest }: VersionProps) {
   const save = useMutation(async (hash: string) => {
     const blob = await retainedAttachment(cursor, hash);
     const link = document.createElement("a");

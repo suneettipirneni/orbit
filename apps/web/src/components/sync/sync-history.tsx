@@ -22,7 +22,12 @@ import {
 import type { useSyncActivity } from "./use-sync-activity";
 import { MediaLogDialog } from "./media-log-dialog";
 
-export function SyncHistory({ activity }: { activity: ReturnType<typeof useSyncActivity> }) {
+interface SyncHistoryProps {
+  /** Activity snapshot for the current session. */
+  activity: ReturnType<typeof useSyncActivity>;
+}
+
+export function SyncHistory({ activity }: SyncHistoryProps) {
   return (
     <Card size="sm" className="min-w-0 gap-0 ">
       <CardHeader className="border-b">

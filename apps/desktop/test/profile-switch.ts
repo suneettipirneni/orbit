@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { _electron } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 import { verifyQuitGuard } from "./verify-quit-guard.ts";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-profile-switch-"));

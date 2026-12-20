@@ -8,17 +8,18 @@ import {
   SelectValue,
 } from "@orbit/ui/components/ui/select";
 
-export function TypeDestination({
-  types,
-  value,
-  disabled,
-  change,
-}: {
+interface TypeDestinationProps {
+  /** Supported note types in the current scope. */
   types: TypeChangeScope["types"];
+  /** Current value presented by the control. */
   value: number;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports the edited value to the owner. */
   change: (id: number) => void;
-}) {
+}
+
+export function TypeDestination({ types, value, disabled, change }: TypeDestinationProps) {
   const items = types.map((type) => ({ value: type.id, label: type.name }));
   return (
     <Field className="type-destination gap-1">

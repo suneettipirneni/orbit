@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 
 // Add mature cards between launches so the original new card remains available to study.
 export async function addPresetReviewHistory(path: string, deckId: number) {

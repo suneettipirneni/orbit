@@ -14,15 +14,16 @@ const toggles = [
   ["merge_notetypes", "Merge note types"],
 ] as const;
 
-export function DeckPackageFields({
-  options,
-  change,
-  disabled,
-}: {
+interface DeckPackageFieldsProps {
+  /** Settings that control this operation. */
   options: DeckPackageOptions;
+  /** Reports the edited value to the owner. */
   change: (next: DeckPackageOptions) => void;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
-}) {
+}
+
+export function DeckPackageFields({ options, change, disabled }: DeckPackageFieldsProps) {
   return (
     <FieldSet disabled={disabled} className="gap-2">
       {toggles.map(([key, label]) => (

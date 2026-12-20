@@ -1,5 +1,5 @@
 import { tmpdir } from "node:os";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
 import type { CardFields, StudyClock } from "@orbit/contracts";
 import { cardScheduleReader } from "./card-due.ts";
 import { readInspectorFields } from "./inspector-fields.ts";

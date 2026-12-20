@@ -1,8 +1,8 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, mkdir, rename, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { accountFile, accountOrigin, saveLogin, loadLogin } from "../src/account-storage.ts";
 
@@ -16,8 +16,7 @@ const storage: Parameters<typeof saveLogin>[2] = {
 };
 
 test("a renamed profile retains its login but reusing its name does not", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "orbit-login-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = testDirectory(t);
   const folder = join(root, "one");
   await mkdir(folder);
   const file = accountFile(folder, root);
@@ -32,8 +31,7 @@ test("a renamed profile retains its login but reusing its name does not", async 
 });
 
 test("an unavailable or locked key store leaves no saved login", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "orbit-login-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = testDirectory(t);
   const file = accountFile(root, root);
   assert.equal(
     await saveLogin(file, login, { ...storage, isAsyncEncryptionAvailable: async () => false }),

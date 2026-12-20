@@ -1,4 +1,5 @@
-import { useEffectEvent, useLayoutEffect } from "react";
+import { useRef } from "react";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
 import { SearchHistoryMenu } from "./search-history-menu";
 import { X, Search } from "lucide-react";
 import {
@@ -36,19 +37,14 @@ export function SearchInput(props: SearchInputProps) {
   // During a View Transition snapshot React can temporarily pause synthetic
   // events. Never let a native form navigation reload the workspace, and
   // submit the live input even when the last edit hasn't committed yet.
-  const handleSubmit = useEffectEvent((event: SubmitEvent) => {
+  const form = useRef<HTMLFormElement>(null);
+  useEventListener(form, "submit", (event) => {
     event.preventDefault();
     submit(input.current?.value.trim() ?? "");
   });
-  useLayoutEffect(() => {
-    const form = input.current?.form;
-    if (!form) return;
-    form.addEventListener("submit", handleSubmit);
-    return () => form.removeEventListener("submit", handleSubmit);
-  }, [input]);
   const pending = draft.trim() !== query;
   return (
-    <form role="search" className="card-search @container/search">
+    <form ref={form} role="search" className="card-search @container/search">
       <InputGroup className="h-auto min-h-control">
         <div ref={row} className="search-parts">
           <SearchChips {...chips}>

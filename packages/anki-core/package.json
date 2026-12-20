@@ -6,10 +6,13 @@
   "type": "module",
   "exports": {
     ".": "./dist/orbit-anki.node",
-    "./strip-replica.sql": "./patches/strip-replica.sql"
+    "./strip-replica.sql": "./patches/strip-replica.sql",
+    "./unicase/folds": "./unicase/unicase-fold.txt.gz",
+    "./unicase/*.dylib": "./dist/*.dylib"
   },
   "scripts": {
-    "build": "node ../../tools/anki-build/build.ts",
-    "check": "tsrs -p ../../tools/anki-build/tsconfig.json"
+    "build": "node ../../tools/anki-build/build.ts && node ../../tools/anki-build/build-unicase.ts",
+    "check": "tsrs -p ../../tools/anki-build/tsconfig.json",
+    "test": "node ../../tools/anki-build/verify-unicase.ts"
   }
 }

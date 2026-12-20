@@ -1,3 +1,5 @@
+import { deckLeaf, parentDeckPath } from "./deck-path.ts";
+
 export const coverTones = [
   "teal",
   "iris",
@@ -62,9 +64,13 @@ export const coverSymbols = [
 export const coverTitles = ["hidden", "sans", "serif", "mono"] as const;
 
 export interface DeckArt {
+  /** Color treatment used to distinguish this item. */
   tone: (typeof coverTones)[number];
+  /** Background scene for the deck illustration. */
   scene: (typeof coverScenes)[number];
+  /** Symbol used in the deck illustration. */
   symbol: (typeof coverSymbols)[number];
+  /** Text drawn on the deck cover. */
   lettering: (typeof coverTitles)[number];
 }
 
@@ -136,4 +142,21 @@ export function defaultTone(path: string) {
   let hash = 0;
   for (const char of root) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
   return tones[hash % tones.length];
+}
+
+export function resolveDeckArt(path: string, saved?: DeckArt | null, inherited?: DeckArt) {
+  return saved ?? inherited ?? defaultDeckArt(defaultTone(path));
+}
+
+// Compare explicit choices, not rendered artwork. Resetting an override must
+// still save even when the inherited cover happens to look identical.
+export function deckArtChanged(selected: DeckArt | null | undefined, saved?: DeckArt) {
+  return coverGroups.some(({ field }) => selected?.[field] !== saved?.[field]);
+}
+
+export function coverEditorLabels(path: string) {
+  return {
+    title: deckLeaf(path).trim() || "New deck",
+    reset: parentDeckPath(path) === undefined ? "Restore default cover" : "Use parent cover",
+  };
 }

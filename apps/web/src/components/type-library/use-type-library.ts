@@ -1,27 +1,39 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { useReducer } from "react";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { entryKey, type CatalogEntry } from "./catalog-entry";
 import type { SortOrder } from "./library-toolbar";
 const load = (_: unknown, signal?: AbortSignal) => request("typeCatalog", {}, signal);
 export interface TypeChange {
+  /** Text to present to the user. */
   message: string;
+  /** Opaque handle tying the request to its prepared state. */
   ticket?: string;
+  /** Operation available to undo. */
   undo: "undoRestoreType" | "undoDeleteType";
 }
 interface State {
+  /** Card templates in note type order. */
   templates: boolean;
+  /** Ordered entries to display. */
   list: boolean;
+  /** Ordering rule used to arrange the entries. */
   order: SortOrder;
+  /** Search expression used to select matching records. */
   query: string;
+  /** Current selection in the use type library. */
   selected?: string;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Whether the surface blocks interaction with its parent. */
   modal?: "create" | "fields" | "edit" | "add" | "delete" | "latex" | "restore";
+  /** Destination of the current operation. */
   target?: CatalogEntry;
+  /** Individual change being inspected. */
   change?: TypeChange;
 }
 export function useTypeLibrary(profile: string, revision: number, setOpen: (b: boolean) => void) {
-  const { source, fields: types, error } = useBrowserDetails(load, profile, revision);
+  const { source, data: types, error } = useAsyncRead(load, profile, revision);
   const [s, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),
     { templates: false, list: true, order: "name", query: "", index: 0 },

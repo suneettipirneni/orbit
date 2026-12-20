@@ -13,12 +13,19 @@ import { ColumnResizer } from "./column-resizer";
 const transferType = "application/x-orbit-browser-column";
 
 interface Props<Key extends string> extends ComponentProps<"th"> {
+  /** Column used to locate or order the value. */
   column: Key;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Horizontal extent available for layout. */
   width: number;
+  /** Arrangement of fields and templates. */
   layout: ColumnLayout<Key>;
+  /** Keys identifying the relevant entries. */
   keys: Key[];
 }
+interface ColumnHeaderProps<Key extends string> extends Props<Key> {}
+
 export function ColumnHeader<Key extends string>({
   column,
   label,
@@ -27,7 +34,7 @@ export function ColumnHeader<Key extends string>({
   keys,
   children,
   ...props
-}: Props<Key>) {
+}: ColumnHeaderProps<Key>) {
   const [edge, setEdge] = useState<"before" | "after">();
   const header = useRef<HTMLTableCellElement>(null);
   const movable = column !== layout.pinned;

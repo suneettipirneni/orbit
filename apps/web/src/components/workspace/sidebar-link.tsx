@@ -9,15 +9,16 @@ const preload: Partial<Record<Screen, () => Promise<unknown>>> = {
   "Note types": () => import("../type-library/type-library"),
 };
 
-export function SidebarLink({
-  screen,
-  active,
-  navigate,
-}: {
+interface SidebarLinkProps {
+  /** Active workspace destination. */
   screen: Screen;
+  /** Whether this view currently owns interaction. */
   active: boolean;
+  /** Navigates to the requested destination. */
   navigate: (screen: Screen) => void;
-}) {
+}
+
+export function SidebarLink({ screen, active, navigate }: SidebarLinkProps) {
   const Icon = screenIcons[screen];
   function prepare() {
     void preload[screen]?.().catch(() => {});

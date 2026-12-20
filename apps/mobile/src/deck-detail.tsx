@@ -6,13 +6,13 @@ import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { router } from "expo-router";
 import { shareAsync } from "expo-sharing";
 import { Pressable, Text, View } from "react-native";
-import { db, report, type Deck } from "./collection";
+import { db, report } from "./collection";
 import { RecentCards } from "./worklist";
 import { DeckList } from "./deck-list";
 import { Session } from "./decks";
 import { CardHeader, Icon, color, s } from "./ui";
 
-type NamedDeck = Deck & { path: string };
+import type { NamedDeck } from "./deck-index";
 
 export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void) {
   const deletion = useDeletion("deck", onDelete);
@@ -47,13 +47,20 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
   return { busy: busy || deletion.pending, share, confirmDelete };
 }
 
-export function DeckBody({ deck, warning }: { deck: NamedDeck; warning?: ReactNode }) {
+interface DeckBodyProps {
+  /** Deck in scope for this operation. */
+  deck: NamedDeck;
+  /** Non-blocking issue to show alongside the result. */
+  warning?: ReactNode;
+}
+
+export function DeckBody({ deck, warning }: DeckBodyProps) {
   const routes = useDeckRoutes();
   const { deckId: id, path, totalIncludingChildren } = deck;
   return (
     <DeckList
       decks={deck.children}
-      parent={path + "::"}
+      parent={path}
       listHeader={<CardHeader inset title="Subdecks" />}
       header={
         <>

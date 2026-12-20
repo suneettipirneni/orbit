@@ -29,15 +29,16 @@ const fields = [
   { key: "reviewsPerDay", label: "Reviews per day", min: 0, max: 99999, unit: "cards" },
   { key: "retentionPercent", label: "Desired retention", min: 70, max: 99, unit: "%" },
 ] as const;
-export function Assumptions({
-  draft,
-  change,
-  busy,
-}: {
+interface AssumptionsProps {
+  /** Unsaved changes being edited. */
   draft: Draft;
+  /** Reports the edited value to the owner. */
   change: (patch: Partial<Draft>) => void;
+  /** Whether an operation is still in progress. */
   busy: boolean;
-}) {
+}
+
+export function Assumptions({ draft, change, busy }: AssumptionsProps) {
   return (
     <FieldSet disabled={busy}>
       <FieldLegend>Assumptions</FieldLegend>

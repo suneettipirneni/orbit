@@ -6,24 +6,25 @@ import { cn } from "cn"
 
 import { Separator } from "@orbit/ui/components/ui/separator"
 
-function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
+interface ItemGroupProps extends React.ComponentProps<"div"> {}
+
+export function ItemGroup({ className, ...props }: ItemGroupProps) {
   return (
     <div
       role="list"
       data-slot="item-group"
       className={cn(
         "group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function ItemSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof Separator>) {
+interface ItemSeparatorProps extends React.ComponentProps<typeof Separator> {}
+
+export function ItemSeparator({ className, ...props }: ItemSeparatorProps) {
   return (
     <Separator
       data-slot="item-separator"
@@ -53,23 +54,26 @@ const itemVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
+  },
 )
 
-function Item({
+interface ItemProps
+  extends useRender.ComponentProps<"div">, VariantProps<typeof itemVariants> {}
+
+export function Item({
   className,
   variant = "default",
   size = "default",
   render,
   ...props
-}: useRender.ComponentProps<"div"> & VariantProps<typeof itemVariants>) {
+}: ItemProps) {
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
         className: cn(itemVariants({ variant, size, className })),
       },
-      props
+      props,
     ),
     render,
     state: {
@@ -94,14 +98,13 @@ const itemMediaVariants = cva(
     defaultVariants: {
       variant: "default",
     },
-  }
+  },
 )
 
-function ItemMedia({
-  className,
-  variant = "default",
-  ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof itemMediaVariants>) {
+interface ItemMediaProps
+  extends React.ComponentProps<"div">, VariantProps<typeof itemMediaVariants> {}
+
+export function ItemMedia({ className, variant = "default", ...props }: ItemMediaProps) {
   return (
     <div
       data-slot="item-media"
@@ -112,46 +115,48 @@ function ItemMedia({
   )
 }
 
-function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
+export function ItemContent({ className, ...props }: ItemGroupProps) {
   return (
     <div
       data-slot="item-content"
       className={cn(
         "flex flex-1 flex-col gap-1 group-data-[size=xs]/item:gap-0 [&+[data-slot=item-content]]:flex-none",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
+export function ItemTitle({ className, ...props }: ItemGroupProps) {
   return (
     <div
       data-slot="item-title"
       className={cn(
         "line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium underline-offset-4",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
+interface ItemDescriptionProps extends React.ComponentProps<"p"> {}
+
+export function ItemDescription({ className, ...props }: ItemDescriptionProps) {
   return (
     <p
       data-slot="item-description"
       className={cn(
         "line-clamp-2 text-left text-sm leading-normal font-normal text-muted-foreground group-data-[size=xs]/item:text-xs [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
+export function ItemActions({ className, ...props }: ItemGroupProps) {
   return (
     <div
       data-slot="item-actions"
@@ -161,41 +166,22 @@ function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function ItemHeader({ className, ...props }: React.ComponentProps<"div">) {
+export function ItemHeader({ className, ...props }: ItemGroupProps) {
   return (
     <div
       data-slot="item-header"
-      className={cn(
-        "flex basis-full items-center justify-between gap-2",
-        className
-      )}
+      className={cn("flex basis-full items-center justify-between gap-2", className)}
       {...props}
     />
   )
 }
 
-function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
+export function ItemFooter({ className, ...props }: ItemGroupProps) {
   return (
     <div
       data-slot="item-footer"
-      className={cn(
-        "flex basis-full items-center justify-between gap-2",
-        className
-      )}
+      className={cn("flex basis-full items-center justify-between gap-2", className)}
       {...props}
     />
   )
-}
-
-export {
-  Item,
-  ItemMedia,
-  ItemContent,
-  ItemActions,
-  ItemGroup,
-  ItemSeparator,
-  ItemTitle,
-  ItemDescription,
-  ItemHeader,
-  ItemFooter,
 }

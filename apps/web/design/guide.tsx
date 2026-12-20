@@ -86,7 +86,7 @@ const sections = [
     ProductReferences,
   ],
 ] as const;
-function Guide() {
+export function Guide() {
   const [appearance, setAppearance] = useState<"dark" | "light">("dark");
   return (
     <div className="guide">

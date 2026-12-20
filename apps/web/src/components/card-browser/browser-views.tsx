@@ -5,8 +5,11 @@ import { StateFilter } from "./state-filter";
 import type { BrowserMode } from "./use-card-search";
 
 interface Props {
+  /** Determines how to interpret the current input. */
   mode: BrowserMode;
+  /** Restricts which records the operation can affect. */
   scope: CardScope;
+  /** Reports the edited value to the owner. */
   change: (scope: CardScope) => void;
 }
 

@@ -8,10 +8,15 @@ import { mapType } from "./mapping";
 import type { DeckRow, ImportOptions, TextPreview } from "@orbit/contracts";
 
 interface Props {
+  /** File selected for this operation. */
   file: TextPreview;
+  /** Settings that control this operation. */
   options: ImportOptions;
+  /** Decks included in this import settings. */
   decks: DeckRow[];
+  /** Applies only the supplied changes to the draft. */
   patch: (change: Partial<ImportOptions>) => void;
+  /** Parses the input using the selected delimiter. */
   parse: (delimiter: number) => void;
 }
 const separators = ["Tab", "Pipe", "Semicolon", "Colon", "Comma", "Space"];

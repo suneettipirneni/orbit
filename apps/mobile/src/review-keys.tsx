@@ -12,19 +12,20 @@ const NativeReviewKeys = requireNativeView<
   }
 >("OrbitAnki", "ReviewKeysView");
 
-export function ReviewKeys({
-  id,
-  revealed,
-  enabled,
-  reveal,
-  rate,
-}: {
+interface ReviewKeysProps {
+  /** Identifier for this review keys. */
   id: string;
+  /** Whether the answer has been shown. */
   revealed: boolean;
+  /** Whether this behavior is active. */
   enabled: boolean;
+  /** Shows the answer for the current card. */
   reveal: () => void;
+  /** Applies the selected grade to the card. */
   rate: (grade: Grade) => void;
-}) {
+}
+
+export function ReviewKeys({ id, revealed, enabled, reveal, rate }: ReviewKeysProps) {
   // A delayed key event may only act on the same side of the same turn.
   const presentation = enabled ? id + (revealed ? ":answer" : ":question") : "";
   return (

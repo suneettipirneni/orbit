@@ -1,20 +1,11 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { openCollection } from "@orbit/anki.js";
 import { presetChoices, validPresetValue } from "@orbit/contracts";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("native auto-advance preferences preserve fractional durations, actions, undo and reopen", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-auto-advance-"));
-  const path = join(directory, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const api = presetCommands(core);
   const current = () => {
     const view = api.deckPresets({ deckId: 1 });
@@ -47,8 +38,7 @@ test("native auto-advance preferences preserve fractional durations, actions, un
   assert.notDeepEqual(current(), final);
   core.invoke("Redo");
   assert.deepEqual(current(), final);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   const reopened = presetCommands(core).deckPresets({ deckId: 1 });
   assert.deepEqual(reopened.presets.find((p) => p.id === reopened.assigned)!.settings, final);
 });
@@ -66,13 +56,8 @@ test("auto-advance durations and actions reject invalid values", () => {
 });
 
 test("review queue exposes auto-advance and burial rejects stale turns without grading", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-auto-bury-"));
-  const core = openCollection(join(directory, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
-  const { studyScheduler } = await import("../../anki-renderer/src/node/study/index.ts");
+  const { core } = await testCollection(t);
+  const { studyScheduler } = await import("@orbit/anki.js/node");
   const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
   for (const front of ["First", "Second"]) {
     const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
@@ -118,13 +103,8 @@ test("review queue exposes auto-advance and burial rejects stale turns without g
 });
 
 test("filtered review inherits automatic advance from the card home deck", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-auto-filter-"));
-  const core = openCollection(join(directory, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
-  const { studyScheduler } = await import("../../anki-renderer/src/node/study/index.ts");
+  const { core } = await testCollection(t);
+  const { studyScheduler } = await import("@orbit/anki.js/node");
   const { filteredCommands } = await import("../src/native/decks/filtered.ts");
   const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
   const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });

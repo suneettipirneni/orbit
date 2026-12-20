@@ -1,7 +1,7 @@
 import { useButtonAction } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useRef, useState } from "react";
-import type { Commands } from "@orbit/contracts";
+import type { WorkspacePrompt } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import {
   Dialog,
@@ -17,7 +17,13 @@ import { request } from "../../lib/api";
 import { SyncChangeCounts } from "./sync-change-counts";
 import { fileSize } from "../backups/format";
 
-type Prompt = NonNullable<Commands["workspacePrompt"]["output"]>;
+interface SyncTransferDialogProps extends Pick<
+  WorkspacePrompt,
+  "ticket" | "title" | "message" | "action"
+> {
+  /** Progress of the current transfer. */
+  transfer: NonNullable<WorkspacePrompt["transfer"]>;
+}
 
 export function SyncTransferDialog({
   ticket,
@@ -25,9 +31,7 @@ export function SyncTransferDialog({
   message,
   action,
   transfer,
-}: Pick<Prompt, "ticket" | "title" | "message" | "action"> & {
-  transfer: NonNullable<Prompt["transfer"]>;
-}) {
+}: SyncTransferDialogProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { pending, run } = useButtonAction();
   const [stopReceipt, acknowledge] = useState<string>();

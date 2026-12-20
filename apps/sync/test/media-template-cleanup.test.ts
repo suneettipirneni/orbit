@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
@@ -27,8 +27,7 @@ function stylesheet(db: CoreCollection, css: string) {
 }
 
 test("a local stylesheet invalidates cleanup previews for its images, fonts and imports", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-css-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const tools = maintenanceCommands(db);
   const files = ["theme.css", "moon map.png", "type.woff", "unused.png"];
@@ -90,8 +89,7 @@ test("a losing stylesheet still protects its background after restart", async (t
 });
 
 test("local cleanup protects templated pictures and browser audio even after preview", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-template-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const tools = maintenanceCommands(db);
   const files = ["map-Earth.png", "Voice-Earth.MP3", "map-Earth.jpg", "other.png"];
@@ -154,8 +152,7 @@ test("cleanup refuses to guess when a confirmed template is unreadable", async (
 });
 
 test("add-on filters invalidate a preview without blocking ordinary formatting", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-filter-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const tools = maintenanceCommands(db);
   writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");
@@ -189,8 +186,7 @@ test("an offline filter protects late files until its removal reaches the relay"
 });
 
 test("legacy delimiters protect matching filenames without blocking unrelated files", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-legacy-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   template(db, "{{Front}}", '{{=<% %>=}}<img src="map-<%text:Back%>.png">');
   for (const name of ["map-Earth.png", "other.png"])
@@ -212,8 +208,7 @@ function importedSheets(db: CoreCollection, extra = "") {
 }
 
 test("cyclic imports are rescanned when confirming a cleanup preview", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-import-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   stylesheet(db, theme);
   importedSheets(db);

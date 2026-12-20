@@ -1,5 +1,12 @@
+interface DeckPathProps {
+  /** Deck name used to resolve its path and artwork. */
+  name: string;
+  /** Use condensed spacing when space is limited. */
+  compact?: boolean;
+}
+
 /** A display-only deck path. Keep the leaf readable; never change stored names. */
-export function DeckPath({ name, compact = false }: { name: string; compact?: boolean }) {
+export function DeckPath({ name, compact = false }: DeckPathProps) {
   const parts = name.split("::");
   const leaf = parts.pop() ?? name;
   const parent = parts.join(" › ");

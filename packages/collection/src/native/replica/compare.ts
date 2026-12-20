@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { enableSnapshotMetadataScans } from "@orbit/anki-renderer/node/snapshot";
+import { enableSnapshotMetadataScans } from "@orbit/anki.js/node/snapshot";
 import { readStudySeed } from "../study-set-storage.ts";
 import { readCollection } from "./collection.ts";
 import { compareStudy } from "./selection.ts";
@@ -25,4 +25,21 @@ export function compareSnapshots(left: string, right: string, only?: readonly nu
   using b = new DatabaseSync(right, options);
   for (const db of [a, b]) db.exec("PRAGMA trusted_schema=OFF");
   return compareStudy(readCollection(a), readCollection(b), only);
+}
+
+// Keep the comparison's export policy here and load the archive writer only on demand.
+export async function prepareComparisonPackage(
+  databasePath: string,
+  outputPath: string,
+  ids: number[],
+) {
+  if (!ids.length) return;
+  const { prepareDeckPackage } = await import("@orbit/anki.js/node");
+  return prepareDeckPackage({
+    databasePath,
+    outputPath,
+    selection: { mode: "notes", ids },
+    withScheduling: true,
+    withDeckConfigs: false,
+  });
 }

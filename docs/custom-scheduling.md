@@ -6,7 +6,7 @@ Pinned Anki 26.09.4 `ts/reviewer/answering.ts` converts scheduling states to JSO
 
 ## Node execution
 
-`packages/anki-renderer/src/node/study/custom-scheduling/transform.ts` implements that transform boundary using QuickJS 0.32.0. Each run gets a fresh runtime, JSON input/output, no registered host APIs or module loader, a 16 MiB heap ceiling, a stack limit and a two-second wall-clock deadline plus interrupt and promise-job work limits. Promise jobs run under the same deadline; unresolved promises fail explicitly. This runs JavaScript rules without Node, Python or Qt.
+`packages/anki.js/src/node/study/custom-scheduling/transform.ts` implements that transform boundary using QuickJS 0.32.0. Each run gets a fresh runtime, JSON input/output, no registered host APIs or module loader, a 16 MiB heap ceiling, a stack limit and a two-second wall-clock deadline plus interrupt and promise-job work limits. Promise jobs run under the same deadline; unresolved promises fail explicitly. This runs JavaScript rules without Node, Python or Qt.
 
 Regression tests cover state mutation, independently inherited custom data, async completion, trailing comments, invalid existing custom data, absent host APIs, isolation across runs, script errors, malformed states, infinite synchronous/asynchronous loops and recovery after failure.
 

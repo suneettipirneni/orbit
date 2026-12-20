@@ -66,7 +66,12 @@ function contact(device: Device) {
   );
 }
 
-function Permission({ device }: { device: Device }) {
+interface PermissionProps {
+  /** Device associated with the current sync session. */
+  device: Device;
+}
+
+export function Permission({ device }: PermissionProps) {
   const approved = device.approved && device.status === "available";
   const paused = device.paused || device.status === "paused";
   const Icon = approved ? CircleCheck : paused ? CirclePause : Clock3;
@@ -100,12 +105,14 @@ function Permission({ device }: { device: Device }) {
   );
 }
 
-function DeviceRow({
-  device,
-  collection,
-  change,
-  localId,
-}: { device: Device; collection: string } & Management) {
+interface DeviceRowProps extends Management {
+  /** Device associated with the current sync session. */
+  device: Device;
+  /** Collection associated with this operation. */
+  collection: string;
+}
+
+export function DeviceRow({ device, collection, change, localId }: DeviceRowProps) {
   const { label, icon: Icon } = kinds[device.client as keyof typeof kinds] ?? {
     label: "Device",
     icon: MonitorSmartphone,
@@ -175,10 +182,12 @@ function DeviceRow({
   );
 }
 
-export function CollectionCard({
-  collection,
-  ...management
-}: { collection: Collection } & Management) {
+interface CollectionCardProps extends Management {
+  /** Collection associated with this operation. */
+  collection: Collection;
+}
+
+export function CollectionCard({ collection, ...management }: CollectionCardProps) {
   const devices = collection.devices.filter((d) => !["owner", "invitation"].includes(d.client));
   const invites = collection.devices.filter((d) => d.client === "invitation");
   const owners = collection.devices.filter((d) => d.client === "owner");
@@ -227,11 +236,14 @@ export function CollectionCard({
   );
 }
 
-export function Devices({
-  account,
-  refresh,
-  ...management
-}: { account: Account; refresh: () => void } & Management) {
+interface DevicesProps extends Management {
+  /** Account associated with the current session. */
+  account: Account;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+}
+
+export function Devices({ account, refresh, ...management }: DevicesProps) {
   return (
     <div className="grid gap-5">
       <div>

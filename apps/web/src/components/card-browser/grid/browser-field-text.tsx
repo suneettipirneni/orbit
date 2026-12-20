@@ -1,14 +1,15 @@
 import type { BrowserTextAppearance } from "@orbit/contracts";
 
-export function BrowserFieldText({
-  value,
-  appearance,
-  title,
-}: {
+interface BrowserFieldTextProps {
+  /** Current value presented by the control. */
   value: string;
+  /** Text formatting applied to the browser row. */
   appearance?: BrowserTextAppearance;
+  /** Heading shown to the user. */
   title?: boolean;
-}) {
+}
+
+export function BrowserFieldText({ value, appearance, title }: BrowserFieldTextProps) {
   return (
     <span
       className={title ? "browser-row-title" : undefined}

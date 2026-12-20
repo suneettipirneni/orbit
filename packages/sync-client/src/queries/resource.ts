@@ -23,12 +23,19 @@ import type { LiveQuery, Resource, RowBatch } from "./types.ts";
 
 type Projection<T> = (current: T) => T;
 export interface CachedResource<T> extends Resource<T> {
+  /** Change keys that invalidate this cached result. */
   readonly dependencies: ReadonlySet<string>;
+  /** Whether the cache entry is still in use. */
   readonly active: boolean;
+  /** Keep refreshing this query after its last subscriber leaves. */
   readonly refreshWhenInactive: boolean;
+  /** Whether a read is in progress. */
   readonly loading: boolean;
+  /** Applies a committed batch of row changes. */
   commitRows(tables: readonly string[], rows: RowBatch): void;
+  /** Registers a listener for committed changes. */
   observe(): void;
+  /** Releases resources owned by this instance. */
   dispose(): void;
 }
 

@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { orbitCommands } from "./sync/orbit-commands.ts";
 import { dirname, join } from "node:path";
 import { openCollection } from "@orbit/anki.js";
-import { studyScheduler } from "@orbit/anki-renderer/node";
+import { studyScheduler } from "@orbit/anki.js/node";
 import type { Commands } from "@orbit/contracts";
 import { browserSearchHistory } from "./browser/search-history.ts";
 import { browserCommands } from "./browser/index.ts";

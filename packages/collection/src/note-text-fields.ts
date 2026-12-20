@@ -1,4 +1,4 @@
-import { decodeEntities, stripTags } from "@orbit/anki-renderer/node/field-text";
+import { decodeEntities, stripTags } from "@orbit/anki.js/node/field-text";
 
 export function exportField(field: string, html: boolean, answerSide = false) {
   let content = field.replace(/<style>.*?<\/style>|\[\[type:[^\]]+\]\]/gis, "");

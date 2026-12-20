@@ -2,15 +2,16 @@ import { useBrowserToggleKeys } from "./use-browser-toggle-keys";
 import { Button } from "@orbit/ui/button";
 import type { CardBatch } from "./use-card-batch";
 
-export function BrowserToggleCommands({
-  batch,
-  current,
-  disabled,
-}: {
+interface BrowserToggleCommandsProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Value in effect when this snapshot was taken. */
   current?: number;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
-}) {
+}
+
+export function BrowserToggleCommands({ batch, current, disabled }: BrowserToggleCommandsProps) {
   useBrowserToggleKeys();
   const actions = [
     { id: "browser-toggle-suspend", label: "Toggle suspension", action: "suspend" as const },

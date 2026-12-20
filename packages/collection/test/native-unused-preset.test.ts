@@ -1,19 +1,10 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("unused presets edit, reset and remove without reassignment; preserve retry, undo and conflicts", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-unused-preset-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   let api = presetCommands(core);
   const view = () => api.deckPresets({ deckId: 1 });
   let v = view();
@@ -98,8 +89,7 @@ test("unused presets edit, reset and remove without reassignment; preserve retry
     /changed/,
   );
   core.invoke("Undo");
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   assert.equal(view().assigned, 1);
   assert.deepEqual(find(), edited);

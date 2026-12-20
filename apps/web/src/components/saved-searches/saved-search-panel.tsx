@@ -12,9 +12,12 @@ import { SavedSearchList } from "./saved-search-list";
 const trigger = () => document.getElementById("saved-searches-trigger");
 type View = { type: "list" } | { type: "edit"; original?: SavedSearch };
 interface State {
+  /** Current presentation of the data. */
   view: View;
+  /** Whether removal is in progress. */
   removing: boolean;
 
+  /** Failure to report for the current operation. */
   error: string;
 }
 type Action =
@@ -37,11 +40,17 @@ function reduce(state: State, action: Action): State {
 }
 
 interface Props {
+  /** Saved searches available in the current profile. */
   saved: SavedSearch[];
+  /** Value in effect when this snapshot was taken. */
   current: Expression;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reports a change to the underlying data. */
   changed: () => void;
+  /** Starts work through the shared action controller. */
   run: (query: string) => void;
 }
 export function SavedSearchPanel({ saved, current, wide, close, changed, run }: Props) {

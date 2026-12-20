@@ -14,17 +14,18 @@ import { useReducer } from "react";
 import { Button } from "@orbit/ui/button";
 import { stockNoteTypes, isStockNoteType, type CatalogType } from "@orbit/contracts";
 import { request } from "../../lib/api";
-export function CreateType({
-  types,
-  initial,
-  close,
-  saved,
-}: {
+interface CreateTypeProps {
+  /** Supported note types in the current scope. */
   types: CatalogType[];
+  /** Starting value before any local edits. */
   initial?: number;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: (id: number) => void;
-}) {
+}
+
+export function CreateType({ types, initial, close, saved }: CreateTypeProps) {
   const { pending: busy, run: execute } = useButtonAction();
   const [s, patch] = useReducer(
     (s: { source: string; name?: string; error: string }, p: Partial<typeof s>) => ({

@@ -8,7 +8,14 @@ import { Ring, StudyMetric, duration } from "./study-charts";
 import { CardHeader, Page, Week, gradeColors, s } from "./ui";
 import { StudyQueue } from "./worklist";
 
-function Ratings({ days, day }: { days: Day[]; day?: Day }) {
+interface RatingsProps {
+  /** Study days included in this view. */
+  days: Day[];
+  /** Study day represented by the entry. */
+  day?: Day;
+}
+
+export function Ratings({ days, day }: RatingsProps) {
   const { fontScale, width } = useWindowDimensions();
 
   const entries = grades.map((grade, index) => ({
@@ -86,15 +93,16 @@ function Ratings({ days, day }: { days: Day[]; day?: Day }) {
   );
 }
 
-export function StatisticsBody({
-  data,
-  forecast,
-  warning,
-}: {
+interface StatisticsBodyProps {
+  /** Snapshot used to render the statistics body. */
   data: Library;
+  /** Estimated workload for upcoming study days. */
   forecast?: boolean;
+  /** Non-blocking issue to show alongside the result. */
   warning?: ReactNode;
-}) {
+}
+
+export function StatisticsBody({ data, forecast, warning }: StatisticsBodyProps) {
   const { fontScale } = useWindowDimensions();
 
   const [width, measure] = useState(0);

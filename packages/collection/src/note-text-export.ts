@@ -5,10 +5,15 @@ import { exportField, tsvRecord } from "./note-text-fields.ts";
 import { exportMetadata, selectTextExportRows } from "./note-text-scope.ts";
 
 interface NoteRow {
+  /** Portable note identifier preserved across collections. */
   guid: string;
+  /** Identifier of the note's model. */
   mid: string;
+  /** Tags attached to the notes. */
   tags: string;
+  /** Stored field contents in schema order. */
   flds: string;
+  /** Deck identifier recorded on the card. */
   did: string | null;
 }
 

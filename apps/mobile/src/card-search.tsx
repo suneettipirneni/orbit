@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useFilterValues } from "@orbit/study-sync/react";
+
+import { useState } from "react";
 import { requireNativeView } from "expo";
 import {
   Pressable,
@@ -17,7 +19,6 @@ import {
   completionTarget,
   searchSuggestions,
   searchTerms,
-  type CollectionField,
 } from "@orbit/contracts/search";
 import { cardBrowser } from "./collection";
 import { color, Icon, s } from "./ui";
@@ -32,26 +33,6 @@ function remember(text: string, recentKey: string) {
     Settings.set({
       [recentKey]: [query, ...recent(recentKey).filter((q) => q !== query)].slice(0, 12),
     });
-}
-
-function useNames(field?: CollectionField) {
-  const [catalog, set] = useState<{ field: string; names?: string[] }>();
-  useEffect(() => {
-    if (!field) return;
-    let active = true;
-    cardBrowser.filterValues(field).then(
-      (names) => {
-        if (active) set({ field, names });
-      },
-      () => {
-        if (active) set({ field });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [field]);
-  return catalog?.field === field ? catalog : undefined;
 }
 
 type SearchEvent = {
@@ -69,19 +50,20 @@ const NativeSearch = requireNativeView<
   }
 >("OrbitAnki", "CardSearchView");
 
-export function CardSearch({
-  text,
-  change,
-  scope,
-  clearScope,
-  changes = false,
-}: {
+interface CardSearchProps {
+  /** Text displayed for this entry. */
   text: string;
+  /** Reports the edited value to the owner. */
   change: (value: string) => void;
+  /** Restricts which records the operation can affect. */
   scope?: string;
+  /** Removes the current search restriction. */
   clearScope?: () => void;
+  /** Whether to show the change history. */
   changes?: boolean;
-}) {
+}
+
+export function CardSearch({ text, change, scope, clearScope, changes = false }: CardSearchProps) {
   const { fontScale } = useWindowDimensions();
   const recentKey = changes ? "OrbitRecentChangeSearches" : "OrbitRecentCardSearches";
   const [editing, editDraft] = useState(false);
@@ -106,8 +88,10 @@ export function CardSearch({
           Math.max(0, range.end - field.tokens.length),
         )
       : undefined;
-  const catalog = useNames(target?.collection);
-  const items = target ? searchSuggestions(target, catalog?.names, changes) : [];
+  const { data: names, error: catalogError } = useFilterValues(target?.collection, (field) =>
+    cardBrowser.filterValues(field),
+  );
+  const items = target ? searchSuggestions(target, names, changes) : [];
   const showHistory = focused && selected < 0 && !text && history.length > 0;
   function handle({ nativeEvent: e }: NativeSyntheticEvent<SearchEvent>) {
     if (e.event === "focus") {
@@ -247,9 +231,9 @@ export function CardSearch({
             ))}
           {target?.collection && !items.length && (
             <Text style={s.sub}>
-              {!catalog
+              {!names && !catalogError
                 ? "Loading suggestions…"
-                : !catalog.names
+                : catalogError
                   ? "Suggestions unavailable"
                   : "No matching names"}
             </Text>

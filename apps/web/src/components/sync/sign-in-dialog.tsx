@@ -21,17 +21,18 @@ function serverLabel(info: SyncOverview) {
   return origin + pathname.replace(/\/$/, "");
 }
 
-export function SignInDialog({
-  info,
-  profile,
-  disabled,
-  refresh,
-}: {
+interface SignInDialogProps {
+  /** Snapshot used to populate the details view. */
   info: SyncOverview;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reloads the current view after a change. */
   refresh: () => void;
-}) {
+}
+
+export function SignInDialog({ info, profile, disabled, refresh }: SignInDialogProps) {
   const usernameInput = useRef<HTMLInputElement>(null);
   const [initial, setInitial] = useState<SyncOverview | null>(null);
   const login = useSyncSignIn(() => {

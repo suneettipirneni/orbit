@@ -12,12 +12,19 @@ import { TagPicker } from "./tag-picker";
 
 type Catalog = Commands["tagCatalog"]["output"];
 interface State {
+  /** Available entries for the current collection. */
   catalog: Catalog;
+  /** Name identifying this tag catalog form. */
   name: string | null;
+  /** Proposed name after the rename. */
   newName: string;
+  /** Whether removal is in progress. */
   removing: boolean;
+  /** Failure to report for the current operation. */
   error: string;
+  /** Current progress or outcome. */
   status: string;
+  /** Handle used to reverse the last change. */
   undoTicket?: string;
 }
 function receiptMessage(action: TagCatalogAction, count: number) {
@@ -34,19 +41,26 @@ function receiptMessage(action: TagCatalogAction, count: number) {
       ? `Renamed “${action.name}” on ${notes}.`
       : "No notes use this tag.";
 }
+interface TagCatalogFormProps {
+  /** Starting value before any local edits. */
+  initial: Catalog;
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Starts work through the shared action controller. */
+  runAction: RunAction;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+  /** Name supplied when the view opens. */
+  initialName?: string;
+}
+
 export function TagCatalogForm({
   initial,
   busy,
   runAction,
   refresh,
   initialName,
-}: {
-  initial: Catalog;
-  busy: boolean;
-  runAction: RunAction;
-  refresh: () => void;
-  initialName?: string;
-}) {
+}: TagCatalogFormProps) {
   const [s, patch] = useReducer((s: State, update: Partial<State>) => ({ ...s, ...update }), {
     catalog: initial,
     name: initialName && initial.names.includes(initialName) ? initialName : null,

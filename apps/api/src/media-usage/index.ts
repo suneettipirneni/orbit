@@ -1,4 +1,4 @@
-import { foldAnkiName, readTemplateMediaUsage } from "@orbit/anki-renderer/node";
+import { foldAnkiName, readTemplateMediaUsage } from "@orbit/anki.js/node";
 import { tmpdir } from "node:os";
 import type { Call, Commands, MediaUsage } from "@orbit/contracts";
 import { openAttachment } from "../collection-media.ts";

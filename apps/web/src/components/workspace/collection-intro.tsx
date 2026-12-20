@@ -12,7 +12,12 @@ import type { ReactNode } from "react";
 
 type Artwork = "media" | "backups" | "check";
 
-function CollectionArt({ kind }: { kind: Artwork }) {
+interface CollectionArtProps {
+  /** Discriminator used to interpret this collection art. */
+  kind: Artwork;
+}
+
+export function CollectionArt({ kind }: CollectionArtProps) {
   return (
     <div className="collection-art" data-art={kind} aria-hidden="true">
       {kind === "media" ? (
@@ -42,17 +47,18 @@ function CollectionArt({ kind }: { kind: Artwork }) {
   );
 }
 
-export function CollectionIntro({
-  art,
-  title,
-  description,
-  children,
-}: {
+interface CollectionIntroProps {
+  /** Cover illustration and styling for this deck. */
   art: Artwork;
+  /** Heading shown to the user. */
   title: string;
+  /** Supporting text that explains the choice. */
   description: string;
+  /** Content rendered inside this component. */
   children: ReactNode;
-}) {
+}
+
+export function CollectionIntro({ art, title, description, children }: CollectionIntroProps) {
   return (
     <Empty className="collection-intro gap-5 px-3 pt-[clamp(32px,32dvh-100px,220px)]">
       <EmptyHeader>

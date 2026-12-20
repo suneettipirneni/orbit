@@ -4,7 +4,7 @@ import { presetMembership } from "./preset-membership.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { CoreCollection } from "@orbit/anki.js";
-import { foldAnkiName } from "@orbit/anki-renderer/node";
+import { foldAnkiName } from "@orbit/anki.js/node";
 import {
   buryKeys,
   audioKeys,
@@ -35,19 +35,31 @@ import { evaluateParameters, fitParameters, type FsrsConfig } from "./fsrs-optim
 import { simulateDeck, estimateRetention } from "./fsrs-simulation.ts";
 
 interface Config {
+  /** Identifier for this presets. */
   id: string;
+  /** Name identifying this presets. */
   name: string;
+  /** Configuration supplied by the collection. */
   config: PresetSettings & FsrsConfig;
 }
 interface Source {
+  /** Days since the last FSRS parameter fit. */
   daysSinceLastFsrsOptimize: number;
+  /** Initial settings for newly created entries. */
   defaults: Config;
+  /** Currently selected deck in the collection. */
   currentDeck: { name: string; configId: string; limits: { desiredRetention?: number } };
+  /** Available deck configuration records. */
   allConfig: { config: Config; useCount: number }[];
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
+  /** Whether to check the quality of fitted FSRS parameters. */
   fsrsHealthCheck: boolean;
+  /** Custom program used to transform scheduling choices. */
   cardStateCustomizer: string;
+  /** Enforce ancestor limits when studying a subdeck. */
   applyAllParentLimits: boolean;
+  /** Allow new cards after reaching the review limit. */
   newCardsIgnoreReviewLimit: boolean;
 }
 function percent(fraction: number) {
@@ -77,15 +89,25 @@ const keys = [
   ...Object.keys(presetChoices),
 ] as (keyof PresetSettings)[];
 interface Plan {
+  /** Entries belonging to the selected set. */
   membership: Map<number, string[]>;
+  /** Selected subtree and its descendants. */
   branch: ReturnType<typeof presetBranch>;
+  /** Identifier for this plan. */
   id: number;
+  /** Preset currently assigned to this deck. */
   assigned: string;
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
+  /** Whether to check the quality of fitted FSRS parameters. */
   fsrsHealthCheck: boolean;
+  /** Desired retention override for this deck. */
   deckRetention?: number;
+  /** Historical versions available for comparison. */
   versions: Map<number, string>;
+  /** Parameters fitted for the selected preset. */
   fit?: { id: string; params: number[]; steps: number[] };
+  /** Outcome recorded when applying the change. */
   applied?: {
     branch?: ReturnType<typeof presetBranch>;
     input: PresetChange;

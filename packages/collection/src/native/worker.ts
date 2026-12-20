@@ -1,7 +1,8 @@
-import type { CollectionReply, CommitNotice } from "./process-channel.ts";
+import type { CollectionReply } from "./process-channel.ts";
 import { port } from "./process-port.ts";
 import type { ProfileSource } from "./engine.ts";
 import {
+  type CommitNotice,
   validPresetOptimization,
   validBatchOptimization,
   validPresetEvaluation,

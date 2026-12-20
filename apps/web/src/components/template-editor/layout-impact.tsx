@@ -1,19 +1,20 @@
 import type { TemplateLayout } from "@orbit/contracts";
 import { Alert, AlertTitle, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Button } from "@orbit/ui/button";
-export function LayoutImpact({
-  layout,
-  removed,
-  added,
-  back,
-  save,
-}: {
+interface LayoutImpactProps {
+  /** Arrangement of fields and templates. */
   layout: TemplateLayout;
+  /** Identifiers omitted by the proposed layout. */
   removed: number[];
+  /** Number of entries added during the period. */
   added: number;
+  /** Returns to the preceding view. */
   back: () => void;
+  /** Persists the current edits. */
   save: () => void;
-}) {
+}
+
+export function LayoutImpact({ layout, removed, added, back, save }: LayoutImpactProps) {
   return (
     <Alert className="layout-impact" aria-label="Confirm card type changes">
       <AlertTitle>Apply card type changes?</AlertTitle>

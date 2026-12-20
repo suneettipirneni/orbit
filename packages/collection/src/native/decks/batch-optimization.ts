@@ -6,12 +6,19 @@ import { ticketBook } from "./tickets.ts";
 
 type Preset = { id: string; name: string; config: FsrsConfig & { relearnSteps: number[] } };
 interface Source {
+  /** Available deck configuration records. */
   allConfig: { config: Preset; useCount: number }[];
+  /** Currently selected deck in the collection. */
   currentDeck: { configId: string; limits: object };
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
+  /** Whether to check the quality of fitted FSRS parameters. */
   fsrsHealthCheck: boolean;
+  /** Enforce ancestor limits when studying a subdeck. */
   applyAllParentLimits: boolean;
+  /** Allow new cards after reaching the review limit. */
   newCardsIgnoreReviewLimit: boolean;
+  /** Custom program used to transform scheduling choices. */
   cardStateCustomizer: string;
 }
 const signature = (value: Source) =>

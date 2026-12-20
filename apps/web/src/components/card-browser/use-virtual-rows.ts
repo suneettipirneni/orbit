@@ -1,12 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  type RefObject,
-  type UIEvent,
-} from "react";
+import { useResizeObserver } from "@orbit/ui/hooks/use-resize-observer";
+
+import { useLayoutEffect, useRef, type RefObject, type UIEvent } from "react";
 import { measureRow, overscanRows } from "../../lib/use-collection-window";
 import type { CardSort } from "@orbit/contracts";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
@@ -39,7 +33,7 @@ export function useVirtualRows(
   rowHeight = 32,
 ) {
   "use no memo";
-  const getItemKey = useCallback((index: number) => rows[index].id, [rows]);
+  const getItemKey = (index: number) => rows[index].id;
   // oxlint-disable-next-line react/incompatible-library -- TanStack exposes mutable state here. The enclosing hook opts out of memoization.
   const virtual = useVirtualizer({
     count: rows.length,
@@ -77,26 +71,24 @@ export function useVirtualRows(
   useLayoutEffect(() => {
     focusPending();
   });
-  const fillViewport = useEffectEvent((container: HTMLElement) => {
-    // Suspense hides the old table during a search. A zero-sized
-    // viewport is not an underfilled page of the previous result set.
-    const height = container.clientHeight;
-    if (height > 0 && table.current?.offsetHeight && container.scrollHeight <= height + 64) {
-      extend("after");
-      extend("before");
-    }
-  });
+
   // Read dimensions after layout. Selection, inspector and drag changes
   // don't affect pagination. A resized viewport or shorter rows can.
-  useEffect(() => {
-    const element = table.current;
-    const container = element?.parentElement;
-    if (!element || !container) return;
-    const observer = new ResizeObserver(() => fillViewport(container));
-    observer.observe(container);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [rows, table]);
+  useResizeObserver(
+    table,
+    (element) => {
+      const container = element.parentElement;
+      if (!container) return;
+      // Suspense hides the old table during a search. A zero-sized
+      // viewport is not an underfilled page of the previous result set.
+      const height = container.clientHeight;
+      if (height > 0 && table.current?.offsetHeight && container.scrollHeight <= height + 64) {
+        extend("after");
+        extend("before");
+      }
+    },
+    "parent",
+  );
   useLayoutEffect(() => {
     // Only a prepended page retains the old row objects. Reversing a sort
     // can move the same IDs to the opposite end of a brand new result.
@@ -106,8 +98,7 @@ export function useVirtualRows(
     previousFirst.current = rows[0];
     if (sort !== previousSort.current) previousSelected.current = undefined;
     previousSort.current = sort;
-  }, [rows, virtual, rowHeight, sort]);
-  useLayoutEffect(() => {
+
     if (selected === undefined || selected === previousSelected.current) return;
     const index = rows.findIndex((row) => row.id === selected);
     // The initial selection is already visible at the top. Scrolling to

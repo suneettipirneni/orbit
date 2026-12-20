@@ -1,16 +1,15 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import type { CreationOptions } from "@orbit/contracts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, symlink, truncate, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, symlink, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { python, root, startEngine } from "@orbit/collection/test-engine";
 import { listen } from "../src/server.ts";
 
 test("note attachments round-trip through Orbit HTTP, Anki filenames and an exported deck", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-attachments-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "author.anki2");
   const engine = startEngine(join(root, "packages/collection/test/oracle/worker.py"), [path]);
   try {

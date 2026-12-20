@@ -87,13 +87,15 @@ const symbols = {
   music: Music,
 };
 
-export function CoverSymbol({ symbol }: Pick<DeckArt, "symbol">) {
+interface CoverSymbolProps extends Pick<DeckArt, "symbol"> {}
+
+export function CoverSymbol({ symbol }: CoverSymbolProps) {
   if (symbol === "none") return null;
   const Icon = symbols[symbol];
   return <Icon className="size-[var(--symbol-size,48%)]" aria-hidden="true" strokeWidth={1.8} />;
 }
 
-function Contours() {
+export function Contours() {
   return (
     <g fill="none" stroke="currentColor" strokeWidth=".55" opacity=".5">
       {Array.from({ length: 9 }, (_, i) => (
@@ -212,11 +214,14 @@ const details = {
   ),
 };
 
-function PaperArt({
-  scene,
-  printed,
-  large,
-}: Pick<DeckArt, "scene"> & { printed: boolean; large: boolean }) {
+interface PaperArtProps extends Pick<DeckArt, "scene"> {
+  /** Render artwork using the printed style. */
+  printed: boolean;
+  /** Use the larger presentation. */
+  large: boolean;
+}
+
+export function PaperArt({ scene, printed, large }: PaperArtProps) {
   if (scene === "contours") return <Contours />;
   if (!(scene in motifs)) return null;
   const subject = scene as keyof typeof motifs;
@@ -245,6 +250,17 @@ function PaperArt({
   );
 }
 
+interface DeckCoverProps extends Partial<DeckArt> {
+  /** Deck name used to resolve its path and artwork. */
+  name?: string;
+  /** Use the larger presentation. */
+  large?: boolean;
+  /** Use the compact artwork variant. */
+  mini?: boolean;
+  /** Additional CSS classes applied to the rendered element. */
+  className?: string;
+}
+
 /** Small covers prioritize the subject. Show the printed title at reading size. */
 export function DeckCover({
   tone = "teal",
@@ -255,7 +271,7 @@ export function DeckCover({
   large = false,
   mini = false,
   className,
-}: Partial<DeckArt> & { name?: string; large?: boolean; mini?: boolean; className?: string }) {
+}: DeckCoverProps) {
   const scene = selectedScene ?? defaultDeckArt(tone).scene;
   const paper = scene in motifs || ["plain", "grid", "ruled", "dots", "contours"].includes(scene);
   const title = large && lettering !== "hidden" ? name : undefined;

@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { FieldError, FieldSet } from "@orbit/ui/components/ui/field";
@@ -14,30 +15,44 @@ import type {
 } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { FilterSettings } from "./settings";
 import { SearchExpression } from "./search-expression";
 import { PreviewTable } from "./preview-table";
 
 export interface FilterSeed {
+  /** Display name of the study set. */
   setTitle?: string;
+  /** Search expression used to narrow the results. */
   search: string;
+  /** Individual condition in the search. */
   term: 0 | 1;
 }
 interface Props {
+  /** Initial values used to populate the filter. */
   seed?: FilterSeed;
+  /** Reports whether deck construction is in progress. */
   building?: (busy: boolean) => void;
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Saved searches available in the current scope. */
   searches: SavedSearch[];
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reports the identifier of the completed deck. */
   built: (id: number) => void;
 }
 interface State {
+  /** Unsaved changes being edited. */
   draft: FilteredDraft;
+  /** Preview of the proposed result. */
   preview?: FilteredPreview;
+  /** Operation currently in progress. */
   busy?: "preview" | "build";
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Stage that reported the error. */
   failed?: "build" | "preview";
 }
 type Action =
@@ -68,7 +83,7 @@ export function FilteredBuilder(props: Props) {
   );
 }
 export function FilteredDeckForm(props: Props) {
-  const { source } = useBrowserDetails(load, props.deckId, 0);
+  const { source } = useAsyncRead(load, props.deckId, 0);
   return (
     <Read source={source} fallback={<SkeletonRows aria-label="Loading filter settings" rows={3} />}>
       {(fields) => <BuilderForm {...props} options={fields} />}
@@ -81,7 +96,12 @@ function initialDraft(options: FilteredOptions, seed?: FilterSeed) {
   terms[seed.term] = { ...(terms[seed.term] ?? options.second), search: seed.search };
   return { ...options.draft, terms };
 }
-function BuilderForm({
+interface BuilderFormProps extends Props {
+  /** Settings that control this operation. */
+  options: FilteredOptions;
+}
+
+export function BuilderForm({
   options,
   seed,
   building,
@@ -89,7 +109,7 @@ function BuilderForm({
   refresh,
   close,
   built,
-}: Props & { options: FilteredOptions }) {
+}: BuilderFormProps) {
   const [{ draft, busy, preview, error, failed }, dispatch] = useReducer(
     reduce,
     undefined,

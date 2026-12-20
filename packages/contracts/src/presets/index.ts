@@ -59,80 +59,130 @@ export type PresetSettings = {
   Record<keyof typeof presetChoices, string>;
 export type PresetKey = keyof PresetSettings;
 export interface StudyPreset {
+  /** Identifier for this study preset. */
   id: number;
+  /** Name identifying this study preset. */
   name: string;
+  /** Number of decks in the current scope. */
   decks: number;
+  /** Target recall rate as a percentage. */
   retentionPercent: number;
+  /** Configuration saved for this operation. */
   settings: PresetSettings;
 }
 export interface DeckPresets {
+  /** Days since the last FSRS parameter fit. */
   daysSinceOptimization: number;
+  /** Subdecks included in this deck presets. */
   subdecks: string[];
+  /** Opaque handle tying the request to its prepared state. */
   ticket: string;
+  /** Name of the deck shown to the user. */
   deckName: string;
+  /** Preset currently assigned to this deck. */
   assigned: number;
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
+  /** Whether to check the quality of fitted FSRS parameters. */
   fsrsHealthCheck: boolean;
+  /** Retention override for this deck as a percentage. */
   deckRetentionPercent: number | null;
+  /** Available scheduling presets. */
   presets: StudyPreset[];
 }
 export interface PresetChange {
+  /** Opaque handle tying the request to its prepared state. */
   ticket: string;
+  /** Identifier of the scheduling preset. */
   presetId: number;
+  /** Name to give the duplicated preset. */
   copyName?: string;
+  /** Proposed replacement name. */
   rename?: string;
+  /** Restore the preset's default settings. */
   restoreDefaults?: boolean;
+  /** Identifier of the replacement preset. */
   replacementPresetId?: number;
+  /** Keep the existing deck-to-preset assignment. */
   preserveAssignment?: boolean;
+  /** Propagate the preset to descendant decks. */
   applyToChildren?: boolean;
+  /** Whether to show the change history. */
   changes: Partial<PresetSettings>;
+  /** Whether the FSRS scheduler is enabled. */
   fsrs?: boolean;
+  /** Whether to check the quality of fitted FSRS parameters. */
   fsrsHealthCheck?: boolean;
+  /** Recalculate due dates after changing FSRS settings. */
   fsrsReschedule?: boolean;
+  /** Identifies the fitted parameters returned by optimization. */
   optimizationId?: string;
+  /** Target recall rate as a percentage. */
   retentionPercent?: number;
+  /** Retention override for this deck as a percentage. */
   deckRetentionPercent?: number | null;
 }
 export interface PresetJob {
+  /** Opaque handle tying the request to its prepared state. */
   ticket: string;
+  /** Identifies the in-progress job for cancellation. */
   job: string;
+  /** Identifier of the scheduling preset. */
   presetId: number;
 }
 export interface PresetOptimization extends PresetJob {
+  /** Delays used after a failed review. */
   relearnSteps: number[];
 }
 export interface PresetSimulation extends PresetJob, SimulationOptions {}
 export interface PresetEvaluation extends PresetJob {
+  /** Identifies the fitted parameters returned by optimization. */
   optimizationId?: string;
 }
 export interface PresetWorkload extends PresetEvaluation {
+  /** Weights used for scheduling calculations. */
   parameters?: number[];
 }
 export interface EvaluationResult {
+  /** Logarithmic loss of the model's recall predictions. */
   logLoss: number;
+  /** Root mean squared error across prediction bins. */
   rmseBins: number;
 }
 export interface OptimizationResult {
+  /** Number of items in the current scope. */
   items: number;
+  /** Identifies the fitted parameters returned by optimization. */
   optimizationId?: string;
+  /** Whether the fitted parameters passed validation. */
   healthCheckPassed?: boolean;
 }
 export interface PresetCommands {
+  /** Request preset retention workload. */
   presetRetentionWorkload: { input: PresetWorkload; output: { costs: Record<string, number> } };
+  /** Optimize all presets. */
   optimizeAllPresets: {
     input: BatchOptimizationInput;
     output: { ticket: string; rows: BatchOptimizationRow[] };
   };
+  /** Apply preset batch. */
   applyPresetBatch: { input: { ticket: string }; output: null };
+  /** Estimate preset retention. */
   estimatePresetRetention: { input: PresetSimulation; output: { retentionPercent: number } };
+  /** Simulate deck preset. */
   simulateDeckPreset: { input: PresetSimulation; output: SimulationResult };
+  /** Evaluate deck preset. */
   evaluateDeckPreset: {
     input: PresetEvaluation;
     output: { saved: EvaluationResult; staged?: EvaluationResult };
   };
+  /** Optimize deck preset. */
   optimizeDeckPreset: { input: PresetOptimization; output: OptimizationResult };
+  /** Cancel preset optimization. */
   cancelPresetOptimization: { input: { job: string }; output: null };
+  /** Request deck presets. */
   deckPresets: { input: { deckId: number }; output: DeckPresets };
+  /** Save deck preset. */
   saveDeckPreset: { input: PresetChange; output: null };
 }
 const isTicket = (id: unknown) => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);

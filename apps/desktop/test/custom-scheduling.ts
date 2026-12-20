@@ -1,10 +1,9 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 import { root } from "@orbit/collection";
 import { openCollection } from "@orbit/anki.js";
 
@@ -24,10 +23,7 @@ try {
   } finally {
     core.close();
   }
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
-  });
+  const app = await launchDesktop(directory);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);
@@ -51,7 +47,7 @@ try {
     const script = fsrs
       ? (
           await readFile(
-            join(root, "packages/anki-renderer/test/fixtures/fsrs4anki/scheduler.txt"),
+            join(root, "packages/anki.js/test/fixtures/fsrs4anki/scheduler.txt"),
             "utf8",
           )
         )

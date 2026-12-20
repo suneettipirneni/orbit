@@ -50,15 +50,10 @@ export async function installRuntime(app: string, version: string) {
     "packages/anki.js/package.json",
     "packages/anki.js/src",
     "packages/anki-core/dist",
-    "packages/anki-renderer/dist/reviewer",
-    "packages/anki-renderer/src/node",
-    "packages/anki-renderer/src/scheduling",
-    "packages/anki-renderer/package.json",
-    "packages/anki-unicase/package.json",
-    "packages/anki-unicase/unicase-fold.txt.gz",
-    "packages/anki-unicase/unicase-LICENSE.txt",
-    `packages/anki-unicase/dist/orbit-unicase-${process.arch}.dylib`,
-    "packages/anki-renderer/frame",
+    "packages/anki.js/dist/reviewer",
+    "packages/anki-core/unicase/unicase-fold.txt.gz",
+    "packages/anki-core/unicase/unicase-LICENSE.txt",
+    "packages/anki.js/frame",
   ])
     await copy(join(root, path), join(app, path));
   for (const name of [
@@ -69,7 +64,7 @@ export async function installRuntime(app: string, version: string) {
     "character-entities-html4",
   ]) {
     await copy(
-      await realpath(join(root, "packages/anki-renderer/node_modules", name)),
+      await realpath(join(root, "packages/anki.js/node_modules", name)),
       join(app, "node_modules", name),
     );
   }
@@ -79,7 +74,7 @@ export async function installRuntime(app: string, version: string) {
   );
   await copyRuntimeDependency(
     "quickjs-emscripten",
-    join(root, "packages/anki-renderer"),
+    join(root, "packages/anki.js"),
     join(app, "node_modules"),
     copy,
   );
@@ -91,8 +86,6 @@ export async function installRuntime(app: string, version: string) {
     "contracts",
     "anki-core",
     "anki.js",
-    "anki-renderer",
-    "anki-unicase",
     "study-sync",
     "sync-client",
   ]) {

@@ -1,7 +1,11 @@
 import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, FilteredDraft, FilterTerm } from "@orbit/contracts";
-import { filteredDeckConfig, filteredDeckRevision } from "../../filtered-sample-config.ts";
-import { config } from "../config.ts";
+import {
+  filteredDeckConfig,
+  filteredDeckRevision,
+  filteredDeckOrders,
+  requireFilteredDeck,
+} from "../../filtered-sample-config.ts";
 
 const orders = [
   "OLDEST_REVIEWED_FIRST",
@@ -17,8 +21,11 @@ const orders = [
   "RELATIVE_OVERDUENESS",
 ];
 interface Filter {
+  /** Name identifying this filter. */
   name: string;
+  /** Permit an empty result when building the deck. */
   allowEmpty: boolean;
+  /** Configuration supplied by the collection. */
   config: {
     searchTerms: (Omit<FilterTerm, "order"> & { order: string })[];
     previewAgainSecs: number;
@@ -28,18 +35,11 @@ interface Filter {
   };
 }
 export function filteredCommands(core: CoreCollection) {
-  const requireFiltered = (did: number) => {
-    if (!core.invoke<{ filtered?: object }>("GetDeck", { did }).filtered)
-      throw Error("Select an existing filtered deck.");
-  };
   return {
     filteredOptions({ deckId }: { deckId: number }) {
-      if (deckId) requireFiltered(deckId);
+      if (deckId) requireFilteredDeck(core, deckId);
       const deck = core.invoke<Filter>("GetOrCreateFilteredDeck", { did: deckId });
-      const labels = core
-        .invoke<{ vals: string[] }>("FilteredDeckOrderLabels")
-        .vals.map((label, id) => ({ id, label }))
-        .filter(({ id }) => !([8, 9].includes(id) && !config(core, "fsrs", false)));
+      const labels = filteredDeckOrders(core);
       const terms = deck.config.searchTerms.map((t) => {
         const id = orders.indexOf(t.order);
         return { ...t, order: labels.some((l) => l.id === id) ? id : 1 };
@@ -69,7 +69,7 @@ export function filteredCommands(core: CoreCollection) {
       };
     },
     manageFilter({ deckId, action }: Commands["manageFilter"]["input"]) {
-      requireFiltered(deckId);
+      requireFilteredDeck(core, deckId);
       core.invoke(action === "empty" ? "EmptyFilteredDeck" : "RebuildFilteredDeck", {
         did: deckId,
       });

@@ -1,26 +1,29 @@
 import type { BrowserReview } from "./web-review";
 import { Alert, AlertAction, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Button } from "@orbit/ui/button";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useStudyQueue, type InitialFace, type InitialQueue } from "./use-study-queue";
 
 import { StudyTurn } from "./study-turn";
-export function StudyReview({
-  web,
-  id,
-  initial,
-  initialFace,
-}: {
+interface StudyReviewProps {
+  /** Browser-specific controls supplied by the workspace. */
   web?: BrowserReview;
+  /** Identifier for this study review. */
   id: string;
+  /** Starting value before any local edits. */
   initial: InitialQueue;
+  /** Face supplied when the view opens. */
   initialFace: InitialFace;
-}) {
+}
+
+export function StudyReview({ web, id, initial, initialFace }: StudyReviewProps) {
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const { result, error, refresh, advance, release } = useStudyQueue(id, initial, initialFace);
-  useEffect(() => {
-    if (!result.card && !error) web?.finish();
-  }, [web, result.card, error]);
+  const { result, error, refresh, advance, release } = useStudyQueue(
+    id,
+    initial,
+    initialFace,
+    web?.finish,
+  );
   if (error)
     return (
       <main className="p-5">

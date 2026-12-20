@@ -1,15 +1,13 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCollection } from "@orbit/anki.js";
 import { browserCommands } from "../src/native/browser/index.ts";
 import { config } from "../src/native/config.ts";
 
 test("preview back-only preference uses Anki's collection key and survives reopen", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-preview-pref-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   {
     using core = openCollection(path, { create: true });

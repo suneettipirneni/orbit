@@ -42,13 +42,21 @@ function point(e: PointerEvent<SVGSVGElement>) {
   };
 }
 interface Props {
+  /** Image displayed behind the annotations. */
   image: { url: string; width: number; height: number };
+  /** Shapes hiding portions of the image. */
   masks: Mask[];
+  /** Current editing tool. */
   tool: Shape | "select";
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Current selection in the mask canvas. */
   selected?: number;
+  /** Reports the chosen item to the owner. */
   select: (start?: number) => void;
+  /** Starts adding an item. */
   add: (box: Box) => void;
+  /** Reports the edited value to the owner. */
   change: (mask: Mask, box?: Box) => void;
 }
 export function MaskCanvas({ image, masks, tool, disabled, selected, select, add, change }: Props) {

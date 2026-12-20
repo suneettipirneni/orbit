@@ -8,17 +8,18 @@ import {
   EmptyMedia,
 } from "./ui/empty";
 
-export function ResultMessage({
-  children,
-  action,
-  description,
-  icon,
-}: {
+interface ResultMessageProps {
+  /** Content rendered inside this component. */
   children: ReactNode;
+  /** Primary action offered to the user. */
   action?: ReactNode;
+  /** Supporting text that explains the choice. */
   description?: ReactNode;
+  /** Symbol displayed alongside the label. */
   icon?: ReactNode;
-}) {
+}
+
+export function ResultMessage({ children, action, description, icon }: ResultMessageProps) {
   return (
     <Empty>
       <EmptyHeader>

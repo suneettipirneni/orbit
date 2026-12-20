@@ -1,7 +1,7 @@
 import { cardRevision, useCardRevision } from "./card-revision";
-import { useFocusEffect } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
-import { startTransition, useCallback, useRef, useState } from "react";
+import { useEffect, startTransition, useRef, useState } from "react";
 import { cardBrowser, message, type CardPage } from "./collection";
 
 // The focus effect owns one cursor at a time. Keep the last successful page
@@ -29,67 +29,69 @@ export function useBrowserPages(
     | { revision: typeof rowsRevision; attempt: AbortController; cursor: CardPage["cursor"] }
     | undefined
   >(undefined);
-  useFocusEffect(
-    useCallback(() => {
-      if (!ready) return;
-      const unfiltered = !term && !scoped && !deck;
-      const prior = retained.current;
-      retained.current = undefined;
-      let active = true;
-      let cursor: CardPage["cursor"];
-      function current() {
-        return (
-          active &&
-          cardRevision() === rowsRevision &&
-          !attempt.signal.aborted &&
-          (client.getSnapshot().revision ?? 0) === revision
-        );
-      }
-      function fetchPage() {
-        if (!current()) return;
-        loadMore.current = undefined;
-        void readPage().catch((e) => {
-          if (current()) {
-            retained.current = undefined;
-            fail(message(e));
-          }
-        });
-      }
-      async function readPage() {
-        const continuation = cursor;
-        const page = continuation
-          ? await cardBrowser.next(continuation)
-          : await cardBrowser.browse(term, scoped, deck || null);
-        // The native actor closes search cursors when a sync page lands.
-        // Drop a late page even if React has yet to clean up this effect.
-        if (!current()) {
-          if (page.cursor) void cardBrowser.close(page.cursor);
-          return;
+  const focused = useIsFocused();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    if (!focused || !ready) return;
+    const unfiltered = !term && !scoped && !deck;
+    const prior = retained.current;
+    retained.current = undefined;
+
+    let cursor: CardPage["cursor"];
+    function current() {
+      return (
+        !signal.aborted &&
+        cardRevision() === rowsRevision &&
+        !attempt.signal.aborted &&
+        (client.getSnapshot().revision ?? 0) === revision
+      );
+    }
+    function fetchPage() {
+      if (!current()) return;
+      loadMore.current = undefined;
+      void readPage().catch((e) => {
+        if (current()) {
+          retained.current = undefined;
+          fail(message(e));
         }
-        cursor = page.cursor;
-        if (unfiltered) retained.current = { revision: rowsRevision, attempt, cursor };
-        loadMore.current = cursor ? fetchPage : undefined;
-        startTransition(() => {
-          fail("");
-          show((previous) =>
-            continuation && previous ? { ...page, rows: previous.rows.concat(page.rows) } : page,
-          );
-        });
+      });
+    }
+    async function readPage() {
+      const continuation = cursor;
+      const page = continuation
+        ? await cardBrowser.next(continuation)
+        : await cardBrowser.browse(term, scoped, deck || null);
+      // The native actor closes search cursors when a sync page lands.
+      // Drop a late page even if React has yet to clean up this effect.
+      if (!current()) {
+        if (page.cursor) void cardBrowser.close(page.cursor);
+        return;
       }
-      const timer = term ? setTimeout(fetchPage, 90) : undefined;
-      if (unfiltered && prior && prior.revision === rowsRevision && prior.attempt === attempt) {
-        cursor = prior.cursor;
-        retained.current = prior;
-        loadMore.current = cursor ? fetchPage : undefined;
-      } else if (!term) void fetchPage();
-      return () => {
-        active = false;
-        clearTimeout(timer);
-        loadMore.current = undefined;
-        if (cursor) void cardBrowser.close(cursor);
-      };
-    }, [deck, term, scoped, attempt, ready, revision, rowsRevision, client]),
-  );
+      cursor = page.cursor;
+      if (unfiltered) retained.current = { revision: rowsRevision, attempt, cursor };
+      loadMore.current = cursor ? fetchPage : undefined;
+      startTransition(() => {
+        fail("");
+        show((previous) =>
+          continuation && previous ? { ...page, rows: previous.rows.concat(page.rows) } : page,
+        );
+      });
+    }
+    const timer = term ? setTimeout(fetchPage, 90) : undefined;
+    if (unfiltered && prior && prior.revision === rowsRevision && prior.attempt === attempt) {
+      cursor = prior.cursor;
+      retained.current = prior;
+      loadMore.current = cursor ? fetchPage : undefined;
+    } else if (!term) void fetchPage();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      loadMore.current = undefined;
+      if (cursor) void cardBrowser.close(cursor);
+    };
+  }, [focused, ready, term, scoped, deck, rowsRevision, attempt, client, revision]);
 
   return {
     result,

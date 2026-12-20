@@ -6,8 +6,11 @@ import type { CoreCollection } from "@orbit/anki.js";
 import { cardKey, reference, type CardRef, type SetSummary } from "@orbit/contracts";
 
 interface Saved {
+  /** Identifier for this saved. */
   id: string;
+  /** Name identifying this saved. */
   name: string;
+  /** Portable references to the selected cards. */
   refs: CardRef[];
 }
 type Entry = Saved & SetSummary & { deletedAt?: number };

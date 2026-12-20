@@ -12,13 +12,21 @@ import {
 } from "@orbit/ui/components/ui/dialog";
 
 interface Props {
+  /** Heading shown to the user. */
   title: string;
+  /** Text to present to the user. */
   message: string;
+  /** Primary action offered to the user. */
   action?: string | null;
+  /** Text used for the dismissal button. */
   dismissLabel?: string;
+  /** Content rendered inside this component. */
   children?: ReactNode;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Whether an operation is still in progress. */
   busy?: boolean;
+  /** Reports whether the prompt was accepted. */
   answer: (accepted: boolean) => void;
 }
 

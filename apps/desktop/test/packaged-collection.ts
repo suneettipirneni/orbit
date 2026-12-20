@@ -10,7 +10,7 @@ const contents = join(root, "apps/desktop/dist/Orbit.app/Contents");
 const cwd = join(contents, "Resources/app");
 for (const file of ["src/scheduling/program.ts", "frame/scheduling.js"])
   assert.ok(
-    (await readFile(join(cwd, "packages/anki-renderer", file), "utf8")).length,
+    (await readFile(join(cwd, "packages/anki.js", file), "utf8")).length,
     "Missing scheduling runtime: " + file,
   );
 const notices = await readFile(join(contents, "Resources/THIRD_PARTY_NOTICES.txt"), "utf8");

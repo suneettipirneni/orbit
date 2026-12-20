@@ -1,6 +1,6 @@
 import { deckPaths } from "../../lib/deck-paths";
 import { useState } from "react";
-import type { DeckRow } from "@orbit/contracts";
+import { isSubdeck, type DeckRow } from "@orbit/contracts";
 
 function normalizePath(value: string) {
   return value
@@ -34,7 +34,7 @@ export function useDeckTree(decks: DeckRow[]) {
   function reveal(path: string) {
     setAvailableOnly(false);
     const ancestors = new Set(
-      decks.filter((deck) => path.startsWith(paths.get(deck.id) + "::")).map((deck) => deck.id),
+      decks.filter((deck) => isSubdeck(path, paths.get(deck.id)!)).map((deck) => deck.id),
     );
     setCollapsed((current) => new Set([...current].filter((id) => !ancestors.has(id))));
     setQuery((current) => (matches(path, current) ? current : ""));

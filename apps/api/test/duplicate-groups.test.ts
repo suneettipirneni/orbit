@@ -1,7 +1,7 @@
+import { apiPost } from "./fixtures/routes.ts";
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { python, root } from "@orbit/collection/test-engine";
@@ -9,8 +9,7 @@ import type { Commands } from "@orbit/contracts";
 import { listen } from "../src/server.ts";
 
 test("collection tools groups duplicate field values like Anki and returns note IDs for the browser", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-duplicate-groups-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const databasePath = join(dir, "collection.anki2");
   const expected = JSON.parse(
     execFileSync(python, [join(root, "apps/api/test/fixtures/duplicate-groups.py"), databasePath], {
@@ -28,13 +27,7 @@ test("collection tools groups duplicate field values like Anki and returns note 
     return { databasePath, collectionId: "test" } as Commands[typeof command]["output"];
   }, true);
   t.after(() => server.close());
-  const url = new URL(server.url);
-  const rpc = async (command: string, input: object) =>
-    fetch(url.origin + "/api", {
-      method: "POST",
-      headers: { authorization: "Bearer " + url.hash.slice(1), "content-type": "application/json" },
-      body: JSON.stringify({ command, input }),
-    });
+  const rpc = apiPost(server);
   const fields = (await (await rpc("checkFields", {})).json()) as string[];
   assert.deepEqual(fields.toSorted(), expected.fields.toSorted());
   assert.deepEqual(

@@ -1,10 +1,9 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-profile-manager-"));
 try {
@@ -12,10 +11,7 @@ try {
     create: true,
   });
   await initial.close();
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
-  });
+  const app = await launchDesktop(directory);
   app.process().stderr?.on("data", (data) => process.stderr.write(data));
   try {
     const page = await app.firstWindow();

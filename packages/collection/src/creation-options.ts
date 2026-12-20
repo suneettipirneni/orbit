@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import type { DatabaseSync } from "node:sqlite";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
-import { readEditorNotetype } from "@orbit/anki-renderer/node/template";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
+import { readEditorNotetype } from "@orbit/anki.js/node/template";
 import type { CreationOptions, EditTarget } from "@orbit/contracts";
 import { addingDefaults } from "./adding-defaults.ts";
 import { regularDecks } from "./regular-decks.ts";

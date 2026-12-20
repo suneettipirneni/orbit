@@ -6,19 +6,26 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { request } from "../../lib/api";
 import type { SignInError } from "./use-sync-sign-in";
 
+interface SignInFieldsProps {
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Whether to use a user-specified server address. */
+  customServer: boolean;
+  /** Input to focus when requesting the username. */
+  usernameInput: Ref<HTMLInputElement>;
+  /** Failure to report for the current operation. */
+  error?: SignInError;
+  /** Reports an error to the surrounding view. */
+  reportError: (error: SignInError) => void;
+}
+
 export function SignInFields({
   busy,
   customServer,
   usernameInput,
   error,
   reportError,
-}: {
-  busy: boolean;
-  customServer: boolean;
-  usernameInput: Ref<HTMLInputElement>;
-  error?: SignInError;
-  reportError: (error: SignInError) => void;
-}) {
+}: SignInFieldsProps) {
   return (
     <FieldSet className="gap-3 px-4 pb-4" disabled={busy}>
       <Field className="gap-1">

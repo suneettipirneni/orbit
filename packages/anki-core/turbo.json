@@ -12,6 +12,9 @@
     },
     "check": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tools/anki-build/**"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tools/anki-build/verify-unicase.ts"]
     }
   }
 }

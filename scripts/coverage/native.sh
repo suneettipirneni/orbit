@@ -25,7 +25,7 @@ export LLVM_PROFILE_FILE="$run/%m-%p.profraw"
 )
 
 hook="$PWD/scripts/coverage/native.mjs"
-for package in packages/anki.js packages/anki-renderer packages/collection apps/api apps/desktop apps/sync; do
+for package in packages/anki.js packages/collection apps/api apps/desktop apps/sync; do
   (cd "$package" && node --import "$hook" --test --test-concurrency=3 'test/*.test.ts')
 done
 sh scripts/coverage/llvm.sh "$run" "$ORBIT_COVERAGE_ADDON"

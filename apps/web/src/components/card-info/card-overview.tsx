@@ -10,7 +10,14 @@ import type { CardInfo } from "@orbit/contracts";
 import { SideMedia } from "./side-media";
 import { Schedule } from "./schedule";
 
-function CopySide({ side, text }: { side: string; text: string }) {
+interface CopySideProps {
+  /** Which side to display. */
+  side: string;
+  /** Text displayed for this entry. */
+  text: string;
+}
+
+export function CopySide({ side, text }: CopySideProps) {
   const [state, setState] = useState<"idle" | "copied" | "error">("idle");
   return (
     <Button
@@ -38,7 +45,14 @@ function CopySide({ side, text }: { side: string; text: string }) {
   );
 }
 
-export function CardOverview({ card, revision }: { card: CardInfo; revision: number }) {
+interface CardOverviewProps {
+  /** Card being displayed or edited. */
+  card: CardInfo;
+  /** Version used to detect changes to the card overview. */
+  revision: number;
+}
+
+export function CardOverview({ card, revision }: CardOverviewProps) {
   return (
     <Card
       size="sm"

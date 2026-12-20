@@ -27,7 +27,12 @@ import { Today } from "./today";
 import { OrbitPlanet } from "./artwork";
 import { Button, Page, LoadError, Skeleton, color, s } from "./ui";
 
-export function LibraryScreen({ library = false }: { library?: boolean }) {
+interface LibraryScreenProps {
+  /** Snapshot of the active deck library. */
+  library?: boolean;
+}
+
+export function LibraryScreen({ library = false }: LibraryScreenProps) {
   return (
     <Suspense fallback={<DecksLoading />}>
       <Decks library={library} />
@@ -35,7 +40,12 @@ export function LibraryScreen({ library = false }: { library?: boolean }) {
   );
 }
 
-function Decks({ library }: { library: boolean }) {
+interface DecksProps {
+  /** Snapshot of the active deck library. */
+  library: boolean;
+}
+
+export function Decks({ library }: DecksProps) {
   const recent = usePreference("recent");
   const gallery = usePreference("gallery");
   const write = useCollectionWrite();
@@ -344,7 +354,7 @@ function Decks({ library }: { library: boolean }) {
   );
 }
 
-function DecksLoading() {
+export function DecksLoading() {
   return (
     <View
       accessible

@@ -24,17 +24,23 @@ export function resultNavigation(result: BrowserResults, selected?: number) {
   return { position, target, total: result.total };
 }
 
+interface ResultNavigationProps {
+  /** Controls for moving between results. */
+  navigation: ReturnType<typeof resultNavigation>;
+  /** Navigates to the requested destination. */
+  go: (destination: Destination) => void;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Show position in the result navigation. */
+  showPosition: boolean;
+}
+
 export function ResultNavigation({
   navigation,
   go,
   disabled,
   showPosition,
-}: {
-  navigation: ReturnType<typeof resultNavigation>;
-  go: (destination: Destination) => void;
-  disabled: boolean;
-  showPosition: boolean;
-}) {
+}: ResultNavigationProps) {
   return (
     <div
       className="flex items-center justify-between gap-2"

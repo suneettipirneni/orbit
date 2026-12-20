@@ -7,15 +7,16 @@ import type { SourceKind } from "./document";
 
 type Menu = NonNullable<ReturnType<typeof completionKey.getState>>;
 
-export function SourceCompletions({
-  editor,
-  menu,
-  kind,
-}: {
+interface SourceCompletionsProps {
+  /** Editor instance or state for the active field. */
   editor: Editor;
+  /** Actions available for this item. */
   menu: Menu;
+  /** Discriminator used to interpret this source completions. */
   kind: SourceKind;
-}) {
+}
+
+export function SourceCompletions({ editor, menu, kind }: SourceCompletionsProps) {
   const caret = editor.view.coordsAtPos(editor.state.selection.from);
   const options = menu.match.options;
   const dialog = editor.view.dom.closest<HTMLElement>('[data-slot="dialog-content"]');

@@ -28,7 +28,12 @@ export function dailyLoadAdvice(draft: DraftLimits) {
   return [...grouped.values()];
 }
 
-export function LimitLoadAdvice({ draft }: { draft: DraftLimits }) {
+interface LimitLoadAdviceProps {
+  /** Unsaved changes being edited. */
+  draft: DraftLimits;
+}
+
+export function LimitLoadAdvice({ draft }: LimitLoadAdviceProps) {
   const scopes = dailyLoadAdvice(draft);
   if (!scopes.length) return null;
   return (

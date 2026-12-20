@@ -1,10 +1,9 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 import { openCollection } from "@orbit/anki.js";
 
 // HTTPS is served entirely by Electron's local protocol handler: no external transmission.
@@ -29,10 +28,7 @@ try {
   }
   const policy = join(profile, "orbit-card-network.json");
   await writeFile(policy, JSON.stringify({ domains: ["api.example.test"] }));
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
-  });
+  const app = await launchDesktop(directory);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

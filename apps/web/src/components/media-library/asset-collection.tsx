@@ -13,19 +13,20 @@ import type { MediaFile } from "@orbit/contracts";
 import { fileSize, dateTime } from "../backups/format";
 import { MediaArt, mediaIcons } from "./media-art";
 
-export function AssetCollection({
-  files,
-  profile,
-  list,
-  selected,
-  select,
-}: {
+interface AssetCollectionProps {
+  /** Files included in the current scope. */
   files: MediaFile[];
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Ordered entries to display. */
   list: boolean;
+  /** Current selection in the asset collection. */
   selected?: string;
+  /** Reports the chosen item to the owner. */
   select: (file: MediaFile) => void;
-}) {
+}
+
+export function AssetCollection({ files, profile, list, selected, select }: AssetCollectionProps) {
   if (list)
     return (
       <div className="table-scroll">

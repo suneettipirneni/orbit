@@ -16,8 +16,11 @@ import { ConditionGroup } from "./condition-group";
 import { countRules } from "./expression";
 import type { BrowserFilters, Filters } from "./use-browser-filters";
 interface Props {
+  /** Conditions applied to the visible results. */
   filters: BrowserFilters;
+  /** Restricts which records the operation can affect. */
   scope: CardScope;
+  /** Whether to include historical changes. */
   history?: boolean;
 }
 export function FilterBuilder({ filters, scope, history }: Props) {

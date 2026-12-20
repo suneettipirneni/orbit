@@ -3,7 +3,7 @@ import { readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type * as Engine from "@orbit/anki.js";
-import { studyScheduler } from "../../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 
 // The copied Node bridge resolves its native addon relative to its own
 // file. No production build artifact is ever replaced in order to test a

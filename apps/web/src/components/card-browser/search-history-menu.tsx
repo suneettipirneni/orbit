@@ -14,10 +14,15 @@ import { InputGroupButton } from "@orbit/ui/components/ui/input-group";
 import type { useSearchHistory } from "./use-search-history";
 
 interface Props {
+  /** Review activity grouped by study day. */
   history: ReturnType<typeof useSearchHistory>["history"];
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
+  /** Input supplied to this operation. */
   input: RefObject<HTMLInputElement | null>;
+  /** Applies the submitted search expression. */
   onSearch: (query: string) => void;
 }
 export function SearchHistoryMenu({ history, open, onOpenChange, input, onSearch }: Props) {

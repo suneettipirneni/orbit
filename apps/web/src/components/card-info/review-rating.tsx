@@ -3,7 +3,12 @@ import { Badge } from "@orbit/ui/components/ui/badge";
 
 const labels = ["", "Again", "Hard", "Good", "Easy"];
 
-export function ReviewRating({ event }: { event: ReviewEvent }) {
+interface ReviewRatingProps {
+  /** Event emitted by the host. */
+  event: ReviewEvent;
+}
+
+export function ReviewRating({ event }: ReviewRatingProps) {
   const label = labels[event.rating];
   if (!label) return <span className="text-caption text-muted-foreground">{event.kind}</span>;
   return (

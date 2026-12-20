@@ -1,10 +1,12 @@
 import { InDeckLibrary } from "../../../src/layout";
 import { TabStack } from "../../../src/ui";
 
-export default function LibraryStack() {
+export function LibraryStack() {
   return (
     <InDeckLibrary value={true}>
       <TabStack rootTitle="Decks" />
     </InDeckLibrary>
   );
 }
+
+export default LibraryStack;
