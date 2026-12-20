@@ -203,9 +203,14 @@ pnpm test:mac
 ### CI and caching
 
 [Orbit CI and Mac releases](.github/workflows/mac.yml) runs on PRs, pushes to
-`main` and `next`, and stable version tags. Linux runs repository formatting,
-Oxlint, workspace type checks, Rustfmt and Clippy. Apple silicon builds and
-tests the app, exports the iOS compiler probe, and compares deck artwork.
+`main` and `next`, and stable version tags. Format, lint, type checking, Rust
+tests, the Expo compiler probe, deck artwork and tooling tests run as independent
+Linux jobs. The compiler and artwork checks bundle workspace source directly.
+Turbo tracks transitive source changes through `^sources` without building native code.
+
+The Apple silicon build runs in parallel with those checks. Workspace tests
+reuse the native Anki addon, SQLite extension and relay. Desktop tests also
+need the AppKit sidebar and web bundle. Each suite has its own job.
 Changes to packaging and updates also exercise the installer and upgrade with
 a disposable key. See [stable releases](apps/site/README.md#publishing-a-mac-release).
 
@@ -228,8 +233,11 @@ and hashes. Use `--force` to rerun tests against a changed local environment.
 
 Actions restores downloads, compiled Rust dependencies and Turbo results
 across runs within GitHub's cache scope. Task hashes account for source,
-dependencies and toolchains. The release job restores the tested desktop
-graph, then packages and signs a fresh app. Private keys are never cached.
+dependencies and toolchains. Within a run, the `mac-build` artifact carries
+the current build's Turbo entries to tests, packaging and the extra `next`
+integrations. Each job restores its own dependency graph. The build and test
+caches retain only their own results. Packaging signs a fresh app and only
+the publishing job can write a release. Private keys are never cached.
 
 ### Line coverage
 

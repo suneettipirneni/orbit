@@ -65,12 +65,15 @@
     "//#test:tooling": {
       "inputs": ["scripts/coverage/**", "scripts/ci/**"]
     },
+    "sources": {
+      "dependsOn": ["^sources"]
+    },
     "@orbit/mobile#test:compiler": {
-      "dependsOn": ["build"],
+      "dependsOn": ["^sources"],
       "env": ["EXPO_*"]
     },
     "@orbit/desktop#test:covers": {
-      "dependsOn": ["build"],
+      "dependsOn": ["^sources"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/mobile/assets/cover-vectors.json"]
     },
     "orbit-rust#lint": {

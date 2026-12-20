@@ -21,7 +21,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          lane: mac
+          lane: coverage
+          fixtures: workspace
+          cargo: "true"
       - run: rustup component add llvm-tools-preview
       - run: pnpm coverage
       - name: Report measured lines
