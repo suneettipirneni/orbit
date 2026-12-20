@@ -27,3 +27,5 @@ packageExtensions:
       "@types/react": "*"
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  react-native-webview@14.0.1: patches/react-native-webview.patch

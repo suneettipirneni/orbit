@@ -10,7 +10,7 @@ Study is a full-screen session. The stack thins as the queue shrinks. The backgr
 
 With a hardware keyboard, press **Space** or **Return** to reveal the answer. Press either key again for **Good**, or use **1** for Again, **2** for Hard, **3** for Good and **4** for Easy. Number keys have no effect until the answer is visible.
 
-Tap a question or use **Show answer** to reveal the answer with light haptic feedback. Use the button for cards with interactive controls. Then tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Let go when **Release to rate** appears, or drag back toward the center to cancel. On scrollable answers and custom templates, start from the grabber at the bottom of the card so you can still scroll the content.
+Tap a question or use **Show answer** to reveal the answer with light haptic feedback. On cards with links or media, tap outside the controls. Then tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Let go when **Release to rate** appears, or drag back toward the center to cancel. On scrollable answers and custom templates, start from the grabber at the bottom of the card so you can still scroll the content.
 
 ## Where study behavior lives
 
