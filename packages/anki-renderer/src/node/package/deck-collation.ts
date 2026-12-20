@@ -1,22 +1,15 @@
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
+import { readCaseFolds } from "./unicase.ts";
 
 // Full case-fold table used by unicase 2.6.0 in Anki's pinned Cargo.lock.
 // Each line contains one Unicode scalar followed by its folded sequence.
 let mapping: Map<string, string> | undefined;
 export function deckFold(text: string) {
   if (!mapping) {
-    const table = gunzipSync(
-      readFileSync(new URL("./unicase-fold.txt.gz", import.meta.url)),
-    ).toString("utf8");
     mapping = new Map(
-      table
-        .trimEnd()
-        .split("\n")
-        .map((line) => {
-          const char = String.fromCodePoint(line.codePointAt(0)!);
-          return [char, line.slice(char.length)];
-        }),
+      readCaseFolds().map((line) => {
+        const char = String.fromCodePoint(line.codePointAt(0)!);
+        return [char, line.slice(char.length)];
+      }),
     );
   }
   let out = "";

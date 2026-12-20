@@ -37,7 +37,7 @@ export function prepareSchedulerReads(
   // Automatic unburying is one of the few scheduler writes performed
   // by a read. Keep the original implementation for local collections.
   const rollover = readFileSync(
-    new URL("../../packages/anki-core/native/patches/rollover.rs", import.meta.url),
+    new URL("../../packages/anki-core/patches/rollover.rs", import.meta.url),
     "utf8",
   );
   const unbury = "    pub(crate) fn unbury_on_day_rollover(&mut self, today: u32) -> Result<()> {";

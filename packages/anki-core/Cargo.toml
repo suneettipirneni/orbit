@@ -17,11 +17,11 @@ swift-host = []
 commit-probe = ["rusqlite/hooks"]
 
 [dependencies]
-sync-sqlite = { path = "../../sync-client/sqlite" }
+sync-sqlite = { path = "../sync-client/sqlite" }
 libc = "0.2"
-anki = { path = "../.cache/anki-26.09.4/rslib", features = ["rustls"] }
-anki_proto = { path = "../.cache/anki-26.09.4/rslib/proto" }
-anki_proto_gen = { path = "../.cache/anki-26.09.4/rslib/proto_gen" }
+anki = { path = ".cache/anki-26.09.4/rslib", features = ["rustls"] }
+anki_proto = { path = ".cache/anki-26.09.4/rslib/proto" }
+anki_proto_gen = { path = ".cache/anki-26.09.4/rslib/proto_gen" }
 prost = "0.13"
 prost-reflect = { version = "0.14.7", features = ["serde"] }
 serde_json = "1"
@@ -47,7 +47,7 @@ napi-derive = "=3.6.12"
 napi-build = "=2.6.0"
 
 [patch.crates-io]
-fsrs = { path = "../.cache/fsrs-6.6.2" }
+fsrs = { path = ".cache/fsrs-6.6.2" }
 
 [profile.dev]
 debug = 0

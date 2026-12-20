@@ -11,10 +11,10 @@ const generated = execFileSync("cargo", [
   "--quiet",
   ...(process.argv.includes("--offline") ? ["--offline"] : []),
   "--manifest-path",
-  fileURLToPath(new URL("./unicase-table/Cargo.toml", import.meta.url)),
+  fileURLToPath(new URL("../../packages/anki-unicase/Cargo.toml", import.meta.url)),
 ]);
 const shipped = gunzipSync(
-  readFileSync(new URL("../src/node/package/unicase-fold.txt.gz", import.meta.url)),
+  readFileSync(new URL("../../packages/anki-unicase/unicase-fold.txt.gz", import.meta.url)),
 );
 assert.deepEqual(generated, shipped, "Shipped case-fold data differs from pinned unicase output");
 console.log(

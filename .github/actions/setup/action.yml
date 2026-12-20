@@ -48,7 +48,7 @@ runs:
         cache-bin: false
         workspaces: |
           . -> apps/sync/target
-        cache-directories: packages/anki-core/native/target/release
+        cache-directories: packages/anki-core/target/release
     # Actions caches are immutable. Seed a new snapshot with the previous
     # successful one. Turbo decides which individual task outputs are valid.
     - name: Restore Turbo results

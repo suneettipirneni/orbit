@@ -46,7 +46,7 @@ export async function installRuntime(app: string, version: string) {
     "packages/sync-client/src",
     "packages/sync-client/package.json",
     "packages/anki-core/package.json",
-    "packages/anki-core/native/patches/strip-replica.sql",
+    "packages/anki-core/patches/strip-replica.sql",
     "packages/anki.js/package.json",
     "packages/anki.js/src",
     "packages/anki-core/dist",
@@ -54,7 +54,10 @@ export async function installRuntime(app: string, version: string) {
     "packages/anki-renderer/src/node",
     "packages/anki-renderer/src/scheduling",
     "packages/anki-renderer/package.json",
-    `packages/anki-renderer/dist/orbit-unicase-${process.arch}.dylib`,
+    "packages/anki-unicase/package.json",
+    "packages/anki-unicase/unicase-fold.txt.gz",
+    "packages/anki-unicase/unicase-LICENSE.txt",
+    `packages/anki-unicase/dist/orbit-unicase-${process.arch}.dylib`,
     "packages/anki-renderer/frame",
   ])
     await copy(join(root, path), join(app, path));
@@ -89,6 +92,7 @@ export async function installRuntime(app: string, version: string) {
     "anki-core",
     "anki.js",
     "anki-renderer",
+    "anki-unicase",
     "study-sync",
     "sync-client",
   ]) {

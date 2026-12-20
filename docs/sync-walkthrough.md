@@ -41,7 +41,7 @@ were present. Recreating an empty folder could tell every other device that
 the user deleted all of them. See the [restore test](../apps/sync/test/profile-recovery.test.ts)
 for a grade saved just before the files go missing.
 
-After the files pass that check, both hosts ask the [native engine](../packages/anki-core/native/src/sync/replica/inspection.rs)
+After the files pass that check, both hosts ask the [native engine](../packages/anki-core/src/sync/replica/inspection.rs)
 to inspect the database before opening it for writes. The cursor tells the
 device which changes it has already applied. The outbox holds local changes
 the device still needs to send or confirm. A backup can lose either one.
@@ -61,7 +61,7 @@ failed open and reaches the other device once the stream is restored.
 
 ## 1. What did the tap save?
 
-A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../tools/anki-build/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. The journal finds the rows touched by this grade and saves their original values. The [outbox](../packages/anki-core/native/src/sync/outbox.rs) encrypts the changes together and queues them in the same transaction. If saving the queue entry fails, the database rolls back the grade too.
+A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../tools/anki-build/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/src/sync/journal.rs) before the local database finishes saving. The journal finds the rows touched by this grade and saves their original values. The [outbox](../packages/anki-core/src/sync/outbox.rs) encrypts the changes together and queues them in the same transaction. If saving the queue entry fails, the database rolls back the grade too.
 
 ```text
 one grade      card + history + deck totals   -> one decision
@@ -94,7 +94,7 @@ Screen                Collection owner                      Relay
 
 A ticket names one showing of one question. If the same card comes
 back in ten minutes, the new question gets a different ticket. The
-[receipt](../packages/anki-core/native/src/sync/grade_commands.rs)
+[receipt](../packages/anki-core/src/sync/grade_commands.rs)
 connects that original ticket to the encrypted operation. A failed
 receipt write rolls back the whole grade.
 
@@ -138,7 +138,7 @@ from that log even if the original process never sent its reply.
 The [crash test](../apps/sync/test/commit/restart.test.ts) uses separate
 [Node](../apps/sync/test/commit/grade-writer.ts) and
 [Swift](../apps/sync/test/commit/GradeWriter.swift) processes. Only the
-[test build](../packages/anki-core/native/src/sync/grade_commands/commit_probe.rs)
+[test build](../packages/anki-core/src/sync/grade_commands/commit_probe.rs)
 installs SQLite callbacks. The [commit hook](https://sqlite.org/c3ref/commit_hook.html)
 can still veto the transaction at A. The [WAL hook](https://sqlite.org/c3ref/wal_hook.html)
 runs after commit at B. Each test kills its own writer at one of those
@@ -175,7 +175,7 @@ yes <---------------- return receipt             still "Mercury"
 
 The [editor](../packages/collection/src/native/edit-receipt.ts) hashes the
 original inputs, including the version that was on screen when editing
-started. A hash is a short fingerprint. The [local database](../packages/anki-core/native/src/sync/edit_commands.rs)
+started. A hash is a short fingerprint. The [local database](../packages/anki-core/src/sync/edit_commands.rs)
 stores it alongside the ticket so the owner can distinguish three cases.
 
 | Lookup                                 | What the owner does                                                                 |
@@ -210,7 +210,7 @@ Grade a card, save a note or rename a deck
                       close collection --> all three survive
 ```
 
-The [local receipt store](../packages/anki-core/native/src/sync/command_receipts.rs)
+The [local receipt store](../packages/anki-core/src/sync/command_receipts.rs)
 keeps the latest 128 ticketed grades and, separately, 128 note edits and
 deck renames combined. Saving many notes cannot evict a grade ticket.
 SQLite rolls back the change and any receipt eviction together on failure.
@@ -247,17 +247,17 @@ Ordered change             What changes on the Mac?
                            refresh the library, keep the French question
 ```
 
-The [native owner](../packages/anki-core/native/src/sync/group.rs) tracks
+The [native owner](../packages/anki-core/src/sync/group.rs) tracks
 each change separately. A receipt can advance the sync position without
 changing a single visible row. Only committed changes to visible rows
-contribute to the [deck check](../packages/anki-core/native/src/sync/review_scope.rs).
+contribute to the [deck check](../packages/anki-core/src/sync/review_scope.rs).
 That distinction matters when a receipt shares a batch with an unrelated
 grade. Otherwise the mere presence of a French receipt could make the app
 ask the scheduler for the same question all over again.
 
 Two decks under the same parent can share a daily limit. A grade in
 French::Verbs can affect French::Nouns, even when the cards differ.
-[The scheduler](../packages/anki-core/native/patches/review_undo.rs)
+[The scheduler](../packages/anki-core/patches/review_undo.rs)
 rechecks the queue in that case. It also rechecks if an incoming decision
 changes the current answer or makes an earlier grade unavailable to undo.
 [These tests](../apps/sync/test/review-scope.test.ts) exercise separate
@@ -299,12 +299,12 @@ Mac sends B based on P first     -> log 42   accepted   schedule version B
 Phone sends A based on P second  -> log 43   conflict   schedule version B
 ```
 
-Both devices read both positions. Only B counts toward the active schedule. The phone's answer A stays available for comparison. If a later phone answer depended on A, it belongs with that alternative. See the [server comparison](../packages/sync-engine/src/authority.rs), [local reconciliation](../packages/anki-core/native/src/sync/reconcile.rs) and [linked answer tests](../apps/sync/test/review-branch.test.ts).
+Both devices read both positions. Only B counts toward the active schedule. The phone's answer A stays available for comparison. If a later phone answer depended on A, it belongs with that alternative. See the [server comparison](../packages/sync-engine/src/authority.rs), [local reconciliation](../packages/anki-core/src/sync/reconcile.rs) and [linked answer tests](../apps/sync/test/review-branch.test.ts).
 
-The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/native/src/sync/versions/verify.rs).
-The [edit rules](../packages/anki-core/native/src/sync/versions/policy.rs) explain
+The relay compares opaque IDs and declared versions. It cannot read the rating or compute the next interval. The device [checks the claims against the decrypted changes](../packages/anki-core/src/sync/versions/verify.rs).
+The [edit rules](../packages/anki-core/src/sync/versions/policy.rs) explain
 why a flag can replace another flag while a grade needs the exact schedule
-it started from. The [SQLite writer](../packages/anki-core/native/src/sync/versions.rs)
+it started from. The [SQLite writer](../packages/anki-core/src/sync/versions.rs)
 checks that schedule's parent again when committing the change. Independent
 note fields can have separate versions. The [authority tests](../apps/sync/test/authority.test.ts) show why editing the front and back can both succeed.
 
@@ -324,15 +324,15 @@ previous card schedule ---+
                           +-- Again -> Good    saved alternative (one comparison)
 ```
 
-The [local card index](../packages/anki-core/native/src/sync/conflicts/by_card.rs) finds this card's alternatives before paging through them. That lets you find an old grade even if a hundred more recent edits need attention. The [history view](../apps/web/src/components/card-info/review-activity.tsx) counts only the active rows. Otherwise it would report three reviews and display a schedule that no device actually followed.
+The [local card index](../packages/anki-core/src/sync/conflicts/by_card.rs) finds this card's alternatives before paging through them. That lets you find an old grade even if a hundred more recent edits need attention. The [history view](../apps/web/src/components/card-info/review-activity.tsx) counts only the active rows. Otherwise it would report three reviews and display a schedule that no device actually followed.
 
-**Keep current** leaves Easy active. When **Restore retained** is available, it replaces Easy with Again and Good together. The review total becomes two and the next interval comes from Good. Orbit saves the choice locally and queues it for the relay. If another answer has already changed the schedule, the [version check](../packages/anki-core/native/src/sync/conflicts.rs) can stop the swap locally or the relay can reject the pending choice. Reopen the comparison to see the latest history. The [two-device browser test](../apps/sync/test/review-branch-browser.test.ts) walks through the successful swap.
+**Keep current** leaves Easy active. When **Restore retained** is available, it replaces Easy with Again and Good together. The review total becomes two and the next interval comes from Good. Orbit saves the choice locally and queues it for the relay. If another answer has already changed the schedule, the [version check](../packages/anki-core/src/sync/conflicts.rs) can stop the swap locally or the relay can reject the pending choice. Reopen the comparison to see the latest history. The [two-device browser test](../apps/sync/test/review-branch-browser.test.ts) walks through the successful swap.
 
 ### What if both devices edit the same note offline?
 
 A Basic note has two fields. The Mac corrects the question and the phone
 expands the answer. Both devices save their own full row. The relay can
-compare [opaque labels for the fields](../packages/anki-core/native/src/sync/versions/resources.rs)
+compare [opaque labels for the fields](../packages/anki-core/src/sync/versions/resources.rs)
 without reading either value.
 
 ```text
@@ -344,7 +344,7 @@ after replay on both        Closest star?      The Sun
 ```
 
 The relay accepts both changes because the fields have separate versions.
-The [merge code](../packages/anki-core/native/src/sync/merge.rs) compares
+The [merge code](../packages/anki-core/src/sync/merge.rs) compares
 each sender's old and new values. It leaves the question alone when applying
 the phone's change. The [two-device test](../apps/sync/test/note-fields.test.ts)
 also tries the opposite order and drops a reply. If both writers had changed
@@ -355,11 +355,11 @@ later submission [for comparison](../apps/sync/test/conflicts.test.ts).
 
 Imagine the phone editor opened a note with front A and back B. You type C on the back. Before you save, the Mac changes the front to X and the phone receives it. The local database now has X and B. Saving the whole form as A and C would undo the Mac edit, and the server would see a valid edit based on the latest version.
 
-The [shared editor](../packages/study-sync/src/editor.ts) compares your draft with the original and current notes. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions. The [core editor](../packages/anki-core/native/src/study/editor.rs) checks the revision again on every save. [Editor tests](../packages/study-sync/test/editor.test.ts) cover another edit arriving during a retry.
+The [shared editor](../packages/study-sync/src/editor.ts) compares your draft with the original and current notes. It can tell you left the front alone, so it saves X and C. If the Mac changed the back too, you choose between the two versions. The [core editor](../packages/anki-core/src/study/editor.rs) checks the revision again on every save. [Editor tests](../packages/study-sync/test/editor.test.ts) cover another edit arriving during a retry.
 
 ## 4. Why is a sent grade still waiting?
 
-In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay write transaction](../packages/sync-engine/src/log/append.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/native/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
+In the first example the relay may store A at 42 and the connection may break before the phone sees the reply. The phone sends the same ID and encrypted bytes again. The [relay write transaction](../packages/sync-engine/src/log/append.rs) recognizes the retry. Seeing A in the ordered stream is called an **echo**. The [local apply transaction](../packages/anki-core/src/sync/apply.rs) records that position and retires the pending operation without grading a second time.
 
 ### Did my last answer reach the server?
 
@@ -377,7 +377,7 @@ after replay through 43       recorded at 42     recorded at 43
 ```
 
 [The client](../packages/sync-client/src/commands/upload.ts) can confirm A
-while B is still waiting. [The database lookup](../packages/anki-core/native/src/sync/outbox.rs)
+while B is still waiting. [The database lookup](../packages/anki-core/src/sync/outbox.rs)
 uses the original operation ID, so restart and retry give the same answer.
 A missing ID might belong to a different profile. Treat it as unknown.
 
@@ -471,7 +471,7 @@ Restored server         add note  ->  edit tag ->  rename
                           Asking for row 43 skips this difference.
 ```
 
-A **checkpoint** pairs the position with a short fingerprint of all the IDs that led there. Each new ID changes the fingerprint. The [device](../packages/anki-core/native/src/checkpoint.rs) and [server](../packages/sync-engine/src/log/checkpoint.rs) calculate it independently. The server checks the phone's fingerprint before accepting the next batch. In this example it refuses the batch. The phone keeps the grades you saved offline and tells you why sync paused.
+A **checkpoint** pairs the position with a short fingerprint of all the IDs that led there. Each new ID changes the fingerprint. The [device](../packages/anki-core/src/checkpoint.rs) and [server](../packages/sync-engine/src/log/checkpoint.rs) calculate it independently. The server checks the phone's fingerprint before accepting the next batch. In this example it refuses the batch. The phone keeps the grades you saved offline and tells you why sync paused.
 
 There can be two positions to check. Imagine the phone has applied through 42 and the server has already stored its newest grade at 90. The phone can skip uploading that grade again while it downloads rows 43 through 90. If the server loses row 90, checking 42 alone would leave the phone waiting for a grade that will never arrive. That's why the next request also includes the server's receipt for 90. See the [restore tests](../apps/sync/test/checkpoint.test.ts) and [operator recovery steps](../apps/sync/README.md#recover-from-a-history-mismatch).
 
@@ -507,7 +507,7 @@ Collection log   41 answer        42 new answer     43 deck rename
                  apply            apply             apply
 ```
 
-The [Rust reader](../packages/anki-core/native/src/media/receive.rs)
+The [Rust reader](../packages/anki-core/src/media/receive.rs)
 verifies each piece before saving its position. A damaged piece leaves
 the attachment cursor at 1. The [shared client](../packages/sync-client/src/relay/delta.ts)
 still tells React that the moon picture arrived. After repair, **Retry sync**
@@ -529,7 +529,7 @@ Read again                    after 2 --------^
 Keep proving                             through 3
 ```
 
-The [repair code](../packages/anki-core/native/src/media/repair.rs) keeps
+The [repair code](../packages/anki-core/src/media/repair.rs) keeps
 a bookmark for each unfinished piece. It can ask for B again without
 reinstalling the photo or counting an upload twice. The server still
 checks history through 3, or through a later preview if one exists, before
@@ -555,7 +555,7 @@ Phone has saved    yes        no        preview     no
                    ask for 2 next                   verify history through 4
 ```
 
-The [media journal](../packages/anki-core/native/src/media/preview.rs) records two facts together. It has permission to publish the verified image, and it depends on the history that supplied it. On restart the phone still needs the second video piece. It also needs to know the server hasn't lost the image. The server checks both positions before answering. If the history differs, attachment sync pauses while grade sync continues. A [browser test](../apps/sync/test/media-checkpoint.test.ts) follows a grade to the other device during that pause.
+The [media journal](../packages/anki-core/src/media/preview.rs) records two facts together. It has permission to publish the verified image, and it depends on the history that supplied it. On restart the phone still needs the second video piece. It also needs to know the server hasn't lost the image. The server checks both positions before answering. If the history differs, attachment sync pauses while grade sync continues. A [browser test](../apps/sync/test/media-checkpoint.test.ts) follows a grade to the other device during that pause.
 
 ### What if two offline notes add a file called chart.png?
 
@@ -578,7 +578,7 @@ The writer checks the full digest before reusing a file. No server request
 is involved. The [two-replica test](../apps/sync/test/media-collision.test.ts)
 restarts both authors and sends the notes and files in different orders.
 
-The [paired deck importer](../packages/anki-core/native/patches/import_media.rs)
+The [paired deck importer](../packages/anki-core/patches/import_media.rs)
 also hashes each ordinary attachment before Anki rewrites the note fields.
 It reads decoded bytes so a legacy deck, a compressed deck and the editor
 agree on the same filename. This costs an extra streaming read per file.
@@ -586,11 +586,11 @@ If the destination already holds different bytes, the import stops before
 saving notes. Local-only imports retain Anki's original naming behavior.
 
 Two decks can also carry different note types with the same name. Each
-note points to its type by ID, so the [name resolver](../packages/anki-core/native/src/sync/names.rs)
+note points to its type by ID, so the [name resolver](../packages/anki-core/src/sync/names.rs)
 keeps both IDs and uses relay order to decide which type gets a suffix.
 All devices derive the same names without sending those names to the server.
 
-The [template importer](../packages/anki-core/native/patches/template_media.rs)
+The [template importer](../packages/anki-core/patches/template_media.rs)
 also looks for literal references such as `_logo.png` in card templates,
 browser previews and note type CSS. It updates those references using
 the same content names.
@@ -601,7 +601,7 @@ Some templates assemble a filename at review time. For example, the name
 reads the selected notes to find the actual names. Copying every file
 that starts with `_map-` could accidentally share another deck's images.
 
-The [paired importer](../packages/anki-core/native/patches/dynamic_media.rs)
+The [paired importer](../packages/anki-core/patches/dynamic_media.rs)
 sorts matching archive entries by name and hashes their names and decoded
 content together. The template and every matching file get the same
 prefix, so the filename still works when Anki fills in the field.
@@ -661,7 +661,7 @@ intact. The [shared React hook](../packages/study-sync/src/use-attachment-histor
 reads one local page at a time, even when transfers are paused.
 
 Download either copy without changing the collection. A deletion has no
-download button. Even after a later deletion, the [local history](../packages/anki-core/native/src/media/history.rs)
+download button. Even after a later deletion, the [local history](../packages/anki-core/src/media/history.rs)
 keeps both original digests. A download verifies the selected copy against
 its digest before sending any bytes. If verification fails, try a device
 that received the same changes and still has its copy.
@@ -705,7 +705,7 @@ field                        Earth
 rendered   <img src="map-Earth.png">
 ```
 
-[Cleanup](../packages/anki-core/native/src/sync/media_cleanup/templates.rs)
+[Cleanup](../packages/anki-core/src/sync/media_cleanup/templates.rs)
 checks both reviewer faces and both browser previews, including in
 local-only collections. It protects matching names even if no current
 note uses them. For instance, the template above protects `map-Mars.png`
@@ -713,7 +713,7 @@ too. With `src="{{Front}}"` any file could be needed, so cleanup keeps
 all candidates.
 
 Custom scripts can select a different file each time you review.
-Orbit [reads the HTML](../packages/anki-core/native/src/sync/media_cleanup/scripts.rs)
+Orbit [reads the HTML](../packages/anki-core/src/sync/media_cleanup/scripts.rs)
 without running the code. When it finds a script tag, an inline event
 handler, an embedded HTML document in `srcdoc` or a JavaScript URL,
 cleanup keeps the entire set of possible files. This can keep extra files
@@ -744,7 +744,7 @@ URLs. A comparison like `2 < 3` still reads as plain text.
 
 A filter such as `{{audio:Front}}` could turn “Earth” into
 `[sound:voice.mp3]` on a device with an add-on. Orbit uses Anki’s tokenizer
-to [inspect each filter](../packages/anki-core/native/src/sync/media_cleanup/filters.rs),
+to [inspect each filter](../packages/anki-core/src/sync/media_cleanup/filters.rs),
 including filters inside conditional sections and browser previews.
 An unknown filter holds cleanup for all files, even on a device without
 the add-on. Ordinary formatting such as `{{text:Front}}` still allows
@@ -775,7 +775,7 @@ confirm selection        verify or copy each tracked original
 ordered deletion         make the saved version available by field
 ```
 
-The [native archive](../packages/anki-core/native/src/media/archive.rs)
+The [native archive](../packages/anki-core/src/media/archive.rs)
 works offline. It uses the same verified copy when a peer replaces a
 working file. If any copy fails during cleanup, the whole selection stays
 in place. Copies already verified can be reused on retry. A local-only
@@ -863,12 +863,12 @@ should receive its 17-day interval and card data without running the rule.
 
 ## 7. What else can go wrong?
 
-| Situation                                               | Where to follow the decision                                                                                                                      | Test                                                                   |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Two different cards were graded in the same millisecond | [History row placement](../packages/anki-core/native/src/sync/review_time.rs)                                                                     | [Timestamp collisions and undo](../apps/sync/test/review-time.test.ts) |
-| A review happened yesterday and arrives today           | [Daily progress](../packages/anki-core/native/patches/daily_progress.rs)                                                                          | [Late answers](../apps/sync/test/review-time.test.ts)                  |
-| An offline device added a note to a deleted deck        | [Deck versions](../packages/sync-engine/src/authority/containers.rs) and [recovery](../packages/anki-core/native/src/sync/conflicts/additions.rs) | [Restoring a retained note](../apps/sync/test/deck-recovery.test.ts)   |
-| A question arrives before its image                     | [Independent media queue](../packages/anki-core/native/src/media.rs)                                                                              | [Current card priority](../apps/sync/test/media-priority.test.ts)      |
-| A device has never seen the collection                  | [Pairing and initial copy](../apps/sync/join.ts)                                                                                                  | [Mac and iOS exchange](../apps/sync/test/ios.test.ts)                  |
+| Situation                                               | Where to follow the decision                                                                                                               | Test                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Two different cards were graded in the same millisecond | [History row placement](../packages/anki-core/src/sync/review_time.rs)                                                                     | [Timestamp collisions and undo](../apps/sync/test/review-time.test.ts) |
+| A review happened yesterday and arrives today           | [Daily progress](../packages/anki-core/patches/daily_progress.rs)                                                                          | [Late answers](../apps/sync/test/review-time.test.ts)                  |
+| An offline device added a note to a deleted deck        | [Deck versions](../packages/sync-engine/src/authority/containers.rs) and [recovery](../packages/anki-core/src/sync/conflicts/additions.rs) | [Restoring a retained note](../apps/sync/test/deck-recovery.test.ts)   |
+| A question arrives before its image                     | [Independent media queue](../packages/anki-core/src/media.rs)                                                                              | [Current card priority](../apps/sync/test/media-priority.test.ts)      |
+| A device has never seen the collection                  | [Pairing and initial copy](../apps/sync/join.ts)                                                                                           | [Mac and iOS exchange](../apps/sync/test/ios.test.ts)                  |
 
 For the API, start with the [client examples](../packages/sync-client/README.md). For the full design, see [Orbit Sync](sync-engine.md).

@@ -103,7 +103,7 @@ legacy shelf into the encrypted queue. History and local shelves stay private.
 The host checks replica files before opening Anki. Snapshot creation uses
 a fixed `VACUUM INTO ?` with a bound destination. Verification reads the
 saved receipt and checks database integrity before publication.
-The three [journal entry points](../../../../packages/anki-core/native/src/study/profile/journal.rs)
+The three [journal entry points](../../../../packages/anki-core/src/study/profile/journal.rs)
 restrict replay, collection conflicts and media operations independently.
 The host supplies the private directory, key and active review content.
 

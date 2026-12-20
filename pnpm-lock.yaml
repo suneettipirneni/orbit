@@ -553,6 +553,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
+      '@orbit/anki-unicase':
+        specifier: workspace:*
+        version: link:../anki-unicase
       '@orbit/anki.js':
         specifier: workspace:*
         version: link:../anki.js
@@ -587,6 +590,8 @@ importers:
       vite:
         specifier: ^7.1.0
         version: 7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)
+
+  packages/anki-unicase: {}
 
   packages/anki.js:
     dependencies:

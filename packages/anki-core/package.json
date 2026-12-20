@@ -6,7 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/orbit-anki.node",
-    "./strip-replica.sql": "./native/patches/strip-replica.sql"
+    "./strip-replica.sql": "./patches/strip-replica.sql"
   },
   "scripts": {
     "build": "node ../../tools/anki-build/build.ts",

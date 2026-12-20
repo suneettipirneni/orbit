@@ -7,7 +7,6 @@ import { desktopRoots } from "./writers/desktop-sites.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const core = "packages/anki-core";
-const native = core + "/native";
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 function* sources(folder: string, pattern: RegExp) {
   for (const file of readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })) {
@@ -27,7 +26,7 @@ function* sources(folder: string, pattern: RegExp) {
 //           |        |        |
 //        desktop    both     iOS
 function rpcNames() {
-  const version = read(native + "/Cargo.toml").match(/\.cache\/(anki-[\d.]+)\/rslib"/)?.[1];
+  const version = read(core + "/Cargo.toml").match(/\.cache\/(anki-[\d.]+)\/rslib"/)?.[1];
   assert(version, "Cannot locate pinned Anki RPC definitions");
   const names = new Set<string>();
   for (const source of sources(core + "/.cache/" + version + "/proto", /\.proto$/)) {
@@ -35,7 +34,7 @@ function rpcNames() {
   }
   assert(names.has("AnswerCard"), "Build the pinned native engine before auditing commands");
   for (const file of ["lib.rs", "ios.rs"]) {
-    for (const [, name] of read(native + "/src/" + file).matchAll(/method == "(\w+)"/g))
+    for (const [, name] of read(core + "/src/" + file).matchAll(/method == "(\w+)"/g))
       names.add(name);
   }
   return names;
@@ -78,7 +77,7 @@ test("each host's literal native commands have a review area", () => {
   );
   // OrbitStudy is the fixed study command surface used by Expo. Audit
   // the underlying RPCs as well as the single outer bridge entry.
-  const ios = referenced(["apps/mobile/modules/orbit-anki/ios", native + "/src/study"], known);
+  const ios = referenced(["apps/mobile/modules/orbit-anki/ios", core + "/src/study"], known);
   check(
     tables[0],
     0,
@@ -101,7 +100,7 @@ test("each host's literal native commands have a review area", () => {
 
 test("new sync, media and study actions require review even when the outer RPC stays the same", () => {
   function variants(path: string, name: string) {
-    const body = read(native + "/src/" + path)
+    const body = read(core + "/src/" + path)
       .split("enum " + name + " {")[1]
       .split("\n}")[0];
     return Array.from(body.matchAll(/^    ([A-Z]\w*)[ ,{(]/gm), (match) => match[1]);

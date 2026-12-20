@@ -12,8 +12,8 @@ export LLVM_PROFILE_FILE="$run/%m-%p.profraw"
 # instrumentation. Copy the addon before restoring Cargo's normal output.
 (
   export DESCRIPTORS_BIN="$PWD/packages/anki-core/.cache/descriptors.bin"
-  export CARGO_TARGET_DIR="$PWD/packages/anki-core/native/target"
-  manifest=packages/anki-core/native/Cargo.toml
+  export CARGO_TARGET_DIR="$PWD/packages/anki-core/target"
+  manifest=packages/anki-core/Cargo.toml
   cargo rustc --locked --release --manifest-path "$manifest" --lib -- -C instrument-coverage
   case $(uname) in
     Darwin) library=liborbit_anki.dylib ;;

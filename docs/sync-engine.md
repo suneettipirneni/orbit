@@ -34,8 +34,8 @@ owner can publish a later confirmed collection while retaining the original medi
 [Simulator coverage](../apps/mobile/modules/orbit-anki/tests/ConfirmedSnapshotTests.swift)
 checks a fork, a later review and an offline grade across restart. The receiving device verifies
 the private invitation, installs a separate copy, then follows independent collection and
-[media logs](../apps/sync/README.md#attachment-sync). The native owner [snapshots available attachments](../packages/anki-core/native/src/media/snapshot.rs)
-and records jobs in the note transaction. The [media worker](../packages/anki-core/native/src/media/handoff.rs)
+[media logs](../apps/sync/README.md#attachment-sync). The native owner [snapshots available attachments](../packages/anki-core/src/media/snapshot.rs)
+and records jobs in the note transaction. The [media worker](../packages/anki-core/src/media/handoff.rs)
 verifies and encrypts the saved bytes independently. [Review prefetch](../apps/sync/test/media-priority.test.ts)
 prioritizes note attachments for the current card and up to two upcoming cards.
 [First open](../apps/sync/README.md#first-open-and-offline-media) now uses the same
@@ -123,7 +123,7 @@ separates instant local interaction from backend acceptance. [Jori Lallo's accou
 describes last-update-wins behavior. Linear later introduced
 [collaborative editing](https://linear.app/changelog/2023-12-06-editor-improvements)
 for documents and issue descriptions. Orbit applies server order to simple
-property assignments. The native owner gives each [scheduling preference](../packages/anki-core/native/src/sync/settings.rs)
+property assignments. The native owner gives each [scheduling preference](../packages/anki-core/src/sync/settings.rs)
 an independent opaque version. Saving two preferences in one dialog creates two
 assignments in a single local transaction. If the same save changes a preset or
 reschedules cards, Orbit keeps it together as one conditional operation. Devices
@@ -137,7 +137,7 @@ that card's version.
 
 [Linear's issue update API](https://github.com/linear/linear/blob/master/packages/sdk/src/schema.graphql#L17704-L17776)
 supports explicit label additions and removals. Orbit takes that approach to
-[note tags](../packages/anki-core/native/src/sync/tags.rs). Anki saves a full
+[note tags](../packages/anki-core/src/sync/tags.rs). Anki saves a full
 tag list, so the native owner compares the old and new memberships. The server
 gets a keyed ID for each changed note and tag pair. This lets an offline
 device remove one tag without undoing a different addition made on the Mac.
@@ -163,17 +163,17 @@ remains available in the encrypted conflict journal.
 [Linear's custom views](https://linear.app/docs/custom-views) provide the model for
 saving a query and evaluating it against current data. Orbit keeps saved searches
 within the owner's paired collection. Anki stores saved searches, deck artwork and
-flag labels in three dictionaries. Orbit's [library projection](../packages/anki-core/native/src/sync/library.rs)
+flag labels in three dictionaries. Orbit's [library projection](../packages/anki-core/src/sync/library.rs)
 replicates only the affected entries. It assigns a separate opaque version to each.
 Cover changes and flag labels use server order. Saved searches use their names as
 identifiers, so a rename checks both names in one operation. A stale edit cannot
 silently recreate the old name or overwrite a new search at the destination.
-The [comparison](../packages/anki-core/native/src/sync/conflicts/searches.rs) shows
+The [comparison](../packages/anki-core/src/sync/conflicts/searches.rs) shows
 the queries and any removals before a restore. Local dictionary reads still scale
 with the size of that dictionary. One edited query in a 2,000-entry test sends a
 single packet with a body under 1 KiB.
 
-[Study sets](../packages/anki-core/native/src/sync/sets/) keep name, visibility and
+[Study sets](../packages/anki-core/src/sync/sets/) keep name, visibility and
 membership in the collection transaction. These have independent opaque version
 keys. Membership assignments use a single version per set and apply only explicit
 card additions and removals. This keeps the server header bounded and lets a stale
@@ -188,9 +188,9 @@ membership rows so a late offline edit cannot implicitly resurrect a set.
 Restoring changes only visibility. Expiration controls discovery and restore,
 with no physical purge of the encrypted log or local membership rows.
 
-The [study core](../packages/anki-core/native/src/study/review.rs) holds
+The [study core](../packages/anki-core/src/study/review.rs) holds
 the phone’s review token, timer and dependency watch together. Desktop
-passes its own watch with each replay or conflict resolution. The [Rust core](../packages/anki-core/native/src/sync/review_watch.rs)
+passes its own watch with each replay or conflict resolution. The [Rust core](../packages/anki-core/src/sync/review_watch.rs)
 checks those dependencies while it holds the collection lock. If the question
 changed, the core expires its token and reports the change to desktop
 so it can retire its own ticket before another grade runs.
@@ -216,7 +216,7 @@ is offline. This leaves the current card and network retry timer alone.
 No card content or credentials cross that channel. This local ownership is separate from the
 Rust server's authority over competing offline reviews.
 
-The native owner collects [local changes](../packages/anki-core/native/src/sync/local_changes.rs)
+The native owner collects [local changes](../packages/anki-core/src/sync/local_changes.rs)
 in a temporary table in the same savepoint as the encrypted outbox. The owner
 drains it after each command, including commands without an undo step. Up to
 64 keys identify affected records. Large edits request a full refresh. Only
@@ -278,7 +278,7 @@ comparative measurements of Linear.
   retry. A lost upload acknowledgement never rewinds a review.
   Mac and web [prepare both faces](../apps/api/src/study/actions.ts) after the grade.
   A remote edit to another note updates the library without fetching the
-  study queue again. The [native owner](../packages/anki-core/native/patches/review_undo.rs)
+  study queue again. The [native owner](../packages/anki-core/patches/review_undo.rs)
   checks each committed batch for scheduling changes and expired undo steps.
   The host checks the current turn's dependencies at the same point, since a
   student can advance during a long download. If either check requires a new
@@ -356,9 +356,9 @@ Shared Rust adapter → local SQLite transaction ──┘
   remain the only writers. The [desktop worker](../packages/collection/src/native/worker.ts)
   rejects commands while Anki sync is busy. Preserve that guard for the legacy provider.
   Orbit transport runs independently and never occupies the command queue across a network wait.
-- [Shared Rust replication](../packages/anki-core/native/src/sync.rs) handles change
-  capture, encryption and replay through [Node-API](../packages/anki-core/native/src/lib.rs)
-  and the [iOS bridge](../packages/anki-core/native/src/ios.rs).
+- [Shared Rust replication](../packages/anki-core/src/sync.rs) handles change
+  capture, encryption and replay through [Node-API](../packages/anki-core/src/lib.rs)
+  and the [iOS bridge](../packages/anki-core/src/ios.rs).
 - [The TypeScript client](../packages/sync-client/README.md) owns query identity,
   preloading, subscriptions and command receipts. Each renderer has its own cache.
   [The primary desktop window](../apps/web/src/components/sync/workspace-sync.ts)
@@ -438,7 +438,7 @@ and checks every commit before Swift can publish the staged directory. The
 ### The first engineering risk is atomic capture
 
 The [desktop reviewer](../packages/anki-renderer/src/node/study/index.ts) and
-[study core](../packages/anki-core/native/src/study/review.rs) use `OrbitAnswerCard`
+[study core](../packages/anki-core/src/study/review.rs) use `OrbitAnswerCard`
 for paired collections and `AnswerCard` for local ones. Both reach the same scheduler.
 In the [pinned core](../tools/anki-build/build.ts) at 26.09.4,
 `rslib/src/scheduler/answering/mod.rs` writes much more than a rating. A turn can change the
@@ -467,7 +467,7 @@ can serve as the replication log.
    changes and media. The [writer inventory](../apps/sync/test/writers/README.md)
    maps native entry points to test coverage. An [independent snapshot](../apps/sync/test/writers/snapshot.ts)
    compares committed rows against captured keys and both copies after replay.
-   The [SQL bridge](../packages/anki-core/native/patches/dbproxy.rs) enters the same
+   The [SQL bridge](../packages/anki-core/patches/dbproxy.rs) enters the same
    savepoint as ordinary Anki writes. [Schema conversion](../tools/anki-build/prepare-replica-schema.ts)
    checks the file before opening an older database or closing to an older format. [Study sets](../packages/collection/src/native/study-set-storage.ts)
    use the collection transaction for paired profiles and the original sidecar
@@ -476,7 +476,7 @@ can serve as the replication log.
    point at a new filename. SQLite can roll back the note but cannot recover a
    deleted file. Keep the original until the note, image job and outbox entry commit.
    If two images normalize to the same name, a retry needs the original bytes
-   to choose the correct suffix. [Cleanup](../packages/anki-core/native/patches/media_repair.rs)
+   to choose the correct suffix. [Cleanup](../packages/anki-core/patches/media_repair.rs)
    skips changed files, aliases and uncommitted outer transactions.
 4. If the hook misses writes, prototype connection-local change tracking inside the pinned
    core with explicit operation context. Block enrollment for uncovered paths. Never fall
@@ -494,7 +494,7 @@ Orbit chose a collection-wide boundary because the server cannot know which
 sealed operation first needs a newer reader. A [browser test](../apps/sync/test/update-browser.test.ts)
 covers a grade and reload while the server is outdated, then recovery on retry.
 
-A [new study day](../packages/anki-core/native/src/sync/rollover.rs) can
+A [new study day](../packages/anki-core/src/sync/rollover.rs) can
 restore a buried card while both devices are offline. The server checks the
 schedule version for each card separately. A timer cannot overwrite a later
 grade and a second timer cannot invalidate the first grade of the day.
@@ -520,7 +520,7 @@ number of entries as the phone and still have different history. Both sides
 compute the fingerprint from the IDs they store. A mismatch pauses the
 affected stream before the server accepts dependent uploads. This is an Orbit
 extension for self-hosted backups. Collection and media each have a separate
-fingerprint. A [media preview](../packages/anki-core/native/src/media/preview.rs)
+fingerprint. A [media preview](../packages/anki-core/src/media/preview.rs)
 stores the observed server head separately from the last applied chunk.
 The [restore tests](../apps/sync/test/media-checkpoint.test.ts) cover a restart
 while the preview is visible and older files are still arriving.
@@ -558,7 +558,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    [Linear retries locally stored changes as connectivity returns](https://linear.app/docs/get-the-app#real-time-sync-and-offline).
    Orbit uses one [in-memory upload position](../packages/sync-client/src/relay/upload-window.ts)
    per replica so another grade can reach the server during catch-up. The
-   [native outbox](../packages/anki-core/native/src/sync/outbox.rs) locates the
+   [native outbox](../packages/anki-core/src/sync/outbox.rs) locates the
    next unsent batch by the last stored ID. It retains every row until ordered
    replay. The [shared pipeline](../packages/sync-client/src/relay/pipeline.ts) allows one such upload alongside a buffered read.
    A failed request retries from durable state. See the [multi-device tests](../apps/sync/test/live-writes.test.ts).
@@ -582,7 +582,7 @@ imports and changed templates. Never equate two local row IDs across installatio
 4. **Stay responsive.** Decode and validate outside the writer. Target ≤ 4 ms owner slices,
    yield between atomic groups, prioritize local turns, and shrink batches under contention.
    Bound in-flight bytes and slow pulls when apply falls behind. Orbit's [small-change
-   transaction](../packages/anki-core/native/src/sync/group.rs) stops after 16 operations
+   transaction](../packages/anki-core/src/sync/group.rs) stops after 16 operations
    or about 2 ms of processing. Each operation retains its own verdict, cursor and savepoint.
    When an entry fails, publish the durable prefix and resume at the failed entry.
    The [reconnect benchmark](../apps/sync/README.md#reconnect-benchmark) measures the
@@ -614,8 +614,8 @@ imports and changed templates. Never equate two local row IDs across installatio
    compare against the original bytes, including retries across a downgrade.
    The current core
    [stages ciphertext incrementally](../apps/sync/README.md#large-deck-imports). Orbit uses
-   [a per-collection decoder](../packages/anki-core/native/src/sync/preparation.rs) for oversized
-   operations and [temporary SQLite tables](../packages/anki-core/native/src/sync/bulk.rs)
+   [a per-collection decoder](../packages/anki-core/src/sync/preparation.rs) for oversized
+   operations and [temporary SQLite tables](../packages/anki-core/src/sync/bulk.rs)
    for accepted inserts. The owner yields between staging calls with a 2 ms work target.
    React sees one change event after the final transaction. That transaction can still exceed
    the slice target. The longer-term goal is to stage oversized imports or
@@ -626,7 +626,7 @@ imports and changed templates. Never equate two local row IDs across installatio
    mismatch or an [unverifiable encrypted operation](sync-walkthrough.md#what-if-the-ids-match-but-my-phone-cant-read-an-edit).
    An unreadable operation leaves earlier commits visible and the local queue intact.
    This check runs after page validation. For attachments, an unreadable
-   [ordered packet](../packages/anki-core/native/src/media/receive.rs) pauses
+   [ordered packet](../packages/anki-core/src/media/receive.rs) pauses
    only the media stream. Failed preview reads and initial downloads remain
    separate from ordered replay. A full server
    [pauses the affected stream](../apps/sync/README.md#limit-database-growth)
@@ -651,7 +651,7 @@ imports and changed templates. Never equate two local row IDs across installatio
 **Field identity.** A text position has meaning only under one field
 layout. The server can order two different field edits independently, but
 a layout change must account for every accepted field edit on that note
-type. The [layout rules](../packages/anki-core/native/src/sync/versions/layouts.rs)
+type. The [layout rules](../packages/anki-core/src/sync/versions/layouts.rs)
 derive one keyed label per type. A font or pin change alone does not
 advance its layout. Moving a note between types claims every field position
 even when the mapping keeps identical text. This is deliberately conservative.
@@ -674,7 +674,7 @@ transaction](../packages/sync-engine/src/authority/containers.rs) as deck member
 Version 5 identifies their combined header. A reader reconstructs both sets
 of guards after decryption.
 
-A [persistent hold](../packages/anki-core/native/src/sync/reconcile/layouts.rs)
+A [persistent hold](../packages/anki-core/src/sync/reconcile/layouts.rs)
 keeps the visible labels, notes and newly added cards together if replay
 stops between the peer change and a local echo. A new offline edit still
 names the visible generation. The final echo releases the held rows and
@@ -688,11 +688,11 @@ the old row stays available for inspection without an automatic overwrite.
 **Deletion previews.** A confirmation dialog may stay open
 while the collection catches up. If a phone grade arrives in that window,
 a deletion submitted now would already cite the new schedule version.
-The relay cannot tell which version the person saw. The [shared Rust preview](../packages/anki-core/native/src/sync/deletion.rs)
+The relay cannot tell which version the person saw. The [shared Rust preview](../packages/anki-core/src/sync/deletion.rs)
 checks affected notes and sibling schedules again before deleting. It runs
 locally for desktop and web deck deletion and for iOS deck and note deletion.
 The [React Native hook](../apps/mobile/src/use-deletion.ts) displays the counts.
-The [core editor](../packages/anki-core/native/src/study/editor.rs)
+The [core editor](../packages/anki-core/src/study/editor.rs)
 checks the revision and deletes in one uninterrupted turn. A [simulator test](../apps/mobile/modules/orbit-anki/tests/DeletionTests.swift)
 keeps both previews open across an incoming grade.
 When the grade is still offline, the relay orders the competing operations.
@@ -707,7 +707,7 @@ If an offline grade and a reschedule claim the same card, the relay orders
 one winner. A losing batch cannot change the other cards in the batch.
 
 A preset rename needs its own version even if it leaves all schedules
-unchanged. [Protocol 6](../packages/anki-core/native/src/sync/versions/presets.rs)
+unchanged. [Protocol 6](../packages/anki-core/src/sync/versions/presets.rs)
 also versions the assignment of each deck and tracks use of custom presets.
 Two decks can adopt one preset while offline. Removing that preset requires
 observing both assignments. The membership check uses the same mechanism
@@ -725,7 +725,7 @@ assign, then remove      D uses P, removal retained for comparison
 [Restart tests](../apps/sync/test/preset-membership.test.ts) stop between
 decisions. The app keeps a pending assignment usable until the second
 decision arrives. A returning older client may have queued an assignment
-before these checks existed. The [reader](../packages/anki-core/native/src/sync/reconcile/presets.rs)
+before these checks existed. The [reader](../packages/anki-core/src/sync/reconcile/presets.rs)
 checks the final references against confirmed rows, including local rows
 hidden by pending edits. Only a removal needs to inspect all the decks.
 
@@ -740,7 +740,7 @@ decks. These checks apply once per destination per operation.
 [Three-device tests](../apps/sync/test/deck-lifetime.test.ts) exercise both
 arrival orders, fragmented content and restart between decisions.
 
-The [local deck and preset overlay](../packages/anki-core/native/src/sync/container_overlay.rs)
+The [local deck and preset overlay](../packages/anki-core/src/sync/container_overlay.rs)
 keeps the deck visible for provisional cards while waiting for an ordered
 rejection. If a note addition loses the race, [comparison and recovery](../apps/sync/test/deck-recovery.test.ts)
 can restore a retained note or [an entire import of new notes](../apps/sync/test/import-recovery.test.ts)
@@ -752,7 +752,7 @@ offline decision remains provisional until the server orders it.
 
 Two devices can assign different row IDs to the same imported note. For
 new writes, creating, releasing or changing a nonempty GUID claims a
-[collection-specific opaque key](../packages/anki-core/native/src/sync/versions/resources.rs)
+[collection-specific opaque key](../packages/anki-core/src/sync/versions/resources.rs)
 for each affected GUID. A competing creation can therefore invalidate a
 whole pending restore. Ordinary field edits remain independent. The server
 can correlate uses of a key within the collection. It cannot inspect the
@@ -769,10 +769,10 @@ inspect both branches, keep the current one or select a still-applicable alterna
 new conditional operation. If later reviews depend on the winner, offer comparison and export
 instead of silently rewriting them. This first-valid-branch policy needs product testing.
 
-The [native comparison](../packages/anki-core/native/src/sync/conflicts/branches.rs)
+The [native comparison](../packages/anki-core/src/sync/conflicts/branches.rs)
 now groups up to 64 simple grades by authenticated schedule predecessor and exact
 card continuity. It rebuilds these links locally when upgrading an older replica.
-Only unresolved steps participate. The [restore](../packages/anki-core/native/src/sync/conflicts/restore.rs)
+Only unresolved steps participate. The [restore](../packages/anki-core/src/sync/conflicts/restore.rs)
 checks the current winning version and its saved receipt, removes the winner's
 contribution and adds each retained attempt's own study-day delta. A different
 card studied in between the attempts keeps its contribution. The existing server
@@ -782,7 +782,7 @@ and later dependent answers still restrict automatic replacement.
 
 **Deletion during replay.** A peer can delete a note before the relay receives
 an offline review. A rejected addition can also have queued grades of its own.
-The [local projection](../packages/anki-core/native/src/sync/tombstones.rs)
+The [local projection](../packages/anki-core/src/sync/tombstones.rs)
 withdraws the affected card and its pending single-review contributions in
 one transaction. It looks up the card's schedule proposals, checks the live
 history row and reverses the grade's study-day contribution. It leaves the
@@ -791,7 +791,7 @@ deletion can already have an undo in the queue, so its own acknowledgement
 preserves that later local state.
 
 **Deck metadata during review.** Grades, undos and review restores use an
-[encrypted reference](../packages/anki-core/native/src/sync/review_decks.rs)
+[encrypted reference](../packages/anki-core/src/sync/review_decks.rs)
 when a deck's unchanged `kind` blob exceeds 64 bytes. The authenticated
 `D` marker follows any `G` and `R` markers. Both images carry the same SHA-256
 digest of the uppercase hex projection. The relay sees the same version claims.
@@ -801,7 +801,7 @@ match. An actual description edit sends its full values. Older full-row grades
 remain readable, and clients that predate `D` stop at the first compact write.
 
 Large add-on data in the same protobuf as daily counters can still split a
-single answer across upload pages. For those grades the [native journal](../packages/anki-core/native/src/sync/large_reviews.rs)
+single answer across upload pages. For those grades the [native journal](../packages/anki-core/src/sync/large_reviews.rs)
 saves the history row and each affected deck's before and after daily counters
 in the local database alongside the encrypted operation. This lets the owner
 withdraw the contribution without opening a large packet. An upgrade rebuilds
@@ -812,7 +812,7 @@ still reconcile through their own ordered echoes.
 
 **History identity.** Anki stores a review under its timestamp in milliseconds.
 Two cards can have legitimate answers at the same instant. Before saving,
-the reviewer and bulk scheduler [find a free millisecond](../packages/anki-core/native/patches/review_stamp.rs)
+the reviewer and bulk scheduler [find a free millisecond](../packages/anki-core/patches/review_stamp.rs)
 starting at the local time. A batch continues after its last answer. That
 keeps today's grades together even if another device saved a review dated
 tomorrow. The [scheduling tests](../apps/sync/test/writer-schedule.test.ts)
@@ -820,7 +820,7 @@ check both devices' daily counts and history after replay and undo.
 
 Two offline devices can still choose the same timestamp. In keeping with
 [Linear's ordered log](https://linear.app/now/rebuilding-delta-sync-read-path), the
-server's sequence determines replay order. Orbit's [history projection](../packages/anki-core/native/src/sync/review_time.rs)
+server's sequence determines replay order. Orbit's [history projection](../packages/anki-core/src/sync/review_time.rs)
 keeps the first row at that time and assigns subsequent accepted grades the next
 available millisecond in the confirmed history. Ignore unsent rows when choosing
 the slot. The original timestamp stays in the encrypted operation. The local slot
@@ -830,7 +830,7 @@ distinct history rows. The encrypted payload prefix `R` selects this rule for ne
 single-review inserts and undos. Unmarked history retains its original replay rules.
 
 **Local grade commands.** Before submission, the host supplies its random
-presentation ticket as the command ID. The [receipt table](../packages/anki-core/native/src/sync/grade_commands.rs)
+presentation ticket as the command ID. The [receipt table](../packages/anki-core/src/sync/grade_commands.rs)
 links it to the exact history entry, undo step and sealed operation inside the
 scheduler savepoint. A matching retry can recover the original result after
 restart or outbox retirement. The ticket stays off the wire to the relay and
@@ -838,9 +838,9 @@ out of portable exports. The [walkthrough](sync-walkthrough.md#what-if-i-tap-goo
 distinguishes this local result from server acceptance.
 
 **Editing commands.** Paired editors bind each note update or deck rename
-to a local ticket and a fingerprint of the original request. The [native command](../packages/anki-core/native/patches/commands.rs)
+to a local ticket and a fingerprint of the original request. The [native command](../packages/anki-core/patches/commands.rs)
 holds the collection lock from lookup through the operation. The edit,
-sealed changes and [receipt](../packages/anki-core/native/src/sync/edit_commands.rs)
+sealed changes and [receipt](../packages/anki-core/src/sync/edit_commands.rs)
 commit together. Replaying a known ticket never reapplies the original
 draft over newer content. The [browser test](../apps/sync/test/tab-commits.test.ts)
 drops real save replies and checks that recovery still refreshes the
@@ -848,7 +848,7 @@ other tab. No receipt is sent to the relay. Creation, deletion and
 bulk edits have separate write paths and are outside this guarantee.
 
 **Session totals.** A paired grade carries its original millisecond and sealed
-operation ID in the local receipt. [Rust](../packages/anki-core/native/src/sync/review_receipts.rs)
+operation ID in the local receipt. [Rust](../packages/anki-core/src/sync/review_receipts.rs)
 checks that identity against the local outbox, applied operations and conflict
 journal. An accepted grade may temporarily share its assigned millisecond with
 a pending local answer. The confirmed row in the shadow table counts toward
@@ -856,14 +856,14 @@ the session during that gap. Undo requires a live row and the matching local
 undo step. Reopening a collection cannot authorize an old undo.
 
 The [Mac and web reviewer](../packages/anki-renderer/src/node/study/log.ts) and
-[study core](../packages/anki-core/native/src/study/receipts.rs) use this
+[study core](../packages/anki-core/src/study/receipts.rs) use this
 same lookup. Offline grades count immediately. If the server rejects a grade,
 the session lists it separately while the comparison is open. Even a rejection
 with byte-identical card data invalidates the losing device's undo. No protocol
 or server schema change is needed.
 
 A restore moves credit from the winning session to the session that recorded each
-restored answer. The [local index](../packages/anki-core/native/src/sync/conflicts/receipts.rs)
+restored answer. The [local index](../packages/anki-core/src/sync/conflicts/receipts.rs)
 checks the original sealed grades against the replacement rows in causal order.
 The schedule predecessor identifies the displaced operation even when two devices
 recorded an identical answer. A local choice takes effect offline. If the server
@@ -1101,7 +1101,7 @@ Repeat with competing grades and an expired cursor. Record traces alongside the 
   moves older encrypted packets out of SQLite. A returning device can still replay each
   decision. When an archive is unavailable, [desktop recovery](../apps/sync/README.md#recover-an-offline-desktop-from-a-confirmed-snapshot)
   and [iOS recovery](../apps/sync/README.md#recover-an-offline-iphone-from-a-confirmed-snapshot)
-  share a [native recovery queue](../packages/anki-core/native/src/sync/recovery.rs).
+  share a [native recovery queue](../packages/anki-core/src/sync/recovery.rs).
   It verifies the original receipt prefix against a confirmed snapshot and submits
   outstanding operations through the normal relay. The attachment journal keeps its own cursor.
   Keep archived packets for other returning devices. The owner can also build
@@ -1148,9 +1148,9 @@ live SQLite file + committed WAL pages
            +-- package today's local state for Anki
 ```
 
-The [native backup and full export](../packages/anki-core/native/patches/portable.rs)
+The [native backup and full export](../packages/anki-core/patches/portable.rs)
 and [desktop export](../packages/anki-renderer/src/node/package/write-collection.ts)
-apply the [same removal list](../packages/anki-core/native/patches/strip-replica.sql).
+apply the [same removal list](../packages/anki-core/patches/strip-replica.sql).
 When adding a table, decide how to represent its user-visible content in Anki,
 then add the private table to the list. An unknown `orbit_*` object stops publication.
 Keep the original profile until its changes have reached the relay. Opening a

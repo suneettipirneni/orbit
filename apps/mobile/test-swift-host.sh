@@ -9,13 +9,13 @@ export MACOSX_DEPLOYMENT_TARGET=15.0
 # Keep the test archive and its deployment target separate from desktop
 # dependencies built against the developer's current macOS version.
 target="$(rustc -vV | awk '/^host:/ {print $2}')"
-cargo rustc --target-dir native/target --target "$target" --manifest-path native/Cargo.toml --locked --features swift-host \
+cargo rustc --target-dir target --target "$target" --manifest-path Cargo.toml --locked --features swift-host \
   --crate-type staticlib --release
 
 # Cargo's release directory also contains the Node dylib with the same
 # base name. Give Swift only the static archive. Include its digest in
 # the link command so a Rust-only edit invalidates SwiftPM's cached link.
-archive="$PWD/native/target/$target/release/liborbit_anki.a"
+archive="$PWD/target/$target/release/liborbit_anki.a"
 cd ../../apps/mobile/modules/orbit-anki
 link="$PWD/.build/swift-host/$(shasum -a 256 "$archive" | cut -d ' ' -f1)"
 mkdir -p "$link"

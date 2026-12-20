@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadUnicase } from "../src/node/package/unicase.ts";
 import { gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { openCollection } from "@orbit/anki.js";
@@ -9,7 +9,7 @@ import { extractDatabase } from "../src/node/package/archive.ts";
 
 // Generate into an explicit directory; never overwrite the shipped seeds implicitly.
 const destination = process.argv[2];
-if (!destination) throw Error("Usage: node native/generate-deck-seeds.ts OUTPUT_DIRECTORY");
+if (!destination) throw Error("Usage: node scripts/generate-deck-seeds.ts OUTPUT_DIRECTORY");
 await mkdir(resolve(destination), { recursive: true });
 const scratch = await mkdtemp(join(tmpdir(), "orbit-deck-seeds-"));
 try {
@@ -36,11 +36,7 @@ try {
       }
       const db = new DatabaseSync(path, { allowExtension: true });
       try {
-        db.loadExtension(
-          fileURLToPath(new URL(`../dist/orbit-unicase-${process.arch}.dylib`, import.meta.url)),
-          "sqlite3_orbitunicase_init",
-        );
-        db.enableLoadExtension(false);
+        loadUnicase(db);
         if (schema === 18)
           db.exec(
             "DELETE FROM fields WHERE ntid NOT IN (SELECT id FROM notetypes); DELETE FROM templates WHERE ntid NOT IN (SELECT id FROM notetypes)",

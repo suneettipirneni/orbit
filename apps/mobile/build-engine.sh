@@ -15,7 +15,7 @@ fi
 unset SDKROOT DEVELOPER_SDK_DIR TOOLCHAINS MACOSX_DEPLOYMENT_TARGET CC CXX LD CFLAGS CXXFLAGS
 export DESCRIPTORS_BIN="$PWD/.cache/descriptors.bin"
 export IPHONEOS_DEPLOYMENT_TARGET=18.0
-cargo rustc --target-dir native/target --manifest-path native/Cargo.toml --locked --target "$target" --crate-type staticlib --release
+cargo rustc --target-dir target --manifest-path Cargo.toml --locked --target "$target" --crate-type staticlib --release
 if [[ -n "${BUILT_PRODUCTS_DIR:-}" ]]; then
-  cp "native/target/$target/release/liborbit_anki.a" "$BUILT_PRODUCTS_DIR/"
+  cp "target/$target/release/liborbit_anki.a" "$BUILT_PRODUCTS_DIR/"
 fi
