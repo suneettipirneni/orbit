@@ -94,6 +94,31 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
       "{}",
     ),
   };
+  const storageFace = await col.renderCard(note.cardIds[0], "question");
+  await show({
+    ...storageFace,
+    html: `<div id="order"></div><script>
+      localStorage.setItem("order", [2,1]);
+      document.querySelector("#order").textContent = localStorage.getItem("order");
+    </script>`,
+  });
+  await frame.getByText("2,1", { exact: true }).waitFor();
+  await show({
+    ...storageFace,
+    side: "answer",
+    html: `<div id="solution"></div><script>
+      document.querySelector("#solution").textContent = "Answer " + localStorage.getItem("order");
+    </script>`,
+  });
+  await frame.getByText("Answer 2,1").waitFor();
+  await show({
+    ...storageFace,
+    cardId: storageFace.cardId + 1,
+    html: `<div id="next"></div><script>
+      document.querySelector("#next").textContent = "Next " + localStorage.getItem("order");
+    </script>`,
+  });
+  await frame.getByText("Next null").waitFor();
   const schedulingFace = await col.renderCard(note.cardIds[0], "question");
   await page.evaluate(
     ({ face, url, scheduling }) => {

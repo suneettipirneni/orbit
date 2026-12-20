@@ -1,5 +1,33 @@
 // Runs only in the sandboxed card document. No Node, collection or Qt bridge is exposed.
 (() => {
+  // Sandboxed reviewer frames have opaque origins. Give template scripts
+  // storage for a single card, including its reveal, without origin access.
+  for (const name of ["localStorage", "sessionStorage"]) {
+    const items = new Map();
+    Object.defineProperty(window, name, {
+      value: {
+        get length() {
+          return items.size;
+        },
+        key(index) {
+          return Array.from(items.keys())[index] ?? null;
+        },
+        getItem(key) {
+          return items.get(String(key)) ?? null;
+        },
+        setItem(key, value) {
+          items.set(String(key), String(value));
+        },
+        removeItem(key) {
+          items.delete(String(key));
+        },
+        clear() {
+          items.clear();
+        },
+      },
+    });
+  }
+
   let port;
   let side;
   let revision;
