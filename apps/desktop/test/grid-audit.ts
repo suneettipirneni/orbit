@@ -72,9 +72,14 @@ export async function verifyGrid(page: Page, directory: string) {
   await grid.locator('[data-column="reviews"][aria-sort="ascending"]').waitFor();
   const question = rows.first().locator('[data-column="question"] button');
   await question.focus();
+  await question.and(page.locator(':focus[tabindex="0"]')).waitFor();
   await page.keyboard.press("Shift+ArrowRight");
+  // A virtual row can defer focus until its next layout pass.
+  const range = grid.locator("[data-range=true]");
+  await range.nth(1).and(page.locator(":focus-within")).waitFor();
   await page.keyboard.press("Shift+ArrowDown");
-  assert.equal(await grid.locator("[data-range=true]").count(), 4);
+  await range.nth(3).waitFor();
+  assert.equal(await range.count(), 4);
   const copied = await page.evaluate(() => {
     const data = new DataTransfer();
     document.activeElement!.dispatchEvent(
@@ -137,11 +142,9 @@ export async function verifyGrid(page: Page, directory: string) {
     /is:new.* OR prop:reps>3/,
   );
   await filter.click();
-  await dialog
-    .locator(".nested-group")
-    .getByLabel("Value", { exact: true })
-    .first()
-    .fill("absent-tag");
+  const tag = nested.getByLabel("Value", { exact: true }).first();
+  await tag.click();
+  await tag.fill("absent-tag");
   await page.getByText("No matching tags", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Apply filters" }).click();
