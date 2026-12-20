@@ -59,8 +59,15 @@ runs:
         key: turbo-v1-${{ inputs.lane }}-${{ steps.tools.outputs.key }}-${{ github.sha }}
         restore-keys: turbo-v1-${{ inputs.lane }}-${{ steps.tools.outputs.key }}-
     - name: Install workspace
+      id: workspace
       shell: bash
-      run: pnpm install --frozen-lockfile
+      run: |
+        pnpm install --frozen-lockfile
+        # The global pnpm store may already contain the installed Electron
+        # runtime. In that case there is no separate ZIP to restore or save.
+        if [[ ! -s apps/desktop/node_modules/electron/path.txt ]]; then
+          echo "needs-electron=true" >> "$GITHUB_OUTPUT"
+        fi
     - name: Restore pinned Anki sources
       if: inputs.fixtures == 'build' || inputs.fixtures == 'workspace'
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -83,14 +90,16 @@ runs:
         uv sync --locked --no-install-project --python 3.13
         pnpm --filter @orbit/desktop exec playwright-core install chromium
     - name: Restore Electron download
-      if: inputs.fixtures == 'package' || inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace'
+      if: steps.workspace.outputs.needs-electron == 'true' && (inputs.fixtures == 'package' || inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace')
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
-        path: ~/Library/Caches/electron
+        path: .turbo/electron
         key: electron-v1-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
     - name: Install Electron
       if: inputs.fixtures == 'package' || inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace'
       shell: bash
+      env:
+        electron_config_cache: ${{ github.workspace }}/.turbo/electron
       run: node apps/desktop/node_modules/electron/install.js
     - name: Prepare upstream protos for writer inventory tests on a cache hit
       if: inputs.fixtures == 'workspace'
