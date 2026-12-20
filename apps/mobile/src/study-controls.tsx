@@ -15,7 +15,6 @@ import {
   frame,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
-import { useWindowDimensions } from "react-native";
 
 import { ratingPressMs } from "@orbit/contracts/study-review";
 import { grades, type Grade } from "./collection";
@@ -23,7 +22,7 @@ import { swipeDirections } from "./review-swipe";
 import { color, glassAvailable, reviewTints } from "./ui";
 
 export function StudyActions({
-  twoRows,
+  compact,
   revealed,
   intervals,
   busy,
@@ -31,7 +30,7 @@ export function StudyActions({
   rate,
   reveal,
 }: {
-  twoRows: boolean;
+  compact: boolean;
   revealed: boolean;
   intervals: string[];
   busy: boolean;
@@ -39,13 +38,9 @@ export function StudyActions({
   rate: (grade: Grade) => void;
   reveal: () => void;
 }) {
-  const { height } = useWindowDimensions();
-  const rows = twoRows ? [0, 2] : [0];
-  const compact = height < 500 || rows.length > 1;
-  const actions = rows.map((start) => (
-    <HStack key={start} spacing={9}>
-      {grades.slice(start, start + 4 / rows.length).map((grade, index) => {
-        const i = start + index;
+  const actions = (
+    <HStack spacing={9}>
+      {grades.map((grade, i) => {
         const chosen = selected === grade;
         const { label: name, icon } = swipeDirections[grade];
         return (
@@ -66,53 +61,50 @@ export function StudyActions({
             <VStack
               spacing={4}
               modifiers={[
-                frame({ maxWidth: Infinity, minHeight: compact ? 58 : 82 }),
+                frame({ maxWidth: Infinity, minHeight: compact ? 44 : 82 }),
                 shadow({ radius: 1, y: 0.5, color: "#1921384D" }),
               ]}
             >
+              <Image
+                systemName={icon}
+                size={compact ? 23 : 19}
+                color="#ffffff"
+                modifiers={[frame({ width: 23, height: 23 })]}
+              />
               {!compact && (
-                <Image
-                  systemName={icon}
-                  size={19}
-                  color="#ffffff"
-                  modifiers={[frame({ width: 23, height: 23 })]}
-                />
+                <>
+                  <Text
+                    modifiers={[
+                      font({ textStyle: "subheadline", design: "rounded", weight: "bold" }),
+                      foregroundStyle("#ffffff"),
+                    ]}
+                  >
+                    {name}
+                  </Text>
+                  <Text
+                    modifiers={[
+                      font({ textStyle: "footnote", design: "rounded", weight: "semibold" }),
+                      foregroundStyle("#ffffff"),
+                    ]}
+                  >
+                    {intervals[i]}
+                  </Text>
+                </>
               )}
-              <HStack spacing={5}>
-                {compact && <Image systemName={icon} size={17} color="#ffffff" />}
-                <Text
-                  modifiers={[
-                    font({ textStyle: "subheadline", design: "rounded", weight: "bold" }),
-                    foregroundStyle("#ffffff"),
-                  ]}
-                >
-                  {name}
-                </Text>
-              </HStack>
-              <Text
-                modifiers={[
-                  font({ textStyle: "footnote", design: "rounded", weight: "semibold" }),
-                  foregroundStyle("#ffffff"),
-                ]}
-              >
-                {intervals[i]}
-              </Text>
             </VStack>
           </Button>
         );
       })}
     </HStack>
-  ));
+  );
   return (
     <Host
       matchContents={{ vertical: true }}
       style={{ width: "100%" }}
-      modifiers={[dynamicTypeSize({ max: rows.length === 1 ? "xLarge" : "accessibility1" })]}
+      modifiers={[dynamicTypeSize({ max: "xLarge" })]}
     >
       {revealed ? (
-        <GlassEffectContainer spacing={6}>
-          <VStack spacing={9}>{actions}</VStack>
-        </GlassEffectContainer>
+        <GlassEffectContainer spacing={6}>{actions}</GlassEffectContainer>
       ) : (
         <Button
           onPress={reveal}

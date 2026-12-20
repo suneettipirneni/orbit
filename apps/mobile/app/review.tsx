@@ -130,7 +130,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const { width, height, fontScale } = useWindowDimensions();
   const safeWidth = width - left - right;
   const spacious = safeWidth >= 640 && height >= 530;
-  const twoRows = height > 520 && (safeWidth < 375 || (fontScale > 1.2 && safeWidth < 560));
+  const compactRatings = height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
   const short = height < 500 || (fontScale > 1.6 && height < 660);
 
   const present = useCallback((next: Turn | null) => {
@@ -369,7 +369,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                       width: "100%",
                       maxWidth: revealed ? 620 : 420,
                       alignSelf: "center",
-                      minHeight: twoRows ? 146 : 94,
+                      minHeight: compactRatings ? 56 : 94,
                       justifyContent: "center",
                     }
                   : undefined
@@ -390,7 +390,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 </View>
               ) : (
                 <StudyActions
-                  twoRows={twoRows}
+                  compact={compactRatings}
                   revealed={revealed}
                   intervals={turn.intervals}
                   busy={busy}

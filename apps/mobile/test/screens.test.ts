@@ -47,6 +47,19 @@ test("card inspector switches sides and opens the note", async (t) => {
   await press("Edit note");
   assert.deepEqual(device.routes, [{ pathname: "/editor", params: { card } }]);
 });
+test("compact review keeps four icon ratings with accessible grades and intervals", async (t) => {
+  const { all, press } = await mount(t, "review", { deck: id, name: "Rocks" }, 320);
+  await press("Show answer");
+  const ratings = all("Button").filter((button) => button.findAllByType("Image").length);
+  assert.equal(ratings.length, 4);
+  for (const [i, grade] of ["Again", "Hard", "Good", "Easy"].entries()) {
+    const button = ratings[i];
+    assert.equal(button.findAllByType("Text").length, 0);
+    const label = button.props.modifiers.find((modifier) => modifier.name === "accessibilityLabel");
+    assert.match(label.args[0], new RegExp("^" + grade + ", .+"));
+  }
+});
+
 test("review reveals, grades and undoes", async (t) => {
   const { text, press } = await mount(t, "review", { deck: id, name: "Rocks" });
   assert.doesNotMatch(text(), /Igneous/);
