@@ -12,8 +12,10 @@ import { MetricStrip } from "./metric-strip";
 import type { useOutlook } from "../statistics/use-statistics";
 import { OrganizePanel } from "./organization/organize-panel";
 import { useDeckOrganization } from "./organization/use-deck-organization";
-import { useEffect, Activity, Suspense, useRef, useState } from "react";
-import { DeckCustomizer } from "./deck-customizer";
+import { startTransition, lazy, useEffect, Activity, Suspense, useRef, useState } from "react";
+const DeckCustomizer = lazy(() =>
+  import("./deck-customizer").then((m) => ({ default: m.DeckCustomizer })),
+);
 import { LibraryHeading } from "./library-heading";
 import type { DeckRow, Library, NativeAction } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -116,7 +118,7 @@ export function DeckLibrary({
 }: Props) {
   const [editingCover, setEditingCover] = useState<{ id: number; trigger: HTMLElement }>();
   function customize(id: number, trigger: HTMLElement) {
-    setEditingCover({ id, trigger });
+    startTransition(() => setEditingCover({ id, trigger }));
   }
   const tree = useDeckTree(data.decks);
   const organization = useDeckOrganization(refresh, tree.reveal);
@@ -312,15 +314,17 @@ export function DeckLibrary({
           )
         )}
       </div>
-      {active && editingCover && tree.paths.has(editingCover.id) && (
-        <DeckCustomizer
-          deckId={editingCover.id}
-          path={tree.paths.get(editingCover.id)!}
-          trigger={editingCover.trigger}
-          close={() => setEditingCover(undefined)}
-          refresh={refresh}
-        />
-      )}
+      <Suspense fallback={null}>
+        {active && editingCover && tree.paths.has(editingCover.id) && (
+          <DeckCustomizer
+            deckId={editingCover.id}
+            path={tree.paths.get(editingCover.id)!}
+            trigger={editingCover.trigger}
+            close={() => setEditingCover(undefined)}
+            refresh={refresh}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

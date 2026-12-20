@@ -23,8 +23,6 @@ import { ChangesGrid } from "./changes-grid";
 
 const noCards: number[] = [];
 async function compare(input: Comparison, signal: AbortSignal) {
-  await new Promise<void>((resolve) => setTimeout(resolve, 80));
-  signal.throwIfAborted();
   const condition = parseChangeQuery(input.query);
   return {
     input,
@@ -73,8 +71,11 @@ export function Results({
   refresh,
   scopeTo,
 }: ResultsProps) {
-  const { data, error } = useAsyncRead(compare, input, undefined, { keepPrevious: true });
-  const pending = !error && input !== data?.input;
+  const { data, error, isPreviousData } = useAsyncRead(compare, input, undefined, {
+    keepPrevious: true,
+    delayMs: 80,
+  });
+  const pending = !error && (!data || isPreviousData);
   const [message, notify] = useState("");
   const [dialog, open] = useState<"save" | "share">();
   const [target, choose] = useState("");

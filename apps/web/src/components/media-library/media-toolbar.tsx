@@ -1,3 +1,4 @@
+import { mediaCounts } from "./filter-media";
 import { CatalogToolbar } from "@orbit/ui/components/catalog-toolbar";
 import { CatalogFilter } from "@orbit/ui/components/catalog-filter";
 import { SelectField } from "@orbit/ui/components/select-field";
@@ -36,6 +37,7 @@ export function MediaToolbar({
   view,
   order,
 }: MediaToolbarProps) {
+  const counts = mediaCounts(files);
   const kinds = ["All", "Image", "SVG", "Audio", "Video", "Other"] as const;
   return (
     <div className="grid gap-4">
@@ -46,8 +48,7 @@ export function MediaToolbar({
             value={kind}
             onChange={filter}
             options={kinds.flatMap((value) => {
-              const count =
-                value === "All" ? files.length : files.filter((file) => file.kind === value).length;
+              const count = counts[value];
               return count || value === kind ? [{ value, label: value, count }] : [];
             })}
           />

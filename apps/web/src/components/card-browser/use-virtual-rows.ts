@@ -1,6 +1,6 @@
 import { useResizeObserver } from "@orbit/ui/hooks/use-resize-observer";
 
-import { useLayoutEffect, useRef, type RefObject, type UIEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject, type UIEvent } from "react";
 import { measureRow, overscanRows } from "../../lib/use-collection-window";
 import type { CardSort } from "@orbit/contracts";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
@@ -33,7 +33,9 @@ export function useVirtualRows(
   rowHeight = 32,
 ) {
   "use no memo";
-  const getItemKey = (index: number) => rows[index].id;
+  // TanStack invalidates measurements when this callback changes. The
+  // hook opts out of React Compiler, so keep it stable across scrolls.
+  const getItemKey = useCallback((index: number) => rows[index].id, [rows]);
   // oxlint-disable-next-line react/incompatible-library -- TanStack exposes mutable state here. The enclosing hook opts out of memoization.
   const virtual = useVirtualizer({
     count: rows.length,

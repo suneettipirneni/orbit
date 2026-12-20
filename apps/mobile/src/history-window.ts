@@ -15,7 +15,7 @@ export type Match = (event: HistoricalChange, steps: number) => boolean;
 
 // Events arrive in chronological order. Count every event for the histogram
 // before isolating a bucket. Net changes keep the earliest value and final state.
-export function historyWindow(
+export function historyPeriod(
   events: HistoricalChange[],
   {
     until,
@@ -24,9 +24,6 @@ export function historyWindow(
     setName,
     bucket,
     net,
-    type,
-    query,
-    matches,
   }: {
     until: number;
     duration: number;
@@ -34,9 +31,6 @@ export function historyWindow(
     setName: string;
     bucket?: number;
     net: boolean;
-    type: string;
-    query: string;
-    matches?: Match;
   },
 ) {
   const bins = Array<number>(24).fill(0);
@@ -67,14 +61,28 @@ export function historyWindow(
   const rows = net
     ? [...changes.values()].filter((e) => e.before !== e.after).sort((a, b) => a.time - b.time)
     : period;
-  const filtered = matches
-    ? rows.filter((e) => matches(e, counts.get(cardKey(e.ref) + e.field) ?? 1))
-    : query.trim()
-      ? []
-      : rows;
-  const visible = filtered.filter((e) => type === "All" || category(e) === type).reverse();
-  const refs = [...new Map(visible.map((e) => [cardKey(e.ref), e.ref])).values()];
   const start = until - duration + ((bucket ?? 0) * duration) / 24;
   const end = bucket === undefined ? until : start + duration / 24;
-  return { bins, period, activity, counts, rows, visible, refs, start, end };
+  return { bins, period, activity, counts, rows, start, end };
+}
+
+// A change to the search or category can reuse the entire period, including
+// reversal detection and drill-down counts. Keep its chronological order intact.
+export function filterHistory(
+  { rows, counts }: ReturnType<typeof historyPeriod>,
+  { type, query, matches }: { type: string; query: string; matches?: Match },
+) {
+  const visible: HistoricalChange[] = [];
+  const refs = new Map<string, HistoricalChange["ref"]>();
+  if (matches || !query.trim()) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      if (type !== "All" && category(row) !== type) continue;
+      const key = cardKey(row.ref);
+      if (matches && !matches(row, counts.get(key + row.field) ?? 1)) continue;
+      visible.push(row);
+      refs.set(key, row.ref);
+    }
+  }
+  return { visible, refs: [...refs.values()] };
 }

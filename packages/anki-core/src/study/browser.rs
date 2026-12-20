@@ -8,12 +8,12 @@ use std::{
 // A search belongs to the open handle, never the network connection. Retain
 // matching IDs only. An unfiltered page uses the last primary key instead.
 #[derive(Clone, Default)]
-pub(crate) struct Searches(Arc<Mutex<HashMap<String, Vec<String>>>>);
+pub(crate) struct Searches(Arc<Mutex<HashMap<String, Vec<i64>>>>);
 impl Searches {
     pub(crate) fn clear(&self) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
-    pub(super) fn open(&self, ids: Vec<String>) -> Result<Value, String> {
+    pub(super) fn open(&self, ids: Vec<i64>) -> Result<Value, String> {
         let mut bytes = [0; 16];
         SystemRandom::new().fill(&mut bytes).map_err(error)?;
         let token = hex::encode(bytes);
@@ -47,7 +47,7 @@ impl Backend {
         text: String,
         scope: String,
         deck: Option<String>,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<i64>, String> {
         let mut nodes: Vec<_> = [text, scope]
             .into_iter()
             .filter(|s| !s.is_empty())
@@ -66,11 +66,11 @@ impl Backend {
             )?["val"]
                 .take()
         };
-        let mut matches = self.command(
-            "SearchCards",
+        crate::search::ids(
+            self,
+            crate::rpc("SearchCards")?,
             json!({"search":search,"order":{"custom":"c.id desc"}}),
-        )?;
-        serde_json::from_value(matches["ids"].take()).map_err(error)
+        )
     }
     pub(super) fn page(
         &self,
@@ -93,7 +93,7 @@ impl Backend {
                 .iter()
                 .skip(offset)
                 .take(limit)
-                .cloned()
+                .map(i64::to_string)
                 .collect()
         } else {
             let found = if let Some(before) = before {

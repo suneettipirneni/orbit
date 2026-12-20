@@ -30,6 +30,9 @@ export const TextImport = lazy(() =>
 export const InlineNoteEditor = lazy(() =>
   import("../note-editor/inline-note-editor").then((m) => ({ default: m.InlineNoteEditor })),
 );
+export const NewDeck = lazy(() =>
+  import("../deck-library/new-deck").then((m) => ({ default: m.NewDeck })),
+);
 export const NoteEditor = lazy(() =>
   import("../note-editor/note-editor").then((m) => ({ default: m.NoteEditor })),
 );

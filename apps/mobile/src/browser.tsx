@@ -81,7 +81,9 @@ export function Browse({ pushed = false }: BrowseProps) {
   const split = !pad && (wide || !!selected);
 
   const active =
-    selected && result?.rows.some((item) => item.id === selected) ? selected : result?.rows[0]?.id;
+    selected && result?.blocks.some((block) => block.some((item) => item.id === selected))
+      ? selected
+      : result?.blocks[0]?.[0]?.id;
   const toggleCard = (id: string) => {
     choose((current) => {
       if (!current) return current;

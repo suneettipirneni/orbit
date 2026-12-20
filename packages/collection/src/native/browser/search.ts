@@ -27,7 +27,7 @@ export function searchString(core: CoreCollection, query: string, scope: CardSco
   const node = terms.length === 1 ? terms[0] : { group: { nodes: terms, joiner: "AND" } };
   return terms.length ? core.invoke<{ val: string }>("BuildSearchString", node).val : "";
 }
-export function findIds(
+function searchRequest(
   core: CoreCollection,
   { query, scope, mode }: Search,
   order?: { sort?: CardSort; dueOrder?: "asc" | "desc" },
@@ -44,16 +44,24 @@ export function findIds(
     : order
       ? { custom: mode === "notes" ? "n.id desc" : "c.id desc" }
       : { none: {} };
+  return { search, order: sort };
+}
+export function findIds(
+  core: CoreCollection,
+  input: Search,
+  order?: { sort?: CardSort; dueOrder?: "asc" | "desc" },
+) {
+  const { mode } = input;
   return core
-    .invoke<{ ids: string[] }>(mode === "notes" ? "SearchNotes" : "SearchCards", {
-      search,
-      order: sort,
-    })
+    .invoke<{ ids: string[] }>(
+      mode === "notes" ? "SearchNotes" : "SearchCards",
+      searchRequest(core, input, order),
+    )
     .ids.map(Number);
 }
 // The unfiltered default order is exactly descending primary key. Keep those
 // IDs in SQLite, including for deep jumps. Anki owns all other search semantics.
-export function pageResults<T>(
+export function pageResults(
   core: CoreCollection,
   mode: Search["mode"],
   input: Pick<Search, "query" | "scope"> & {
@@ -62,20 +70,24 @@ export function pageResults<T>(
     dueOrder?: "asc" | "desc";
   },
   pageSize: number,
-  describe: (id: number) => T,
 ) {
   const table = mode === "cards" ? "cards" : "notes";
-  const ids =
-    input.scope === "all" && !input.query.trim() && !input.sort && !input.dueOrder
-      ? undefined
-      : findIds(core, { ...input, mode }, input);
-  const total = ids?.length ?? Number(core.query(`SELECT count(*) FROM ${table}`)[0][0]);
+  if (input.scope !== "all" || input.query.trim() || input.sort || input.dueOrder) {
+    const { ids, total, page } = core.invoke<{ ids: string[]; total: number; page: number }>(
+      "OrbitSearchPage",
+      {
+        notes: mode === "notes",
+        input: searchRequest(core, { ...input, mode }, input),
+        page: input.page,
+        pageSize,
+      },
+    );
+    return { rows: ids.map(Number), total, page, pageSize };
+  }
+  const total = Number(core.query(`SELECT count(*) FROM ${table}`)[0][0]);
   const page = Math.max(0, Math.min(input.page, Math.ceil(total / pageSize) - 1));
-  const offset = page * pageSize;
-  const slice = ids
-    ? ids.slice(offset, offset + pageSize)
-    : core
-        .query(`SELECT id FROM ${table} ORDER BY id DESC LIMIT ? OFFSET ?`, [pageSize, offset])
-        .map(([id]) => Number(id));
-  return { rows: slice.map(describe), total, page, pageSize };
+  const rows = core
+    .query(`SELECT id FROM ${table} ORDER BY id DESC LIMIT ? OFFSET ?`, [pageSize, page * pageSize])
+    .map(([id]) => Number(id));
+  return { rows, total, page, pageSize };
 }

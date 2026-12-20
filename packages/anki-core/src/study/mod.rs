@@ -141,7 +141,11 @@ pub(crate) fn invoke(db: &Backend, input: &str) -> Result<String, String> {
 fn execute(db: &Backend, request: Request) -> Result<Value, String> {
     use Request::*;
     let value = match request {
-        Search { text, scope, deck } => json!(db.search(text, scope, deck)?),
+        Search { text, scope, deck } => json!(db
+            .search(text, scope, deck)?
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()),
         OpenSearch { text, scope, deck } => db.searches.open(db.search(text, scope, deck)?)?,
         EndSearch { token } => db.searches.end(&token)?,
         Page {

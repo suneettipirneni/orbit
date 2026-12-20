@@ -1,13 +1,6 @@
-import { deckPaths } from "../../lib/deck-paths";
+import { deckPaths, normalizePath, visibleDecks } from "../../lib/deck-paths";
 import { useState } from "react";
 import { isSubdeck, type DeckRow } from "@orbit/contracts";
-
-function normalizePath(value: string) {
-  return value
-    .trim()
-    .replace(/\s*(?:::|\/)\s*/g, "::")
-    .toLowerCase();
-}
 
 function matches(path: string, query: string) {
   return normalizePath(path).includes(normalizePath(query));
@@ -19,18 +12,7 @@ export function useDeckTree(decks: DeckRow[]) {
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const parents = new Set(decks.map((d) => d.parentId).filter((id) => id !== null));
   const paths = deckPaths(decks);
-  const normalized = new Map(Array.from(paths, ([id, path]) => [id, normalizePath(path)]));
-  const hidden = new Set<number>();
-  for (const d of decks) {
-    if (d.parentId !== null && (hidden.has(d.parentId) || collapsed.has(d.parentId)))
-      hidden.add(d.id);
-  }
-  const term = normalizePath(query);
-  const rows = decks.filter((deck) => {
-    if (availableOnly && !(deck.new + deck.learning + deck.review)) return false;
-    if (term && !normalized.get(deck.id)?.includes(term)) return false;
-    return availableOnly || !!term || !hidden.has(deck.id);
-  });
+  const rows = visibleDecks(decks, query, availableOnly, collapsed);
   function reveal(path: string) {
     setAvailableOnly(false);
     const ancestors = new Set(

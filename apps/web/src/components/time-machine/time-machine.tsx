@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { indexActivity } from "./activity-index";
+import { useMemo, useState } from "react";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { type Comparison, type TimeRange, type Commands } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -108,6 +109,7 @@ export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
   const [selection, select] = useState<TimeRange>();
   const scope = custom ?? windowOf(info, preset);
   const range = selection ?? scope;
+  const activity = useMemo(() => indexActivity(info.activity), [info.activity]);
   const [modal, open] = useState<"info" | "clear">();
   const [calendar, showCalendar] = useState(false);
   const [error, fail] = useState("");
@@ -203,7 +205,7 @@ export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
                 >
                   <RangeCalendar
                     now={info.now}
-                    activity={info.activity}
+                    activity={activity}
                     initial={range}
                     cancel={() => showCalendar(false)}
                     apply={(value) => {
@@ -248,7 +250,7 @@ export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
             }}
           />
         }
-        activity={info.activity}
+        activity={activity}
         scope={scope}
         range={range}
         change={change}

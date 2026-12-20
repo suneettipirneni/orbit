@@ -1,7 +1,5 @@
 import { lazy } from "react";
-const CardBrowser = lazy(() =>
-  import("../card-browser/card-browser").then((m) => ({ default: m.CardBrowser })),
-);
+import { BrowserSlot } from "./browser-slot";
 const FilteredBuilder = lazy(() =>
   import("../filtered-deck/builder").then((m) => ({ default: m.FilteredBuilder })),
 );
@@ -83,9 +81,6 @@ export function ActiveScreen({
   }
 
   switch (screen) {
-    // The shell keeps this screen mounted in Activity to preserve deck selection and scroll.
-    case "Deck library":
-      return null;
     case "Import":
       if (!preview) return null;
       if (!data.desktop) return null;
@@ -241,40 +236,40 @@ export function ActiveScreen({
           }
         />
       );
+    case "Deck library":
     case "Card browser":
       return (
-        <div
-          className="browser-editor-workspace"
-          data-editor-layout={inlineEditor ? editorLayout.layout : undefined}
+        <BrowserSlot
+          key={data.profile}
+          active={screen === "Card browser"}
+          visitId={browserVisit ?? 0}
+          layout={inlineEditor ? editorLayout.layout : undefined}
+          cache={browserCache}
+          inlineEditing={!!inlineEditor}
+          editorControls={editorControls}
+          sourceHost={sourceHost}
+          decks={data.decks}
+          onDeckBuilt={deckBuilt}
+          onExport={data.desktop ? onExport : undefined}
+          savedSearches={data.savedSearches}
+          searchesOpen={!!searchesOpen}
+          showSearches={(open) => dispatch({ type: "savedSearches", open })}
+          cardInfo={!!cardInfo}
+          showInfo={(open) => dispatch({ type: "cardInfo", open })}
+          onChanged={refresh}
+          flagLabels={data.flagLabels}
+          editing={editor !== undefined}
+          onEdit={setEditor}
+          initialMode={browserMode}
+          initialQuery={cardQuery}
+          initialSet={studySet}
+          wide={wide}
+          open={screen === "Deck library" || detailsOpen}
+          onOpenChange={(open) => dispatch({ type: "details", open })}
+          desktop={data.desktop}
+          revision={data.fetchedAt}
+          onAdd={() => native("addNote")}
         >
-          <CardBrowser
-            cache={browserCache}
-            inlineEditing={!!inlineEditor}
-            editorControls={editorControls}
-            sourceHost={sourceHost}
-            decks={data.decks}
-            onDeckBuilt={deckBuilt}
-            key={JSON.stringify([data.profile, browserVisit])}
-            onExport={data.desktop ? onExport : undefined}
-            savedSearches={data.savedSearches}
-            searchesOpen={!!searchesOpen}
-            showSearches={(open) => dispatch({ type: "savedSearches", open })}
-            cardInfo={!!cardInfo}
-            showInfo={(open) => dispatch({ type: "cardInfo", open })}
-            onChanged={refresh}
-            flagLabels={data.flagLabels}
-            editing={editor !== undefined}
-            onEdit={setEditor}
-            initialMode={browserMode}
-            initialQuery={cardQuery}
-            initialSet={studySet}
-            wide={wide}
-            open={detailsOpen}
-            onOpenChange={(open) => dispatch({ type: "details", open })}
-            desktop={data.desktop}
-            revision={data.fetchedAt}
-            onAdd={() => native("addNote")}
-          />
           {inlineEditor && (
             <InlineNoteEditor
               key={JSON.stringify(editor)}
@@ -284,7 +279,7 @@ export function ActiveScreen({
               saved={closeEditor}
             />
           )}
-        </div>
+        </BrowserSlot>
       );
     default:
       return screen satisfies never;

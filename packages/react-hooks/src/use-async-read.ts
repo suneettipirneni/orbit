@@ -119,6 +119,10 @@ export function useAsyncRead<T, Key>(
   const current = retain || snapshot?.resource === resource ? snapshot : undefined;
   return {
     source: current?.source ?? preloaded ?? resource.promise,
+    // Callers retaining a snapshot must use the same key comparison as
+    // the loader. A new object with identical fields still owns this read.
+    isPreviousData:
+      !!current && (current.resource !== resource || !Object.is(current.revision, revision)),
     data: current?.result.data,
     error: current?.result.error,
   };

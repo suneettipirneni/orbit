@@ -20,6 +20,12 @@ import type { BrowserCache } from "./browser-cache";
 import { useCardSearch, type CardSearch } from "./use-card-search";
 
 export interface CardBrowserProps {
+  /** Whether this visit owns the workspace. */
+  active: boolean;
+  /** Identity of the visit, including returns to the same cached page. */
+  visitId: number;
+  /** Prevent reuse after interaction or a change to the opening page. */
+  discard?: () => void;
   /** Resources retained for reuse across renders. */
   cache: BrowserCache;
   /** Decks included in this card browser. */
@@ -75,6 +81,8 @@ export interface CardBrowserProps {
 // Mode changes resolve checked IDs and the active row together. Keep the
 // previous page visible until the converted selection is ready to commit.
 export function useBrowserResults({
+  active,
+  visitId,
   cache,
   initialMode,
   initialQuery,
@@ -98,7 +106,7 @@ export function useBrowserResults({
     firstPage,
     firstInspector,
     pendingSearchKey,
-  ] = useCardSearch(cache, initialQuery ?? "", initialMode, {
+  ] = useCardSearch(cache, active ? visitId : undefined, initialQuery ?? "", initialMode, {
     cardAnswer: options.reading || options.columns.some((column) => column.key === "answer"),
     cardRetrievability: options.columns.some(({ key }) => key === "retrievability"),
     noteFaces: noteOptions.columns.some(({ key }) => key === "question" || key === "answer"),
@@ -117,10 +125,15 @@ export function useBrowserResults({
   const entry =
     result?.rows.find((row) => row.id === selected) ?? (wide ? result?.rows[0] : undefined);
   const inspectorSelection = useInspectorSelection(search, revision, entry?.id);
-  const followError = usePreviewFollow(desktop, entry?.id, previewSearch);
-  const locationError = usePreviewLocation(desktop, search, result?.pageSize ?? 50, (id, page) => {
-    dispatch({ type: "preview", id, page });
-  });
+  const followError = usePreviewFollow(active && desktop, entry?.id, previewSearch);
+  const locationError = usePreviewLocation(
+    active && desktop,
+    search,
+    result?.pageSize ?? 50,
+    (id, page) => {
+      dispatch({ type: "preview", id, page });
+    },
+  );
   const previewError = followError || locationError;
   function changeSearch(next: CardSearch, retainPosition = false) {
     if (batch.saving) return;

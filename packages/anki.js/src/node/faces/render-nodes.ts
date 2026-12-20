@@ -32,6 +32,9 @@ export function extractAudio(core: CoreCollection, nodes: TemplateNode[], front?
         : node.replacement.currentText;
     })
     .join("");
+  // Every Anki directive and sound tag starts with an opening bracket.
+  // Inspect the assembled side because tags can span template nodes.
+  if (!text.includes("[")) return { text, audio: [] as AudioVideoTag[] };
   const result = core.invoke<{ text: string; avTags: AvTag[] }>("ExtractAvTags", {
     text,
     questionSide: front === undefined,

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { ActivityIndex } from "./activity-index";
+import { useMemo, useState } from "react";
 import type { TimeRange } from "@orbit/contracts";
 import { Calendar } from "@orbit/ui/components/ui/calendar";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
@@ -16,7 +17,7 @@ interface RangeCalendarProps {
   /** Time at which the snapshot was evaluated. */
   now: number;
   /** Activity snapshot for the current session. */
-  activity: { time: number; count: number }[];
+  activity: ActivityIndex;
   /** Starting value before any local edits. */
   initial: TimeRange;
   /** Cancels the pending operation. */
@@ -29,11 +30,8 @@ export function RangeCalendar({ now, activity, initial, cancel, apply }: RangeCa
   const earliest = now - 30 * 86400000;
   const [range, select] = useState(initial);
   const [anchor, start] = useState<Date>();
-  const days = new Set(activity.map((a) => new Date(a.time).toDateString()));
-  const count = activity.reduce(
-    (total, a) => (a.time >= range.from && a.time <= range.to ? total + a.count : total),
-    0,
-  );
+  const days = useMemo(() => activity.recordedDays(), [activity]);
+  const { events: count } = activity.selection(range);
   const valid =
     range.from <= range.to &&
     range.from >= Math.floor(earliest / 1000) * 1000 &&

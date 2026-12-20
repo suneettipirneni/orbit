@@ -196,11 +196,12 @@ function reduce(state: State, action: Action): State {
 
 export function useCardSearch(
   cache: BrowserCache,
+  visitId: number | undefined,
   initialQuery: string,
   initialMode: BrowserMode | undefined,
   visible: GridOptions,
 ) {
-  const [visit] = useState(() => {
+  const [visit, updateVisit] = useState(() => {
     const mode = initialMode ?? "cards";
     const search: CardSearch = {
       query: initialQuery,
@@ -210,8 +211,18 @@ export function useCardSearch(
       sort: readSort(mode),
     };
     const key = openingPageKey(search, visible.cardAnswer, visible.cardRetrievability);
-    return { search, revision: cache.revision, ...(key ? cache.get(key) : undefined) };
+    return { visitId, search, revision: cache.revision, ...(key ? cache.get(key) : undefined) };
   });
+  // A reused page still needs a fresh preview and abort controller.
+  if (visitId !== undefined && visitId !== visit.visitId) {
+    const key = openingPageKey(visit.search, visible.cardAnswer, visible.cardRetrievability);
+    updateVisit({
+      visitId,
+      search: visit.search,
+      revision: cache.revision,
+      ...(key ? cache.get(key) : undefined),
+    });
+  }
   const prepared = visit.request ? use(visit.request.ready) : undefined;
   const opening = { ...visit, page: prepared?.page ?? visit.page };
   const [state, dispatch] = useReducer(reduce, {
@@ -268,6 +279,7 @@ export function useCardSearch(
       : search.page;
   });
   useEffect(() => {
+    if (visitId === undefined) return;
     const openingRead = !locate && search === opening.search ? cache.take(pageKey) : undefined;
     const controller = openingRead?.controller ?? grid?.controller ?? new AbortController();
     if (pendingGridRef.current === controller) pendingGridRef.current = null;
@@ -331,6 +343,7 @@ export function useCardSearch(
     );
     return cancel;
   }, [
+    visitId,
     pendingGridRef,
     cache,
     opening.search,

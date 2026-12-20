@@ -434,3 +434,51 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "a warm browser keeps untouched rows but resets previews and edited searches",
+  options,
+  async (t) => {
+    const { reader, errors } = await tabs(t);
+    await reader.bringToFront();
+    const open = () => button(reader, "Card browser").click();
+    const leave = () => button(reader, "Deck library").click();
+    const field = reader.getByRole("searchbox", { name: "Search cards" });
+    const preview = reader.locator(".inline-card-preview iframe");
+    await open();
+    await preview.waitFor();
+    await reader.locator('[aria-label="Loading sources"]').waitFor({ state: "detached" });
+    const row = await button(reader, "Largest planet?").elementHandle();
+    await leave();
+    await preview.waitFor({ state: "detached" });
+    assert.equal(await field.count(), 0);
+    assert.ok(await row.evaluate((el) => !!el.closest("[inert]")));
+    // The parked browser must not consume the edit-note shortcut.
+    assert.ok(
+      await reader.evaluate(() =>
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            code: "KeyE",
+            ctrlKey: true,
+            shiftKey: true,
+            cancelable: true,
+          }),
+        ),
+      ),
+    );
+    await open();
+    await preview.waitFor();
+    assert.ok(await row.evaluate((el) => el.isConnected && !el.closest("[inert]")));
+    await reader.keyboard.press("Control+f");
+    assert.ok(await field.evaluate((el) => document.activeElement === el));
+    await field.fill("planet");
+    await field.press("Enter");
+    await button(reader, "Largest planet?").waitFor();
+    await leave();
+    await reader.locator(".browser-editor-workspace").waitFor({ state: "detached" });
+    await open();
+    await button(reader, "Largest planet?").waitFor();
+    assert.equal(await field.inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);

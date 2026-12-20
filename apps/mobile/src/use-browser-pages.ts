@@ -1,3 +1,4 @@
+import { appendRows, type BrowserRows } from "./browser-rows";
 import { cardRevision, useCardRevision } from "./card-revision";
 import { useIsFocused } from "expo-router";
 import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
@@ -20,7 +21,7 @@ export function useBrowserPages(
     attempt.abort();
     reset(new AbortController());
   }
-  const [result, show] = useState<CardPage>();
+  const [result, show] = useState<BrowserRows>();
   const [error, fail] = useState("");
   const loadMore = useRef<(() => void) | undefined>(undefined);
   const rowsRevision = useCardRevision();
@@ -74,9 +75,7 @@ export function useBrowserPages(
       loadMore.current = cursor ? fetchPage : undefined;
       startTransition(() => {
         fail("");
-        show((previous) =>
-          continuation && previous ? { ...page, rows: previous.rows.concat(page.rows) } : page,
-        );
+        show((previous) => appendRows(page, continuation ? previous : undefined));
       });
     }
     const timer = term ? setTimeout(fetchPage, 90) : undefined;

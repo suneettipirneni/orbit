@@ -13,12 +13,11 @@ import { request } from "../../lib/api";
 import { deckQuery } from "../deck-library/deck-query";
 import { useImportFile } from "../text-import/use-import-file";
 import { DeckLibrary } from "../deck-library/deck-library";
-import { NewDeck } from "../deck-library/new-deck";
 import { Sidebar } from "./sidebar";
 import type { useLibrary } from "./use-library";
 import { useWorkspaceEvents } from "./use-workspace-events";
 import type { useWebStudy } from "../study-review/use-web-study";
-import { NoteEditor, ExportDialog, FieldManager } from "./workspace-screens";
+import { NewDeck, NoteEditor, ExportDialog, FieldManager } from "./workspace-screens";
 import { useWorkspaceNavigation } from "./use-workspace-navigation";
 import { ActiveScreen } from "./active-screen";
 
@@ -232,16 +231,16 @@ export function ProfileWorkspace({
               }}
             />
           )}
+          {creating && (
+            <NewDeck
+              filtered={() => dispatch({ type: "builder" })}
+              close={() => dispatch({ type: "create", open: false })}
+              created={(id) => {
+                dispatch({ type: "created", id });
+              }}
+            />
+          )}
         </Suspense>
-        {creating && (
-          <NewDeck
-            filtered={() => dispatch({ type: "builder" })}
-            close={() => dispatch({ type: "create", open: false })}
-            created={(id) => {
-              dispatch({ type: "created", id });
-            }}
-          />
-        )}
         {data.desktop && <PatchInbox key={data.profile} refresh={refresh} />}
         {data.desktop && <DesktopPrompts />}
         {data.desktop && <ProfileManager />}

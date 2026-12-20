@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useImperativeHandle, type Ref, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AnkiCard,
   prepareInlineFrame,
@@ -11,6 +11,10 @@ import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { type prepareFace, usePreviewFace } from "./use-preview-face";
 
 interface Props {
+  /** Release the sandbox while keeping the toolbar measured. */
+  paused?: boolean;
+  /** Keep template and answer state local to this visit. */
+  visitId?: number;
   /** Starting value before any local edits. */
   initial?: ReturnType<typeof prepareFace>;
   /** Identifier of the card in the collection. */
@@ -34,9 +38,48 @@ function useInlineFrame(frame: string | undefined | false) {
   }, [frame]);
 }
 
-export function Preview({ cardId, alternate, children, initial }: Props) {
+type Side = CardSide | "text";
+export function Preview(props: Props) {
+  const [side, setSide] = useState<Side>("question");
+  const change = useRef<(next: Side) => void>(null);
+  if (props.paused && side !== "question") setSide("question");
+  return (
+    <div className="inline-card-preview min-w-0">
+      <ViewSwitch
+        label="Card preview"
+        value={side}
+        options={[
+          { value: "question", label: "Front" },
+          { value: "answer", label: "Back" },
+          { value: "text", label: props.alternate },
+        ]}
+        onChange={(next: Side) => change.current?.(next)}
+        className="mx-auto mb-2"
+      />
+      {!props.paused && (
+        <PreviewBody
+          key={props.visitId}
+          {...props}
+          side={side}
+          setSide={setSide}
+          changeRef={change}
+        />
+      )}
+    </div>
+  );
+}
+
+interface BodyProps extends Props {
+  /** Visible face in the toolbar. */
+  side: Side;
+  /** Publish a face change, including reveals initiated inside the card. */
+  setSide: (side: Side) => void;
+  /** The frame decides whether revealing requires the current typed answer. */
+  changeRef: Ref<(next: Side) => void>;
+}
+
+function PreviewBody({ cardId, children, initial, side, setSide, changeRef }: BodyProps) {
   const card = useRef<AnkiCardHandle>(null);
-  const [side, setSide] = useState<CardSide | "text">("question");
   const [typed, setTyped] = useState("");
   const [ready, setReady] = useState<RenderedFace>();
   const [height, setHeight] = useState(80);
@@ -62,19 +105,9 @@ export function Preview({ cardId, alternate, children, initial }: Props) {
     setSide(next);
   }
 
+  useImperativeHandle(changeRef, () => change);
   return (
-    <div className="inline-card-preview min-w-0">
-      <ViewSwitch
-        label="Card preview"
-        value={side}
-        options={[
-          { value: "question", label: "Front" },
-          { value: "answer", label: "Back" },
-          { value: "text", label: alternate },
-        ]}
-        onChange={change}
-        className="mx-auto mb-2"
-      />
+    <>
       {side === "text" || error ? (
         <>
           {error && (
@@ -111,6 +144,6 @@ export function Preview({ cardId, alternate, children, initial }: Props) {
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }
