@@ -10,9 +10,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
+xcrun swift -module-cache-path apps/desktop/dist/swift-modules apps/desktop/packaging/render-dmg.swift apps/desktop/dist
 dmgbuild -s apps/desktop/packaging/dmg.py Orbit "$image"
 hdiutil verify "$image"
 hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "$image"
+test -s "$mountpoint/.background.tiff"
 test "$(readlink "$mountpoint/Applications")" = /Applications
 contents="$mountpoint/Orbit.app/Contents"
 codesign --verify --deep --strict "$mountpoint/Orbit.app"
