@@ -108,14 +108,9 @@ export function ReadingCard({
           gap: 14,
         }}
       >
-        <Animated.View entering={showQuestion} layout={moveQuestion} style={{ gap: 14 }}>
+        <Animated.View entering={showQuestion} layout={moveQuestion}>
           <Text
-            maxFontSizeMultiplier={1.5}
-            style={[s.label, { textAlign: "center", color: color.muted, fontSize: 15 }]}
-          >
-            Question
-          </Text>
-          <Text
+            accessibilityLabel={`Question, ${front}`}
             maxFontSizeMultiplier={2}
             selectable
             style={[
@@ -123,6 +118,7 @@ export function ReadingCard({
               {
                 fontSize: spacious ? (revealed ? 24 : 34) : revealed ? 19 : 26,
                 fontWeight: revealed ? "500" : "600",
+                color: revealed ? color.muted : color.text,
                 textAlign: "center",
               },
             ]}
@@ -132,19 +128,16 @@ export function ReadingCard({
         </Animated.View>
         {revealed && (
           <>
-            <Animated.View entering={drawDivider} style={[s.line, { marginVertical: 9 }]} />
+            <Animated.View
+              entering={drawDivider}
+              style={[s.line, { marginVertical: 9, width: "24%", alignSelf: "center" }]}
+            />
             <Animated.View
               entering={revealAnswer}
-              style={{ gap: 14 }}
               onLayout={({ nativeEvent }) => setAnswer(nativeEvent.layout)}
             >
               <Text
-                maxFontSizeMultiplier={1.5}
-                style={[s.label, { textAlign: "center", color: color.blue, fontSize: 15 }]}
-              >
-                Answer
-              </Text>
-              <Text
+                accessibilityLabel={`Answer, ${back}`}
                 maxFontSizeMultiplier={2}
                 selectable
                 style={[

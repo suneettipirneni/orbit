@@ -9,7 +9,6 @@ import {
   font,
   foregroundStyle,
   frame,
-  kerning,
   layoutPriority,
   lineLimit,
   minimumScaleFactor,
@@ -49,7 +48,12 @@ export function StudyPhases({ counts }: { counts: number[] }) {
             ]}
           >
             <HStack spacing={5}>
-              <Image systemName={symbols[i]} color={phases[i]} size={compact ? 14 : 17} />
+              <Image
+                systemName={symbols[i]}
+                color={phases[i]}
+                size={compact ? 14 : 17}
+                modifiers={[frame({ width: compact ? 18 : 22 })]}
+              />
               <Text
                 modifiers={[
                   font({
@@ -69,14 +73,14 @@ export function StudyPhases({ counts }: { counts: number[] }) {
             </HStack>
             <Text
               modifiers={[
-                font({ textStyle: "caption2", weight: "bold", design: "rounded" }),
+                font({ textStyle: "caption", weight: "semibold", design: "rounded" }),
                 foregroundStyle(color.muted),
-                kerning(0.6),
+
                 lineLimit(1),
                 minimumScaleFactor(0.75),
               ]}
             >
-              {name.toUpperCase()}
+              {name}
             </Text>
           </VStack>
         ))}
@@ -91,8 +95,8 @@ export function StudyProgress({ answers, remaining }: { answers: number; remaini
   const stat = (value: number, label: "reviewed" | "remaining") => (
     <Text
       modifiers={[
-        font({ textStyle: "footnote", design: "rounded", weight: "bold" }),
-        foregroundStyle(label === "reviewed" ? color.green : color.text),
+        font({ textStyle: "footnote", design: "rounded", weight: "semibold" }),
+        foregroundStyle(color.muted),
         monospacedDigit(),
         lineLimit(1),
         minimumScaleFactor(0.75),
