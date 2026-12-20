@@ -2,6 +2,15 @@
 import Foundation
 import WidgetKit
 
+private extension HomeReviewSnapshot {
+    // Keep the existing image fallback for dense text without making a
+    // successful WebKit render a prerequisite for displaying that text.
+    var shouldRenderImage: Bool {
+        guard let question else { return true }
+        return question.count + (answer?.count ?? 0) > (revealed ? 220 : 320)
+    }
+}
+
 // Only the running app owns a review. An intent after a cold launch must
 // retire the old widget, never reopen a profile or reissue a stale ticket.
 @MainActor
@@ -103,7 +112,7 @@ public enum HomeReview {
         guard !current.snapshot.revealed, prepared == nil,
               current.snapshot.question != nil || current.snapshot.image?.needsApp == false,
               let face = current.turn.face,
-              current.turn.snapshot(reviewed: current.snapshot.reviewed, revealed: true).question == nil
+              current.turn.snapshot(reviewed: current.snapshot.reviewed, revealed: true).shouldRenderImage
         else { return }
         let media = current.db.folder.appending(path: "collection.media")
         prepared = Task(priority: .utility) {
@@ -115,7 +124,7 @@ public enum HomeReview {
     private static func publish(_ current: Session, answer: Render? = nil,
                                 reload: () -> Bool = { true }) async {
         guard active?.snapshot.nonce == current.snapshot.nonce else { return }
-        if current.snapshot.question == nil, let face = current.turn.face {
+        if current.snapshot.shouldRenderImage, let face = current.turn.face {
             var image = await answer?.value
             if image == nil, active?.snapshot.nonce == current.snapshot.nonce {
                 image = try? await HomeReviewRenderer().render(
@@ -137,7 +146,7 @@ public enum HomeReview {
     // return a safe app link immediately and reload it once the image is ready.
     private static func publishFromIntent(_ current: Session,
                                           answer: Render? = nil) async {
-        guard current.snapshot.question == nil, current.turn.face != nil else {
+        guard current.snapshot.shouldRenderImage, current.turn.face != nil else {
             // WidgetKit automatically fetches the timeline when perform returns.
             if installed {
                 write(current.snapshot, reload: false)

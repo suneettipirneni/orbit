@@ -103,21 +103,43 @@ struct ActiveReviewView: View {
 
     @ViewBuilder
     private func face(_ card: HomeReviewSnapshot, wide: Bool, tall: Bool) -> some View {
-        if let face = card.image, let image = UIImage(data: face.data) {
-            illustrated(card, face: face, image: image, spacious: wide || tall)
-        } else if let question = card.question {
+        if let question = card.question {
             ViewThatFits(in: .vertical) {
                 study(card, question: question, wide: wide, tall: tall, size: .regular)
+                // An uneven pair can fit across the full width even when
+                // the longer side overflows its half of a landscape widget.
+                if wide && card.answer != nil {
+                    study(card, question: question, wide: false, tall: tall, size: .regular)
+                }
                 study(card, question: question, wide: wide, tall: tall, size: .compact)
                 study(card, question: question, wide: wide, tall: tall, size: .small)
-                ReviewPrompt(state: .fullCard, wide: wide, tall: tall)
+                study(card, question: question, wide: false, tall: tall, size: .dense)
+                fallback(card, wide: wide, tall: tall)
+            }
+        } else {
+            fallback(card, wide: wide, tall: tall)
+        }
+    }
+
+    @ViewBuilder
+    private func fallback(_ card: HomeReviewSnapshot, wide: Bool, tall: Bool) -> some View {
+        if let face = card.image, let image = UIImage(data: face.data) {
+            illustrated(card, face: face, image: image, spacious: wide || tall)
+        } else if let text = card.answer ?? card.question {
+            // A preview may truncate, so it must never offer grading.
+            VStack(spacing: 8) {
+                Text(verbatim: text)
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .privacySensitive()
+                continueInOrbit
             }
         } else {
             ReviewPrompt(state: .fullCard, wide: wide, tall: tall)
         }
     }
 
-    private enum ReadingSize { case regular, compact, small }
+    private enum ReadingSize { case regular, compact, small, dense }
 
     // Try the reading size first, then use all available space for longer
     // text. Never present a rating button beneath a truncated answer.
@@ -129,8 +151,14 @@ struct ActiveReviewView: View {
         let layout = columns ? AnyLayout(HStackLayout(alignment: .top, spacing: 24))
                              : AnyLayout(VStackLayout(alignment: .leading, spacing: compact ? 8 : 16))
         let largeFont: Font = spacious ? .largeTitle : .title2
-        let readingFont: Font = size == .small ? .footnote : (compact ? .subheadline : (spacious ? .title2 : .body))
-        let answerFont: Font = size == .small ? .footnote : (compact ? .body : largeFont)
+        let readingFont: Font
+        let answerFont: Font
+        switch size {
+        case .regular: (readingFont, answerFont) = (spacious ? .title2 : .body, largeFont)
+        case .compact: (readingFont, answerFont) = (.subheadline, .body)
+        case .small: (readingFont, answerFont) = (.footnote, .footnote)
+        case .dense: (readingFont, answerFont) = (.system(size: 12), .system(size: 12))
+        }
         return VStack(alignment: .leading, spacing: compact ? 4 : 8) {
             Spacer(minLength: 0)
             layout {
@@ -168,14 +196,19 @@ struct ActiveReviewView: View {
                 .privacySensitive()
                 .accessibilityLabel(Text(verbatim: face.label))
             if face.needsApp {
-                Label("Continue in Orbit", systemImage: "arrow.up.forward.app")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(.white.opacity(0.18), in: Capsule())
+                continueInOrbit
             } else {
                 actions(card, spacious: spacious)
             }
         }
+    }
+
+    private var continueInOrbit: some View {
+        Label("Continue in Orbit", systemImage: "arrow.up.forward.app")
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(.white.opacity(0.18), in: Capsule())
+            .layoutPriority(1)
     }
 
     private func reviewButton<Label: View>(_ nonce: String, _ action: String,
@@ -245,8 +278,8 @@ private struct ReviewPrompt: View {
     var body: some View {
         switch state {
         case .fullCard:
-            message("View the full card", "This card needs more room to display correctly.",
-                    icon: "arrow.up.left.and.arrow.down.right", action: "Continue in Orbit")
+            message("View the full card", "Open Orbit to continue this review.",
+                    icon: "rectangle.stack", action: "Continue in Orbit")
         case .complete(let reviewed):
             message("Review complete", reviewed == 1 ? "1 card reviewed." : "\(reviewed) cards reviewed.",
                     icon: "checkmark", action: "View activity", url: URL(string: "orbit:///statistics?view=activity"))
