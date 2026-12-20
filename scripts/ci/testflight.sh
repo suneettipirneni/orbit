@@ -21,13 +21,17 @@ case "${1:-}" in
 
     # Reject a successful host-only archive before sending anything to Apple.
     app="$archive/Products/Applications/Orbit.app"
-    # Check Expo's generated host plist before uploading an internal build.
+    # Check Expo's generated host plist before uploading the build.
     if [[ "$(plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool "$app/Info.plist")" != false ]]; then
       echo "Review the archived encryption declaration against apps/mobile/README.md." >&2
       exit 1
     fi
     for bundle in "$app" "$app/PlugIns/OrbitWidgets.appex" "$app/Watch/OrbitWatch.app"; do
       codesign --verify --strict "$bundle"
+      if [[ "$(plutil -extract CFBundleVersion raw "$bundle/Info.plist")" != "${ORBIT_BUILD:?}" ]]; then
+        echo "Expected build $ORBIT_BUILD in $bundle" >&2
+        exit 1
+      fi
       plutil -extract CFBundleIdentifier raw "$bundle/Info.plist"
     done
 
@@ -82,7 +86,7 @@ install_profile app.orbitflashcards.mobile "${IOS_APP_PROFILE:?}"
 install_profile app.orbitflashcards.mobile.widgets "${IOS_WIDGETS_PROFILE:?}"
 install_profile app.orbitflashcards.mobile.watchkitapp "${IOS_WATCH_PROFILE:?}"
 plutil -insert teamID -string 7DL8RQG4VE "$options"
-plutil -insert manageAppVersionAndBuildNumber -bool YES "$options"
-plutil -insert testFlightInternalTestingOnly -bool YES "$options"
+plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+plutil -insert testFlightInternalTestingOnly -bool NO "$options"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
   -exportOptionsPlist "$options" "${auth[@]}"
