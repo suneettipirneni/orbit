@@ -1,3 +1,4 @@
+import { rendererCoverage } from "./renderer-coverage.ts";
 import { verifyStudySearch } from "./browser-study-search.ts";
 import { chooseOption } from "./choose-option.ts";
 import { verifyDeckDeletion } from "./deck-deletion-audit.ts";
@@ -25,6 +26,7 @@ try {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1360, height: 820 } });
+      await using _coverage = await rendererCoverage(page);
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       await page.goto(server.url);
       await verifyStudySearch(

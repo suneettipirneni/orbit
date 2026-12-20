@@ -12,7 +12,7 @@ import {
   SvgXml,
 } from "react-native-svg";
 import { StyleSheet, View } from "react-native";
-import { palette, scenes } from "../assets/cover-vectors.json";
+import { palette, scenes } from "./cover-art";
 
 // Native SVG has no CSS variables. Supply the same palette that Chrome
 // resolved for the desktop cover. The paths themselves come from DeckCover.

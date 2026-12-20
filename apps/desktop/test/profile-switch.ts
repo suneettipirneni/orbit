@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,12 +6,11 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 import { verifyQuitGuard } from "./verify-quit-guard.ts";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-profile-switch-"));
 const options = {
-  executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+  ...desktopLaunch,
   env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
 };
 try {
@@ -24,6 +24,7 @@ try {
   const child = app.process();
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     await page.getByRole("button", { name: "Deck library", exact: true }).waitFor();
     // Capture relaunch scheduling; the test owns the next launch so it can clean it up.
     await app.evaluate(({ app }, directory) => {
@@ -94,6 +95,7 @@ try {
   const nextProcess = next.process();
   try {
     const page = await next.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     await page.getByRole("button", { name: "Deck library", exact: true }).waitFor();
     const window = await next.browserWindow(page);
     await window.evaluate((win) => win.webContents.send("orbit:event", "profiles"));

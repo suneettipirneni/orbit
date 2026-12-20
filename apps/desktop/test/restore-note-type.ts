@@ -1,9 +1,9 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
 import { seedLegacyNoteType } from "../../../packages/collection/test/fixtures/legacy-note-type.ts";
 import { chooseOption } from "./choose-option.ts";
@@ -13,11 +13,12 @@ try {
   const path = join(profile, "User 1", "collection.anki2");
   const source = seedLegacyNoteType(path);
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(7000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await page.setViewportSize({ width: 1360, height: 800 });

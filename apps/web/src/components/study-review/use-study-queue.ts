@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import { use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { preload, waitForPreload } from "../../lib/preload";
 import type { Commands, PreparedStudyTurn } from "@orbit/contracts";
@@ -113,26 +114,31 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
     reading.current?.abort();
     const pending = { changed: false };
     handoff.current = pending;
-    try {
-      if ("submit" in input) {
-        const receipt = await input.submit();
-        if (input.signal.aborted || handoff.current !== pending) return;
-        if (receipt?.next === null) {
-          pending.changed = false;
-          input.finish();
-        } else await refresh(receipt?.next);
-      } else await refresh(input);
-    } catch (error) {
-      // The host may have refused a stale grade. Keep the old turn and
-      // recheck before accepting more input.
-      pending.changed = true;
-      throw error;
-    } finally {
-      if (handoff.current === pending) {
-        handoff.current = null;
-        if (pending.changed && !("signal" in input && input.signal.aborted)) void refresh();
-      }
-    }
+    await withCleanup(
+      async () => {
+        try {
+          if ("submit" in input) {
+            const receipt = await input.submit();
+            if (input.signal.aborted || handoff.current !== pending) return;
+            if (receipt?.next === null) {
+              pending.changed = false;
+              input.finish();
+            } else await refresh(receipt?.next);
+          } else await refresh(input);
+        } catch (error) {
+          // The host may have refused a stale grade. Keep the old turn and
+          // recheck before accepting more input.
+          pending.changed = true;
+          throw error;
+        }
+      },
+      () => {
+        if (handoff.current === pending) {
+          handoff.current = null;
+          if (pending.changed && !("signal" in input && input.signal.aborted)) void refresh();
+        }
+      },
+    );
   }
 
   const changed = useEffectEvent((event: Event) => {
@@ -145,6 +151,7 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
     else void refresh();
   });
   useEffect(() => {
+    if (!id) return;
     window.addEventListener("orbit:refresh", changed);
     return () => {
       handoff.current = null;
@@ -161,10 +168,11 @@ export function useStudyQueue(id: string, initial: InitialQueue, initialFace: In
         : current,
     );
   }
+  const expire = useEffectEvent(release);
   useEffect(() => {
     if (!result.retiring) return;
     const revision = result.revision;
-    const timer = window.setTimeout(() => release(revision), 150);
+    const timer = window.setTimeout(() => expire(revision), 150);
     return () => window.clearTimeout(timer);
   }, [result.retiring, result.revision]);
   return { result, error, advance, release, refresh: () => refresh(undefined, true) };

@@ -4,7 +4,8 @@ import type { Page } from "playwright-core";
 export async function verifyBrowserAutocomplete(page: Page) {
   const input = page.getByRole("searchbox", { name: "Search cards" });
   const list = page.getByRole("listbox", { name: /suggestions$/ });
-  await input.press("Control+Space");
+  await input.click();
+  await page.keyboard.press("Control+Space");
   await list.waitFor();
   await input.press("Escape");
   await list.waitFor({ state: "hidden" });

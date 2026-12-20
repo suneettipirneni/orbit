@@ -38,7 +38,7 @@ export function useOrbitSync(
   }, [client, adapter, pause]);
   useEffect(() => {
     client.setActive(active);
-  }, [active, client, adapter]);
+  }, [active, client]);
 }
 
 export function SyncProvider({

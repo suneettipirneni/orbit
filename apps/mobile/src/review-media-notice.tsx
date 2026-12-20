@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Text, View } from "react-native";
 import { reviewMedia, useMediaRevision, useReviewMediaAvailability } from "@orbit/study-sync/react";
 import { db, type Face } from "./collection";
@@ -18,7 +19,10 @@ export function ReviewMediaNotice({
   busy: boolean;
   deferCard: () => void;
 }) {
-  const { names, keys } = reviewMedia(revealed ? [face.front, face.back] : [face.front]);
+  const { names, keys } = useMemo(
+    () => reviewMedia(revealed ? [face.front, face.back] : [face.front]),
+    [revealed, face],
+  );
   const revision = useMediaRevision(keys);
   const { warning } = useReviewMediaAvailability(names, revision, check);
   if (!warning) return null;

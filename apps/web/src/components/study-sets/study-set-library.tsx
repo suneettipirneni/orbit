@@ -7,7 +7,7 @@ import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { CollectionIntro } from "../workspace/collection-intro";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { DeletedSets } from "./deleted-sets";
-import { loadStudySet, shareCards, type StudySetEntry } from "./use-study-sets";
+import { loadStudySet, shareCards, type StudySetEntry } from "./study-set-actions";
 
 export default function StudySetLibrary({
   history,
@@ -36,7 +36,7 @@ export default function StudySetLibrary({
       if (signal.aborted) return;
       if (!shareAs) return browse(source);
       if (source.missing)
-        throw Error("Some cards are unavailable. Open the set to share only the matching cards.");
+        return fail("Some cards are unavailable. Open the set to share only the matching cards.");
       const result = await shareCards(data, shareAs, source.ids);
       if (result.saved) notify("Shared " + shareAs + " in " + result.name);
     } catch (e) {

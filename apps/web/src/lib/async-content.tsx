@@ -12,7 +12,7 @@ export function Resolve<T>({
 
 // Pair the fallback with its own content. A screen that mounts already
 // resolved has no matching snapshot and must not animate on navigation.
-export function Reveal({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+function Reveal({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   const name = useId();
   return (
     <Suspense

@@ -150,3 +150,30 @@ test("hosts without setImmediate still replay and pipeline full pages", async ()
     globalThis.setImmediate = original;
   }
 });
+
+test("replacing the upload receipt while seeking cannot stage an obsolete batch", async () => {
+  const { createUploadWindow } = await import("../src/relay/upload-window.ts");
+  const packets = Array.from({ length: 64 }, (_, i) => packet(i + 1));
+  const uploads = createUploadWindow({
+    pendingAfter() {
+      uploads.stored(packets, 64, "new");
+      return { cursor: 0, packets: [packet(65), packet(66)] };
+    },
+  });
+  uploads.stored(packets, 64, "old");
+  let staged = false;
+  const ahead = {
+    start() {
+      staged = true;
+    },
+  };
+  await uploads.pipeline(
+    { cursor: 0, packets },
+    packets,
+    ahead,
+    new AbortController().signal,
+    false,
+  );
+  assert.equal(staged, false);
+  assert.deepEqual(uploads.receipt, { cursor: 64, checkpoint: "new" });
+});

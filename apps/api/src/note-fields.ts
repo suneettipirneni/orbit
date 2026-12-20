@@ -1,12 +1,13 @@
+import { isRecord, safeInteger } from "./validation.ts";
 import type { FieldChange, SchemaField } from "@orbit/contracts";
-function validField(v: SchemaField) {
+function validField(v: unknown): v is SchemaField {
   return (
-    v &&
-    (v.source === null || (Number.isSafeInteger(v.source) && v.source >= 0)) &&
+    isRecord(v) &&
+    (v.source === null || (safeInteger(v.source) && v.source >= 0)) &&
     typeof v.name === "string" &&
     typeof v.font === "string" &&
     v.font.trim().length > 0 &&
-    Number.isSafeInteger(v.size) &&
+    safeInteger(v.size) &&
     v.size > 0 &&
     v.size <= 999 &&
     typeof v.description === "string" &&
@@ -15,10 +16,10 @@ function validField(v: SchemaField) {
     )
   );
 }
-export function validFieldChange(v: FieldChange) {
+export function validFieldChange(v: unknown): v is FieldChange {
   return (
-    v &&
-    Number.isSafeInteger(v.modelId) &&
+    isRecord(v) &&
+    safeInteger(v.modelId) &&
     v.modelId > 0 &&
     typeof v.revision === "string" &&
     /^[a-f0-9]{64}$/.test(v.revision) &&
@@ -26,10 +27,10 @@ export function validFieldChange(v: FieldChange) {
     Array.isArray(v.fields) &&
     v.fields.length > 0 &&
     v.fields.every(validField) &&
-    Number.isSafeInteger(v.sortIndex) &&
+    safeInteger(v.sortIndex) &&
     v.sortIndex >= 0 &&
     v.sortIndex < v.fields.length &&
     (v.confirmedRemovalCount === undefined ||
-      (Number.isSafeInteger(v.confirmedRemovalCount) && v.confirmedRemovalCount >= 0))
+      (safeInteger(v.confirmedRemovalCount) && v.confirmedRemovalCount >= 0))
   );
 }

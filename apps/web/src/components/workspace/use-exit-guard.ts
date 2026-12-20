@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 
-export interface ExitGuard {
+interface ExitGuard {
   label: string;
   dirty: boolean;
   busy: boolean;

@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { verifyCardFocus, verifyCompactFocus, verifySourceFocus } from "./browser-focus.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
@@ -6,7 +7,6 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-browser-go-"));
 try {
@@ -29,11 +29,12 @@ try {
     await db.close();
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     const b = (name: string) => page.getByRole("button", { name, exact: true });
     const group = page.getByRole("group", { name: "Navigate results", exact: true });
@@ -71,7 +72,9 @@ try {
     await last.click();
     await position(pageSize);
     const search = page.getByRole("searchbox", { name: "Search cards" });
+    await search.click();
     await search.fill("unsubmitted search");
+    assert.equal(await search.inputValue(), "unsubmitted search");
     await verifyCardFocus(page, menu);
     await menu("next", true, true);
     await position(pageSize + 1);

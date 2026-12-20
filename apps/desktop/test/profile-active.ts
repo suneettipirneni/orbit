@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,11 +6,10 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-active-profile-"));
 const options = {
-  executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+  ...desktopLaunch,
   env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
 };
 try {
@@ -27,6 +27,7 @@ try {
     const processHandle = app.process();
     try {
       const page = await app.firstWindow();
+      await using _coverage = await rendererCoverage(page);
       page.setDefaultTimeout(10000);
       await page.getByRole("button", { name: "Deck library", exact: true }).waitFor();
       await app.evaluate(({ app, shell }, directory) => {

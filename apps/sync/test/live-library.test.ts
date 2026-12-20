@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { fixture, grade } from "./fixture.ts";
+import { openPage, fixture, grade } from "./fixture.ts";
 
 // Force a slow local read, independently of network delivery. If the
 // second edit lands while the first read is returning, React must keep
@@ -65,7 +65,7 @@ test(
       slow.release();
       fresh.release();
     });
-    const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+    const page = await openPage(cleanup, browser, { viewport: { width: 1500, height: 950 } });
     page.setDefaultTimeout(6000);
     let reports = 0;
     page.on("request", (req) => {

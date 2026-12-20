@@ -1,3 +1,4 @@
+import { rendererCoverage } from "./renderer-coverage.ts";
 import type { StudyStatistics } from "@orbit/contracts";
 import { chooseOption } from "./choose-option.ts";
 import { verifyReviewSearch } from "./review-search-audit.ts";
@@ -32,6 +33,7 @@ try {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1240, height: 820 } });
+      await using _coverage = await rendererCoverage(page);
       await page.goto(server.url);
       // Hold the two independent reads. The previous screen should stay usable
       // while the module and report load, then only the chart should be pending.

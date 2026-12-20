@@ -3,9 +3,9 @@ import { desktopCode } from "./pairing.ts";
 import { scanInvitation } from "../../../packages/study-sync/src/provision/pairing.ts";
 import { joinReplica } from "../../sync/join.ts";
 import { ipcMain, safeStorage, shell, type BrowserWindow } from "electron";
-import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Call, AccountAction, AccountPreferences, SyncAccount } from "@orbit/contracts";
 
@@ -16,46 +16,29 @@ import {
   pollLogin,
   request,
 } from "../../../packages/study-sync/src/provision/index.ts";
-function accountOrigin(value: string) {
-  const url = new URL(value.trim());
-  if (
-    url.href !== url.origin + "/" ||
-    !(
-      url.protocol === "https:" ||
-      (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))
-    )
-  )
-    throw Error("Use the HTTPS address of your account server, or HTTP on localhost.");
-  return url.origin;
-}
+import {
+  accountFile,
+  accountOrigin,
+  loadLogin,
+  saveLogin,
+  type AccountFile,
+} from "./account-storage.ts";
 
-async function save(path: string, data: Buffer | string) {
-  const tmp = path + "." + randomUUID();
-  await writeFile(tmp, data, { flag: "wx", mode: 0o600 });
-  await rename(tmp, path);
-}
-
-// A profile rename should keep its preferences. Reusing a deleted profile's
-// name must never recover the previous user's signed-in session.
-export function accountFile(folder: string, userData: string) {
-  const stat = statSync(folder, { bigint: true });
-  const key = createHash("sha256")
-    .update([stat.dev, stat.ino, stat.birthtimeNs].join(":"))
-    .digest("hex");
-  return { path: join(userData, "sync-" + key), key };
-}
+type SignIn =
+  | { kind: "signedOut" }
+  | { kind: "pending"; challenge: Challenge }
+  | { kind: "signedIn"; login: Login; storage: "memory" | "saved" };
 
 export function installSyncAccount(
   window: BrowserWindow,
   workspace: string,
   folder: string,
-  { path, key }: ReturnType<typeof accountFile>,
+  file: AccountFile,
   call: Call,
   defer: (work: () => Promise<string>) => void,
 ) {
-  let login: Login | undefined;
-  let challenge: Challenge | undefined;
-  let memoryOnly = false;
+  const { path } = file;
+  let signIn: SignIn = { kind: "signedOut" };
   const config = join(folder, "orbit-sync.json");
   let device: string | undefined;
   let pairedOrigin: string | undefined;
@@ -71,29 +54,18 @@ export function installSyncAccount(
   const status = (): AccountPreferences => ({
     device,
     invitation: !!device && existsSync(invitation),
-    origin: login?.origin ?? challenge?.origin ?? pairedOrigin,
-    code: challenge?.code,
-    memoryOnly,
+    origin:
+      signIn.kind === "signedIn"
+        ? signIn.login.origin
+        : signIn.kind === "pending"
+          ? signIn.challenge.origin
+          : pairedOrigin,
+    code: signIn.kind === "pending" ? signIn.challenge.code : undefined,
+    memoryOnly: signIn.kind === "signedIn" && signIn.storage === "memory",
   });
   async function forget() {
     if (existsSync(path)) await unlink(path);
-    login = undefined;
-    memoryOnly = false;
-  }
-  async function remember(session: Login) {
-    login = session;
-    memoryOnly = true;
-    try {
-      if (
-        !(await safeStorage.isAsyncEncryptionAvailable()) ||
-        (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text")
-      )
-        return;
-      await save(path, await safeStorage.encryptStringAsync(JSON.stringify({ ...session, key })));
-      memoryOnly = false;
-    } catch {
-      // Keep this session in memory if the OS key store is locked.
-    }
+    signIn = { kind: "signedOut" };
   }
   async function run(input: AccountAction): Promise<AccountPreferences> {
     if (input.action === "join" && !device && !existsSync(config)) {
@@ -107,17 +79,15 @@ export function installSyncAccount(
       });
       return status();
     }
-    if (!login && existsSync(path)) {
-      const saved = JSON.parse((await safeStorage.decryptStringAsync(await readFile(path))).result);
-      if (saved.key !== key || typeof saved.token !== "string") throw Error("Invalid session.");
-      login = { origin: accountOrigin(saved.origin), token: saved.token };
+    if (signIn.kind === "signedOut" && existsSync(path)) {
+      signIn = { kind: "signedIn", login: await loadLogin(file, safeStorage), storage: "saved" };
     }
-    if (challenge && Date.now() >= challenge.expires) {
-      challenge = undefined;
+    if (signIn.kind === "pending" && Date.now() >= signIn.challenge.expires) {
+      signIn = { kind: "signedOut" };
       if (input.action === "poll" || input.action === "verify")
         return { ...status(), error: "That code expired. Start sign-in again." };
     }
-    if (input.action === "begin" && !login) {
+    if (input.action === "begin" && signIn.kind !== "signedIn") {
       let origin;
       try {
         origin = accountOrigin(input.origin);
@@ -127,18 +97,20 @@ export function installSyncAccount(
           error: "Enter an HTTPS server address without a path, or use http://localhost:4182.",
         };
       }
-      challenge = await beginLogin(origin, "orbit-desktop");
+      signIn = { kind: "pending", challenge: await beginLogin(origin, "orbit-desktop") };
     }
-    if (input.action === "cancel") challenge = undefined;
-    if (input.action === "verify" && challenge)
-      await shell.openExternal(challenge.origin + "/#desktop");
-    if (input.action === "poll" && challenge) {
-      const session = await pollLogin(challenge);
-      if (!session) return status();
-      challenge = undefined;
-      await remember(session);
+    if (signIn.kind === "pending") {
+      const { challenge } = signIn;
+      if (input.action === "cancel") signIn = { kind: "signedOut" };
+      if (input.action === "verify") await shell.openExternal(challenge.origin + "/#desktop");
+      if (input.action === "poll") {
+        const login = await pollLogin(challenge);
+        if (!login) return status();
+        signIn = { kind: "signedIn", login, storage: await saveLogin(file, login, safeStorage) };
+      }
     }
-    if (!login) return status();
+    if (signIn.kind !== "signedIn") return status();
+    const { login } = signIn;
     const { origin, token } = login;
     if (input.action === "signOut") {
       const response = await request(origin, "auth/sign-out", {}, token);
@@ -175,24 +147,24 @@ export function installSyncAccount(
     if (input.action === "provision" && account.canProvision && !device && !existsSync(config)) {
       // Use the same guarded close as a profile switch. A canceled quit,
       // unsaved changes or an engine failure must never start enrollment.
-      const session = login;
+      const session = signIn;
       defer(async () => {
         window.setProgressBar(2);
         window.setTitle("Preparing Orbit Sync…");
-        const name = await provisionSync(folder, dirname(path), session, (done, total) => {
+        const name = await provisionSync(folder, dirname(path), session.login, (done, total) => {
           window.setProgressBar(done / total);
           window.setTitle("Setting up Orbit Sync · " + done + " of " + total);
         });
         // Carry the account into the new profile using its own OS-bound
         // identity. The source profile no longer needs this local session.
-        if (!memoryOnly)
+        if (session.storage === "saved" && session === signIn)
           try {
             const target = accountFile(join(dirname(folder), name), dirname(path));
-            await save(
-              target.path,
-              await safeStorage.encryptStringAsync(JSON.stringify({ ...session, key: target.key })),
-            );
-            await forget();
+            if (
+              (await saveLogin(target, session.login, safeStorage)) === "saved" &&
+              session === signIn
+            )
+              await forget();
           } catch {
             // The collection is already live. A locked keychain only means
             // the user must sign in again to manage its grants.

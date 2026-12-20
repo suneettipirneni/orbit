@@ -1,86 +1,17 @@
-import type { HistoryEvent } from "@orbit/study-sync/shelf";
-import { useEffect, useMemo, useState } from "react";
+import { Choice } from "./history-choice";
+import { useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { cardKey, type CardRef } from "@orbit/contracts/study-sets";
 import { DatePicker, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
-import { Button, color, Icon, s } from "./ui";
-import { parseChangeQuery, compileChangeFilter } from "@orbit/contracts/change-query";
+import { Button, color, s } from "./ui";
 import { CardSearch } from "./card-search";
-import { cards, study, message } from "./collection";
+import { cards } from "./collection";
 
-export type HistoricalChange = HistoryEvent & {
-  title?: string;
-  id?: string;
-  deck?: string;
-};
-function category(event: HistoricalChange) {
-  if (event.field === "State") return event.after === "Active" ? "Unsuspended" : "Suspended";
-  if (event.field.startsWith("Set · ")) return "Study sets";
-  return event.field;
-}
-function Choice({ title, active, choose }: { title: string; active: boolean; choose: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={choose}
-      style={{
-        minHeight: 44,
-        justifyContent: "center",
-        paddingHorizontal: 10,
-        backgroundColor: active ? color.selected : color.surface,
-        borderRadius: 12,
-      }}
-    >
-      <Text style={[s.caption, { color: active ? color.blue : color.text }]}>{title}</Text>
-    </Pressable>
-  );
-}
-type Match = (event: HistoricalChange, steps: number) => boolean;
-async function changeSearch(query: string): Promise<Match> {
-  const tree = parseChangeQuery(query);
-  if (!tree) {
-    const needle = query.toLowerCase();
-    return (e) =>
-      [e.title, e.deck, e.field, e.before, e.after, e.source, category(e)].some((s) =>
-        s?.toLowerCase().includes(needle),
-      );
-  }
-  const lookups = new Map<string, Set<string>>();
-  const match = compileChangeFilter<string>(tree, (expression) => {
-    if (!lookups.has(expression)) lookups.set(expression, new Set());
-    return lookups.get(expression)!;
-  });
-  for (const [expression, ids] of lookups) {
-    for (const id of await study.matchingCards(expression)) ids.add(id);
-  }
-  return (e, steps) => match({ ...e, origin: e.source }, category(e), steps, e.id);
-}
-function useChangeSearch(text: string): { match?: Match; error?: string } {
-  const query = text.trim();
-  const [result, set] = useState<{ query: string; match?: Match; error?: string }>();
-  useEffect(() => {
-    if (!query) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      changeSearch(query).then(
-        (match) => {
-          if (active) set({ query, match });
-        },
-        (error) => {
-          if (active) set({ query, error: message(error) });
-        },
-      );
-    }, 140);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
-  return query && query === result?.query ? result : {};
-}
-
+import { HistoryRow } from "./history-row";
+import { useChangeSearch } from "./use-change-search";
+import { category, historyWindow, type HistoricalChange } from "./history-window";
+export type { HistoricalChange } from "./history-window";
 const durations = { "1 hour": 1, "24 hours": 24, "7 days": 168, "30 days": 720 };
 export function TimeMachine({
   events,
@@ -111,44 +42,11 @@ export function TimeMachine({
     filter("All");
     dates({ from, to });
   }
-  const bins = Array<number>(24).fill(0);
-  const period = events.filter((e) => {
-    if (e.time > until) return false;
-    if (
-      members &&
-      (e.field.startsWith("Set · ") ? e.field !== "Set · " + setName : !members.has(cardKey(e.ref)))
-    )
-      return false;
-    const index = Math.min(23, Math.floor(((e.time - until + duration) * 24) / duration));
-    if (index < 0) return false;
-    bins[index]++;
-    return bucket === undefined || index === bucket;
-  });
-  const changes = new Map<string, HistoricalChange>();
-  const activity = new Map<string, HistoricalChange[]>();
-  const counts = new Map<string, number>();
-  for (const row of net ? period : []) {
-    const card = cardKey(row.ref);
-    const key = card + row.field;
-    const events = activity.get(card);
-    if (events) events.push(row);
-    else activity.set(card, [row]);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-    changes.set(key, { ...row, before: changes.get(key)?.before ?? row.before });
-  }
-  const rows = net
-    ? [...changes.values()].filter((e) => e.before !== e.after).sort((a, b) => a.time - b.time)
-    : period;
   const matches = result.match;
-  const filtered = matches
-    ? rows.filter((e) => matches(e, counts.get(cardKey(e.ref) + e.field) ?? 1))
-    : query.trim()
-      ? []
-      : rows;
-  const visible = filtered.filter((e) => type === "All" || category(e) === type).reverse();
-  const refs = [...new Map(visible.map((e) => [cardKey(e.ref), e.ref])).values()];
-  const start = until - duration + ((bucket ?? 0) * duration) / 24;
-  const end = bucket === undefined ? until : start + duration / 24;
+  const { bins, period, activity, counts, rows, visible, refs, start, end } = historyWindow(
+    events,
+    { until, duration, members, setName, bucket, net, type, query, matches },
+  );
   const date = (ms: number) =>
     new Date(ms).toLocaleString(undefined, {
       month: "short",
@@ -346,139 +244,5 @@ export function TimeMachine({
         ) : undefined
       }
     />
-  );
-}
-
-function HistoryRow({
-  item,
-  date,
-  count,
-  events,
-}: {
-  item: HistoricalChange;
-  date: (time: number) => string;
-  count: number;
-  events?: HistoricalChange[];
-}) {
-  const [expanded, toggle] = useState(false);
-  const [whole, setWhole] = useState(false);
-  const [limit, show] = useState(5);
-  const title = item.title || "Unavailable card";
-  const single = count === 1;
-  const all = single || whole;
-  const steps =
-    expanded && events ? (all ? events : events.filter((e) => e.field === item.field)) : [];
-  return (
-    <View style={{ gap: 3, paddingVertical: 10, borderBottomWidth: 1, borderColor: color.line }}>
-      <Text style={s.label} numberOfLines={2}>
-        {title}
-      </Text>
-      <Text style={s.body}>
-        {item.field} · {item.before} → {item.after}
-      </Text>
-      <Text style={s.caption}>
-        {date(item.time)} · {item.source}
-      </Text>
-      {events && events.length > 1 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          accessibilityLabel={(expanded ? "Hide" : "Show") + " history for " + title}
-          style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 9 }}
-          onPress={() => {
-            toggle(!expanded);
-            setWhole(false);
-            show(5);
-          }}
-        >
-          <Icon size={11} name={expanded ? "chevron.down" : "chevron.right"} />
-          <Text style={[s.caption, { color: color.blue }]}>
-            {single ? "Card history · " + events.length : count + " events"}
-          </Text>
-        </Pressable>
-      )}
-      {expanded && events && (
-        <>
-          {!single && events.length > count && (
-            <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-              <Choice
-                title="This change"
-                active={!whole}
-                choose={() => {
-                  setWhole(false);
-                  show(5);
-                }}
-              />
-              <Choice
-                title={"Whole card · " + events.length}
-                active={whole}
-                choose={() => {
-                  setWhole(true);
-                  show(5);
-                }}
-              />
-            </View>
-          )}
-          {steps.slice(0, limit).map((event, index) => (
-            <View key={index} style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ width: 14, alignItems: "center" }}>
-                {index > 0 && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      height: 10,
-                      width: 1,
-                      backgroundColor: color.line,
-                    }}
-                  />
-                )}
-                {index + 1 < steps.length && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: 10,
-                      bottom: 0,
-                      width: 1,
-                      backgroundColor: color.line,
-                    }}
-                  />
-                )}
-                <View
-                  style={{
-                    width: 7,
-                    height: 7,
-                    marginTop: 6,
-                    borderRadius: 4,
-                    backgroundColor: index + 1 === steps.length ? color.blue : color.muted,
-                  }}
-                />
-              </View>
-              <View style={{ gap: 3, flex: 1, paddingBottom: 12 }}>
-                <Text style={s.caption}>
-                  {date(event.time)} · {event.source}
-                </Text>
-                <Text style={s.body}>
-                  {all ? event.field + " · " : ""}
-                  {event.before} → {event.after}
-                </Text>
-              </View>
-            </View>
-          ))}
-          {limit < steps.length && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => show(limit + 5)}
-              style={{ padding: 8 }}
-            >
-              <Text style={[s.caption, { color: color.blue }]}>
-                Show next {Math.min(steps.length - limit, 5)}{" "}
-                {steps.length - limit === 1 ? "event" : "events"}
-              </Text>
-            </Pressable>
-          )}
-        </>
-      )}
-    </View>
   );
 }

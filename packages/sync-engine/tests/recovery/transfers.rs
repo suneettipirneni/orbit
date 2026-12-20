@@ -178,10 +178,7 @@ fn packing_between_fragments_keeps_reservations_and_completed_retry_receipts() {
     let page = send(&log, vec![part(0, 'b'), part(1, 'c')]).unwrap();
     assert_eq!(page.head, 2);
     assert_eq!(page.changes[1].verdict.as_deref(), Some("accepted"));
-    assert_eq!(
-        page.changes[0].body.as_deref(),
-        Some(part(0, 'b').body.as_str())
-    );
+    assert_eq!(page.changes[0].body(), Some(part(0, 'b').body.as_str()));
     drop(log);
     // Repack a later backup. The final part contributes two IDs.
     assert_eq!(pack(), 2);

@@ -35,14 +35,23 @@ interface ChannelOptions extends Readers {
   active: boolean;
 }
 
+// These signals describe changes since one request started. Nothing
+// survives into the next exchange, even after cancellation or retry.
+interface Flight {
+  readonly controller: AbortController;
+  readonly waiting: boolean;
+  dirty: boolean;
+  progressChanged: boolean;
+  reconnectPending: boolean;
+}
+
 export function startSession(options: ChannelOptions) {
   const { adapter, userPause, status, scope } = options;
   let { active } = options;
   const policy = createSchedule();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let request: AbortController | undefined;
+  let request: Flight | undefined;
   let closed = false;
-  let dirty = false;
   // A second owner of the same local store can finish an upload while
   // our own request is still pending. Its signal protects the local read
   // from that older reply, without queuing another network request.
@@ -50,24 +59,12 @@ export function startSession(options: ChannelOptions) {
   //   this session    request starts ---- stale response (cursor 7)
   //   other session           commits 8
   //   local counters          read starts -----------------> publish 8
-  let progressChanged = false;
   function progress(change?: SyncChange) {
-    if (closed || localOnly) return;
-    progressChanged = true;
+    if (closed || link === "local") return;
+    if (request) request.progressChanged = true;
     if (change) publishSharedChange(options, change);
     void local.refresh();
   }
-  // A write and a reconnect both request another page, but only a
-  // reconnect makes a failure from the old connection obsolete.
-  //
-  //   old upload  ----------- rejects
-  //                  online      |---- retry once on the new link
-  //                  online -----^     (never two concurrent uploads)
-  //
-  // Each channel remembers this independently. A later write must not
-  // downgrade a reconnect to ordinary work that waits for backoff.
-  let reconnectPending = false;
-  let waiting = false;
   const local = localProgress(status, adapter, scope);
   // Profile identity lasts for this connection. A missing link is a
   // normal choice, independent of whether Wi-Fi is currently available.
@@ -78,10 +75,9 @@ export function startSession(options: ChannelOptions) {
   //
   // Keep local reads and mutations independent of this background check.
   // Mounting a different profile creates a fresh connection.
-  let checkingLink = !!adapter.requireLocalLink;
-  let localOnly = false;
+  let link: "checking" | "linked" | "local" = adapter.requireLocalLink ? "checking" : "linked";
   function disable() {
-    localOnly = true;
+    link = "local";
     local.cancel();
     clearTimeout(timer);
     // Clear any earlier offline warning or counts. Keep the subscription
@@ -95,55 +91,68 @@ export function startSession(options: ChannelOptions) {
   //   app foreground + user allows sync + no recovery block -> transfer
   //   any other state                                    -> local only
   function allowed() {
-    return !closed && !localOnly && active && !policy.blocked && !userPause.getSnapshot();
+    return !closed && link !== "local" && active && !policy.blocked && !userPause.getSnapshot();
   }
   function schedule(delay: number, wait = false) {
     if (!allowed()) return;
     clearTimeout(timer);
     timer = setTimeout(() => void run(wait), delay);
   }
+  // A write and a reconnect both request another page, but only a
+  // reconnect makes a failure from the old connection obsolete.
+  //
+  //   old upload  ----------- rejects
+  //                  online      |---- retry once on the new link
+  //                  online -----^     (never two concurrent uploads)
+  //
+  // Each channel remembers this independently. A later write must not
+  // downgrade a reconnect to ordinary work that waits for backoff.
   function wake(reconnect = false) {
-    if (closed || localOnly || !active) return;
+    if (closed || link === "local" || !active) return;
     // Even while paused, a late reply can predate this local save.
     // Keep its pending count refresh alive until a fresh measurement.
-    dirty = true;
+    if (request) request.dirty = true;
     if (userPause.getSnapshot()) {
       // A local grade is still durable. Keep its count visible even if
       // the user paused before this connection first checked the link.
       if (scope === "collection") local.written();
       return;
     }
-    if (reconnect && request) reconnectPending = true;
-    if (!checkingLink) local.written();
+    if (reconnect && request) request.reconnectPending = true;
+    if (link !== "checking") local.written();
     // Interrupt an idle long poll on local writes. If an exchange is already
     // pushing changes, dirty schedules a second pass after that page settles.
-    if (waiting) request?.abort();
+    if (request?.waiting) request.controller.abort();
     // A saved grade adds work, but says nothing about connectivity. Keep
     // the existing retry deadline even during a burst of offline writes.
     if (!request && policy.canWake(reconnect)) schedule(0);
   }
   async function run(wait: boolean) {
     if (request || !allowed()) return;
-    request = new AbortController();
-    waiting = wait;
-    dirty = false;
-    progressChanged = false;
-    reconnectPending = false;
+    const flight: Flight = {
+      controller: new AbortController(),
+      waiting: wait,
+      dirty: false,
+      progressChanged: false,
+      reconnectPending: false,
+    };
+    request = flight;
+    const { signal } = flight.controller;
     let next = { delay: 0, wait: false };
     try {
-      if (checkingLink) {
+      if (link === "checking") {
         const linked = await local.refresh(true);
         if (closed) return;
         if (!linked) return disable();
-        checkingLink = false;
-        if (!allowed() || request.signal.aborted) return;
+        link = "linked";
+        if (!allowed() || signal.aborted) return;
       }
-      const page = await adapter.step(wait, request.signal);
+      const page = await adapter.step(wait, signal);
       // Native bridges may finish a request after unmount or a profile
       // switch. A detached session can no longer publish into this client.
       if (closed) return;
       if (!page) return disable();
-      const counts = local.received(page, { dirty, progressChanged });
+      const counts = local.received(page, flight);
       const recovery = syncRecovery(page);
       next = policy.received(page, recovery, counts.pending);
       publishPage(options, page, counts, recovery);
@@ -152,23 +161,22 @@ export function startSession(options: ChannelOptions) {
       // Leave the immediate follow-up in place for an obsolete failure.
       // Successful replies, including server refusals, always go through
       // received() above. They may contain a durable decision.
-      if (closed || request.signal.aborted || reconnectPending) return;
+      if (closed || signal.aborted || flight.reconnectPending) return;
       const previous = status.getSnapshot();
       if (!previous.offline) {
         status.publish(Object.freeze({ ...previous, offline: true }));
-        if (!checkingLink) void local.refresh();
+        if (link !== "checking") void local.refresh();
       }
       // Publishing is synchronous. A listener may already have called
       // syncNow() in response to the offline notice.
-      if (!reconnectPending) next = policy.failed();
+      if (!flight.reconnectPending) next = policy.failed();
     } finally {
       request = undefined;
-      waiting = false;
       // Publishing a receipt calls subscribers synchronously. A subscriber
       // can save another edit while this request still owns the channel.
       // Check for that work here, after the last listener has run. Only
       // shorten an idle poll so writes still respect failed-link backoff.
-      if (next.wait && dirty) schedule(0);
+      if (next.wait && flight.dirty) schedule(0);
       else schedule(next.delay, next.wait);
     }
   }
@@ -193,7 +201,7 @@ export function startSession(options: ChannelOptions) {
     // A native owner might already have saved part of a page. Continue
     // to accept a late receipt from this same session so readers see
     // the committed prefix. The scheduling gate prevents a second page.
-    request?.abort();
+    request?.controller.abort();
   }
   // Attach the host listener before starting local reads. If the owner
   // rejects subscription, no timers or store listeners should survive.
@@ -211,10 +219,10 @@ export function startSession(options: ChannelOptions) {
   const detachPause = userPause.subscribe(() => {
     if (userPause.getSnapshot()) {
       suspend();
-      if (!localOnly) void local.refresh();
+      if (link !== "local") void local.refresh();
     } else resume();
   });
-  if (!checkingLink || userPause.getSnapshot()) void local.refresh();
+  if (link !== "checking" || userPause.getSnapshot()) void local.refresh();
   schedule(0);
   return {
     wake,
@@ -224,7 +232,7 @@ export function startSession(options: ChannelOptions) {
       resume();
     },
     setActive(value: boolean) {
-      if (localOnly || active === value) return;
+      if (link === "local" || active === value) return;
       active = value;
       if (value) resume();
       else suspend();

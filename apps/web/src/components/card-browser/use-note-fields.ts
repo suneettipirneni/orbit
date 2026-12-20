@@ -37,7 +37,11 @@ export function useInspectorSelection(search: CardSearch, revision: number, id?:
     return { search, revision, id: next, read };
   }
   const [selection, setSelection] = useState<ReturnType<typeof begin>>();
-  useEffect(() => () => controller.current?.abort(), [search, revision]);
+  useEffect(() => {
+    if (selection?.search !== search || selection.revision !== revision)
+      controller.current?.abort();
+  }, [selection, search, revision]);
+  useEffect(() => () => controller.current?.abort(), []);
   const read =
     selection &&
     selection.search === search &&

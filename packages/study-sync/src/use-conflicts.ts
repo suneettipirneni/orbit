@@ -5,7 +5,7 @@
 // After either outcome return to the newest page because the resolved
 // entry may have moved or disappeared while the action was in flight.
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { ConflictDecision } from "@orbit/sync-client";
 import type { ConflictEntry } from "@orbit/contracts/study-conflicts";
 import { useSyncClient, useSyncStatus } from "@orbit/sync-client/react";
@@ -32,10 +32,14 @@ export function useConflicts(cardId?: string, externalRevision?: number) {
   // that case. A detached inspector has no sync session, so it passes
   // the revision from its owning window and reads the local page directly.
   const empty = cardId !== undefined && externalRevision === undefined && revision === "empty";
-  const inspect = async (cursor: number | null) =>
-    empty
-      ? { entries: [], total: 0, next: null }
-      : inspectStudyConflicts(conflicts, cursor, cardId);
+  // useAsyncRead replaces its resource when the loader changes identity.
+  const inspect = useCallback(
+    async (cursor: number | null) =>
+      empty
+        ? { entries: [], total: 0, next: null }
+        : inspectStudyConflicts(conflicts, cursor, cardId),
+    [cardId, conflicts, empty],
+  );
   const { data, error } = useAsyncRead(
     inspect,
     before,

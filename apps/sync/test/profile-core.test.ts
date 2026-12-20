@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -157,4 +165,110 @@ test("renderer entry points cannot run trusted host commands or cross journal bo
   });
   assert.deepEqual(JSON.parse(actual.result), db.invoke("OrbitStudy", { action: "decks" }));
   assert.deepEqual(actual.effects, { tables: [], priority: null, media: false, widgets: false });
+});
+
+test("fresh mobile installation hands off a complete staged library exactly once", (t) => {
+  const { db, folder, cache, enroll } = profile(t);
+  writeFileSync(join(db.mediaDirectory, "voice.mp3"), "recording");
+  const {
+    owner: { invite },
+  } = enroll();
+  // The installer owns the backend from here. It opens the staged database
+  // and closes it on finish, leaving the final directory swap to the host.
+  db.invoke("CloseCollection");
+  const install = <T = unknown>(step: string, data: object = {}) =>
+    db.invoke<T>("OrbitProfile", { action: "installation", step, ...data });
+  const target = join(folder, "paired");
+  const begin = { mode: "fresh", target, invite };
+  assert.throws(() => install("stage"), /No installation in progress/);
+  assert.throws(() => install("begin", { ...begin, target: folder }), /selected library/);
+  const pending = install<{ cache: string }>("begin", begin);
+  assert.throws(() => install("begin", begin), /already in progress/);
+  const plan = () =>
+    install<{ missing: string[]; manifest: boolean }>("plan", { token: invite.token });
+  assert.ok(plan().manifest);
+  cpSync(cache, pending.cache, { recursive: true });
+  assert.deepEqual(plan(), { missing: [], manifest: false });
+  const { account, plan: staged } = install<{ account: string; plan: { rebuild: boolean } }>(
+    "stage",
+  );
+  assert.equal(staged.rebuild, false);
+  assert.throws(() => install("stage"), /already staged/);
+  assert.throws(() => install("accepted"), /Recovery unavailable/);
+  assert.throws(() => install("pending"), /Recovery unavailable/);
+  const { stage, replace } = install<{ stage: string; replace: boolean }>("finish");
+  assert.equal(replace, false);
+  assert.equal(existsSync(target), false);
+  assert.equal(readFileSync(join(stage, "orbit-account"), "utf8"), account);
+  assert.equal(readFileSync(join(stage, "collection.media", "voice.mp3"), "utf8"), "recording");
+  assert.throws(() => install("finish"), /Recovery unavailable/);
+});
+
+test("mobile deck export finds nested decks and reimport skips existing notes", (t) => {
+  const source = profile(t);
+  using db = source.db;
+  const dest = profile(t);
+  using copy = dest.db;
+  const { id } = db.invoke<{ id: string }>("AddDeck", {
+    ...db.invoke<object>("NewDeck"),
+    name: "Fieldwork::Rocks",
+  });
+  const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
+  const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
+  note.fields = ["Rock", "Shale"];
+  db.invoke("AddNote", { deckId: id, note });
+  function exportDeck(deckId: string) {
+    return db.invoke<{ path: string }>("OrbitProfile", {
+      action: "exportDeck",
+      directory: source.folder,
+      id: deckId,
+    }).path;
+  }
+  const importDeck = (file: string) =>
+    copy.invoke("OrbitProfile", { action: "importDeck", file, scheduling: false });
+  assert.throws(() => exportDeck("no-such-deck"), /Deck not found/);
+  assert.throws(() => importDeck(source.folder), /deck package/);
+  const file = exportDeck(id);
+  assert.match(file, /Rocks\.apkg$/);
+  assert.deepEqual(importDeck(file), { added: 1, skipped: 0 });
+  assert.deepEqual(importDeck(file), { added: 0, skipped: 1 });
+  assert.equal(copy.query("select count(*) from notes")[0][0], 1);
+});
+
+test("widget snapshots use the supplied day boundaries and expose counts without card content", (t) => {
+  const local = profile(t);
+  using db = local.db;
+  const { daysElapsed: today, nextDayAt } = db.invoke<{ daysElapsed: number; nextDayAt: string }>(
+    "SchedTimingToday",
+  );
+  const cutoff = Number(nextDayAt);
+  const boundaries = Array.from({ length: 8 }, (_, i) => (cutoff - (7 - i) * 86400) * 1000);
+  const widget = (week: number[]) =>
+    db.invoke("OrbitProfile", { action: "widget", today, cutoff, boundaries: week });
+  assert.throws(() => widget(boundaries.slice(1)), /Invalid study week/);
+  assert.throws(() => widget(boundaries.map((day) => day + 1000)), /Invalid study week/);
+  const { effects } = db.invoke<{ effects: object }>("OrbitProfile", {
+    action: "study",
+    paired: false,
+    input: {
+      action: "submitNote",
+      draft: {
+        deckID: "1",
+        labels: ["Front", "Back"],
+        fields: ["Private question", "Private answer"],
+        tags: "",
+      },
+    },
+  });
+  assert.deepEqual(effects, { tables: [], widgets: true, media: false, priority: null });
+  assert.deepEqual(widget(boundaries), {
+    dayStart: boundaries[6] / 1000,
+    nextDay: cutoff,
+    newCards: 1,
+    learning: 0,
+    review: 0,
+    answers: Array(7).fill(0),
+    studySeconds: 0,
+    forecast: Array(7).fill(0),
+  });
 });

@@ -27,7 +27,7 @@ export interface GraphCardCounts {
   buried: number;
 }
 export type Histogram = Record<string, number>;
-export interface DueForecast {
+interface DueForecast {
   days: Histogram;
   haveBacklog: boolean;
   dailyLoad: number;
@@ -49,4 +49,30 @@ export type HourlyPeriod = (typeof hourlyPeriods)[number];
 export interface ReviewHour {
   total: number;
   correct: number;
+}
+
+export interface StatisticsCommands {
+  hourlyReviews: { input: { search: string; days: HourlyPeriod }; output: ReviewHour[] };
+  distributionCardSearch: {
+    input: {
+      search: string;
+      metric: "ease" | "difficulty" | "retrievability";
+      lower: number;
+      upper?: number;
+    };
+    output: string;
+  };
+  cardDistributions: { input: { search: string }; output: CardDistributions };
+  dueForecast: { input: { search: string }; output: DueForecast };
+  setForecastBacklog: { input: { show: boolean }; output: null };
+  forecastCardSearch: { input: { search: string; lower: number; upper: number }; output: string };
+  setGraphInactivePreference: { input: { separate: boolean }; output: null };
+  statisticsCards: {
+    input: { startMs: number; endMs: number; deckId?: number; rating?: number };
+    output: string;
+  };
+  statistics: {
+    input: { days: StatisticsDays; deckId?: number; includeForecast?: boolean };
+    output: StudyStatistics;
+  };
 }

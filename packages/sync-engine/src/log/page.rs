@@ -17,7 +17,7 @@
 use super::{append::Commit, checkpoint, storage_error};
 use crate::{
     media::Hints,
-    protocol::{Entry, Exchange, Page, Window},
+    protocol::{Entry, Exchange, Page, Payload, Window},
 };
 use http::StatusCode;
 use rusqlite::{params, Connection};
@@ -38,27 +38,14 @@ pub(super) fn response(
     committed: Commit,
 ) -> Result<Page, StatusCode> {
     let through = committed.through;
-    let compact = matches!(window, Window::Delta);
-    let submitted = if compact {
-        request
-            .packets
-            .iter()
-            .map(|packet| packet.id.as_str())
-            .collect()
-    } else {
-        HashSet::new()
-    };
-    let changes = read(
-        db,
-        request.cursor,
-        through,
-        window,
-        collection,
-        Echoes {
+    let echoes = match window {
+        Window::Standard => None,
+        Window::Delta => Some(Echoes {
             previous_head: committed.previous,
-            submitted,
-        },
-    )?;
+            submitted: request.packets.iter().map(|p| p.id.as_str()).collect(),
+        }),
+    };
+    let changes = read(db, request.cursor, through, collection, echoes)?;
     let preview = match changes.last() {
         Some(last) if last.cursor < through && preview_bytes > 0 => {
             hints.preview(db, last.cursor, preview_bytes)?
@@ -76,7 +63,7 @@ pub(super) fn response(
         checkpoints,
         encoding: None,
         preview,
-        delta: compact.then_some(1),
+        delta: matches!(window, Window::Delta).then_some(1),
         head: through,
         changes,
     })
@@ -91,18 +78,14 @@ fn read(
     db: &Connection,
     cursor: i64,
     through: i64,
-    window: Window,
     collection: bool,
-    echoes: Echoes<'_>,
+    echoes: Option<Echoes<'_>>,
 ) -> Result<Vec<Entry>, StatusCode> {
-    let compact = matches!(window, Window::Delta);
-    // All rows appended between these heads belong to this request.
-    // SQLite can compute octet_length from record metadata alone. Keep
-    // retries in the older prefix subject to the same exact ID check.
-    let bodies_through = if compact {
-        echoes.previous_head
-    } else {
-        through
+    // Only delta readers can omit new bodies. The same choice controls
+    // both page limits and the SQL boundary for reading stored bytes.
+    let (bodies_through, limit, mut budget) = match &echoes {
+        Some(echoes) => (echoes.previous_head, Window::Delta.limit(), PAGE * 2),
+        None => (through, Window::Standard.limit(), PAGE),
     };
     let mut stmt = db
         .prepare_cached(
@@ -113,11 +96,10 @@ fn read(
         )
         .map_err(storage_error)?;
     let mut rows = stmt
-        .query(params![cursor, through, bodies_through, window.limit()])
+        .query(params![cursor, through, bodies_through, limit])
         .map_err(storage_error)?;
     // Count expanded bytes even for echoes. The client will reconstruct
     // each entry and the same page still needs to fit on the device.
-    let mut budget = if compact { PAGE * 2 } else { PAGE };
     let mut bytes = 0;
     let mut changes = vec![];
     while let Some(row) = rows.next().map_err(storage_error)? {
@@ -130,17 +112,14 @@ fn read(
         }
         bytes += size;
         let id: String = row.get(1).map_err(storage_error)?;
-        let echo = compact && echoes.submitted.contains(id.as_str());
-        let body = if echo {
-            None
-        } else {
-            Some(row.get(4).map_err(storage_error)?)
+        let payload = match &echoes {
+            Some(echoes) if echoes.submitted.contains(id.as_str()) => Payload::Echo,
+            _ => Payload::Body(row.get(4).map_err(storage_error)?),
         };
         changes.push(Entry {
             cursor: row.get(0).map_err(storage_error)?,
             id,
-            echo: echo.then_some(true),
-            body,
+            payload,
             verdict: if collection {
                 Some(
                     row.get::<_, Option<String>>(3)
@@ -197,12 +176,11 @@ mod tests {
                     &db,
                     cursor,
                     6,
-                    Window::Delta,
                     true,
-                    Echoes {
+                    Some(Echoes {
                         previous_head: old,
                         submitted,
-                    },
+                    }),
                 )
                 .unwrap()
             };
@@ -216,13 +194,11 @@ mod tests {
                 assert_eq!(a.cursor, b.cursor);
                 assert_eq!(a.id, b.id);
                 assert_eq!(a.verdict, b.verdict);
-                assert!(b.body.is_some());
+                assert!(b.body().is_some());
                 if submitted.contains(&a.id.as_str()) {
-                    assert_eq!(a.echo, Some(true));
-                    assert!(a.body.is_none());
+                    assert_eq!(a.payload, Payload::Echo);
                 } else {
-                    assert_eq!(a.body, b.body);
-                    assert_eq!(a.echo, None);
+                    assert_eq!(a.payload, b.payload);
                 }
             }
         }

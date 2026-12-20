@@ -1,9 +1,9 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedHourlyReviews } from "../../../packages/collection/test/fixtures/hourly-reviews.ts";
 import { chooseOption } from "./choose-option.ts";
 
@@ -15,11 +15,12 @@ try {
       (e) => e.kind < 3 && (!days || e.id >= cutoff - days * 86400000) && (!scoped || e.scoped),
     );
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(7000);
     await page.getByRole("button", { name: "Statistics", exact: true }).click();
     const hourly = page.getByRole("tab", { name: "Hourly reviews" });

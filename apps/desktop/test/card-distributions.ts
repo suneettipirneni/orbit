@@ -1,9 +1,9 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedDistributions } from "../../../packages/collection/test/fixtures/card-distributions.ts";
 import { chooseOption } from "./choose-option.ts";
 
@@ -11,11 +11,12 @@ const profile = await mkdtemp(join(tmpdir(), "orbit-packaged-distributions-"));
 try {
   const { classicId, fsrsId } = seedDistributions(join(profile, "User 1", "collection.anki2"));
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(6000);
     await page.getByRole("button", { name: "Statistics", exact: true }).click();
     const trigger = page.getByRole("button", { name: "Card distributions", exact: true });

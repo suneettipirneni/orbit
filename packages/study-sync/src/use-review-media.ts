@@ -1,3 +1,4 @@
+import { useMemo, useCallback } from "react";
 import { useAsyncRead } from "@orbit/react-hooks";
 
 // Keep a local file check off the rendering path. Only automatic actions
@@ -16,15 +17,18 @@ export function useReviewMediaAvailability(
   revision: number,
   check: (files: string[], signal: AbortSignal) => Promise<boolean>,
 ) {
-  const key = { names, revision };
-  const read = async (input: typeof key, signal: AbortSignal) => {
-    // Bound each request so a large custom template cannot monopolize
-    // the collection owner. Stop as soon as one required file is absent.
-    for (let i = 0; i < input.names.length; i += 64) {
-      if (signal.aborted || !(await check(input.names.slice(i, i + 64), signal))) return false;
-    }
-    return true;
-  };
+  const key = useMemo(() => ({ names, revision }), [names, revision]);
+  const read = useCallback(
+    async (input: typeof key, signal: AbortSignal) => {
+      // Bound each request so a large custom template cannot monopolize
+      // the collection owner. Stop as soon as one required file is absent.
+      for (let i = 0; i < input.names.length; i += 64) {
+        if (signal.aborted || !(await check(input.names.slice(i, i + 64), signal))) return false;
+      }
+      return true;
+    },
+    [check],
+  );
   const { data, error } = useAsyncRead(read, key, undefined, { enabled: names.length > 0 });
   return {
     ready: !names.length || data === true,

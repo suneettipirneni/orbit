@@ -1,23 +1,20 @@
-import { Row } from "./browser-row";
 import { useSavedSearches } from "./use-library";
 import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
-import { router, Stack, useFocusEffect, useLocalSearchParams, useSegments } from "expo-router";
+import { router, Stack, useLocalSearchParams, useSegments } from "expo-router";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
-import { pendingRead } from "@orbit/react-hooks";
-import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
-import { Suspense, use, startTransition, useCallback, useRef, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
-import { cards, cardBrowser, message, type CardRow, type CardPage } from "./collection";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
 import { labelStyle } from "@expo/ui/swift-ui/modifiers";
 import { TypeExamples } from "./type-examples";
 import { CardSearch } from "./card-search";
 import { StudySplit, DetailPane } from "./split";
 import { CardInspector } from "./card-detail";
+import { ScreenFrame, InSplitView, Icon, LoadError, color, s } from "./ui";
 
-import { ScreenFrame, InSplitView, Icon, LoadError, Skeleton, color, s } from "./ui";
-
+import { CardList, CardListLoading } from "./browser-list";
+import { useBrowserPages } from "./use-browser-pages";
 const labels = ["All cards", "Due", "New", "Learning", "Review", "Marked", "Suspended", "Buried"];
 const scopes = [
   "",
@@ -29,11 +26,6 @@ const scopes = [
   "is:suspended",
   "is:buried",
 ];
-
-const keyFor = (item: CardRow) => item.id;
-function Separator() {
-  return <View style={[s.line, { marginLeft: 0 }]} />;
-}
 
 export default function Browse() {
   const { deck, name, card } = useLocalSearchParams<{
@@ -47,8 +39,6 @@ export default function Browse() {
   // Let SwiftUI measure the sidebar before React lays out the result rows.
   // Doing both during a native stack transition can block text measurement.
   const [measured, setMeasured] = useState(false);
-  const client = useSyncClient();
-  const revision = useSyncStatus((state) => state.revision ?? 0);
   const ready = pad || !wide || measured;
   const [width, measure] = useState(0);
   // The native tab sidebar already owns navigation on iPad. Measure the
@@ -58,10 +48,6 @@ export default function Browse() {
   const [examples, openExamples] = useState(false);
   const [text, query] = useState("");
   const [scope, filter] = useState(0);
-  const [initial, reset] = useState(pendingRead<CardPage>);
-  const [result, show] = useState<CardPage>();
-  const [error, fail] = useState("");
-  const loadMore = useRef<(() => void) | undefined>(undefined);
   const [members, limit] = useState<string[]>();
   const [checked, choose] = useState<Set<string>>();
   const searches = useSavedSearches();
@@ -81,48 +67,7 @@ export default function Browse() {
   const scoped = members
     ? "cid:" + members.join(",") + (scopes[scope] ? " " + scopes[scope] : "")
     : scopes[scope];
-  useFocusEffect(
-    useCallback(() => {
-      if (!ready) return;
-      let active = true;
-      let cursor: CardPage["cursor"];
-      async function fetchPage() {
-        if (!active) return;
-        loadMore.current = undefined;
-        try {
-          const continuation = cursor;
-          const page = continuation
-            ? await cardBrowser.next(continuation)
-            : await cardBrowser.browse(term, scoped, deck || null);
-          // The native actor closes search cursors when a sync page lands.
-          // Drop a late page even if React has yet to clean up this effect.
-          if (!active || (client.getSnapshot().revision ?? 0) !== revision) {
-            if (page.cursor) void cardBrowser.close(page.cursor);
-            return;
-          }
-          cursor = page.cursor;
-          loadMore.current = cursor ? fetchPage : undefined;
-          initial.resolve(page);
-          startTransition(() => {
-            fail("");
-            show((previous) =>
-              continuation && previous ? { ...page, rows: previous.rows.concat(page.rows) } : page,
-            );
-          });
-        } catch (e) {
-          if (active && (client.getSnapshot().revision ?? 0) === revision) fail(message(e));
-        }
-      }
-      const timer = term ? setTimeout(fetchPage, 90) : undefined;
-      if (!term) void fetchPage();
-      return () => {
-        active = false;
-        clearTimeout(timer);
-        loadMore.current = undefined;
-        if (cursor) void cardBrowser.close(cursor);
-      };
-    }, [deck, term, scoped, initial, ready, revision, client]),
-  );
+  const { result, error, more, refresh, clear } = useBrowserPages(ready, deck, term, scoped);
   const split = !pad && (wide || !!selected);
 
   const active = result?.rows.find((item) => item.id === selected)?.id ?? result?.rows[0]?.id;
@@ -155,47 +100,46 @@ export default function Browse() {
       />
       {error ? (
         <LoadError error={error} />
+      ) : !result ? (
+        <CardListLoading />
       ) : (
-        <Suspense fallback={<CardListLoading />}>
-          <CardList
-            tools={
-              <>
-                <StudySets
-                  selected={checked}
-                  toggle={() => choose(checked ? undefined : new Set())}
-                  finish={() => choose(undefined)}
-                  refresh={() => reset(pendingRead<CardPage>())}
-                  browse={(ids) => {
-                    limit(ids);
-                    query("");
-                    select(undefined);
-                    filter(0);
-                  }}
-                />
-                {members && (
-                  <Pressable accessibilityRole="button" onPress={() => limit(undefined)}>
-                    <Text style={[s.caption, { color: color.blue }]}>Clear study set filter</Text>
-                  </Pressable>
-                )}
-              </>
-            }
-            checked={checked}
-            toggle={(id) => {
-              const next = new Set(checked);
-              if (next.has(id)) next.delete(id);
-              else next.add(id);
-              choose(next);
-            }}
-            initial={initial.promise}
-            selection={split || columns ? active : undefined}
-            select={split || columns ? select : undefined}
-            page={result}
-            scope={scope}
-            text={text}
-            more={() => loadMore.current?.()}
-            inDeck={pushed}
-          />
-        </Suspense>
+        <CardList
+          tools={
+            <>
+              <StudySets
+                selected={checked}
+                toggle={() => choose(checked ? undefined : new Set())}
+                finish={() => choose(undefined)}
+                refresh={refresh}
+                browse={(ids) => {
+                  limit(ids);
+                  query("");
+                  select(undefined);
+                  filter(0);
+                }}
+              />
+              {members && (
+                <Pressable accessibilityRole="button" onPress={() => limit(undefined)}>
+                  <Text style={[s.caption, { color: color.blue }]}>Clear study set filter</Text>
+                </Pressable>
+              )}
+            </>
+          }
+          checked={checked}
+          toggle={(id) => {
+            const next = new Set(checked);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            choose(next);
+          }}
+          selection={split || columns ? active : undefined}
+          select={split || columns ? select : undefined}
+          page={result}
+          scope={scope}
+          text={text}
+          more={more}
+          inDeck={pushed}
+        />
       )}
     </>
   );
@@ -212,8 +156,7 @@ export default function Browse() {
         id={active}
         onDeleted={() => {
           select(undefined);
-          show(undefined);
-          reset(pendingRead<CardPage>());
+          clear();
         }}
       />
     ) : pad ? (
@@ -384,100 +327,5 @@ export default function Browse() {
         list
       )}
     </>
-  );
-}
-
-function CardList({
-  tools,
-  checked,
-  toggle,
-  selection,
-  select,
-  initial,
-  page,
-  scope,
-  text,
-  more,
-  inDeck,
-}: {
-  tools: React.ReactNode;
-  checked?: Set<string>;
-  toggle: (id: string) => void;
-  selection?: string;
-  select?: (id: string) => void;
-  initial: Promise<CardPage>;
-  page?: CardPage;
-  scope: number;
-  text: string;
-  more: () => void;
-  inDeck: boolean;
-}) {
-  const result = page ?? use(initial);
-  const renderRow = useCallback(
-    ({ item }: { item: CardRow }) => (
-      <Row
-        item={item}
-        inDeck={inDeck}
-        selected={checked ? checked.has(item.id) : selection === item.id}
-        selecting={!!checked}
-        select={checked ? toggle : select}
-      />
-    ),
-    [inDeck, selection, select, checked, toggle],
-  );
-  return (
-    <ScreenFrame transparent>
-      <FlatList
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[s.page, { gap: 0 }, select && { paddingHorizontal: 10 }]}
-        style={[s.screen, select && { backgroundColor: "transparent" }]}
-        data={result.rows}
-        keyExtractor={keyFor}
-        onEndReachedThreshold={0.75}
-        onEndReached={more}
-        ListHeaderComponent={
-          <View style={{ gap: 14, paddingBottom: 10, paddingHorizontal: select ? 10 : 0 }}>
-            {tools}
-            <Text accessibilityLiveRegion="polite" style={s.caption}>
-              {cards(result.total)}
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={s.center}>
-            <Icon name="rectangle.stack" size={38} tint={color.muted} />
-            <Text style={s.heading}>{text || scope ? "No matching cards" : "No cards yet"}</Text>
-            <Text style={s.sub}>
-              {text || scope ? "Try another search or filter." : "Add a note to get started."}
-            </Text>
-          </View>
-        }
-        ItemSeparatorComponent={select ? undefined : Separator}
-        renderItem={renderRow}
-      />
-    </ScreenFrame>
-  );
-}
-
-function CardListLoading() {
-  return (
-    <View
-      accessible
-      accessibilityLabel="Loading cards"
-      accessibilityState={{ busy: true }}
-      style={[s.screen, { gap: 20, paddingHorizontal: 20, paddingTop: 60 }]}
-    >
-      <Skeleton width="85%" height={18} />
-      <Skeleton width="45%" height={14} />
-      <Skeleton width="85%" height={18} />
-      <Skeleton width="45%" height={14} />
-      <Skeleton width="85%" height={18} />
-      <Skeleton width="45%" height={14} />
-      <Skeleton width="85%" height={18} />
-      <Skeleton width="45%" height={14} />
-    </View>
   );
 }

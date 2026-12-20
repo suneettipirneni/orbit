@@ -6,6 +6,10 @@
     "build": "node -e \"require('node:fs').cpSync('public', 'dist', {recursive:true})\"",
     "check": "node --check api/release.js && node --check public/download.js && node --check public/tour.js && node --check public/phone-preview.js",
     "test": "node --test *.test.js",
+    "test:browser": "node --test playback.browser.js",
     "dev": "node dev.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.64.1"
   }
 }

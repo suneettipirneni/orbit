@@ -15,7 +15,7 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { displayValue, type Draft } from "./draft";
 import { settingAdvice } from "./setting-advice";
 
-export const labels = {
+const labels = {
   fsrsParams6: "FSRS parameters",
   historicalRetention: "Historical retention",
   newCardInsertOrder: "New card insertion order",

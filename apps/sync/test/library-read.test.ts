@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "a failed local library read offers cold retry and preserves the active search on refresh",
@@ -30,7 +30,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(6500);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

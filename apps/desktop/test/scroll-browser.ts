@@ -4,20 +4,27 @@ import type { Page } from "playwright-core";
 export async function scrollBrowser(page: Page, edge: "start" | "end", total = 52) {
   const viewport = page.locator(".browser-table").locator("..");
   if (edge === "end") {
-    while (
-      Number(await page.locator("[data-loaded-rows]").getAttribute("data-loaded-rows")) < total
-    ) {
-      const before = Number(
-        await page.locator("[data-loaded-rows]").getAttribute("data-loaded-rows"),
-      );
-      await viewport.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
+    const loaded = page.locator("[data-loaded-rows]");
+    for (;;) {
+      const before = Number(await loaded.getAttribute("data-loaded-rows"));
+      if (before >= total) break;
+      // A measurement or focus restoration can move the virtual viewport
+      // after a sort. Stay at the edge until the next page actually arrives.
       await page.waitForFunction(
-        (count) =>
-          Number(document.querySelector("[data-loaded-rows]")?.getAttribute("data-loaded-rows")) >
-          count,
+        (count) => {
+          const grid = document.querySelector("[data-loaded-rows]");
+          if (Number(grid?.getAttribute("data-loaded-rows")) > count) return true;
+          const scroller = grid?.querySelector(".browser-table")?.parentElement;
+          if (scroller) {
+            // A sort can finish with the previous page already at its limit.
+            // Re-enter the loading zone so Chromium emits a fresh scroll event.
+            const end = scroller.scrollHeight - scroller.clientHeight;
+            scroller.scrollTop = scroller.scrollTop >= end - 1 ? Math.max(0, end - 8) : end;
+          }
+          return false;
+        },
         before,
+        { polling: 100 },
       );
     }
   }

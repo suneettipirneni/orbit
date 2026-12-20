@@ -1,4 +1,4 @@
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { request } from "../../lib/api";
 
@@ -27,16 +27,21 @@ export function useSyncSignIn(close: () => void) {
       attempt.current = ticket;
       setError(undefined);
 
-      try {
-        await request("signInToSync", { profile, version, ticket, username, password }, signal);
-        if (attempt.current === ticket) close();
-      } catch (reason) {
-        if (attempt.current === ticket) setError({ message: (reason as Error).message });
-      } finally {
-        if (attempt.current === ticket) {
-          attempt.current = null;
-        }
-      }
+      await withCleanup(
+        async () => {
+          try {
+            await request("signInToSync", { profile, version, ticket, username, password }, signal);
+            if (attempt.current === ticket) close();
+          } catch (reason) {
+            if (attempt.current === ticket) setError({ message: (reason as Error).message });
+          }
+        },
+        () => {
+          if (attempt.current === ticket) {
+            attempt.current = null;
+          }
+        },
+      );
     });
   }
 

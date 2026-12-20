@@ -1,3 +1,4 @@
+import { withHandlers, type CommandHandlers } from "./command-handlers.ts";
 import { transferSession } from "./transfer-session.ts";
 import { dialog, shell, type BrowserWindow } from "electron";
 import { patchBytes, patchExtension } from "@orbit/contracts";
@@ -8,7 +9,7 @@ import { replaceCollection, collectionPackage } from "./desktop-collection-impor
 import { desktopExport } from "./desktop-export.ts";
 import { importStudyFile } from "@orbit/api";
 
-type TransferCommand = "chooseTransferImport" | "exportFile" | "chooseMediaFile" | "restoreBackup";
+type Context = Commands["transferContext"]["output"];
 
 export function desktopTransfers(
   window: BrowserWindow,
@@ -41,7 +42,7 @@ export function desktopTransfers(
   }
   function restore(
     source: { path: string } | { backupId: string },
-    context: Commands["transferContext"]["output"],
+    context: Context,
     check: () => void,
   ) {
     return protect(() =>
@@ -55,11 +56,7 @@ export function desktopTransfers(
       ),
     );
   }
-  async function importFile(
-    path: string,
-    context: Commands["transferContext"]["output"],
-    check: () => void,
-  ) {
+  async function importFile(path: string, context: Context, check: () => void) {
     if (patchExtension.test(path)) {
       const info = await stat(path);
       if (!info.isFile() || info.size > patchBytes)
@@ -85,38 +82,54 @@ export function desktopTransfers(
     if (closing || version !== generation || window.isDestroyed())
       throw new Error("The open collection changed. Choose the file again.");
   };
-  async function choose<K extends TransferCommand>(
-    command: K,
-    input: Commands[K]["input"],
-    check: () => void,
-  ) {
-    check();
-    const context = await engine("transferContext", {});
-    check();
-    if (command === "restoreBackup") {
-      const { id } = input as Commands["restoreBackup"]["input"];
-      return { started: await restore({ backupId: id }, context, check) };
-    }
-    if (command === "exportFile")
-      return await desktopExport(
-        window,
-        context,
-        input as Commands["exportFile"]["input"],
-        engine,
-        check,
-        protect,
-        session.confirm,
-      );
-    if ("profile" in input && input.profile !== context.profile)
-      throw new Error("The open profile changed. Choose the file again.");
-    if ("collectionId" in input && context.collectionId !== input.collectionId)
-      throw new Error("The open collection changed. Choose the file again.");
-    const importing = command === "chooseTransferImport";
-    const selection = await dialog.showOpenDialog(window, {
-      title: importing ? "Import" : "name" in input ? "Replace " + input.name : "Add media file",
-      defaultPath: importing ? context.importDirectory || undefined : undefined,
-      filters: importing
-        ? [
+  // Capture the profile generation before queueing. A picker queued by
+  // the previous profile must never open against the new collection.
+  function transfer<T>(work: (context: Context, check: () => void) => Promise<T>) {
+    const check = collectionCheck(generation);
+    return serialize(async () => {
+      check();
+      const context = await engine("transferContext", {});
+      check();
+      return work(context, check);
+    });
+  }
+  const handlers: CommandHandlers = {
+    registerAnkiWeb: () => shell.openExternal("https://ankiweb.net/account/register"),
+    async backupFolder() {
+      const check = collectionCheck(generation);
+      const { folder } = await engine("backupLocation", {});
+      check();
+      const error = await shell.openPath(folder);
+      if (error) throw Error(error);
+      return null;
+    },
+    restoreBackup: ({ id }) =>
+      transfer(async (context, check) => ({
+        started: await restore({ backupId: id }, context, check),
+      })),
+    exportFile: (input) =>
+      transfer((context, check) =>
+        desktopExport(window, context, input, engine, check, protect, session.confirm),
+      ),
+    chooseMediaFile: (input) =>
+      transfer(async (context, check) => {
+        if (input.profile !== context.profile)
+          throw new Error("The open profile changed. Choose the file again.");
+        if (context.collectionId !== input.collectionId)
+          throw new Error("The open collection changed. Choose the file again.");
+        const selection = await dialog.showOpenDialog(window, {
+          title: "name" in input ? "Replace " + input.name : "Add media file",
+          properties: ["openFile"],
+        });
+        check();
+        return selection.canceled ? null : selection.filePaths[0] || null;
+      }),
+    chooseTransferImport: () =>
+      transfer(async (context, check) => {
+        const selection = await dialog.showOpenDialog(window, {
+          title: "Import",
+          defaultPath: context.importDirectory || undefined,
+          filters: [
             {
               name: "Supported files",
               extensions: [
@@ -131,63 +144,27 @@ export function desktopTransfers(
                 "db",
               ],
             },
-          ]
-        : undefined,
-      properties: ["openFile"],
-    });
-    check();
-    const path = selection.filePaths[0];
-    if (selection.canceled || !path) return null;
-    if (importing) {
-      await engine("rememberTransferDirectory", {
-        profile: context.profile,
-        kind: "import",
-        directory: dirname(path),
-      });
-      check();
-      if (/\.(?:csv|tsv|txt)$/i.test(path))
-        return { profile: context.profile, collectionId: context.collectionId, path };
-      return importFile(path, context, check);
-    }
-    return path;
-  }
-  const call: Call = (command, input) => {
-    if (command === "registerAnkiWeb")
-      return shell.openExternal("https://ankiweb.net/account/register") as Promise<
-        Commands[typeof command]["output"]
-      >;
-    if (command === "backupFolder") {
-      const check = collectionCheck(generation);
-      return engine("backupLocation", {}).then(async ({ folder }) => {
+          ],
+          properties: ["openFile"],
+        });
         check();
-        const error = await shell.openPath(folder);
-        if (error) throw new Error(error);
-        return null;
-      }) as Promise<Commands[typeof command]["output"]>;
-    }
-    if (
-      command === "chooseTransferImport" ||
-      command === "restoreBackup" ||
-      command === "exportFile" ||
-      command === "chooseMediaFile"
-    ) {
-      const check = collectionCheck(generation);
-      return serialize(() =>
-        choose(command, input as Commands[TransferCommand]["input"], check),
-      ) as Promise<Commands[typeof command]["output"]>;
-    }
-    return engine(command, input);
+        const path = selection.filePaths[0];
+        if (selection.canceled || !path) return null;
+        await engine("rememberTransferDirectory", {
+          profile: context.profile,
+          kind: "import",
+          directory: dirname(path),
+        });
+        check();
+        if (/\.(?:csv|tsv|txt)$/i.test(path))
+          return { profile: context.profile, collectionId: context.collectionId, path };
+        return importFile(path, context, check);
+      }),
   };
   return {
-    call,
+    call: withHandlers(engine, handlers),
     openPackage(path: string) {
-      const check = collectionCheck(generation);
-      return serialize(async () => {
-        check();
-        const context = await engine("transferContext", {});
-        check();
-        return importFile(path, context, check);
-      });
+      return transfer((context, check) => importFile(path, context, check));
     },
     async prepareQuit() {
       closing = true;

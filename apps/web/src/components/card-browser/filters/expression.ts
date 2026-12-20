@@ -1,12 +1,6 @@
 import type { CardScope } from "@orbit/contracts";
 import { choices, escapeFilterValue, type Field } from "@orbit/contracts/search";
-export {
-  fields,
-  changeFields,
-  choices,
-  escapeFilterValue,
-  type Field,
-} from "@orbit/contracts/search";
+export { fields, changeFields, choices, type Field } from "@orbit/contracts/search";
 export type Rule = {
   id: string;
   type: "rule";

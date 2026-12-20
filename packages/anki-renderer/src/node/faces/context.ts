@@ -1,7 +1,7 @@
 import type { CoreCollection } from "@orbit/anki-core";
 import type { CardSide } from "../../types.ts";
 
-export interface FaceNote {
+interface FaceNote {
   notetypeId: string | number;
   fields: string[];
 }

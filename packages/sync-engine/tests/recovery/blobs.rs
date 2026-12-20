@@ -112,7 +112,7 @@ async fn packed_media_moves_bytes_without_changing_receipts_or_retries() {
     );
     assert_eq!(page.head, 3);
     assert_eq!(page.checkpoints.unwrap().head, head);
-    assert_eq!(page.changes[0].body.as_ref().unwrap(), &body);
+    assert_eq!(page.changes[0].body().unwrap(), &body);
     let empty = BlobStore::new(std::sync::Arc::new(InMemory::new()), Path::from("missing"));
     let pending = log
         .prepare_exchange(request(), Window::Standard, Default::default())

@@ -1,4 +1,12 @@
-import { startTransition, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { StatisticsDays, HourlyPeriod, Commands } from "@orbit/contracts";
 import { preload } from "../../lib/preload";
 import { request } from "../../lib/api";
@@ -52,10 +60,10 @@ export type ReportRequest = ReturnType<typeof prepareReport>;
 export function useReportNavigation(active: boolean, revision: number) {
   const [report, setReport] = useState<ReportRequest>();
   const controller = useRef<AbortController | null>(null);
-  function cancel() {
+  const cancel = useCallback(() => {
     controller.current?.abort();
     controller.current = null;
-  }
+  }, []);
   function open(days: StatisticsDays, deckId?: number) {
     cancel();
     controller.current = new AbortController();
@@ -82,7 +90,7 @@ export function useReportNavigation(active: boolean, revision: number) {
     startTransition(() => setReport(next));
   }
   const refresh = useEffectEvent(open);
-  useEffect(() => cancel, []);
+  useEffect(() => cancel, [cancel]);
   useEffect(() => {
     if (active && report && revision !== report.revision) refresh(report.days, report.deckId);
   }, [active, revision, report]);

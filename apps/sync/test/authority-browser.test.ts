@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
-import { fixture, grade } from "./fixture.ts";
+import { openPage, fixture, grade } from "./fixture.ts";
 
 test(
   "React keeps the latest rename while reconciling a losing offline grade",
@@ -44,7 +44,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage();
+    const page = await openPage(cleanup, browser);
     page.setDefaultTimeout(6000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

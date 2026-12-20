@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
-import { fixture, grade } from "./fixture.ts";
+import { openPage, fixture, grade } from "./fixture.ts";
 
 test(
   "standalone browser grades and undoes offline, reconciles after reload and holds live answers",
@@ -34,7 +34,7 @@ test(
       await api.close();
     });
     const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
+    const page = await openPage(cleanup, context);
     const errors: string[] = [];
     const commands: string[] = [];
     const proof = process.env.ORBIT_REVIEW_PROOF;

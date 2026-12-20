@@ -35,7 +35,7 @@ export function SearchHighlights({ input, query, terms, prefix }: Props) {
     const field = input.current;
     if (!field) return;
     const measure = mirror.current?.firstElementChild;
-    if (prefix && nativeRanges) {
+    if (prefix && prefix <= query.length && nativeRanges) {
       const range = (field as RangeInput).createValueRange(0, prefix);
       field.style.setProperty("text-indent", -range.getBoundingClientRect().width + "px");
       range.disconnect();

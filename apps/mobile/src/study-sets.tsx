@@ -1,69 +1,19 @@
-import { matchStudyCards, type LocalCard } from "@orbit/study-sync/shelf";
+import { withCleanup } from "@orbit/react-hooks";
+import { initialSelection, localRow } from "./study-set-rows";
 import { useCollectionWrite } from "./use-collection-write";
 import { useState } from "react";
-import { useStudyShelf, withMembers, type StudySet } from "./use-study-shelf";
-import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useStudyShelf, type StudySet } from "./use-study-shelf";
+import { Alert, FlatList, Modal, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { File, Paths } from "expo-file-system";
-import { getDocumentAsync } from "expo-document-picker";
-import { shareAsync } from "expo-sharing";
-import {
-  cardKey,
-  parsePatch,
-  patchExtension,
-  patchBytes,
-  reference,
-  writePatch,
-  type CardRef,
-  type PatchCard,
-} from "@orbit/contracts/study-sets";
+import { cardKey } from "@orbit/contracts/study-sets";
 import { studyShelfClient as store, report, cards } from "./collection";
-import { Button, color, Icon, s } from "./ui";
+import { Button, color, s } from "./ui";
 import { TimeMachine, type HistoricalChange } from "./time-machine";
-import { OrbitPlanet } from "./artwork";
+import { StudySetShelf, ShelfLink, recentSetName } from "./study-set-shelf";
 import { Row } from "./browser-row";
 
-type Entry = { ref: CardRef; card?: LocalCard; status: string; target?: boolean };
-type Review = { set: StudySet; rows: Entry[]; incoming: boolean; selection: boolean };
-const recent = "Unsuspended today";
+import { resolveReview, type Review, loadHistory, pickPatch, sharePatch } from "./study-set-review";
 
-async function resolve(set: StudySet, patch?: PatchCard[]): Promise<Review> {
-  const matches = matchStudyCards(set.refs, await store.cards([], set.refs), (card) => card.ref);
-  const rows = set.refs.flatMap((ref, i) => {
-    const card = matches[i];
-    if (!card) return [{ ref, status: card === null ? "Multiple matches" : "Missing" }] as Entry[];
-    const target = patch?.[i].suspended;
-    return [
-      {
-        ref,
-        card,
-        target,
-        status:
-          target === undefined
-            ? card.suspended
-              ? "Suspended"
-              : "Active"
-            : target === card.suspended
-              ? "Already matches"
-              : target
-                ? "Suspend"
-                : "Unsuspend",
-      },
-    ];
-  });
-  return { set, rows, incoming: !!patch, selection: false };
-}
-function Link({ label, press, danger }: { label: string; press: () => void; danger?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={press}
-      style={{ minHeight: 44, justifyContent: "center" }}
-    >
-      <Text style={[s.label, { color: danger ? color.red : color.blue }]}>{label}</Text>
-    </Pressable>
-  );
-}
 export function StudySets({
   selected,
   toggle,
@@ -87,27 +37,21 @@ export function StudySets({
   async function run(work: () => Promise<void>) {
     if (busy) return;
     wait(true);
-    try {
-      await work();
-    } catch (e) {
-      report(e);
-    } finally {
-      wait(false);
-    }
+    await withCleanup(
+      async () => {
+        try {
+          await work();
+        } catch (e) {
+          report(e);
+        }
+      },
+      () => {
+        wait(false);
+      },
+    );
   }
   async function explore() {
-    const events: HistoricalChange[] = await store.history();
-    const refs = [...new Map(events.map((e) => [cardKey(e.ref), e.ref])).values()];
-    const current = new Map((await store.cards([], refs)).map((c) => [cardKey(c.ref), c]));
-    // Only the history filter needs all memberships at once.
-    const sets: StudySet[] = await store.sets(true);
-    timeline({
-      sets: sets.slice(1).filter((item) => !item.deletedAt),
-      events: events.map((e) => {
-        const card = current.get(cardKey(e.ref));
-        return { ...e, id: card?.id, title: card?.title, deck: card?.deck.replaceAll("::", " › ") };
-      }),
-    });
+    timeline(await loadHistory());
   }
   function close() {
     timeline(undefined);
@@ -117,15 +61,11 @@ export function StudySets({
   function present(result: Review) {
     set(result);
     rename(result.set.name);
-    check(
-      new Set(
-        result.rows.flatMap((r) =>
-          r.card && (!result.incoming || (r.target === false && r.card.suspended))
-            ? [r.card.id]
-            : [],
-        ),
-      ),
-    );
+    check(initialSelection(result));
+  }
+  async function pick() {
+    const patch = await pickPatch();
+    if (patch) present(patch);
   }
   async function open() {
     if (selected?.size) {
@@ -135,33 +75,10 @@ export function StudySets({
         set: { name: "", refs: items.map((c) => c.ref) },
         selection: true,
         incoming: false,
-        rows: items.map((card) => ({
-          ref: card.ref,
-          card,
-          status: card.suspended ? "Suspended" : "Active",
-        })),
+        rows: items.map(localRow),
       });
     }
     await readShelf();
-  }
-  async function pick() {
-    const result = await getDocumentAsync({ copyToCacheDirectory: true });
-    if (result.canceled) return;
-    const asset = result.assets[0],
-      file = new File(asset.uri);
-    try {
-      if (!patchExtension.test(asset.name) || file.size > patchBytes)
-        throw Error("Choose an .ankipatch file up to 10 MB.");
-      const patch = parsePatch(await file.text());
-      present(
-        await resolve(
-          { name: asset.name.replace(patchExtension, ""), refs: patch.map(reference) },
-          patch,
-        ),
-      );
-    } finally {
-      if (file.exists) file.delete();
-    }
   }
   const selectedCards =
     review?.rows.flatMap((r) => (r.card && chosen.has(r.card.id) ? [r.card] : [])) ?? [];
@@ -174,21 +91,6 @@ export function StudySets({
     await update(title, refs, remove, expected);
     close();
     finish();
-  }
-  async function share(exact: boolean) {
-    const stem = (name.trim() || "Selected cards").replace(/[\\/:*?"<>|]/g, "_");
-    const file = new File(Paths.cache, stem + ".ankipatch");
-    file.write(
-      writePatch(
-        selectedCards.map((c) => ({ ...c.ref, suspended: c.suspended })),
-        exact,
-      ),
-    );
-    try {
-      await shareAsync(file.uri);
-    } finally {
-      if (file.exists) file.delete();
-    }
   }
   const changes =
     review?.rows.flatMap((r) =>
@@ -220,11 +122,11 @@ export function StudySets({
   return (
     <>
       <View style={s.between}>
-        <Link
+        <ShelfLink
           label={selected?.size ? cards(selected.size) + " selected" : "Study sets"}
           press={() => void run(open)}
         />
-        <Link label={selected ? "Done" : "Select"} press={toggle} />
+        <ShelfLink label={selected ? "Done" : "Select"} press={toggle} />
       </View>
       <Modal
         visible={!!shelf}
@@ -245,7 +147,7 @@ export function StudySets({
                       : "Study set"
                   : "Study sets"}
             </Text>
-            <Link label="Close" press={close} />
+            <ShelfLink label="Close" press={close} />
           </View>
           {history ? (
             <TimeMachine
@@ -260,7 +162,7 @@ export function StudySets({
               }
               review={(refs) =>
                 void run(async () => {
-                  const result = await resolve({ name: "", refs });
+                  const result = await resolveReview({ name: "", refs });
                   timeline(undefined);
                   present({ ...result, selection: true });
                 })
@@ -326,8 +228,14 @@ export function StudySets({
                         }
                       />
                       <View style={s.between}>
-                        <Link label="Share for study" press={() => void run(() => share(false))} />
-                        <Link label="Export states" press={() => void run(() => share(true))} />
+                        <ShelfLink
+                          label="Share for study"
+                          press={() => void run(() => sharePatch(name, selectedCards, false))}
+                        />
+                        <ShelfLink
+                          label="Export states"
+                          press={() => void run(() => sharePatch(name, selectedCards, true))}
+                        />
                       </View>
                       <Text style={s.caption}>
                         Share for study suggests unsuspending selected cards. Export states also
@@ -335,10 +243,10 @@ export function StudySets({
                       </Text>
                       <View style={s.between}>
                         {selectedCards.some((c) => c.suspended) && (
-                          <Link label="Unsuspend" press={() => void run(() => apply(false))} />
+                          <ShelfLink label="Unsuspend" press={() => void run(() => apply(false))} />
                         )}
                         {selectedCards.some((c) => !c.suspended) && (
-                          <Link
+                          <ShelfLink
                             label="Suspend"
                             danger
                             press={() => void run(() => apply(false, true))}
@@ -357,19 +265,19 @@ export function StudySets({
                         shelf
                           ?.slice(1)
                           .map((item) => (
-                            <Link
+                            <ShelfLink
                               key={item.id ?? item.name}
                               label={"Add to " + item.name}
                               press={() => void run(() => save(item.name))}
                             />
                           ))}
-                      {!review.selection && review.set.name !== recent && (
+                      {!review.selection && review.set.name !== recentSetName && (
                         <View style={s.between}>
-                          <Link
+                          <ShelfLink
                             label="Remove selected"
                             press={() => void run(() => save(review.set.name, true))}
                           />
-                          <Link
+                          <ShelfLink
                             label="Delete set"
                             danger
                             press={() =>
@@ -422,76 +330,20 @@ export function StudySets({
               }}
             />
           ) : (
-            <ScrollView contentContainerStyle={s.page}>
-              <Button
-                label="Time Machine"
-                secondary
-                icon="clock.arrow.circlepath"
-                action={() => run(explore)}
-              />
-              <Button
-                label="Open study set"
-                secondary
-                icon="folder"
-                action={() => run(pick)}
-                disabled={busy}
-              />
-              {shelf?.map((item) => (
-                <Pressable
-                  key={item.id ?? item.name}
-                  accessibilityRole="button"
-                  style={[
-                    s.between,
-                    s.panel,
-                    { minHeight: 58, paddingHorizontal: 14, paddingVertical: 10 },
-                  ]}
-                  onPress={() =>
-                    void run(async () => present(await resolve(await withMembers(item))))
-                  }
-                >
-                  <Icon name={item.name === recent ? "calendar" : "folder.fill"} />
-                  <Text style={[s.label, { flex: 1 }]}>{item.name}</Text>
-                  <Text style={s.sub}>{cards(item.count ?? item.refs.length)}</Text>
-                  <Icon name="chevron.right" size={14} />
-                </Pressable>
-              ))}
-              {!!deleted?.length && (
-                <View style={{ gap: 8 }}>
-                  <Text style={s.heading}>Recently deleted</Text>
-                  <Text style={s.sub}>Restore a set for 30 days after deletion.</Text>
-                  {deleted.map(({ id, name, deletedAt }) => (
-                    <Link
-                      key={id}
-                      label={"Restore " + name}
-                      press={() =>
-                        void run(async () => {
-                          if (id && deletedAt) {
-                            await restore(id, deletedAt);
-                          }
-                        })
-                      }
-                    />
-                  ))}
-                </View>
-              )}
-              {shelf?.length === 1 && !deleted?.length && (
-                <View style={[s.center, { gap: 10 }]}>
-                  <OrbitPlanet />
-                  <Text style={[s.heading, { textAlign: "center" }]}>Study across decks</Text>
-                  <Text style={[s.sub, { textAlign: "center" }]}>
-                    Save a group of cards or share it with someone studying the same deck.
-                  </Text>
-                </View>
-              )}
-              <Button
-                label="Select cards"
-                icon="checkmark.circle"
-                press={() => {
-                  close();
-                  if (!selected) toggle();
-                }}
-              />
-            </ScrollView>
+            <StudySetShelf
+              shelf={shelf}
+              deleted={deleted}
+              restore={restore}
+              busy={busy}
+              run={run}
+              explore={explore}
+              pick={pick}
+              present={present}
+              select={() => {
+                close();
+                if (!selected) toggle();
+              }}
+            />
           )}
         </SafeAreaView>
       </Modal>

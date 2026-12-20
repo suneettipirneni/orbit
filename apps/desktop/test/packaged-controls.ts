@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 import assert from "node:assert/strict";
@@ -6,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 import {
   assertAlignedControls,
   assertInputFitsGroup,
@@ -36,11 +36,12 @@ try {
   }
   const app = await _electron.launch({
     colorScheme: null,
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(7000);
     const window = await app.browserWindow(page);
     await window.evaluate((win) => win.setContentSize(1360, 800));
@@ -178,6 +179,11 @@ try {
       .getByRole("button", { name: "Collection", exact: true });
     await workspace.focus();
     await workspace.press("Tab");
+    const account = page
+      .getByRole("navigation", { name: "Preferences", exact: true })
+      .getByRole("button", { name: "Account", exact: true });
+    assert.equal(await account.evaluate((element) => element === document.activeElement), true);
+    await account.press("Tab");
     assert.equal(await settings.evaluate((element) => element === document.activeElement), true);
     await settings.press("Enter");
     assert.equal(await settings.getAttribute("aria-current"), "page");

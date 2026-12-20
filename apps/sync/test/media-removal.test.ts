@@ -8,7 +8,7 @@ import { listen } from "../../api/src/server.ts";
 import { digest } from "../pairing/format.ts";
 import { openMediaJournal } from "../../../packages/anki-core/src/index.ts";
 import { devices } from "./media-fixture.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 async function removedWhileOffline(t: TestContext) {
   const group = fixture(t);
@@ -50,7 +50,7 @@ async function removedWhileOffline(t: TestContext) {
     await engine.closed;
   });
   await engine.call("orbitPause", { paused: true });
-  return { engine, name, path: a.path, hash: digest(Buffer.from("recording")) };
+  return { cleanup, engine, name, path: a.path, hash: digest(Buffer.from("recording")) };
 }
 
 test("ordered removals are recoverable only from the matching field history", async (t) => {
@@ -69,13 +69,13 @@ test(
   "an offline note can reclaim its deleted recording while paused without a file conflict",
   { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 },
   async (t) => {
-    const { engine, path, hash } = await removedWhileOffline(t);
+    const { cleanup, engine, path, hash } = await removedWhileOffline(t);
     const api = await listen(engine.call, false);
-    t.after(() => api.close());
+    cleanup.push(() => api.close());
     const { chromium } = await import("playwright-core");
     const browser = await chromium.launch({ channel: "chrome", headless: true });
-    t.after(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    cleanup.push(() => browser.close());
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(6000);
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     await page.goto(api.url);

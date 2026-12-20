@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -5,7 +6,6 @@ import { tmpdir } from "node:os";
 import { _electron } from "playwright-core";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { browserActionShortcuts } from "../../../packages/contracts/src/browser-shortcuts.ts";
-import { root } from "@orbit/collection";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-action-keys-"));
 try {
@@ -20,11 +20,12 @@ try {
     }
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: dir },
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     await (await app.browserWindow(page)).evaluate((w) => w.setContentSize(1360, 850));
     await page.getByRole("button", { name: "Card browser", exact: true }).click();

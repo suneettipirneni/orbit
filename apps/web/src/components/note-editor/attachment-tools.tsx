@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
 import { Button } from "@orbit/ui/button";
 import { Input } from "@orbit/ui/components/ui/input";
@@ -70,16 +71,21 @@ function FileTool({
           if (!file) return;
           busy(true);
           report("");
-          try {
-            const html = choice.image
-              ? (await uploadImage(file)).outerHTML
-              : await uploadSound(file);
-            insert(html);
-          } catch (error) {
-            report(error instanceof Error ? error.message : "Could not attach the file.");
-          } finally {
-            busy(false);
-          }
+          await withCleanup(
+            async () => {
+              try {
+                const html = choice.image
+                  ? (await uploadImage(file)).outerHTML
+                  : await uploadSound(file);
+                insert(html);
+              } catch (error) {
+                report(error instanceof Error ? error.message : "Could not attach the file.");
+              }
+            },
+            () => {
+              busy(false);
+            },
+          );
         }}
       />
     </>

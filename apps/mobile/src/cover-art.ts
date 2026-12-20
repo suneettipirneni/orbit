@@ -1,6 +1,6 @@
 import { defaultTone, type DeckArt } from "@orbit/contracts";
 import vectors from "../assets/cover-vectors.json" with { type: "json" };
-const { palette } = vectors;
+export const { palette, icons, scenes } = vectors;
 
 export { defaultTone };
 

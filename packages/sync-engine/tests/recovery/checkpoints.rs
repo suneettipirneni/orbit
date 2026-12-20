@@ -24,7 +24,7 @@ fn a_restored_server_must_honor_both_positions_before_accepting_a_write() {
     assert!(echo
         .changes
         .iter()
-        .all(|row| row.echo == Some(true) && row.body.is_none()));
+        .all(|row| row.payload == sync_engine::protocol::Payload::Echo));
     encoding::pack(&mut echo).unwrap();
     let first = exchange(&log, request()).unwrap();
     assert_eq!(first.changes.len(), 64);
@@ -42,7 +42,7 @@ fn a_restored_server_must_honor_both_positions_before_accepting_a_write() {
         archive
             .execute(
                 "INSERT INTO changes VALUES(?1,?2,?3)",
-                rusqlite::params![row.cursor, row.id, row.body],
+                rusqlite::params![row.cursor, row.id, row.body().unwrap()],
             )
             .unwrap();
     }

@@ -26,3 +26,5 @@ design/references/
 design/*.html
 design/design-swatch.png
 design/design-swatch.pdf
+
+/coverage/

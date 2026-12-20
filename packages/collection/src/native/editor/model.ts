@@ -23,7 +23,7 @@ export interface Field {
     preventDeletion?: boolean;
   };
 }
-export interface Template {
+interface Template {
   name: string;
   ord?: { val: number };
   config: {

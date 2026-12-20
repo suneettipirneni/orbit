@@ -100,13 +100,18 @@ export async function published(
   const binary =
     process.env.ORBIT_SYNC_BINARY ??
     fileURLToPath(new URL("../target/debug/orbit-sync", import.meta.url));
-  await promisify(execFile)(binary, ["--publish-blobs", relay], { env: blobs });
+  await promisify(execFile)(binary, ["--publish-blobs", relay], {
+    env: { ...blobs, LLVM_PROFILE_FILE: process.env.LLVM_PROFILE_FILE },
+  });
   assert.equal(bucket.size, readdirSync(objects).length);
   for (const id of readdirSync(objects))
     assert.deepEqual(bucket.get("/private/orbit/" + id), readFileSync(join(objects, id)));
   renameSync(objects, objects + ".offline");
   const live = await startRelay(cleanup, relay, Number(new URL(server.url).port), { blobs });
   await pair();
-  const run = (...args: string[]) => promisify(execFile)(binary, args, { env: blobs });
+  const run = (...args: string[]) =>
+    promisify(execFile)(binary, args, {
+      env: { ...blobs, LLVM_PROFILE_FILE: process.env.LLVM_PROFILE_FILE },
+    });
   return { ...seed, server: live, relay, bucket, run, blobs };
 }

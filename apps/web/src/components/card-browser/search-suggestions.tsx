@@ -109,7 +109,7 @@ export function SearchSuggestions({
     };
   }, [input, offset, anchor]);
   useLayoutEffect(() => {
-    if (active < 0) list.current?.scrollTo(0, 0);
+    if (active < 0 || !items[active]) list.current?.scrollTo(0, 0);
     else document.getElementById(id + "-" + active)?.scrollIntoView({ block: "nearest" });
   }, [active, items, id]);
 

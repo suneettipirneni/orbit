@@ -63,7 +63,7 @@ function mediaReferences(html: string): Ref[] {
   }
   return refs;
 }
-export function contentSide(core: CoreCollection, html: string, audio: Audio) {
+function contentSide(core: CoreCollection, html: string, audio: Audio) {
   const media = mediaReferences(html);
   const text = replaceAudio(
     html,

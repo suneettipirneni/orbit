@@ -30,6 +30,12 @@ pnpm --filter @orbit/mobile ios
 
 The first build generates the iOS project, installs pods and compiles the pinned Anki engine. Use a local native build because Expo Go lacks the OrbitAnki module. For an installed debug build, restart Metro with `pnpm --filter @orbit/mobile start`. Use `pnpm --filter @orbit/mobile ios --device` with a configured Apple development team for physical devices.
 
+## React Compiler and screen tests
+
+Expo enables React Compiler through `experiments.reactCompiler` in `app.json`. Run `pnpm --filter @orbit/mobile test:compiler` to export a production iOS bundle and check that Metro compiled representative screens. The check inspects readable JavaScript before Hermes bytecode generation.
+
+Run `pnpm --filter @orbit/mobile test` after building `@orbit/anki-core` to exercise the same screens without compiler memoization. These tests use temporary collections and substitute host controls, navigation and platform services. Use a simulator or a device for native layout, gestures and camera behavior.
+
 ## Native boundaries
 
 The [shared profile code](../../packages/anki-core/native/src/study/profile.rs)

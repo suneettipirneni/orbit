@@ -35,7 +35,8 @@ type Action =
   | { type: "matches"; ids: number[]; revision: number; emptyMessage?: string }
   | { type: "open"; panel: Panel; scheduleAction?: ScheduleChange["action"]; tagMode?: TagMode }
   | { type: "close" | "clear" | "submit" }
-  | { type: "saved" | "failed"; message: string; undo?: Undo; keepSelection?: boolean };
+  | { type: "saved"; message: string; undo?: Undo; keepSelection?: boolean }
+  | { type: "failed"; message: string };
 
 export function reduce(state: State, action: Action): State {
   switch (action.type) {

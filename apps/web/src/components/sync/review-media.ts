@@ -7,7 +7,7 @@
 
 import type { AnkiCardHandle, RenderedFace } from "@orbit/anki-renderer";
 import { reviewMedia, useReviewMediaAvailability } from "@orbit/study-sync/react";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { request } from "../../lib/api";
 import { mediaChannel } from "./media-channel";
 
@@ -21,7 +21,7 @@ export function useReviewMedia(
   face?: RenderedFace,
 ) {
   const [revision, installed] = useState(0);
-  const { keys: visible, names } = visibleMedia(question, face);
+  const { keys: visible, names } = useMemo(() => visibleMedia(question, face), [question, face]);
   useEffect(() => {
     if (!visible.size) return;
     const channel = mediaChannel();

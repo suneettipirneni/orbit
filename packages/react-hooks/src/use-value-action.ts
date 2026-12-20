@@ -1,3 +1,4 @@
+import { withCleanup } from "./with-cleanup";
 import { startTransition, useActionState, useLayoutEffect, useOptimistic, useRef } from "react";
 
 export type ValueAction<T> = (next: T, signal: AbortSignal) => void | Promise<void>;
@@ -13,13 +14,18 @@ export function useLatestAction<T>(action: ValueAction<T>, optimistic?: (next: T
   const [, submit, pending] = useActionState(
     async (_state: null, { next, signal }: { next: T; signal: AbortSignal }) => {
       if (signal.aborted) return null;
-      try {
-        await action(next, signal);
-      } catch (error) {
-        if (!signal.aborted) throw error;
-      } finally {
-        if (active.current?.signal === signal) active.current = null;
-      }
+      await withCleanup(
+        async () => {
+          try {
+            await action(next, signal);
+          } catch (error) {
+            if (!signal.aborted) throw error;
+          }
+        },
+        () => {
+          if (active.current?.signal === signal) active.current = null;
+        },
+      );
       return null;
     },
     null,

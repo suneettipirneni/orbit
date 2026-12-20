@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
@@ -5,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 
@@ -35,7 +35,7 @@ for (const [action, rating] of [
         ticket: view.ticket,
         presetId: view.assigned,
         changes: {
-          secondsToShowQuestion: 0.5,
+          secondsToShowQuestion: 1.5,
           secondsToShowAnswer: 0.5,
           answerAction: "ANSWER_ACTION_" + action,
           questionAction:
@@ -46,20 +46,22 @@ for (const [action, rating] of [
       core.close();
     }
     const app = await _electron.launch({
-      executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+      ...desktopLaunch,
       env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
     });
     try {
       const page = await app.firstWindow();
+      await using _coverage = await rendererCoverage(page);
       await page.getByRole("button", { name: "Default", exact: true }).click();
       const [review] = await Promise.all([
         waitForReviewer(app),
         page.getByRole("button", { name: "Study deck", exact: true }).click(),
       ]);
+      await using _reviewCoverage = await rendererCoverage(review);
       review.setDefaultTimeout(8000);
       const show = review.getByRole("button", { name: "Show answer", exact: true });
       await show.waitFor();
-      await review.waitForTimeout(700);
+      await review.waitForTimeout(1800);
       assert.equal(await show.isVisible(), true, "Auto advance must start disabled");
       await review.keyboard.press("Shift+A");
       await review.getByRole("button", { name: "Auto advance on", exact: true }).waitFor();
@@ -80,11 +82,11 @@ for (const [action, rating] of [
         await review.getByRole("button", { name: "Auto advance on", exact: true }).click();
       } else {
         await review
-          .frameLocator('iframe[title="Study card"]')
+          .frameLocator('iframe[title="Study card"]:not([inert] *)')
           .getByText("Second automatic card", { exact: true })
           .waitFor();
         await review.getByRole("button", { name: "Auto advance on", exact: true }).click();
-        await review.waitForTimeout(700);
+        await review.waitForTimeout(1800);
         assert.equal(await show.isVisible(), true, "Stopping must cancel the next side timer");
       }
     } finally {

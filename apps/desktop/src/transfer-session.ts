@@ -1,3 +1,4 @@
+import { withHandlers } from "./command-handlers.ts";
 import { dirname, join } from "node:path";
 import { openAnkiImportLog } from "@orbit/anki-renderer/node";
 import type { Call, Commands } from "@orbit/contracts";
@@ -71,32 +72,27 @@ export function transferSession(service: Call, changed: () => void) {
     return null;
   }
 
-  const call: Call = (command, input) => {
-    type Output = Promise<Commands[typeof command]["output"]>;
-    if (command === "importPreparedFile") return exclusive(() => run(input as Prepared)) as Output;
-    if (command === "workspacePrompt")
-      return service("workspacePrompt", {}).then(
-        (upstream) => upstream ?? prompts.current,
-      ) as Output;
-    if (
-      command === "answerWorkspacePrompt" &&
-      "ticket" in input &&
-      input.ticket === prompts.current?.ticket
-    )
-      return service("workspacePrompt", {}).then((upstream) => {
-        if (upstream) throw Error("Another workspace action needs attention first.");
-        prompts.answer(input as Commands["answerWorkspacePrompt"]["input"]);
-        return null;
-      }) as Output;
-    if (command === "importRows" && "group" in input && receipt && receipt.token === input.token) {
+  const call = withHandlers(service, {
+    importPreparedFile: (input) => exclusive(() => run(input)),
+    async workspacePrompt() {
+      return (await service("workspacePrompt", {})) ?? prompts.current;
+    },
+    async answerWorkspacePrompt(input) {
+      if (input.ticket !== prompts.current?.ticket) return service("answerWorkspacePrompt", input);
+      // A collection prompt can arrive while our import dialog is open.
+      if (await service("workspacePrompt", {}))
+        throw Error("Another workspace action needs attention first.");
+      prompts.answer(input);
+      return null;
+    },
+    async importRows(input) {
+      if (!receipt || receipt.token !== input.token) return service("importRows", input);
       const current = receipt;
-      return current.log.rows(input.group, input.offset).then((rows) => {
-        if (receipt !== current) throw Error("These import results expired.");
-        return rows;
-      }) as Output;
-    }
-    return service(command, input);
-  };
+      const rows = await current.log.rows(input.group, input.offset);
+      if (receipt !== current) throw Error("These import results expired.");
+      return rows;
+    },
+  });
   function invalidate() {
     generation++;
     receipt = undefined;

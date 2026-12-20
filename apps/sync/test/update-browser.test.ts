@@ -7,7 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "a grade survives reload, server upgrade, history mismatch and storage recovery",
@@ -56,7 +56,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(7000);
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     const status = page

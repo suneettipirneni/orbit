@@ -1,10 +1,10 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
@@ -39,16 +39,18 @@ for (const seconds of [0, 2]) {
       core.close();
     }
     const app = await _electron.launch({
-      executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+      ...desktopLaunch,
       env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
     });
     try {
       const page = await app.firstWindow();
+      await using _coverage = await rendererCoverage(page);
       await page.getByRole("button", { name: "Default", exact: true }).click();
       const [review] = await Promise.all([
         waitForReviewer(app),
         page.getByRole("button", { name: "Study deck", exact: true }).click(),
       ]);
+      await using _reviewCoverage = await rendererCoverage(review);
       review.setDefaultTimeout(8000);
       const frame = review.frameLocator('iframe[title="Study card"]');
       const input = frame.locator("#typeans");

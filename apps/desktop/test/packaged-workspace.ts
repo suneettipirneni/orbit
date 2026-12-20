@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import { verifyStudyPreferences } from "./study-preferences.ts";
 import assert from "node:assert/strict";
@@ -9,7 +10,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 
 function processes() {
   return execFileSync("ps", ["-ww", "-axo", "pid=,ppid=,command="], { encoding: "utf8" })
@@ -44,7 +44,7 @@ try {
     await collection.close();
   }
   const runtime = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: base, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" } as Record<
       string,
       string
@@ -53,6 +53,7 @@ try {
   let observed: ReturnType<typeof descendants> = [];
   try {
     const page = await runtime.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     await verifyStudyPreferences(page);
     await page.getByRole("button", { name: "Runtime verification", exact: true }).click();
     await page.getByRole("button", { name: "Pin deck", exact: true }).waitFor();
@@ -62,7 +63,7 @@ try {
     await review.waitForURL((url) => url.pathname === "/study-review");
     await review.getByRole("button", { name: "Show answer", exact: true }).click();
     await review
-      .frameLocator('iframe[title="Study card"]')
+      .frameLocator('iframe[title="Study card"]:not([inert] *)')
       .locator("#qa")
       .filter({ hasText: "Saturn" })
       .waitFor();
@@ -74,7 +75,7 @@ try {
     await editor.getByRole("button", { name: "Save changes", exact: true }).click();
     await editor.waitFor({ state: "hidden" });
     await review
-      .frameLocator('iframe[title="Study card"]')
+      .frameLocator('iframe[title="Study card"]:not([inert] *)')
       .locator("#qa")
       .filter({ hasText: "Saturn has visible rings." })
       .waitFor();

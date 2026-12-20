@@ -7,6 +7,7 @@
     "start": "expo start",
     "ios": "expo run:ios",
     "test": "node --test test/*.test.ts",
+    "test:compiler": "node test/compiler.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {
@@ -43,8 +44,10 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@orbit/anki-core": "workspace:*",
     "@react-native/metro-config": "0.88.2",
     "@types/react": "^19.2.0",
+    "react-test-renderer": "19.3.0",
     "typescript": "^5.9.3"
   }
 }

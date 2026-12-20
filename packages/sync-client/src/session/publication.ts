@@ -12,7 +12,7 @@
 // both the new data through 41 and the reason we stopped there.
 
 import type { WritableStore } from "../store.ts";
-import type { SyncAdapter, SyncCounts, SyncPage, SyncRecovery, SyncState } from "./types.ts";
+import type { SyncAdapter, SyncCounts, SyncPage, RecoveryReason, SyncState } from "./types.ts";
 
 export interface Readers {
   status: WritableStore<SyncState>;
@@ -42,7 +42,7 @@ export function publishPage(
   readers: Readers,
   page: SyncPage,
   counts: SyncCounts,
-  recovery: SyncRecovery | undefined,
+  recovery: RecoveryReason | undefined,
 ) {
   const prior = readers.status.getSnapshot();
   const confirmed = !recovery && !page.interrupted;

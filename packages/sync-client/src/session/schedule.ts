@@ -8,7 +8,7 @@
 //    outdated server   -> check once a minute for an upgrade
 //    needs user action -> no request until an explicit retry
 
-import type { SyncPage, SyncRecovery } from "./types.ts";
+import type { SyncPage, RecoveryReason } from "./types.ts";
 
 const immediate = { delay: 0, wait: false };
 const idlePoll = { delay: 20, wait: true };
@@ -36,7 +36,7 @@ export function createSchedule() {
       const delay = Math.min(60_000, 500 * 2 ** Math.min(failures, 7));
       return { delay: delay * (0.75 + Math.random() / 2), wait: false };
     },
-    received(page: SyncPage, recovery: SyncRecovery | undefined, pending: number) {
+    received(page: SyncPage, recovery: RecoveryReason | undefined, pending: number) {
       if (!page.interrupted) failures = 0;
       if (recovery) {
         if (recovery.updateRequired === "server") {

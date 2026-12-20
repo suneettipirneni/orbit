@@ -1,3 +1,4 @@
+import { isRecord, safeInteger } from "./validation.ts";
 import { startCardFrameServer } from "@orbit/anki-renderer/node";
 import type { LayoutChange, LayoutPreview } from "@orbit/contracts";
 
@@ -41,15 +42,16 @@ export function validLayout(value: unknown): value is LayoutChange {
     )
   );
 }
-export function validPreview(v: LayoutPreview) {
+export function validPreview(v: unknown): v is LayoutPreview {
   return (
+    isRecord(v) &&
     validLayout(v) &&
-    Number.isSafeInteger(v.index) &&
+    safeInteger(v.index) &&
     v.index >= 0 &&
     v.index < v.templates.length &&
-    Number.isSafeInteger(v.ordinal) &&
+    safeInteger(v.ordinal) &&
     v.ordinal >= 0 &&
-    Number.isSafeInteger(v.noteId) &&
+    safeInteger(v.noteId) &&
     (v.side === "question" || v.side === "answer") &&
     Array.isArray(v.values) &&
     v.values.every((t) => typeof t === "string") &&

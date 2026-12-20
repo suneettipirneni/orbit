@@ -1,4 +1,4 @@
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { cards, study, report } from "./collection";
@@ -44,18 +44,25 @@ export function useDeletion(target: Target, onDeleted: () => void) {
   function remove(id: string) {
     return openDialog(async (signal) => {
       setPending(true);
-      try {
-        const preview: Preview = JSON.parse(await study.deletionPreview(target, id));
-        if (signal.aborted) return;
-        const approved = await confirm(target, preview, target === "deck" && id === "1");
-        if (!approved || signal.aborted) return;
-        await write(() => study.confirmDeletion(target, id, preview.revision));
-        if (!signal.aborted) onDeleted();
-      } catch (error) {
-        if (!signal.aborted) report(error);
-      } finally {
-        if (!signal.aborted) setPending(false);
-      }
+      const clear = target === "deck" && id === "1";
+      await withCleanup(
+        async () => {
+          try {
+            const preview: Preview = JSON.parse(await study.deletionPreview(target, id));
+            if (signal.aborted) return;
+            const approved = await confirm(target, preview, clear);
+            if (!approved) return;
+            if (signal.aborted) return;
+            await write(() => study.confirmDeletion(target, id, preview.revision));
+            if (!signal.aborted) onDeleted();
+          } catch (error) {
+            if (!signal.aborted) report(error);
+          }
+        },
+        () => {
+          if (!signal.aborted) setPending(false);
+        },
+      );
     });
   }
   return { pending, remove };

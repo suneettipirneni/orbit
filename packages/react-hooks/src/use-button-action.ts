@@ -1,3 +1,4 @@
+import { withCleanup } from "./with-cleanup";
 import { useLayoutEffect, useOptimistic, useRef, useTransition } from "react";
 
 export type ButtonAction = (signal: AbortSignal) => void | Promise<unknown>;
@@ -24,7 +25,7 @@ export function useButtonAction() {
     if (!controller) return false;
     let result: unknown;
     try {
-      result = handler?.();
+      if (handler) result = handler();
     } catch (error) {
       active.current = null;
       throw error;
@@ -34,14 +35,21 @@ export function useButtonAction() {
       return true;
     }
     start(async () => {
-      try {
-        if (isPromise(result)) await result;
-        if (!controller.signal.aborted) await action?.(controller.signal);
-      } catch (error) {
-        if (!controller.signal.aborted) throw error;
-      } finally {
-        active.current = null;
-      }
+      await withCleanup(
+        async () => {
+          try {
+            if (isPromise(result)) await result;
+            if (action) {
+              if (!controller.signal.aborted) await action(controller.signal);
+            }
+          } catch (error) {
+            if (!controller.signal.aborted) throw error;
+          }
+        },
+        () => {
+          active.current = null;
+        },
+      );
     });
     return true;
   }
@@ -60,11 +68,14 @@ export function useButtonAction() {
   async function openDialog(action: ButtonAction) {
     const controller = claim();
     if (!controller) return;
-    try {
-      await action(controller.signal);
-    } finally {
-      active.current = null;
-    }
+    await withCleanup(
+      async () => {
+        await action(controller.signal);
+      },
+      () => {
+        active.current = null;
+      },
+    );
   }
   return { pending, activate, run, openDialog };
 }

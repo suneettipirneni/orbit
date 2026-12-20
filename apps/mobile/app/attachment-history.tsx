@@ -1,4 +1,4 @@
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { useAttachmentHistory } from "@orbit/study-sync/react";
 import { File } from "expo-file-system";
 import { Stack, router } from "expo-router";
@@ -42,13 +42,16 @@ function Versions() {
       setError(undefined);
       try {
         const copy = new File(await attachments.export(cursor, digest));
-        try {
-          if (!signal.aborted) await shareAsync(copy.uri);
-        } finally {
-          // The share sheet needs the file through dismissal, even when
-          // cancelled. Only this cache copy is disposable.
-          if (copy.exists) copy.delete();
-        }
+        await withCleanup(
+          async () => {
+            if (!signal.aborted) await shareAsync(copy.uri);
+          },
+          () => {
+            // The share sheet needs the file through dismissal, even when
+            // cancelled. Only this cache copy is disposable.
+            if (copy.exists) copy.delete();
+          },
+        );
       } catch {
         setError("Couldn’t share this copy. Try another device.");
       }

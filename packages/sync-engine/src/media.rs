@@ -14,7 +14,7 @@
 
 use crate::{
     log::storage_error,
-    protocol::{valid_hex, Entry},
+    protocol::{valid_hex, Entry, Payload},
 };
 use http::{HeaderMap, StatusCode};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -140,8 +140,7 @@ impl Hints {
                 entries.push(Entry {
                     cursor: row.get(0).map_err(storage_error)?,
                     id: row.get(1).map_err(storage_error)?,
-                    body: Some(body),
-                    echo: None,
+                    payload: Payload::Body(body),
                     verdict: None,
                 });
             }

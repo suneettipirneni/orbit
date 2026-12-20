@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { manage, verifier } from "../pairing/grants.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 import { join } from "node:path";
 
 test(
@@ -32,7 +32,7 @@ test(
         await engine.closed;
         await api.close();
       });
-      const page = await browser.newPage();
+      const page = await openPage(cleanup, browser);
       page.setDefaultTimeout(6000);
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("response", (res) => {

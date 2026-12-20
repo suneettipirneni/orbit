@@ -170,36 +170,33 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       }
     });
   }
+  async function applyRating(grade: Grade | undefined, signal: AbortSignal) {
+    if (grade && turn) {
+      // Acknowledge the accepted rating without delaying or failing the grade.
+      void impactAsync(gradeImpact[grade]).catch(() => {});
+      if (!reduceMotion) select({ id: turn.id, grade });
+      // Save immediately, but let rating feedback finish before nextTurn
+      // issues another card and starts its timer.
+      const [steps] = await Promise.all([
+        answer.run({ id: turn.id, grade }),
+        reduceMotion
+          ? undefined
+          : new Promise<void>((resolve) => setTimeout(resolve, ratingFeedbackMs)),
+      ]);
+      if (signal.aborted) return;
+      count((n) => n + 1);
+      setReceipts((local) => reviewSteps(local, steps, "grade"));
+    } else if (!grade && latest) {
+      await undoRating.run(latest);
+      if (signal.aborted) return;
+      count((n) => n - 1);
+      setReceipts((local) => local.filter((step) => step !== latest));
+    }
+    if (!signal.aborted) await load();
+  }
   function rate(grade?: Grade) {
     if (change) return;
-    run(async (signal) => {
-      try {
-        if (grade && turn) {
-          // Acknowledge the accepted rating without delaying or failing the grade.
-          void impactAsync(gradeImpact[grade]).catch(() => {});
-          if (!reduceMotion) select({ id: turn.id, grade });
-          // Save immediately, but let rating feedback finish before nextTurn
-          // issues another card and starts its timer.
-          const [steps] = await Promise.all([
-            answer.run({ id: turn.id, grade }),
-            reduceMotion
-              ? undefined
-              : new Promise<void>((resolve) => setTimeout(resolve, ratingFeedbackMs)),
-          ]);
-          if (signal.aborted) return;
-          count((n) => n + 1);
-          setReceipts((local) => reviewSteps(local, steps, "grade"));
-        } else if (!grade && latest) {
-          await undoRating.run(latest);
-          if (signal.aborted) return;
-          count((n) => n - 1);
-          setReceipts((local) => local.filter((step) => step !== latest));
-        }
-        if (!signal.aborted) await load();
-      } catch (e) {
-        fail(message(e));
-      }
-    });
+    run((signal) => applyRating(grade, signal).catch((error) => fail(message(error))));
   }
   return (
     <>

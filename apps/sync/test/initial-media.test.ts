@@ -13,7 +13,7 @@ import test from "node:test";
 import { openCollection, openMediaJournal } from "@orbit/anki-core";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { digest } from "../pairing/format.ts";
-import { grade } from "./fixture.ts";
+import { openPage, grade } from "./fixture.ts";
 import { audio, photo, seeded } from "./initial-media-fixture.ts";
 
 test("missing media never gates first study, becomes a deletion or hides another file behind a broken download", async (t) => {
@@ -217,7 +217,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage();
+    const page = await openPage(cleanup, browser);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(7000);

@@ -1,4 +1,5 @@
-import { accountFile, installSyncAccount } from "./sync-account.ts";
+import { accountFile } from "./account-storage.ts";
+import { installSyncAccount } from "./sync-account.ts";
 import { installCardNetworkPolicy } from "./card-network.ts";
 import { startDesktopCollection } from "./collection-process.ts";
 import { clozeExecutable, installClozeSuggestion } from "./cloze-suggestion.ts";

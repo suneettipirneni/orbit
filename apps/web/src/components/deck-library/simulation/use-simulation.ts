@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import type { RunAction } from "@orbit/react-hooks";
 import { useOptimistic, useReducer } from "react";
 import type { PresetSimulation, SimulationResult } from "@orbit/contracts";
@@ -30,19 +31,24 @@ export function useSimulation(runAction: RunAction) {
         ...(estimating ? { estimate: undefined } : { forecast: undefined }),
       });
 
-      try {
-        if (estimating) {
-          const result = await request("estimatePresetRetention", payload, signal);
-          patch({ estimate: { input: payload, ...result } });
-        } else {
-          const result = await request("simulateDeckPreset", payload, signal);
-          patch({ forecast: { input: payload, result } });
-        }
-      } catch (error) {
-        patch({ error: (error as Error).message });
-      } finally {
-        patch({ job: undefined, stopping: false });
-      }
+      await withCleanup(
+        async () => {
+          try {
+            if (estimating) {
+              const result = await request("estimatePresetRetention", payload, signal);
+              patch({ estimate: { input: payload, ...result } });
+            } else {
+              const result = await request("simulateDeckPreset", payload, signal);
+              patch({ forecast: { input: payload, result } });
+            }
+          } catch (error) {
+            patch({ error: (error as Error).message });
+          }
+        },
+        () => {
+          patch({ job: undefined, stopping: false });
+        },
+      );
     });
   }
   async function stop() {

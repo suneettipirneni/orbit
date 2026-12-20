@@ -52,7 +52,8 @@ export function useEditableNote(initial: Load) {
           : prev,
       );
     } catch (e) {
-      setResult((prev) => ({ ...prev, error: (e as Error).message }));
+      const error = (e as Error).message;
+      setResult((prev) => ({ ...prev, error }));
     }
   }
   return { ...result, templatesSaved };

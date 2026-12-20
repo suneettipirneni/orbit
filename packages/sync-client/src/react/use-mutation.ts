@@ -29,7 +29,8 @@ export function useMutation<I, O>(
       try {
         await task;
       } catch (reason) {
-        if (id === sequence.current) setError(() => reason);
+        const failure = reason;
+        if (id === sequence.current) setError(() => failure);
       }
     });
     return task;

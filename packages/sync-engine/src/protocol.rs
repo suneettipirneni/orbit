@@ -89,17 +89,50 @@ pub struct Packet {
     pub id: String,
     pub body: String,
 }
-#[derive(Serialize)]
+/// An echo can only refer to bytes submitted in this exchange. It never
+/// carries a replacement body, including when the page is Base64 encoded.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Payload {
+    Body(String),
+    Echo,
+}
+
 pub struct Entry {
     pub cursor: i64,
     pub id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub body: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub echo: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payload: Payload,
     pub verdict: Option<String>,
 }
+
+impl Entry {
+    pub fn body(&self) -> Option<&str> {
+        match &self.payload {
+            Payload::Body(body) => Some(body),
+            Payload::Echo => None,
+        }
+    }
+}
+
+// Keep the flat wire shape. Older clients distinguish an omitted echo
+// from a present flag and reject even an explicit false.
+impl Serialize for Entry {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut row =
+            serializer.serialize_struct("Entry", 3 + usize::from(self.verdict.is_some()))?;
+        row.serialize_field("cursor", &self.cursor)?;
+        row.serialize_field("id", &self.id)?;
+        match &self.payload {
+            Payload::Body(body) => row.serialize_field("body", body)?,
+            Payload::Echo => row.serialize_field("echo", &true)?,
+        }
+        if let Some(verdict) = &self.verdict {
+            row.serialize_field("verdict", verdict)?;
+        }
+        row.end()
+    }
+}
+
 #[derive(Serialize)]
 pub struct Checkpoints {
     pub end: String,

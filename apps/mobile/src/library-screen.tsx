@@ -3,7 +3,7 @@ import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
 import { SyncNotice } from "./sync-notice";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { useProfilePause } from "@orbit/sync-client/react";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
@@ -17,7 +17,8 @@ import { Alert, Text, View } from "react-native";
 import { db, study, due, report } from "./collection";
 import { useLibrary } from "./use-library";
 import { managePairing } from "./pairing";
-import { Queue, PlanetPair, Session, Today } from "./decks";
+import { Queue } from "./deck-list";
+import { PlanetPair, Session, Today } from "./decks";
 import { OrbitPlanet } from "./artwork";
 import { Button, LoadError, Skeleton, color, s } from "./ui";
 
@@ -64,13 +65,16 @@ function Decks({ library }: { library: boolean }) {
     }
     const start = (keep: boolean) =>
       run(async () => {
-        try {
-          const result = await write(() => db.importDeck(uri, keep));
-          const { added, skipped } = JSON.parse(result);
-          Alert.alert("Import complete", added + " notes added, " + skipped + " skipped.");
-        } finally {
-          dispose();
-        }
+        await withCleanup(
+          async () => {
+            const result = await write(() => db.importDeck(uri, keep));
+            const { added, skipped } = JSON.parse(result);
+            Alert.alert("Import complete", added + " notes added, " + skipped + " skipped.");
+          },
+          () => {
+            dispose();
+          },
+        );
       });
     Alert.alert(
       "Import " + name + "?",

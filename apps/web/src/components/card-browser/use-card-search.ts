@@ -1,4 +1,4 @@
-import { pendingRead, readResult } from "@orbit/react-hooks";
+import { pendingRead, readResult, withCleanup } from "@orbit/react-hooks";
 import {
   startTransition,
   use,
@@ -345,29 +345,34 @@ export function useCardSearch(
     extensionDirection.current = direction;
     const extension = pendingRead<void>();
     dispatch({ type: "extending", base, source: extension.promise });
-    try {
-      const result = await request(
-        search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
-        {
-          query: search.query,
-          scope: search.scope,
-          page,
-          includeRetrievability,
-          ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
-          ...(search.sort ? { sort: search.sort } : {}),
-        },
-        controller.signal,
-      );
-      if (!controller.signal.aborted) dispatch({ type: "extended", base, result });
-    } catch (error) {
-      if (!controller.signal.aborted)
-        dispatch({ type: "extensionFailed", base, error: (error as Error).message });
-    } finally {
-      extension.resolve();
-      if (extensionRequest.current === controller) {
-        extensionRequest.current = null;
-      }
-    }
+    await withCleanup(
+      async () => {
+        try {
+          const result = await request(
+            search.mode === "cards" ? "browseCardGrid" : "browseNoteGrid",
+            {
+              query: search.query,
+              scope: search.scope,
+              page,
+              includeRetrievability,
+              ...(search.mode === "cards" ? { includeAnswer } : { includeFaces }),
+              ...(search.sort ? { sort: search.sort } : {}),
+            },
+            controller.signal,
+          );
+          if (!controller.signal.aborted) dispatch({ type: "extended", base, result });
+        } catch (error) {
+          if (!controller.signal.aborted)
+            dispatch({ type: "extensionFailed", base, error: (error as Error).message });
+        }
+      },
+      () => {
+        extension.resolve();
+        if (extensionRequest.current === controller) {
+          extensionRequest.current = null;
+        }
+      },
+    );
   }
   const initial =
     visit.request &&

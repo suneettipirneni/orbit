@@ -1,7 +1,7 @@
 import type { Commands } from "@orbit/contracts";
 
 export type Snapshot = { values: string[]; tags: string };
-export type NextDraft = Commands["createNextNote"]["output"];
+type NextDraft = Commands["createNextNote"]["output"];
 
 export interface EntryControls {
   copying: boolean;

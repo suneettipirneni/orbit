@@ -15,7 +15,7 @@
 use super::Log;
 use crate::{
     blob::{BlobHistory, BlobStore},
-    protocol::{Entry, Page},
+    protocol::{Entry, Page, Payload},
 };
 use http::StatusCode;
 use rusqlite::{params, Connection, Error::InvalidQuery};
@@ -111,12 +111,11 @@ pub struct PendingPage(pub(super) Page);
 
 impl PendingPage {
     fn needs_blobs(&self) -> bool {
-        self.0.changes.iter().chain(&self.0.preview).any(|entry| {
-            entry
-                .body
-                .as_ref()
-                .is_some_and(|body| body.starts_with('@'))
-        })
+        self.0
+            .changes
+            .iter()
+            .chain(&self.0.preview)
+            .any(|entry| entry.body().is_some_and(|body| body.starts_with('@')))
     }
 
     pub fn into_local(self) -> std::result::Result<Page, Self> {
@@ -159,12 +158,8 @@ async fn resolve_entries(
     store: &BlobStore,
 ) -> std::result::Result<(), StatusCode> {
     for entry in entries {
-        if let Some(id) = entry
-            .body
-            .as_deref()
-            .and_then(|body| body.strip_prefix('@'))
-        {
-            entry.body = Some(hex::encode(
+        if let Some(id) = entry.body().and_then(|body| body.strip_prefix('@')) {
+            entry.payload = Payload::Body(hex::encode(
                 store.get(id).await.map_err(|_| StatusCode::BAD_GATEWAY)?,
             ));
         }

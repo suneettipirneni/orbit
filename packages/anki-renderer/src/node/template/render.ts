@@ -7,11 +7,7 @@ import {
   type ExportRenderDiagnostics,
 } from "./diagnostics.ts";
 import { parseTemplate } from "./parser.ts";
-export {
-  UnsupportedExportRenderError,
-  createExportRenderDiagnostics,
-  type ExportRenderDiagnostics,
-} from "./diagnostics.ts";
+export { UnsupportedExportRenderError, createExportRenderDiagnostics } from "./diagnostics.ts";
 
 export interface ExportCardInput {
   questionTemplate: string;

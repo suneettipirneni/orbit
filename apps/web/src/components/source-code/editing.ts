@@ -13,13 +13,7 @@ export const completionKey = new PluginKey<{ match: Match; index: number } | nul
   "orbitSourceCompletion",
 );
 
-export function insertSource(
-  view: EditorView,
-  from: number,
-  to: number,
-  text: string,
-  kind: SourceKind,
-) {
+function insertSource(view: EditorView, from: number, to: number, text: string, kind: SourceKind) {
   const { state } = view;
   const token = tokenFor(text, kind);
   const tr = token

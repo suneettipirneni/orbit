@@ -1,16 +1,17 @@
-import { validLimitPolicies } from "@orbit/contracts";
-import type { Commands } from "@orbit/contracts";
+import { validOperationTicket } from "./operation-ticket.ts";
+import { validLimitPolicies, type Commands } from "@orbit/contracts";
+import { isRecord } from "./validation.ts";
 
 type LimitsInput = Commands["saveDeckLimits"]["input"];
 const limit = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 9999;
 
-export function validDeckLimits(input: LimitsInput) {
+export function validDeckLimits(input: Record<string, unknown>): input is LimitsInput {
+  if (!validOperationTicket(input.ticket)) return false;
   if ("policy" in input && !validLimitPolicies(input.policy)) return false;
   const overrides = input.overrides;
   if (
-    !overrides ||
-    typeof overrides !== "object" ||
+    !isRecord(overrides) ||
     !(["deckNew", "deckReview", "todayNew", "todayReview"] as const).every(
       (key) => overrides[key] === null || limit(overrides[key]),
     )
