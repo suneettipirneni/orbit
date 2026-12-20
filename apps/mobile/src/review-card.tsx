@@ -25,19 +25,15 @@ import { scheduleOnRN } from "react-native-worklets";
 import { grades, type Grade, type Turn } from "./collection";
 import { ReadingCard } from "./face";
 import { BackCard } from "./review-stack";
-import {
-  flight,
-  stackLayers,
-  swipeDirections,
-  swipePreview,
-  type SwipePreview,
-} from "./review-swipe";
+import { flight, swipeDirections, swipePreview, type SwipePreview } from "./review-swipe";
 import { color, Icon, reviewTints, s } from "./ui";
 
 const spring = { stiffness: 275, damping: 25, mass: 0.86 };
 
 type ReviewCardProps = {
   turn: Turn;
+  layers: number[];
+  step: number;
   spacious: boolean;
   solid: boolean;
   revealed: boolean;
@@ -49,6 +45,8 @@ type ReviewCardProps = {
 
 export function ReviewCard({
   turn,
+  layers,
+  step,
   spacious,
   solid,
   revealed,
@@ -66,8 +64,6 @@ export function ReviewCard({
   const deal = useSharedValue(reduced ? 0 : 1);
   const exit = useSharedValue(0);
   const velocity = useSharedValue({ x: 0, y: 0 });
-  const step = height < 580 ? 2 : 3.5;
-  const layers = stackLayers(turn.remaining);
   const lift = useDerivedValue(() => {
     const drag = Math.hypot(x.get(), y.get());
     return Math.min(1, Math.max(exit.get(), drag / 230)) * 0.8;
@@ -172,7 +168,7 @@ export function ReviewCard({
 
   return (
     <GestureHandlerRootView>
-      <View style={{ flex: 1, marginBottom: step * layers.length }}>
+      <View style={{ flex: 1 }}>
         {layers.map((level) => (
           <BackCard key={level} level={level} lift={lift} step={step} solid={solid} />
         ))}
@@ -189,12 +185,15 @@ export function ReviewCard({
             <GlassView pointerEvents="none" glassEffectStyle="regular" style={styles.surface} />
           )}
           <GestureDetector gesture={cardGesture}>
-            <ReadingCard
-              spacious={spacious}
-              face={turn.face}
-              revealed={revealed}
-              onFits={setFits}
-            />
+            {/* Keep a stable hit target across native, web and loading faces. */}
+            <View collapsable={false} style={{ flex: 1 }}>
+              <ReadingCard
+                spacious={spacious}
+                face={turn.face}
+                revealed={revealed}
+                onFits={setFits}
+              />
+            </View>
           </GestureDetector>
           {swipe && revealed && !fits && (
             <GestureDetector gesture={handlePan}>
