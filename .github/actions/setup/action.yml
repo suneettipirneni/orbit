@@ -23,6 +23,9 @@ runs:
         rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
         export RUSTUP_TOOLCHAIN=1.99.0
         echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+        # Turbo hashes this Cargo input. Match rust-cache even on runners
+        # that only download compiled artifacts and skip the Cargo cache.
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
         echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
         host="$(uname -sm)-$(node -v)-$(rustc -V | cut -d' ' -f2)"
         if [[ "$RUNNER_OS" == macOS ]]; then
