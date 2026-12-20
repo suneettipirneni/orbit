@@ -58,6 +58,8 @@ test("iPhone landscape puts reveal and ratings on the side and preserves the ans
     item.findAllByType("Image").some((image) => image.props.systemName === "eye.fill"),
   );
   assert.ok(button);
+  const controls = () => all("Host").find((host) => host.findAllByType("Button").length);
+  assert.equal(controls().props.style.flex, 1);
   assert.equal(all("Gauge").length, 0);
   const tap = all("GestureDetector").find((node) => node.props.gesture.enabled)?.props.gesture;
   assert.ok(tap?.onActivate);
@@ -66,6 +68,7 @@ test("iPhone landscape puts reveal and ratings on the side and preserves the ans
   const ratings = () => all("Button").filter((item) => item.findAllByType("Image").length);
   assert.equal(ratings().length, 4);
   assert.equal(ratings()[0].parent.type, "VStack");
+  assert.equal(controls().props.style.flex, 1);
   await resize(390, height);
   assert.equal(all("Gauge").length, 1);
   assert.equal(ratings()[0].parent.type, "HStack");

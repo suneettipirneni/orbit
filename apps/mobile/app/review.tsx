@@ -2,7 +2,7 @@ import { useWatchReview } from "../src/use-watch-review";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { usePreference } from "../src/preferences";
 import { handoffMessages, useReviewHandoff } from "@orbit/study-sync/react";
-import { maxFlightMs } from "../src/review-swipe";
+import { maxFlightMs, stackLayers } from "../src/review-swipe";
 import { retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
@@ -129,6 +129,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const { width, height, fontScale } = useWindowDimensions();
   const safeWidth = width - left - right;
   const spacious = safeWidth >= 640 && height >= 530;
+  const layers = stackLayers(remaining);
+  const step = height < 580 ? 2 : 3.5;
   const sideControls = Platform.OS === "ios" && !Platform.isPad && width > height;
   const compactRatings =
     sideControls || height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
@@ -260,6 +262,16 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     showAnswer,
     rate,
   );
+  const mediaNotice = turn && !change && (
+    <ReviewMediaNotice
+      key={turn.id}
+      face={turn.face}
+      revealed={revealed}
+      busy={busy}
+      deferCard={deferCard}
+    />
+  );
+  const stackDepth = step * layers.length;
   return (
     <>
       <Stack.Screen
@@ -313,7 +325,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               {
                 flex: 1,
                 maxWidth: "100%",
-                flexDirection: sideControls && !change ? "row" : "column",
                 paddingTop: header + (short ? 4 : 8),
                 paddingBottom: Math.max(bottom, 16),
                 paddingLeft: 12 + left,
@@ -330,10 +341,19 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 remaining={turn.remaining}
               />
             )}
-            <View style={{ flex: 1, gap: 10 }}>
-              <View style={{ flex: 1 }}>
+            {/* Reserve the stack depth once so the rail and front face share both edges. */}
+            <View
+              style={{
+                flex: 1,
+                flexDirection: sideControls && !change ? "row" : "column",
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1, marginBottom: stackDepth }}>
                 <ReviewCard
                   key={turn.id}
+                  layers={layers}
+                  step={step}
                   turn={turn}
                   spacious={spacious}
                   solid={solid}
@@ -344,57 +364,50 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                   rate={rate}
                 />
               </View>
-              {!change && (
-                <ReviewMediaNotice
-                  key={turn.id}
-                  face={turn.face}
-                  revealed={revealed}
-                  busy={busy}
-                  deferCard={deferCard}
-                />
-              )}
-            </View>
-            <Animated.View
-              style={
-                sideControls && !change
-                  ? { width: 64, alignSelf: "center" }
-                  : !short && height > 520
-                    ? {
-                        width: "100%",
-                        maxWidth: revealed ? 620 : 420,
-                        alignSelf: "center",
-                        minHeight: compactRatings ? 56 : 94,
-                        justifyContent: "center",
-                      }
-                    : undefined
-              }
-              key={revealed ? "ratings" : "reveal"}
-              entering={showActions}
-            >
-              {change ? (
-                <View style={{ gap: 8 }}>
-                  <Text accessibilityRole="alert" style={[s.sub, { textAlign: "center" }]}>
-                    {change.message}
-                  </Text>
-                  <Button
-                    label={change.action}
-                    disabled={busy}
-                    press={() => run(() => load().catch((e) => fail(message(e))))}
+              {!sideControls && mediaNotice}
+              <Animated.View
+                style={
+                  sideControls && !change
+                    ? { width: 64, marginBottom: stackDepth, justifyContent: "center" }
+                    : !short && height > 520
+                      ? {
+                          width: "100%",
+                          maxWidth: revealed ? 620 : 420,
+                          alignSelf: "center",
+                          minHeight: compactRatings ? 56 : 94,
+                          justifyContent: "center",
+                        }
+                      : undefined
+                }
+                key={revealed ? "ratings" : "reveal"}
+                entering={showActions}
+              >
+                {change ? (
+                  <View style={{ gap: 8 }}>
+                    <Text accessibilityRole="alert" style={[s.sub, { textAlign: "center" }]}>
+                      {change.message}
+                    </Text>
+                    <Button
+                      label={change.action}
+                      disabled={busy}
+                      press={() => run(() => load().catch((e) => fail(message(e))))}
+                    />
+                  </View>
+                ) : (
+                  <StudyActions
+                    compact={compactRatings}
+                    vertical={sideControls}
+                    revealed={revealed}
+                    intervals={turn.intervals}
+                    busy={busy}
+                    selected={selected}
+                    reveal={showAnswer}
+                    rate={rate}
                   />
-                </View>
-              ) : (
-                <StudyActions
-                  compact={compactRatings}
-                  vertical={sideControls}
-                  revealed={revealed}
-                  intervals={turn.intervals}
-                  busy={busy}
-                  selected={selected}
-                  reveal={showAnswer}
-                  rate={rate}
-                />
-              )}
-            </Animated.View>
+                )}
+              </Animated.View>
+            </View>
+            {sideControls && mediaNotice}
           </View>
         </View>
       ) : (

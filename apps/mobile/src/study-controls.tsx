@@ -64,7 +64,11 @@ export function StudyActions({
             <VStack
               spacing={4}
               modifiers={[
-                frame({ maxWidth: Infinity, minHeight: compact ? 44 : 82 }),
+                frame(
+                  vertical
+                    ? { maxWidth: Infinity, maxHeight: Infinity }
+                    : { maxWidth: Infinity, minHeight: compact ? 44 : 82 },
+                ),
                 shadow({ radius: 1, y: 0.5, color: "#1921384D" }),
               ]}
             >
@@ -102,8 +106,8 @@ export function StudyActions({
   );
   return (
     <Host
-      matchContents={{ vertical: true }}
-      style={{ width: "100%" }}
+      matchContents={vertical ? false : { vertical: true }}
+      style={vertical ? { flex: 1 } : { width: "100%" }}
       modifiers={[dynamicTypeSize({ max: "xLarge" })]}
     >
       {revealed ? (
@@ -114,6 +118,7 @@ export function StudyActions({
           modifiers={[
             buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
             controlSize(vertical ? "small" : "large"),
+            ...(vertical ? [buttonBorderShape("roundedRectangle", 24)] : []),
             accessibilityLabel("Show answer"),
             tint(color.action),
             disabled(busy),
@@ -124,7 +129,7 @@ export function StudyActions({
               systemName="eye.fill"
               color="#ffffff"
               size={23}
-              modifiers={[frame({ maxWidth: Infinity, minHeight: 44 })]}
+              modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}
             />
           ) : (
             <Text
