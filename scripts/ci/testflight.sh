@@ -21,6 +21,11 @@ case "${1:-}" in
 
     # Reject a successful host-only archive before sending anything to Apple.
     app="$archive/Products/Applications/Orbit.app"
+    # Check Expo's generated host plist before uploading an internal build.
+    if [[ "$(plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool "$app/Info.plist")" != false ]]; then
+      echo "Review the archived encryption declaration against apps/mobile/README.md." >&2
+      exit 1
+    fi
     for bundle in "$app" "$app/PlugIns/OrbitWidgets.appex" "$app/Watch/OrbitWatch.app"; do
       codesign --verify --strict "$bundle"
       plutil -extract CFBundleIdentifier raw "$bundle/Info.plist"

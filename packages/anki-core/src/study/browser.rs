@@ -133,9 +133,9 @@ impl Backend {
                 .map(|node| text(&node["text"]))
                 .collect()
         };
-        Ok(
-            json!({"front":content("questionNodes")?,"back":content("answerNodes")?,"css":card["css"]}),
-        )
+        let (front, back) =
+            static_faces::prepare(content("questionNodes")?, content("answerNodes")?);
+        Ok(json!({"front":front,"back":back,"css":card["css"]}))
     }
 
     pub(super) fn detail(&self, id: &str) -> Result<Value, String> {

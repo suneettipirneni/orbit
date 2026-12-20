@@ -1,3 +1,4 @@
+import { scrollEdgeStyle, staticStudyStyle } from "./static-study-style.ts";
 import { reviewMedia } from "@orbit/study-sync";
 
 // Template fonts and background images use CSS URLs instead of HTML
@@ -31,6 +32,8 @@ export function cardDocument(side: string, css: string, dark: boolean) {
     css +
     " body.card{padding:20px;overflow-wrap:anywhere;margin:0}img,video,audio{max-width:100%}" +
     (dark ? "body.card{color:#eff0f3;background:transparent}.card .cloze{color:#80bfff}" : "") +
+    (side.startsWith('<div data-orbit-study="') ? staticStudyStyle : "") +
+    scrollEdgeStyle +
     '</style><body class="card ' +
     (dark ? "nightMode" : "") +
     '">' +

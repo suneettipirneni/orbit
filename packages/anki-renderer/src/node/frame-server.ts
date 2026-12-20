@@ -136,6 +136,7 @@ export async function startCardFrameServer(options: CardFrameOptions) {
           "/scheduling.js",
           "/playback.js",
           "/study-face.css",
+          "/review-edges.css",
           "/study-face.js",
         ].includes(path)
       )

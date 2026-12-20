@@ -26,3 +26,17 @@ test("card folders need only local files, including template fonts and literal s
   match(page.html, /base-uri 'none'/);
   match(page.html, /class="card nightMode"/);
 });
+
+test("only static study faces adopt Orbit's reading layout and adaptive hint colors", () => {
+  const css = ".card{background:#222;color:white}";
+  const prompt = '<span class="cloze">[term]</span>';
+  const html = cardDocument(
+    '<div data-orbit-study="question">' + prompt + "</div>",
+    css,
+    true,
+  ).html;
+  match(html, /align-content: safe center/);
+  match(html, /body.card.nightMode/);
+  ok(html.includes(prompt));
+  ok(!cardDocument(prompt, css, false).html.includes("align-content: safe center"));
+});
