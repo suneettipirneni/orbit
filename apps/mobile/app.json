@@ -10,6 +10,7 @@
       "bundleIdentifier": "app.orbitflashcards.mobile",
       "supportsTablet": true,
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true,
         "NSBluetoothAlwaysUsageDescription": "Let a nearby Apple Watch control your Orbit review when you enable Remote."
       },
