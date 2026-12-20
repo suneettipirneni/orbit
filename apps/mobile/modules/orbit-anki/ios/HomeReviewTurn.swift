@@ -19,7 +19,7 @@ struct HomeReviewTurn: Decodable, Sendable {
                 .replacingOccurrences(of: "&#39;", with: "'")
                 .replacingOccurrences(of: "&amp;", with: "&")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            return !plain.isEmpty && plain.count <= 320 ? plain : nil
+            return plain.isEmpty ? nil : plain
         }
 
         var plainQuestion: String? {
@@ -47,12 +47,12 @@ struct HomeReviewTurn: Decodable, Sendable {
 
     func snapshot(reviewed: Int, revealed: Bool, now: Date = .now) -> HomeReviewSnapshot {
         let sides = revealed ? face?.sides : nil
-        let fits = (sides?.0.count ?? 0) + (sides?.1.count ?? 0) <= 220
-        // A long or illustrated answer should never shrink a short prompt.
-        let question = revealed ? (fits ? sides?.0 : nil) : face?.plainQuestion
+        // Only the widget knows its available space. Keep the complete visible
+        // text even when we also prepare a scaled image for smaller layouts.
+        let question = revealed ? sides?.0 : face?.plainQuestion
         return HomeReviewSnapshot(nonce: UUID().uuidString, expires: now.addingTimeInterval(3600),
                                   reviewed: reviewed, remaining: remaining, question: question,
-                                  answer: fits ? sides?.1 : nil, intervals: revealed ? intervals : [],
+                                  answer: sides?.1, intervals: revealed ? intervals : [],
                                   revealed: revealed)
     }
 }

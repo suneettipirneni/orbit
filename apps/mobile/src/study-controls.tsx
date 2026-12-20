@@ -1,13 +1,4 @@
-import {
-  Button,
-  GlassEffectContainer,
-  Host,
-  HStack,
-  Image,
-  ProgressView,
-  Text,
-  VStack,
-} from "@expo/ui/swift-ui";
+import { Button, GlassEffectContainer, Host, HStack, Image, Text, VStack } from "@expo/ui/swift-ui";
 import {
   Animation,
   animation,
@@ -22,41 +13,17 @@ import {
   font,
   foregroundStyle,
   frame,
-  progressViewStyle,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
-import { useWindowDimensions, View, Text as Caption } from "react-native";
 
 import { ratingPressMs } from "@orbit/contracts/study-review";
 import { grades, type Grade } from "./collection";
 import { swipeDirections } from "./review-swipe";
-import { color, glassAvailable, reviewTints, s } from "./ui";
-
-export function StudyProgress({ answers, remaining }: { answers: number; remaining: number }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={answers + " reviewed, " + remaining + " remaining"}
-      style={s.row}
-    >
-      <Caption maxFontSizeMultiplier={1.3} style={s.caption}>
-        {answers} reviewed
-      </Caption>
-      <Host style={{ flex: 1, height: 12 }} alignment="center">
-        <ProgressView
-          value={answers / (answers + remaining)}
-          modifiers={[progressViewStyle("linear"), tint(color.blue)]}
-        />
-      </Host>
-      <Caption maxFontSizeMultiplier={1.3} style={s.caption}>
-        {remaining} remaining
-      </Caption>
-    </View>
-  );
-}
+import { color, glassAvailable, reviewTints } from "./ui";
 
 export function StudyActions({
-  twoRows,
+  compact,
+  vertical,
   revealed,
   intervals,
   busy,
@@ -64,7 +31,8 @@ export function StudyActions({
   rate,
   reveal,
 }: {
-  twoRows: boolean;
+  compact: boolean;
+  vertical: boolean;
   revealed: boolean;
   intervals: string[];
   busy: boolean;
@@ -72,13 +40,10 @@ export function StudyActions({
   rate: (grade: Grade) => void;
   reveal: () => void;
 }) {
-  const { height } = useWindowDimensions();
-  const rows = twoRows ? [0, 2] : [0];
-  const compact = height < 500 || rows.length > 1;
-  const actions = rows.map((start) => (
-    <HStack key={start} spacing={9}>
-      {grades.slice(start, start + 4 / rows.length).map((grade, index) => {
-        const i = start + index;
+  const Stack = vertical ? VStack : HStack;
+  const actions = (
+    <Stack spacing={vertical ? 6 : 9}>
+      {grades.map((grade, i) => {
         const chosen = selected === grade;
         const { label: name, icon } = swipeDirections[grade];
         return (
@@ -99,72 +64,79 @@ export function StudyActions({
             <VStack
               spacing={4}
               modifiers={[
-                frame({ maxWidth: Infinity, minHeight: compact ? 58 : 82 }),
+                frame({ maxWidth: Infinity, minHeight: compact ? 44 : 82 }),
                 shadow({ radius: 1, y: 0.5, color: "#1921384D" }),
               ]}
             >
+              <Image
+                systemName={icon}
+                size={compact ? 23 : 19}
+                color="#ffffff"
+                modifiers={[frame({ width: 23, height: 23 })]}
+              />
               {!compact && (
-                <Image
-                  systemName={icon}
-                  size={19}
-                  color="#ffffff"
-                  modifiers={[frame({ width: 23, height: 23 })]}
-                />
+                <>
+                  <Text
+                    modifiers={[
+                      font({ textStyle: "subheadline", design: "rounded", weight: "bold" }),
+                      foregroundStyle("#ffffff"),
+                    ]}
+                  >
+                    {name}
+                  </Text>
+                  <Text
+                    modifiers={[
+                      font({ textStyle: "footnote", design: "rounded", weight: "semibold" }),
+                      foregroundStyle("#ffffff"),
+                    ]}
+                  >
+                    {intervals[i]}
+                  </Text>
+                </>
               )}
-              <HStack spacing={5}>
-                {compact && <Image systemName={icon} size={14} color="#ffffff" />}
-                <Text
-                  modifiers={[
-                    font({ textStyle: "subheadline", weight: "semibold" }),
-                    foregroundStyle("#ffffff"),
-                  ]}
-                >
-                  {name}
-                </Text>
-              </HStack>
-              <Text
-                modifiers={[
-                  font({ textStyle: "footnote", weight: "medium" }),
-                  foregroundStyle("#ffffff"),
-                ]}
-              >
-                {intervals[i]}
-              </Text>
             </VStack>
           </Button>
         );
       })}
-    </HStack>
-  ));
+    </Stack>
+  );
   return (
     <Host
       matchContents={{ vertical: true }}
       style={{ width: "100%" }}
-      modifiers={[dynamicTypeSize({ max: rows.length === 1 ? "xLarge" : "accessibility1" })]}
+      modifiers={[dynamicTypeSize({ max: "xLarge" })]}
     >
       {revealed ? (
-        <GlassEffectContainer spacing={6}>
-          <VStack spacing={9}>{actions}</VStack>
-        </GlassEffectContainer>
+        <GlassEffectContainer spacing={6}>{actions}</GlassEffectContainer>
       ) : (
         <Button
           onPress={reveal}
           modifiers={[
             buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
-            controlSize("large"),
+            controlSize(vertical ? "small" : "large"),
+            accessibilityLabel("Show answer"),
             tint(color.action),
             disabled(busy),
           ]}
         >
-          <Text
-            modifiers={[
-              font({ textStyle: "headline" }),
-              foregroundStyle("#ffffff"),
-              frame({ maxWidth: Infinity, minHeight: 26 }),
-            ]}
-          >
-            Show answer
-          </Text>
+          {vertical ? (
+            <Image
+              systemName="eye.fill"
+              color="#ffffff"
+              size={23}
+              modifiers={[frame({ maxWidth: Infinity, minHeight: 44 })]}
+            />
+          ) : (
+            <Text
+              modifiers={[
+                font({ textStyle: "headline", design: "rounded", weight: "bold" }),
+                foregroundStyle("#ffffff"),
+                frame({ maxWidth: Infinity, minHeight: 26 }),
+              ]}
+            >
+              Show answer
+            </Text>
+          )}
         </Button>
       )}
     </Host>

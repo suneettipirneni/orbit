@@ -4,7 +4,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useLayoutEffect } from "react";
 import { usePreference } from "../src/preferences";
-import { Appearance, useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 import { color } from "../src/ui";
 
 // Keep the tabs underneath an editor opened from the Quick Actions widget.
@@ -17,12 +17,14 @@ export default function Root() {
   const scheme = useColorScheme();
   const dark = (appearance === "auto" ? scheme : appearance) === "dark";
   const theme = dark ? DarkTheme : DefaultTheme;
+  const isPhone = Platform.OS === "ios" && !Platform.isPad;
   return (
     <SyncProvider client={syncClient} adapter={mobileAdapter} pause={mobilePause} active={active}>
       <ThemeProvider value={theme}>
         <StatusBar style={dark ? "light" : "dark"} />
         <Stack
           screenOptions={{
+            orientation: isPhone ? "portrait_up" : "default",
             headerShadowVisible: false,
             statusBarStyle: dark ? "light" : "dark",
             contentStyle: { backgroundColor: color.bg },
@@ -31,7 +33,11 @@ export default function Root() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="review"
-            options={{ presentation: "fullScreenModal", title: "Study" }}
+            options={{
+              presentation: "fullScreenModal",
+              orientation: isPhone ? "all" : "default",
+              title: "Study",
+            }}
           />
           <Stack.Screen
             name="conflicts"

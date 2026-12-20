@@ -36,15 +36,15 @@ import {
   type Grade,
   type Turn,
 } from "../src/collection";
-import { Button, PhaseTotals, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
+import { Button, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
 import { reviewWrite } from "../src/review-write";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReviewCard } from "../src/review-card";
-import { StudyActions, StudyProgress } from "../src/study-controls";
+import { StudyStats } from "../src/study-stats";
+import { StudyActions } from "../src/study-controls";
 import { ReviewKeys } from "../src/review-keys";
-import { ReviewMesh } from "../src/review-mesh";
 import { OrbitPlanet } from "../src/artwork";
 
 const gradeImpact = {
@@ -105,7 +105,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   );
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
-  const [ratings, setRatings] = useState<Grade[]>([]);
   const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
   const bury = useMutation((id: string) => reviewer.buryReview(id), reviewWrite);
@@ -131,8 +130,10 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const { width, height, fontScale } = useWindowDimensions();
   const safeWidth = width - left - right;
   const spacious = safeWidth >= 640 && height >= 530;
-  const twoRows = height > 520 && (safeWidth < 375 || (fontScale > 1.2 && safeWidth < 560));
-  const short = height < 500 || (fontScale > 1.6 && height < 820);
+  const sideControls = Platform.OS === "ios" && !Platform.isPad && width > height;
+  const compactRatings =
+    sideControls || height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
+  const short = sideControls || height < 500 || (fontScale > 1.6 && height < 660);
 
   const present = useCallback((next: Turn | null) => {
     reveal(false);
@@ -142,9 +143,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const retain = useCallback((steps: number[], progress?: ReviewProgress) => {
     if (progress) {
       count(progress.answers);
-      setRatings((local) =>
-        local.length > progress.answers ? local.slice(0, progress.answers) : local,
-      );
       setRetained(progress.retainedAnswers);
     }
     setReceipts((local) => reviewSteps(local, steps, "refresh"));
@@ -169,7 +167,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       if (action === "reveal") return reveal(true);
       if (action === "error") return fail("This review changed. Reload the current card.");
       count((n) => n + 1);
-      setRatings((local) => [action, ...local]);
       setReceipts((local) => reviewSteps(local, steps, "grade"));
       if (!page) return fail("Rating saved. Reload to continue studying.");
       const next: Turn | undefined = JSON.parse(page).turn;
@@ -244,13 +241,11 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       ]);
       if (signal.aborted) return;
       count((n) => n + 1);
-      setRatings((local) => [grade, ...local]);
       setReceipts((local) => reviewSteps(local, steps, "grade"));
     } else if (!grade && latest) {
       await undoRating.run(latest);
       if (signal.aborted) return;
       count((n) => n - 1);
-      setRatings((local) => local.slice(1));
       setReceipts((local) => local.filter((step) => step !== latest));
     }
     if (!signal.aborted) await load();
@@ -325,37 +320,31 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               rate={rate}
             />
           )}
-          {!solid && <ReviewMesh ratings={ratings} active={focused} />}
           <View
             style={[
               s.page,
               {
                 flex: 1,
-                maxWidth: spacious ? 780 : 720,
-                paddingTop: header + (short ? 4 : 14),
+                maxWidth: "100%",
+                flexDirection: sideControls && !change ? "row" : "column",
+                paddingTop: header + (short ? 4 : 8),
                 paddingBottom: Math.max(bottom, 16),
-                paddingLeft: 18 + left,
-                paddingRight: 18 + right,
-                gap: spacious && height >= 740 ? 22 : 14,
+                paddingLeft: 12 + left,
+                paddingRight: 12 + right,
+                gap: spacious && height >= 740 ? 16 : 10,
               },
             ]}
           >
             {!short && (
-              <View style={{ width: "100%", maxWidth: 380, alignSelf: "center" }}>
-                <PhaseTotals counts={turn.counts} />
-              </View>
+              <StudyStats
+                solid={solid}
+                counts={turn.counts}
+                answers={answers}
+                remaining={turn.remaining}
+              />
             )}
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              <View
-                style={{
-                  height: "100%",
-                  maxHeight: short
-                    ? undefined
-                    : spacious
-                      ? Math.min(height * 0.6, 540)
-                      : Math.max(height * 0.55, 320),
-                }}
-              >
+            <View style={{ flex: 1, gap: 10 }}>
+              <View style={{ flex: 1 }}>
                 <ReviewCard
                   key={turn.id}
                   turn={turn}
@@ -368,28 +357,29 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                   rate={rate}
                 />
               </View>
+              {!change && (
+                <ReviewMediaNotice
+                  key={turn.id}
+                  face={turn.face}
+                  revealed={revealed}
+                  busy={busy}
+                  deferCard={deferCard}
+                />
+              )}
             </View>
-            {!change && (
-              <ReviewMediaNotice
-                key={turn.id}
-                face={turn.face}
-                revealed={revealed}
-                busy={busy}
-                deferCard={deferCard}
-              />
-            )}
-            {!short && <StudyProgress answers={answers} remaining={turn.remaining} />}
             <Animated.View
               style={
-                !short && height > 520
-                  ? {
-                      width: "100%",
-                      maxWidth: revealed ? 620 : 420,
-                      alignSelf: "center",
-                      minHeight: twoRows ? 146 : 94,
-                      justifyContent: "center",
-                    }
-                  : undefined
+                sideControls && !change
+                  ? { width: 64, alignSelf: "center" }
+                  : !short && height > 520
+                    ? {
+                        width: "100%",
+                        maxWidth: revealed ? 620 : 420,
+                        alignSelf: "center",
+                        minHeight: compactRatings ? 56 : 94,
+                        justifyContent: "center",
+                      }
+                    : undefined
               }
               key={revealed ? "ratings" : "reveal"}
               entering={showActions}
@@ -407,7 +397,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 </View>
               ) : (
                 <StudyActions
-                  twoRows={twoRows}
+                  compact={compactRatings}
+                  vertical={sideControls}
                   revealed={revealed}
                   intervals={turn.intervals}
                   busy={busy}

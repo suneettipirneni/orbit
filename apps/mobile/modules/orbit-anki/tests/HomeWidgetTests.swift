@@ -33,9 +33,23 @@ struct HomeWidgetTests {
         #expect(turn.snapshot(reviewed: 0, revealed: true).question == nil)
     }
 
+    @Test func densePlainTextSurvivesWithoutAnImage() throws {
+        let question = String(repeating: "Which orbit? ", count: 26) + "Why?"
+        let answer = String(repeating: "At perihelion. ", count: 23) + "End."
+        let face = HomeReviewTurn.Face(front: question, back: question + "<hr id=answer>" + answer)
+        let turn = HomeReviewTurn(id: "test", remaining: 1, intervals: ["1m"], face: face)
+        let front = turn.snapshot(reviewed: 0, revealed: false)
+        #expect(front.question == question && front.answer == nil && front.intervals.isEmpty)
+        let back = turn.snapshot(reviewed: 0, revealed: true)
+        let data = try JSONEncoder().encode(back)
+        let decoded = try JSONDecoder().decode(HomeReviewSnapshot.self, from: data)
+        #expect(decoded.question == question && decoded.answer == answer)
+        #expect(decoded.image == nil && decoded.intervals == ["1m"])
+    }
+
     @Test func richCardsUseTheRenderer() {
         for text in ["<img src=\"star.png\">", "[sound:voice.mp3]", "\\(x\\)", "<script>1</script>",
-                     String(repeating: "x", count: 321)] {
+                     String(repeating: "x", count: 8193)] {
             #expect(HomeReviewTurn.Face(front: "Why?", back: "Why?<hr id=answer>" + text).sides == nil)
         }
         #expect(HomeReviewTurn.Face(front: "Why?", back: "Different<hr id=answer>Yes").sides == nil)
