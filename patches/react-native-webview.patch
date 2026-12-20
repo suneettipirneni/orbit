@@ -1,0 +1,22 @@
+diff --git a/apple/RNCWebViewImpl.m b/apple/RNCWebViewImpl.m
+--- a/apple/RNCWebViewImpl.m
++++ b/apple/RNCWebViewImpl.m
+@@ -426,8 +426,6 @@
+   WKPreferences *prefs = [[WKPreferences alloc]init];
+   BOOL _prefsUsed = NO;
+-  if (!_javaScriptEnabled) {
+-    prefs.javaScriptEnabled = NO;
+-    _prefsUsed = YES;
+-  }
++  // Use the per-page setting below so Orbit can handle taps in a WKUserScript.
++  // The legacy WKPreferences switch disables app scripts too.
+ #if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* iOS 13 */
+   if (@available(iOS 13.0, *)) {
+@@ -472,6 +470,7 @@
+ #if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* iOS 13 */
+   if (@available(iOS 13.0, *)) {
+     WKWebpagePreferences *pagePrefs = [[WKWebpagePreferences alloc]init];
++    pagePrefs.allowsContentJavaScript = _javaScriptEnabled;
+     pagePrefs.preferredContentMode = _contentMode;
+     wkWebViewConfig.defaultWebpagePreferences = pagePrefs;
+   }

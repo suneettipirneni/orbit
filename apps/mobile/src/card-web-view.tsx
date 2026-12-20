@@ -3,7 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { useEffect, useMemo, useState } from "react";
 import WebView from "react-native-webview";
 import { useMediaRevision } from "@orbit/study-sync/react";
-import { cardDocument } from "./card-document";
+import { cardDocument, revealOnTap } from "./card-document";
 import type { Face } from "./collection";
 
 // Force-quitting skips unmount cleanup. Clear only our own staging
@@ -29,10 +29,12 @@ export function CardWebView({
   face,
   revealed,
   dark,
+  onReveal,
 }: {
   face: Face;
   revealed: boolean;
   dark: boolean;
+  onReveal?: () => void;
 }) {
   const { css, media } = face;
   const side = revealed ? face.back : face.front;
@@ -81,12 +83,20 @@ export function CardWebView({
       : undefined;
   if (document.names.length && !current) return null;
   return (
-    <WebView
+    <WebView<object>
       source={current?.uri ? { uri: current.uri } : { html: document.html }}
       allowingReadAccessToURL={current?.directory}
       originWhitelist={["*"]}
       onShouldStartLoadWithRequest={(req) => req.url === "about:blank" || req.url === current?.uri}
       javaScriptEnabled={false}
+      injectedJavaScriptBeforeContentLoaded={onReveal ? revealOnTap : undefined}
+      onMessage={
+        onReveal
+          ? ({ nativeEvent }) => {
+              if (nativeEvent.data === "reveal") onReveal();
+            }
+          : undefined
+      }
       allowsLinkPreview={false}
       bounces={false}
       incognito

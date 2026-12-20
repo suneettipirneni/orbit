@@ -10,7 +10,7 @@ Study is a full-screen session. The stack thins as the queue shrinks. The backgr
 
 With a hardware keyboard, press **Space** or **Return** to reveal the answer. Press either key again for **Good**, or use **1** for Again, **2** for Hard, **3** for Good and **4** for Easy. Number keys have no effect until the answer is visible.
 
-Tap a question or use **Show answer** to reveal the answer with light haptic feedback. Use the button for cards with interactive controls. Then tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Let go when **Release to rate** appears, or drag back toward the center to cancel. On scrollable answers and custom templates, start from the grabber at the bottom of the card so you can still scroll the content.
+Tap a question or use **Show answer** to reveal the answer with light haptic feedback. On cards with links or media, tap outside the controls. Then tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Let go when **Release to rate** appears, or drag back toward the center to cancel. On scrollable answers and custom templates, start from the grabber at the bottom of the card so you can still scroll the content.
 
 ## Where study behavior lives
 
@@ -270,20 +270,22 @@ version and discard the draft. Check that both notes still use the same
 image. Repeat the choice and save. Resume transfers and check that the
 second device shows the recovered image on just the edited note.
 
-## Internal TestFlight releases
+## TestFlight releases
 
 In GitHub Actions, run **Orbit TestFlight** on `main`. The manual workflow
 builds the native test module, runs mobile tests, generates the Xcode
 workspace, and archives the Release scheme on macOS. It verifies the signed
 app, OrbitWidgets (including Live Activities), and OrbitWatch before upload.
-Xcode manages build numbers. Change the marketing version in `app.json` when
+Enter **What to Test** for external testers. The build number uses the workflow
+run number and attempt (for example, `12.1`) across all three targets. Change the marketing version in `app.json` when
 starting a new version.
 
 Restrict the `testflight` environment to the `main` branch. Keep all signing
 material in that environment and out of pull request workflows.
 
 - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY` (multiline PEM) authenticate
-  automatic development provisioning and the upload.
+  automatic development provisioning, upload and TestFlight distribution.
+  The key needs permission to submit builds for beta review.
 - `IOS_DISTRIBUTION_P12` (base64) and `IOS_DISTRIBUTION_PASSWORD` supply the
   Apple Distribution identity. Only the upload step imports it into a temporary
   keychain.
@@ -307,7 +309,14 @@ builds outside France, Apple requires no encryption documentation upload.
 [Apple's documentation requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)
 and the archive check before changing encryption or distributing in France.
 
-Orbit Internal receives
-new builds automatically. This workflow does not invite testers. Apple restricts
-these builds to internal testing. External testing or App Store submission
-requires a separate upload without the internal-only flag.
+Orbit Internal receives builds automatically. After Apple processes the upload,
+`scripts/ci/testflight.mjs` matches the iOS version and build number, sets the
+English testing notes, adds the build to Orbit External and requests TestFlight
+review when needed. Testers are notified after approval. This does not invite
+new testers or submit a public App Store release.
+
+If processing exceeds 30 minutes or review submission fails, check that exact
+build in App Store Connect. Finish distribution there or rerun the script with
+the same version in `app.json`, `ORBIT_BUILD`, `WHAT_TO_TEST` and the three ASC
+credentials. Rerunning the entire workflow creates a new build. Older uploads
+marked internal-only cannot be reassigned.

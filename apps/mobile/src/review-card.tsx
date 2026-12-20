@@ -106,14 +106,9 @@ export function ReviewCard({
       y.set(withSpring(0, { ...spring, velocity: event.velocityY * 0.28 }));
     }
   }
-  // Preserve native media controls and links in custom templates. A drag
-  // to scroll or a long press to select text should never reveal a card.
-  const canReveal =
-    enabled &&
-    !revealed &&
-    !/<(?:a|audio|video|input|select|button|textarea|summary|details)\b|\[sound:/i.test(
-      turn.face.front,
-    );
+  // WebKit can distinguish a tap on a control from a tap elsewhere on the card.
+  const needsHitTest = /<(?!br\s*\/?>)[^>]+>|\[sound:/i.test(turn.face.front);
+  const canReveal = enabled && !revealed && !needsHitTest;
   const tap = useTapGesture({
     enabled: canReveal,
     maxDistance: 9,
@@ -192,6 +187,7 @@ export function ReviewCard({
                 face={turn.face}
                 revealed={revealed}
                 onFits={setFits}
+                onReveal={needsHitTest && !revealed ? reveal : undefined}
               />
             </View>
           </GestureDetector>

@@ -49,11 +49,13 @@ export function ReadingCard({
   compact = false,
   spacious = false,
   onFits,
+  onReveal,
 }: {
   face: Face;
   revealed: boolean;
   compact?: boolean;
   spacious?: boolean;
+  onReveal?: () => void;
   onFits?: (fits: boolean) => void;
 }) {
   const dark = useColorScheme() === "dark";
@@ -159,7 +161,7 @@ export function ReadingCard({
       entering={!compact && revealed ? revealAnswer : undefined}
       style={compact ? { height: 260, borderRadius: 12, overflow: "hidden" } : { flex: 1 }}
     >
-      <CardWebView face={face} revealed={revealed} dark={dark} />
+      <CardWebView face={face} revealed={revealed} dark={dark} onReveal={onReveal} />
     </Animated.View>
   );
 }

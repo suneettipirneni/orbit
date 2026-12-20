@@ -41,3 +41,29 @@ export function cardDocument(side: string, css: string, dark: boolean) {
     "</body>";
   return { html, ...reviewMedia([side], styleFiles(css)) };
 }
+
+// Run as a WKUserScript, outside the template. Page JavaScript stays disabled.
+// Match the native tap thresholds and leave scrolling and selection to WebKit.
+export const revealOnTap = `
+(() => {
+  let start;
+  document.addEventListener("pointerdown", event => {
+    start = event.isPrimary && event.button === 0 &&
+      !event.target.closest("a,audio,video,input,select,button,textarea,summary,label,[contenteditable]")
+      ? event : null;
+  });
+  document.addEventListener("pointercancel", () => { start = null; });
+  function moved(event) {
+    return start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 9;
+  }
+  document.addEventListener("pointermove", event => {
+    if (moved(event)) start = null;
+  });
+  document.addEventListener("pointerup", event => {
+    const tap = start && start.pointerId === event.pointerId && !moved(event) &&
+      event.timeStamp - start.timeStamp <= 320 && window.getSelection().isCollapsed;
+    start = null;
+    if (tap) window.ReactNativeWebView.postMessage("reveal");
+  });
+})(); true;
+`;

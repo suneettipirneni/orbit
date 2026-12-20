@@ -1,6 +1,11 @@
 name: Orbit TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      what_to_test:
+        description: What to test in Orbit External
+        required: true
+        default: Import a deck, review and rate cards, and check that progress survives reopening Orbit.
 
 permissions:
   contents: read
@@ -14,7 +19,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: xcode-27
     environment: testflight
-    timeout-minutes: 120
+    timeout-minutes: 150
+    env:
+      ORBIT_BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +35,9 @@ jobs:
           pnpm --filter @orbit/anki-core build
           pnpm test
           rustup target add aarch64-apple-ios
+          node --test ../../scripts/ci/testflight.test.mjs
+          # Expo and both native extensions read the same number before prebuild.
+          node -e 'const app = require("./app.json"); app.expo.ios.buildNumber = process.env.ORBIT_BUILD; require("node:fs").writeFileSync("app.json", JSON.stringify(app))'
           pnpm exec expo prebuild --platform ios --no-install
           cd ios
           pod install
@@ -39,7 +49,7 @@ jobs:
         run: bash scripts/ci/testflight.sh archive
       - name: Verify release framework crash symbols
         run: bash scripts/ci/testflight-symbols.sh "$RUNNER_TEMP/Orbit.xcarchive"
-      - name: Sign and upload to internal TestFlight
+      - name: Sign and upload to TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -50,3 +60,10 @@ jobs:
           IOS_WIDGETS_PROFILE: ${{ secrets.IOS_WIDGETS_PROFILE }}
           IOS_WATCH_PROFILE: ${{ secrets.IOS_WATCH_PROFILE }}
         run: bash scripts/ci/testflight.sh upload
+      - name: Distribute to Orbit External and request beta review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          WHAT_TO_TEST: ${{ inputs.what_to_test }}
+        run: node scripts/ci/testflight.mjs
