@@ -1,0 +1,60 @@
+name: Owner auto-merge
+on:
+  pull_request_target:
+    types: [labeled, ready_for_review, synchronize]
+    branches: [main]
+  workflow_run:
+    workflows: ["Orbit CI and Mac releases"]
+    types: [completed]
+  status:
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+
+jobs:
+  merge:
+    if: >-
+      github.repository == 'suneettipirneni/orbit' && (
+        (github.event_name == 'pull_request_target' &&
+         github.event.pull_request.user.id == 77477100 &&
+         contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name == 'status' && github.event.context == 'Vercel' &&
+         github.event.state == 'success') ||
+        (github.event_name == 'check_run' && github.event.check_run.app.id == 8329 &&
+         github.event.check_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: owner-auto-merge-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.check_run.head_sha || github.event.sha }}
+      cancel-in-progress: false
+    steps:
+      # Never check out or run PR code with this token. Re-read the label,
+      # author and head from GitHub, regardless of which event woke the job.
+      - name: Squash an eligible PR at its checked commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.check_run.head_sha || github.event.sha }}
+        run: |
+          set -euo pipefail
+          eligible='select(.state == "open" and .draft == false and .base.ref == "main"
+            and .user.id == 77477100 and .head.repo.full_name == "suneettipirneni/orbit"
+            and .head.sha == env.SHA and any(.labels[]; .name == "auto-merge")) | .number'
+          numbers=$(gh api --paginate "repos/$GH_REPO/commits/$SHA/pulls" | jq -r ".[] | $eligible")
+          for number in $numbers; do
+            # Pending checks will generate another event. The main ruleset
+            # enforces missing checks and their source apps at merge time.
+            if ! gh pr checks "$number" --required; then continue; fi
+            current=$(gh api "repos/$GH_REPO/pulls/$number" | jq -r "$eligible")
+            if [[ "$current" == "$number" ]]; then
+              gh api --method PUT "repos/$GH_REPO/pulls/$number/merge" -f sha="$SHA" -f merge_method=squash
+            fi
+          done

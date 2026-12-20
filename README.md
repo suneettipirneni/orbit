@@ -186,6 +186,12 @@ Controlled inputs accept `changeAction(next, signal)`. Pass the signal through t
 
 Keep a stable read promise above the Suspense boundary. Define its skeleton fallback in the same file as the component it represents, and give it an accessible status label. Keep search fields outside the boundary so they remain available while results arrive.
 
+## Owner auto-merge
+
+Apply the `auto-merge` label to opt in to a squash merge after the required checks pass. Remove the label to cancel. The workflow accepts only open, non-draft PRs authored by [@suneettipirneni](https://github.com/suneettipirneni) from this repository into `main`. Other contributors use manual merges.
+
+Keep GitHub's repository-wide auto-merge setting off. The workflow checks the author's numeric GitHub ID and the current head commit before merging. GitHub enforces the required checks independently through the **Orbit required CI** ruleset. Merges use the built-in Actions token, so push workflows may need a manual run. TestFlight always requires a manual dispatch.
+
 ## Verification
 
 After `pnpm build`, run `node apps/desktop/test/responsiveness.ts` to exercise a temporary collection with 500 decks and 100,000 cards. It checks bounded rendering, keyboard navigation, loading reveals, scroll restoration, cancellation, rollback and duplicate activation. Timings are local measurements and vary with machine load.
