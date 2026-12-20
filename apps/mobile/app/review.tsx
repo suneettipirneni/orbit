@@ -1,7 +1,6 @@
 import { useWatchReview } from "../src/use-watch-review";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { usePreference } from "../src/preferences";
-import { DeckMark } from "../src/deck-mark";
 import { handoffMessages, useReviewHandoff } from "@orbit/study-sync/react";
 import { maxFlightMs } from "../src/review-swipe";
 import { retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
@@ -265,20 +264,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     <>
       <Stack.Screen
         options={{
-          title: name,
+          title: turn?.deckName.split("::").at(-1) || name || "Study",
           scrollEdgeEffects: { top: "soft" },
-          headerTitle: () => (
-            <View style={[s.row, { gap: 9, maxWidth: width * 0.53 }]}>
-              <DeckMark name={turn?.deckName ?? name ?? ""} width={20} />
-              <Text
-                maxFontSizeMultiplier={1.4}
-                style={[s.label, { flexShrink: 1 }]}
-                numberOfLines={1}
-              >
-                {turn?.deckName.split("::").at(-1) ?? name}
-              </Text>
-            </View>
-          ),
           headerTransparent: true,
         }}
       />
@@ -327,10 +314,11 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 flex: 1,
                 maxWidth: "100%",
                 flexDirection: sideControls && !change ? "row" : "column",
-                paddingTop: header + (short ? 4 : 8),
-                paddingBottom: Math.max(bottom, 16),
-                paddingLeft: 12 + left,
-                paddingRight: 12 + right,
+                paddingTop: header + (sideControls ? 0 : short ? 4 : 8),
+                paddingBottom: Math.max(bottom, sideControls ? 8 : 16),
+                // The face already insets text and media by at least 20 points.
+                paddingLeft: sideControls ? Math.max(10, left - 20) : 12 + left,
+                paddingRight: sideControls ? Math.max(10, right) : 12 + right,
                 gap: spacious && height >= 740 ? 16 : 10,
               },
             ]}

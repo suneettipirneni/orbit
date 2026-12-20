@@ -189,12 +189,15 @@ export function ReviewCard({
             <GlassView pointerEvents="none" glassEffectStyle="regular" style={styles.surface} />
           )}
           <GestureDetector gesture={cardGesture}>
-            <ReadingCard
-              spacious={spacious}
-              face={turn.face}
-              revealed={revealed}
-              onFits={setFits}
-            />
+            {/* Keep a stable hit target across native, web and loading faces. */}
+            <View collapsable={false} style={{ flex: 1 }}>
+              <ReadingCard
+                spacious={spacious}
+                face={turn.face}
+                revealed={revealed}
+                onFits={setFits}
+              />
+            </View>
           </GestureDetector>
           {swipe && revealed && !fits && (
             <GestureDetector gesture={handlePan}>
