@@ -10,7 +10,8 @@
     "test": "node --test test/*.test.ts && node test/editor-audit.ts && node test/statistics-audit.ts && node test/filtered-deck-audit.ts",
     "start": "node packaging/cloze-helper.ts && electron .",
     "test:electron": "node test/electron-smoke.ts && node test/browser-siblings.ts && node test/browser-row-range.ts && node test/study-sets.ts && node test/time-machine.ts && node test/electron-transfers.ts",
-    "package:mac": "node packaging/macos.ts"
+    "package:mac": "node packaging/macos.ts",
+    "test:covers": "node test/cover-vectors.ts"
   },
   "dependencies": {
     "@orbit/anki-renderer": "workspace:*",
@@ -20,6 +21,7 @@
     "@orbit/web": "workspace:*"
   },
   "devDependencies": {
+    "@electron/osx-sign": "2.7.2",
     "electron": "45.5.0",
     "playwright-core": "1.64.1"
   },

@@ -1,6 +1,9 @@
 **
 !apps/sync/Cargo.toml
-!apps/sync/Cargo.lock
+!Cargo.toml
+!Cargo.lock
+!packages/sync-client/sqlite/Cargo.toml
+!packages/sync-client/sqlite/src/**
 !apps/sync/src/**
 !packages/sync-engine/Cargo.toml
 !packages/sync-engine/src/**

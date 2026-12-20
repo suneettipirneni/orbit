@@ -9,7 +9,7 @@ export MACOSX_DEPLOYMENT_TARGET=15.0
 # Keep the test archive and its deployment target separate from desktop
 # dependencies built against the developer's current macOS version.
 target="$(rustc -vV | awk '/^host:/ {print $2}')"
-cargo rustc --target "$target" --manifest-path native/Cargo.toml --locked --features swift-host \
+cargo rustc --target-dir native/target --target "$target" --manifest-path native/Cargo.toml --locked --features swift-host \
   --crate-type staticlib --release
 
 # Cargo's release directory also contains the Node dylib with the same

@@ -1,0 +1,74 @@
+name: Prepare Orbit
+description: Install pinned tools and restore platform-specific downloads and Turbo tasks
+inputs:
+  lane:
+    description: Cache namespace for this job
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Resolve toolchain
+      id: tools
+      shell: bash
+      run: |
+        npm install -g "$(node -p "require('./package.json').packageManager")"
+        rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
+        export RUSTUP_TOOLCHAIN=1.99.0
+        echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+        echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+        host="$(uname -sm)-$(node -v)-$(rustc -V | cut -d' ' -f2)"
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          command -v protoc || brew install protobuf
+          command -v uv || brew install uv
+          host="$host-$(xcodebuild -version | tail -1)-$(protoc --version)"
+        fi
+        echo "ORBIT_TOOLCHAIN=$host" >> "$GITHUB_ENV"
+        echo "key=$(echo "$host" | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+    - name: Restore package downloads
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ steps.tools.outputs.store }}
+        key: deps-v1-${{ steps.tools.outputs.key }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+        restore-keys: deps-v1-${{ steps.tools.outputs.key }}-
+    - name: Restore Cargo registry and compiled dependencies
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      with:
+        shared-key: orbit-${{ steps.tools.outputs.key }}
+        cache-bin: false
+        workspaces: |
+          . -> apps/sync/target
+        cache-directories: packages/anki-core/native/target/release
+    # Actions caches are immutable. Seed a new snapshot with the previous
+    # successful one. Turbo decides which individual task outputs are valid.
+    - name: Restore Turbo results
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: .turbo/cache
+        key: turbo-v1-${{ inputs.lane }}-${{ steps.tools.outputs.key }}-${{ github.sha }}
+        restore-keys: turbo-v1-${{ inputs.lane }}-${{ steps.tools.outputs.key }}-
+    - name: Install workspace
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Restore Mac test dependencies
+      if: runner.os == 'macOS'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/Library/Caches/ms-playwright
+          ~/Library/Caches/electron
+          ~/.cache/uv
+          packages/anki-core/.cache
+        key: fixtures-v1-${{ steps.tools.outputs.key }}-${{ hashFiles('uv.lock', 'pnpm-lock.yaml', 'packages/anki-core/native/*.ts') }}
+    - name: Prepare native and browser fixtures
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        uv sync --locked --no-install-project --python 3.13
+        pnpm --filter @orbit/desktop exec playwright-core install chromium
+        node apps/desktop/node_modules/electron/install.js
+        # Writer tests read upstream protos even on a Turbo addon cache hit.
+        node packages/anki-core/native/build.ts --prepare-only

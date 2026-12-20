@@ -1,4 +1,13 @@
 {
   "extends": ["//"],
-  "tasks": { "test": { "dependsOn": ["build"] } }
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/sync-client/sqlite/src/**",
+        "$TURBO_ROOT$/packages/sync-client/sqlite/Cargo.toml"
+      ],
+      "outputs": ["dist/**"]
+    }
+  }
 }

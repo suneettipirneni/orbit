@@ -28,7 +28,7 @@ function node(cwd, ...args) {
   }
 }
 run(process.execPath, ["--test", "scripts/coverage/*.test.mjs"]);
-run("cargo", ["build", "--locked", "--manifest-path", "apps/sync/Cargo.toml"]);
+
 if (process.platform === "darwin") node("apps/desktop", "test/macos-bundle.ts");
 const renderers = ["@orbit/sync-server", "@orbit/web"];
 try {

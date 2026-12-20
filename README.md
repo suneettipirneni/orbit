@@ -200,7 +200,43 @@ pnpm test:mac
 
 `pnpm check` runs oxfmt, Oxlint and TypeScript. The signed-app regression launches a disposable profile, opens the Electron reviewer, edits and grades a card, checks its persisted rating, inspects the process tree and verifies shutdown. The diagnostic suite also compares results against upstream Anki. Developers running those optional comparisons and fixture-based tests can install uv and run `pnpm setup:compatibility`.
 
+### CI and caching
+
+[Orbit CI and Mac releases](.github/workflows/mac.yml) runs on PRs, pushes to
+`main` and `next`, and stable version tags. Linux runs repository formatting,
+Oxlint, workspace type checks, Rustfmt and Clippy. Apple silicon builds and
+tests the app, exports the iOS compiler probe, and compares deck artwork.
+Changes to packaging and updates also exercise the installer and upgrade with
+a disposable key. See [stable releases](apps/site/README.md#publishing-a-mac-release).
+
+Run the same graphs locally with Node 24, the pinned pnpm, Rust 1.99 and the
+[coverage prerequisites](#line-coverage). Run `node packages/anki-core/native/build.ts --prepare-only`
+on a fresh checkout before running tests from restored build artifacts.
+
+```sh
+pnpm exec turbo run '//#format:check' '//#lint' check 'orbit-rust#lint' --continue
+cargo fmt --all -- --check
+pnpm exec turbo run build test '@orbit/mobile#test:compiler' '@orbit/desktop#test:covers' '//#test:tooling' --concurrency=3 --continue
+```
+
+Turbo discovers the relay, engine and SQLite crate through the root Cargo
+workspace and lockfile. Cargo builds their dependency closures. The native
+Anki addon retains a separate lockfile for its patched dependencies. Update
+the Rust input lists in `turbo.json` when adding a crate or an external build
+input. Inspect `pnpm exec turbo run build test --dry=json` to check dependencies
+and hashes. Use `--force` to rerun tests against a changed local environment.
+
+Actions restores downloads, compiled Rust dependencies and Turbo results
+across runs within GitHub's cache scope. Task hashes account for source,
+dependencies and toolchains. The release job restores the tested desktop
+graph, then packages and signs a fresh app. Private keys are never cached.
+
 ### Line coverage
+
+The [full report](.github/workflows/coverage.yml) runs weekly and on demand.
+The job summary includes per-workspace and combined line counts. Download
+the coverage artifact for details. Aim for 90% as a guideline. Coverage
+percentages do not gate a PR or release.
 
 Run `pnpm coverage` on a Mac with the normal build dependencies, `pnpm setup:compatibility`, Chrome, Playwright Chromium (`pnpm --filter @orbit/site exec playwright-core install chromium`) and `rustup component add llvm-tools-preview`. The full run opens disposable Electron and browser profiles. Avoid packaging during the run because it temporarily builds hidden source maps.
 

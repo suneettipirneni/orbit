@@ -104,6 +104,7 @@ try {
       assert.ok(await front.isHidden());
       assert.ok(await back.locator("img").isVisible());
       await dialog.screenshot({ path: join(directory, "expanded-field.png") });
+      await back.focus();
       await page.keyboard.press("Escape");
       await front.waitFor({ state: "visible" });
       await back.focus();

@@ -1617,6 +1617,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sync-sqlite"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "sync_wrapper"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -6,7 +6,7 @@
     "build": "turbo run build",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
     "test": "turbo run test",
-    "coverage": "pnpm coverage:js && pnpm coverage:rust && node scripts/coverage/summary.mjs",
+    "coverage": "pnpm coverage:js && sh scripts/coverage/rust.sh && sh scripts/coverage/native.sh && node scripts/coverage/summary.mjs",
     "coverage:js": "pnpm build && node scripts/coverage/run.mjs",
     "coverage:rust": "pnpm build && sh scripts/coverage/rust.sh && sh scripts/coverage/native.sh",
     "sync:progress": "node apps/sync/progress.ts",
@@ -22,7 +22,8 @@
     "setup:compatibility": "uv sync --locked",
     "test:compatibility": "node apps/desktop/test/smoke.ts && node apps/desktop/test/backup-smoke.ts && node apps/desktop/test/maintenance-smoke.ts && node apps/desktop/test/sync-smoke.ts && node apps/desktop/test/transfer-smoke.ts",
     "brand:guide": "pnpm --filter @orbit/web brand:guide",
-    "brand:swatch": "pnpm brand:guide && node apps/desktop/scripts/render-brand-swatch.ts"
+    "brand:swatch": "pnpm brand:guide && node apps/desktop/scripts/render-brand-swatch.ts",
+    "test:tooling": "node --test scripts/coverage/*.test.mjs scripts/ci/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

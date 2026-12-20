@@ -92,7 +92,7 @@ start reads the existing grants and history from SQLite, preserving revocations.
 ## Build and test locally
 
 Use Node 24.22 or newer, pnpm, stable Rust and the repo's native build prerequisites.
-Run from the repo root. The CLI version must match wasm-bindgen in ../Cargo.lock.
+Run from the repo root. The CLI version must match wasm-bindgen in the root Cargo.lock.
 
 ```sh
 pnpm install --frozen-lockfile

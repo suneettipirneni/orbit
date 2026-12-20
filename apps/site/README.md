@@ -59,15 +59,36 @@ The update signature is independent of Apple notarization.
 ## Publishing a Mac release
 
 1. Update the version in `apps/desktop/package.json` and merge the reviewed changes.
-2. Run **Apple silicon Mac** from Actions on main, or push a matching stable tag
-   such as `v0.1.0`. Use a new version for each release.
+2. Push the matching stable tag (for example `v0.1.9`), or run **Orbit CI and Mac releases**
+   from Actions on main with **Publish the next stable version from main** selected.
+   Leave the box unchecked to rehearse packaging with a temporary update key.
+   Publishing requires a commit on main and a version newer than the latest release.
 3. The workflow checks the workspace, builds Orbit on an arm64 Mac, tests the
    packaged collection runtime, builds a Finder disk image with an Applications
    link, and mounts it to verify signing and architecture. Only a successful
    release build publishes the DMG, update ZIP, signed manifest and SHA256SUMS. Pull requests never publish.
-4. Check the release notes and download. The app uses ad-hoc signing. Keep the
-   warning on the page and in the workflow until Developer ID signing and
-   notarization are in place.
+4. The publish job creates a draft, downloads it again, compares its checksums
+   with the tested artifact and only then marks it as latest. If verification
+   fails, inspect the draft and its tag before retrying. Existing releases
+   are never overwritten. Verify the public download and update prompt.
+
+### Developer ID and notarization
+
+By default Orbit retains its ad-hoc signature and the release warns about
+Gatekeeper. For Apple signing, configure the following in repository Actions
+settings before setting the variable `ORBIT_NOTARIZE` to `true`.
+
+- Store the base64-encoded Developer ID Application certificate and private
+  key exported as a P12 in the secret `APPLE_CERTIFICATE_BASE64`. Store its
+  password in `APPLE_CERTIFICATE_PASSWORD`.
+- Store the base64-encoded App Store Connect team API key P8 in the secret
+  `APPLE_API_KEY_BASE64`. Set the variables `APPLE_API_KEY_ID` and
+  `APPLE_API_ISSUER` to the corresponding key ID and issuer UUID.
+- The release job uses Electron's macOS signer with hardened runtime, submits
+  the app to Apple, staples the ticket and checks Gatekeeper before creating
+  either download. When enabled, missing credentials or a failed assessment
+  stop the release. Update the download page's warning after the first verified
+  notarized release. The Ed25519 update keys are still required.
 
 The site reads GitHub Releases at `/api/release`. It scans up to 90 releases in
 publication order for the first published stable version with a nonempty

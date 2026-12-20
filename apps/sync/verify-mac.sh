@@ -31,7 +31,7 @@ cargo test --release --locked --manifest-path packages/sync-engine/Cargo.toml --
 cargo run --release --locked --manifest-path apps/sync/Cargo.toml --example bindings -- --check
 cargo test --release --locked --manifest-path apps/sync/Cargo.toml
 cargo build --release --locked --manifest-path apps/sync/Cargo.toml
-pnpm build
+pnpm exec turbo run build --filter="@orbit/*"
 
 # Run from the package directory so the coverage glob includes both
 # public entry points and leaves the other hosts out of the denominator.
