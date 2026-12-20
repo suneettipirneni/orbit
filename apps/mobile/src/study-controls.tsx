@@ -11,7 +11,13 @@ import {
 import {
   Animation,
   animation,
+  accessibilityElement,
   accessibilityLabel,
+  contentTransition,
+  layoutPriority,
+  lineLimit,
+  minimumScaleFactor,
+  monospacedDigit,
   scaleEffect,
   shadow,
   buttonBorderShape,
@@ -25,33 +31,60 @@ import {
   progressViewStyle,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
-import { useWindowDimensions, View, Text as Caption } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 import { ratingPressMs } from "@orbit/contracts/study-review";
 import { grades, type Grade } from "./collection";
 import { swipeDirections } from "./review-swipe";
-import { color, glassAvailable, reviewTints, s } from "./ui";
+import { color, glassAvailable, reviewTints } from "./ui";
 
 export function StudyProgress({ answers, remaining }: { answers: number; remaining: number }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={answers + " reviewed, " + remaining + " remaining"}
-      style={s.row}
+  const reduced = useReducedMotion();
+  const progress = answers / Math.max(1, answers + remaining);
+  const transition = Animation.easeOut({ duration: 0.25 });
+  const stat = (value: number, label: "reviewed" | "remaining") => (
+    <Text
+      modifiers={[
+        font({ textStyle: "footnote", weight: "medium" }),
+        foregroundStyle(color.muted),
+        monospacedDigit(),
+        lineLimit(1),
+        minimumScaleFactor(0.75),
+        layoutPriority(1),
+        ...(!reduced
+          ? [
+              contentTransition("numericText", { countsDown: label === "remaining" }),
+              animation(transition, value),
+            ]
+          : []),
+      ]}
     >
-      <Caption maxFontSizeMultiplier={1.3} style={s.caption}>
-        {answers} reviewed
-      </Caption>
-      <Host style={{ flex: 1, height: 12 }} alignment="center">
+      {`${value} ${label}`}
+    </Text>
+  );
+  return (
+    <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
+      <HStack
+        spacing={12}
+        modifiers={[
+          dynamicTypeSize({ max: "xxLarge" }),
+          accessibilityElement("ignore"),
+          accessibilityLabel(`${answers} reviewed, ${remaining} remaining`),
+        ]}
+      >
+        {stat(answers, "reviewed")}
         <ProgressView
-          value={answers / (answers + remaining)}
-          modifiers={[progressViewStyle("linear"), tint(color.blue)]}
+          value={progress}
+          modifiers={[
+            progressViewStyle("linear"),
+            tint(color.blue),
+            ...(!reduced ? [animation(transition, progress)] : []),
+          ]}
         />
-      </Host>
-      <Caption maxFontSizeMultiplier={1.3} style={s.caption}>
-        {remaining} remaining
-      </Caption>
-    </View>
+        {stat(remaining, "remaining")}
+      </HStack>
+    </Host>
   );
 }
 
