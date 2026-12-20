@@ -1,6 +1,6 @@
 name: Owner auto-merge
 on:
-  pull_request_target:
+  pull_request:
     types: [labeled, ready_for_review, synchronize]
     branches: [main]
   workflow_run:
@@ -20,8 +20,9 @@ jobs:
   merge:
     if: >-
       github.repository == 'suneettipirneni/orbit' && (
-        (github.event_name == 'pull_request_target' &&
+        (github.event_name == 'pull_request' &&
          github.event.pull_request.user.id == 77477100 &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
          contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
         (github.event_name == 'workflow_run' &&
          github.event.workflow_run.event == 'pull_request' &&
