@@ -300,7 +300,14 @@ digests and update the pins. The script compares every arm64 UUID to the compile
 framework and checks for DWARF debug information before copying symbols.
 
 After upload, check [Orbit Flashcards](https://appstoreconnect.apple.com/apps/6849827165/testflight)
-for processing and any export compliance questions. Orbit Internal receives
+for processing and confirm the build reaches Testing in Orbit Internal.
+Orbit bundles standard AES-GCM via Rust's `ring` for sync. For current internal
+builds outside France, Apple requires no encryption documentation upload.
+`ios.infoPlist.ITSAppUsesNonExemptEncryption` is therefore false. Revisit
+[Apple's documentation requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)
+and the archive check before changing encryption or distributing in France.
+
+Orbit Internal receives
 new builds automatically. This workflow does not invite testers. Apple restricts
 these builds to internal testing. External testing or App Store submission
 requires a separate upload without the internal-only flag.

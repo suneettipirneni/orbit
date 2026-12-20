@@ -2000,6 +2000,7 @@ dependencies = [
  "napi-derive",
  "prost",
  "prost-reflect",
+ "regex",
  "ring",
  "rusqlite",
  "serde",

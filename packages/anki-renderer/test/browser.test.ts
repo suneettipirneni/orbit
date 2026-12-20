@@ -94,6 +94,71 @@ test("React frame runs real Anki reviewer HTML, MathJax, media, typed answers, h
       "{}",
     ),
   };
+  const storageFace = await col.renderCard(note.cardIds[0], "question");
+  await show({ ...storageFace, html: '<div id="edge-check">Short</div>' }, true, true);
+  const probe = frame.locator("#edge-check");
+  await probe.waitFor();
+  const edges = (height: number, scroll: number) =>
+    probe.evaluate(
+      async (el, [height, scroll]) => {
+        el.style.height = height + "px";
+        window.scrollTo(0, scroll);
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return ["--orbit-fade-top", "--orbit-fade-bottom"].map((property) =>
+          parseFloat(getComputedStyle(document.body).getPropertyValue(property)),
+        );
+      },
+      [height, scroll],
+    );
+  assert.deepEqual(await edges(50, 0), [0, 0]);
+  assert.deepEqual(await edges(1800, 0), [0, 40]);
+  assert.deepEqual(await edges(1800, 600), [40, 40]);
+  assert.deepEqual(await edges(1800, 2000), [40, 0]);
+  assert.deepEqual(await edges(50, 0), [0, 0]);
+  const slider = `<div class="slidecontainer"><input type="range" id="myRange"></div>
+    <script>var slider = document.getElementById("myRange");
+    slider.oninput = () => document.querySelector('.card');</script>`;
+  await show(
+    {
+      ...storageFace,
+      html:
+        slider +
+        `<div id="order"></div><script>
+      localStorage.setItem("order", [2,1]);
+      document.querySelector("#order").textContent = localStorage.getItem("order");
+    </script>`,
+    },
+    true,
+    true,
+  );
+  await frame.getByText("2,1", { exact: true }).waitFor();
+  const caption = frame.locator("[data-slider-card] .orbit-side-label");
+  await caption.waitFor();
+  assert.equal(await caption.textContent(), "Question");
+  assert.equal(await frame.locator("#myRange").isVisible(), false);
+  await show(
+    {
+      ...storageFace,
+      side: "answer",
+      html:
+        slider +
+        `<div id="solution"></div><script>
+      document.querySelector("#solution").textContent = "Answer " + localStorage.getItem("order");
+    </script>`,
+    },
+    true,
+    true,
+  );
+  await frame.getByText("Answer 2,1").waitFor();
+  assert.equal(await caption.textContent(), "Answer");
+  await show({
+    ...storageFace,
+    cardId: storageFace.cardId + 1,
+    html: `<div id="next"></div><script>
+      document.querySelector("#next").textContent = "Next " + localStorage.getItem("order");
+    </script>`,
+  });
+  await frame.getByText("Next null").waitFor();
   const schedulingFace = await col.renderCard(note.cardIds[0], "question");
   await page.evaluate(
     ({ face, url, scheduling }) => {

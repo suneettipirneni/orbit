@@ -3,13 +3,14 @@
     "name": "Orbit",
     "slug": "orbit-flashcards",
     "scheme": "orbit",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "platforms": ["ios"],
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.orbitflashcards.mobile",
       "supportsTablet": true,
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true,
         "NSBluetoothAlwaysUsageDescription": "Let a nearby Apple Watch control your Orbit review when you enable Remote."
       },

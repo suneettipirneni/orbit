@@ -151,11 +151,11 @@ try {
       );
       const history = page.getByRole("figure", { name: "Review count by date" });
       assert.equal(await history.locator("path[data-series]").count(), 4);
+      await page.mouse.move(0, 0);
       await history.getByRole("application").press("End");
-      assert.deepEqual(
-        await history.getByRole("tooltip").locator("b").allTextContents(),
-        newest.answers.map(String),
-      );
+      const values = history.getByRole("tooltip").locator("b");
+      await values.nth(newest.answers.length - 1).waitFor();
+      assert.deepEqual(await values.allTextContents(), newest.answers.map(String));
       await history.getByRole("application").press("Escape");
       const rowHeight = (await rows.first().boundingBox())!.height;
       assert.ok(rowHeight >= 31 && rowHeight <= 33, "daily review row height: " + rowHeight);

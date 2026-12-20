@@ -8,6 +8,7 @@ mod effects;
 mod history;
 pub(crate) mod profile;
 mod shelf;
+mod static_faces;
 pub(crate) use shelf::{configure, Storage};
 
 pub(crate) fn undo(db: &Backend, step: usize) {

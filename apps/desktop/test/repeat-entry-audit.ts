@@ -56,7 +56,10 @@ export async function verifyRepeatEntry(page: Page, engine: { call: Call }) {
     .locator('[aria-label="Keep Back for next note"][aria-pressed=false]:enabled')
     .waitFor();
   await field("Front").fill("Second entry in this session");
-  await field("Front").press("Control+Enter");
+  // Saving is gated on the draft, not the contenteditable DOM text.
+  await button("Add note").and(page.locator(":enabled")).waitFor();
+  await field("Front").and(page.locator(":focus")).waitFor();
+  await page.keyboard.press("Control+Enter");
   await dialog
     .getByRole("status")
     .getByText("2 notes added")
