@@ -293,6 +293,12 @@ material in that environment and out of pull request workflows.
   certificate, regenerate all three profiles against the new identity and
   rotate the five distribution secrets together before the next release.
 
+Before signing, `scripts/ci/testflight-symbols.sh` supplies missing device dSYMs
+from Expo Camera's installed package and React Native and Hermes release archives
+on Maven Central. On native dependency upgrades, verify the new release SHA-256
+digests and update the pins. The script compares every arm64 UUID to the compiled
+framework and checks for DWARF debug information before copying symbols.
+
 After upload, check [Orbit Flashcards](https://appstoreconnect.apple.com/apps/6849827165/testflight)
 for processing and any export compliance questions. Orbit Internal receives
 new builds automatically. This workflow does not invite testers. Apple restricts

@@ -37,6 +37,8 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: bash scripts/ci/testflight.sh archive
+      - name: Verify release framework crash symbols
+        run: bash scripts/ci/testflight-symbols.sh "$RUNNER_TEMP/Orbit.xcarchive"
       - name: Sign and upload to internal TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
