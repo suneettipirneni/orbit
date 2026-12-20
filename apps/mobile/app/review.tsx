@@ -133,7 +133,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const safeWidth = width - left - right;
   const spacious = safeWidth >= 640 && height >= 530;
   const twoRows = height > 520 && (safeWidth < 375 || (fontScale > 1.2 && safeWidth < 560));
-  const short = height < 500 || (fontScale > 1.6 && height < 820);
+  const short = height < 500 || (fontScale > 1.6 && height < 660);
 
   const present = useCallback((next: Turn | null) => {
     reveal(false);
@@ -332,7 +332,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               s.page,
               {
                 flex: 1,
-                maxWidth: spacious ? 900 : 720,
+                maxWidth: "100%",
                 paddingTop: header + (short ? 4 : 8),
                 paddingBottom: Math.max(bottom, 16),
                 paddingLeft: 12 + left,
