@@ -36,13 +36,14 @@ import {
   type Grade,
   type Turn,
 } from "../src/collection";
-import { Button, PhaseTotals, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
+import { Button, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
 import { reviewWrite } from "../src/review-write";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReviewCard } from "../src/review-card";
-import { StudyActions, StudyProgress } from "../src/study-controls";
+import { StudyPhases, StudyProgress } from "../src/study-stats";
+import { StudyActions } from "../src/study-controls";
 import { ReviewKeys } from "../src/review-keys";
 import { ReviewMesh } from "../src/review-mesh";
 import { OrbitPlanet } from "../src/artwork";
@@ -331,43 +332,32 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               s.page,
               {
                 flex: 1,
-                maxWidth: spacious ? 780 : 720,
-                paddingTop: header + (short ? 4 : 14),
+                maxWidth: spacious ? 900 : 720,
+                paddingTop: header + (short ? 4 : 8),
                 paddingBottom: Math.max(bottom, 16),
-                paddingLeft: 18 + left,
-                paddingRight: 18 + right,
-                gap: spacious && height >= 740 ? 22 : 14,
+                paddingLeft: 12 + left,
+                paddingRight: 12 + right,
+                gap: spacious && height >= 740 ? 16 : 10,
               },
             ]}
           >
             {!short && (
               <View style={{ width: "100%", maxWidth: 380, alignSelf: "center" }}>
-                <PhaseTotals counts={turn.counts} />
+                <StudyPhases counts={turn.counts} />
               </View>
             )}
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              <View
-                style={{
-                  height: "100%",
-                  maxHeight: short
-                    ? undefined
-                    : spacious
-                      ? Math.min(height * 0.6, 540)
-                      : Math.max(height * 0.55, 320),
-                }}
-              >
-                <ReviewCard
-                  key={turn.id}
-                  turn={turn}
-                  spacious={spacious}
-                  solid={solid}
-                  revealed={revealed}
-                  enabled={focused && !busy && !change}
-                  reveal={showAnswer}
-                  selected={selected}
-                  rate={rate}
-                />
-              </View>
+            <View style={{ flex: 1 }}>
+              <ReviewCard
+                key={turn.id}
+                turn={turn}
+                spacious={spacious}
+                solid={solid}
+                revealed={revealed}
+                enabled={focused && !busy && !change}
+                reveal={showAnswer}
+                selected={selected}
+                rate={rate}
+              />
             </View>
             {!change && (
               <ReviewMediaNotice
