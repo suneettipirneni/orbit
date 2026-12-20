@@ -2,22 +2,29 @@ import { syncClient, mobileAdapter, mobilePause, useAppActive } from "../src/syn
 import { SyncProvider } from "@orbit/sync-client/react";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useColorScheme } from "react-native";
+import { useLayoutEffect } from "react";
+import { usePreference } from "../src/preferences";
+import { Appearance, useColorScheme } from "react-native";
 import { color } from "../src/ui";
 
 // Keep the tabs underneath an editor opened from the Quick Actions widget.
 export const unstable_settings = { anchor: "(tabs)" };
 
 export default function Root() {
+  const appearance = usePreference("appearance");
+  useLayoutEffect(() => Appearance.setColorScheme(appearance), [appearance]);
   const active = useAppActive();
-  const theme = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
+  const scheme = useColorScheme();
+  const dark = (appearance === "auto" ? scheme : appearance) === "dark";
+  const theme = dark ? DarkTheme : DefaultTheme;
   return (
     <SyncProvider client={syncClient} adapter={mobileAdapter} pause={mobilePause} active={active}>
       <ThemeProvider value={theme}>
-        <StatusBar style="auto" />
+        <StatusBar style={dark ? "light" : "dark"} />
         <Stack
           screenOptions={{
             headerShadowVisible: false,
+            statusBarStyle: dark ? "light" : "dark",
             contentStyle: { backgroundColor: color.bg },
           }}
         >

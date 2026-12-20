@@ -8,7 +8,8 @@ const platform = new URL("./platform.js", import.meta.url).href;
 const defaults = {
   "react-native-svg": '"Svg"',
   "react-native-webview": '"WebView"',
-  "react-native-reanimated": '{View:"AnimatedView",Text:"AnimatedText"}',
+  "react-native-reanimated":
+    '{View:"AnimatedView",ScrollView:"AnimatedScrollView",Text:"AnimatedText"}',
 };
 registerHooks({
   resolve(name, context, next) {
@@ -52,7 +53,10 @@ registerHooks({
       return {
         format: "module",
         shortCircuit: true,
-        source: compileComponent(readFileSync(file, "utf8"), file).outputText,
+        source: compileComponent(readFileSync(file, "utf8"), file).outputText.replace(
+          /require\(("[^"]+\.png")\)/g,
+          "$1",
+        ),
       };
     }
     return next(url, context);

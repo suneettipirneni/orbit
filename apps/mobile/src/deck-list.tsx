@@ -1,11 +1,23 @@
-import { Link, router } from "expo-router";
+import { padContentWidth, useStudyLayout } from "./layout";
+import { DeckLink, study } from "./deck-link";
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
+
 import { Cover } from "./artwork";
+
 import { cards, due, type Deck } from "./collection";
-import { study } from "./decks";
-import { padContentWidth, useDeckRoutes, useStudyLayout } from "./layout";
-import { CardHeader, Dot, Icon, ScreenFrame, cardInset, color, phaseCounts, phases, s } from "./ui";
+import {
+  ScreenFrame,
+  CardHeader,
+  cardInset,
+  groupRow,
+  Dot,
+  Icon,
+  color,
+  phases,
+  phaseCounts,
+  s,
+} from "./ui";
 
 const QueueRow = memo(function QueueRow({
   deck,
@@ -18,7 +30,6 @@ const QueueRow = memo(function QueueRow({
   open: boolean;
   toggle: (id: string) => void;
 }) {
-  const routes = useDeckRoutes();
   const count = due(deck);
   const path = parent + deck.name;
   const nested = deck.children.length > 0;
@@ -37,89 +48,49 @@ const QueueRow = memo(function QueueRow({
           </Pressable>
         )}
         <View style={{ flex: 1 }}>
-          <Link
-            href={{ pathname: routes.deck, params: { id: deck.deckId } }}
-            role="button"
-            asChild
-            push
-          >
-            <Link.Trigger>
-              <Pressable
-                accessibilityLabel={
-                  deck.name +
-                  ", " +
-                  cards(deck.totalIncludingChildren) +
-                  ", " +
-                  count +
-                  " available"
-                }
-                role="button"
-                accessible
-                accessibilityHint="Opens deck details"
-                style={{
-                  ...s.row,
-                  backgroundColor: color.surface,
-                  borderRadius: s.panel.borderRadius,
-                  gap: 10,
-                  paddingVertical: 13,
-                  paddingLeft: nested ? 0 : parent ? 32 : cardInset,
-                  paddingRight: 6,
-                }}
-              >
-                <View style={{ width: 40, alignItems: "center" }}>
-                  <Cover name={path} art={deck.art ?? deck.inheritedArt} width={30} />
-                </View>
-                <View style={{ flex: 1, gap: 5 }}>
-                  <Text maxFontSizeMultiplier={2} style={[s.label, { fontSize: 16 }]}>
-                    {deck.name}
+          <DeckLink deck={deck} path={path}>
+            <Pressable
+              accessibilityLabel={
+                deck.name + ", " + cards(deck.totalIncludingChildren) + ", " + count + " available"
+              }
+              role="button"
+              accessible
+              accessibilityHint="Opens deck details"
+              style={{
+                ...s.row,
+                backgroundColor: color.surface,
+                borderRadius: s.panel.borderRadius,
+                gap: 10,
+                paddingVertical: 13,
+                paddingLeft: nested ? 0 : parent ? 32 : cardInset,
+                paddingRight: 6,
+              }}
+            >
+              <View style={{ width: 46, alignItems: "center" }}>
+                <Cover name={path} art={deck.art ?? deck.inheritedArt} width={36} />
+              </View>
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text maxFontSizeMultiplier={2} style={s.label}>
+                  {deck.name}
+                </Text>
+                <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
+                  {phaseCounts(deck).map((n, i) =>
+                    n > 0 ? (
+                      <View key={i} style={[s.row, { gap: 4 }]}>
+                        <Dot tint={phases[i]} />
+                        <Text maxFontSizeMultiplier={2} style={s.caption}>
+                          {n} {["new", "learning", "review"][i]}
+                        </Text>
+                      </View>
+                    ) : null,
+                  )}
+                  <Text maxFontSizeMultiplier={2} style={s.caption}>
+                    {deck.totalIncludingChildren} total
                   </Text>
-                  <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-                    {phaseCounts(deck).map((n, i) =>
-                      n > 0 ? (
-                        <View key={i} style={[s.row, { gap: 4 }]}>
-                          <Dot tint={phases[i]} />
-                          <Text maxFontSizeMultiplier={2} style={s.caption}>
-                            {n} {["new", "learning", "review"][i]}
-                          </Text>
-                        </View>
-                      ) : null,
-                    )}
-                    <Text maxFontSizeMultiplier={2} style={s.caption}>
-                      {deck.totalIncludingChildren} total
-                    </Text>
-                  </View>
                 </View>
-              </Pressable>
-            </Link.Trigger>
-            <Link.Menu>
-              {count > 0 && (
-                <Link.MenuAction icon="play.fill" title="Study now" onPress={() => study(deck)} />
-              )}
-              {!deck.filtered && (
-                <Link.MenuAction
-                  icon="square.and.pencil"
-                  title="Add note"
-                  onPress={() =>
-                    router.push({ pathname: "/editor", params: { deck: deck.deckId } })
-                  }
-                />
-              )}
-              <Link.MenuAction
-                icon="pencil"
-                title="Edit deck"
-                onPress={() =>
-                  router.push({ pathname: "/deck-name", params: { id: deck.deckId, path } })
-                }
-              />
-              <Link.MenuAction
-                icon="rectangle.stack.badge.plus"
-                title="New subdeck"
-                onPress={() =>
-                  router.push({ pathname: "/deck-name", params: { path: path + "::" } })
-                }
-              />
-            </Link.Menu>
-          </Link>
+              </View>
+            </Pressable>
+          </DeckLink>
         </View>
         {count > 0 ? (
           <Pressable
@@ -136,16 +107,16 @@ const QueueRow = memo(function QueueRow({
           >
             <View
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
+                width: 38,
+                height: 38,
+                borderRadius: 19,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: color.selected,
                 paddingLeft: 2,
               }}
             >
-              <Icon name="play.fill" size={13} />
+              <Icon name="play.fill" size={15} />
             </View>
           </Pressable>
         ) : (
@@ -208,7 +179,6 @@ export function DeckList({
     }
   }
   visit(decks, parent);
-  const gap = compact ? 18 : 24;
   return (
     <ScreenFrame>
       <FlatList
@@ -224,14 +194,15 @@ export function DeckList({
         ]}
         data={rows}
         keyExtractor={deckKey}
+        removeClippedSubviews
         windowSize={7}
         initialNumToRender={10}
         ListHeaderComponent={
           header ? (
             <View
               style={{
-                gap,
-                paddingBottom: rows.length || empty ? gap : 0,
+                gap: compact ? 18 : 24,
+                paddingBottom: rows.length || empty ? (compact ? 18 : 24) : 0,
               }}
             >
               {header}
@@ -248,24 +219,14 @@ export function DeckList({
           ) : undefined
         }
         renderItem={({ item, index }) => (
-          <View
-            style={[
-              s.panel,
-              index > 0 && { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-              index < rows.length - 1 && {
-                borderBottomWidth: 0,
-                borderBottomLeftRadius: 0,
-                borderBottomRightRadius: 0,
-              },
-            ]}
-          >
+          <View style={groupRow(index, rows.length)}>
             {index === 0 ? (
               listHeader
             ) : (
               <View
                 style={[
                   s.line,
-                  { marginLeft: item.parent === parent ? cardInset + 50 : cardInset },
+                  { marginLeft: item.parent === parent ? cardInset + 56 : cardInset },
                 ]}
               />
             )}
@@ -276,7 +237,6 @@ export function DeckList({
     </ScreenFrame>
   );
 }
-
 export function Queue({
   decks,
   query,
@@ -292,7 +252,6 @@ export function Queue({
   available: boolean;
   resetFilter: () => void;
 }) {
-  const { pad } = useStudyLayout();
   const needle = query.trim().toLowerCase();
   function matching(branch: Deck[], path = ""): Deck[] {
     return branch.flatMap((deck) => {
@@ -312,12 +271,7 @@ export function Queue({
       footer={footer}
       header={header}
       listHeader={
-        <CardHeader
-          inset
-          title={
-            needle ? "Results" : available ? "Available today" : pad ? "All decks" : "Study queue"
-          }
-        >
+        <CardHeader inset title={needle ? "Results" : available ? "Available today" : "All decks"}>
           {available ? (
             <Pressable accessibilityRole="button" hitSlop={10} onPress={resetFilter}>
               <Text style={s.link}>Show all</Text>

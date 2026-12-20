@@ -1,6 +1,10 @@
+import { useWatchReview } from "../src/use-watch-review";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { usePreference } from "../src/preferences";
 import { DeckMark } from "../src/deck-mark";
 import { handoffMessages, useReviewHandoff } from "@orbit/study-sync/react";
-import { ratingFeedbackMs, retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
+import { maxFlightMs } from "../src/review-swipe";
+import { retainedAnswerNotice, submitGrade } from "@orbit/contracts/study-review";
 import { Stack, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAsyncRead, useButtonAction, type ReadResult } from "@orbit/react-hooks";
 import { useMutation } from "@orbit/sync-client/react";
@@ -14,7 +18,7 @@ import {
   useOptimistic,
   useState,
 } from "react";
-import { AccessibilityInfo, Text, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Platform, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   FadeInDown,
   ReduceMotion,
@@ -32,14 +36,16 @@ import {
   type Grade,
   type Turn,
 } from "../src/collection";
-import { Button, Legend, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
+import { Button, PhaseTotals, LoadError, Skeleton, color, glassAvailable, s } from "../src/ui";
 import { useReviewChanges, type ReviewProgress } from "../src/use-review-changes";
 import { reviewSteps } from "../src/review-steps";
 import { reviewWrite } from "../src/review-write";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReviewCard } from "../src/review-card";
 import { StudyActions, StudyProgress } from "../src/study-controls";
-import { OrbitPlanet, StudyBackdrop } from "../src/artwork";
+import { ReviewKeys } from "../src/review-keys";
+import { ReviewMesh } from "../src/review-mesh";
+import { OrbitPlanet } from "../src/artwork";
 
 const gradeImpact = {
   again: ImpactFeedbackStyle.Heavy,
@@ -99,6 +105,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   );
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
+  const [ratings, setRatings] = useState<Grade[]>([]);
   const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
   const bury = useMutation((id: string) => reviewer.buryReview(id), reviewWrite);
@@ -109,6 +116,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   // feedback attached to the exact presentation that was answered.
   const [rating, select] = useOptimistic<{ id: string; grade: Grade } | null>(null);
   const selected = rating && rating.id === turn?.id ? rating.grade : undefined;
+  const haptics = usePreference("haptics");
   const reduceMotion = useReducedMotion();
   const focused = useIsFocused();
   const remaining = turn?.remaining ?? 0;
@@ -118,6 +126,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   useEffect(() => () => db.reviewActivity(activity, 0, 0), [activity]);
   const [solid, setSolid] = useState(!glassAvailable);
 
+  const header = useHeaderHeight();
   const { bottom, left, right } = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const safeWidth = width - left - right;
@@ -133,6 +142,9 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const retain = useCallback((steps: number[], progress?: ReviewProgress) => {
     if (progress) {
       count(progress.answers);
+      setRatings((local) =>
+        local.length > progress.answers ? local.slice(0, progress.answers) : local,
+      );
       setRetained(progress.retainedAnswers);
     }
     setReceipts((local) => reviewSteps(local, steps, "refresh"));
@@ -148,6 +160,50 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     fail,
   );
   const latest = receipts[0];
+  // A Home Screen action has already committed on the collection actor.
+  // Adopt the issued turn directly so returning to Orbit preserves its timer.
+  useEffect(() => {
+    const listener = db.addListener("onHomeReview", (event) => {
+      if (event.activity !== activity) return;
+      const { action, steps, page } = event;
+      if (action === "reveal") return reveal(true);
+      if (action === "error") return fail("This review changed. Reload the current card.");
+      count((n) => n + 1);
+      setRatings((local) => [action, ...local]);
+      setReceipts((local) => reviewSteps(local, steps, "grade"));
+      if (!page) return fail("Rating saved. Reload to continue studying.");
+      const next: Turn | undefined = JSON.parse(page).turn;
+      if (next) next.face.media = db.studyMedia;
+      present(next ?? null);
+    });
+    return () => {
+      listener.remove();
+      db.homeReview(activity, null);
+    };
+  }, [activity, present]);
+  useEffect(() => {
+    if (!focused || !turn || error || change || busy) {
+      db.homeReview(activity, null);
+      return;
+    }
+    const { front, back, css } = turn.face;
+    db.homeReview(
+      activity,
+      JSON.stringify({
+        session,
+        deck,
+        reviewed: answers,
+        revealed,
+        turn: {
+          id: turn.id,
+          remaining: turn.remaining,
+          intervals: turn.intervals,
+          face:
+            front.length + back.length + css.length <= 2_000_000 ? { front, back, css } : undefined,
+        },
+      }),
+    );
+  }, [activity, session, deck, answers, turn, revealed, focused, error, change, busy]);
   const load = () => nextTurn(deck).then(present);
   useEffect(() => {
     if (!glassAvailable) return;
@@ -170,40 +226,52 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       }
     });
   }
+  function showAnswer() {
+    if (!focused || busy || change || revealed) return;
+    reveal(true);
+    if (haptics) void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
+  }
   async function applyRating(grade: Grade | undefined, signal: AbortSignal) {
     if (grade && turn) {
       // Acknowledge the accepted rating without delaying or failing the grade.
-      void impactAsync(gradeImpact[grade]).catch(() => {});
+      if (haptics) void impactAsync(gradeImpact[grade]).catch(() => {});
       if (!reduceMotion) select({ id: turn.id, grade });
       // Save immediately, but let rating feedback finish before nextTurn
       // issues another card and starts its timer.
       const [steps] = await Promise.all([
         answer.run({ id: turn.id, grade }),
-        reduceMotion
-          ? undefined
-          : new Promise<void>((resolve) => setTimeout(resolve, ratingFeedbackMs)),
+        reduceMotion ? undefined : new Promise<void>((resolve) => setTimeout(resolve, maxFlightMs)),
       ]);
       if (signal.aborted) return;
       count((n) => n + 1);
+      setRatings((local) => [grade, ...local]);
       setReceipts((local) => reviewSteps(local, steps, "grade"));
     } else if (!grade && latest) {
       await undoRating.run(latest);
       if (signal.aborted) return;
       count((n) => n - 1);
+      setRatings((local) => local.slice(1));
       setReceipts((local) => local.filter((step) => step !== latest));
     }
     if (!signal.aborted) await load();
   }
   function rate(grade?: Grade) {
     if (change) return;
-    run((signal) => applyRating(grade, signal).catch((error) => fail(message(error))));
+    run((signal) => applyRating(grade, signal).catch((e) => fail(message(e))));
   }
+  const remote = useWatchReview(
+    focused && !error ? (turn?.id ?? null) : null,
+    revealed,
+    busy || !!change,
+    showAnswer,
+    rate,
+  );
   return (
     <>
       <Stack.Screen
         options={{
           title: name,
-          headerStyle: { backgroundColor: color.canvas },
+          scrollEdgeEffects: { top: "soft" },
           headerTitle: () => (
             <View style={[s.row, { gap: 9, maxWidth: width * 0.53 }]}>
               <DeckMark name={turn?.deckName ?? name ?? ""} width={20} />
@@ -216,7 +284,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               </Text>
             </View>
           ),
-          headerTransparent: false,
+          headerTransparent: true,
         }}
       />
       <Stack.Toolbar placement="left">
@@ -228,6 +296,15 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         />
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
+        {Platform.OS === "ios" && Platform.isPad && turn && (
+          <Stack.Toolbar.Button
+            icon={remote.nearby ? "applewatch.radiowaves.left.and.right" : "applewatch"}
+            accessibilityLabel={
+              remote.nearby ? "Stop Apple Watch Remote" : "Enable Apple Watch Remote"
+            }
+            onPress={remote.toggle}
+          />
+        )}
         <Stack.Toolbar.Button
           icon="arrow.uturn.backward"
           accessibilityLabel="Undo rating"
@@ -239,13 +316,23 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
         <LoadError error={error} retry={() => run(() => load().catch((e) => fail(message(e))))} />
       ) : turn ? (
         <View style={{ flex: 1, backgroundColor: color.canvas }}>
-          {!solid && <StudyBackdrop name={turn.deckName} />}
+          {focused && (
+            <ReviewKeys
+              id={turn.id}
+              revealed={revealed}
+              enabled={!busy && !change}
+              reveal={showAnswer}
+              rate={rate}
+            />
+          )}
+          {!solid && <ReviewMesh ratings={ratings} active={focused} />}
           <View
             style={[
               s.page,
               {
                 flex: 1,
                 maxWidth: spacious ? 780 : 720,
+                paddingTop: header + (short ? 4 : 14),
                 paddingBottom: Math.max(bottom, 16),
                 paddingLeft: 18 + left,
                 paddingRight: 18 + right,
@@ -254,8 +341,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
             ]}
           >
             {!short && (
-              <View style={{ alignItems: "center", gap: 12 }}>
-                <Legend counts={turn.counts} />
+              <View style={{ width: "100%", maxWidth: 380, alignSelf: "center" }}>
+                <PhaseTotals counts={turn.counts} />
               </View>
             )}
             <View style={{ flex: 1, justifyContent: "center" }}>
@@ -275,7 +362,8 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                   spacious={spacious}
                   solid={solid}
                   revealed={revealed}
-                  enabled={revealed && focused && !busy && !change}
+                  enabled={focused && !busy && !change}
+                  reveal={showAnswer}
                   selected={selected}
                   rate={rate}
                 />
@@ -324,7 +412,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                   intervals={turn.intervals}
                   busy={busy}
                   selected={selected}
-                  reveal={() => reveal(true)}
+                  reveal={showAnswer}
                   rate={rate}
                 />
               )}

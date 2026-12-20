@@ -4,7 +4,7 @@ import { scheduleCommands } from "./schedule.ts";
 
 import type { CoreCollection } from "@orbit/anki-core";
 import type { Commands } from "@orbit/contracts";
-import { cardInfo, catalogSampleFaces, previewFace } from "./inspector.ts";
+import { cardInspector, cardInfo, catalogSampleFaces, previewFace } from "./inspector.ts";
 import { cardGridSource, notePage } from "./grid.ts";
 import { findIds } from "./search.ts";
 import { studyClock } from "./records.ts";
@@ -49,6 +49,7 @@ export function browserCommands(core: CoreCollection) {
       ...studyClock(core),
     }),
     previewFace: (input: Input<"previewFace">) => previewFace(core, input),
+    cardInspector: (input: Input<"cardInspector">) => cardInspector(core, input.cardId),
     cardInfo: (input: Input<"cardInfo">) => cardInfo(core, input.cardId),
     catalogSampleFaces: (input: Input<"catalogSampleFaces">) =>
       catalogSampleFaces(core, input.cardIds),

@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 test("library expands a parent and opens the deck actions", async (t) => {
-  const { press, text } = await mount(t, "library");
-  assert.match(text(), /Up next.*1 card/);
+  const { press, text } = await mount(t, "deckLibrary");
+  await press("List");
+  assert.match(text(), /Fieldwork/);
   await press("Fieldwork subdecks");
   assert.match(text(), /Rocks/);
   for (const label of ["Add note", "New deck", "Import deck", "Orbit Sync"]) await press(label);
@@ -136,7 +137,7 @@ test("note type examples show a real card and return to the catalog", async (t) 
   assert.match(text(), /Cloze/);
 });
 test("wide library opens a nested deck and returns to Today", async (t) => {
-  const { text, press } = await mount(t, "library", {}, 700);
+  const { text, press } = await mount(t, "deckLibrary", {}, 700);
   await press("Fieldwork › Rocks");
   assert.match(text(), /Recently added/);
   await press("Today");

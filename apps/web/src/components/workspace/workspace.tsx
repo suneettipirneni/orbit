@@ -1,7 +1,7 @@
 import { PublishReviewHandoff } from "../sync/review-handoff";
 import { Skeleton, SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { DesktopExit } from "./desktop-exit";
-import { useEffect, Activity, Suspense } from "react";
+import { useSyncExternalStore, useEffect, Activity, Suspense } from "react";
 import { Button } from "@orbit/ui/button";
 import type { LibraryQuery } from "./library-query";
 import { DeckCovers } from "../deck-library/deck-mark";
@@ -33,12 +33,16 @@ function CollectionLoading() {
 }
 
 export function Workspace({ initial }: { initial: LibraryQuery }) {
+  // Show progress immediately on a slow open. Subscribe to the first local
+  // snapshot so a fast one can paint without waiting for a Suspense retry.
+  // The query also publishes a value on failure to mount the Retry screen.
+  const ready = useSyncExternalStore(initial.subscribe, () => initial.hasValue);
   return (
     <>
       <DesktopExit />
       {window.orbitQuit && <PublishReviewHandoff />}
       <Suspense fallback={<CollectionLoading />}>
-        <OpenWorkspace initial={initial} />
+        {ready ? <OpenWorkspace initial={initial} /> : <CollectionLoading />}
       </Suspense>
     </>
   );

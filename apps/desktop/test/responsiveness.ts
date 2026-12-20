@@ -107,6 +107,9 @@ try {
     await page.keyboard.press("ArrowDown");
     await page.locator('.queue button[aria-label="Default"]:focus').waitFor();
     requests.length = 0;
+    let firstVisit = true;
+    const spare = page.locator('body > iframe[sandbox="allow-scripts"]');
+    let reserved: Awaited<ReturnType<typeof spare.elementHandle>> | undefined;
     for (const name of ["Card browser", "Deck library", "Card browser"]) {
       const button = page.getByRole("button", { name, exact: true });
       const start = await button.evaluate((el) => {
@@ -122,13 +125,64 @@ try {
         "to visible rows (ms)",
         Math.round((await page.evaluate(() => performance.now())) - start),
       );
-      if (name === "Card browser")
+      if (name === "Card browser") {
+        assert.equal(
+          await search.count(),
+          0,
+          "The inactive library should be absent from the accessibility tree",
+        );
+        assert.equal(
+          await rows.first().evaluate((row) => {
+            row.focus({ preventScroll: true });
+            return row.checkVisibility() || row === document.activeElement;
+          }),
+          false,
+          "The inactive library must not accept focus",
+        );
         await page
           .frameLocator('.inline-detail iframe[title="Card preview"]')
           .getByText(/^Specimen/)
           .waitFor();
+        const check = page.locator("[data-browser-row]").first().getByRole("checkbox");
+        assert.equal(
+          await check.isChecked(),
+          false,
+          "A fresh visit must not restore a previous selection",
+        );
+        const header = page.locator(".card-grid thead .grid-check [role=checkbox]");
+        const [heading, cell] = await Promise.all([header.boundingBox(), check.boundingBox()]);
+        assert.ok(heading && cell && Math.abs(heading.x - cell.x) <= 1);
+        await check.focus();
+        await page.keyboard.press("Space");
+        await page
+          .locator('[data-browser-row] [role="checkbox"][aria-checked=true]')
+          .first()
+          .waitFor();
+        await page.keyboard.press("Space");
+        assert.equal(await check.isChecked(), false);
+        if (firstVisit) {
+          await check.click();
+          assert.ok(await check.isChecked());
+          reserved = await spare.elementHandle();
+          const blank = await reserved.contentFrame();
+          assert.ok(blank);
+          await blank.locator("#qa").waitFor({ state: "attached" });
+          assert.equal(await blank.locator("#qa").textContent(), "");
+          firstVisit = false;
+        } else {
+          assert.ok(reserved);
+          assert.ok(
+            await reserved.evaluate((el) => !!el.closest(".inline-card-preview")),
+            "The next preview should consume the previously empty sandbox",
+          );
+          await reserved.dispose();
+        }
+      } else {
+        assert.equal(await page.locator(".inline-card-preview iframe").count(), 0);
+        await page.locator(".study-outlook").waitFor();
+      }
     }
-    assert.equal(requests.filter((name) => name === "cardInfo").length, 2);
+    assert.equal(requests.filter((name) => name === "cardInspector").length, 1);
     assert.equal(requests.filter((name) => name === "browseCardGrid").length, 1);
     assert.ok(!requests.includes("statistics"), "resuming the same library reloaded the outlook");
     // A held details read must be superseded. Verify the actual answer,
@@ -144,7 +198,7 @@ try {
     requests.length = 0;
     let block = true;
     await page.route("**/api", async (route) => {
-      if (block && route.request().postDataJSON().command === "cardInfo") {
+      if (block && route.request().postDataJSON().command === "cardInspector") {
         block = false;
         await held;
       }
@@ -163,7 +217,7 @@ try {
       releaseDetails();
     }
     await page.unrouteAll({ behavior: "wait" });
-    assert.equal(requests.filter((name) => name === "cardInfo").length, 2);
+    assert.equal(requests.filter((name) => name === "cardInspector").length, 2);
     assert.ok(!requests.includes("previewCard"), "closed preview followed the selection");
     assert.ok((await details.innerText()).includes(third));
     const sources = page.getByRole("tree", { name: "Browser sources" });
@@ -192,7 +246,18 @@ try {
     await search.fill("Group");
     const viewport = page.locator(".library-column > .content");
     await viewport.evaluate((el) => (el.scrollTop = 5000));
-    await page.locator('.queue [data-index="90"]').waitFor({ state: "attached" });
+    // The first mounted row depends on overscan. Check the deck that is
+    // actually under the pointer in the middle of the scrolled viewport.
+    function visibleDeck() {
+      const view = document.querySelector(".library-column > .content");
+      if (!view || view.scrollTop < 4000) return;
+      const bounds = view.getBoundingClientRect();
+      const row = document
+        .elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+        ?.closest("tr[data-index]");
+      return row?.querySelector("button[id^=deck-]")?.id;
+    }
+    const midpoint = await (await page.waitForFunction(visibleDeck)).jsonValue();
     let reveal!: () => void;
     const waitForGrid = new Promise<void>((done) => (reveal = done));
     await page.route("**/api", async (route) => {
@@ -228,6 +293,11 @@ try {
     assert.ok(!requests.includes("statistics"), "unchanged outlook was read again");
     assert.equal(await search.inputValue(), "Group");
     assert.ok(await viewport.evaluate((el) => el.scrollTop > 4000));
+    assert.equal(
+      await page.evaluate(visibleDeck),
+      midpoint,
+      "The same deck should remain under the pointer",
+    );
     await button("Clear deck search").click();
     await viewport.evaluate((el) => (el.scrollTop = 0));
     await button("Study Default").waitFor();

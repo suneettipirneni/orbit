@@ -104,6 +104,17 @@ try {
       });
       await page.getByRole("button", { name: "Deck library", exact: true }).click();
       await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
+      const summary = page.getByRole("region", { name: "Today's collection totals" });
+      const library = await engine.call("library", {});
+      const available = library.decks
+        .filter((deck) => deck.parentId === null)
+        .reduce((total, deck) => total + deck.new + deck.learning + deck.review, 0);
+      assert.equal(
+        await summary.locator(".queue-ring strong").innerText(),
+        available.toLocaleString("en-US"),
+      );
+      await summary.locator(".metric-reviewed .activity-sparkline").waitFor();
+      await summary.locator(".metric-time .activity-sparkline").waitFor();
       const newForecast = page.waitForRequest(
         (req) => req.url().endsWith("/api") && req.postDataJSON().command === "dueForecast",
       );
@@ -121,7 +132,7 @@ try {
       const metric = page.getByRole("button", { name: /^Reviews \d/ });
       const label = (await metric.getByText("Reviews", { exact: true }).boundingBox())!;
       const value = (await metric.locator(".metric-total").boundingBox())!;
-      const trend = (await metric.locator("svg").boundingBox())!;
+      const trend = (await metric.locator(".activity-sparkline").boundingBox())!;
       assert.ok(
         value.y >= label.y + label.height && value.x === label.x,
         "stack metric label and value",
@@ -190,7 +201,7 @@ try {
         await page.setViewportSize({ width, height: 680 });
         await page.locator(".stat-metrics").waitFor();
         assert.ok(
-          await metric.locator("svg").isHidden(),
+          await metric.locator(".activity-sparkline").isHidden(),
           "keep the total legible at compact widths",
         );
         assert.ok(

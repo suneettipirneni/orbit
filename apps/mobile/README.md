@@ -1,10 +1,16 @@
 # Orbit mobile
 
-Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Decks, Statistics and Browse have independent native navigation stacks. Find decks filters the library. Browse cards stays inside the selected deck, leaving the Browse tab independent. Touch and hold a deck to see quick actions. The editor and deck naming open as sheets.
+Orbit for iPhone and iPad uses Expo SDK 58, React Native and Expo Router. Today, Decks, Statistics, Browse and Settings have independent native navigation stacks. On iPhone, choose a day in Today to see its answers and study time. Swipe through Up next to choose a session. The colored rings show the mix of answers for each day.
 
-Study is a full-screen session. Expo UI supplies the deck picker, chart controls, study progress and rating buttons. The review card uses Liquid Glass where supported, with a solid surface on older systems and when Reduce Transparency is on. At large text sizes the ratings move into two rows.
+In Decks, filter the catalog by study phase, swipe through featured decks or browse shelves by availability. Tap a cover for details or touch and hold for quick actions. Search includes subdecks. Browsing inside a deck leaves the Browse tab independent. The editor and deck naming open as sheets.
 
-After **Show answer**, tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Release when the bar fills to rate, or drag back toward the center to cancel. On scrollable answers and custom templates, start from **Swipe here to rate** at the bottom of the card so you can still scroll the content. Reduce Motion keeps the preview and skips the card movement.
+Settings includes Orbit Sync and device preferences for appearance, the deck gallery, recent cards, swipe ratings and haptic feedback. Turn off Deck gallery to see the expandable deck list. These preferences stay on the device when switching collections.
+
+Study is a full-screen session. The stack thins as the queue shrinks. The background colors reflect the session’s ratings. Reduce Transparency uses a solid surface and Reduce Motion stops the background and card movement. At large text sizes the ratings move into two rows.
+
+With a hardware keyboard, press **Space** or **Return** to reveal the answer. Press either key again for **Good**, or use **1** for Again, **2** for Hard, **3** for Good and **4** for Easy. Number keys have no effect until the answer is visible.
+
+Tap a question or use **Show answer** to reveal the answer with light haptic feedback. Use the button for cards with interactive controls. Then tap a rating or swipe the card left for **Again**, down for **Hard**, right for **Good**, or up for **Easy**. The preview shows the rating and next interval. Let go when **Release to rate** appears, or drag back toward the center to cancel. On scrollable answers and custom templates, start from the grabber at the bottom of the card so you can still scroll the content.
 
 ## Where study behavior lives
 
@@ -16,7 +22,7 @@ The core keeps the displayed card’s token, timer and dependencies together. A 
 
 Tap the cover on a deck to customize it. The creation sheet and cover editor use the same choices as Mac from `packages/contracts/src/deck-art.ts`. The native renderer draws the desktop SVG paths locally, including separate compositions for miniatures and covers with text or symbols.
 
-After changing the desktop art, run `node apps/desktop/test/cover-vectors.ts --write` from the workspace root with Chrome installed. Commit the updated `apps/mobile/assets/cover-vectors.json`. Running the command without `--write` checks that the two match, as part of `pnpm test:mac`.
+After changing the desktop art, run `node apps/desktop/test/cover-vectors.ts --write` from the workspace root with Chrome installed. Commit the updated `apps/mobile/assets/cover-vectors.json`, `apps/mobile/assets/deck-marks/` and `packages/ui/src/compact-covers.css`. The small default marks use the same simplified landscape paths as the full renderer. Running the command without `--write` checks the generated artwork as part of `pnpm test:mac`.
 
 ## Run locally
 
@@ -80,19 +86,82 @@ any database write.
 
 Open Orbit once after installation. In the Home Screen widget gallery, search for **Orbit** and choose a layout.
 
-| Widget           | Home Screen                | Lock Screen                   |
-| ---------------- | -------------------------- | ----------------------------- |
-| Study Queue      | Small, medium              | Circular, rectangular, inline |
-| Review Activity  | Small, medium              | Rectangular, inline           |
-| Upcoming Reviews | Small, medium              | Rectangular                   |
-| Study Overview   | Large, extra large on iPad | —                             |
-| Quick Actions    | Small, medium              | —                             |
+| Widget           | Home Screen                                        | Lock Screen                   |
+| ---------------- | -------------------------------------------------- | ----------------------------- |
+| Study Queue      | Small, medium                                      | Circular, rectangular, inline |
+| Active Review    | Large, extra large, extra large portrait on iOS 27 | —                             |
+| Review Activity  | Small, medium                                      | Rectangular, inline           |
+| Upcoming Reviews | Small, medium                                      | Rectangular                   |
+| Study Overview   | Large, extra large on iPad                         | —                             |
+| Quick Actions    | Small, medium                                      | —                             |
 
-Tap the queue to open Today or Decks. Activity and Forecast open the corresponding chart in Statistics. Quick Actions also links to the note editor and Browse. The widgets read local totals from the last collection refresh. At Anki’s next study day, open Orbit to recalculate the schedule. The shared file contains counts, study time and day boundaries. Deck names, notes and the collection database stay in the app.
+Add **Active Review** to your Home Screen, start a deck in Orbit and return to the Home Screen without closing the session. Tap **Show answer**, then **Again**, **Hard**, **Good** or **Easy** to save your rating and advance. Basic cards use native text. Orbit renders formatted cards, clozes, equations and diagrams on the phone and fits each side above the controls as a single image. Resume in Orbit for undo, typing, playback, missing media or cards that exceed the rendering limits. Card scripts do not run in the widget renderer. Available sizes depend on the device.
+
+Active Review shares a protected snapshot of the current question with the widget, including the answer only once it’s revealed. The snapshot expires after an hour of inactivity and clears when the review ends. If iOS ends Orbit’s process, reopen the app and start a review. Deck names, scheduler tickets and the database stay in the app.
+
+Tap the queue to open Today or Decks. Activity and Forecast open the corresponding chart in Statistics. Quick Actions also links to the note editor and Browse. The other widgets read local totals from the last collection refresh. At Anki’s next study day, open Orbit to recalculate the schedule. Their separate shared file contains counts, study time and day boundaries.
 
 Starting a review with cards available starts a Live Activity when enabled in iOS. The Lock Screen and Dynamic Island show session progress. Grading and undo update the counts. Finishing the queue or leaving the review ends the activity.
 
 The Expo plugin in `widgets/with-widgets.js` adds the SwiftUI extension at prebuild. For an existing generated project, run `pnpm exec expo prebuild --platform ios --no-clean` from `apps/mobile`, then rebuild the native app. For device builds, sign both `app.orbitflashcards.mobile` and `app.orbitflashcards.mobile.widgets` with the same team and enable the App Group `group.app.orbitflashcards.mobile` for both targets.
+
+## Apple Watch
+
+Orbit for watchOS 26 or later is a SwiftUI companion. Open Orbit on the paired
+iPhone after installation. **Today** shows the number of cards ready to study.
+The ring shows the proportions of new, learning and review cards. Turn the
+Digital Crown for queue counts, answers and study time. If the iPhone is
+unavailable, the watch can show the last totals until
+Anki’s next study day. Only aggregate counts, time and dates use persistent
+Watch Connectivity context.
+
+- Choose **Study** and a top-level deck for a short review with your iPhone
+  nearby. The number remaining appears below the clock. Scroll to the end
+  of the question for **Show answer**, or use Double Tap on supported
+  watches, then pick a rating. The iPhone saves the grade.
+- Choose **Join review** to follow a review already open on iPhone. Revealing
+  or rating on either device acts on the same presentation. For a card that
+  needs the phone display, use **Remote** to control it from the watch.
+- Choose **Remote → iPhone** for buttons alone, including on media cards.
+  Leave the review open on iPhone. A rating always needs an explicit tap.
+- For **Remote → iPad**, tap the watch icon in the iPad review toolbar,
+  open the iPad remote on the watch, allow Bluetooth and approve the request
+  on iPad. Keep the review in the foreground. Tap the icon again to stop.
+  This connection uses Bluetooth LE directly. It sends a temporary turn ID
+  and button states without card text, media or account data.
+
+The watch never queues ratings for later delivery. If a connection drops,
+reopen the deck to confirm the latest saved state. Remote presses use the
+host review’s normal grading, undo and sync behavior.
+
+Plain Basic cards use native text. For formatted cards the iPhone renders
+Anki’s HTML and CSS with local images and fonts in an ephemeral WebKit view.
+Only the requested side travels to the watch in small image fragments with
+an accessibility label. Stock Image Occlusion masks are drawn from Anki’s
+shape data. The snapshot is static, so interactive mask toggles are omitted.
+Deck scripts and network resources are disabled. Use the host display for
+audio, video, typed answers, script-based templates and MathJax. If media
+is missing or the image exceeds the transfer limit, the watch offers no
+rating for the incomplete card.
+
+The [Expo plugin](watch/with-watch.js) embeds OrbitWatch in the iPhone app.
+Install the watchOS SDK in Xcode, regenerate the native project and refresh
+CocoaPods after adding the target or native source files.
+
+```sh
+cd apps/mobile
+pnpm exec expo prebuild --platform ios --no-install
+cd ios
+pod install --no-repo-update
+xcodebuild -project Orbit.xcodeproj -target OrbitWatch -sdk watchsimulator -configuration Debug build
+```
+
+For devices, sign `app.orbitflashcards.mobile.watchkitapp` with the same
+team as Orbit. Use a paired phone and watch for Watch Connectivity and a
+physical iPad and watch for Bluetooth. Check that a phone reveal updates
+the watch, a watch rating advances both screens once, and Undo on the host
+restores that answer. End the session and check that the remote can no
+longer rate it.
 
 ## Study and transfer
 

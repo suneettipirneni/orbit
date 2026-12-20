@@ -1,5 +1,11 @@
-import { FilteredBuilder } from "../filtered-deck/builder";
-import { CardBrowser } from "../card-browser/card-browser";
+import { lazy } from "react";
+const CardBrowser = lazy(() =>
+  import("../card-browser/card-browser").then((m) => ({ default: m.CardBrowser })),
+);
+const FilteredBuilder = lazy(() =>
+  import("../filtered-deck/builder").then((m) => ({ default: m.FilteredBuilder })),
+);
+
 import type { ExportSelection, NativeAction } from "@orbit/contracts";
 import type { useImportFile } from "../text-import/use-import-file";
 import type { useLibrary } from "./use-library";
@@ -23,7 +29,7 @@ type ScreenProps = Pick<Library, "refresh" | "toggleRail"> & {
   data: NonNullable<Library["data"]>;
   workspace: ReturnType<typeof useWorkspaceNavigation>;
   files: ReturnType<typeof useImportFile>;
-  native: (action: NativeAction, deckId?: number) => Promise<void>;
+  native: (action: NativeAction, deckId?: number) => void | Promise<void | null>;
   sourceHost: HTMLDivElement | null;
   onExport: (selection: ExportSelection) => void;
 };

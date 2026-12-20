@@ -1,5 +1,5 @@
 import { useStudyLayout } from "./layout";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button as NativeButton, Host, Label } from "@expo/ui/swift-ui";
 import {
   buttonStyle,
@@ -25,7 +25,7 @@ import {
 } from "react-native";
 import { sum, type Day, type Deck } from "./collection";
 
-import { color, s, cardInset } from "./theme";
+import { color, s, cardInset, pageInset } from "./theme";
 export { color, s, cardInset, pageInset, gradeColors, reviewTints } from "./theme";
 export function Icon({
   name,
@@ -49,6 +49,8 @@ export function Icon({
   );
 }
 export const glassAvailable = isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+
+export const inlineButtonWidth = (fontScale: number) => 50 + 122 * Math.min(1.7, fontScale);
 
 export function Button({
   label,
@@ -81,7 +83,7 @@ export function Button({
         inline
           ? {
               maxWidth: "100%",
-              width: 50 + 122 * Math.min(1.7, fontScale),
+              width: inlineButtonWidth(fontScale),
               height: 34 + 20 * Math.min(1.7, fontScale),
             }
           : { width: "100%" }
@@ -127,25 +129,39 @@ export function ScreenFrame({
     </SafeAreaView>
   );
 }
+// The Duo's tab strip can sit along either side. Inset the resting
+// content, keeping the scroll viewport wide enough to pass under glass.
+export function usePageEdges(maxWidth = 720) {
+  const inSplit = useContext(InSplitView);
+  const insets = useSafeAreaInsets();
+  const left = inSplit ? 0 : insets.left;
+  const right = inSplit ? 0 : insets.right;
+  const padding = { paddingLeft: pageInset + left, paddingRight: pageInset + right };
+  return {
+    padding,
+    page: { ...padding, maxWidth: maxWidth + left + right },
+    edge: { marginLeft: -padding.paddingLeft, marginRight: -padding.paddingRight },
+  };
+}
+
 export function Page({
   children,
   compact = false,
   editing = false,
   maxWidth = 720,
 }: PropsWithChildren<{ compact?: boolean; editing?: boolean; maxWidth?: number }>) {
+  const edges = usePageEdges(maxWidth);
   return (
-    <ScreenFrame>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets={editing}
-        keyboardShouldPersistTaps="handled"
-        style={s.screen}
-        contentContainerStyle={[s.page, { maxWidth }, compact && { gap: 18, paddingTop: 8 }]}
-      >
-        {children}
-      </ScrollView>
-    </ScreenFrame>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets={editing}
+      keyboardShouldPersistTaps="handled"
+      style={s.screen}
+      contentContainerStyle={[s.page, edges.page, compact && { gap: 18, paddingTop: 8 }]}
+    >
+      {children}
+    </ScrollView>
   );
 }
 export function Skeleton({ width = "100%", height = 16 }: Pick<ViewStyle, "width" | "height">) {
@@ -174,12 +190,15 @@ export function TabStack({ rootTitle }: { rootTitle?: string }) {
         const root = route.name === "index";
         const large = (root && !!rootTitle) || (pad && route.name === "deck");
         const split =
-          !pad && wide && ((root && rootTitle !== "Statistics") || route.name === "cards");
+          !pad &&
+          wide &&
+          ((root && (!rootTitle || rootTitle === "Decks")) || route.name === "cards");
         return {
           title: root ? (rootTitle ?? "") : "",
           headerShown: !split,
           headerLargeTitleEnabled: large,
-          headerTransparent: large,
+          headerTransparent: true,
+          scrollEdgeEffects: { top: "soft", bottom: "soft" },
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           headerBackButtonDisplayMode: "minimal",
@@ -189,8 +208,16 @@ export function TabStack({ rootTitle }: { rootTitle?: string }) {
     />
   );
 }
-// List rows supply their own insets. Keep the title aligned with padded cards
-// without shrinking the rows' touch targets or their pressed backgrounds.
+// Virtualized lists paint the rounded group one row at a time.
+export function groupRow(index: number, length: number) {
+  return [
+    s.panel,
+    index > 0 && { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+    index < length - 1 && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  ];
+}
+
+// List rows supply their own insets to preserve full-width touch targets.
 export function CardHeader({
   title,
   inset = false,
@@ -216,7 +243,8 @@ export function Week({ days }: { days: Day[] }) {
     <View style={{ flexDirection: "row", gap: 4, flexWrap: "wrap" }}>
       {days.map((day, i) => {
         const date = new Date(day.date),
-          active = sum(day.ratings) > 0;
+          active = sum(day.ratings) > 0,
+          today = i === days.length - 1;
         return (
           <View
             key={day.date}
@@ -228,9 +256,9 @@ export function Week({ days }: { days: Day[] }) {
               borderRadius: 12,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active ? color.green : color.raised,
+              backgroundColor: active ? (today ? color.green : color.activeDay) : color.raised,
               borderWidth: 1.5,
-              borderColor: i === 6 ? color.green : "transparent",
+              borderColor: today ? color.green : "transparent",
             }}
           >
             <Text
@@ -238,7 +266,7 @@ export function Week({ days }: { days: Day[] }) {
               style={{
                 fontSize: 12,
                 fontWeight: "600",
-                color: active ? color.onGreen : color.muted,
+                color: active ? (today ? color.onGreen : color.green) : color.muted,
               }}
             >
               {date.toLocaleDateString("en", { weekday: "narrow" })}
@@ -323,6 +351,20 @@ export function Legend({ counts, hideEmpty }: { counts: number[]; hideEmpty?: bo
   );
 }
 export const phaseCounts = (d: Deck) => [d.newCount, d.learnCount, d.reviewCount];
-export function Counts({ deck }: { deck: Deck }) {
-  return <Legend counts={phaseCounts(deck)} />;
+export function PhaseTotals({ counts }: { counts: number[] }) {
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale > 1.3 || width < 350;
+  if (stacked) return <Legend counts={counts} />;
+  return (
+    <View style={[s.row, { gap: 6 }]}>
+      {counts.map((count, i) => (
+        <View key={names[i]} accessible style={{ flex: 1, alignItems: "center", gap: 2 }}>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={[s.value, { color: phases[i] }]}>
+            {count.toLocaleString()}
+          </Text>
+          <Text style={s.caption}>{names[i]}</Text>
+        </View>
+      ))}
+    </View>
+  );
 }

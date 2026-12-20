@@ -1,3 +1,5 @@
+import { deckIndex } from "./deck-index";
+import { usePreference } from "./preferences";
 import { padContentWidth, useStudyLayout } from "./layout";
 import { Button, List, Menu, Section, Text, ToolbarItem } from "@expo/ui/swift-ui";
 import {
@@ -12,13 +14,13 @@ import { View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 
-import { type Library, due, flatten } from "./collection";
+import { type Library, due } from "./collection";
 import { Page } from "./ui";
 
 import { DetailPane, StudySplit } from "./split";
 import { DeckBody, useDeckActions } from "./deck-detail";
 import { StudyQueue, RecentCards } from "./worklist";
-import { Today } from "./decks";
+import { Today } from "./today";
 import { Outlook } from "./outlook";
 
 export function LibrarySplit({
@@ -52,16 +54,17 @@ export function LibrarySplit({
 }) {
   const [expanded, expand] = useState(true);
 
-  const decks = flatten(data.decks);
-  const selected = decks.find((d) => d.deckId === selection);
+  const { rows: decks, byId } = deckIndex(data.decks);
+  const selected = byId.get(selection);
   const active = selected?.deckId ?? "today";
   const row = (id: string) => [
     tag(id),
     ...(id === active ? [accessibilityAddTraits(["isSelected"])] : []),
   ];
   const actions = useDeckActions(selected, onDelete);
+  const needle = query.trim().toLowerCase();
   const visible = decks.filter(
-    (d) => (!available || due(d)) && d.path.toLowerCase().includes(query.trim().toLowerCase()),
+    (d) => (!available || due(d)) && d.path.toLowerCase().includes(needle),
   );
   const add = (
     <ToolbarItem placement="topBarTrailing">
@@ -213,6 +216,7 @@ export function LibraryOverview({
   sample: ReactNode;
   select: (id: string) => void;
 }) {
+  const showRecent = usePreference("recent");
   const { pad } = useStudyLayout();
   const { fontScale } = useWindowDimensions();
   const [width, measure] = useState(0);
@@ -231,7 +235,7 @@ export function LibraryOverview({
       <Outlook data={data} expanded={pad} />
     </View>
   );
-  const recent = (
+  const recent = showRecent && (
     <View key="recent" style={cell}>
       <RecentCards />
     </View>

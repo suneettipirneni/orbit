@@ -10,6 +10,7 @@ on:
       - packages/contracts/src/deck-art.ts
       - packages/ui/src/components/deck-*.tsx
       - packages/ui/src/deck-cover.css
+      - packages/ui/src/compact-covers.css
 
 permissions:
   contents: read

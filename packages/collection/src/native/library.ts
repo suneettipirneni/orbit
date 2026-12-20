@@ -126,7 +126,10 @@ export function libraryCommands(
       return null;
     },
     setSidebar({ collapsed }: { collapsed: boolean }) {
-      setConfig(core, "orbitSidebarCollapsed", collapsed);
+      // A rapid collapse/expand can cancel the first write. Avoid turning
+      // the unchanged preference into a config commit and library reload.
+      if (config(core, "orbitSidebarCollapsed", legacySidebar) !== collapsed)
+        setConfig(core, "orbitSidebarCollapsed", collapsed);
       return null;
     },
   };

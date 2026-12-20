@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc -p tsconfig.json",
+    "check": "tsrs -p tsconfig.json",
     "test": "node --test src/**/*.test.ts",
     "build": "vite build",
     "brand:guide": "node design/build.mjs"

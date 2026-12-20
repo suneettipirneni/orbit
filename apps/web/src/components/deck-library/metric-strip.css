@@ -9,55 +9,87 @@
     @apply text-object;
   }
   .metric-today {
-    @apply grid grid-cols-3 gap-3;
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-5 gap-y-2 text-caption text-muted-foreground;
+    container: daily / inline-size;
   }
-  .metric-today article {
-    @apply flex flex-col items-start gap-0.5 text-caption text-muted-foreground;
+  .metric-available {
+    @apply row-span-2 flex flex-wrap items-center gap-3;
+  }
+  .queue-ring {
+    @apply relative grid size-24 shrink-0 place-content-center text-center;
+  }
+  .queue-ring > span {
+    @apply absolute inset-0 rounded-full bg-muted;
+    mask: radial-gradient(circle closest-side, transparent 77%, black 79%);
+  }
+  .metric-mix {
+    @apply grid gap-1.5;
+  }
+  .phase-label {
+    @apply flex items-center gap-1.5 wrap-anywhere;
+  }
+  .phase-label i {
+    @apply size-2 shrink-0 rounded-full;
+  }
+  .metric-reviewed {
+    --metric-color: var(--phase-review);
+  }
+  .metric-time {
+    --metric-color: var(--icon-templates);
+  }
+  .metric-today article:not(.metric-available) {
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2;
   }
   .metric-today article > span {
-    @apply flex items-center gap-1.5;
+    @apply flex items-center gap-1.5 font-medium;
   }
-  .metric-today svg {
-    @apply size-3.5;
+  .metric-today article > span svg {
+    @apply size-3.5 shrink-0;
+    color: var(--metric-color);
+  }
+  .metric-today .activity-sparkline {
+    @apply col-start-2 row-span-2 row-start-1;
+    max-width: clamp(52px, 17cqi, 96px);
+    color: var(--metric-color);
   }
   .metric-today strong {
     @apply text-metric font-semibold text-ink wrap-anywhere;
   }
+  .metric-today article > strong {
+    grid-column: 1;
+  }
+  .queue-ring[data-large] strong {
+    @apply text-control;
+    max-width: 9ch;
+  }
   .metric-today strong > span {
     @apply text-control font-normal text-muted-foreground;
   }
-  .metric-period {
-    @apply sr-only;
-  }
-  .metric-mix {
-    @apply flex flex-wrap gap-x-4 gap-y-2 text-caption text-muted-foreground;
-  }
-  .phase-label {
-    @apply flex items-center gap-1.5;
-  }
-  .phase-label i {
-    @apply size-1.5 rounded-full;
-  }
-  @container library (max-width:700px) {
-    .study-metrics {
+  @container daily (max-width: 379px) {
+    .metric-today .activity-sparkline {
+      display: none;
+    }
+    .metric-available {
       @apply gap-2;
     }
-    .study-metrics > header:has(.study-days) {
-      @apply mb-1;
+    .queue-ring {
+      @apply size-[88px];
     }
-    .study-metrics > header:not(:has(.study-days)),
-    .metric-mix .phase-bar,
-    .metric-today svg {
-      @apply sr-only;
+  }
+  @container daily (max-width: 345px) {
+    .metric-available {
+      @apply flex-col items-start;
     }
-    .metric-today article {
-      @apply flex-row flex-wrap items-baseline gap-x-1;
+    .metric-mix {
+      @apply gap-0.5 pl-1;
     }
-    .metric-today strong {
-      @apply text-control;
+  }
+  @container daily (min-width: 540px) {
+    .metric-available {
+      @apply gap-5;
     }
-    .metric-today {
-      @apply flex flex-wrap justify-between gap-1;
+    .metric-today article:not(.metric-available) {
+      @apply max-w-[280px];
     }
   }
   .queue .panel-heading {
@@ -173,6 +205,38 @@
   @container queue (max-width: 600px) {
     .queue .deck-search-hint {
       display: none;
+    }
+  }
+}
+
+@layer components {
+  @container queue (635px <= width <= 879px) {
+    .queue thead th:first-child {
+      width: 28%;
+    }
+    .queue .deck-available {
+      width: 15%;
+    }
+    .queue .queue-phase {
+      display: none;
+    }
+  }
+  @container library (min-width: 1020px) {
+    .session-card + .study-metrics .metric-today {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .session-card + .study-metrics .metric-available {
+      display: contents;
+    }
+    .metric-today .queue-ring {
+      @apply row-span-2 size-24;
+    }
+    .metric-today .metric-mix {
+      @apply col-span-2 row-start-3 flex flex-wrap justify-center gap-x-4 gap-y-1 pl-0;
+    }
+    .metric-today .activity-sparkline {
+      display: block;
+      max-width: clamp(50px, 18cqi, 70px);
     }
   }
 }

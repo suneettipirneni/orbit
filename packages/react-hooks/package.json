@@ -5,7 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "check": "tsc -p tsconfig.json"
+    "check": "tsrs -p tsconfig.json"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

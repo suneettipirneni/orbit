@@ -82,7 +82,7 @@ export function routeEditor(
       );
   }
   if (command === "cardFields" && safeInteger(input?.cardId)) return cardFields(input.cardId);
-  if (command === "cardInfo" && safeInteger(input?.cardId))
+  if ((command === "cardInfo" || command === "cardInspector") && safeInteger(input?.cardId))
     return call(command, { cardId: input.cardId });
   if (command === "noteDetails" && safeInteger(input?.noteId)) {
     const { noteId } = input;

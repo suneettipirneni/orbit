@@ -83,11 +83,13 @@ test("camera accepts a single frame and waits for pairing confirmation", async (
 for (const width of [390, 1024])
   test("tablet navigation reserves a separate library tab at " + width, async (t) => {
     const { all } = await mount(t, "tabs", {}, width);
-    assert.equal(
-      all("Tab").find((node) => node.props.name === "library").props.hidden,
-      width < 768,
+    assert.equal(all("NativeTabs")[0].props.sidebarAdaptable, width >= 768);
+    assert.deepEqual(
+      all("TabLabel")
+        .slice(0, 2)
+        .map((label) => label.props.children),
+      ["Today", "Decks"],
     );
-    assert.equal(all("TabLabel")[0].props.children, width < 768 ? "Decks" : "Today");
   });
 test("review owns a full-screen session while editing remains modal", async (t) => {
   const { all } = await mount(t, "root");
@@ -99,7 +101,7 @@ test("review owns a full-screen session while editing remains modal", async (t) 
 
 test("tab stacks preserve their own titles and use large deck headers on iPad", async (t) => {
   for (const [stack, width, title] of [
-    ["deckStack", 390, "Decks"],
+    ["deckStack", 390, "Today"],
     ["deckStack", 1024, "Today"],
     ["libraryStack", 1024, "Decks"],
     ["statsStack", 390, "Statistics"],

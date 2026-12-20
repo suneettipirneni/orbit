@@ -2,13 +2,9 @@ import { Row } from "./browser-row";
 import { useCallback } from "react";
 import { FlatList, Text, View } from "react-native";
 import { cards, type CardRow, type CardPage } from "./collection";
-import { ScreenFrame, Icon, Skeleton, color, s } from "./ui";
+import { groupRow, cardInset, ScreenFrame, Icon, Skeleton, color, s } from "./ui";
 
 const keyFor = (item: CardRow) => item.id;
-function Separator() {
-  return <View style={[s.line, { marginLeft: 0 }]} />;
-}
-
 export function CardList({
   tools,
   checked,
@@ -33,16 +29,19 @@ export function CardList({
   inDeck: boolean;
 }) {
   const renderRow = useCallback(
-    ({ item }: { item: CardRow }) => (
-      <Row
-        item={item}
-        inDeck={inDeck}
-        selected={checked ? checked.has(item.id) : selection === item.id}
-        selecting={!!checked}
-        select={checked ? toggle : select}
-      />
+    ({ item, index }: { item: CardRow; index: number }) => (
+      <View style={!select && groupRow(index, result.rows.length)}>
+        {!select && index > 0 && <View style={[s.line, { marginLeft: cardInset }]} />}
+        <Row
+          item={item}
+          inDeck={inDeck}
+          selected={checked ? checked.has(item.id) : selection === item.id}
+          selecting={!!checked}
+          select={checked ? toggle : select}
+        />
+      </View>
     ),
-    [inDeck, selection, select, checked, toggle],
+    [inDeck, selection, select, checked, toggle, result.rows.length],
   );
   return (
     <ScreenFrame transparent>
@@ -53,14 +52,16 @@ export function CardList({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[s.page, { gap: 0 }, select && { paddingHorizontal: 10 }]}
         style={[s.screen, select && { backgroundColor: "transparent" }]}
+        removeClippedSubviews
+        windowSize={7}
         data={result.rows}
         keyExtractor={keyFor}
         onEndReachedThreshold={0.75}
         onEndReached={more}
         ListHeaderComponent={
-          <View style={{ gap: 14, paddingBottom: 10, paddingHorizontal: select ? 10 : 0 }}>
+          <View style={{ gap: 6, paddingBottom: 12, paddingHorizontal: select ? 10 : 0 }}>
             {tools}
-            <Text accessibilityLiveRegion="polite" style={s.caption}>
+            <Text accessibilityLiveRegion="polite" accessibilityRole="header" style={s.heading}>
               {cards(result.total)}
             </Text>
           </View>
@@ -74,7 +75,6 @@ export function CardList({
             </Text>
           </View>
         }
-        ItemSeparatorComponent={select ? undefined : Separator}
         renderItem={renderRow}
       />
     </ScreenFrame>

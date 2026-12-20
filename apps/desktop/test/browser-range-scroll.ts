@@ -62,7 +62,7 @@ export function rangeScroll(page: Page, rows: Locator) {
           height: el.clientHeight,
           scroll: el.scrollTop,
           content: el.scrollHeight,
-          loaded: el.querySelector("[data-loaded-rows]")?.getAttribute("data-loaded-rows"),
+          loaded: el.closest("[data-loaded-rows]")?.getAttribute("data-loaded-rows"),
         })),
       );
       throw error;

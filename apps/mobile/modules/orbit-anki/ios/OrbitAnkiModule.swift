@@ -28,23 +28,62 @@ public final class OrbitAnkiModule: Module {
         self?.sendEvent("onTablesChanged", batch)
     }
 
+    private lazy var watch = WatchCompanion(collection: collection)
+
     public func definition() -> ModuleDefinition {
         Name("OrbitAnki")
-        Events("onTablesChanged", "onCollectionWake", "onMediaWake")
+        Events("onTablesChanged", "onCollectionWake", "onMediaWake", "onWatchReview", "onWatchPair", "onHomeReview")
         View(CardSearchView.self) {
             Events("onSearch")
             Prop("value") { (view: CardSearchView, value: SearchValue) in
                 view.apply(value)
             }
         }
-        OnCreate { DispatchQueue.main.async { ReviewActivity.reset() } }
+        View(ReviewKeysView.self) {
+            Events("onShortcut")
+            Prop("presentation") { (view: ReviewKeysView, value: String) in
+                view.presentation = value
+            }
+        }
+        let db = collection
+        let companion = watch
+        OnCreate {
+            companion.activate()
+            DispatchQueue.main.async {
+                ReviewActivity.reset()
+                HomeReview.reset()
+            }
+        }
+        Function("approveWatch") { (id: String) in
+            Task { @MainActor in companion.approve(id) }
+        }
+        AsyncFunction("watchPresentation") { [weak self] (token: String?, revealed: Bool, busy: Bool, nearby: Bool) async in
+            let frame = token.flatMap(UUID.init(uuidString:)).map {
+                RemoteFrame(id: $0, action: busy ? .idle : revealed ? .answer : .question)
+            }
+            await db.setPhoneReview(frame) { [weak self] press in
+                self?.sendEvent("onWatchReview", [
+                    "token": press.id.uuidString.lowercased(), "action": press.action.rating?.rawValue ?? "reveal"
+                ])
+            }
+            companion.notifyWatch()
+            await companion.advertise(nearby ? frame : nil) { [weak self] id in
+                self?.sendEvent("onWatchPair", ["id": id])
+            }
+        }
         Function("reviewActivity") { (id: String, reviewed: Int, remaining: Int) in
             DispatchQueue.main.async {
                 ReviewActivity.set(id: id, reviewed: reviewed, remaining: remaining)
             }
         }
 
-        let db = collection
+        Function("homeReview") { [weak self] (activity: String, state: String?) in
+            DispatchQueue.main.async { [weak self] in
+                HomeReview.update(activity: activity, json: state, db: db) { [weak self] event in
+                    self?.sendEvent("onHomeReview", event)
+                }
+            }
+        }
         // Keep the profile chooser available if the selected copy needs
         // repair. The user can still switch explicitly to the original.
         Function("hasOrbitProfile") { OrbitProfile.installed || OrbitProfile.selected }
@@ -168,7 +207,10 @@ public final class OrbitAnkiModule: Module {
         AsyncFunction("orbitMediaSeed") { (id: String, bytes: Data?) async throws -> String in
             try await db.transfers.seed(owner: db, id: id, bytes: bytes)
         }
-        OnAppEntersBackground { Task { await db.flushWidgets() } }
+        OnAppEntersBackground {
+            Task { await db.flushWidgets() }
+            Task { @MainActor in HomeReview.checkInstallation() }
+        }
         OnAppEntersForeground { Task { await db.flushWidgets() } }
 
         Constant("studyMedia") { db.folder.appending(path: "collection.media").absoluteString }

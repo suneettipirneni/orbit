@@ -2,7 +2,14 @@ import type { CoreCollection } from "@orbit/anki-core";
 import { renderFaces } from "@orbit/anki-renderer/node";
 import type { Commands, CardInfo } from "@orbit/contracts";
 import { cardState } from "../../card-state.ts";
-import { chars, pageRecords, missingDeck } from "./records.ts";
+import {
+  type NoteRecord,
+  type ModelRecord,
+  type ReviewEntry,
+  chars,
+  pageRecords,
+  missingDeck,
+} from "./records.ts";
 import { infoSides } from "./content.ts";
 
 function deckName(core: CoreCollection, did: string) {
@@ -13,10 +20,21 @@ function deckName(core: CoreCollection, did: string) {
     return missingDeck(core);
   }
 }
-export function cardInfo(core: CoreCollection, id: number): CardInfo {
-  const records = pageRecords(core);
-  const { card, note, templateLabel, model } = records.data(id);
-  const stats = records.stats(id);
+function reviewEvent(row: ReviewEntry) {
+  return {
+    timestamp: Number(row.time),
+    rating: row.buttonChosen,
+    kind: row.reviewKind[0] + row.reviewKind.slice(1).toLowerCase(),
+    intervalSeconds: row.interval,
+    seconds: row.takenSecs,
+  };
+}
+
+function content(
+  core: CoreCollection,
+  id: number,
+  { note, model }: { note: NoteRecord; model: ModelRecord },
+) {
   const { front, back } = infoSides(core, id);
   const fields = note.fields.map((text, i) => ({
     name: model.fields[i].name,
@@ -24,11 +42,48 @@ export function cardInfo(core: CoreCollection, id: number): CardInfo {
       .val,
   }));
   return {
+    fields,
+    tags: note.tags,
+    question: front.text,
+    answer: back.text,
+    questionMedia: front.media,
+    answerMedia: back.media,
+  };
+}
+
+// The sidebar only needs the latest eight entries and their total count.
+// GetReviewLogs skips the FSRS history calculation used by full Card Info.
+export function cardInspector(
+  core: CoreCollection,
+  id: number,
+): Commands["cardInspector"]["output"] {
+  const data = pageRecords(core).data(id);
+  const { entries } = core.invoke<{ entries: ReviewEntry[] }>("GetReviewLogs", { cid: id });
+  const { fields, tags, question, questionMedia, answerMedia } = content(core, id, data);
+  return {
+    fields,
+    tags,
+    question,
+    questionMedia,
+    answerMedia,
+    reviews: data.card.reps,
+    lapses: data.card.lapses,
+    intervalDays: data.card.interval,
+    logCount: entries.length,
+    log: entries.slice(0, 8).map(reviewEvent),
+  };
+}
+
+export function cardInfo(core: CoreCollection, id: number): CardInfo {
+  const records = pageRecords(core);
+  const data = records.data(id);
+  const { card, templateLabel, model } = data;
+  const stats = records.stats(id);
+  return {
     id,
     noteId: Number(card.noteId),
     flag: card.flags & 7,
-    tags: note.tags,
-    fields,
+    ...content(core, id, data),
     intervalDays: stats.interval,
     reviews: stats.reviews,
     lapses: stats.lapses,
@@ -36,22 +91,12 @@ export function cardInfo(core: CoreCollection, id: number): CardInfo {
     template: templateLabel,
     noteType: model.name,
     state: cardState(card.queue, card.ctype),
-    question: front.text,
-    answer: back.text,
-    questionMedia: front.media,
-    answerMedia: back.media,
     dueDate: stats.dueDate === undefined ? null : Number(stats.dueDate),
     duePosition: stats.duePosition ?? null,
     preset: stats.preset,
     memory: stats.memoryState ?? null,
     retrievability: stats.fsrsRetrievability ?? null,
-    log: stats.revlog.map((row) => ({
-      timestamp: Number(row.time),
-      rating: row.buttonChosen,
-      kind: row.reviewKind[0] + row.reviewKind.slice(1).toLowerCase(),
-      intervalSeconds: row.interval,
-      seconds: row.takenSecs,
-    })),
+    log: stats.revlog.map(reviewEvent),
   };
 }
 export function previewFace(

@@ -1,12 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   type RefObject,
   type UIEvent,
 } from "react";
-import { measureRow } from "../../lib/use-collection-window";
+import { measureRow, overscanRows } from "../../lib/use-collection-window";
 import type { CardSort } from "@orbit/contracts";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 
@@ -48,7 +49,7 @@ export function useVirtualRows(
     measureElement: measureRow,
     observeElementRect: observeGridViewport,
     initialRect: { width: 0, height: rowHeight * 16 },
-    overscan: 8,
+    overscan: overscanRows(rowHeight),
     // Commit the visible range on the scroll event, before painting. Rows
     // that remain in the viewport are memoized, including in compact Notes.
     useFlushSync: true,
@@ -76,13 +77,26 @@ export function useVirtualRows(
   useLayoutEffect(() => {
     focusPending();
   });
-  useEffect(() => {
-    const container = table.current?.parentElement;
-    if (container && container.scrollHeight <= container.clientHeight + 64) {
+  const fillViewport = useEffectEvent((container: HTMLElement) => {
+    // Suspense hides the old table during a search. A zero-sized
+    // viewport is not an underfilled page of the previous result set.
+    const height = container.clientHeight;
+    if (height > 0 && table.current?.offsetHeight && container.scrollHeight <= height + 64) {
       extend("after");
       extend("before");
     }
-  }, [rows, table, extend]);
+  });
+  // Read dimensions after layout. Selection, inspector and drag changes
+  // don't affect pagination. A resized viewport or shorter rows can.
+  useEffect(() => {
+    const element = table.current;
+    const container = element?.parentElement;
+    if (!element || !container) return;
+    const observer = new ResizeObserver(() => fillViewport(container));
+    observer.observe(container);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [rows, table]);
   useLayoutEffect(() => {
     // Only a prepended page retains the old row objects. Reversing a sort
     // can move the same IDs to the opposite end of a brand new result.
@@ -96,6 +110,12 @@ export function useVirtualRows(
   useLayoutEffect(() => {
     if (selected === undefined || selected === previousSelected.current) return;
     const index = rows.findIndex((row) => row.id === selected);
+    // The initial selection is already visible at the top. Scrolling to
+    // it again forces a second scroll-range read during the first frame.
+    if (index === 0 && virtual.scrollOffset === 0) {
+      previousSelected.current = selected;
+      return;
+    }
     if (index >= 0) {
       const frame = requestAnimationFrame(() => {
         previousSelected.current = selected;

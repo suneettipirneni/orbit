@@ -1,3 +1,4 @@
+import { CoverVector } from "./cover-vector";
 import type { DeckArt } from "@orbit/contracts";
 import {
   Svg,
@@ -9,7 +10,6 @@ import {
   Pattern,
   Path,
   Circle,
-  SvgXml,
 } from "react-native-svg";
 import { StyleSheet, View } from "react-native";
 import { palette, scenes } from "./cover-art";
@@ -22,12 +22,14 @@ export function CoverBackground({
   large,
   printed,
   paper,
+  landscape = false,
 }: {
   art: DeckArt;
   width: number;
   large: boolean;
   printed: boolean;
   paper: boolean;
+  landscape?: boolean;
 }) {
   const { cover, ridge, deep, horizon } = palette[art.tone];
   const iconOnly = !large && printed;
@@ -41,6 +43,7 @@ export function CoverBackground({
     : printed
       ? variants.smallPrinted
       : variants.small;
+  const viewBox = landscape && !paper ? "0 18 90 62" : "0 0 90 110";
   const xml = scene
     .replaceAll("var(--cover)", cover)
     .replaceAll("var(--deep)", deep)
@@ -130,11 +133,13 @@ export function CoverBackground({
       </Svg>
       {!!scene && (
         <View style={StyleSheet.absoluteFill}>
-          <SvgXml
+          <CoverVector
             width="100%"
             height="100%"
             xml={
-              '<svg viewBox="0 0 90 110" preserveAspectRatio="xMidYMid slice" fill="none">' +
+              '<svg viewBox="' +
+              viewBox +
+              '" preserveAspectRatio="xMidYMid slice" fill="none">' +
               xml +
               "</svg>"
             }

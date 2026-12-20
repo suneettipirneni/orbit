@@ -1,20 +1,24 @@
+import { CardList, CardListLoading } from "./browser-list";
+import { useBrowserPages } from "./use-browser-pages";
 import { useSavedSearches } from "./use-library";
 import { StudySets } from "./study-sets";
 import { useStudyLayout } from "./layout";
-import { router, Stack, useLocalSearchParams, useSegments } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
-import { useState } from "react";
+
+import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+
 import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
 import { labelStyle } from "@expo/ui/swift-ui/modifiers";
 import { TypeExamples } from "./type-examples";
 import { CardSearch } from "./card-search";
 import { StudySplit, DetailPane } from "./split";
 import { CardInspector } from "./card-detail";
+
 import { ScreenFrame, InSplitView, Icon, LoadError, color, s } from "./ui";
 
-import { CardList, CardListLoading } from "./browser-list";
-import { useBrowserPages } from "./use-browser-pages";
 const labels = ["All cards", "Due", "New", "Learning", "Review", "Marked", "Suspended", "Buried"];
 const scopes = [
   "",
@@ -27,14 +31,15 @@ const scopes = [
   "is:buried",
 ];
 
-export default function Browse() {
+export default function Browse({ pushed = false }: { pushed?: boolean }) {
   const { deck, name, card } = useLocalSearchParams<{
     deck?: string;
     name?: string;
     card?: string;
   }>();
-  const pushed = useSegments().at(-1) === "cards";
   const { wide, pad } = useStudyLayout();
+  // The pinned search field sits outside the list's automatic scroll insets.
+  const headerHeight = useHeaderHeight();
 
   // Let SwiftUI measure the sidebar before React lays out the result rows.
   // Doing both during a native stack transition can block text measurement.
@@ -70,7 +75,17 @@ export default function Browse() {
   const { result, error, more, refresh, clear } = useBrowserPages(ready, deck, term, scoped);
   const split = !pad && (wide || !!selected);
 
-  const active = result?.rows.find((item) => item.id === selected)?.id ?? result?.rows[0]?.id;
+  const active =
+    selected && result?.rows.some((item) => item.id === selected) ? selected : result?.rows[0]?.id;
+  const toggleCard = useCallback((id: string) => {
+    choose((current) => {
+      if (!current) return current;
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
   const list = (
     <>
       {examples && (
@@ -126,12 +141,8 @@ export default function Browse() {
             </>
           }
           checked={checked}
-          toggle={(id) => {
-            const next = new Set(checked);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            choose(next);
-          }}
+          toggle={toggleCard}
+
           selection={split || columns ? active : undefined}
           select={split || columns ? select : undefined}
           page={result}
@@ -279,8 +290,7 @@ export default function Browse() {
         options={{
           title: pad ? "" : name || "Browse",
           headerBackVisible: pushed,
-          headerTransparent: false,
-          headerStyle: { backgroundColor: color.bg },
+          headerTransparent: true,
         }}
       />
       {!pad && !pushed && <Stack.Toolbar placement="left">{filterMenu}</Stack.Toolbar>}
@@ -296,7 +306,7 @@ export default function Browse() {
         <ScreenFrame>
           <InSplitView value={true}>
             <View
-              style={[s.screen, { flexDirection: "row" }]}
+              style={[s.screen, { flexDirection: "row", paddingTop: headerHeight }]}
               onLayout={(e) => measure(e.nativeEvent.layout.width)}
             >
               <View
@@ -324,7 +334,7 @@ export default function Browse() {
           </InSplitView>
         </ScreenFrame>
       ) : (
-        list
+        <View style={[s.screen, { paddingTop: headerHeight }]}>{list}</View>
       )}
     </>
   );

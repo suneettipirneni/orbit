@@ -45,6 +45,7 @@ export function useWorkspaceNavigation(
   }
   function dispatch(action: NavigationAction, statisticsDeck = selected) {
     function commit() {
+      let browserReady = false;
       if (action.type === "navigate") {
         if (
           action.screen === "Card browser" &&
@@ -52,7 +53,7 @@ export function useWorkspaceNavigation(
           !action.cardQuery &&
           action.browserMode !== "notes"
         )
-          browserCache.prepare(wide);
+          browserReady = browserCache.prepare(wide);
         else browserCache.cancel();
       }
       if (action.type === "navigate" && action.screen === "Statistics") {
@@ -67,7 +68,8 @@ export function useWorkspaceNavigation(
         action.type === "navigate" &&
         (action.screen !== "Card browser" ||
           (screen !== action.screen && !action.cardQuery && action.browserMode !== "notes")) &&
-        action.screen !== "Deck library"
+        action.screen !== "Deck library" &&
+        !browserReady
       ) {
         startNavigation(() => {
           selectDestination(action.screen);

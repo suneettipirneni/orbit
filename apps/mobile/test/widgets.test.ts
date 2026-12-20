@@ -37,6 +37,18 @@ test("prebuild adds one extension and updates both configurations when the app v
       targets.widget = { productReference: "product", buildConfigurationList: "list" };
       return { uuid: "widget", pbxNativeTarget: targets.widget };
     },
+    findPBXGroupKey: () => "group",
+    hasFile: (file: string) => Object.hasOwn(files, file),
+    addResourceFile(file: string) {
+      files[file] = {};
+      return { fileRef: file };
+    },
+    getFirstTarget: () => ({ uuid: "app" }),
+    generateUuid: () => "action",
+    addToPbxBuildFileSection() {},
+    addToPbxSourcesBuildPhase(host: { target: string }) {
+      assert.equal(host.target, "app");
+    },
     addBuildPhase() {},
     addPbxGroup: () => ({ uuid: "group" }),
     addToPbxGroup() {},
@@ -62,7 +74,7 @@ test("prebuild adds one extension and updates both configurations when the app v
   assert.equal(debug.CURRENT_PROJECT_VERSION, "42");
   assert.equal(debug.MARKETING_VERSION, "1.1");
   assert.equal(debug.APPLICATION_EXTENSION_API_ONLY, "YES");
-  assert.equal(sources.length, 5);
+  assert.equal(sources.length, 8);
   assert.equal(new Set(sources).size, sources.length);
   for (const file of sources) await access(new URL("../" + file, import.meta.url));
 });

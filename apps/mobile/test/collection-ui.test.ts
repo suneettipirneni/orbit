@@ -5,7 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 test("library search, schedule choice and cleanup of temporary imports", async (t) => {
-  const { all, text, press } = await mount(t, "library");
+  const { all, text, press } = await mount(t, "deckLibrary");
+  await press("List");
   const search = all("SearchBar")[0].props;
   await act(async () => search.onChangeText({ nativeEvent: { text: "absent" } }));
   assert.match(text(), /No matching decks/);
@@ -105,7 +106,8 @@ test("a canceled deletion keeps the note and confirmation removes it", async (t)
   await press("Delete note");
   assert.deepEqual(await study.matchingCards("Basalt"), []);
   assert.deepEqual(device.routes, ["back"]);
-  const library = await mount(t, "library");
+  await act(async () => device.changed({ tables: ["cards", "notes"] }));
+  const library = await mount(t, "deckLibrary");
   assert.match(library.text(), /Start your collection/);
   await library.press("Try a sample deck");
   assert.ok((await study.matchingCards("deck:Astronomy")).length > 0);

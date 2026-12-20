@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import { ScrollView, Text, View, useColorScheme } from "react-native";
 import Animated, {
   Easing,
@@ -7,9 +7,9 @@ import Animated, {
   ReduceMotion,
   StretchInX,
 } from "react-native-reanimated";
-import WebView from "react-native-webview";
-import { useMediaRevision } from "@orbit/study-sync/react";
+import { CardWebView } from "./card-web-view";
 import type { Face } from "./collection";
+import { answerFits } from "./review-swipe";
 import { color, s } from "./ui";
 
 const easeOut = Easing.out(Easing.cubic);
@@ -57,11 +57,10 @@ export function ReadingCard({
   onFits?: (fits: boolean) => void;
 }) {
   const dark = useColorScheme() === "dark";
-  const revision = useMediaRevision(revealed ? face.back : face.front);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [viewport, setViewport] = useState(0);
-  const [contentHeight, setContentHeight] = useState(0);
-  const fits = contentHeight > 0 && contentHeight <= viewport + 1;
+  const [answer, setAnswer] = useState<{ y: number; height: number }>();
+  const padding = spacious ? 40 : 26;
   const parts = face.back.split(/<hr\s+id=["']?answer["']?\s*\/?>/i);
   const front = plain(face.front),
     back = parts.length === 2 ? plain(parts[1]) : undefined;
@@ -70,10 +69,14 @@ export function ReadingCard({
     back !== undefined &&
     parts[0].trim() === face.front.trim() &&
     face.css.includes("font-family: arial;");
-  // Keep vertical pans available for reading long answers and HTML cards.
-  useEffect(() => {
-    onFits?.(basic && fits);
-  }, [basic, fits, onFits]);
+  const fits = basic && revealed && answerFits(answer, viewport, padding);
+  useLayoutEffect(() => {
+    onFits?.(fits);
+  }, [fits, onFits]);
+  useLayoutEffect(() => {
+    if (revealed && answer && viewport && !fits)
+      scroll.current?.scrollTo({ y: Math.max(0, answer.y - 24), animated: false });
+  }, [revealed, answer, viewport, fits]);
   if (basic && compact)
     return (
       <View style={{ gap: 16, minHeight: 100, justifyContent: "center", paddingVertical: 12 }}>
@@ -96,17 +99,20 @@ export function ReadingCard({
         ref={scroll}
         scrollEnabled={!onFits || !fits}
         onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout.height)}
-        onContentSizeChange={(_, height) => setContentHeight(height)}
+        bounces={false}
         style={{ flex: 1 }}
         contentContainerStyle={{
-          padding: spacious ? 40 : 26,
+          padding,
           flexGrow: 1,
           justifyContent: "center",
           gap: 14,
         }}
       >
         <Animated.View entering={showQuestion} layout={moveQuestion} style={{ gap: 14 }}>
-          <Text maxFontSizeMultiplier={1.5} style={[s.sub, { textAlign: "center" }]}>
+          <Text
+            maxFontSizeMultiplier={1.5}
+            style={[s.label, { textAlign: "center", color: color.muted, fontSize: 15 }]}
+          >
             Question
           </Text>
           <Text
@@ -116,7 +122,7 @@ export function ReadingCard({
               s.title,
               {
                 fontSize: spacious ? (revealed ? 24 : 34) : revealed ? 19 : 26,
-                fontWeight: "500",
+                fontWeight: revealed ? "500" : "600",
                 textAlign: "center",
               },
             ]}
@@ -130,13 +136,11 @@ export function ReadingCard({
             <Animated.View
               entering={revealAnswer}
               style={{ gap: 14 }}
-              onLayout={({ nativeEvent: { layout } }) =>
-                scroll.current?.scrollTo({ y: Math.max(0, layout.y - 24), animated: false })
-              }
+              onLayout={({ nativeEvent }) => setAnswer(nativeEvent.layout)}
             >
               <Text
                 maxFontSizeMultiplier={1.5}
-                style={[s.sub, { textAlign: "center", color: color.blue }]}
+                style={[s.label, { textAlign: "center", color: color.blue, fontSize: 15 }]}
               >
                 Answer
               </Text>
@@ -156,44 +160,13 @@ export function ReadingCard({
         )}
       </ScrollView>
     );
-  // Use Anki's rendered HTML for custom templates and media, with scripts and networking off.
-  const content = (revealed ? face.back : face.front).replace(
-    /\[sound:([^\]"/<>]+)\]/g,
-    (_, file: string) => '<audio controls src="' + encodeURIComponent(file) + '"></audio>',
-  );
-  const html =
-    '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src file: data:; media-src file: data:; font-src file: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
-    (dark
-      ? '<meta name="color-scheme" content="dark">'
-      : '<meta name="color-scheme" content="light">') +
-    "<style>" +
-    face.css +
-    " body.card{padding:20px;overflow-wrap:anywhere;margin:0}img,video,audio{max-width:100%}" +
-    (dark ? "body.card{color:#eff0f3;background:transparent}" : "") +
-    '</style><body class="card ' +
-    (dark ? "nightMode" : "") +
-    '">' +
-    content +
-    "</body>";
-  const baseUrl = face.media.replace(/\/?$/, "/");
   return (
     <Animated.View
       key={!compact && revealed ? "answer" : "face"}
       entering={!compact && revealed ? revealAnswer : undefined}
       style={compact ? { height: 260, borderRadius: 12, overflow: "hidden" } : { flex: 1 }}
     >
-      <WebView
-        key={revision}
-        source={{ html, baseUrl }}
-        allowingReadAccessToURL={baseUrl}
-        originWhitelist={["*"]}
-        onShouldStartLoadWithRequest={(req) => req.url === "about:blank" || req.url === baseUrl}
-        javaScriptEnabled={false}
-        allowsLinkPreview={false}
-        incognito
-        style={{ backgroundColor: "transparent" }}
-      />
+      <CardWebView face={face} revealed={revealed} dark={dark} />
     </Animated.View>
   );
 }

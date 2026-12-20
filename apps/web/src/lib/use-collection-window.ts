@@ -34,6 +34,12 @@ function observeViewport<T extends Element>(
   return () => observer.disconnect();
 }
 
+// Budget extra content by distance. A fixed row count can mount almost
+// another viewport of tall deck or reading-mode rows on every visit.
+export function overscanRows(estimatedHeight: number) {
+  return Math.ceil(112 / estimatedHeight);
+}
+
 // Both lists share a scrolling parent with controls above and content below.
 // Keep the keyboard target mounted when scrolling or opening a context menu.
 export function useCollectionWindow(
@@ -89,7 +95,7 @@ export function useCollectionWindow(
     observeElementRect: observeViewport,
     initialRect: { width: 0, height: estimate * 16 },
     estimateSize: () => estimate,
-    overscan: 8,
+    overscan: overscanRows(estimate),
     scrollMargin: margin,
     useFlushSync: false,
     rangeExtractor(range) {

@@ -1,8 +1,24 @@
 import { defaultDeckArt, type DeckArt } from "@orbit/contracts";
-import { Text, View, type ColorValue, type TextStyle } from "react-native";
-import { SvgXml } from "react-native-svg";
-import { defaultTone, icons, palette, scenes } from "./cover-art";
+import { Image, Text, View, type ColorValue, type TextStyle } from "react-native";
+import { CoverVector } from "./cover-vector";
+import { icons, palette, scenes } from "./cover-art";
 import { CoverBackground } from "./cover-background";
+import { compactCoverTone, defaultTone } from "./cover-art";
+
+// Metro must see literal asset paths. Each reused front plate replaces the
+// two SVG trees in small list marks. Custom art and large covers stay live.
+const plates = {
+  teal: require("../assets/deck-marks/teal.png"),
+  iris: require("../assets/deck-marks/iris.png"),
+  berry: require("../assets/deck-marks/berry.png"),
+  rose: require("../assets/deck-marks/rose.png"),
+  amber: require("../assets/deck-marks/amber.png"),
+  lagoon: require("../assets/deck-marks/lagoon.png"),
+  indigo: require("../assets/deck-marks/indigo.png"),
+  lime: require("../assets/deck-marks/lime.png"),
+  gold: require("../assets/deck-marks/gold.png"),
+  midnight: require("../assets/deck-marks/midnight.png"),
+} satisfies Record<DeckArt["tone"], number>;
 
 export function CoverIcon({
   name,
@@ -16,7 +32,7 @@ export function CoverIcon({
   weight?: number;
 }) {
   return (
-    <SvgXml
+    <CoverVector
       width={size}
       height={size}
       color={tint}
@@ -37,6 +53,8 @@ export function letteringStyle(style: DeckArt["lettering"]): TextStyle {
   return { fontWeight: "600", letterSpacing: -0.4 };
 }
 
+export const fannedWidth = (width: number) => width * 1.22;
+
 // Mac uses a 90 × 110 front plate. The wizard samples crop that plate
 // square, while list rows use the simplified small variant from the same SVG.
 export function Cover({
@@ -51,6 +69,7 @@ export function Cover({
   sample?: boolean;
 }) {
   const { ridge, back } = palette[art.tone];
+  const plate = compactCoverTone(art, width, sample);
   const large = sample || width >= 52;
   const title = large && art.lettering !== "hidden" ? name.split("::").at(-1)?.trim() : undefined;
   const printed = art.symbol !== "none" || !!title;
@@ -64,7 +83,7 @@ export function Cover({
       accessible={false}
       pointerEvents="none"
       style={{
-        width: sample ? width : width * 1.22,
+        width: sample ? width : fannedWidth(width),
         height: sample ? width : height * 1.12,
         alignItems: "center",
         justifyContent: "center",
@@ -112,7 +131,11 @@ export function Cover({
           { overflow: "hidden" },
         ]}
       >
-        <CoverBackground {...{ art, width, large, printed, paper }} />
+        {plate ? (
+          <Image source={plates[plate]} style={{ width, height }} accessible={false} />
+        ) : (
+          <CoverBackground {...{ art, width, large, printed, paper }} />
+        )}
         {printed && (
           <View
             style={{

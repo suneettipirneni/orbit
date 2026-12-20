@@ -75,7 +75,14 @@ test("a canceled or short swipe leaves the answer visible and a complete swipe r
   assert.equal(gestures.length, 1);
   async function swipe(translationX: number, canceled: boolean) {
     await act(async () => {
-      const event = { translationX, translationY: 0, canceled };
+      gestures[0].onBegin({ absoluteX: 10, absoluteY: 10 });
+      const event = {
+        absoluteX: 10 + translationX,
+        absoluteY: 10,
+        velocityX: 0,
+        velocityY: 0,
+        canceled,
+      };
       gestures[0].onUpdate(event);
       gestures[0].onDeactivate(event);
     });
@@ -98,6 +105,7 @@ test("a final easy rating appears in statistics and the card’s review history"
   await review.press("Done");
   const detail = await mount(t, "detail", { id: card });
   assert.match(detail.text(), /Review history\|1.*easy/);
+  await act(async () => device.changed({ tables: ["cards", "revlog"] }));
   const stats = await mount(t, "statistics");
   assert.match(stats.text(), /Active days\|1 of 7/);
   assert.match(stats.text(), /easy\|1\|100%/);

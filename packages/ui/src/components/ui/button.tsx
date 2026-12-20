@@ -77,4 +77,26 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+// Grid activation belongs to the cell. Rows need native button semantics
+// and the same appearance, without an async action owner per result.
+const gridTitleStyle = cn(
+  buttonVariants({
+    variant: "ghost",
+    size: "xs",
+    className: "w-full justify-start px-0 text-left hover:bg-transparent @max-[645px]:h-auto @max-[645px]:min-h-6 @max-[645px]:py-1",
+  })
+)
+
+function GridTitleButton(props: Omit<React.ComponentProps<"button">, "type" | "className">) {
+  return (
+    <button
+      {...props}
+      type="button"
+      data-slot="button"
+      data-variant="ghost"
+      className={gridTitleStyle}
+    />
+  )
+}
+
+export { Button, buttonVariants, GridTitleButton }

@@ -6,6 +6,17 @@ export async function verifySidebarDrag(page: Page) {
   const tree = page.getByRole("tree", { name: "Browser sources" });
   const item = (name: string) => tree.getByRole("treeitem", { name, exact: true });
   const undo = page.getByRole("button", { name: "Undo branch move", exact: true });
+  async function moveTagToRoot() {
+    // Keep both ends in view. Scrolling the target into view after
+    // pointer-down can move the source out from under the pointer.
+    await item("plot_1").evaluate((el) =>
+      el.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await item("plot_1").dragTo(item("Tags"), {
+      sourcePosition: { x: 24, y: 12 },
+      steps: 8,
+    });
+  }
   await expandSidebar(page);
   const select = page.getByRole("button", { name: "Select branches to move", exact: true });
   await select.click();
@@ -28,7 +39,9 @@ export async function verifySidebarDrag(page: Page) {
   await expandSidebar(page);
   await item("plot_1").click();
   await item("plotA1").click();
-  await item("plot_1").dragTo(item("Tags"));
+  assert.equal(await item("plot_1").getAttribute("aria-selected"), "true");
+  assert.equal(await item("plotA1").getAttribute("aria-selected"), "true");
+  await moveTagToRoot();
   await page.getByText("Moved tag branch to the top level.", { exact: true }).waitFor();
   await expandSidebar(page);
   assert.equal(await item("plot_1").getAttribute("aria-level"), "2");
@@ -58,7 +71,7 @@ export async function verifySidebarDrag(page: Page) {
   await expandSidebar(page);
   await item("plot_1").waitFor();
   assert.equal(await item("plot_1").getAttribute("aria-level"), "3");
-  await item("plot_1").dragTo(item("Tags"));
+  await moveTagToRoot();
   await page.getByText("Moved tag branch to the top level.", { exact: true }).waitFor();
   await expandSidebar(page);
   await item("plot_1").waitFor();

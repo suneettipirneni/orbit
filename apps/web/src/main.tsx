@@ -95,9 +95,6 @@ async function openWindow() {
   // Start the collection read while the workspace code is loading.
   const initial = preloadLibrary(client);
   const { Workspace } = await import("./components/workspace/workspace");
-  // Electron keeps the window hidden until the library is usable. Give the
-  // parallel read a chance to settle before committing a fallback offscreen.
-  if (window.orbitQuit) await waitForPreload(initial.ready, 180);
   return (
     <SyncProvider client={client} adapter={adapter} pause={workspacePause}>
       <Workspace initial={initial} />

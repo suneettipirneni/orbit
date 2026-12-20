@@ -1,4 +1,4 @@
-import { createReviewer, type Turn } from "@orbit/study-sync/reviewer";
+import { createReviewer, type Grade, type Turn } from "@orbit/study-sync/reviewer";
 export { grades, type Grade, type Turn } from "@orbit/study-sync/reviewer";
 import { createStudyClient, type StudyHost } from "@orbit/study-sync/collection";
 export type { Face, Detail } from "@orbit/study-sync/collection";
@@ -28,7 +28,29 @@ type StudyModule = {
   pairingMaterial(renew: boolean): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
+  addListener(
+    event: "onWatchReview",
+    listener: (event: { token: string; action: Grade | "reveal" }) => void,
+  ): { remove(): void };
+  addListener(event: "onWatchPair", listener: (event: { id: string }) => void): { remove(): void };
+  approveWatch(id: string): void;
+  watchPresentation(
+    token: string | null,
+    revealed: boolean,
+    busy: boolean,
+    nearby: boolean,
+  ): Promise<void>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
+  homeReview(activity: string, state: string | null): void;
+  addListener(
+    event: "onHomeReview",
+    listener: (event: {
+      activity: string;
+      action: Grade | "reveal" | "error";
+      steps: number[];
+      page?: string;
+    }) => void,
+  ): { remove(): void };
   reviewMediaReady(names: string[]): Promise<boolean>;
 };
 
@@ -43,13 +65,6 @@ export const cardBrowser = createCardBrowser(study);
 export const due = (d: Deck) => d.newCount + d.learnCount + d.reviewCount;
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const cards = (n: number) => n + (n === 1 ? " card" : " cards");
-
-export function flatten(decks: Deck[], parent = ""): (Deck & { path: string })[] {
-  return decks.flatMap((d) => {
-    const path = parent + d.name;
-    return [{ ...d, path }, ...flatten(d.children, path + "::")];
-  });
-}
 
 export function message(error: unknown) {
   return (

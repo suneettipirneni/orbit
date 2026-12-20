@@ -19,6 +19,17 @@ actor Collection {
     var relayTasks = [Int: Task<RelayReply, Error>]()
     let wakeSync: @Sendable (String) -> Void
 
+    // Deck identifiers can be reused across collections and launches.
+    let watchLibrary = UUID()
+    var sendWatchToday: (@Sendable (WatchToday) -> Void)?
+    var watchToken: String?
+    var phoneFrame: RemoteFrame?
+    var phonePage: String? {
+        didSet { watchImage = nil }
+    }
+    var watchImage: WatchFaceImage?
+    var remotePress: (@Sendable (RemoteFrame) -> Void)?
+
     let widgetFile: URL?
     var widgetRefresh: Task<Void, Never>?
     var lastSnapshot: WidgetSnapshot?
@@ -86,7 +97,20 @@ actor Collection {
         guard let input = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object else {
             throw OrbitError("Invalid study request.")
         }
-        return try studyResult(input)
+        return try phoneStudy(input)
+    }
+
+    // The phone UI and Home Screen widget share one review and Watch mirror.
+    func phoneStudy(_ input: Object) throws -> String {
+        let result = try studyResult(input)
+        // Keep the existing render in memory while the phone owns the turn.
+        // A wrist glance must never issue another next command or reset its timer.
+        if let command = input["command"] as? Object, let op = command["op"] as? String,
+           op == "next" || op == "refresh" {
+            phonePage = result
+            watchToken = nil
+        }
+        return result
     }
 
     private func studyResult(_ input: Object) throws -> String {

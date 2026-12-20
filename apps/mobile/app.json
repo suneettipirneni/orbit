@@ -9,7 +9,10 @@
     "ios": {
       "bundleIdentifier": "app.orbitflashcards.mobile",
       "supportsTablet": true,
-      "infoPlist": { "NSSupportsLiveActivities": true },
+      "infoPlist": {
+        "NSSupportsLiveActivities": true,
+        "NSBluetoothAlwaysUsageDescription": "Let a nearby Apple Watch control your Orbit review when you enable Remote."
+      },
       "entitlements": {
         "com.apple.security.application-groups": ["group.app.orbitflashcards.mobile"]
       }
@@ -26,6 +29,7 @@
         }
       ],
       "./widgets/with-widgets.js",
+      "./watch/with-watch.js",
       [
         "expo-build-properties",
         {

@@ -5,8 +5,8 @@ import { readResult, useAsyncRead } from "@orbit/react-hooks";
 
 import { request } from "../../lib/api";
 
-export const loadCardInfo = (cardId: number, signal?: AbortSignal) =>
-  request("cardInfo", { cardId }, signal);
+export const loadCardInspector = (cardId: number, signal?: AbortSignal) =>
+  request("cardInspector", { cardId }, signal);
 export const loadNoteDetails = (noteId: number, signal?: AbortSignal) =>
   request("noteDetails", { noteId }, signal);
 
@@ -32,7 +32,7 @@ export function useInspectorSelection(search: CardSearch, revision: number, id?:
     controller.current = request;
     const read =
       search.mode === "cards"
-        ? { card: prepareInspector(loadCardInfo(next, request.signal)) }
+        ? { card: prepareInspector(loadCardInspector(next, request.signal)) }
         : { note: prepareInspector(loadNoteDetails(next, request.signal)) };
     return { search, revision, id: next, read };
   }

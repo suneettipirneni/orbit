@@ -1,3 +1,4 @@
+import { cardRevision, useCardRevision } from "./card-revision";
 import { useFocusEffect } from "expo-router";
 import { useSyncStatus, useSyncClient } from "@orbit/sync-client/react";
 import { startTransition, useCallback, useRef, useState } from "react";
@@ -22,21 +23,36 @@ export function useBrowserPages(
   const [result, show] = useState<CardPage>();
   const [error, fail] = useState("");
   const loadMore = useRef<(() => void) | undefined>(undefined);
+  const rowsRevision = useCardRevision();
+  // Only the all-cards list has a stateless cursor that survives losing focus.
+  const retained = useRef<
+    | { revision: typeof rowsRevision; attempt: AbortController; cursor: CardPage["cursor"] }
+    | undefined
+  >(undefined);
   useFocusEffect(
     useCallback(() => {
       if (!ready) return;
+      const unfiltered = !term && !scoped && !deck;
+      const prior = retained.current;
+      retained.current = undefined;
       let active = true;
       let cursor: CardPage["cursor"];
       function current() {
         return (
-          active && !attempt.signal.aborted && (client.getSnapshot().revision ?? 0) === revision
+          active &&
+          cardRevision() === rowsRevision &&
+          !attempt.signal.aborted &&
+          (client.getSnapshot().revision ?? 0) === revision
         );
       }
       function fetchPage() {
         if (!current()) return;
         loadMore.current = undefined;
         void readPage().catch((e) => {
-          if (current()) fail(message(e));
+          if (current()) {
+            retained.current = undefined;
+            fail(message(e));
+          }
         });
       }
       async function readPage() {
@@ -51,6 +67,7 @@ export function useBrowserPages(
           return;
         }
         cursor = page.cursor;
+        if (unfiltered) retained.current = { revision: rowsRevision, attempt, cursor };
         loadMore.current = cursor ? fetchPage : undefined;
         startTransition(() => {
           fail("");
@@ -60,14 +77,18 @@ export function useBrowserPages(
         });
       }
       const timer = term ? setTimeout(fetchPage, 90) : undefined;
-      if (!term) void fetchPage();
+      if (unfiltered && prior && prior.revision === rowsRevision && prior.attempt === attempt) {
+        cursor = prior.cursor;
+        retained.current = prior;
+        loadMore.current = cursor ? fetchPage : undefined;
+      } else if (!term) void fetchPage();
       return () => {
         active = false;
         clearTimeout(timer);
         loadMore.current = undefined;
         if (cursor) void cardBrowser.close(cursor);
       };
-    }, [deck, term, scoped, attempt, ready, revision, client]),
+    }, [deck, term, scoped, attempt, ready, revision, rowsRevision, client]),
   );
 
   return {

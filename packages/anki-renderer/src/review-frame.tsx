@@ -23,6 +23,7 @@ function emptyFrame(url: string) {
 }
 
 let started = false;
+let expiry: number | undefined;
 let prepared: ReturnType<typeof emptyFrame> | undefined;
 
 // Only the stock, empty sandbox is loaded on intent. It receives no channel,
@@ -31,17 +32,33 @@ export function prepareReviewFrame(url: string) {
   if (!started) reserve(url);
 }
 
-function reserve(url: string) {
+// Start only after the visible preview is ready. Cancelling a fast visit
+// before idle should not compete with navigation or start a second frame.
+export function prepareInlineFrame(url: string) {
+  if (!window.requestIdleCallback || !canMove(document.body)) return;
+  const idle = window.requestIdleCallback(() => reserve(url, true));
+  return () => window.cancelIdleCallback(idle);
+}
+
+function reserve(url: string, temporary = false) {
   if (!canMove(document.body) || prepared) return;
   prepared = emptyFrame(url);
   prepared.frame.style.display = "none";
   document.body.append(prepared.frame);
+  // Keep at most one unused sandbox for a short browsing burst. It has
+  // never received a card, a message channel or any user data.
+  if (temporary)
+    expiry = window.setTimeout(() => {
+      prepared?.frame.remove();
+      prepared = undefined;
+    }, 15000);
 }
 
 // Consume the reservation atomically outside the compiled component. The
 // compiler can inline an alias of a mutable binding past its reset.
 function mountReviewFrame(parent: HTMLDivElement, url: string) {
   started = true;
+  window.clearTimeout(expiry);
   const slot = prepared;
   prepared = undefined;
   // Re-check the frame URL. A profile or network-policy change creates
@@ -66,10 +83,15 @@ export function ReviewFrame(props: AnkiCardProps) {
   // A new card needs a fresh sandbox. Load just the empty runtime while the
   // answer is visible. Grading still determines the next card and its origin.
   useEffect(() => {
-    if (props.face.side !== "answer" || !window.requestIdleCallback) return;
+    if (
+      props.presentation !== "review" ||
+      props.face.side !== "answer" ||
+      !window.requestIdleCallback
+    )
+      return;
     const idle = window.requestIdleCallback(() => reserve(props.frameUrl));
     return () => window.cancelIdleCallback(idle);
-  }, [props.face.side, props.frameUrl]);
+  }, [props.face.side, props.frameUrl, props.presentation]);
   useLayoutEffect(() => {
     const parent = host.current!;
     const { frame, loaded } = mountReviewFrame(parent, props.frameUrl);

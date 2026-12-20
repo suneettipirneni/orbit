@@ -1,5 +1,5 @@
 import { useCollectionWindow } from "../../lib/use-collection-window";
-import { Fragment, useCallback } from "react";
+import { Fragment, memo, useCallback, useLayoutEffect, type RefObject } from "react";
 import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { Kbd } from "@orbit/ui/components/ui/kbd";
@@ -22,37 +22,32 @@ import { DeckMark } from "./deck-mark";
 import type { useDeckTree } from "./use-deck-tree";
 import { ArrowUpRight, ChevronRight, ListFilter, Play, Search, X } from "lucide-react";
 
-export function DeckTable({
-  tree,
-  selected,
-  inline,
-  select,
-  action,
-  open,
-}: {
+interface QueueProps {
   tree: ReturnType<typeof useDeckTree>;
   inline: boolean;
   selected: number | undefined;
-  select: (id: number) => void;
   action: "study" | "browse";
+}
+interface QueueActions {
+  select: (id: number) => void;
   open: (id: number) => void;
-}) {
-  const {
-    query,
-    setQuery,
-    availableOnly,
-    setAvailableOnly,
-    collapsed,
-    parents,
-    rows,
-    path,
-    toggle,
-  } = tree;
-  const study = action === "study";
-  const motion = useRowMotion();
-  const [order, setOrder] = useState<QueueOrder>();
+}
+
+export function DeckTable({
+  active,
+  select,
+  open,
+  ...queue
+}: QueueProps & QueueActions & { active: boolean }) {
+  // Navigation changes the workspace callbacks and shortcut ownership,
+  // but neither changes the virtual window or any of its cells.
+  const actions = useRef({ select, open });
+  useLayoutEffect(() => {
+    actions.current = { select, open };
+  }, [select, open]);
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    if (!active) return;
     function search(event: KeyboardEvent) {
       if (
         event.key !== "/" ||
@@ -74,7 +69,35 @@ export function DeckTable({
     }
     window.addEventListener("keydown", search);
     return () => window.removeEventListener("keydown", search);
-  }, []);
+  }, [active]);
+  return <Queue {...queue} actions={actions} searchInput={searchInput} />;
+}
+
+const Queue = memo(function Queue({
+  tree,
+  selected,
+  inline,
+  action,
+  actions,
+  searchInput,
+}: QueueProps & {
+  actions: RefObject<QueueActions>;
+  searchInput: RefObject<HTMLInputElement | null>;
+}) {
+  const {
+    query,
+    setQuery,
+    availableOnly,
+    setAvailableOnly,
+    collapsed,
+    parents,
+    rows,
+    path,
+    toggle,
+  } = tree;
+  const study = action === "study";
+  const motion = useRowMotion();
+  const [order, setOrder] = useState<QueueOrder>();
   const flat = Boolean(query.trim()) || availableOnly;
   const sorted = orderQueue(rows, order, flat);
   const [focused, setFocused] = useState<number>();
@@ -212,7 +235,7 @@ export function DeckTable({
                         : "has-aria-expanded:bg-transparent has-aria-expanded:hover:bg-muted/50"
                     }
                     data-state={selected === deck.id ? "selected" : undefined}
-                    onClick={() => select(deck.id)}
+                    onClick={() => actions.current.select(deck.id)}
                   >
                     <TableHead
                       scope="row"
@@ -267,7 +290,7 @@ export function DeckTable({
                             )
                               return;
                             event.preventDefault();
-                            if (!event.repeat) open(deck.id);
+                            if (!event.repeat) actions.current.open(deck.id);
                           }}
                           id={"deck-" + deck.id}
                           aria-haspopup={inline ? undefined : "dialog"}
@@ -333,7 +356,7 @@ export function DeckTable({
                         aria-label={(study ? "Study " : "Browse cards in ") + deck.name}
                         disabled={!enabled}
                         onClick={(event) => event.stopPropagation()}
-                        action={() => open(deck.id)}
+                        action={() => actions.current.open(deck.id)}
                       >
                         {study ? (
                           <Play
@@ -383,4 +406,4 @@ export function DeckTable({
       </footer>
     </section>
   );
-}
+});

@@ -1,15 +1,17 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AnkiCard,
+  prepareInlineFrame,
   type AnkiCardHandle,
   type CardSide,
   type RenderedFace,
 } from "@orbit/anki-renderer";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
-import { usePreviewFace } from "./use-preview-face";
+import { type prepareFace, usePreviewFace } from "./use-preview-face";
 
 interface Props {
+  initial?: ReturnType<typeof prepareFace>;
   cardId: number;
   revision: number;
   alternate: "Fields" | "Text";
@@ -21,7 +23,7 @@ export function InlineCardPreview(props: Props) {
   return <Preview key={props.cardId + ":" + props.revision} {...props} />;
 }
 
-function Preview({ cardId, alternate, children }: Props) {
+function Preview({ cardId, alternate, children, initial }: Props) {
   const card = useRef<AnkiCardHandle>(null);
   const [side, setSide] = useState<CardSide | "text">("question");
   const [typed, setTyped] = useState("");
@@ -31,8 +33,15 @@ function Preview({ cardId, alternate, children }: Props) {
     cardId,
     side === "answer" ? side : "question",
     typed,
+    0,
+    initial,
   );
   const loading = !face || ready !== face || face.side !== side;
+
+  const frame = !loading && result?.frame;
+  useEffect(() => {
+    if (frame) return prepareInlineFrame(frame);
+  }, [frame]);
 
   function change(next: typeof side) {
     if (side === next) return;

@@ -51,10 +51,8 @@ export function CoverButton({
       />
       <span
         className={
-          "absolute z-10 grid place-items-center rounded-full border border-line bg-raised shadow-control " +
-          (large
-            ? "right-0 bottom-1 size-6 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-            : "-right-1 -bottom-1 size-4")
+          "cover-pencil absolute z-10 grid place-items-center rounded-full text-ink " +
+          (large ? "right-0 bottom-1 size-7" : "-right-1 -bottom-1 size-4.5")
         }
       >
         <Pencil aria-hidden="true" className={large ? "size-3" : "size-2.5"} />

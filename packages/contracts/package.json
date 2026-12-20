@@ -13,7 +13,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.ts",
-    "check": "tsc -p tsconfig.json"
+    "check": "tsrs -p tsconfig.json"
   },
   "dependencies": {
     "@orbit/anki-renderer": "workspace:*",

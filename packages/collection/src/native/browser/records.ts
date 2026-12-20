@@ -8,8 +8,11 @@ export interface CardRecord {
   queue: number;
   ctype: number;
   templateIdx: number;
+  reps: number;
+  lapses: number;
+  interval: number;
 }
-interface NoteRecord {
+export interface NoteRecord {
   id: string;
   notetypeId: string;
   fields: string[];
@@ -21,7 +24,7 @@ export interface ModelRecord {
   fields: { name: string; config: { rtl: boolean } }[];
   templates: { name: string; config: { browserFontName: string; browserFontSize: number } }[];
 }
-interface ReviewEntry {
+export interface ReviewEntry {
   time: string;
   buttonChosen: number;
   reviewKind: string;

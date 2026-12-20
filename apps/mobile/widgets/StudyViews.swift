@@ -35,11 +35,20 @@ struct OrbitMark: View {
 
 struct OrbitHeading: View {
     let title: String
+    var detail: String? = nil
 
     var body: some View {
         HStack(spacing: 6) {
             Text(title).font(.headline)
             Spacer(minLength: 0)
+            if let detail {
+                Text(detail)
+                    .font(.system(.subheadline, design: .rounded, weight: .medium))
+                    .monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .padding(.trailing, 6)
+                    .contentTransition(.numericText())
+            }
             OrbitMark(size: 24)
         }
     }

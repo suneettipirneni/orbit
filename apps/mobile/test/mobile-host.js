@@ -23,11 +23,16 @@ device.module = {
   async study(request) {
     return JSON.stringify(db.invoke("OrbitStudy", { ...JSON.parse(request), paired: false }));
   },
-  addListener: () => ({ remove() {} }),
+  addListener(event, callback) {
+    if (event === "onTablesChanged") device.changed = callback;
+    return { remove() {} };
+  },
   hasOrbitProfile: () => false,
   ownsOrbit: () => false,
   orbitAccountOrigin: () => null,
   orbitPause: async () => false,
+  homeReview: () => {},
+  watchPresentation: async () => {},
   reviewActivity: (...args) => device.activity.push(args),
   reviewMediaReady: async () => true,
 };

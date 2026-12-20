@@ -3,7 +3,8 @@ import { SidebarProvider, SidebarInset } from "@orbit/ui/components/ui/sidebar";
 import { TooltipProvider } from "@orbit/ui/components/ui/tooltip";
 import { WorkspaceLocation, WorkspaceSidebarToggle } from "./workspace-path";
 import { nativeSidebar } from "../../lib/window-controls";
-import { PatchInbox } from "../study-sets/patch-review";
+import { PatchInbox } from "../study-sets/patch-inbox";
+import { useOutlook } from "../statistics/use-statistics";
 import { DesktopPrompts } from "./desktop-prompts";
 import { ProfileManager } from "../settings/profile-manager";
 import { Activity, Suspense, useState, type CSSProperties } from "react";
@@ -68,11 +69,15 @@ export function ProfileWorkspace({
   const pinned = new Set(data.pinnedDecks);
   const deck = data.decks.find((d) => d.id === selected) || data.decks[0];
   const files = useImportFile(() => dispatch({ type: "navigate", screen: "Import" }), setError);
-  async function native(action: NativeAction, requestedDeck?: number) {
+  const outlook = useOutlook(screen === "Deck library", data.outlookRevision ?? data.fetchedAt);
+  const libraryDetails =
+    screen === "Deck library"
+      ? detailsOpen && (wide || editor === undefined)
+      : wide && selected !== undefined;
+  function native(action: NativeAction, requestedDeck?: number) {
     const deckId = requestedDeck ?? (screen === "Deck library" ? deck?.id : undefined);
     if (action === "study" && !data.desktop && deckId !== undefined) {
-      await startStudy(deckId);
-      return;
+      return startStudy(deckId);
     }
     if (action === "import") {
       files.chooseFile();
@@ -86,7 +91,7 @@ export function ProfileWorkspace({
       if (editor === undefined) setEditor("new");
       return;
     }
-    await request("native", {
+    return request("native", {
       action,
       deckId,
     }).catch((e: Error) => setError(e.message));
@@ -154,8 +159,9 @@ export function ProfileWorkspace({
                 sourceHost={sourceHost}
                 onExport={(selection) => setExporting({ profile: data.profile, selection })}
               />
-              <Activity mode={screen === "Deck library" ? "visible" : "hidden"}>
+              <Activity mode={wide || screen === "Deck library" ? "visible" : "hidden"}>
                 <DeckLibrary
+                  outlook={outlook}
                   key={data.profile}
                   manageFields={() => dispatch({ type: "fields", open: true })}
                   refresh={refresh}
@@ -180,7 +186,7 @@ export function ProfileWorkspace({
                     })
                   }
                   wide={wide}
-                  detailsOpen={detailsOpen && (wide || editor === undefined)}
+                  detailsOpen={libraryDetails}
                   error={error}
                   onCreate={() => dispatch({ type: "create", open: true })}
                   onSelect={(id) => dispatch({ type: "selectDeck", id })}

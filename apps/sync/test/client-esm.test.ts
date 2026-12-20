@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -20,7 +19,7 @@ test(
     // A clean output folder catches stale .js files hiding a missing export.
     // Serve the emitted graph directly so a bundler cannot fix broken paths.
     execFileSync(process.execPath, [
-      createRequire(import.meta.url).resolve("typescript/bin/tsc"),
+      fileURLToPath(new URL("./bin/tsrs", import.meta.resolve("tsrs/package.json"))),
       "-p",
       fileURLToPath(new URL("../../../packages/sync-client/tsconfig.build.json", import.meta.url)),
       "--outDir",

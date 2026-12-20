@@ -1,3 +1,4 @@
+import { homeSnapshots } from "./snapshot.ts";
 import type { DeckArt } from "@orbit/contracts";
 import { defineTable, defineView, type LiveQuery } from "@orbit/sync-client";
 import type { TableName } from "../topics.generated.ts";
@@ -68,8 +69,11 @@ export function homeQuery(db: HomeReads): LiveQuery<Home | null> {
     .where("day", ">=", 0)
     .where("day", "<", 7);
 
+  const snapshot = homeSnapshots();
   return {
-    ...defineView("home", [scheduler, preferences, history, forecast], assembleHome),
+    ...defineView("home", [scheduler, preferences, history, forecast], (...inputs) =>
+      snapshot(assembleHome(...inputs)),
+    ),
     initialErrorValue: null,
   };
 }

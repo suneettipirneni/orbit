@@ -212,3 +212,16 @@ export const DarkTheme = {},
   DefaultTheme = {},
   ThemeProvider = "ThemeProvider",
   StatusBar = "StatusBar";
+export const SvgAst = "SvgAst",
+  parse = (xml) => xml,
+  useHeaderHeight = () => 44;
+export const useAnimatedScrollHandler = (callback) => callback;
+export const Appearance = { setColorScheme() {} };
+export class Directory {
+  exists = false;
+}
+export const useDerivedValue = (read) => ({ get: read });
+export const useExclusiveGestures = (tap, pan) => (pan.enabled ? pan : tap);
+export const useTapGesture = (options) => options;
+export const cancelAnimation = () => {};
+export const withRepeat = (animation) => animation;
