@@ -3,6 +3,31 @@ import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { Button } from "@orbit/ui/button";
 import { ChevronDown, ChevronRight, Code2, Maximize2, Minimize2, Pin } from "lucide-react";
 
+interface FieldHeadingProps {
+  /** Identifier of the field. */
+  fieldId: string;
+  /** Name identifying this field heading. */
+  name: string;
+  /** Original field heading input before local changes. */
+  source: boolean;
+  /** Whether the nested content is visible. */
+  expanded: boolean;
+  /** Whether the contents are folded away. */
+  collapsed: boolean;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Keep the field value when adding the next note. */
+  sticky: boolean;
+  /** Toggles whether the item stays pinned. */
+  pin?: () => Promise<void>;
+  /** Whether the pin control is unavailable. */
+  pinDisabled: boolean;
+  /** Toggles the source setting. */
+  toggleSource: () => void;
+  /** Toggles the expanded setting. */
+  toggleExpanded: () => void;
+}
+
 export function FieldHeading({
   fieldId,
   name,
@@ -15,19 +40,7 @@ export function FieldHeading({
   pinDisabled,
   toggleSource,
   toggleExpanded,
-}: {
-  fieldId: string;
-  name: string;
-  source: boolean;
-  expanded: boolean;
-  collapsed: boolean;
-  disabled: boolean;
-  sticky: boolean;
-  pin?: () => Promise<void>;
-  pinDisabled: boolean;
-  toggleSource: () => void;
-  toggleExpanded: () => void;
-}) {
+}: FieldHeadingProps) {
   return (
     <div className="note-field-label">
       <div className="field-name-tools">

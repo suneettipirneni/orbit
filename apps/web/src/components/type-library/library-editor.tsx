@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import type { ReactNode } from "react";
@@ -6,22 +7,22 @@ import { Button } from "@orbit/ui/button";
 import { Dialog, DialogContent } from "@orbit/ui/components/ui/dialog";
 import type { CatalogType } from "@orbit/contracts";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { TemplateEditor } from "../template-editor/template-editor";
 const sample = (id: number | null, signal?: AbortSignal) =>
   id ? request("editableNote", { noteId: id }, signal) : Promise.resolve(null);
-export function LibraryEditor({
-  type,
-  index,
-  close,
-  saved,
-}: {
+interface LibraryEditorProps {
+  /** Discriminator used to interpret this library editor. */
   type: CatalogType;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-}) {
-  const { source } = useBrowserDetails(sample, type.sampleId, 0);
+}
+
+export function LibraryEditor({ type, index, close, saved }: LibraryEditorProps) {
+  const { source } = useAsyncRead(sample, type.sampleId, 0);
   const frame = (message: ReactNode) => (
     <Dialog
       open

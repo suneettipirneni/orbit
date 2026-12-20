@@ -1,4 +1,4 @@
-import { unpackCollectionPackage } from "@orbit/anki-renderer/node";
+import { unpackCollectionPackage } from "@orbit/anki.js/node";
 import { resolveProfileBackup } from "@orbit/api";
 import type { Call, Commands } from "@orbit/contracts";
 import { realpath, rm } from "node:fs/promises";

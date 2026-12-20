@@ -1,7 +1,7 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { AudioLines, File, FileImage, Film, PenTool } from "lucide-react";
 import type { MediaFile } from "@orbit/contracts";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 
 export const mediaIcons = {
   Audio: AudioLines,
@@ -10,9 +10,16 @@ export const mediaIcons = {
   SVG: PenTool,
   Other: File,
 };
-type ArtProps = { file: MediaFile; profile: string; detailed?: boolean };
-function FilePreview({ file, profile, detailed }: ArtProps) {
-  const { fields } = useBrowserDetails(
+interface ArtProps {
+  /** File selected for this operation. */
+  file: MediaFile;
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Show the expanded breakdown. */
+  detailed?: boolean;
+}
+export function FilePreview({ file, profile, detailed }: ArtProps) {
+  const { data: fields } = useAsyncRead(
     (name: string) => request("mediaThumbnail", { profile, name }),
     file.name,
     file.modified,

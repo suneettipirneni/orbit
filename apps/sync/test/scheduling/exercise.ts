@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, readFileSync, cpSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { studyScheduler } from "../../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { snapshot as buildSnapshot } from "../../snapshot.ts";
 import { joinReplica } from "../../join.ts";
 import { publishOriginal } from "../snapshot-fixture.ts";

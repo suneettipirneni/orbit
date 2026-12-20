@@ -1,35 +1,40 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, lazy, Suspense, useState } from "react";
+import { useLatestRequest } from "@orbit/react-hooks";
 import type { PatchDecision, PatchPreview } from "@orbit/contracts";
 import { request } from "../../lib/api";
 
 // Keep the file-open listener ready without mounting the patch grid at launch.
 const Review = lazy(() => import("./patch-review"));
 
-export function PatchInbox({ refresh }: { refresh: () => void }) {
+interface PatchInboxProps {
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+}
+
+function usePatchInbox(refresh: PatchInboxProps["refresh"]) {
   const [preview, set] = useState<PatchPreview | null>(null);
   const [error, fail] = useState("");
-  const pending = useRef<AbortController | null>(null);
-  const load = useCallback(() => {
-    pending.current?.abort();
-    const controller = new AbortController();
-    pending.current = controller;
-    return request("studyPatchPreview", {}, controller.signal).then(
+  const pending = useLatestRequest(null);
+  const load = () => {
+    const signal = pending.begin();
+    return request("studyPatchPreview", {}, signal).then(
       (next) => {
-        if (!controller.signal.aborted) set(next);
+        if (!signal.aborted) set(next);
       },
       (e) => {
-        if (!controller.signal.aborted) fail(e.message);
+        if (!signal.aborted) fail(e.message);
       },
     );
-  }, []);
+  };
+  const onPatch = useEffectEvent(load);
   useEffect(() => {
-    window.addEventListener("orbit:studyPatch", load);
-    void load();
-    return () => {
-      window.removeEventListener("orbit:studyPatch", load);
-      pending.current?.abort();
-    };
-  }, [load]);
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    window.addEventListener("orbit:studyPatch", onPatch, { signal });
+    void onPatch();
+    return () => controller.abort();
+  }, []);
   async function decide(input: PatchDecision) {
     fail("");
     try {
@@ -40,6 +45,12 @@ export function PatchInbox({ refresh }: { refresh: () => void }) {
     }
     await load();
   }
+
+  return { preview, error, decide };
+}
+
+export function PatchInbox({ refresh }: PatchInboxProps) {
+  const { preview, error, decide } = usePatchInbox(refresh);
   return preview ? (
     <Suspense fallback={null}>
       <Review key={preview.token} preview={preview} error={error} decide={decide} />

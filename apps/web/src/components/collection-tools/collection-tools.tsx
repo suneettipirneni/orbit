@@ -24,15 +24,16 @@ import { EmptyCleanupDialog } from "./empty-cleanup-dialog";
 import { CheckSummary } from "./check-summary";
 import { CheckActions } from "./check-actions";
 import { useCollectionChecks, type CheckTab } from "./use-collection-checks";
-export function CollectionTools({
-  initialMedia,
-  profile,
-  browse,
-}: {
+interface CollectionToolsProps {
+  /** Media supplied when the view opens. */
   initialMedia?: MediaCheck;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Opens the matching cards in the browser. */
   browse: (query: string, mode: "notes" | "cards") => void;
-}) {
+}
+
+export function CollectionTools({ initialMedia, profile, browse }: CollectionToolsProps) {
   const criteria = useDuplicateCriteria(profile);
   const { field, query, error } = criteria;
   const [confirmation, confirm] = useState<"database" | string[]>();

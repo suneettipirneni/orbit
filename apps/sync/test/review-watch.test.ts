@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewDependencies } from "../../../packages/anki-renderer/src/node/study/dependencies.ts";
+import { reviewDependencies } from "../../../packages/anki.js/src/node/study/dependencies.ts";
 import { sharedPreset } from "./preset-fixture.ts";
 
 test("a revealed answer follows its own records and the home deck's preset", async (t) => {

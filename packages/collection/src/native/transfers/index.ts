@@ -6,7 +6,9 @@ import { applyMappedNotes, commitPreparedFile } from "./imports.ts";
 import { transferDirectories } from "./directories.ts";
 
 export interface TransferCommandContext extends ImportCollection {
+  /** Language used to load localized text. */
   language?: string;
+  /** Releases the resources held for this transfer. */
   release?(): void | Promise<void>;
 }
 

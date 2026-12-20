@@ -30,6 +30,7 @@ import { color, InSplitView } from "./ui";
 // every keystroke would move the insertion point in the native search field.
 export function useCompactSearch(split: boolean, query: string) {
   const ref = useRef<SearchBarCommands | null>(null);
+
   const restore = useEffectEvent(() => {
     if (query) ref.current?.setText(query);
   });
@@ -39,7 +40,14 @@ export function useCompactSearch(split: boolean, query: string) {
   return ref;
 }
 
-export function DetailPane({ actions, children }: { actions?: ReactNode; children: ReactElement }) {
+interface DetailPaneProps {
+  /** Controls available for this item. */
+  actions?: ReactNode;
+  /** Content rendered inside this component. */
+  children: ReactElement;
+}
+
+export function DetailPane({ actions, children }: DetailPaneProps) {
   return (
     <Toolbar modifiers={[navigationBarTitleDisplayMode("inline")]}>
       <RNHostView>
@@ -48,6 +56,27 @@ export function DetailPane({ actions, children }: { actions?: ReactNode; childre
       <Toolbar.Content>{actions}</Toolbar.Content>
     </Toolbar>
   );
+}
+
+interface StudySplitProps {
+  /** Heading shown to the user. */
+  title: string;
+  /** Text prompting the user for input. */
+  prompt?: string;
+  /** Search expression used to select matching records. */
+  query?: string;
+  /** Applies the submitted search expression. */
+  onSearch?: (text: string) => void;
+  /** Content shown beside the main pane. */
+  sidebar: ReactElement;
+  /** Controls available for this item. */
+  actions: ReactNode;
+  /** Content rendered inside this component. */
+  children: ReactElement;
+  /** Whether this item belongs to the current selection. */
+  selected: boolean;
+  /** Returns to the preceding view. */
+  onBack: () => void;
 }
 
 export function StudySplit({
@@ -60,17 +89,7 @@ export function StudySplit({
   children,
   selected,
   onBack,
-}: {
-  title: string;
-  prompt?: string;
-  query?: string;
-  onSearch?: (text: string) => void;
-  sidebar: ReactElement;
-  actions: ReactNode;
-  children: ReactElement;
-  selected: boolean;
-  onBack: () => void;
-}) {
+}: StudySplitProps) {
   const { wide, width } = useStudyLayout();
 
   const text = useNativeState(query);

@@ -43,6 +43,41 @@ function plain(html: string) {
     .trim();
 }
 
+interface ReadingCardProps {
+  /** Rendered side of the current card. */
+  face: Face;
+  /** Whether the answer has been shown. */
+  revealed: boolean;
+  /** Use condensed spacing when space is limited. */
+  compact?: boolean;
+  /** Use the layout with additional reading space. */
+  spacious?: boolean;
+  /** Requests the answer for the current card. */
+  onReveal?: () => void;
+  /** Handles the fits event. */
+  onFits?: (fits: boolean) => void;
+}
+
+function useAnswerLayout(
+  basic: boolean,
+  revealed: boolean,
+  padding: number,
+  onFits: ReadingCardProps["onFits"],
+) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [viewport, setViewport] = useState(0);
+  const [answer, setAnswer] = useState<{ y: number; height: number }>();
+  const fits = basic && revealed && answerFits(answer, viewport, padding);
+  useLayoutEffect(() => {
+    onFits?.(fits);
+
+    if (revealed && answer && viewport && !fits)
+      scroll.current?.scrollTo({ y: Math.max(0, answer.y - 24), animated: false });
+  }, [revealed, answer, viewport, fits, onFits]);
+
+  return { scroll, fits, setViewport, setAnswer };
+}
+
 export function ReadingCard({
   face,
   revealed,
@@ -50,18 +85,8 @@ export function ReadingCard({
   spacious = false,
   onFits,
   onReveal,
-}: {
-  face: Face;
-  revealed: boolean;
-  compact?: boolean;
-  spacious?: boolean;
-  onReveal?: () => void;
-  onFits?: (fits: boolean) => void;
-}) {
+}: ReadingCardProps) {
   const dark = useColorScheme() === "dark";
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [viewport, setViewport] = useState(0);
-  const [answer, setAnswer] = useState<{ y: number; height: number }>();
   const padding = spacious ? 40 : 26;
   const parts = face.back.split(/<hr\s+id=["']?answer["']?\s*\/?>/i);
   const front = plain(face.front),
@@ -71,14 +96,12 @@ export function ReadingCard({
     back !== undefined &&
     parts[0].trim() === face.front.trim() &&
     face.css.includes("font-family: arial;");
-  const fits = basic && revealed && answerFits(answer, viewport, padding);
-  useLayoutEffect(() => {
-    onFits?.(fits);
-  }, [fits, onFits]);
-  useLayoutEffect(() => {
-    if (revealed && answer && viewport && !fits)
-      scroll.current?.scrollTo({ y: Math.max(0, answer.y - 24), animated: false });
-  }, [revealed, answer, viewport, fits]);
+  const { scroll, fits, setViewport, setAnswer } = useAnswerLayout(
+    basic,
+    revealed,
+    padding,
+    onFits,
+  );
   if (basic && compact)
     return (
       <View style={{ gap: 16, minHeight: 100, justifyContent: "center", paddingVertical: 12 }}>

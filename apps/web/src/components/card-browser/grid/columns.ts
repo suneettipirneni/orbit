@@ -2,10 +2,15 @@ import type { BrowserCard, CardGridRow, CardSortColumn } from "@orbit/contracts"
 export type ColumnKey = CardSortColumn | "question" | "answer" | "state";
 export const columnGroups = ["Card and note", "Scheduling", "History", "FSRS"] as const;
 interface Column {
+  /** Group containing the current item. */
   group: (typeof columnGroups)[number];
+  /** Stable key used to match this entry across updates. */
   key: ColumnKey;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Horizontal extent available for layout. */
   width: number;
+  /** Restrict input to numeric values. */
   numeric?: boolean;
 }
 export const columns: Column[] = [

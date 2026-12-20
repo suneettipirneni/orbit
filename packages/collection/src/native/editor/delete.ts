@@ -11,7 +11,9 @@ import {
 } from "./tickets.ts";
 
 interface Selection extends UndoReceipt {
+  /** Identifiers included in this selection. */
   ids: number[];
+  /** Content fingerprint used to detect changes. */
   digest: string;
 }
 

@@ -20,9 +20,13 @@ import { useDuplicateCriteria } from "../collection-tools/use-duplicate-criteria
 import { WorkspaceLocation } from "../workspace/workspace-path";
 
 interface Props {
+  /** Search expression used to select matching records. */
   query: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
+  /** Reloads the current view after a change. */
   refresh: () => void;
 }
 export function FindDuplicates({ query, disabled, browse, refresh }: Props) {
@@ -64,12 +68,12 @@ export function FindDuplicates({ query, disabled, browse, refresh }: Props) {
   );
 }
 
-function DuplicateCheck({
-  profile,
-  query,
-  browse,
-  refresh,
-}: Pick<Props, "query" | "browse" | "refresh"> & { profile: string }) {
+interface DuplicateCheckProps extends Pick<Props, "query" | "browse" | "refresh"> {
+  /** Profile that owns this collection or request. */
+  profile: string;
+}
+
+export function DuplicateCheck({ profile, query, browse, refresh }: DuplicateCheckProps) {
   const criteria = useDuplicateCriteria(profile, query);
   const { s, run, tagDuplicates } = useCollectionChecks(undefined, criteria.query);
   const report = s.duplicates;

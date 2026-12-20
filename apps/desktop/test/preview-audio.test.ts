@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RenderedFace, AudioVideoTag } from "@orbit/anki-renderer/types";
+import type { RenderedFace, AudioVideoTag } from "@orbit/anki.js/types";
 import { withPreviewAutoplay } from "../../web/src/components/card-preview/preview-audio.ts";
 const file = (filename: string): AudioVideoTag => ({ kind: "file", filename });
 const speech: AudioVideoTag = {

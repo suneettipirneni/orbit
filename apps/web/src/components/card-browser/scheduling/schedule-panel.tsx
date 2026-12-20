@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -6,7 +7,6 @@ import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import type { ScheduleScope } from "@orbit/contracts";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../use-note-fields";
 import type { CardBatch } from "../use-card-batch";
 import { ScheduleForm } from "./schedule-form";
 import { useScheduleDraft } from "./use-schedule-draft";
@@ -14,9 +14,16 @@ const load = (ids?: Set<number>, signal?: AbortSignal) =>
   ids?.size ? request("scheduleScope", { cardIds: [...ids] }, signal) : Promise.resolve(undefined);
 const trigger = () =>
   document.getElementById("batch-more-actions") ?? document.getElementById("card-search");
-type Props = { batch: CardBatch; wide: boolean; revision: number };
+interface Props {
+  /** Group of records to process together. */
+  batch: CardBatch;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Version used to detect changes to the schedule panel. */
+  revision: number;
+}
 export function SchedulePanel({ batch, wide, revision }: Props) {
-  const { source } = useBrowserDetails(load, batch.cardIds, revision);
+  const { source } = useAsyncRead(load, batch.cardIds, revision);
   function close() {
     if (!batch.saving) {
       batch.dispatch({ type: "close" });
@@ -67,17 +74,18 @@ export function SchedulePanel({ batch, wide, revision }: Props) {
     </Read>
   );
 }
-function LoadedPanel({
-  common,
-  scope,
-  batch,
-  cancel,
-}: {
+interface LoadedPanelProps {
+  /** Shared inputs for the detail drawer. */
   common: Omit<Parameters<typeof DetailDrawer>[0], "actions" | "children">;
+  /** Restricts which records the operation can affect. */
   scope: ScheduleScope;
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Control for dismissing the current operation. */
   cancel: React.ReactNode;
-}) {
+}
+
+export function LoadedPanel({ common, scope, batch, cancel }: LoadedPanelProps) {
   const draft = useScheduleDraft(scope, batch.scheduleAction);
   return (
     <DetailDrawer

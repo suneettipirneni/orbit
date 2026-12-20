@@ -1,6 +1,7 @@
+import { useCommittedRef } from "@orbit/react-hooks";
 import { useRowDrag } from "./use-row-drag";
 import { useCardDeckDrag } from "./card-deck-drag";
-import { memo, useLayoutEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { useVirtualRows } from "./use-virtual-rows";
 import { VirtualSpacer } from "./virtual-spacer";
 import { Table, TableHeader, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
@@ -27,6 +28,33 @@ const sortable = new Set<NoteColumnKey>(noteSortColumns);
 function canSort(key: NoteColumnKey): key is NoteSortColumn {
   return sortable.has(key);
 }
+interface NoteTableProps {
+  /** Expands the visible range in the requested direction. */
+  extend: (direction: "before" | "after") => void;
+  /** Result returned for the current note table. */
+  result: NoteGridResults;
+  /** Settings that control this operation. */
+  options: ReturnType<typeof useNoteGridOptions>;
+  /** Ordering applied to the result set. */
+  sort?: CardSort;
+  /** Changes the ordering of the result rows. */
+  sortBy: (key: NoteSortColumn) => void;
+  /** Items checked for the next action. */
+  checked: Set<number>;
+  /** Updates membership in the checked selection. */
+  checkRow: (index: number, extend: boolean) => void;
+  /** Updates membership in the checked selection. */
+  check: (ids: number[], value: boolean, anchor?: number) => void;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Current selection in the note table. */
+  selected?: number;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Reports the chosen item to the owner. */
+  select: (id: number) => void;
+}
+
 export function NoteTable({
   extend,
   result,
@@ -40,30 +68,14 @@ export function NoteTable({
   check,
   checkRow,
   disabled,
-}: {
-  extend: (direction: "before" | "after") => void;
-  result: NoteGridResults;
-  options: ReturnType<typeof useNoteGridOptions>;
-  sort?: CardSort;
-  sortBy: (key: NoteSortColumn) => void;
-  checked: Set<number>;
-  checkRow: (index: number, extend: boolean) => void;
-  check: (ids: number[], value: boolean, anchor?: number) => void;
-  disabled: boolean;
-  selected?: number;
-  wide: boolean;
-  select: (id: number) => void;
-}) {
+}: NoteTableProps) {
   const { columns, layout } = options;
   const sizing = tableSizing(columns, "noteFld", layout);
   const rowDrag = useRowDrag(result.rows, checked, disabled, check);
   const deckDrag = useCardDeckDrag();
   const table = useRef<HTMLTableElement>(null);
   const virtual = useVirtualRows(table, result.rows, selected, extend, sort);
-  const events = useRef({ rowDrag, deckDrag, checkRow, select });
-  useLayoutEffect(() => {
-    events.current = { rowDrag, deckDrag, checkRow, select };
-  });
+  const events = useCommittedRef({ rowDrag, deckDrag, checkRow, select });
   const count = result.rows.filter((row) => checked.has(row.id)).length;
   return (
     <div
@@ -164,7 +176,35 @@ export function NoteTable({
   );
 }
 
-const NoteRow = memo(function NoteRow({
+interface NoteRowProps {
+  /** Zero-based position in the containing list. */
+  index: number;
+  /** Current record in the table. */
+  row: NoteGridResults["rows"][number];
+  /** Quantity plotted by the activity view. */
+  measure: ReturnType<typeof useVirtualRows>["measure"];
+  /** Whether the details pane is showing this item. */
+  inspected: boolean;
+  /** Whether the control is currently checked. */
+  checked: boolean;
+  /** Column definitions in display order. */
+  columns: ReturnType<typeof useNoteGridOptions>["columns"];
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Allow this item to initiate a drag. */
+  draggable?: boolean;
+  /** Handlers shared by the rendered rows. */
+  events: RefObject<{
+    select: (id: number) => void;
+    checkRow: (index: number, extend: boolean) => void;
+    rowDrag: ReturnType<typeof useRowDrag>;
+    deckDrag: ReturnType<typeof useCardDeckDrag>;
+  }>;
+}
+
+export function NoteRow({
   index,
   row,
   measure,
@@ -175,23 +215,7 @@ const NoteRow = memo(function NoteRow({
   disabled,
   events,
   draggable,
-}: {
-  index: number;
-  row: NoteGridResults["rows"][number];
-  measure: ReturnType<typeof useVirtualRows>["measure"];
-  inspected: boolean;
-  checked: boolean;
-  columns: ReturnType<typeof useNoteGridOptions>["columns"];
-  wide: boolean;
-  disabled: boolean;
-  draggable?: boolean;
-  events: RefObject<{
-    select: (id: number) => void;
-    checkRow: (index: number, extend: boolean) => void;
-    rowDrag: ReturnType<typeof useRowDrag>;
-    deckDrag: ReturnType<typeof useCardDeckDrag>;
-  }>;
-}) {
+}: NoteRowProps) {
   return (
     <TableRow
       ref={measure}
@@ -268,4 +292,4 @@ const NoteRow = memo(function NoteRow({
       })}
     </TableRow>
   );
-});
+}

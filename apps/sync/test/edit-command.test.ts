@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import test, { type TestContext } from "node:test";
 import { join } from "node:path";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
@@ -118,8 +117,7 @@ for (const table of ["orbit_edit_commands", "orbit_outbox"]) {
 }
 
 function localProfile(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), "orbit-local-receipt-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const root = testDirectory(t);
   const path = join(root, "collection.anki2");
   const db = openCollection(path, { create: true });
   const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });

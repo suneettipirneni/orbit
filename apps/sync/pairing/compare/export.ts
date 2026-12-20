@@ -4,14 +4,14 @@
 
 import { link, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
-import { prepareDeckDatabase } from "../../../../packages/anki-renderer/src/node/package/deck-database.ts";
-import { deckMediaNames } from "../../../../packages/anki-renderer/src/node/package/deck-media.ts";
-import { writePackageArchive } from "../../../../packages/anki-renderer/src/node/package/write-archive.ts";
+import { prepareComparisonPackage } from "@orbit/collection/native/replica";
 import { checkName } from "../format.ts";
 import { fingerprint, type inventory } from "./files.ts";
 
 export interface ExportRequest {
+  /** Opaque value identifying the current operation. */
   token: string;
+  /** Result returned by the operation. */
   output: string;
 }
 
@@ -23,31 +23,23 @@ export async function planPackage(
   first: Files,
   second: Files,
 ) {
-  const selected = join(dirname(databasePath), "selected.sqlite");
-  const names = new Set<string>();
+  const directory = dirname(databasePath);
   const media = { referenced: 0, missing: 0, conflicting: 0 };
-  if (ids.length) {
-    // Derive the references from the actual selection. This includes
-    // template resources, which scanning the note fields alone misses.
-    await prepareDeckDatabase({
-      databasePath,
-      outputPath: selected,
-      selection: { mode: "notes", ids },
-      withScheduling: true,
-      withDeckConfigs: false,
-    });
-    for (const name of deckMediaNames(selected)) {
-      checkName(name);
-      const key = name.normalize("NFC").toLowerCase();
-      const previous = first.files.get(key);
-      const next = second.files.get(key);
-      if (!next) media.missing++;
-      else if (previous && previous !== next) media.conflicting++;
-      names.add(name);
-    }
-    media.referenced = names.size;
+  const staged = await prepareComparisonPackage(
+    databasePath,
+    join(directory, "selected.sqlite"),
+    ids,
+  );
+  for (const name of staged?.mediaNames() ?? []) {
+    checkName(name);
+    const key = name.normalize("NFC").toLowerCase();
+    const previous = first.files.get(key);
+    const next = second.files.get(key);
+    if (!next) media.missing++;
+    else if (previous && previous !== next) media.conflicting++;
+    media.referenced++;
   }
-  return { selected, names, media, first, second };
+  return { staged, directory, media, first, second };
 }
 
 async function destination(output: string, originals: Files[]) {
@@ -68,16 +60,16 @@ async function destination(output: string, originals: Files[]) {
 // the destination between the preview and the end of compression.
 export async function exportUnique(
   output: string,
-  { selected, media, names, first, second }: Awaited<ReturnType<typeof planPackage>>,
+  { staged, directory, media, first, second }: Awaited<ReturnType<typeof planPackage>>,
   expected: { notes: number; cards: number; reviews: number },
 ) {
-  if (!expected.notes) throw Error("No unambiguous new notes to export.");
+  if (!staged || !expected.notes) throw Error("No unambiguous new notes to export.");
   if (media.missing)
     throw Error("The second library is missing referenced media. Repair it first.");
   if (media.conflicting) throw Error("Resolve the referenced media filename collision first.");
-  const mediaDirectory = join(dirname(selected), "media");
+  const mediaDirectory = join(directory, "media");
   await mkdir(mediaDirectory, { mode: 0o700 });
-  for (const name of names) {
+  for (const name of staged.mediaNames()) {
     const key = name.normalize("NFC").toLowerCase();
     const source = join(second.directory, second.originals.get(key)!);
     const hash = await fingerprint(source, join(mediaDirectory, name));
@@ -88,16 +80,12 @@ export async function exportUnique(
   const stage = await mkdtemp(join(folder, ".orbit-comparison-"));
   try {
     const outputPath = join(stage, "unique.apkg");
-    const { counts, mediaFiles } = await writePackageArchive(
-      selected,
-      { outputPath, mediaDirectory },
-      names,
-    );
+    const { counts, mediaFiles } = await staged.write(outputPath, mediaDirectory);
     if (
       counts.notes !== expected.notes ||
       counts.cards !== expected.cards ||
       counts.reviews !== expected.reviews ||
-      mediaFiles !== names.size
+      mediaFiles !== media.referenced
     )
       throw Error("The package differs from the reviewed selection. No output was published.");
     await link(outputPath, output);

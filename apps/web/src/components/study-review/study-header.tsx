@@ -13,13 +13,21 @@ import { Ellipsis, Pencil, Pause } from "lucide-react";
 import type { StudyCard } from "./use-study-queue";
 
 interface Props {
+  /** Whether timed review actions are enabled. */
   autoAdvance: boolean;
+  /** Toggles the auto advance setting. */
   toggleAutoAdvance: () => void;
+  /** Card being displayed or edited. */
   card: StudyCard;
+  /** Whether the answer is visible. */
   answer: boolean;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Opens the selected item for editing. */
   edit?: () => void;
+  /** Ends the active session. */
   end: () => void;
+  /** Opens details for the current or previous card. */
   info?: (position: "current" | "previous") => void;
 }
 export function StudyHeader({

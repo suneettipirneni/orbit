@@ -6,8 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openCollection } from "@orbit/anki.js";
-import { extractDatabase } from "../../../packages/anki-renderer/src/node/package/archive.ts";
-import { writeCollectionPackage } from "../../../packages/anki-renderer/src/node/package/write-collection.ts";
+import { extractDatabase } from "../../../packages/anki.js/src/node/package/archive.ts";
+import { writeCollectionPackage } from "@orbit/anki.js/node";
 import { runStockAnki, skipStockAnki } from "./stock-anki.ts";
 import { fixture, grade } from "./fixture.ts";
 

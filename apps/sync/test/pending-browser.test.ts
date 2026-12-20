@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openPage, fixture } from "./fixture.ts";
+import { openWorkspacePage, fixture } from "./fixture.ts";
 
 test(
   "a web deck save and a grade remain visible during a hung first sync",
@@ -12,32 +12,15 @@ test(
     timeout: 35000,
   },
   async (t) => {
-    const { chromium } = await import("playwright-core");
-    const { startWorkspaceEngine } =
-      await import("../../../packages/collection/src/native/engine.ts");
-    const { listen } = await import("../../api/src/server.ts");
     const { mac, phone, config, startRelay, cleanup, connect } = fixture(t);
     config.url = (await startRelay()).url;
     const peer = connect(phone);
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Browser",
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Browser", {
+      reducedMotion: "reduce",
     });
-    const api = await listen(engine.call, false);
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    let resume!: () => void;
-    const stalled = new Promise<void>((resolve) => {
-      resume = resolve;
-    });
-    cleanup.push(async () => {
-      resume();
-      await browser.close();
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
+    const { promise: stalled, resolve: resume } = Promise.withResolvers<void>();
+    cleanup.push(resume);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(6000);

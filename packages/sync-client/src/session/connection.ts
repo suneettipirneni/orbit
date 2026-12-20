@@ -14,9 +14,13 @@ import type { SyncAdapter, SyncState } from "./types.ts";
 import { startSession } from "./channel.ts";
 
 interface ConnectionOptions {
+  /** Current progress or outcome. */
   status: WritableStore<SyncState>;
+  /** Media resources associated with the collection. */
   media: WritableStore<SyncState>;
+  /** Whether automatic activity is paused. */
   paused: Store<boolean>;
+  /** Marks dependent queries for refresh. */
   invalidate(keys: readonly string[]): void;
 }
 

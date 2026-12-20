@@ -4,16 +4,25 @@ import type { Commands, EmptyCardGroup } from "@orbit/contracts";
 import { chars, line, pageRecords } from "../browser/records.ts";
 
 interface NativeGroup {
+  /** Identifier of the underlying note. */
   noteId: string;
+  /** Card identifiers included in the operation. */
   cardIds: string[];
+  /** Whether removing these cards also removes their note. */
   willDeleteNote: boolean;
 }
 interface Plan {
+  /** Identifies the preview used to validate this plan. */
   signature: string;
+  /** Preserve notes affected by the conversion. */
   keepNotes?: boolean;
+  /** Number of cards in the current scope. */
   cards: number;
+  /** Number of notes in the current scope. */
   notes: number;
+  /** History step that can reverse this change. */
   undoStep?: number;
+  /** Whether the change has been reversed. */
   undone?: boolean;
 }
 

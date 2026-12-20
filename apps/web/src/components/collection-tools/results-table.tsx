@@ -8,6 +8,29 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import type { ReactNode } from "react";
 
+interface ResultsTableProps<T> {
+  /** Rows in display order. */
+  rows: T[];
+  /** Extracts searchable text from a result row. */
+  match: (row: T) => string;
+  /** Header content above the result rows. */
+  head: ReactNode;
+  /** Produces the content for the supplied data. */
+  render: (row: T) => ReactNode;
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Primary action offered to the user. */
+  action?: ReactNode;
+  /** Content displayed above the result toolbar. */
+  toolbarHeader?: ReactNode;
+  /** Name to display for the selected entry. */
+  itemName?: string;
+  /** Whether this list can be filtered by typing. */
+  searchable?: boolean;
+  /** Show total in the results table. */
+  showTotal?: boolean;
+}
+
 export function ResultsTable<T>({
   rows,
   match,
@@ -19,18 +42,7 @@ export function ResultsTable<T>({
   itemName = "result",
   searchable = true,
   showTotal = true,
-}: {
-  rows: T[];
-  match: (row: T) => string;
-  head: ReactNode;
-  render: (row: T) => ReactNode;
-  label: string;
-  action?: ReactNode;
-  toolbarHeader?: ReactNode;
-  itemName?: string;
-  searchable?: boolean;
-  showTotal?: boolean;
-}) {
+}: ResultsTableProps<T>) {
   const [query, setQuery] = useState(""),
     [offset, setOffset] = useState(0);
   const filtered =

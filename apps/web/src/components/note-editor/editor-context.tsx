@@ -14,11 +14,31 @@ import { ChevronDown, FileText } from "lucide-react";
 import type { EditableNote, CreationOptions, NoteTemplate } from "@orbit/contracts";
 
 export interface Destination {
+  /** Settings that control this operation. */
   options: CreationOptions;
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Identifier of the Anki note type. */
   modelId: number;
+  /** Reports the selected item to the owner. */
   chooseDeck(id: number): void;
+  /** Reports the selected item to the owner. */
   chooseModel(id: number): void;
+}
+
+interface EditorContextProps {
+  /** Reports the saved templates and their note type. */
+  templatesSaved: (modelId: number, templates: NoteTemplate[]) => void;
+  /** Note associated with the current card or edit. */
+  note: EditableNote;
+  /** Target location for this operation. */
+  destination?: Destination;
+  /** Values in display order. */
+  values: string[];
+  /** Tags attached to the notes. */
+  tags: string;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
 }
 
 export function EditorContext({
@@ -28,14 +48,7 @@ export function EditorContext({
   values,
   tags,
   disabled,
-}: {
-  templatesSaved: (modelId: number, templates: NoteTemplate[]) => void;
-  note: EditableNote;
-  destination?: Destination;
-  values: string[];
-  tags: string;
-  disabled: boolean;
-}) {
+}: EditorContextProps) {
   const [inspect, setInspect] = useState(false);
   const [index, setIndex] = useState<number>();
   return (

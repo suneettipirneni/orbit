@@ -14,13 +14,14 @@ import { Comparisons } from "../sync/conflict-dialog";
 // The short notice always describes the newest alternative. The dialog
 // owns a separate pager so browsing older answers cannot silently change
 // the summary. Both read the same local journal, even without a network.
-export function RetainedAnswers({
-  cardId,
-  externalRevision,
-}: {
+interface RetainedAnswersProps {
+  /** Identifier of the card in the collection. */
   cardId: string;
+  /** Change counter supplied by the owning window. */
   externalRevision?: number;
-}) {
+}
+
+export function RetainedAnswers({ cardId, externalRevision }: RetainedAnswersProps) {
   const [open, setOpen] = useState(false);
   const { data, error, refresh } = useConflicts(cardId, externalRevision);
   const summary = describeRetainedAnswers(data);

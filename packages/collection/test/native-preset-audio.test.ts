@@ -1,20 +1,11 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { openCollection } from "@orbit/anki.js";
-import { renderFace } from "../../anki-renderer/src/node/faces/index.ts";
+import { renderFace } from "@orbit/anki.js/node";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("audio presets reach rendered cards, shared decks, undo and persisted private copies", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-audio-presets-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const deck = core.invoke<{ name: string }>("NewDeck");
   deck.name = "Listening";
   const deckId = Number(core.invoke<{ id: string }>("AddDeck", deck).id);
@@ -65,8 +56,7 @@ test("audio presets reach rendered cards, shared decks, undo and persisted priva
   check(second, false, false);
   core.invoke("Redo");
   check(second, true, true);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   check(first, false, false);
   check(second, true, true);

@@ -437,7 +437,7 @@ and checks every commit before Swift can publish the staged directory. The
 
 ### The first engineering risk is atomic capture
 
-The [desktop reviewer](../packages/anki-renderer/src/node/study/index.ts) and
+The [desktop reviewer](../packages/anki.js/src/node/study/index.ts) and
 [study core](../packages/anki-core/src/study/review.rs) use `OrbitAnswerCard`
 for paired collections and `AnswerCard` for local ones. Both reach the same scheduler.
 In the [pinned core](../tools/anki-build/build.ts) at 26.09.4,
@@ -855,7 +855,7 @@ a pending local answer. The confirmed row in the shadow table counts toward
 the session during that gap. Undo requires a live row and the matching local
 undo step. Reopening a collection cannot authorize an old undo.
 
-The [Mac and web reviewer](../packages/anki-renderer/src/node/study/log.ts) and
+The [Mac and web reviewer](../packages/anki.js/src/node/study/log.ts) and
 [study core](../packages/anki-core/src/study/receipts.rs) use this
 same lookup. Offline grades count immediately. If the server rejects a grade,
 the session lists it separately while the comparison is open. Even a rejection
@@ -1149,7 +1149,7 @@ live SQLite file + committed WAL pages
 ```
 
 The [native backup and full export](../packages/anki-core/patches/portable.rs)
-and [desktop export](../packages/anki-renderer/src/node/package/write-collection.ts)
+and [desktop export](../packages/anki.js/src/node/package/write-collection.ts)
 apply the [same removal list](../packages/anki-core/patches/strip-replica.sql).
 When adding a table, decide how to represent its user-visible content in Anki,
 then add the private table to the list. An unknown `orbit_*` object stops publication.

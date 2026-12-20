@@ -64,9 +64,10 @@ export function useStudySets(
     return { previous: active, data };
   });
   useEffect(() => {
-    if (!info) return;
     const controller = new AbortController();
     const { signal } = controller;
+
+    if (!info) return;
     readScope(info, signal)
       .then((result) => {
         if (!result || signal.aborted) return;

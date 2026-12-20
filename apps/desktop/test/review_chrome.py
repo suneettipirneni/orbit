@@ -48,7 +48,7 @@ def install_review_chrome(mw, study):
     grade_colors = (folder.parents[2] / "packages/ui/src/study-ratings.css").read_text()
     foundations = (folder.parents[2] / "packages/ui/src/foundations.css").read_text()
     footer_css = foundations + grade_colors + (folder / "review-footer.css").read_text()
-    frame = folder.parents[2] / "packages/anki-renderer/frame"
+    frame = folder.parents[2] / "packages/anki.js/frame"
     face_css = (frame / "study-face.css").read_text()
     face_js = (frame / "study-face.js").read_text()
 

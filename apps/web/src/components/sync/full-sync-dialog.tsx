@@ -1,6 +1,6 @@
 import { useButtonAction } from "@orbit/react-hooks";
 import { useRef, useState } from "react";
-import type { Commands, FullSyncDirection } from "@orbit/contracts";
+import type { WorkspacePrompt, FullSyncDirection } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import {
   Dialog,
@@ -22,7 +22,6 @@ import {
 import { RadioGroup, RadioGroupItem } from "@orbit/ui/components/ui/radio-group";
 import { request } from "../../lib/api";
 
-type Prompt = NonNullable<Commands["workspacePrompt"]["output"]>;
 const copy = {
   upload: {
     label: "Keep this device’s copy",
@@ -39,15 +38,16 @@ const copy = {
   },
 };
 
-export function FullSyncDialog({
-  ticket,
-  message,
-  fullSync,
-}: {
+interface FullSyncDialogProps {
+  /** Opaque handle tying the request to its prepared state. */
   ticket: string;
+  /** Text to present to the user. */
   message: string;
-  fullSync: NonNullable<Prompt["fullSync"]>;
-}) {
+  /** Details of the pending whole-collection transfer. */
+  fullSync: NonNullable<WorkspacePrompt["fullSync"]>;
+}
+
+export function FullSyncDialog({ ticket, message, fullSync }: FullSyncDialogProps) {
   const { directions } = fullSync;
   const single = directions.length === 1 ? directions[0] : undefined;
   const [direction, setDirection] = useState<FullSyncDirection | undefined>(single);

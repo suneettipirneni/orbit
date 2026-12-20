@@ -5,14 +5,23 @@ import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { Button } from "@orbit/ui/button";
 import type { EntryControls } from "./entry-session";
 interface Props {
+  /** Record selected for inspection. */
   entry?: EntryControls;
+  /** Whether the current draft has unsaved changes. */
   dirty: boolean;
+  /** Whether unsaved work is being discarded. */
   discarding: boolean;
+  /** Whether a write is still in progress. */
   saving: boolean;
+  /** Whether media operations are in progress. */
   mediaBusy: boolean;
+  /** Number of cards associated with this entry. */
   cardCount: number;
+  /** Returns to the editor with the draft intact. */
   keepEditing: () => void;
+  /** Cancels the pending operation. */
   cancel: () => void;
+  /** Dismisses the current surface. */
   close: () => void;
 }
 export function NoteFooter({

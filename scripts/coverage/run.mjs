@@ -34,14 +34,7 @@ const renderers = ["@orbit/sync-server", "@orbit/web"];
 try {
   for (const name of renderers)
     run("pnpm", ["--filter", name, "exec", "vite", "build", "--sourcemap", "hidden"]);
-  for (const name of [
-    "anki.js",
-    "anki-renderer",
-    "collection",
-    "contracts",
-    "study-sync",
-    "sync-client",
-  ]) {
+  for (const name of ["anki.js", "collection", "contracts", "study-sync", "sync-client"]) {
     node(
       "packages/" + name,
       "--test",

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["apps/sync", "packages/sync-engine", "packages/sync-client/sqlite"]
 # The Anki addon pins patched, downloaded path dependencies and its own profiles.
 # The Unicode generator reproduces a specific upstream dependency version.
-exclude = ["packages/anki-core", "packages/anki-unicase"]
+exclude = ["packages/anki-core"]
 
 [workspace.metadata]
 name = "orbit-rust"

@@ -1,7 +1,7 @@
-import type { StudyGrade, StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
+import type { StudyGrade, StudyLogEntry, StudyQueueCard } from "@orbit/anki.js/types";
 import type { LayoutCommands } from "./template-layout";
 export { submitCommand as submitGrade } from "@orbit/sync-client";
-export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki-renderer/types";
+export type { StudyLogEntry, StudyQueueCard } from "@orbit/anki.js/types";
 
 // Both hosts save immediately. Keep a short press animation with two
 // frames of headroom at 60 Hz, then start the next question's timer.
@@ -20,7 +20,9 @@ export function retainedAnswerNotice(count: number) {
 // Only the reviewer receives the next presentation, after the previous
 // turn has been committed and Anki has selected its successor.
 export interface PreparedStudyTurn {
+  /** Card being displayed or edited. */
   card: NonNullable<StudyReviewCommands["studyQueue"]["output"]>;
+  /** Rendered side of the current card. */
   face: { id: number; frame: string; card: LayoutCommands["previewFace"]["output"] };
 }
 
@@ -46,12 +48,16 @@ export const reviewChange = {
 // them in the command response. A missing next turn asks for a fresh read,
 // while an explicit null means the queue is complete.
 export interface WebStudy {
+  /** Session identifier used in subsequent study commands. */
   id: string;
+  /** Prepared successor, null when finished, or absent when a fresh read is needed. */
   next?: PreparedStudyTurn | null;
 }
 
 export interface StudyReviewCommands {
+  /** Start web study. */
   startWebStudy: { input: { deckId: number }; output: WebStudy };
+  /** Request study queue. */
   studyQueue: {
     input: { id: string; resume?: boolean };
     output:
@@ -63,6 +69,7 @@ export interface StudyReviewCommands {
         })
       | null;
   };
+  /** Apply study scheduling. */
   applyStudyScheduling: {
     input: {
       id: string;
@@ -71,22 +78,30 @@ export interface StudyReviewCommands {
     };
     output: StudyQueueCard;
   };
+  /** Bury study card. */
   buryStudyCard: { input: { id: string; turn: string }; output: WebStudy | null };
+  /** Request scheduler bury. */
   schedulerBury: { input: { deckId: number; cardId: number; turn: string }; output: null };
+  /** Request study grade result. */
   studyGradeResult: {
     input: { id: string; turn: string; rating: 1 | 2 | 3 | 4 };
     output: WebStudy | null;
   };
+  /** Grade study card. */
   gradeStudyCard: {
     input: { id: string; turn: string; rating: 1 | 2 | 3 | 4; animateRating?: boolean };
     output: WebStudy | null;
   };
+  /** Show study info. */
   showStudyInfo: { input: { id: string; position: "current" | "previous" }; output: null };
+  /** Request scheduler deck. */
   schedulerDeck: { input: { deckId?: number }; output: { id: number; name: string } };
+  /** Request scheduler queue. */
   schedulerQueue: {
     input: { deckId: number; runtime?: "node" | "browser" };
     output: StudyQueueCard | null;
   };
+  /** Request scheduler apply transform. */
   schedulerApplyTransform: {
     input: {
       deckId: number;
@@ -96,17 +111,21 @@ export interface StudyReviewCommands {
     };
     output: StudyQueueCard;
   };
+  /** Request scheduler grade. */
   schedulerGrade: {
     input: StudyGrade;
     output: StudyLogEntry | null;
   };
+  /** Request scheduler grade result. */
   schedulerGradeResult: {
     input: { commandId: string };
     output: StudyLogEntry | null;
   };
+  /** Request scheduler log. */
   schedulerLog: {
     input: { entries: StudyLogEntry[] };
     output: { entries: StudyLogEntry[]; canUndo: boolean; retainedAnswers?: number };
   };
+  /** Request scheduler undo. */
   schedulerUndo: { input: { entry: StudyLogEntry }; output: null };
 }

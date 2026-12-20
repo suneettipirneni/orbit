@@ -1,8 +1,9 @@
+import { useCommittedRef } from "@orbit/react-hooks";
 import { DeckMark } from "../../deck-library/deck-mark";
 import { DeckPath } from "../../deck-library/deck-path";
 import { useRowDrag } from "../use-row-drag";
 import { useCardDeckDrag } from "../card-deck-drag";
-import { useId, type ReactNode, memo, useLayoutEffect, useRef, type RefObject } from "react";
+import { useId, type ReactNode, useRef, type RefObject } from "react";
 import { useVirtualRows } from "../use-virtual-rows";
 import { VirtualSpacer } from "../virtual-spacer";
 import { Badge } from "@orbit/ui/components/ui/badge";
@@ -24,20 +25,35 @@ import type { useGridOptions } from "./grid-options";
 import { useCellRange } from "./use-cell-range";
 type Change = { label: string; enabled: boolean; danger: boolean };
 interface Props {
+  /** Review state for the current selection. */
   review?: { changes: Map<number, Change>; unavailable: ReactNode; missingCount: number };
+  /** Expands the visible range in the requested direction. */
   extend: (direction: "before" | "after") => void;
+  /** Narrows the results to matching items. */
   filterBy?: (item: Rule) => void;
+  /** Result returned for the current card grid. */
   result: CardGridResults;
+  /** Settings that control this operation. */
   options: ReturnType<typeof useGridOptions>;
+  /** Ordering applied to the result set. */
   sort?: CardSort;
+  /** Changes the ordering of the result rows. */
   sortBy: (key: CardSortColumn) => void;
+  /** Current selection in the card grid. */
   selected?: number;
+  /** Items checked for the next action. */
   checked: Set<number>;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Updates membership in the checked selection. */
   checkRow: (index: number, extend: boolean) => void;
+  /** Updates membership in the checked selection. */
   check: (ids: number[], checked: boolean, anchor?: number) => void;
+  /** Reports the chosen item to the owner. */
   select: (id: number) => void;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Display names for card flags. */
   flagLabels: Record<string, string>;
 }
 export function CardGrid({
@@ -78,10 +94,7 @@ export function CardGrid({
   const rowDrag = useRowDrag(rows, checked, disabled, check);
   // Scrolling changes the virtual window, not the contents of retained rows.
   // Event handlers must still see the latest selection and drag session.
-  const events = useRef({ range, rowDrag, deckDrag, checkRow, select });
-  useLayoutEffect(() => {
-    events.current = { range, rowDrag, deckDrag, checkRow, select };
-  });
+  const events = useCommittedRef({ range, rowDrag, deckDrag, checkRow, select });
   const count = selectable.filter((r) => checked.has(r.id)).length;
   return (
     <BrowserGrid
@@ -177,20 +190,34 @@ export function CardGrid({
   );
 }
 
-type RowProps = Pick<Props, "wide" | "disabled" | "flagLabels"> & {
+interface RowProps extends Pick<Props, "wide" | "disabled" | "flagLabels"> {
+  /** Individual change being inspected. */
   change?: Change;
+  /** Current record in the table. */
   row: number;
+  /** Card being displayed or edited. */
   card: CardGridResults["rows"][number];
+  /** Quantity plotted by the activity view. */
   measure: ReturnType<typeof useVirtualRows>["measure"];
+  /** Whether the details pane is showing this item. */
   inspected: boolean;
+  /** Whether this row belongs to the batch selection. */
   selectedForBatch: boolean;
+  /** Row position relative to the full result set. */
   absoluteRow: number;
+  /** Column definitions in display order. */
   columns: Props["options"]["columns"];
+  /** Whether to use the reading layout. */
   reading: boolean;
+  /** Show state in the row. */
   showState: boolean;
+  /** Column currently receiving keyboard input. */
   activeColumn: number;
+  /** Allow this item to initiate a drag. */
   draggable?: boolean;
+  /** Items included in the current selection. */
   selection?: ReturnType<typeof useCellRange>;
+  /** Handlers shared by the rendered rows. */
   events: RefObject<
     Pick<Props, "select" | "checkRow"> & {
       range: ReturnType<typeof useCellRange>;
@@ -198,8 +225,8 @@ type RowProps = Pick<Props, "wide" | "disabled" | "flagLabels"> & {
       deckDrag: ReturnType<typeof useCardDeckDrag>;
     }
   >;
-};
-const GridRow = memo(function GridRow({
+}
+export function GridRow({
   row,
   card,
   change,
@@ -368,4 +395,4 @@ const GridRow = memo(function GridRow({
       })}
     </TableRow>
   );
-});
+}

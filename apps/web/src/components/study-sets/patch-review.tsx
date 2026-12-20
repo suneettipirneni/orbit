@@ -1,10 +1,11 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { withCleanup } from "@orbit/react-hooks";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
 import { TableCell, TableRow } from "@orbit/ui/components/ui/table";
 import { CardGrid } from "../card-browser/grid/card-grid";
 import { useGridOptions } from "../card-browser/grid/grid-options";
-import type { CardGridResults, CardSort } from "@orbit/contracts";
-import { useEffect, useState, useMemo } from "react";
+import type { Commands, CardSort } from "@orbit/contracts";
+import { useState } from "react";
 import type { PatchDecision, PatchPreview, PatchStatus } from "@orbit/contracts";
 import {
   Dialog,
@@ -27,15 +28,19 @@ const labels: Record<PatchStatus, string> = {
 };
 const size = 50;
 const noExtend = () => {};
-export default function Review({
-  preview,
-  error,
-  decide,
-}: {
+interface ReviewProps {
+  /** Preview of the proposed result. */
   preview: PatchPreview;
+  /** Failure to report for the current operation. */
   error: string;
+  /** Applies the selected decision to the proposed change. */
   decide: (input: PatchDecision) => Promise<void>;
-}) {
+}
+
+function loadGrid(input: Commands["browseCardGrid"]["input"], signal: AbortSignal) {
+  return request("browseCardGrid", input, signal);
+}
+export function Review({ preview, error, decide }: ReviewProps) {
   const { name, rows, token } = preview;
   const [keep, retain] = useState(false);
   const [title, rename] = useState(name);
@@ -48,65 +53,42 @@ export default function Review({
   const options = useGridOptions();
   const [sort, order] = useState<CardSort>();
   const [anchor, anchorAt] = useState<number>();
-  const filtered = useMemo(
-    () => (filter === "all" ? rows : rows.filter((r) => r.status === filter)),
-    [rows, filter],
+  const filtered = filter === "all" ? rows : rows.filter((r) => r.status === filter);
+  const pairs = filtered.flatMap((r) => (r.id ? [{ id: r.id, status: r.status }] : []));
+  const changes = new Map(
+    pairs.map(({ id, status }) => [
+      id,
+      {
+        label: labels[status],
+        enabled: status === "suspend" || status === "unsuspend",
+        danger: status === "suspend",
+      },
+    ]),
   );
-  const { changes, ids, missing } = useMemo(() => {
-    const pairs = filtered.flatMap((r) => (r.id ? [{ id: r.id, status: r.status }] : []));
-    return {
-      changes: new Map(
-        pairs.map(({ id, status }) => [
-          id,
-          {
-            label: labels[status],
-            enabled: status === "suspend" || status === "unsuspend",
-            danger: status === "suspend",
-          },
-        ]),
-      ),
-      ids: pairs.map((r) => r.id).sort((a, b) => b - a),
-      missing: filtered.filter((r) => !r.id),
-    };
-  }, [filtered]);
+  const ids = pairs.map((r) => r.id).sort((a, b) => b - a);
+  const missing = filtered.filter((r) => !r.id);
   const unavailable = missing.slice(
     Math.max(0, page * size - ids.length),
     Math.max(0, (page + 1) * size - ids.length),
   );
   const answer = options.reading || options.columns.some((c) => c.key === "answer");
-  const [loaded, display] = useState<{ key: string; grid?: CardGridResults; error?: string }>();
   const key = JSON.stringify([filter, sort, page, answer]);
-  useEffect(() => {
-    if (page * size >= ids.length) return;
-    const controller = new AbortController();
-    // Native sorting needs the full scope. Default order already matches descending card IDs.
-    const members = sort ? ids : ids.slice(page * size, (page + 1) * size);
-    request(
-      "browseCardGrid",
-      {
-        query: "cid:" + members.join(","),
-        scope: "all",
-        page: sort ? page : 0,
-        sort,
-        includeAnswer: answer,
-      },
-      controller.signal,
-    ).then(
-      (grid) => {
-        if (!controller.signal.aborted) display({ key, grid });
-      },
-      (e) => {
-        if (!controller.signal.aborted) display({ key, error: e.message });
-      },
-    );
-    return () => controller.abort();
-  }, [key, ids, page, sort, answer]);
-  const grid =
-    page * size >= ids.length
-      ? { rows: [], total: 0, page: 0, pageSize: size }
-      : loaded?.key === key
-        ? loaded.grid
-        : undefined;
+  const enabled = page * size < ids.length;
+  // Native sorting needs the full scope. Default order already matches descending card IDs.
+  const members = sort ? ids : ids.slice(page * size, (page + 1) * size);
+  const { data, error: loadError } = useAsyncRead(
+    loadGrid,
+    {
+      query: "cid:" + members.join(","),
+      scope: "all",
+      page: sort ? page : 0,
+      sort,
+      includeAnswer: answer,
+    },
+    undefined,
+    { enabled },
+  );
+  const grid = enabled ? data : { rows: [], total: 0, page: 0, pageSize: size };
   function check(cards: number[], on: boolean) {
     if (saving) return;
     select((current) => {
@@ -250,7 +232,7 @@ export default function Review({
             />
           ) : (
             <p role="status" className="p-4 text-control">
-              {(loaded?.key === key && loaded.error) || "Loading cards…"}
+              {loadError || "Loading cards…"}
             </p>
           )}
         </div>
@@ -332,3 +314,5 @@ export default function Review({
     </Dialog>
   );
 }
+
+export default Review;

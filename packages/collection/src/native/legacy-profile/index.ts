@@ -42,7 +42,9 @@ function fields(base: string, name: string, keys: string[]) {
 }
 
 export interface LegacyGlobal {
+  /** Profile currently open in the desktop host. */
   activeProfile?: string;
+  /** Language used to load localized text. */
   language?: string;
 }
 export function readLegacyGlobal(base: string): LegacyGlobal {
@@ -69,8 +71,11 @@ export function readLegacySearchHistory(base: string, name: string): string[] {
 }
 
 export interface LegacyProfile {
+  /** Directory last used to import files. */
   importDirectory: string;
+  /** Directory last used to export files. */
   exportDirectory: string;
+  /** Whether the workspace sidebar is folded away. */
   sidebarCollapsed: boolean;
   /** Contains a credential. Keep this object in the privileged process. */
   sync: SyncSettings & { account: string; currentEndpoint: string; hkey: string };

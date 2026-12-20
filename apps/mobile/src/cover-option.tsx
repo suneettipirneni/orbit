@@ -5,19 +5,20 @@ import { palette } from "./cover-art";
 import { Cover, CoverIcon, letteringStyle } from "./custom-cover";
 import { color } from "./ui";
 
-export function CoverOption({
-  label,
-  field,
-  art,
-  active,
-  name,
-}: {
+interface CoverOptionProps {
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Field to display or modify. */
   field: keyof DeckArt;
+  /** Cover illustration and styling for this deck. */
   art: DeckArt;
+  /** Whether this view currently owns interaction. */
   active: boolean;
+  /** Name identifying this cover option. */
   name: string;
-}) {
+}
+
+export function CoverOption({ label, field, art, active, name }: CoverOptionProps) {
   const caption = (
     <Text
       numberOfLines={1}

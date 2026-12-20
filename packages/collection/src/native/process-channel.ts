@@ -1,26 +1,28 @@
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import type { CommitNotice } from "@orbit/contracts";
 import type { ProfileSource } from "./engine.ts";
 
-// Scope tells views what to reread. Upload tells the session whether
-// the command also appended a change to the durable outgoing journal.
-export interface CommitNotice {
-  scope: "review" | "workspace";
-  upload: boolean;
-  tables?: string[];
-}
-
 export interface CollectionReply {
+  /** Identifier for this collection reply. */
   id?: number;
+  /** Event emitted by the host. */
   event?: string;
+  /** Changes accepted by the collection owner. */
   committed?: CommitNotice;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Result returned for the current collection reply. */
   result?: unknown;
 }
 export interface CollectionProcess {
+  /** Sends the request to the collection process. */
   send(message: object): void;
+  /** Receives messages from the collection process. */
   onMessage(listener: (message: CollectionReply) => void): void;
+  /** Reports a failure to the caller. */
   onError(listener: (error: Error) => void): void;
+  /** Runs when the collection process terminates. */
   onExit(listener: (code: number) => void): void;
 }
 

@@ -6,19 +6,20 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { RadioGroup, RadioGroupItem } from "@orbit/ui/components/ui/radio-group";
 import type { SchemaField } from "@orbit/contracts";
 import { FontFamilyField } from "./font-family-field";
-export function FieldOptions({
-  field,
-  sorting,
-  disabled,
-  sort,
-  update,
-}: {
+interface FieldOptionsProps {
+  /** Field to display or modify. */
   field: SchemaField;
+  /** Whether ordering is currently changing. */
   sorting: boolean;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Changes the ordering of the result rows. */
   sort: () => void;
+  /** Applies changes to the current state. */
   update: (p: Partial<SchemaField>) => void;
-}) {
+}
+
+export function FieldOptions({ field, sorting, disabled, sort, update }: FieldOptionsProps) {
   return (
     <section className="field-options">
       <header>

@@ -4,7 +4,9 @@ import type { RelayConnection } from "../relay/types.ts";
 import type { SyncPage } from "../session/types.ts";
 
 export interface ExpoConnection {
+  /** Native bridge for endpoint. */
   orbitEndpoint(): Promise<string>;
+  /** Native bridge for request. */
   orbitRequest(
     id: number,
     url: string,
@@ -15,6 +17,7 @@ export interface ExpoConnection {
     headers: Record<string, string>;
     body: string | Uint8Array<ArrayBuffer>;
   }>;
+  /** Cancels an in-flight native request. */
   cancelOrbitRequest(id: number): void;
 }
 

@@ -1,3 +1,4 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -163,8 +164,7 @@ test(
   async (t) => {
     // Start with an empty data directory so neither saved preferences
     // nor another installation's Anki account can affect the first launch.
-    const root = mkdtempSync(join(tmpdir(), "orbit-first-launch-"));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const root = testDirectory(t);
     const app = await launchDesktop(root);
     try {
       const page = await app.firstWindow();

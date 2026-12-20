@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { useLibrary } from "../../../src/use-library";
 import { LoadError, Skeleton, s } from "../../../src/ui";
 
-export default function StatisticsScreen() {
+export function StatisticsScreen() {
   return (
     <Suspense fallback={<StatisticsLoading />}>
       <Statistics />
@@ -14,7 +14,7 @@ export default function StatisticsScreen() {
   );
 }
 
-function Statistics() {
+export function Statistics() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { data, error, refresh } = useLibrary();
   return !data ? (
@@ -29,7 +29,7 @@ function Statistics() {
   );
 }
 
-function StatisticsLoading() {
+export function StatisticsLoading() {
   return (
     <View
       accessible
@@ -45,3 +45,5 @@ function StatisticsLoading() {
     </View>
   );
 }
+
+export default StatisticsScreen;

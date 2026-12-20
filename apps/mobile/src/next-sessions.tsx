@@ -1,17 +1,23 @@
-import { defaultDeckArt, defaultTone } from "@orbit/contracts";
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
-import { palette, scenes } from "./cover-art";
+import { artFor, palette, scenes } from "./cover-art";
 import { cards, due, type Deck } from "./collection";
 import { CoverBackground } from "./cover-background";
 import { CoverIcon } from "./custom-cover";
 import { EditCoverButton, study } from "./deck-link";
 import { color, Icon, usePageEdges, s } from "./ui";
 
-function SessionPoster({ deck, width }: { deck: Deck; width: number }) {
-  const art = deck.art ?? deck.inheritedArt ?? defaultDeckArt(defaultTone(deck.name));
+interface SessionPosterProps {
+  /** Deck in scope for this operation. */
+  deck: Deck;
+  /** Horizontal extent available for layout. */
+  width: number;
+}
+
+export function SessionPoster({ deck, width }: SessionPosterProps) {
+  const art = artFor(deck);
   const { deep } = palette[art.tone];
   const { fontScale } = useWindowDimensions();
   return (
@@ -98,7 +104,12 @@ function SessionPoster({ deck, width }: { deck: Deck; width: number }) {
   );
 }
 
-export function NextSessions({ decks }: { decks: Deck[] }) {
+interface NextSessionsProps {
+  /** Decks included in this next sessions. */
+  decks: Deck[];
+}
+
+export function NextSessions({ decks }: NextSessionsProps) {
   const { edge, padding } = usePageEdges();
   const [width, measure] = useState(0);
   const ready = decks.filter((deck) => due(deck) > 0);

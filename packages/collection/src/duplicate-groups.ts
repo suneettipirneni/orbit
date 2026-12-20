@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
-import { fieldTextWithMedia } from "@orbit/anki-renderer/node/field-text";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
+import { fieldTextWithMedia } from "@orbit/anki.js/node/field-text";
 import type { DuplicateGroup } from "@orbit/contracts";
 import { orderedNames } from "./ordered-names.ts";
 import { tagCaseFold } from "./tag-case-fold.ts";

@@ -4,9 +4,13 @@ import type { PresetWorkload } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 
 interface State {
+  /** Stable key used to match this entry across updates. */
   key?: string;
+  /** Identifies the in-progress job for cancellation. */
   job?: string;
+  /** Estimated workload by retention target. */
   costs?: Record<string, number>;
+  /** Failure to report for the current operation. */
   error?: string;
 }
 export function useRetentionWorkload(runAction: RunAction) {

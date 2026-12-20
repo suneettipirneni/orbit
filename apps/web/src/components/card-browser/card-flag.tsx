@@ -9,7 +9,14 @@ export function flagIndex(name: string) {
 export function flagName(index: number, labels: Record<string, string>) {
   return labels[index] || names[index];
 }
-export function CardFlag({ index, label }: { index: number; label?: string }) {
+interface CardFlagProps {
+  /** Zero-based position in the containing list. */
+  index: number;
+  /** Human-readable text identifying this control. */
+  label?: string;
+}
+
+export function CardFlag({ index, label }: CardFlagProps) {
   if (!index) return <FlagOff aria-hidden="true" />;
   return (
     <Flag

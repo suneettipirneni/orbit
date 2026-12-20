@@ -1,10 +1,9 @@
 import type { ReviewSummary } from "@orbit/contracts";
 import { Check, Pause } from "lucide-react";
 
-export function SessionRatingRing({
-  ratings,
-  endedEarly,
-}: Pick<ReviewSummary, "ratings" | "endedEarly">) {
+interface SessionRatingRingProps extends Pick<ReviewSummary, "ratings" | "endedEarly"> {}
+
+export function SessionRatingRing({ ratings, endedEarly }: SessionRatingRingProps) {
   const total = ratings.reduce((sum, count) => sum + count, 0);
   return (
     <span className="session-rating-ring" aria-hidden="true">

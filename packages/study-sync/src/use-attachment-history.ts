@@ -5,6 +5,15 @@ import { startTransition, useDeferredValue, useState } from "react";
 type Page = Commands["orbitMediaConflictPage"]["output"];
 type ReadPage = (before: number | null, signal: AbortSignal, name?: string) => Promise<Page>;
 
+// History shows deletions explicitly. Editors can only restore versions
+// that still have a digest. Keep the ordering and labels consistent in both.
+export function attachmentVersions({ previous, incoming }: Page["entries"][number]) {
+  return [
+    { label: "Earlier", digest: previous },
+    { label: "Later", digest: incoming },
+  ] as const;
+}
+
 // Each conflict records two immutable versions at a position in the log.
 // New log entries only move the first page. A late private download can
 // also fill a gap on an older field page without moving the log at all.

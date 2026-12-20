@@ -2,8 +2,11 @@
 // Only read the picker's disposable local copy. The native host validates
 // the invitation again before attaching credentials or contacting a relay.
 interface InvitationFile {
+  /** Location of the selected resource. */
   readonly uri: string;
+  /** File size in bytes. */
   readonly size: number;
+  /** Reads the invitation file as raw bytes. */
   bytes(): Promise<Uint8Array>;
 }
 

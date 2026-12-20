@@ -13,6 +13,21 @@ import type { SavedSearch } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 
+interface SearchExpressionProps {
+  /** Current value presented by the control. */
+  value: string;
+  /** Reports the edited value to the owner. */
+  change: (value: string) => void;
+  /** Saved searches available in the current scope. */
+  searches: SavedSearch[];
+  /** Notifies the owner after a successful save. */
+  saved: () => void;
+  /** Use the lower-emphasis visual style. */
+  secondary: boolean;
+  /** Request focus when the control mounts. */
+  autoFocus?: boolean;
+}
+
 export function SearchExpression({
   value,
   change,
@@ -20,14 +35,7 @@ export function SearchExpression({
   saved,
   secondary,
   autoFocus,
-}: {
-  value: string;
-  change: (value: string) => void;
-  searches: SavedSearch[];
-  saved: () => void;
-  secondary: boolean;
-  autoFocus?: boolean;
-}) {
+}: SearchExpressionProps) {
   const [naming, setNaming] = useState(false),
     [error, setError] = useState("");
   const { pending: busy, run: execute } = useButtonAction();

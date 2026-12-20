@@ -33,13 +33,14 @@ export function useEditorLayout() {
   };
 }
 
-export function EditorLayoutSelect({
-  value,
-  change,
-}: {
+interface EditorLayoutSelectProps {
+  /** Current value presented by the control. */
   value: EditorLayout;
+  /** Reports the edited value to the owner. */
   change: (value: EditorLayout) => void;
-}) {
+}
+
+export function EditorLayoutSelect({ value, change }: EditorLayoutSelectProps) {
   const Icon = icons[value];
   return (
     <Select

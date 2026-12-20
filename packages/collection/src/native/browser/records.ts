@@ -1,46 +1,80 @@
 import type { CoreCollection } from "@orbit/anki.js";
 export interface CardRecord {
+  /** Identifier for this card record. */
   id: string;
+  /** Identifier of the underlying note. */
   noteId: string;
+  /** Identifier of the deck in the collection. */
   deckId: string;
+  /** Home deck recorded before filtered study. */
   originalDeckId: string;
+  /** Number of flags in the current scope. */
   flags: number;
+  /** Scheduling queue that currently owns this card. */
   queue: number;
+  /** Anki card type code. */
   ctype: number;
+  /** Card ordinal within the note. */
   templateIdx: number;
+  /** Number of times the card has been answered. */
   reps: number;
+  /** Number of times a review returned to learning. */
   lapses: number;
+  /** Review interval recorded by the scheduler. */
   interval: number;
 }
 export interface NoteRecord {
+  /** Identifier for this note record. */
   id: string;
+  /** Identifier of the Anki note type. */
   notetypeId: string;
+  /** Note fields in schema order. */
   fields: string[];
+  /** Tags included in this note record. */
   tags: string[];
 }
 export interface ModelRecord {
+  /** Name identifying this model record. */
   name: string;
+  /** Configuration supplied by the collection. */
   config: { sortFieldIdx: number; kind: string };
+  /** Note fields in schema order. */
   fields: { name: string; config: { rtl: boolean } }[];
+  /** Templates included in this model record. */
   templates: { name: string; config: { browserFontName: string; browserFontSize: number } }[];
 }
 export interface ReviewEntry {
+  /** Time recorded for this event. */
   time: string;
+  /** Answer button recorded in the review log. */
   buttonChosen: number;
+  /** Scheduler classification for this review. */
   reviewKind: string;
+  /** Review interval recorded by the scheduler. */
   interval: number;
+  /** Time spent answering in seconds. */
   takenSecs: number;
 }
 interface Stats {
+  /** Deck name or path in the collection. */
   deck: string;
+  /** Date the card is due for review. */
   dueDate?: string;
+  /** Position in the new card queue. */
   duePosition?: number;
+  /** Review interval recorded by the scheduler. */
   interval: number;
+  /** Number of reviews in the current scope. */
   reviews: number;
+  /** Number of times a review returned to learning. */
   lapses: number;
+  /** Scheduling preset associated with this deck. */
   preset: string;
+  /** Memory state used by the scheduler. */
   memoryState?: { difficulty: number; stability: number };
+  /** Estimated probability of recalling the card. */
   fsrsRetrievability?: number;
+  /** Review history used for scheduling and statistics. */
   revlog: ReviewEntry[];
 }
 export function pageRecords(core: CoreCollection) {

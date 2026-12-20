@@ -10,7 +10,12 @@ import {
 } from "@orbit/ui/components/ui/table";
 import { hourLabel, number, percent } from "../series";
 
-export function HourTable({ hours }: { hours: ReviewHour[] }) {
+interface HourTableProps {
+  /** Hours included in this report. */
+  hours: ReviewHour[];
+}
+
+export function HourTable({ hours }: HourTableProps) {
   return (
     <Table
       viewport={{

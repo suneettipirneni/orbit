@@ -5,9 +5,13 @@ import type { SyncContext } from "./context.ts";
 import { auth, updatedPreferences, validateEndpoint } from "./profile.ts";
 
 interface Negotiation {
+  /** Whether the field must have a value. */
   required: "NO_CHANGES" | "NORMAL_SYNC" | "FULL_SYNC" | "FULL_UPLOAD" | "FULL_DOWNLOAD";
+  /** Server address supplied for future requests. */
   newEndpoint?: string;
+  /** Server update sequence number for media. */
   serverMediaUsn: number;
+  /** Message returned by the sync server. */
   serverMessage: string;
 }
 const directions: Partial<Record<Negotiation["required"], FullSyncDirection[]>> = {

@@ -13,8 +13,13 @@ import {
 } from "react-native-svg";
 
 // Native rendering of packages/ui's OrbitPlanet and DeckCover artwork.
+interface OrbitPlanetProps {
+  /** Show the completion animation. */
+  celebrate?: boolean;
+}
+
 /** Decorative companion for the two quiet ends of a study session. */
-export function OrbitPlanet({ celebrate = false }: { celebrate?: boolean }) {
+export function OrbitPlanet({ celebrate = false }: OrbitPlanetProps) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const ring = "url(#" + id + "-ring)";
   const star = "M0-9Q1-1 8 0 1 1 0 9-1 1-8 0-1-1 0-9Z";

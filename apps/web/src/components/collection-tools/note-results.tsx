@@ -4,15 +4,16 @@ import type { ReactNode } from "react";
 import { Button } from "@orbit/ui/button";
 import type { EmptyCardGroup } from "@orbit/contracts";
 import { ResultsTable } from "./results-table";
-export function EmptyResults({
-  rows,
-  browse,
-  action,
-}: {
+interface EmptyResultsProps {
+  /** Rows in display order. */
   rows: EmptyCardGroup[];
+  /** Primary action offered to the user. */
   action: ReactNode;
+  /** Opens the matching cards in the browser. */
   browse: (query: string, mode: "notes" | "cards") => void;
-}) {
+}
+
+export function EmptyResults({ rows, browse, action }: EmptyResultsProps) {
   if (!rows.length) return <CheckPassed>No empty cards found.</CheckPassed>;
   return (
     <ResultsTable

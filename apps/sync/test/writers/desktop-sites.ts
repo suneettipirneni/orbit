@@ -11,13 +11,7 @@ import { join } from "node:path";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
-export const desktopRoots = [
-  "packages/collection",
-  "packages/anki-renderer",
-  "packages/anki.js",
-  "apps/api",
-  "apps/desktop",
-];
+export const desktopRoots = ["packages/collection", "packages/anki.js", "apps/api", "apps/desktop"];
 
 function sources() {
   const files = new Map<string, string>();

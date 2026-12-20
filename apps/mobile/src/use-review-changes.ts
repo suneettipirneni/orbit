@@ -1,6 +1,6 @@
 import { reviewChange, reviewChangeFor, type ReviewChange } from "@orbit/contracts/study-review";
 import { useSyncStatus } from "@orbit/sync-client/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { reviewer, message, type Turn } from "./collection";
 
 import type { ReviewProgress } from "@orbit/study-sync/reviewer";
@@ -26,17 +26,22 @@ export function useReviewChanges(
   const token = current?.id ?? null;
   const card = current?.cardID;
   const [held, hold] = useState<{ token: string; reason: ReviewChange }>();
+  const handlers = useEffectEvent(() => ({ present, update, retain, fail }));
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     const resolved = seen.current.retained && seen.current.conflicts !== conflicts;
     if (!active || (seen.current.revision === revision && !resolved)) return;
-    let cancelled = false;
+
     // The actor revalidates the displayed card against the rebuilt queue.
     // Defer while grading so a slow refresh cannot override a local answer.
     void reviewer
       .refreshReview(deck, token, session)
       .then(({ turn, steps, queuedCardID, progress }) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
         const next = turn ?? null;
+        const { present, update, retain, fail } = handlers();
         retain(steps, progress);
         seen.current = { revision, conflicts, retained: (progress?.retainedAnswers ?? 0) > 0 };
         if (token && card && !next) {
@@ -51,14 +56,12 @@ export function useReviewChanges(
         else present(next);
       })
       .catch((error) => {
-        if (!cancelled) {
+        if (!signal.aborted) {
           seen.current = { ...seen.current, revision, conflicts };
-          fail(message(error));
+          handlers().fail(message(error));
         }
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [active, deck, session, revision, conflicts, token, card, present, update, retain, fail]);
+    return () => controller.abort();
+  }, [active, deck, session, revision, conflicts, token, card]);
   return held && held.token === token ? reviewChange[held.reason] : undefined;
 }

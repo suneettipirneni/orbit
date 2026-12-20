@@ -1,14 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { createSeedWriter, openCollection } from "@orbit/anki.js";
@@ -17,8 +9,7 @@ import { chunkSize, type Invite } from "../pairing/format.ts";
 import { certificate, generation } from "../pairing/membership.ts";
 
 function profile(t: TestContext) {
-  const folder = mkdtempSync(join(tmpdir(), "orbit-profile-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const folder = testDirectory(t);
   const db = openCollection(join(folder, "collection.anki2"), { create: true });
   const stage = join(folder, "stage");
   const enroll = () =>

@@ -21,7 +21,7 @@ for (const state of ["empty", "populated"]) {
           [join(root, "packages/collection/test/fixtures/type-catalog.py"), path, state],
           {
             encoding: "utf8",
-            env: { ...process.env, PYTHONPATH: join(root, "packages/anki-renderer/test/oracle") },
+            env: { ...process.env, PYTHONPATH: join(root, "packages/anki.js/test/oracle") },
           },
         ),
       );

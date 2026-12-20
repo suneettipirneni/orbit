@@ -14,12 +14,17 @@ import { openCollection } from "../index.ts";
 import { checkRecoveryProfile } from "./recovery.ts";
 
 interface Receipt {
+  /** Position in the ordered change stream. */
   cursor: number;
+  /** Progress saved for a later resume. */
   checkpoint: string;
 }
 export interface RotationSource {
+  /** Stable key used to match this entry across updates. */
   key: string;
+  /** Collection associated with this operation. */
   collection: Receipt;
+  /** Media resources associated with the collection. */
   media: Receipt;
 }
 

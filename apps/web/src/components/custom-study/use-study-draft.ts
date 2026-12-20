@@ -13,13 +13,21 @@ export const modeLabels: Record<StudyMode, string> = {
 };
 export type TagChoice = "any" | "include" | "exclude";
 interface Draft {
+  /** Determines how to interpret the current input. */
   mode: StudyMode;
+  /** Discriminator used to interpret this use study draft. */
   kind: CramKind;
+  /** Magnitude of the requested change. */
   amount: string;
+  /** Tags attached to the notes. */
   tags: Map<string, TagChoice>;
+  /** Search expression used to select matching records. */
   query: string;
+  /** Failure to report for the current operation. */
   error: string;
+  /** Latest result for study draft. */
   result?: CustomStudyResult;
+  /** Whether the change has been reversed. */
   undone?: boolean;
 }
 function initialAmount(source: CustomStudyOptions, mode: StudyMode) {

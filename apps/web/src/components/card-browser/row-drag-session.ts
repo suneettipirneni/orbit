@@ -1,11 +1,19 @@
 interface Options {
+  /** Destination of the current operation. */
   target: HTMLElement;
+  /** Identifier of the pointer that started the drag. */
   pointer: number;
+  /** Source of the change or request. */
   origin?: { x: number; y: number };
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Reads the current row identifiers in display order. */
   rows: () => { id: number }[];
+  /** Items checked for the next action. */
   checked: Set<number>;
+  /** Reports the edited value to the owner. */
   change: (ids: number[], checked: boolean, anchor?: number) => void;
+  /** Reports completion to the caller. */
   finish: (suppressClick: boolean) => void;
 }
 

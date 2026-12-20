@@ -1,8 +1,8 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -23,8 +23,7 @@ test(
   "sign-in, checked sync settings, cancellable transfers and a backup before a full download use the same Node collection",
   { timeout: 20000 },
   async (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "orbit-sync-service-"));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const dir = testDirectory(t);
     const remote = join(dir, "remote.anki2");
     {
       using col = openCollection(remote, { create: true });

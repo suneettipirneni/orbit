@@ -8,15 +8,16 @@ import {
   DropdownMenuSeparator,
 } from "@orbit/ui/components/ui/dropdown-menu";
 
-export function TypeActions({
-  latex,
-  restore,
-  remove,
-}: {
+interface TypeActionsProps {
+  /** Restores the selected item. */
   restore: () => void;
+  /** Opens the LaTeX settings for this note type. */
   latex: () => void;
+  /** Removes the current item. */
   remove: () => void;
-}) {
+}
+
+export function TypeActions({ latex, restore, remove }: TypeActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

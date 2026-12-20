@@ -3,8 +3,11 @@ import { useReducer } from "react";
 import { request } from "../../../lib/api";
 import type { SourceNode } from "./source-nodes";
 interface State {
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Text to present to the user. */
   message?: string;
+  /** Operation available to undo. */
   undo?: { command: "undoTags" | "undoMoveDeckBranches"; ticket: string };
 }
 

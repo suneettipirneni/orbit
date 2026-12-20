@@ -5,16 +5,12 @@ import { writeFileSync } from "node:fs";
 import { browserActions } from "../../../packages/collection/src/native/browser/actions.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { imported, importDeck } from "./import-fixture.ts";
-import { openPage, fixture, grade } from "./fixture.ts";
+import { openWorkspacePage, fixture, grade } from "./fixture.ts";
 
 test(
   "React restores an import, note, search and grade offline and sends the decisions on reconnect",
   { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 },
   async (t) => {
-    const { chromium } = await import("playwright-core");
-    const { startWorkspaceEngine } =
-      await import("../../../packages/collection/src/native/engine.ts");
-    const { listen } = await import("../../api/src/server.ts");
     const { mac, phone, config, connect, cleanup, startRelay } = fixture(t);
     const server = await startRelay();
     config.url = server.url;
@@ -38,19 +34,9 @@ test(
     a.db.close();
 
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Replica",
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Replica", {
+      viewport: { width: 390, height: 800 },
     });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser, { viewport: { width: 390, height: 800 } });
     page.setDefaultTimeout(6000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

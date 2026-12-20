@@ -1,7 +1,14 @@
 import { CopyPlus } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 
-export function CopyNoteButton({ onClick, iconOnly }: { onClick: () => void; iconOnly?: boolean }) {
+interface CopyNoteButtonProps {
+  /** Handles activation of the control. */
+  onClick: () => void;
+  /** Hide the visible label while retaining the accessible name. */
+  iconOnly?: boolean;
+}
+
+export function CopyNoteButton({ onClick, iconOnly }: CopyNoteButtonProps) {
   return (
     <Button
       id="create-note-copy"

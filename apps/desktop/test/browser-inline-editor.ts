@@ -1,28 +1,15 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { _electron } from "playwright-core";
-import { openCollection } from "@orbit/anki.js";
+import { seedBrowser } from "./fixtures/profile.ts";
 import { verifySidebarMaterial } from "./window-frame.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-inline-editor-"));
 try {
-  await mkdir(join(dir, "User 1"));
-  {
-    using core = openCollection(join(dir, "User 1", "collection.anki2"), { create: true });
-    const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
-    for (let i = 0; i < 3; i++) {
-      const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
-      note.fields = [`Specimen ${i}`, "Answer"];
-      core.invoke("AddNote", { note, deckId: 1 });
-    }
-  }
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: dir },
-  });
+  await seedBrowser(dir);
+  const app = await launchDesktop(dir);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

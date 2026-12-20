@@ -5,9 +5,7 @@ import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
-import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
-import { listen } from "../../api/src/server.ts";
-import { openPage, fixture } from "./fixture.ts";
+import { openWorkspacePage, fixture } from "./fixture.ts";
 
 test(
   "a grade survives reload, server upgrade, history mismatch and storage recovery",
@@ -16,7 +14,6 @@ test(
     timeout: 35000,
   },
   async (t) => {
-    const { chromium } = await import("playwright-core");
     const { mac, phone, config, connect, cleanup, startRelay } = fixture(t);
     // Protocol 2 returned a bare 426 on unknown collection versions. Swap
     // in the real upgraded relay at the same endpoint during the session.
@@ -44,19 +41,9 @@ test(
     config.url = "http://127.0.0.1:" + address.port + "/v1/changes";
     const peer = connect(phone);
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Browser",
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Browser", {
+      reducedMotion: "reduce",
     });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(7000);
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     const status = page

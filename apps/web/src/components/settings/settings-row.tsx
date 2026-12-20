@@ -1,19 +1,26 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+interface SettingsRowProps {
+  /** Symbol displayed alongside the label. */
+  icon: LucideIcon;
+  /** Color treatment used to distinguish this item. */
+  tone?: "blue" | "violet" | "mint" | "amber" | "slate";
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Current value presented by the control. */
+  value?: ReactNode;
+  /** Content rendered inside this component. */
+  children: ReactNode;
+}
+
 export function SettingsRow({
   icon: Icon,
   tone = "blue",
   label,
   value,
   children,
-}: {
-  icon: LucideIcon;
-  tone?: "blue" | "violet" | "mint" | "amber" | "slate";
-  label: string;
-  value?: ReactNode;
-  children: ReactNode;
-}) {
+}: SettingsRowProps) {
   return (
     <div role="group" aria-label={label} className="settings-row">
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">

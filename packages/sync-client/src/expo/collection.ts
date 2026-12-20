@@ -6,9 +6,13 @@ import type { ProfileChannel } from "../profile/adapter.ts";
 import { connection, counts, singleStep, type ExpoConnection } from "./connection.ts";
 
 export interface ExpoCollection extends ExpoConnection {
+  /** Native bridge for local status. */
   orbitLocalStatus(): Promise<string>;
+  /** Native bridge for pending. */
   orbitPending(limit: number, after: string | null): Promise<string>;
+  /** Native bridge for apply. */
   orbitApply(entries: string): Promise<string>;
+  /** Registers a listener for host updates. */
   addListener(event: "onCollectionWake", listener: () => void): { remove(): void };
 }
 

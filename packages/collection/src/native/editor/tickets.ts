@@ -4,7 +4,9 @@ import type { CoreCollection } from "@orbit/anki.js";
 type Status = { undo: string; redo: string; lastStep: number };
 
 export interface UndoReceipt {
+  /** State of the collection's undo history. */
   undoStatus?: Status;
+  /** Whether the change has been reversed. */
   undone?: boolean;
 }
 

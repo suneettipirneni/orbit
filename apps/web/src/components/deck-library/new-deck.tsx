@@ -1,4 +1,4 @@
-import { useButtonAction } from "@orbit/react-hooks";
+import { useTimeout, useButtonAction } from "@orbit/react-hooks";
 import {
   Dialog,
   DialogTitle,
@@ -11,31 +11,29 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbit/ui/componen
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import type { DeckArt } from "@orbit/contracts";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 import { CoverPicker } from "./deck-customizer";
 import { useDeckArt, notifyCoverChange } from "./deck-mark";
 
-export function NewDeck({
-  close,
-  created,
-  filtered,
-}: {
+interface NewDeckProps {
+  /** Opens the filtered deck builder. */
   filtered?: () => void;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after creation succeeds. */
   created: (id: number) => void;
-}) {
+}
+
+export function NewDeck({ close, created, filtered }: NewDeckProps) {
   const [name, setName] = useState("");
   const { pending, run: execute } = useButtonAction();
   const [draft, setDraft] = useState<DeckArt>();
   const path = name.trim();
   // The automatic palette hashes the root name. Let typing settle before recoloring the preview.
   const [previewPath, setPreviewPath] = useState(path);
-  useEffect(() => {
-    const timer = setTimeout(() => setPreviewPath(path), 250);
-    return () => clearTimeout(timer);
-  }, [path]);
+  useTimeout(path, 250, setPreviewPath);
   const { inherited } = useDeckArt(path.includes("::") ? path : previewPath);
   const art = draft ?? inherited;
   const [error, setError] = useState("");

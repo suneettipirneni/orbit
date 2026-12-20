@@ -1,6 +1,6 @@
-import { foldAnkiName, normalizeAnkiDeckName } from "@orbit/anki-renderer/node";
+import { foldAnkiName, normalizeAnkiDeckName } from "@orbit/anki.js/node";
 import type { TextImportContext, TextPreview } from "@orbit/contracts";
-import { fieldTextWithMedia } from "@orbit/anki-renderer/node/field-text";
+import { fieldTextWithMedia } from "@orbit/anki.js/node/field-text";
 import {
   delimiterNames,
   delimiters,

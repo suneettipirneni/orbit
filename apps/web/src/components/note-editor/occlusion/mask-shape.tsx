@@ -1,16 +1,17 @@
 import type { Box, Shape } from "./masks";
 
-export function MaskShape({
-  shape,
-  box,
-  width: w,
-  height: h,
-}: {
+interface MaskShapeProps {
+  /** Geometry of the annotation. */
   shape: Shape;
+  /** Bounding rectangle of the selected region. */
   box: Box;
+  /** Horizontal extent available for layout. */
   width: number;
+  /** Vertical extent available for layout. */
   height: number;
-}) {
+}
+
+export function MaskShape({ shape, box, width: w, height: h }: MaskShapeProps) {
   const x = box.x * w,
     y = box.y * h,
     width = box.w * w,

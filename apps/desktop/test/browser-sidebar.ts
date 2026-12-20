@@ -1,10 +1,9 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import { expandSidebar } from "./expand-sidebar.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
 import { verifySidebarManagement } from "./sidebar-management.ts";
 import { verifySidebarDrag } from "./sidebar-drag.ts";
@@ -13,10 +12,7 @@ const profile = await mkdtemp(join(tmpdir(), "orbit-browser-sidebar-"));
 try {
   await mkdir(join(profile, "User 1"));
   const ids = seedSidebar(join(profile, "User 1", "collection.anki2"), true);
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
-  });
+  const app = await launchDesktop(profile);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

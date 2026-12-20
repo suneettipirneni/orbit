@@ -3,9 +3,21 @@ import { SelectField } from "./select-field";
 import { ViewSwitch } from "./view-switch";
 
 interface CatalogFilterOption<T extends string> {
+  /** Value associated with this catalog filter option. */
   value: T;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Number of items represented by this entry. */
   count?: number;
+}
+
+interface CatalogFilterProps<T extends string> {
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Current value presented by the control. */
+  value: T;
+  /** Settings that control this operation. */
+  options: readonly CatalogFilterOption<T>[];
 }
 
 export function CatalogFilter<T extends string>({
@@ -14,11 +26,7 @@ export function CatalogFilter<T extends string>({
   options,
   onChange,
   changeAction,
-}: {
-  label: string;
-  value: T;
-  options: readonly CatalogFilterOption<T>[];
-} & ChangeProps<T>) {
+}: CatalogFilterProps<T> & ChangeProps<T>) {
   const { displayed, change, pending } = useValueAction(value, changeAction);
   const choose = onChange ?? change;
   return (

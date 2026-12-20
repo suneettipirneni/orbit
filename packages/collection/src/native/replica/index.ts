@@ -9,7 +9,7 @@ export { createSeedWriter } from "@orbit/anki.js";
 export { buildConfirmedCopy } from "./confirmed.ts";
 export { verifyReplicaSeed } from "./join.ts";
 export { Identities } from "./identity.ts";
-export { prepareComparison, compareSnapshots } from "./compare.ts";
+export { prepareComparison, prepareComparisonPackage, compareSnapshots } from "./compare.ts";
 export {
   checkRecoveryProfile,
   copyRecoveryMedia,

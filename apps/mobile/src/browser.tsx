@@ -7,7 +7,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { filters, searchTerms, removeSearchTerm } from "@orbit/contracts/search";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { Button, Menu, RNHostView, ToolbarItem } from "@expo/ui/swift-ui";
@@ -31,7 +31,12 @@ const scopes = [
   "is:buried",
 ];
 
-export default function Browse({ pushed = false }: { pushed?: boolean }) {
+interface BrowseProps {
+  /** Whether the browser was pushed onto the navigation stack. */
+  pushed?: boolean;
+}
+
+export function Browse({ pushed = false }: BrowseProps) {
   const { deck, name, card } = useLocalSearchParams<{
     deck?: string;
     name?: string;
@@ -77,7 +82,7 @@ export default function Browse({ pushed = false }: { pushed?: boolean }) {
 
   const active =
     selected && result?.rows.some((item) => item.id === selected) ? selected : result?.rows[0]?.id;
-  const toggleCard = useCallback((id: string) => {
+  const toggleCard = (id: string) => {
     choose((current) => {
       if (!current) return current;
       const next = new Set(current);
@@ -85,7 +90,7 @@ export default function Browse({ pushed = false }: { pushed?: boolean }) {
       else next.add(id);
       return next;
     });
-  }, []);
+  };
   const list = (
     <>
       {examples && (
@@ -339,3 +344,5 @@ export default function Browse({ pushed = false }: { pushed?: boolean }) {
     </>
   );
 }
+
+export default Browse;

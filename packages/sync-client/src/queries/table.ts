@@ -23,25 +23,31 @@ export type RowChange<R> = { before: R; after?: R } | { before?: undefined; afte
 export interface TableSource<R> {
   /** Unique within a client. Rows and their scalar fields must be immutable. */
   name: string;
+  /** Column that uniquely identifies each row. */
   primaryKey: Ordered<R>;
   /** Opt into the client-wide row feed. Validate the native projection
    * before mixing it into a snapshot that may contain more columns. */
   isRow?: (value: unknown) => value is R;
   /** Additional inputs of a computed native table. Its own name is implicit. */
   observes?: readonly Input[];
+  /** Keep refreshing this query after its last subscriber leaves. */
   refreshWhenInactive?: boolean;
+  /** Reads the current local snapshot. */
   read(signal: AbortSignal): readonly R[] | Promise<readonly R[]>;
   /** Emit ordered, committed batches only. Omit the batch to request a fresh snapshot. */
   subscribe?(listener: (changes?: readonly RowChange<R>[]) => void): () => void;
 }
 
 export interface TableQuery<R> extends LiveQuery<readonly R[]> {
+  /** Restricts the query to matching rows. */
   where<K extends Column<R>>(
     field: K,
     op: NoInfer<K> extends Ordered<R> ? Operator : "=" | "!=",
     value: NoInfer<R[K]>,
   ): TableQuery<R>;
+  /** Changes the ordering of the result rows. */
   orderBy(field: Column<R>, direction?: "asc" | "desc"): TableQuery<R>;
+  /** Caps the number of rows returned. */
   limit(count: number): TableQuery<R>;
 }
 

@@ -2,20 +2,26 @@ import { useAsyncRead, withCleanup } from "@orbit/react-hooks";
 import { useMediaStatus, useMutation } from "@orbit/sync-client/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Commands } from "@orbit/contracts";
-import { useAttachmentHistory } from "./use-attachment-history.ts";
+import { attachmentVersions, useAttachmentHistory } from "./use-attachment-history.ts";
 
 const loadAttachments = () => import("./field-attachments.ts");
 
 type Selection = Commands["copyRetainedAttachment"]["input"];
 export interface RecoveryHost {
+  /** Reads data from the host. */
   read: Parameters<typeof useAttachmentHistory>[0];
+  /** Copies the selected content. */
   copy: (selection: Selection) => Promise<string>;
 }
 
 export interface RecoveryField {
+  /** Field content with markup preserved. */
   html: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports whether an operation is in progress. */
   busy: (value: boolean) => void;
+  /** Reports the edited value to the owner. */
   change: (html: string) => void;
 }
 
@@ -27,7 +33,8 @@ async function inspect(html: string) {
 // Defer HTML parsing until the user opens the control. Never put draft
 // contents in a profile-wide query key. Only the immutable history pages
 // are shared between fields, notes and the standalone history screen.
-export function useFieldRecovery(html: string) {
+export function useFieldRecovery(field: RecoveryField) {
+  const { html } = field;
   // An ordered deletion can still have an earlier version on disk.
   // Use a cheap markup check until the user requests the full parser.
   const available = useMediaStatus(
@@ -37,7 +44,11 @@ export function useFieldRecovery(html: string) {
   );
   const [open, setOpen] = useState(false);
   const { data, error } = useAsyncRead(inspect, html, undefined, { enabled: open && available });
-  return { available, open, setOpen, files: data, error };
+  function change(next: string) {
+    field.change(next);
+    setOpen(false);
+  }
+  return { available, open, toggle: () => setOpen(!open), files: data, error, change };
 }
 
 export function useFieldVersions(host: RecoveryHost, field: RecoveryField, name: string) {
@@ -65,5 +76,23 @@ export function useFieldVersions(host: RecoveryHost, field: RecoveryField, name:
       },
     );
   });
-  return { ...history, copy };
+  const entries = history.page?.entries.map((entry) => ({
+    cursor: entry.cursor,
+    choices: attachmentVersions(entry).flatMap(({ label, digest }) => {
+      if (!digest) return [];
+      return {
+        label: "Use " + label.toLowerCase() + " version",
+        // The mutation exposes failures inline and leaves the draft untouched.
+        apply: () => void copy.run({ cursor: entry.cursor, digest }).catch(() => undefined),
+      };
+    }),
+  }));
+  return {
+    entries,
+    retry: history.retry,
+    older: history.older,
+    newest: history.newest,
+    disabled: field.disabled || copy.pending,
+    failed: copy.error !== undefined,
+  };
 }

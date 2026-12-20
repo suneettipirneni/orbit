@@ -15,9 +15,13 @@ type State =
   | { phase: "error"; message: string };
 
 export interface EvaluationState {
+  /** Identifies the in-progress job for cancellation. */
   job?: string;
+  /** Saved searches available in the current profile. */
   saved?: EvaluationResult;
+  /** Evaluation awaiting confirmation. */
   staged?: EvaluationResult;
+  /** Text to present to the user. */
   message?: string;
 }
 export function usePresetOptimization(runAction: RunAction) {

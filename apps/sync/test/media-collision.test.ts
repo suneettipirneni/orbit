@@ -5,8 +5,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
-import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
-import { contentMediaFilename } from "../../../packages/anki-renderer/src/node/media-filename.ts";
+import { writeDeckPackage } from "@orbit/anki.js/node";
+import { contentMediaFilename } from "../../../packages/anki.js/src/node/media-filename.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { noteImage } from "../../api/src/note-image.ts";
 import { storeAttachment } from "../../api/src/media-addition.ts";
@@ -72,7 +72,9 @@ test("offline attachments with identical input names retain the bytes each note 
 });
 
 interface Model {
+  /** Configuration supplied by the collection. */
   config: { css: string };
+  /** Templates included in this model. */
   templates: { config: { qFormat: string; aFormat: string; qFormatBrowser: string } }[];
 }
 

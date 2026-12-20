@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import { stockNoteTypes, type StockNoteType, isStockNoteType } from "@orbit/contracts";
@@ -16,27 +16,23 @@ import { FieldError } from "@orbit/ui/components/ui/field";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { LabeledField } from "@orbit/ui/components/labeled-field";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 
 const load = (modelId: number, signal?: AbortSignal) =>
   request("previewRestoreType", { modelId }, signal);
 
-export function RestoreTypeDialog({
-  modelId,
-  name,
-  close,
-  restored,
-}: {
+interface RestoreTypeDialogProps {
+  /** Identifier of the Anki note type. */
   modelId: number;
+  /** Name identifying this restore type dialog. */
   name: string;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reports that restoration completed. */
   restored: (name: string, ticket?: string) => void;
-}) {
-  const {
-    source: read,
-    fields: preview,
-    error: loadError,
-  } = useBrowserDetails(load, modelId, undefined);
+}
+
+export function RestoreTypeDialog({ modelId, name, close, restored }: RestoreTypeDialogProps) {
+  const { source: read, data: preview, error: loadError } = useAsyncRead(load, modelId, undefined);
   const [chosen, setChosen] = useState<StockNoteType>();
   const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");

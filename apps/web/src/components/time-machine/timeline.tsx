@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, useRef, type PointerEvent } from "react";
+import { Fragment, useState, useRef, type PointerEvent } from "react";
 import type { Commands, TimeRange } from "@orbit/contracts";
 import { StepBack, StepForward, Maximize2, RotateCcw } from "lucide-react";
 import { Input } from "@orbit/ui/components/ui/input";
@@ -64,6 +64,25 @@ function axis(scope: TimeRange) {
   }
   return ticks;
 }
+interface TimelineProps {
+  /** Calendar date represented by this entry. */
+  date: React.ReactNode;
+  /** Time ranges available for comparison. */
+  periods: React.ReactNode;
+  /** Restricts which records the operation can affect. */
+  scope: TimeRange;
+  /** Boundaries of the selection. */
+  range: TimeRange;
+  /** Activity snapshot for the current session. */
+  activity: Activity;
+  /** Reports the edited value to the owner. */
+  change: (range: TimeRange) => void;
+  /** Changes the time scale of the timeline. */
+  zoom: () => void;
+  /** Restores the initial values. */
+  reset: () => void;
+}
+
 export function Timeline({
   date,
   periods,
@@ -73,16 +92,7 @@ export function Timeline({
   change,
   zoom,
   reset,
-}: {
-  date: React.ReactNode;
-  periods: React.ReactNode;
-  scope: TimeRange;
-  range: TimeRange;
-  activity: Activity;
-  change: (range: TimeRange) => void;
-  zoom: () => void;
-  reset: () => void;
-}) {
+}: TimelineProps) {
   const span = Math.max(1, scope.to - scope.from);
   const ratio = (value: number) => (value - scope.from) / span;
   const start = ratio(range.from),
@@ -90,12 +100,9 @@ export function Timeline({
   type Handle = "from" | "to";
   const [hover, point] = useState<number | Handle>();
   const drag = useRef<number | { side: Handle; x: number; time: number }>(undefined);
-  const visible = useMemo(
-    () => activity.filter((a) => a.time >= scope.from && a.time <= scope.to),
-    [activity, scope.from, scope.to],
-  );
+  const visible = activity.filter((a) => a.time >= scope.from && a.time <= scope.to);
   const { from, to } = scope;
-  const ticks = useMemo(() => axis({ from, to }), [from, to]);
+  const ticks = axis({ from, to });
   const bins = Array<number>(bars).fill(0);
   let last: number | undefined,
     previous: number | undefined,

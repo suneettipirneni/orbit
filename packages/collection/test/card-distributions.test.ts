@@ -1,6 +1,5 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
@@ -8,8 +7,7 @@ import { cardDistributionCommands } from "../src/native/card-distributions.ts";
 import { seedDistributions } from "./fixtures/card-distributions.ts";
 
 test("card distributions include inactive and mixed-scheduler cards within the deck scope", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-distributions-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   seedDistributions(path);
   {
@@ -54,8 +52,7 @@ test("card distributions include inactive and mixed-scheduler cards within the d
 });
 
 test("range searches match native graph membership at scheduler boundaries", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-graph-search-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   seedDistributions(path);
   using core = openCollection(path);

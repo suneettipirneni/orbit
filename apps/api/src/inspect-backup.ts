@@ -1,4 +1,4 @@
-import { inspectAnkiPackage } from "@orbit/anki-renderer/node";
+import { inspectAnkiPackage } from "@orbit/anki.js/node";
 import type { Call, BackupDetails } from "@orbit/contracts";
 import { statfs } from "node:fs/promises";
 import { tmpdir } from "node:os";

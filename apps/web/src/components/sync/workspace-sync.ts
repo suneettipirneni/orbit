@@ -11,7 +11,8 @@
 // refresh a deck list while leaving the question on screen untouched.
 
 import { createProfileAdapter, createSyncClient } from "@orbit/sync-client";
-import { request, type LocalCommit } from "../../lib/api";
+import type { CommitNotice } from "@orbit/contracts";
+import { request } from "../../lib/api";
 import { mediaChannel } from "./media-channel";
 
 // Browser tabs share the local database. The one that advances the cursor
@@ -28,7 +29,7 @@ function refresh(reviewChanged = true, queriesUpdated = false) {
   window.dispatchEvent(Object.assign(event, { queriesUpdated }));
 }
 function notifyLocalCommit(event: Event) {
-  const { scope, upload } = (event as CustomEvent<LocalCommit>).detail;
+  const { scope, upload } = (event as CustomEvent<CommitNotice>).detail;
   // A private edit, like clearing local history, uses the same read-only
   // notification as a peer update. Neither adds work for another uploader.
   if (upload) tabs?.postMessage(scope === "workspace" ? "workspaceCommit" : "commit");
@@ -61,7 +62,7 @@ function observeConnection(online: () => void, visible: () => void) {
 export const client = createSyncClient({
   subscribeTables(changed) {
     function committed(event: Event) {
-      const { tables } = (event as CustomEvent<LocalCommit>).detail;
+      const { tables } = (event as CustomEvent<CommitNotice>).detail;
       changed(tables?.length ? tables : ["collection"]);
     }
     // Electron IPC, cross-tab notices and lost-response recovery need
@@ -96,7 +97,7 @@ export const adapter = createProfileAdapter({
     changed: (keys) => mediaTabs?.postMessage(keys),
     step: (wait, signal) => request("orbitMediaStep", { wait }, signal),
     subscribe(_wake, online, visible, progress) {
-      const channel = mediaChannel();
+      const channel = new BroadcastChannel(mediaChannel);
       mediaTabs = channel;
       channel.onmessage = ({ data }) => {
         if (Array.isArray(data) && data.every((key) => typeof key === "string"))

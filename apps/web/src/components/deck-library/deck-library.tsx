@@ -12,7 +12,7 @@ import { MetricStrip } from "./metric-strip";
 import type { useOutlook } from "../statistics/use-statistics";
 import { OrganizePanel } from "./organization/organize-panel";
 import { useDeckOrganization } from "./organization/use-deck-organization";
-import { Activity, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, Activity, Suspense, useRef, useState } from "react";
 import { DeckCustomizer } from "./deck-customizer";
 import { LibraryHeading } from "./library-heading";
 import type { DeckRow, Library, NativeAction } from "@orbit/contracts";
@@ -23,23 +23,41 @@ import { ScheduledCards, useScheduledCards } from "./scheduled-cards";
 import { DeckDetails } from "./deck-details";
 
 interface Props {
+  /** Opens the field manager. */
   manageFields: () => void;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Opens the filter for the selected deck. */
   editFilter: (id: number) => void;
+  /** Snapshot used to render the deck library. */
   data: Library & { desktop: boolean; fetchedAt: number };
+  /** Deck in scope for this operation. */
   deck?: DeckRow;
+  /** Whether this view currently owns interaction. */
   active: boolean;
+  /** Forecast and controls for upcoming reviews. */
   outlook: ReturnType<typeof useOutlook>;
+  /** Opens the matching cards in the browser. */
   browseCard: (id: number) => void;
+  /** Opens the matching cards in the browser. */
   browseDeck: (id?: number) => void;
+  /** Opens the statistics view. */
   showStatistics: (id: number) => void;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Whether the details panel is visible. */
   detailsOpen: boolean;
+  /** Failure to report for the current operation. */
   error: string;
+  /** Handles the pin event. */
   onPin: (id: number, pinned: boolean, signal: AbortSignal) => Promise<void>;
+  /** Handles the create event. */
   onCreate: () => void;
+  /** Handles selection of an item. */
   onSelect: (id: number) => void;
+  /** Requests a change in visibility. */
   onOpenChange: (open: boolean) => void;
+  /** Dispatches an action to the desktop host. */
   native: (action: NativeAction, deckId?: number) => void;
 }
 

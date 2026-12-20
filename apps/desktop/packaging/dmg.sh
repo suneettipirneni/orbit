@@ -20,7 +20,7 @@ contents="$mountpoint/Orbit.app/Contents"
 codesign --verify --deep --strict "$mountpoint/Orbit.app"
 for binary in "$contents/MacOS/Orbit" \
   "$contents/Resources/app/packages/anki-core/dist/orbit-anki.node" \
-  "$contents/Resources/app/packages/anki-unicase/dist/orbit-unicase-arm64.dylib"; do
+  "$contents/Resources/app/packages/anki-core/dist/orbit-unicase-arm64.dylib"; do
   test "$(lipo -archs "$binary")" = arm64
 done
 (cd apps/desktop/dist && shasum -a 256 Orbit-macOS-arm64.dmg > SHA256SUMS)

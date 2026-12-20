@@ -10,6 +10,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import {
   coverGroups,
+  coverEditorLabels,
   coverOptions,
   coverNames,
   shuffleCover,
@@ -21,17 +22,18 @@ import { Cover } from "./custom-cover";
 import { CoverOption } from "./cover-option";
 import { glassAvailable, s } from "./ui";
 
-function CoverAction({
-  label,
-  icon,
-  disabled,
-  onPress,
-}: {
+interface CoverActionProps {
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Symbol displayed alongside the label. */
   icon: "arrow.counterclockwise" | "shuffle";
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Handles a press on the control. */
   onPress: () => void;
-}) {
+}
+
+export function CoverAction({ label, icon, disabled, onPress }: CoverActionProps) {
   return (
     <Host style={{ width: 56, height: 56 }}>
       <Button
@@ -53,6 +55,21 @@ function CoverAction({
   );
 }
 
+interface CoverPickerProps {
+  /** Deck name used to resolve its path and artwork. */
+  name: string;
+  /** Cover illustration and styling for this deck. */
+  art: DeckArt;
+  /** Reports the edited value to the owner. */
+  change: (value: DeckArt | null) => void;
+  /** Whether the default cover can be restored. */
+  resettable: boolean;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Whether the user can edit the cover. */
+  customize?: boolean;
+}
+
 export function CoverPicker({
   name,
   art,
@@ -60,24 +77,16 @@ export function CoverPicker({
   resettable,
   disabled,
   customize = false,
-}: {
-  name: string;
-  art: DeckArt;
-  change: (value: DeckArt | null) => void;
-  resettable: boolean;
-  disabled: boolean;
-  customize?: boolean;
-}) {
+}: CoverPickerProps) {
   const [tab, select] = useState(0);
   const { width, height } = useWindowDimensions();
   const { field, columns } = coverGroups[tab];
-  const title = name.split("::").at(-1)?.trim() || "New deck";
+  const { title, reset } = coverEditorLabels(name);
   const size = Math.min(
     width * (customize ? 0.35 : 0.32),
     Math.max(72, height * 0.58 - (customize ? 244 : 274)),
     customize ? 148 : 124,
   );
-  const reset = name.includes("::") ? "Use parent cover" : "Restore default cover";
   return (
     <>
       <View

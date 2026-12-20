@@ -1,4 +1,11 @@
-export function CheckSummary({ description, checked }: { description: string; checked?: number }) {
+interface CheckSummaryProps {
+  /** Supporting text that explains the choice. */
+  description: string;
+  /** Number of items checked. */
+  checked?: number;
+}
+
+export function CheckSummary({ description, checked }: CheckSummaryProps) {
   return (
     <div>
       <p className="text-body">{description}</p>

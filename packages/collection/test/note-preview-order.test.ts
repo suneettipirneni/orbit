@@ -1,15 +1,13 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCollection } from "@orbit/anki.js";
 import { noteSortColumns } from "@orbit/contracts";
 import { seedDistributions } from "./fixtures/card-distributions.ts";
 import { browserCommands } from "../src/native/browser/index.ts";
 test("Notes preview follows every Notes sort and selects first siblings in result order", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-note-preview-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   seedDistributions(path);
   using core = openCollection(path);

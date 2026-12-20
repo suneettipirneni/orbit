@@ -41,19 +41,20 @@ export function useOrbitSync(
   }, [active, client]);
 }
 
-export function SyncProvider({
-  client,
-  adapter,
-  active,
-  pause,
-  children,
-}: {
+interface SyncProviderProps {
+  /** Sync client for the active profile. */
   client: SyncClient;
+  /** Host integration used to connect the sync session. */
   adapter?: SyncAdapter;
+  /** Whether the host is active and can run background work. */
   active?: boolean;
+  /** Profile control for suspending and resuming sync. */
   pause?: ProfilePause;
+  /** Content rendered inside this component. */
   children: ReactNode;
-}) {
+}
+
+export function SyncProvider({ client, adapter, active, pause, children }: SyncProviderProps) {
   useOrbitSync(client, adapter, active, pause);
   // A new client means a different profile. Context alone updates the
   // data source but preserves every child's state, including unsaved

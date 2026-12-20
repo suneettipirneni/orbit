@@ -1,15 +1,13 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { openCollection } from "@orbit/anki.js";
-import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 
 function localReviewer(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-local-grade-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const db = openCollection(path, { create: true });
   t.after(() => db.close());

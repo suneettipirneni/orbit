@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { CollectionIntro } from "../workspace/collection-intro";
@@ -19,20 +20,38 @@ import { useReducer } from "react";
 import { Archive, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { BackupSettingsControl } from "./backup-settings";
 import { BackupPanel } from "./backup-details";
 import { fileSize, dateTime } from "./format";
 
 const list = (_: unknown, signal?: AbortSignal) => request("listBackups", {}, signal);
 interface State {
+  /** Search expression used to select matching records. */
   query: string;
+  /** Current selection in the backup manager. */
   selected?: string;
 
+  /** Text to present to the user. */
   message: string;
+  /** Failure to report for the current operation. */
   error: string;
 }
 const initial: State = { query: "", message: "", error: "" };
+interface BackupManagerProps {
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Whether the surface is currently visible. */
+  open: boolean;
+  /** Updates the controlled visibility. */
+  setOpen: (open: boolean) => void;
+  /** Version used to detect changes to the backup manager. */
+  revision: number;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+}
+
 export function BackupManager({
   profile,
   wide,
@@ -40,23 +59,12 @@ export function BackupManager({
   setOpen,
   revision,
   refresh,
-}: {
-  profile: string;
-  wide: boolean;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  revision: number;
-  refresh: () => void;
-}) {
+}: BackupManagerProps) {
   const [{ query, selected, message, error }, patch] = useReducer(
     (s: State, update: Partial<State>) => ({ ...s, ...update }),
     initial,
   );
-  const {
-    source: read,
-    fields: data,
-    error: loadError,
-  } = useBrowserDetails(list, profile, revision);
+  const { source: read, data, error: loadError } = useAsyncRead(list, profile, revision);
   const rows =
     data?.files.filter((f) =>
       (dateTime(f.modified) + " " + f.name).toLowerCase().includes(query.trim().toLowerCase()),

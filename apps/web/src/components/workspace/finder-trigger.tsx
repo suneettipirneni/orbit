@@ -2,7 +2,12 @@ import { SidebarMenuButton } from "@orbit/ui/components/ui/sidebar";
 import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { Search } from "lucide-react";
 
-export function FinderTrigger({ onOpen }: { onOpen: () => void }) {
+interface FinderTriggerProps {
+  /** Handles the open event. */
+  onOpen: () => void;
+}
+
+export function FinderTrigger({ onOpen }: FinderTriggerProps) {
   return (
     <SidebarMenuButton
       variant="default"

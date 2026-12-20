@@ -1,16 +1,12 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron } from "playwright-core";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-day-refresh-"));
 try {
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
-  });
+  const app = await launchDesktop(profile);
   try {
     const page = await app.firstWindow();
     await using _coverage = await rendererCoverage(page);

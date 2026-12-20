@@ -1,18 +1,10 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCollection } from "@orbit/anki.js";
 import { limitCommands } from "../src/native/decks/limits.ts";
 
 test("collection limit policies preserve overrides, reject stale edits and support undo", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-limit-policies-"));
-  const core = openCollection(join(dir, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const api = limitCommands(core);
   const initial = api.deckLimits({ deckId: 1 });
   const update = {
@@ -45,13 +37,7 @@ test("collection limit policies preserve overrides, reject stale edits and suppo
 });
 
 test("native queue follows review-limit and parent-limit policies across decks and reopen", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-limit-queue-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const deck = core.invoke<{ name: string }>("NewDeck");
   deck.name = "Default::Child";
   const child = Number(core.invoke<{ id: string }>("AddDeck", deck).id);
@@ -101,8 +87,7 @@ test("native queue follows review-limit and parent-limit policies across decks a
       api.saveDeckLimits({ ticket: stale.ticket, overrides: { ...stale.overrides, deckNew: 2 } }),
     /changed/,
   );
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = limitCommands(core);
   assert.deepEqual(api.deckLimits({ deckId: child }).policy, {
     newCardsIgnoreReviewLimit: true,

@@ -2,11 +2,17 @@ import type { EvaluationResult } from "@orbit/contracts";
 import type { CoreCollection } from "@orbit/anki.js";
 
 export interface FsrsConfig {
+  /** Target probability of successful recall. */
   desiredRetention: number;
+  /** Fitted weights for this FSRS model version. */
   fsrsParams6: number[];
+  /** Fitted weights for this FSRS model version. */
   fsrsParams5: number[];
+  /** Fitted weights for this FSRS model version. */
   fsrsParams4: number[];
+  /** Search restricting the history used for parameter fitting. */
   paramSearch: string;
+  /** Exclude earlier reviews from parameter fitting. */
   ignoreRevlogsBeforeDate: string;
 }
 

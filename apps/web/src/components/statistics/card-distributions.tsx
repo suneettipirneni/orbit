@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { useState } from "react";
@@ -12,23 +13,23 @@ import {
   DialogTrigger,
 } from "@orbit/ui/components/ui/dialog";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { DistributionChart } from "./distribution-chart";
 
 const loadGraph = (search: string, signal?: AbortSignal) =>
   request("cardDistributions", { search }, signal);
 
 type Browse = (query: string) => void;
-function GraphReport({
-  search,
-  revision,
-  browse,
-}: {
+interface GraphReportProps {
+  /** Search expression used to narrow the results. */
   search: string;
+  /** Version used to detect changes to the graph report. */
   revision: number;
+  /** Opens matching cards in the browser. */
   browse: Browse;
-}) {
-  const { source } = useBrowserDetails(loadGraph, search, revision);
+}
+
+export function GraphReport({ search, revision, browse }: GraphReportProps) {
+  const { source } = useAsyncRead(loadGraph, search, revision);
   return (
     <Read
       source={source}
@@ -40,17 +41,23 @@ function GraphReport({
     </Read>
   );
 }
+interface CardDistributionsDialogProps {
+  /** Search expression used to narrow the results. */
+  search?: string;
+  /** Deck name or path in the collection. */
+  deck: string;
+  /** Opens matching cards in the browser. */
+  browse: Browse;
+  /** Version used to detect changes to the card distributions dialog. */
+  revision: number;
+}
+
 export function CardDistributionsDialog({
   search,
   deck,
   browse,
   revision,
-}: {
-  search?: string;
-  deck: string;
-  browse: Browse;
-  revision: number;
-}) {
+}: CardDistributionsDialogProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>

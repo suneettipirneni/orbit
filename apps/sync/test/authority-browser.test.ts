@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
-import { openPage, fixture, grade } from "./fixture.ts";
+import { openWorkspacePage, fixture, grade } from "./fixture.ts";
 
 test(
   "React keeps the latest rename while reconciling a losing offline grade",
@@ -12,10 +12,6 @@ test(
     timeout: 30000,
   },
   async (t) => {
-    const { chromium } = await import("playwright-core");
-    const { startWorkspaceEngine } =
-      await import("../../../packages/collection/src/native/engine.ts");
-    const { listen } = await import("../../api/src/server.ts");
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     const server = await startRelay();
     config.url = server.url;
@@ -32,19 +28,7 @@ test(
     grade(offline.db, "easy");
     offline.db.close();
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Replica",
-    });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser);
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Replica");
     page.setDefaultTimeout(6000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

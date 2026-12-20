@@ -22,13 +22,14 @@ const periods = {
   ahead: "Due within the next",
   preview: "Added within the last",
 };
-export function StudyFields({
-  source,
-  form,
-}: {
+interface StudyFieldsProps {
+  /** Original study fields input before local changes. */
   source: CustomStudyOptions;
+  /** Form element that owns the input. */
   form: ReturnType<typeof useStudyDraft>;
-}) {
+}
+
+export function StudyFields({ source, form }: StudyFieldsProps) {
   const { draft, limit, min, max } = form;
   const { mode } = draft;
   const counts = mode === "newLimit" ? source.newCards : source.reviewCards;

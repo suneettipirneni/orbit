@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { foldAnkiName } from "@orbit/anki-renderer/node";
+import { foldAnkiName } from "@orbit/anki.js/node";
 import { orderedNames } from "../ordered-names.ts";
 
 export const DAY_MS = 86_400_000;

@@ -4,17 +4,18 @@ import { Pressable, Text, View } from "react-native";
 import { color, Icon, s } from "./ui";
 
 import type { HistoricalChange } from "./history-window";
-export function HistoryRow({
-  item,
-  date,
-  count,
-  events,
-}: {
+interface HistoryRowProps {
+  /** Entry being rendered. */
   item: HistoricalChange;
+  /** Formats the timestamp for display in the history row. */
   date: (time: number) => string;
+  /** Number of items represented by this entry. */
   count: number;
+  /** Handlers shared by the rendered rows. */
   events?: HistoricalChange[];
-}) {
+}
+
+export function HistoryRow({ item, date, count, events }: HistoryRowProps) {
   const [expanded, toggle] = useState(false);
   const [whole, setWhole] = useState(false);
   const [limit, show] = useState(5);

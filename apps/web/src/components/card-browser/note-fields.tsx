@@ -2,7 +2,14 @@ import { Tags } from "lucide-react";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import type { CardFields } from "@orbit/contracts";
 
-export function FieldValues({ fields, title }: { fields: CardFields["fields"]; title?: string }) {
+interface FieldValuesProps {
+  /** Note fields in schema order. */
+  fields: CardFields["fields"];
+  /** Heading shown to the user. */
+  title?: string;
+}
+
+export function FieldValues({ fields, title }: FieldValuesProps) {
   const front = fields[0];
   const repeated =
     fields.length > 1 && front.name === "Front" && front.value.trim() === title?.trim();
@@ -19,7 +26,12 @@ export function FieldValues({ fields, title }: { fields: CardFields["fields"]; t
     </>
   );
 }
-export function TagList({ tags }: { tags: string[] }) {
+interface TagListProps {
+  /** Tags included in this tag list. */
+  tags: string[];
+}
+
+export function TagList({ tags }: TagListProps) {
   return (
     <ul aria-label="Tags" className="flex flex-wrap gap-1">
       {tags.map((tag) => (
@@ -34,7 +46,7 @@ export function TagList({ tags }: { tags: string[] }) {
     </ul>
   );
 }
-export function NoteTags({ tags }: { tags: string[] }) {
+export function NoteTags({ tags }: TagListProps) {
   if (!tags.length) return null;
   return (
     <section className="note-inspector-tags">

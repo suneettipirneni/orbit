@@ -9,15 +9,16 @@ import { WorkspacePath } from "../workspace/workspace-path";
 import { DeletedSets } from "./deleted-sets";
 import { loadStudySet, shareCards, type StudySetEntry } from "./study-set-actions";
 
-export default function StudySetLibrary({
-  history,
-  importFile,
-  browse,
-}: {
+interface StudySetLibraryProps {
+  /** Undoes or redoes a mask edit. */
   history: (id?: string) => void;
+  /** Opens the file picker to import a study set. */
   importFile?: () => void;
+  /** Opens the matching cards in the browser. */
   browse: (entry: StudySetEntry) => void;
-}) {
+}
+
+export function StudySetLibrary({ history, importFile, browse }: StudySetLibraryProps) {
   const { data, error } = useShelfReport();
   const [query, search] = useState("");
   const [failure, fail] = useState("");
@@ -203,3 +204,5 @@ export default function StudySetLibrary({
     </section>
   );
 }
+
+export default StudySetLibrary;

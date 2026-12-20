@@ -12,13 +12,21 @@ import {
 } from "lucide-react";
 
 interface Props {
+  /** Opens the customization controls. */
   customize: (trigger: HTMLElement) => void;
+  /** Opens the settings for this selection. */
   options?: () => void;
+  /** Opens the matching cards in the browser. */
   browse?: () => void;
+  /** Opens daily study limits for the deck. */
   dailyLimits?: () => void;
+  /** Opens custom study for the selected deck. */
   customStudy?: () => void;
+  /** Opens deck organization controls. */
   organize: () => void;
+  /** Removes the current item. */
   remove: () => void;
+  /** Opens the statistics view. */
   statistics: () => void;
 }
 

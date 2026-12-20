@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
@@ -12,8 +12,7 @@ const fixtures = join(import.meta.dirname, "fixtures", "note-text");
 const defaults: ExportRequest = { profile: "Test", format: "notes", include: [] };
 
 async function snapshot(t: TestContext, name = "collection") {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-note-text-test-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const contents = gunzipSync(await readFile(join(fixtures, name + ".sqlite.gz")));
   await writeFile(path, contents);

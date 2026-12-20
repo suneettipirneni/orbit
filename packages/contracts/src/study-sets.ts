@@ -1,9 +1,12 @@
 // Portable identity is per card. A note can have several independently studied clozes.
 export interface CardRef {
+  /** Portable note identifier preserved across collections. */
   note_guid: string;
+  /** Card ordinal within the note. */
   card_ord: number;
 }
 export interface PatchCard extends CardRef {
+  /** Whether the scheduler should exclude this card until resumed. */
   suspended: boolean;
 }
 export const patchLimit = 50_000;
@@ -88,6 +91,7 @@ export type PatchDecision = { token: string } & (
   | { action: "apply"; ids: number[]; keepAs?: string }
 );
 export interface StudySetCommands {
+  /** Request study sets. */
   studySets: {
     input: Record<string, never>;
     output: {
@@ -98,6 +102,7 @@ export interface StudySetCommands {
       today: number;
     };
   };
+  /** Request study set cards. */
   studySetCards: {
     input: SetScope & { collectionId: string };
     output: {
@@ -107,10 +112,15 @@ export interface StudySetCommands {
       batches: { time: number; count: number }[];
     };
   };
+  /** Edit study set. */
   editStudySet: { input: SetChange; output: string | null };
+  /** Request queue study patch. */
   queueStudyPatch: { input: { collectionId: string; name: string; text: string }; output: null };
+  /** Request study patch preview. */
   studyPatchPreview: { input: Record<string, never>; output: PatchPreview | null };
+  /** Request decide study patch. */
   decideStudyPatch: { input: PatchDecision; output: number };
+  /** Create study patch. */
   createStudyPatch: {
     input: { collectionId: string; ids: number[]; exact: boolean };
     output: { text: string; count: number };

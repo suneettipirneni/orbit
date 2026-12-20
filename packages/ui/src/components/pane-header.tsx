@@ -1,19 +1,26 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
+interface PaneHeaderProps {
+  /** Heading shown to the user. */
+  title: ReactNode;
+  /** Additional information for this item. */
+  detail?: ReactNode;
+  /** Size variant for the control. */
+  size?: "section" | "title";
+  /** Content rendered inside this component. */
+  children?: ReactNode;
+  /** Additional CSS classes applied to the rendered element. */
+  className?: string;
+}
+
 export function PaneHeader({
   title,
   detail,
   size = "section",
   children,
   className,
-}: {
-  title: ReactNode;
-  detail?: ReactNode;
-  size?: "section" | "title";
-  children?: ReactNode;
-  className?: string;
-}) {
+}: PaneHeaderProps) {
   return (
     <header
       data-slot="pane-header"

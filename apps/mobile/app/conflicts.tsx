@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 import { Page, Button, s } from "../src/ui";
 
-export default function Conflicts() {
+export function Conflicts() {
   const { card } = useLocalSearchParams<{ card?: string }>();
   const { data, error, refresh, pending, decide, newest, older } = useConflicts(card);
   return (
@@ -89,3 +89,5 @@ export default function Conflicts() {
     </>
   );
 }
+
+export default Conflicts;

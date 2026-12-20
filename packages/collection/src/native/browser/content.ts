@@ -1,7 +1,7 @@
 import type { CoreCollection } from "@orbit/anki.js";
-import { renderCardContent } from "@orbit/anki-renderer/node";
-import { decodeEntities } from "@orbit/anki-renderer/node/field-text";
-import type { AudioVideoTag } from "@orbit/anki-renderer/types";
+import { renderCardContent } from "@orbit/anki.js/node";
+import { decodeEntities } from "@orbit/anki.js/node/field-text";
+import type { AudioVideoTag } from "@orbit/anki.js/types";
 import type { CardInfo } from "@orbit/contracts";
 import { line } from "./records.ts";
 

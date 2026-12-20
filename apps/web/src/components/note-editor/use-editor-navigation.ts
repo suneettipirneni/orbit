@@ -2,6 +2,7 @@ import { useImperativeHandle, useRef, type Ref } from "react";
 import { useExitGuard } from "../workspace/use-exit-guard";
 
 export interface EditorNavigation {
+  /** Resolves pending edits before navigating away. */
   leave: (next: () => void) => void;
 }
 

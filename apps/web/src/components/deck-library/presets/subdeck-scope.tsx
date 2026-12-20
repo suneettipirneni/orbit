@@ -6,15 +6,16 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from "@orbit/ui/components/ui/accordion";
-export function SubdeckScope({
-  names,
-  checked,
-  change,
-}: {
+interface SubdeckScopeProps {
+  /** Names available for selection. */
   names: string[];
+  /** Whether the control is currently checked. */
   checked: boolean;
+  /** Reports the edited value to the owner. */
   change: (checked: boolean) => void;
-}) {
+}
+
+export function SubdeckScope({ names, checked, change }: SubdeckScopeProps) {
   if (!names.length) return null;
   return (
     <Field orientation="horizontal">

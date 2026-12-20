@@ -8,14 +8,23 @@ import type { reviewSummaryWindow } from "./review-summary-window.ts";
 import { studyReviewWindow } from "./study-review-window.ts";
 
 interface Options {
+  /** Workspace that owns this view. */
   workspace: BrowserWindow;
+  /** Address of the workspace opened by the host. */
   workspaceUrl: string;
+  /** Dispatches a scheduling request. */
   scheduler: Call;
+  /** Concise description of the outcome. */
   summary: ReturnType<typeof reviewSummaryWindow>;
+  /** Opens details for the selected review card. */
   showInfo: (position: ReviewCardPosition) => void;
+  /** Refreshes the open card details. */
   refreshInfo: () => void;
+  /** Reloads the workspace snapshot. */
   refreshWorkspace: () => void;
+  /** Opens the frame view. */
   openFrame: () => Promise<string>;
+  /** Updates the menu for this view. */
   setMenu: (id: string | null) => void;
 }
 

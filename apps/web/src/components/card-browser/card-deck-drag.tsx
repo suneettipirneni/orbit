@@ -15,16 +15,17 @@ const Context = createContext<{
   drop: (node: SourceNode) => void;
 } | null>(null);
 
-/** A browser-local gesture. External drag payloads never become collection IDs. */
-export function CardDeckDrag({
-  batch,
-  disabled,
-  children,
-}: {
+interface CardDeckDragProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Content rendered inside this component. */
   children: ReactNode;
-}) {
+}
+
+/** A browser-local gesture. External drag payloads never become collection IDs. */
+export function CardDeckDrag({ batch, disabled, children }: CardDeckDragProps) {
   const moving = useRef<number[] | null>(null);
   const accepts = (node: SourceNode) =>
     !disabled && !batch.saving && !!moving.current && node.deckId !== undefined;

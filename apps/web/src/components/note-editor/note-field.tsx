@@ -15,24 +15,41 @@ import { editableFragment } from "./field-format";
 const SourceCode = lazy(() => import("../source-code/source-code"));
 
 interface FieldState {
+  /** Original field state input before local changes. */
   source: boolean;
+  /** Text to present to the user. */
   message: string;
+  /** Preview of the proposed result. */
   preview?: string;
+  /** Whether the contents are folded away. */
   collapsed: boolean;
 }
 interface Props {
+  /** Content rendered inside this component. */
   children?: ReactNode;
+  /** Toggles whether the item stays pinned. */
   pin?: () => Promise<void>;
+  /** Whether the pin control is unavailable. */
   pinDisabled: boolean;
+  /** Field to display or modify. */
   field: EditableNote["fields"][number];
+  /** Field content with markup preserved. */
   html: string;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports whether recovery is in progress. */
   recovering?: (busy: boolean) => void;
+  /** Whether the nested content is visible. */
   expanded: boolean;
+  /** Whether to hide this element. */
   hidden: boolean;
+  /** Handles the expand event. */
   onExpand: () => void;
+  /** Marks the element being edited. */
   activate: (element: HTMLElement | null) => void;
+  /** Reports the edited value to the owner. */
   change: (value: string) => void;
 }
 export function NoteField({

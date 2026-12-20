@@ -2,8 +2,11 @@ import type { ReceivedPacket } from "./types.ts";
 import { InvalidSyncPacket } from "./delta.ts";
 
 export interface ReplayReceipt {
+  /** Records or dependencies affected by this operation. */
   changed: string[];
+  /** Whether the current queue remains valid after replay. */
   queueUnchanged?: boolean;
+  /** Whether the displayed review turn is no longer valid. */
   turnInvalidated?: boolean;
 }
 

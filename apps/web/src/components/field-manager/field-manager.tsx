@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@orbit/ui/components/ui/dialog";
@@ -5,25 +6,25 @@ import { useRef, useState } from "react";
 import { Button } from "@orbit/ui/button";
 import { X } from "lucide-react";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { FieldForm } from "./field-form";
 const list = (_: unknown, signal?: AbortSignal) => request("fieldTypes", {}, signal);
 const read = (id: number, signal?: AbortSignal) =>
   request("fieldDefinition", { modelId: id }, signal);
-function Fields({
-  id,
-  models,
-  choose,
-  close,
-  saved,
-}: {
+interface FieldsProps {
+  /** Identifier for this fields. */
   id: number;
+  /** Note types available in the collection. */
   models: { id: number; name: string }[];
+  /** Reports the chosen item to the owner. */
   choose: (id: number) => void;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-}) {
-  const { source } = useBrowserDetails(read, id, 0);
+}
+
+export function Fields({ id, models, choose, close, saved }: FieldsProps) {
+  const { source } = useAsyncRead(read, id, 0);
   return (
     <Read key={id} source={source} fallback={<SkeletonRows aria-label="Loading fields" rows={5} />}>
       {(fields) => (
@@ -32,19 +33,20 @@ function Fields({
     </Read>
   );
 }
-export function FieldManager({
-  initialModelId,
-  profile,
-  close,
-  saved,
-}: {
+interface FieldManagerProps {
+  /** Model ID supplied when the view opens. */
   initialModelId?: number;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-}) {
+}
+
+export function FieldManager({ initialModelId, profile, close, saved }: FieldManagerProps) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const { source } = useBrowserDetails(list, profile, 0);
+  const { source } = useAsyncRead(list, profile, 0);
   const [selection, choose] = useState<number | undefined>(initialModelId);
 
   function dismiss(el: HTMLElement) {

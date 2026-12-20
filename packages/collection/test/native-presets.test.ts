@@ -1,20 +1,11 @@
+import { testCollection } from "./fixtures/collection.ts";
 import type { PresetSettings } from "@orbit/contracts";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("shared edits, private copies and reassignment survive reopen and preserve unrelated configuration", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-presets-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const second = core.invoke<{ name: string }>("NewDeck");
   second.name = "Astronomy";
   const deckId = Number(core.invoke<{ id: string }>("AddDeck", second).id);
@@ -49,8 +40,7 @@ test("shared edits, private copies and reassignment survive reopen and preserve 
   assert.equal(selected(deckId).decks, 1);
   assert.equal(selected(1).name, initial.name);
   assert.equal(selected(1).settings.maximumReviewInterval, initial.settings.maximumReviewInterval);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   const persisted = selected(deckId);
   assert.deepEqual(persisted.settings, { ...initial.settings, ...changes, ...copy.changes });
@@ -61,12 +51,7 @@ test("shared edits, private copies and reassignment survive reopen and preserve 
 });
 
 test("FSRS mode is collection-wide; retention follows preset and deck scope, undo and retry", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-fsrs-options-"));
-  const core = openCollection(join(dir, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const deck = core.invoke<{ name: string }>("NewDeck");
   deck.name = "Sibling deck";
   const sibling = Number(core.invoke<{ id: string }>("AddDeck", deck).id);
@@ -104,12 +89,7 @@ test("FSRS mode is collection-wide; retention follows preset and deck scope, und
 });
 
 test("SM-2 multipliers change the next grading choices and starting ease", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-classic-intervals-"));
-  const core = openCollection(join(dir, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const ntid = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" }).ntid;
   const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
   note.fields = ["Star", "Sun"];
@@ -163,13 +143,7 @@ test("SM-2 multipliers change the next grading choices and starting ease", async
 });
 
 test("training scope validates dates and searches, persists, and undoes without touching history", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-training-scope-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   let api = presetCommands(core);
   const view = () => api.deckPresets({ deckId: 1 });
   const input = () => {
@@ -196,8 +170,7 @@ test("training scope validates dates and searches, persists, and undoes without 
   core.invoke("Undo");
   assert.deepEqual(settings(), before);
   api.saveDeckPreset({ ...input(), changes });
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   assert.equal(settings().paramSearch, changes.paramSearch);
   assert.equal(settings().ignoreRevlogsBeforeDate, changes.ignoreRevlogsBeforeDate);
@@ -207,13 +180,7 @@ test("training scope validates dates and searches, persists, and undoes without 
 });
 
 test("easy days preserve weekday order, shared preset scope, undo, and existing due dates", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-easy-days-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const ntid = core
     .invoke<{ entries: { id: string; name: string }[] }>("GetNotetypeNames")
     .entries.find((n) => n.name === "Basic")!.id;
@@ -255,8 +222,7 @@ test("easy days preserve weekday order, shared preset scope, undo, and existing 
   core.invoke("Undo");
   assert.deepEqual(settings(), before);
   save(values);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   assert.deepEqual(settings().easyDaysPercentages, values);
   assert.deepEqual(core.query("SELECT * FROM cards"), cards);
@@ -265,13 +231,7 @@ test("easy days preserve weekday order, shared preset scope, undo, and existing 
 });
 
 test("renaming keeps preset identity and shared assignments, rejects collisions, and supports retry and undo", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-preset-rename-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const deck = core.invoke<{ name: string }>("NewDeck");
   deck.name = "Sibling";
   const sibling = Number(core.invoke<{ id: string }>("AddDeck", deck).id);
@@ -310,8 +270,7 @@ test("renaming keeps preset identity and shared assignments, rejects collisions,
     () => api.saveDeckPreset({ ...rename, ticket: current.ticket, rename: "OTHER" }),
     /already exists/,
   );
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   assert.equal(selected().name, "Core learning");
   assert.equal(selected().id, initial.id);

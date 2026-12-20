@@ -16,7 +16,9 @@ import type { ExchangeResult, Packet, OutboxPage } from "./types.ts";
 
 // Negotiation only takes effect once the exact buffered page is consumed.
 export interface Transfer extends ExchangeResult {
+  /** Use condensed spacing when space is limited. */
   compact: boolean;
+  /** Serialized representation of the value. */
   encoded: boolean;
 }
 type Read = (

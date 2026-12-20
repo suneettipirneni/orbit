@@ -1,20 +1,11 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../src/native/decks/presets.ts";
 import { limitCommands } from "../src/native/decks/limits.ts";
 
 test("apply to subdecks is atomic, copies native overrides, excludes neighboring branches, and rejects stale scope", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-preset-branch-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const add = (name: string) => {
     const deck = core.invoke<{ name: string }>("NewDeck");
     deck.name = name;
@@ -93,8 +84,7 @@ test("apply to subdecks is atomic, copies native overrides, excludes neighboring
   });
   assert.throws(() => api.saveDeckPreset({ ...input, ticket: changed.ticket }), /subdecks changed/);
   api.saveDeckPreset({ ...input, ticket: view().ticket });
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   limits = limitCommands(core);
   assert.equal(view(child).assigned, parent.assigned);

@@ -15,10 +15,15 @@ export type ChangeField =
   | `Membership · ${string}`;
 export type ChangeOrigin = "Browser" | "Study" | "Study set" | "Undo" | "Redo" | "Editor";
 export interface CardChange {
+  /** Time recorded for this event. */
   time: number;
+  /** Field to display or modify. */
   field: ChangeField;
+  /** Value preceding the change. */
   before: string;
+  /** Value following the change. */
   after: string;
+  /** Source of the change or request. */
   origin: ChangeOrigin;
 }
 export function changeLabel(row: Pick<CardChange, "field" | "before" | "after">) {
@@ -64,6 +69,7 @@ export type TimeRow = CardChange & {
   steps: number;
 };
 export interface TimeMachineCommands {
+  /** Request time machine. */
   timeMachine: {
     input: { setId?: string };
     output: {
@@ -76,7 +82,9 @@ export interface TimeMachineCommands {
       warning?: string;
     };
   };
+  /** Change history. */
   changeHistory: { input: ChangeHistory; output: CardChange[] };
+  /** Compare time. */
   compareTime: {
     input: Comparison;
     output: {
@@ -89,5 +97,6 @@ export interface TimeMachineCommands {
       pageSize: number;
     };
   };
+  /** Clear time machine. */
   clearTimeMachine: { input: { collectionId: string }; output: null };
 }

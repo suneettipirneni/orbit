@@ -1,22 +1,19 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
-import { openAnkiCollection } from "@orbit/anki-renderer/node";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
+import { openAnkiCollection } from "@orbit/anki.js/node";
 import { readTemplateLayout } from "@orbit/collection/note-type-editors";
 import { editBrowserAppearance } from "./edit-browser-appearance.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _electron, type Locator } from "playwright-core";
+import { type Locator } from "playwright-core";
 import { seedBrowserAppearance } from "../../../packages/collection/test/fixtures/browser-appearance.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-packaged-font-"));
 try {
   const path = join(profile, "User 1", "collection.anki2");
   const { reverse, normal, cloze } = seedBrowserAppearance(path);
-  const runtime = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
-  });
+  const runtime = await launchDesktop(profile);
   try {
     const page = await runtime.firstWindow();
     await using _coverage = await rendererCoverage(page);

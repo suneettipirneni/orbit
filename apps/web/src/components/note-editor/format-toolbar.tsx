@@ -32,6 +32,25 @@ const groups = [
     { command: "math", label: "Inline math", Icon: Sigma },
   ],
 ] as const;
+interface FormatToolbarProps {
+  /** Whether this note type uses cloze deletions. */
+  cloze: boolean;
+  /** Whether to offer cloze suggestions. */
+  suggest: boolean;
+  /** Returns the next available position. */
+  nextOrdinal: () => number;
+  /** Current selection in the format toolbar. */
+  active: HTMLElement | null;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Formats the supplied value for display. */
+  format: (command: Format) => void;
+  /** Reports an error to the surrounding view. */
+  report: (message: string) => void;
+  /** Reports whether an operation is in progress. */
+  busy: (value: boolean) => void;
+}
+
 export function FormatToolbar({
   cloze,
   suggest,
@@ -41,16 +60,7 @@ export function FormatToolbar({
   format,
   report,
   busy,
-}: {
-  cloze: boolean;
-  suggest: boolean;
-  nextOrdinal: () => number;
-  active: HTMLElement | null;
-  disabled: boolean;
-  format: (command: Format) => void;
-  report: (message: string) => void;
-  busy: (value: boolean) => void;
-}) {
+}: FormatToolbarProps) {
   const isActiveFormat = useActiveFormats(active);
   const selection = useRef<{ field: HTMLElement; range: Range } | null>(null);
   const [url, setUrl] = useState<string | null>(null);

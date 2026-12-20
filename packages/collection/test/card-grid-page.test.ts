@@ -1,8 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import { readEditableNote } from "../src/editable-note.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { CardSortColumn, CardGridRow, CardResults, StudyClock } from "@orbit/contracts";
@@ -10,8 +9,7 @@ import { python, root, startEngine } from "./legacy-engine.ts";
 import { readCardGridPage, readBrowserCards } from "../src/card-grid-page.ts";
 
 test("card grid values and full-result ordering agree with Anki's stock browser", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-grid-columns-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   const expected: {
     reference: CardResults;

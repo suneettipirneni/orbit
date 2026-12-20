@@ -7,7 +7,12 @@ const series = {
   total: { label: "Reviews", color: "var(--chart-1)" },
   rate: { label: "Correct", color: "var(--chart-2)" },
 };
-export function HourChart({ hours }: { hours: ReviewHour[] }) {
+interface HourChartProps {
+  /** Hours included in this report. */
+  hours: ReviewHour[];
+}
+
+export function HourChart({ hours }: HourChartProps) {
   const rows = hours.map(({ correct, total }, hour) => ({
     hour: hourLabel(hour),
     total,

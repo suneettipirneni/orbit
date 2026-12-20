@@ -17,16 +17,25 @@ const scopeFieldLayout =
   "min-w-0 gap-1 @min-[620px]:w-auto @min-[620px]:flex-row @min-[620px]:items-center @min-[620px]:gap-2 @min-[620px]:*:w-auto";
 
 interface ReportOptions {
+  /** Period used to aggregate hourly reviews. */
   hourlyPeriod?: HourlyPeriod;
+  /** Include a breakdown by hour. */
   hourlyTable: boolean;
 }
 interface Props {
+  /** Decks included in this statistics. */
   decks: DeckRow[];
+  /** Details returned by the latest check. */
   report: ReportRequest;
+  /** Applies the new report. */
   changeReport: (days: StatisticsDays, deckId?: number) => void;
+  /** Version used to detect changes to the statistics. */
   revision: number;
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Starts a review session. */
   study: (id: number) => void;
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
 }
 export function Statistics({

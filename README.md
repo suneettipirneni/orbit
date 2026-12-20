@@ -36,7 +36,7 @@ To import a deck from Finder, choose **Open With → Orbit** on an `.apkg` file 
 Install the build prerequisites above, then run the following commands from the project root.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm desktop
 ```
 
@@ -156,25 +156,36 @@ Orbit Sync is experimental. Try [two disposable replicas and a self-hosted Rust 
 
 Vite builds the React workspace with React Compiler and the Tailwind CSS v4 Vite plugin. Orbit's colors, type sizes, spacing and radii live in the [Tailwind theme](apps/web/src/styles.css). The stylesheet scans both the web app and the shared UI package. At 1200 CSS pixels and above, deck and browser details dock from the top to the bottom of the workspace. Search, filters, and list actions stay in the results column. The header and action footer stay visible while details scroll independently. Smaller windows open those same details in a drawer.
 
-| Location                 | Responsibility                                                  |
-| ------------------------ | --------------------------------------------------------------- |
-| `apps/web`               | React workspace, deck library and card browser                  |
-| `apps/api`               | Authenticated loopback API and static frontend host             |
-| `apps/sync`              | Self-hosted Rust service and cross-platform replication tests   |
-| `packages/sync-client`   | Framework-independent local queries, mutations and replication  |
-| `apps/desktop`           | Electron main process, native menus, preview and review windows |
-| `packages/contracts`     | Shared command and data types                                   |
-| `packages/collection`    | Live collection owner, sync and collection queries              |
-| `packages/anki-renderer` | React card renderer and Node collection I/O                     |
-| `packages/react-hooks`   | React Actions and async reads shared by web and iOS             |
-| `packages/ui`            | Shared controls and action variants                             |
-| `design`                 | Design direction and audit notes; generated captures stay local |
+### Apps and packages
+
+For a desktop command, follow the request from the web UI through the local API to the collection owner. Mobile sends study commands through its native bridge. Both paths use the Rust Anki core.
+
+| App                               | Start here for                                            |
+| --------------------------------- | --------------------------------------------------------- |
+| [Desktop](apps/desktop/README.md) | Electron windows, profiles, menus and native file dialogs |
+| [Web](apps/web/README.md)         | React workspace, card browser, editor and reviewer        |
+| [API](apps/api/README.md)         | Local HTTP server, command validation and snapshot reads  |
+| [Mobile](apps/mobile/README.md)   | iPhone, iPad, widgets and Apple Watch                     |
+| [Site](apps/site/README.md)       | Public download pages and release metadata                |
+| [Sync](apps/sync/README.md)       | Self-hosted relay, account setup and recovery tools       |
+
+| Package                                       | Start here for                                           |
+| --------------------------------------------- | -------------------------------------------------------- |
+| [contracts](packages/contracts/README.md)     | Command inputs, results and shared validation            |
+| [collection](packages/collection/README.md)   | Live collection process, queries and transfers           |
+| [anki.js](packages/anki.js/README.md)         | Anki engine bindings, rendering, cards and transfers     |
+| [anki-core](packages/anki-core/README.md)     | Rust backend, Node addon, iOS library and UniCase        |
+| [react-hooks](packages/react-hooks/README.md) | Suspense reads and React Actions across web and mobile   |
+| [ui](packages/ui/README.md)                   | Web controls, theme and interaction styles               |
+| [study-sync](packages/study-sync/README.md)   | Study clients, change subscriptions and review handoff   |
+| [sync-client](packages/sync-client/README.md) | Replication, local queries, mutations and React bindings |
+| [sync-engine](packages/sync-engine/README.md) | Rust operation log, encrypted objects and snapshots      |
 
 `pnpm dev` starts a standalone browser workspace with a separate local collection in `.orbit-data/web`. Open the private URL printed by the process. This mode supports creating decks, searching cards, and adding and editing notes. The desktop runtime provides the review, file-transfer and profile-management windows.
 
 ### Source organization
 
-The web renderer keeps the shell, deck library and card browser in separate folders under `apps/web/src/components`. Each feature owns its views, state transitions and feature styles. The shared UI package publishes direct component entry points such as `@orbit/ui/detail-drawer`. This follows the feature grouping in [Vercel Commerce](https://github.com/vercel/commerce/tree/main/components/cart) and the shared UI exports in [Vercel’s Turborepo example](https://github.com/vercel/turborepo/blob/main/examples/basic/packages/ui/package.json).
+See the [design notes](design/) for visual direction. The web renderer keeps the shell, deck library and card browser in separate folders under `apps/web/src/components`. Each feature owns its views, state transitions and feature styles. The shared UI package publishes direct component entry points such as `@orbit/ui/detail-drawer`. This follows the feature grouping in [Vercel Commerce](https://github.com/vercel/commerce/tree/main/components/cart) and the shared UI exports in [Vercel’s Turborepo example](https://github.com/vercel/turborepo/blob/main/examples/basic/packages/ui/package.json).
 
 Use a reducer when a component needs more than three local state values. Keep effects that synchronize with external systems in purpose-named hooks. Let React Compiler handle memoization. The desktop host owns window lifecycles, and its RPC adapter delegates collection operations to `packages/collection`.
 
@@ -262,7 +273,7 @@ Run `pnpm coverage` on a Mac with the normal build dependencies, `pnpm setup:com
 
 Orbit pins Anki’s Rust core in `tools/anki-build/build.ts`. The aqt archive supplies browser assets such as MathJax at build time. Python and Qt are not part of the app runtime; historical comparison tools live under test directories. Desktop custom JavaScript scheduling runs inside the isolated card frame, with native validation before grading; Node SDK callers use the bounded QuickJS runner, and the image-occlusion editor supports polygon, text and rotated masks. See the current [feature inventory](docs/feature-parity.md), [browser parity audit](docs/browser-parity.md), and [custom scheduling compatibility notes](docs/custom-scheduling.md) for implementation evidence and remaining limits. V1 covers the local desktop app; add-ons, AnkiWeb integration and mobile apps are deferred to V2. The [visual release review](docs/visual-release-review.md) records the latest inspected surfaces and corrections; generated screenshot galleries remain local artifacts. See the [Foundation Models research memo](docs/research/apple-foundation-models.md) for local assistance on Apple silicon.
 
-The [UI Harmony audit](design/UI-AUDIT.md) documents visual inconsistencies and corrections. Open the [screen catalog](design/review.html) locally to inspect the design references.
+The [UI Harmony audit](design/UI-AUDIT.md) documents visual inconsistencies and corrections. See the [design system](design/design-system.md) for the visual foundations and component guidelines.
 
 Anki's collection and desktop distributions identify their license as AGPL-3.0-or-later. See the [upstream project](https://github.com/ankitects/anki) and each installed distribution's license for distribution requirements.
 

@@ -1,4 +1,6 @@
-import { Fragment, useLayoutEffect, useRef, type RefObject } from "react";
+import { useResizeObserver } from "@orbit/ui/hooks/use-resize-observer";
+import { useScroll } from "@orbit/ui/hooks/use-scroll";
+import { useLayoutEffect, Fragment, useRef, type RefObject } from "react";
 import {
   CalendarDays,
   History,
@@ -42,7 +44,12 @@ const icons: Record<string, LucideIcon> = {
   resched: CalendarDays,
 };
 
-export function FilterIcon({ field }: { field: string }) {
+interface FilterIconProps {
+  /** Field to display or modify. */
+  field: string;
+}
+
+export function FilterIcon({ field }: FilterIconProps) {
   const Icon = Object.hasOwn(icons, field) ? icons[field] : ListFilter;
   return (
     <Icon
@@ -63,15 +70,53 @@ function category(key: string) {
 }
 
 interface Props {
+  /** Identifier for this search suggestions. */
   id: string;
+  /** Items included in this search suggestions. */
   items: Suggestion[];
+  /** Current selection in the search suggestions. */
   active: number;
+  /** Reports the chosen item to the owner. */
   choose: (item: Suggestion) => void;
+  /** Current progress or outcome. */
   status?: string;
+  /** Field to display or modify. */
   field: string;
+  /** Starting offset within the current content. */
   offset: number;
+  /** Input supplied to this operation. */
   input: RefObject<HTMLInputElement | null>;
+  /** Starting point for the current selection. */
   anchor?: HTMLButtonElement;
+}
+
+function useSuggestionLayout({
+  id,
+  active,
+  items,
+  input,
+  offset,
+  anchor,
+}: Pick<Props, "id" | "active" | "items" | "input" | "offset" | "anchor">) {
+  const list = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  function place(control: HTMLInputElement) {
+    const menu = popup.current;
+    const form = control.form;
+    if (!menu || !form) return;
+    const left = form.getBoundingClientRect().left;
+    const start = anchor?.getBoundingClientRect().left ?? suggestionAnchor(control, offset);
+    const available = document.documentElement.clientWidth - left - menu.offsetWidth - 8;
+    menu.style.left = Math.max(0, Math.min(available, start - left)) + "px";
+  }
+  useScroll(input, place);
+  useResizeObserver(input, place, "form");
+  useLayoutEffect(() => {
+    if (active < 0 || !items[active]) list.current?.scrollTo(0, 0);
+    else document.getElementById(id + "-" + active)?.scrollIntoView({ block: "nearest" });
+  }, [active, items, id]);
+
+  return { list, popup };
 }
 
 export function SearchSuggestions({
@@ -85,34 +130,7 @@ export function SearchSuggestions({
   input,
   anchor,
 }: Props) {
-  const list = useRef<HTMLDivElement>(null);
-  const popup = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const menu = popup.current;
-    const control = input.current;
-    const form = control?.form;
-    if (!control || !menu || !form) return;
-    const place = () => {
-      const left = form.getBoundingClientRect().left;
-      const start = anchor?.getBoundingClientRect().left ?? suggestionAnchor(control, offset);
-      const available = document.documentElement.clientWidth - left - menu.offsetWidth - 8;
-      menu.style.left = Math.max(0, Math.min(available, start - left)) + "px";
-    };
-    const resize = new ResizeObserver(place);
-    resize.observe(form);
-    resize.observe(control);
-    control.addEventListener("scroll", place);
-    place();
-    return () => {
-      resize.disconnect();
-      control.removeEventListener("scroll", place);
-    };
-  }, [input, offset, anchor]);
-  useLayoutEffect(() => {
-    if (active < 0 || !items[active]) list.current?.scrollTo(0, 0);
-    else document.getElementById(id + "-" + active)?.scrollIntoView({ block: "nearest" });
-  }, [active, items, id]);
-
+  const { list, popup } = useSuggestionLayout({ id, active, items, input, offset, anchor });
   const title = Object.hasOwn(filters, field)
     ? filters[field]
     : Object.hasOwn(changeFields, field)

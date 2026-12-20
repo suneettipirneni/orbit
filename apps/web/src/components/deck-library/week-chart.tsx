@@ -5,7 +5,14 @@ const colors = ["var(--plot-again)", "var(--plot-hard)", "var(--plot-good)", "va
 
 type Day = { label: string; full: string; count: number; answers?: readonly number[] };
 
-export function WeekChart({ days, history }: { days: Day[]; history: boolean }) {
+interface WeekChartProps {
+  /** Study days included in this view. */
+  days: Day[];
+  /** Whether to include historical changes. */
+  history: boolean;
+}
+
+export function WeekChart({ days, history }: WeekChartProps) {
   if (days.length && days.every((day) => day.count === 0)) {
     return (
       <figure aria-label={history ? "Answers by day" : "Scheduled reviews by day"}>

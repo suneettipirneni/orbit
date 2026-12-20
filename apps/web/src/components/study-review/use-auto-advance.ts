@@ -1,18 +1,35 @@
 import { useEffect, useEffectEvent } from "react";
 
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
+
 interface Options {
+  /** Whether this behavior is active. */
   enabled: boolean;
+  /** Whether the operation can proceed. */
   ready: boolean;
+  /** Whether the answer is visible. */
   answer: boolean;
+  /** Duration in seconds. */
   seconds: number;
+  /** Whether media playback is active. */
   playing: boolean;
+  /** Delay automatic advancement until playback finishes. */
   waitForAudio: boolean;
+  /** Stops automatic advancement when focus is lost. */
   stop: () => void;
+  /** Performs the next automatic action for this card side. */
   advance: () => void;
 }
 
 /** One action per rendered side; audio may postpone a deadline but never restarts it. */
 export function useAutoAdvance(options: Options) {
+  function blur() {
+    if (!document.hasFocus() || document.hidden) options.stop();
+  }
+  const { enabled } = options;
+  useEventListener("window", "orbit:study-blur", () => options.stop(), { enabled });
+  useEventListener("window", "blur", blur, { enabled });
+  useEventListener("document", "visibilitychange", blur, { enabled });
   const advance = useEffectEvent((answer: boolean) => {
     if (options.answer !== answer) return true;
     // A media update may have invalidated the last readiness check
@@ -26,22 +43,6 @@ export function useAutoAdvance(options: Options) {
     options.advance();
     return true;
   });
-  const stop = useEffectEvent(() => options.stop());
-  useEffect(() => {
-    if (!options.enabled) return;
-    const blur = () => {
-      if (!document.hasFocus() || document.hidden) stop();
-    };
-    const nativeBlur = () => stop();
-    window.addEventListener("orbit:study-blur", nativeBlur);
-    window.addEventListener("blur", blur);
-    document.addEventListener("visibilitychange", blur);
-    return () => {
-      window.removeEventListener("orbit:study-blur", nativeBlur);
-      window.removeEventListener("blur", blur);
-      document.removeEventListener("visibilitychange", blur);
-    };
-  }, [options.enabled]);
   useEffect(() => {
     if (!options.enabled || !options.ready || options.seconds <= 0) return;
     const deadline = performance.now() + options.seconds * 1000;

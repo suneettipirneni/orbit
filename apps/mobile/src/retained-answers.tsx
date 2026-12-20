@@ -6,7 +6,12 @@ import { Button, s } from "./ui";
 // Keep the schedule and daily review totals tied to the accepted history.
 // Only the card ID crosses the navigation boundary. The comparison screen
 // rereads the journal in case another device has already decided.
-export function RetainedAnswers({ cardId }: { cardId: string }) {
+interface RetainedAnswersProps {
+  /** Identifier of the card in the collection. */
+  cardId: string;
+}
+
+export function RetainedAnswers({ cardId }: RetainedAnswersProps) {
   const { data, error, refresh } = useConflicts(cardId);
   const summary = describeRetainedAnswers(data);
   if (error) return <Button secondary label="Retry checking saved answers" press={refresh} />;

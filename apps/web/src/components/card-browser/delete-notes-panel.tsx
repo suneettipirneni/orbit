@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -5,7 +6,6 @@ import { X } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "./use-note-fields";
 import { count, type CardBatch } from "./use-card-batch";
 import type { BrowserMode } from "./use-card-search";
 
@@ -16,22 +16,23 @@ const previewNotes = (ids: Set<number>) =>
 const trigger = () =>
   document.getElementById("batch-more-actions") ?? document.getElementById("card-search");
 
-export function DeleteNotesPanel({
-  batch,
-  mode,
-  wide,
-  revision,
-}: {
+interface DeleteNotesPanelProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Determines how to interpret the current input. */
   mode: BrowserMode;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Version used to detect changes to the delete notes panel. */
   revision: number;
-}) {
+}
+
+export function DeleteNotesPanel({ batch, mode, wide, revision }: DeleteNotesPanelProps) {
   const {
     source: read,
-    fields: preview,
+    data: preview,
     error,
-  } = useBrowserDetails(mode === "cards" ? previewCards : previewNotes, batch.ids, revision);
+  } = useAsyncRead(mode === "cards" ? previewCards : previewNotes, batch.ids, revision);
   function close() {
     if (batch.saving) return;
     batch.dispatch({ type: "close" });

@@ -1,8 +1,11 @@
 import type { NoteTemplate } from "@orbit/contracts";
 
 export interface TypeOrder {
+  /** Templates included in this type order. */
   templates: NoteTemplate[];
+  /** Ordering rule used to arrange the entries. */
   order: (number | null)[];
+  /** Zero-based position in the containing list. */
   index: number;
 }
 export type OrderAction =

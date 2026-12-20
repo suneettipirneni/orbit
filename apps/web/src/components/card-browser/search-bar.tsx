@@ -13,23 +13,41 @@ import type { CardSearch } from "./use-card-search";
 import type { DeckRow } from "@orbit/contracts";
 
 interface Props {
+  /** Decks included in this search bar. */
   decks: DeckRow[];
+  /** Actions supplied by the active editor. */
   editorControls?: ReactNode;
+  /** Starts replacement of the selected media file. */
   replace: () => void;
+  /** Whether the current value is being replaced. */
   replacing: boolean;
+  /** Whether a write is still in progress. */
   saving: boolean;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Conditions applied to the visible results. */
   filters: BrowserFilters;
+  /** Column definitions in display order. */
   columns: ReactNode;
+  /** Search control for choosing cards to study. */
   studySearch: ReactNode;
+  /** Query that opens the matching duplicates. */
   duplicateSearch: ReactNode;
+  /** Search expression used to narrow the results. */
   search: CardSearch;
+  /** Unsaved changes being edited. */
   draft: string;
+  /** Total number of matching items. */
   total?: number;
+  /** Updates the search text before submission. */
   onDraft: (value: string) => void;
+  /** Applies the new search. */
   changeSearch: (next: CardSearch) => void;
+  /** Handles the add event. */
   onAdd: () => void;
+  /** Handles the saved searches event. */
   onSavedSearches: () => void;
+  /** Whether the saved searches panel is visible. */
   searchesOpen: boolean;
 }
 export function SearchBar({

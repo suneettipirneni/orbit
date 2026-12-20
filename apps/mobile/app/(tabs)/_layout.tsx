@@ -2,7 +2,7 @@ import { useStudyLayout } from "../../src/layout";
 import { NativeTabs } from "expo-router/native-tabs";
 import { color } from "../../src/ui";
 
-export default function Tabs() {
+export function Tabs() {
   const { pad } = useStudyLayout();
 
   return (
@@ -39,3 +39,5 @@ export default function Tabs() {
     </NativeTabs>
   );
 }
+
+export default Tabs;

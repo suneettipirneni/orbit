@@ -1,20 +1,11 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../src/native/decks/presets.ts";
 import { limitCommands } from "../src/native/decks/limits.ts";
 
 test("removing a shared preset reassigns atomically, preserves each override, retries and undoes", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-preset-removal-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const add = (name: string) => {
     const d = core.invoke<{ name: string }>("NewDeck");
     d.name = name;
@@ -114,8 +105,7 @@ test("removing a shared preset reassigns atomically, preserves each override, re
   assert.deepEqual(view().presets, before.presets);
   core.invoke("Redo");
   assert.equal(view().assigned, 1);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   api = presetCommands(core);
   assert.equal(
     view().presets.some((p) => p.id === custom),

@@ -1,3 +1,4 @@
+import { apiPost } from "./fixtures/routes.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -40,13 +41,7 @@ test("file imports use the reviewed snapshot and commit a token once", async () 
     return { found: 1, detailsSaved: true };
   }) as Call;
   const server = await listen(call, true);
-  const url = new URL(server.url);
-  const post = (command: string, input: object = {}) =>
-    fetch(url.origin + "/api", {
-      method: "POST",
-      headers: { authorization: "Bearer " + url.hash.slice(1) },
-      body: JSON.stringify({ command, input }),
-    });
+  const post = apiPost(server);
   try {
     await writeFile(path, "#notetype:Basic\n#separator:comma\nMercury,Caloris");
     for (const privateCommand of [

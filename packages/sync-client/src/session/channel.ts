@@ -31,17 +31,24 @@ import type { SyncChange } from "./types.ts";
 import type { Store } from "../store.ts";
 
 interface ChannelOptions extends Readers {
+  /** Persisted preference for pausing sync. */
   userPause: Store<boolean>;
+  /** Whether this view currently owns interaction. */
   active: boolean;
 }
 
 // These signals describe changes since one request started. Nothing
 // survives into the next exchange, even after cancellation or retry.
 interface Flight {
+  /** Controls cancellation of the pending request. */
   readonly controller: AbortController;
+  /** Whether the operation is waiting for another step. */
   readonly waiting: boolean;
+  /** Whether the current draft has unsaved changes. */
   dirty: boolean;
+  /** Whether the transfer advanced during this attempt. */
   progressChanged: boolean;
+  /** Whether the client is waiting to reconnect. */
   reconnectPending: boolean;
 }
 

@@ -9,7 +9,7 @@ import { useLibrary } from "../../../src/use-library";
 
 import { LoadError, Skeleton, s } from "../../../src/ui";
 
-export default function DeckDetailScreen() {
+export function DeckDetailScreen() {
   return (
     <Suspense fallback={<DeckLoading />}>
       <DeckDetail />
@@ -17,7 +17,7 @@ export default function DeckDetailScreen() {
   );
 }
 
-function DeckDetail() {
+export function DeckDetail() {
   const { pad } = useStudyLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, refresh } = useLibrary();
@@ -56,7 +56,7 @@ function DeckDetail() {
   );
 }
 
-function DeckLoading() {
+export function DeckLoading() {
   return (
     <View
       accessible
@@ -71,3 +71,5 @@ function DeckLoading() {
     </View>
   );
 }
+
+export default DeckDetailScreen;

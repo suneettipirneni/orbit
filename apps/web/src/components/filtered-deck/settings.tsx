@@ -6,17 +6,18 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { useState } from "react";
 import type { FilteredDraft, FilteredOptions, FilterTerm } from "@orbit/contracts";
 
-export function FilterSettings({
-  draft,
-  options,
-  patch,
-  changeTerm,
-}: {
+interface FilterSettingsProps {
+  /** Unsaved changes being edited. */
   draft: FilteredDraft;
+  /** Settings that control this operation. */
   options: FilteredOptions;
+  /** Applies only the supplied changes to the draft. */
   patch: (delta: Partial<FilteredDraft>) => void;
+  /** Applies the new term. */
   changeTerm: (i: number, delta: Partial<FilterTerm>) => void;
-}) {
+}
+
+export function FilterSettings({ draft, options, patch, changeTerm }: FilterSettingsProps) {
   const [second, setSecond] = useState(options.second);
   return (
     <div className="filter-settings">

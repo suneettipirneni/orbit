@@ -11,13 +11,18 @@ import { NoteForm } from "./note-form";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { loadEditableNote, useEditableNote } from "./use-editable-note";
 
-type Props = {
+interface Props {
+  /** Model ID supplied when the view opens. */
   initialModelId?: number;
+  /** Destination of the current operation. */
   target?: NoteEditorTarget;
+  /** Identifier of the deck in the collection. */
   deckId?: number;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: () => void;
-};
+}
 export function NoteEditor(props: Props) {
   const { target, close } = props;
   const { source } = useAsyncRead(loadEditableNote, target);
@@ -72,13 +77,12 @@ export function NoteEditor(props: Props) {
   );
 }
 
-function Content({
-  initialModelId,
-  initial,
-  deckId,
-  close,
-  saved,
-}: Props & { initial: Awaited<ReturnType<typeof loadEditableNote>> }) {
+interface ContentProps extends Props {
+  /** Starting value before any local edits. */
+  initial: Awaited<ReturnType<typeof loadEditableNote>>;
+}
+
+export function Content({ initialModelId, initial, deckId, close, saved }: ContentProps) {
   const { note, options, error, templatesSaved } = useEditableNote(initial);
   return (
     <>

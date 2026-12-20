@@ -1,41 +1,20 @@
 import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { parsePatch, writePatch } from "@orbit/contracts";
-import { openCollection } from "@orbit/anki.js";
+import { seedLecture } from "./fixtures/profile.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-lecture-"));
-const profile = join(dir, "profiles", "User 1");
+const profiles = join(dir, "profiles");
 const output = process.env.ORBIT_STUDY_EVIDENCE;
-await mkdir(profile, { recursive: true });
 const file = join(dir, "Renal physiology.ankipatch");
 const incoming = join(dir, "Glomerular filtration.antipatch");
 try {
-  const core = openCollection(join(profile, "collection.anki2"), { create: true });
-  const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
-  for (const front of [
-    "What determines net filtration pressure?",
-    "Where is renin released?",
-    "Which cells form the filtration slits?",
-    "What does the macula densa detect?",
-    "How is filtration fraction calculated?",
-    "Where is most filtered water reabsorbed?",
-  ]) {
-    const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
-    note.fields = [front, "Example answer"];
-    core.invoke("AddNote", { note, deckId: 1 });
-  }
-  const rows = core.query(
-    "SELECT c.id,n.guid FROM cards c JOIN notes n ON c.nid=n.id ORDER BY c.id DESC",
-  );
-  core.invoke("BuryOrSuspendCards", {
-    cardIds: rows.slice(0, 3).map((r) => Number(r[0])),
-    mode: "SUSPEND",
-  });
+  const { core, rows } = await seedLecture(profiles, 3);
   core.close();
   const patch = rows.map((r, i) => ({ note_guid: String(r[1]), card_ord: 0, suspended: i === 4 }));
   await writeFile(
@@ -45,7 +24,7 @@ try {
   const app = await _electron.launch({
     executablePath: createRequire(import.meta.url)("electron"),
     args: [electronEntry],
-    env: { ...process.env, ORBIT_DATA_DIR: join(dir, "profiles") } as Record<string, string>,
+    env: { ...process.env, ORBIT_DATA_DIR: profiles } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();

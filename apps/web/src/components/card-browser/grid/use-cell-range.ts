@@ -1,6 +1,6 @@
 import {
-  useEffectEvent,
   useLayoutEffect,
+  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent,
@@ -42,6 +42,7 @@ export function useCellRange(
     setRange((current) => ({ anchor: extend ? current.anchor : p, end: p }));
     focus(p);
   }
+
   const resumeMove = useEffectEvent((available: typeof rows) => {
     const pending = pendingMove.current;
     if (!pending) return;

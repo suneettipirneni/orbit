@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   installCollection,
@@ -14,8 +14,7 @@ for (const interrupted of [true, false])
   test(
     "Restart after " + (interrupted ? "interrupted" : "completed") + " collection replacement",
     async (t) => {
-      const base = await mkdtemp(join(tmpdir(), "orbit-file-install-"));
-      t.after(() => rm(base, { recursive: true, force: true }));
+      const base = testDirectory(t);
       const folder = join(base, "Profile");
       await mkdir(join(folder, "collection.media"), { recursive: true });
       const stage = await createRestoreStage(folder);
@@ -44,8 +43,7 @@ for (const interrupted of [true, false])
   );
 
 test("restart discards an unpacked backup awaiting confirmation and preserves unrelated folders", async (t) => {
-  const base = await mkdtemp(join(tmpdir(), "orbit-restore-preview-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   const profile = join(base, "Profile");
   await mkdir(profile);
   await writeFile(join(profile, "collection.anki2"), "current collection");
@@ -62,8 +60,7 @@ test("restart discards an unpacked backup awaiting confirmation and preserves un
 });
 
 test("a stale restore cannot roll back a newly paired profile on restart", async (t) => {
-  const base = await mkdtemp(join(tmpdir(), "orbit-restore-paired-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   const folder = join(base, "Profile");
   await mkdir(folder);
   const stage = await createRestoreStage(folder);

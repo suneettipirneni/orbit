@@ -131,3 +131,12 @@ export function useBrowserSelection(
   };
 }
 export type BrowserSelectionControls = ReturnType<typeof useBrowserSelection>;
+
+export interface BrowserViewProps {
+  /** Matching entries returned by the query. */
+  results: BrowserResults;
+  /** Items included in the current selection. */
+  selection: BrowserSelectionControls;
+  /** Settings that control this operation. */
+  options: CardBrowserProps;
+}

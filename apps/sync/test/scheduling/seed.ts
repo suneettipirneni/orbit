@@ -1,7 +1,7 @@
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { openCollection } from "@orbit/anki.js";
-import { setMidStudyDay } from "../../../../packages/anki-renderer/test/study-clock.ts";
+import { setMidStudyDay } from "../../../../packages/anki.js/test/study-clock.ts";
 import { setConfig } from "../../../../packages/collection/src/native/config.ts";
 import { filteredCommands } from "../../../../packages/collection/src/native/decks/filtered.ts";
 

@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ExportRequest } from "@orbit/contracts";
@@ -9,8 +9,7 @@ import { python } from "./legacy-engine.ts";
 import { writeCardText } from "../src/card-text-export.ts";
 
 test("rendered text files match Anki across snapshot schemas, selections, and languages", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-card-text-test-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   execFileSync(python, [join(import.meta.dirname, "fixtures/card-text-oracle.py"), dir]);
   const cases: (Partial<ExportRequest> & { label: string; snapshot: string; count: number })[] =
     JSON.parse(await readFile(join(dir, "cases.json"), "utf8"));

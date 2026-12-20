@@ -1,3 +1,6 @@
+import { config } from "./native/config.ts";
+import { deckInfo } from "./native/decks/branches.ts";
+import { availableDeckName } from "./deck-name.ts";
 import { createHash } from "node:crypto";
 import type { CoreCollection } from "@orbit/anki.js";
 import type { FilteredDraft } from "@orbit/contracts";
@@ -17,31 +20,30 @@ export function filteredDeckRevision(core: CoreCollection, deckId: number) {
     .digest("hex");
 }
 
+export function requireFilteredDeck(core: CoreCollection, id: number) {
+  if (!deckInfo(core, id).filtered) throw Error("Select an existing filtered deck.");
+}
+
+// The editor, preview snapshot and live build must agree on which orders
+// Anki supports. Retrievability sorts require FSRS.
+export function filteredDeckOrders(core: CoreCollection) {
+  const fsrs = config(core, "fsrs", false);
+  return core
+    .invoke<{ vals: string[] }>("FilteredDeckOrderLabels")
+    .vals.map((label, id) => ({ id, label }))
+    .filter(({ id }) => fsrs || (id !== 8 && id !== 9));
+}
+
 export function filteredDeckConfig(core: CoreCollection, draft: FilteredDraft) {
   const did = draft.deckId;
   if (did) {
-    const deck = core.invoke<{ filtered?: object }>("GetDeck", { did });
-    if (!deck.filtered) throw Error("Select an existing filtered deck.");
+    requireFilteredDeck(core, did);
     if (filteredDeckRevision(core, did) !== draft.revision)
       throw Error("The filter changed in another window. Reopen it before building.");
   }
-  const name = draft.name.trim();
-  if (!name || [...name].length > 256 || name.split("::").some((part) => !part.trim()))
-    throw Error("Enter a valid deck name.");
-  try {
-    const existing = core.invoke<{ did: string }>("GetDeckIdByName", { val: name });
-    if (Number(existing.did) !== did) throw Error("A deck with that name already exists.");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ANKI_NOT_FOUND_ERROR") throw error;
-  }
-  const fsrs =
-    core.query("SELECT CAST(val AS TEXT) FROM config WHERE key='fsrs'")[0]?.[0] === "true";
-  const { vals } = core.invoke<{ vals: string[] }>("FilteredDeckOrderLabels");
-  if (
-    draft.terms.some(
-      ({ order }) => !Object.hasOwn(vals, order) || (!fsrs && (order === 8 || order === 9)),
-    )
-  )
+  const name = availableDeckName(core, draft.name, did);
+  const orders = filteredDeckOrders(core);
+  if (draft.terms.some(({ order }) => !orders.some(({ id }) => id === order)))
     throw Error("Choose an available sort order.");
   const source = core.invoke<{ config: object }>("GetOrCreateFilteredDeck", { did });
   return {

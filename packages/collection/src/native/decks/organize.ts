@@ -1,8 +1,14 @@
 import type { CoreCollection } from "@orbit/anki.js";
-import type { Commands } from "@orbit/contracts";
-import { foldAnkiName } from "@orbit/anki-renderer/node";
+import {
+  deckLeaf,
+  parentDeckPath,
+  joinDeckPath,
+  normalizeDeckLeaf,
+  type Commands,
+} from "@orbit/contracts";
+import { foldAnkiName } from "@orbit/anki.js/node";
 import { editReceipt } from "../edit-receipt.ts";
-import { branch, deckNames } from "./branches.ts";
+import { branch, deckInfo, deckNames } from "./branches.ts";
 import { canUndo, ticketBook, undo, undoStatus, type Applied } from "./tickets.ts";
 export function organizeCommands(core: CoreCollection) {
   const plans = ticketBook<
@@ -26,13 +32,12 @@ export function organizeCommands(core: CoreCollection) {
       const source = branch(core, deckId),
         blocked = new Set([deckId, ...source.children.map((d) => d.id)]);
       const parents = deckNames(core, false).filter((d) => !blocked.has(d.id));
-      const parts = source.path.split("::");
-      const name = parts.pop()!;
+      const parentPath = parentDeckPath(source.path);
       return {
         ticket: plans.issue({ source }),
         path: source.path,
-        name,
-        parentId: parents.find((d) => d.path === parts.join("::"))?.id ?? null,
+        name: deckLeaf(source.path),
+        parentId: parents.find((d) => d.path === parentPath)?.id ?? null,
         parents,
         descendants: source.children,
       };
@@ -46,7 +51,7 @@ export function organizeCommands(core: CoreCollection) {
         return recovered;
       }
       const plan = plans.get(input.ticket);
-      const name = input.name.normalize("NFC").replace(/^[\s:]+|[\s:]+$/g, "");
+      const name = normalizeDeckLeaf(input.name);
       if (
         !name ||
         input.name.includes("::") ||
@@ -63,7 +68,7 @@ export function organizeCommands(core: CoreCollection) {
       if (JSON.stringify(source) !== JSON.stringify(plan.source))
         throw Error("The deck hierarchy changed. Reopen Organize deck.");
       if (input.parentId !== null) {
-        const parent = branch(core, input.parentId);
+        const parent = deckInfo(core, input.parentId);
         if (parent.path !== input.parentPath)
           throw Error("The destination changed. Choose its current location.");
         if (
@@ -73,7 +78,7 @@ export function organizeCommands(core: CoreCollection) {
         )
           throw Error("Choose a regular parent deck outside this branch.");
       } else if (input.parentPath) throw Error("Choose the collection or an existing parent deck.");
-      const path = [input.parentPath, name].filter(Boolean).join("::");
+      const path = joinDeckPath(input.parentPath, name);
       if (path === source.path) throw Error("Change the deck name or its parent.");
       if (
         deckNames(core).some(
@@ -85,7 +90,7 @@ export function organizeCommands(core: CoreCollection) {
       const result = command?.commit(args);
       if (!command) core.invoke("RenameDeck", args);
       plan.choice = choice;
-      plan.result = result?.path ?? branch(core, source.id).path;
+      plan.result = result?.path ?? deckInfo(core, source.id).path;
       plan.step = undoStatus(core).lastStep;
       return { path: plan.result, canUndo: canUndo(core, plan) };
     },

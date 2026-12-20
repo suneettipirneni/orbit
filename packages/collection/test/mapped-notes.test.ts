@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { ImportOptions, TextPreview } from "@orbit/contracts";
@@ -39,8 +39,7 @@ function preview(options = baseOptions): TextPreview {
   };
 }
 async function temp(t: TestContext) {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-mapping-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   return dir;
 }
 async function* records(rows: string[][]) {

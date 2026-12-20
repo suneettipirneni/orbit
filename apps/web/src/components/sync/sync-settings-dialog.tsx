@@ -8,10 +8,15 @@ import type { SyncOverview } from "@orbit/contracts";
 import { SyncSettingsForm } from "./sync-settings-form";
 
 interface Props {
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Snapshot used to populate the details view. */
   info: SyncOverview;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Whether to show the sign-out action. */
   signOut?: boolean;
 }
 

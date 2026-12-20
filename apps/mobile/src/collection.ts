@@ -14,6 +14,16 @@ import { withCovers, type Deck, type Day, type Home as Library } from "@orbit/st
 import { requireNativeModule } from "expo";
 import { Alert } from "react-native";
 
+export type StudyEvents = {
+  onWatchReview: { token: string; action: Grade | "reveal" };
+  onWatchPair: { id: string };
+  onHomeReview: {
+    activity: string;
+    action: Grade | "reveal" | "error";
+    steps: number[];
+    page?: string;
+  };
+};
 export type { Deck, Day, Library, CardRow, CardPage };
 
 export type { Draft } from "@orbit/study-sync/editor";
@@ -28,11 +38,10 @@ type StudyModule = {
   pairingMaterial(renew: boolean): Promise<string>;
   importDeck(uri: string, withScheduling: boolean): Promise<string>;
   exportDeck(id: string): Promise<string>;
-  addListener(
-    event: "onWatchReview",
-    listener: (event: { token: string; action: Grade | "reveal" }) => void,
+  addListener<K extends keyof StudyEvents>(
+    event: K,
+    listener: (value: StudyEvents[K]) => void,
   ): { remove(): void };
-  addListener(event: "onWatchPair", listener: (event: { id: string }) => void): { remove(): void };
   approveWatch(id: string): void;
   watchPresentation(
     token: string | null,
@@ -42,15 +51,6 @@ type StudyModule = {
   ): Promise<void>;
   reviewActivity(id: string, reviewed: number, remaining: number): void;
   homeReview(activity: string, state: string | null): void;
-  addListener(
-    event: "onHomeReview",
-    listener: (event: {
-      activity: string;
-      action: Grade | "reveal" | "error";
-      steps: number[];
-      page?: string;
-    }) => void,
-  ): { remove(): void };
   reviewMediaReady(names: string[]): Promise<boolean>;
 };
 

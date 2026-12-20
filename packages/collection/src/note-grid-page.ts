@@ -1,5 +1,5 @@
 import type { NoteGridResults, NoteGridSource } from "@orbit/contracts";
-import { readBrowserGridPage } from "./browser-grid-page.ts";
+import { gridSchedule, gridScheduleColumns, readBrowserGridPage } from "./browser-grid-page.ts";
 
 // Search matches admit notes. Display values include every sibling, even when
 // the matching card is suspended or lives in a different deck.
@@ -15,10 +15,7 @@ const metadata = `WITH requested AS (SELECT value AS id FROM json_each(?)),
     FROM cards WHERE nid IN (SELECT id FROM requested) GROUP BY nid
   )
   SELECT n.id, n.mod AS noteMod, summary.*, d.name AS deck, o.name AS originalDeck,
-    coalesce(json_extract(iif(json_valid(c.data), c.data, '{}'), '$.pos'),
-      CASE WHEN c.type = 0 THEN c.due END) AS originalPosition,
-    json_extract(iif(json_valid(c.data), c.data, '{}'), '$.s') AS stability,
-    json_extract(iif(json_valid(c.data), c.data, '{}'), '$.d') AS difficulty
+    ${gridScheduleColumns}
   FROM requested JOIN notes n ON n.id = requested.id LEFT JOIN summary ON summary.nid = n.id
   LEFT JOIN cards c ON c.id = summary.firstId LEFT JOIN decks d ON d.id = c.did
   LEFT JOIN decks o ON o.id = c.odid`;
@@ -34,7 +31,6 @@ export function readNoteGridPage(
       fields.dueTime === null ? Infinity : Number(fields.dueTime),
       fields.dueDay === null ? Infinity : page.now + (Number(fields.dueDay) - page.today) * 86400,
     );
-    const memory = typeof fields.difficulty === "number" && typeof fields.stability === "number";
     return {
       ...row,
       noteMod: Number(fields.noteMod),
@@ -46,9 +42,7 @@ export function readNoteGridPage(
       due: Number.isFinite(due) ? due : null,
       cardEase: fields.ease === null ? null : Math.floor(Number(fields.ease) / 10) / 100,
       intervalDays: fields.intervalDays === null ? null : Number(fields.intervalDays),
-      originalPosition: fields.originalPosition === null ? null : Number(fields.originalPosition),
-      stability: memory ? Number(fields.stability) : null,
-      difficulty: memory ? Number(fields.difficulty) : null,
+      ...gridSchedule(fields),
     };
   });
 }

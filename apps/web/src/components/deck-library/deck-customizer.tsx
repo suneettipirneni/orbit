@@ -3,6 +3,9 @@ import { useButtonAction } from "@orbit/react-hooks";
 import { Ban, Check, Pencil, RotateCcw, Shuffle } from "lucide-react";
 import {
   coverGroups as groups,
+  coverEditorLabels,
+  deckArtChanged,
+  deckLeaf,
   coverOptions,
   coverNames as colors,
   shuffleCover as shuffled,
@@ -23,15 +26,16 @@ import { request } from "../../lib/api";
 import { notifyCoverChange, useDeckArt } from "./deck-mark";
 import { DeckPath } from "./deck-path";
 
-export function CoverButton({
-  path,
-  large = false,
-  customize,
-}: {
+interface CoverButtonProps {
+  /** Full deck path, including parent names. */
   path: string;
+  /** Use the larger presentation. */
   large?: boolean;
+  /** Opens the customization controls. */
   customize: (trigger: HTMLElement) => void;
-}) {
+}
+
+export function CoverButton({ path, large = false, customize }: CoverButtonProps) {
   const { art } = useDeckArt(path);
   return (
     <Button
@@ -45,7 +49,7 @@ export function CoverButton({
     >
       <DeckCover
         {...art}
-        name={path.split("::").at(-1)}
+        name={deckLeaf(path)}
         large={large}
         className={large ? undefined : "w-8"}
       />
@@ -62,10 +66,15 @@ export function CoverButton({
 }
 
 interface Props {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Full deck path, including parent names. */
   path: string;
+  /** Reloads the current view after a change. */
   refresh: () => void;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Control used to open the surface. */
   trigger: HTMLElement;
 }
 
@@ -75,7 +84,7 @@ export function DeckCustomizer({ deckId, path, refresh, close, trigger }: Props)
   const { pending: busy, run } = useButtonAction();
   const [error, setError] = useState("");
   const art = draft ?? inherited;
-  const changed = groups.some(({ field }) => draft?.[field] !== saved?.[field]);
+  const changed = deckArtChanged(draft, saved);
 
   async function save(signal: AbortSignal) {
     setError("");
@@ -132,23 +141,23 @@ export function DeckCustomizer({ deckId, path, refresh, close, trigger }: Props)
   );
 }
 
-export function CoverPicker({
-  path,
-  art,
-  canReset,
-  onChange,
-  busy,
-  children,
-}: {
+interface CoverPickerProps {
+  /** Full deck path, including parent names. */
   path: string;
+  /** Cover illustration and styling for this deck. */
   art: DeckArt;
+  /** Whether a default value is available to restore. */
   canReset: boolean;
+  /** Reports the edited value to the owner. */
   onChange: (art: DeckArt | undefined) => void;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Content rendered inside this component. */
   children?: ReactNode;
-}) {
-  const deckName = path.split("::").at(-1)?.trim() || "New deck";
-  const reset = path.includes("::") ? "Use parent cover" : "Restore default cover";
+}
+
+export function CoverPicker({ path, art, canReset, onChange, busy, children }: CoverPickerProps) {
+  const { title: deckName, reset } = coverEditorLabels(path);
   return (
     <>
       <div className="cover-stage">
@@ -246,19 +255,20 @@ export function CoverPicker({
   );
 }
 
-function CoverOption({
-  field,
-  option,
-  selected,
-  name,
-  deckName,
-}: {
+interface CoverOptionProps {
+  /** Field to display or modify. */
   field: keyof DeckArt;
+  /** Choice represented by this entry. */
   option: DeckArt;
+  /** Whether this item belongs to the current selection. */
   selected: boolean;
+  /** Name identifying this cover option. */
   name: string;
+  /** Name of the deck shown to the user. */
   deckName?: string;
-}) {
+}
+
+export function CoverOption({ field, option, selected, name, deckName }: CoverOptionProps) {
   switch (field) {
     case "tone":
       return (

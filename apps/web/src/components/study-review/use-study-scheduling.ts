@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useTimeout } from "@orbit/react-hooks";
+import { useReducer, useRef } from "react";
 import type { Commands } from "@orbit/contracts";
 import { request } from "../../lib/api";
 import type { StudyCard } from "./use-study-queue";
@@ -11,19 +12,12 @@ export function useStudyScheduling(id: string, card: StudyCard) {
   );
   const accepting = useRef<string | undefined>(undefined);
   const pending = !!card.schedulingProgram && result?.turn !== card.turn;
-  useEffect(() => {
-    if (!pending) return;
-    const timer = window.setTimeout(
-      () =>
-        update({
-          turn: card.turn,
-          error:
-            "Custom scheduling did not finish. Edit the rules or reopen this review to try again.",
-        }),
-      10000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [pending, card.turn]);
+  useTimeout(card.turn, pending ? 10000 : null, (turn) =>
+    update({
+      turn,
+      error: "Custom scheduling did not finish. Edit the rules or reopen this review to try again.",
+    }),
+  );
   return {
     ready: !card.schedulingProgram || (result?.turn === card.turn && !!result.intervals),
     intervals: result?.turn === card.turn && result.intervals ? result.intervals : card.intervals,

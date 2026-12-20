@@ -1,5 +1,5 @@
 import { requireCurrentMedia } from "./media-context.ts";
-import { readMediaFile } from "@orbit/anki-renderer/node";
+import { readMediaFile } from "@orbit/anki.js/node";
 import {
   lstatSync,
   renameSync,

@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { useId, useState } from "react";
@@ -6,22 +7,22 @@ import { Button } from "@orbit/ui/button";
 import { SelectField } from "@orbit/ui/components/select-field";
 import { Field, FieldError, FieldLabel } from "@orbit/ui/components/ui/field";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { NewDeck } from "../deck-library/new-deck";
 
 const loadDecks = (_: unknown, signal?: AbortSignal) => request("regularDeckNames", {}, signal);
 
-export function TemplateDeckField({
-  value,
-  change,
-}: {
+interface TemplateDeckFieldProps {
+  /** Current value presented by the control. */
   value: string | null;
+  /** Reports the edited value to the owner. */
   change: (id: string | null) => void;
-}) {
+}
+
+export function TemplateDeckField({ value, change }: TemplateDeckFieldProps) {
   const id = useId();
   const [creating, setCreating] = useState(false);
   const [revision, refresh] = useState(0);
-  const { source, error } = useBrowserDetails(loadDecks, null, revision);
+  const { source, error } = useAsyncRead(loadDecks, null, revision);
   return (
     <Field className="gap-1">
       <FieldLabel htmlFor={id}>Deck for new cards</FieldLabel>

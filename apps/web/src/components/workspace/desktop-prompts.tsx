@@ -1,6 +1,8 @@
-import { useButtonAction } from "@orbit/react-hooks";
-import { useEffect, useState } from "react";
-import type { Commands } from "@orbit/contracts";
+import type { WorkspacePrompt } from "@orbit/contracts";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
+import { useState } from "react";
+import { useRefreshRevision } from "../../lib/use-refresh-revision";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
 import { request } from "../../lib/api";
 import { DeckPackageFields } from "../text-import/deck-package-fields";
 import { ImportResults } from "../text-import/import-results";
@@ -10,41 +12,29 @@ import { DesktopMessage } from "./desktop-message";
 import { SyncTransferDialog } from "../sync/sync-transfer-dialog";
 import { FullSyncDialog } from "../sync/full-sync-dialog";
 
-type Prompt = Commands["workspacePrompt"]["output"];
+function readPrompt(_: null, signal: AbortSignal) {
+  return request("workspacePrompt", {}, signal);
+}
 type Notice = { title: string; message: string };
 
 function useDesktopPrompts() {
-  const [prompt, setPrompt] = useState<Prompt>(null);
+  const revision = useRefreshRevision("orbit:promptChanged");
+  const { data: prompt } = useAsyncRead(readPrompt, null, revision);
   const [notices, setNotices] = useState<Notice[]>([]);
-  useEffect(() => {
-    let generation = 0;
-    function refresh() {
-      const current = ++generation;
-      void request("workspacePrompt", {}).then(
-        (next) => {
-          if (generation === current) setPrompt(next);
-        },
-        () => {},
-      );
-    }
-    function notice(event: Event) {
-      const detail = (event as CustomEvent<Notice>).detail;
-      if (detail && typeof detail.title === "string" && typeof detail.message === "string")
-        setNotices((list) => [...list, detail]);
-    }
-    window.addEventListener("orbit:promptChanged", refresh);
-    window.addEventListener("orbit:notice", notice);
-    refresh();
-    return () => {
-      generation++;
-      window.removeEventListener("orbit:promptChanged", refresh);
-      window.removeEventListener("orbit:notice", notice);
-    };
-  }, []);
+  useEventListener("window", "orbit:notice", (event) => {
+    const detail = (event as CustomEvent<Notice>).detail;
+    if (detail && typeof detail.title === "string" && typeof detail.message === "string")
+      setNotices((list) => [...list, detail]);
+  });
   return { prompt, notices, dismissNotice: () => setNotices((list) => list.slice(1)) };
 }
 
-function Confirmation({ prompt }: { prompt: NonNullable<Prompt> }) {
+interface ConfirmationProps {
+  /** Text prompting the user for input. */
+  prompt: WorkspacePrompt;
+}
+
+export function Confirmation({ prompt }: ConfirmationProps) {
   const [options, setOptions] = useState(prompt.packageOptions);
   const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");

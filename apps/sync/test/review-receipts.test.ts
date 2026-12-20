@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { StudySession } from "../../api/src/study/session.ts";
 import { devices } from "./three-devices.ts";
 import { answer } from "./fixture.ts";

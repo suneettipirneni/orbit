@@ -8,7 +8,14 @@ import { color, Dot, gradeColors, Icon, s } from "./ui";
 
 // The small rings use the same answer mix as the selected day. Empty days
 // have a neutral track. No target is inferred from the number of reviews.
-function DayMark({ day, selected }: { day: Day; selected: boolean }) {
+interface DayMarkProps {
+  /** Study day represented by the entry. */
+  day: Day;
+  /** Whether this item belongs to the current selection. */
+  selected: boolean;
+}
+
+export function DayMark({ day, selected }: DayMarkProps) {
   const total = sum(day.ratings);
   const length = 2 * Math.PI * 14;
   return (
@@ -61,7 +68,12 @@ function DayMark({ day, selected }: { day: Day; selected: boolean }) {
   );
 }
 
-export function DailyActivity({ days }: { days: Day[] }) {
+interface DailyActivityProps {
+  /** Study days included in this view. */
+  days: Day[];
+}
+
+export function DailyActivity({ days }: DailyActivityProps) {
   const [selection, select] = useState<number>();
   const { width, fontScale } = useWindowDimensions();
   const current = days.at(-1);

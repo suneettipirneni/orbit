@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import test, { type TestContext } from "node:test";
 import { openCollection } from "@orbit/anki.js";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
@@ -14,8 +14,7 @@ import { enroll } from "../enroll.ts";
 import { rollback } from "../rollback.ts";
 
 function original(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), "orbit-rollback-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const root = testDirectory(t);
   const dir = join(root, "original");
   mkdirSync(dir);
   const source = join(dir, "collection.anki2");

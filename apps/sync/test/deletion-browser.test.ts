@@ -3,16 +3,13 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
-import { listen } from "../../api/src/server.ts";
-import { openPage, fixture } from "./fixture.ts";
+import { openWorkspacePage, fixture } from "./fixture.ts";
 
 test(
   "React keeps the revealed face but finishes a remotely deleted deck without grading Default",
   { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 },
   async (t) => {
-    const { chromium } = await import("playwright-core");
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     config.url = (await startRelay()).url;
     const peer = connect(phone);
@@ -29,19 +26,9 @@ test(
     await local.step(false, AbortSignal.timeout(5000));
     local.db.close();
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));
-    const engine = startWorkspaceEngine({
-      databasePath: join(mac, "collection.anki2"),
-      profile: "Browser",
+    const { engine, api, page } = await openWorkspacePage(cleanup, mac, "Browser", {
+      reducedMotion: "reduce",
     });
-    const api = await listen(engine.call, false);
-    cleanup.push(async () => {
-      engine.close();
-      await engine.closed;
-      await api.close();
-    });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
-    cleanup.push(() => browser.close());
-    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(6000);
     const failures: string[] = [];
     page.on("pageerror", (error) => failures.push(error.message));

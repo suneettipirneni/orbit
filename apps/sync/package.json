@@ -15,11 +15,11 @@
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.0",
-    "@orbit/anki-renderer": "workspace:*",
     "@orbit/anki.js": "workspace:*",
     "@orbit/api": "workspace:*",
     "@orbit/collection": "workspace:*",
     "@orbit/contracts": "workspace:*",
+    "@orbit/react-hooks": "workspace:*",
     "@orbit/ui": "workspace:*",
     "@simplewebauthn/browser": "^13.3.0",
     "@tailwindcss/vite": "^4.3.5",

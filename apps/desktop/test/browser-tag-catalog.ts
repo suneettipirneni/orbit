@@ -1,10 +1,9 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { openAnkiCollection, withAnkiMetadataRead } from "@orbit/anki-renderer/node";
-import { _electron } from "playwright-core";
+import { openAnkiCollection, withAnkiMetadataRead } from "@orbit/anki.js/node";
 import { chooseOption } from "./choose-option.ts";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-tag-manager-"));
@@ -29,10 +28,7 @@ try {
   } finally {
     await collection.close();
   }
-  const runtime = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
-  });
+  const runtime = await launchDesktop(directory);
   try {
     const page = await runtime.firstWindow();
     await using _coverage = await rendererCoverage(page);

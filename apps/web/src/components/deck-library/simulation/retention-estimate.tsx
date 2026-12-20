@@ -1,17 +1,18 @@
 import type { SimulationOptions } from "@orbit/contracts";
 import { Alert, AlertTitle, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Button } from "@orbit/ui/button";
-export function RetentionEstimate({
-  estimate,
-  assumptions,
-  busy,
-  onUse,
-}: {
+interface RetentionEstimateProps {
+  /** Simulation inputs paired with their latest estimate. */
   estimate: { input: SimulationOptions; retentionPercent: number };
+  /** Inputs used to estimate the workload. */
   assumptions: SimulationOptions;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Handles the use event. */
   onUse: (value: number) => void;
-}) {
+}
+
+export function RetentionEstimate({ estimate, assumptions, busy, onUse }: RetentionEstimateProps) {
   const stale = Object.entries(assumptions).some(
     ([key, value]) =>
       key !== "retentionPercent" && value !== estimate.input[key as keyof SimulationOptions],

@@ -1,9 +1,9 @@
-import { defaultDeckArt, type DeckArt } from "@orbit/contracts";
+import { deckLeaf, resolveDeckArt, type DeckArt } from "@orbit/contracts";
 import { Image, Text, View, type ColorValue, type TextStyle } from "react-native";
 import { CoverVector } from "./cover-vector";
 import { icons, palette, scenes } from "./cover-art";
 import { CoverBackground } from "./cover-background";
-import { compactCoverTone, defaultTone } from "./cover-art";
+import { compactCoverTone } from "./cover-art";
 
 // Metro must see literal asset paths. Each reused front plate replaces the
 // two SVG trees in small list marks. Custom art and large covers stay live.
@@ -20,17 +20,18 @@ const plates = {
   midnight: require("../assets/deck-marks/midnight.png"),
 } satisfies Record<DeckArt["tone"], number>;
 
-export function CoverIcon({
-  name,
-  size,
-  tint,
-  weight = 1.8,
-}: {
+interface CoverIconProps {
+  /** Symbol or setting key to look up. */
   name: keyof typeof icons;
+  /** Size used to lay out this cover icon. */
   size: number;
+  /** Color applied to the foreground. */
   tint: ColorValue;
+  /** Stroke weight used to draw the cover icon. */
   weight?: number;
-}) {
+}
+
+export function CoverIcon({ name, size, tint, weight = 1.8 }: CoverIconProps) {
   return (
     <CoverVector
       width={size}
@@ -57,21 +58,27 @@ export const fannedWidth = (width: number) => width * 1.22;
 
 // Mac uses a 90 × 110 front plate. The wizard samples crop that plate
 // square, while list rows use the simplified small variant from the same SVG.
+interface CoverProps {
+  /** Name identifying this cover. */
+  name: string;
+  /** Horizontal extent available for layout. */
+  width?: number;
+  /** Cover illustration and styling for this deck. */
+  art?: DeckArt;
+  /** Representative example shown before applying the change. */
+  sample?: boolean;
+}
+
 export function Cover({
   name,
   width = 36,
-  art = defaultDeckArt(defaultTone(name)),
+  art = resolveDeckArt(name),
   sample = false,
-}: {
-  name: string;
-  width?: number;
-  art?: DeckArt;
-  sample?: boolean;
-}) {
+}: CoverProps) {
   const { ridge, back } = palette[art.tone];
   const plate = compactCoverTone(art, width, sample);
   const large = sample || width >= 52;
-  const title = large && art.lettering !== "hidden" ? name.split("::").at(-1)?.trim() : undefined;
+  const title = large && art.lettering !== "hidden" ? deckLeaf(name).trim() : undefined;
   const printed = art.symbol !== "none" || !!title;
   const { paper, motif } = scenes[art.scene];
   const height = sample ? width : (width * 11) / 9;

@@ -6,7 +6,12 @@ import type { Commands } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 
-export function ServerStatus({ disabled }: { disabled: boolean }) {
+interface ServerStatusProps {
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+}
+
+export function ServerStatus({ disabled }: ServerStatusProps) {
   const [last, setLast] = useState<Promise<ReadResult<Commands["checkSyncStatus"]["output"]>>>();
   const [source, show] = useOptimistic(last);
   async function check(signal: AbortSignal) {

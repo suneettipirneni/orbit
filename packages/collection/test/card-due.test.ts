@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -11,8 +10,7 @@ import { readFilteredPreview } from "../src/filtered-preview.ts";
 import { python } from "./legacy-engine.ts";
 
 test("card fields and filtered previews match Anki dates, positions and original decks", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-card-due-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const fixture: { clock: StudyClock; rows: [number, CardFields][]; home: string } = JSON.parse(
     execFileSync(python, [join(import.meta.dirname, "fixtures/card-due.py"), path], {

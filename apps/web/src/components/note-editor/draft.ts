@@ -1,10 +1,15 @@
 import type { EditableNote } from "@orbit/contracts";
 
 export interface Draft {
+  /** Progress of the current transfer. */
   transfer?: "upload" | "recovery";
+  /** Values in display order. */
   values: string[];
+  /** Tags attached to the notes. */
   tags: string;
+  /** Failure to report for the current operation. */
   error: string;
+  /** Whether unsaved work is being discarded. */
   discarding: boolean;
 }
 type Action =

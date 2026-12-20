@@ -13,7 +13,14 @@ import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
 
 type Group = ImportReport["groups"][number];
-function ResultGroup({ group, token }: { group: Group; token: string }) {
+interface ResultGroupProps {
+  /** Group containing the current item. */
+  group: Group;
+  /** Opaque value identifying the current operation. */
+  token: string;
+}
+
+export function ResultGroup({ group, token }: ResultGroupProps) {
   const { pending, run } = useButtonAction();
   const [page, setPage] = useReducer(
     (p: { offset: number; rows: string[][]; error: string }, next: Partial<typeof p>) => ({
@@ -88,7 +95,14 @@ function ResultGroup({ group, token }: { group: Group; token: string }) {
     </Collapsible>
   );
 }
-export function ImportResults({ result, token }: { result: ImportReport; token: string }) {
+interface ImportResultsProps {
+  /** Result returned for the current import results. */
+  result: ImportReport;
+  /** Opaque value identifying the current operation. */
+  token: string;
+}
+
+export function ImportResults({ result, token }: ImportResultsProps) {
   return (
     <section className="import-panel">
       <header>

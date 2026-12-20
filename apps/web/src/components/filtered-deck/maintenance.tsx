@@ -4,15 +4,16 @@ import { useState } from "react";
 import { FolderOutput, RefreshCw } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-export function FilterMaintenance({
-  id,
-  total,
-  refresh,
-}: {
+interface FilterMaintenanceProps {
+  /** Identifier for this filter maintenance. */
   id: number;
+  /** Total number of matching items. */
   total: number;
+  /** Reloads the current view after a change. */
   refresh: () => void;
-}) {
+}
+
+export function FilterMaintenance({ id, total, refresh }: FilterMaintenanceProps) {
   const { pending, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   function run(action: "empty" | "rebuild") {

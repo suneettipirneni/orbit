@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { Read } from "../../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useState } from "react";
@@ -8,29 +8,25 @@ import { Button } from "@orbit/ui/button";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import type { DeckDeletion } from "@orbit/contracts";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../../card-browser/use-note-fields";
 
 const load = (deckId: number, signal?: AbortSignal) =>
   request("previewDeleteDeck", { deckId }, signal);
 
-export function DeleteDeckPanel({
-  deckId,
-  name,
-  inline,
-  close,
-  deleted,
-}: {
+interface DeleteDeckPanelProps {
+  /** Identifier of the deck in the collection. */
   deckId: number;
+  /** Name identifying this delete deck panel. */
   name: string;
+  /** Render in the surrounding flow. */
   inline: boolean;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reports a completed deletion to the owner. */
   deleted: (path: string, ticket?: string) => void;
-}) {
-  const {
-    source: read,
-    fields: scope,
-    error: loadError,
-  } = useBrowserDetails(load, deckId, undefined);
+}
+
+export function DeleteDeckPanel({ deckId, name, inline, close, deleted }: DeleteDeckPanelProps) {
+  const { source: read, data: scope, error: loadError } = useAsyncRead(load, deckId, undefined);
   const { pending: saving, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   const kind = scope?.filtered ? "Filtered deck" : "Regular deck";
@@ -87,7 +83,12 @@ export function DeleteDeckPanel({
   );
 }
 
-function DeletionImpact({ scope }: { scope: DeckDeletion }) {
+interface DeletionImpactProps {
+  /** Restricts which records the operation can affect. */
+  scope: DeckDeletion;
+}
+
+export function DeletionImpact({ scope }: DeletionImpactProps) {
   const metrics = [
     ["Cards to delete", scope.deletedCards],
     ["Notes to delete", scope.deletedNotes],

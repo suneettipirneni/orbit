@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
-import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
+import { writeDeckPackage } from "@orbit/anki.js/node";
 import type { Model } from "../../../packages/collection/src/native/editor/model.ts";
 import { exchange } from "./exchange-media.ts";
 import { fixture } from "./fixture.ts";

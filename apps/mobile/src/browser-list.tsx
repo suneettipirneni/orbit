@@ -1,10 +1,33 @@
 import { Row } from "./browser-row";
-import { useCallback } from "react";
+
 import { FlatList, Text, View } from "react-native";
 import { cards, type CardRow, type CardPage } from "./collection";
 import { groupRow, cardInset, ScreenFrame, Icon, Skeleton, color, s } from "./ui";
 
 const keyFor = (item: CardRow) => item.id;
+interface CardListProps {
+  /** Additional controls for this view. */
+  tools: React.ReactNode;
+  /** Items checked for the next action. */
+  checked?: Set<string>;
+  /** Switches the current selection or visibility. */
+  toggle: (id: string) => void;
+  /** Items included in the current selection. */
+  selection?: string;
+  /** Reports the chosen item to the owner. */
+  select?: (id: string) => void;
+  /** Zero-based page to read or display. */
+  page: CardPage;
+  /** Restricts which records the operation can affect. */
+  scope: number;
+  /** Text displayed for this entry. */
+  text: string;
+  /** Requests the next page of cards. */
+  more: () => void;
+  /** Whether to display the row in a deck context. */
+  inDeck: boolean;
+}
+
 export function CardList({
   tools,
   checked,
@@ -16,32 +39,18 @@ export function CardList({
   text,
   more,
   inDeck,
-}: {
-  tools: React.ReactNode;
-  checked?: Set<string>;
-  toggle: (id: string) => void;
-  selection?: string;
-  select?: (id: string) => void;
-  page: CardPage;
-  scope: number;
-  text: string;
-  more: () => void;
-  inDeck: boolean;
-}) {
-  const renderRow = useCallback(
-    ({ item, index }: { item: CardRow; index: number }) => (
-      <View style={!select && groupRow(index, result.rows.length)}>
-        {!select && index > 0 && <View style={[s.line, { marginLeft: cardInset }]} />}
-        <Row
-          item={item}
-          inDeck={inDeck}
-          selected={checked ? checked.has(item.id) : selection === item.id}
-          selecting={!!checked}
-          select={checked ? toggle : select}
-        />
-      </View>
-    ),
-    [inDeck, selection, select, checked, toggle, result.rows.length],
+}: CardListProps) {
+  const renderRow = ({ item, index }: { item: CardRow; index: number }) => (
+    <View style={!select && groupRow(index, result.rows.length)}>
+      {!select && index > 0 && <View style={[s.line, { marginLeft: cardInset }]} />}
+      <Row
+        item={item}
+        inDeck={inDeck}
+        selected={checked ? checked.has(item.id) : selection === item.id}
+        selecting={!!checked}
+        select={checked ? toggle : select}
+      />
+    </View>
   );
   return (
     <ScreenFrame transparent>

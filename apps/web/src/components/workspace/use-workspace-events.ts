@@ -1,25 +1,46 @@
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
 import { useBrowserNavigation } from "./use-browser-navigation";
-import { useEffect, useEffectEvent, type Dispatch } from "react";
+import { useEffect, type Dispatch } from "react";
 import type { NativeAction } from "@orbit/contracts";
 import { wideQuery, type NavigationAction } from "./navigation";
 
+function useCommand(event: `orbit:${string}`, run: (event: Event) => void) {
+  useEventListener("window", event, (e) => {
+    if (!document.querySelector("[data-slot=dialog-content][data-open]")) run(e);
+  });
+}
+
 export function useWorkspaceEvents(
-  dispatchAction: Dispatch<NavigationAction>,
+  dispatch: Dispatch<NavigationAction>,
   native: (action: NativeAction) => void,
   canStudy: boolean,
 ) {
-  useBrowserNavigation(dispatchAction);
-  const dispatch = useEffectEvent(dispatchAction);
-  const add = useEffectEvent(() => {
-    if (!document.querySelector("[data-slot=dialog-content][data-open]")) native("addNote");
+  useBrowserNavigation(dispatch);
+  useCommand("orbit:addNote", () => native("addNote"));
+  useCommand("orbit:import", () => native("import"));
+  useCommand("orbit:export", () => native("export"));
+  useCommand("orbit:newDeck", () => dispatch({ type: "create", open: true }));
+  useCommand("orbit:fields", () => dispatch({ type: "fields", open: true }));
+  useCommand("orbit:savedSearches", () => dispatch({ type: "savedSearches", open: true }));
+  useCommand("orbit:noteTypes", () => dispatch({ type: "navigate", screen: "Note types" }));
+  useCommand("orbit:collectionTools", () =>
+    dispatch({ type: "navigate", screen: "Collection tools" }),
+  );
+  useCommand("orbit:collectionMedia", () =>
+    dispatch({ type: "navigate", screen: "Collection media" }),
+  );
+  useCommand("orbit:sync", () => dispatch({ type: "navigate", screen: "Sync" }));
+  useCommand("orbit:backups", () => dispatch({ type: "navigate", screen: "Backups" }));
+  useCommand("orbit:statistics", () => dispatch({ type: "navigate", screen: "Statistics" }));
+  useCommand("orbit:settings", () => dispatch({ type: "navigate", screen: "Settings" }));
+  useCommand("orbit:filteredDeck", (event) => {
+    const browserSearch = new CustomEvent("orbit:studySearch", {
+      cancelable: true,
+      detail: event instanceof CustomEvent && event.detail?.second === true,
+    });
+    if (window.dispatchEvent(browserSearch)) dispatch({ type: "builder" });
   });
-  const importFile = useEffectEvent(() => {
-    if (!document.querySelector("[data-slot=dialog-content][data-open]")) native("import");
-  });
-  const exportFile = useEffectEvent(() => {
-    if (!document.querySelector("[data-slot=dialog-content][data-open]")) native("export");
-  });
-  const study = useEffectEvent(() => {
+  useEventListener("window", "orbit:study", () => {
     const modal = Array.from(
       document.querySelectorAll<HTMLElement>('[role="dialog"][data-open]'),
     ).at(-1);
@@ -35,89 +56,12 @@ export function useWorkspaceEvents(
     if (canStudy) native("study");
   });
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     const media = window.matchMedia(wideQuery);
     const resize = () => dispatch({ type: "resize", wide: media.matches });
-    const noteTypes = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Note types" });
-    };
-    const fields = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "fields", open: true });
-    };
-    const newDeck = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "create", open: true });
-    };
-    const filteredDeck = (event: Event) => {
-      if (document.querySelector("[data-slot=dialog-content][data-open]")) return;
-      const browserSearch = new CustomEvent("orbit:studySearch", {
-        cancelable: true,
-        detail: event instanceof CustomEvent && event.detail?.second === true,
-      });
-      if (window.dispatchEvent(browserSearch)) dispatch({ type: "builder" });
-    };
-    const savedSearches = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "savedSearches", open: true });
-    };
-    const collectionMedia = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Collection media" });
-    };
-    const tools = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Collection tools" });
-    };
-    const sync = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Sync" });
-    };
-    const backups = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Backups" });
-    };
-    const settings = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Settings" });
-    };
-    const statistics = () => {
-      if (!document.querySelector("[data-slot=dialog-content][data-open]"))
-        dispatch({ type: "navigate", screen: "Statistics" });
-    };
-    media.addEventListener("change", resize);
-    window.addEventListener("orbit:filteredDeck", filteredDeck);
-    window.addEventListener("orbit:newDeck", newDeck);
-    window.addEventListener("orbit:noteTypes", noteTypes);
-    window.addEventListener("orbit:fields", fields);
-    window.addEventListener("orbit:savedSearches", savedSearches);
-    window.addEventListener("orbit:collectionTools", tools);
-    window.addEventListener("orbit:collectionMedia", collectionMedia);
-    window.addEventListener("orbit:import", importFile);
-    window.addEventListener("orbit:export", exportFile);
-    window.addEventListener("orbit:sync", sync);
-    window.addEventListener("orbit:backups", backups);
-    window.addEventListener("orbit:statistics", statistics);
-    window.addEventListener("orbit:settings", settings);
-    window.addEventListener("orbit:addNote", add);
-    window.addEventListener("orbit:study", study);
-    return () => {
-      media.removeEventListener("change", resize);
-      window.removeEventListener("orbit:filteredDeck", filteredDeck);
-      window.removeEventListener("orbit:newDeck", newDeck);
-      window.removeEventListener("orbit:noteTypes", noteTypes);
-      window.removeEventListener("orbit:fields", fields);
-      window.removeEventListener("orbit:savedSearches", savedSearches);
-      window.removeEventListener("orbit:collectionTools", tools);
-      window.removeEventListener("orbit:collectionMedia", collectionMedia);
-      window.removeEventListener("orbit:import", importFile);
-      window.removeEventListener("orbit:export", exportFile);
-      window.removeEventListener("orbit:sync", sync);
-      window.removeEventListener("orbit:backups", backups);
-      window.removeEventListener("orbit:statistics", statistics);
-      window.removeEventListener("orbit:settings", settings);
-      window.removeEventListener("orbit:addNote", add);
-      window.removeEventListener("orbit:study", study);
-    };
-  }, []);
+    media.addEventListener("change", resize, { signal });
+    return () => controller.abort();
+  }, [dispatch]);
 }

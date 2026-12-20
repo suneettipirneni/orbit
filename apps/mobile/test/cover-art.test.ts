@@ -1,30 +1,12 @@
 import vectors from "../assets/cover-vectors.json" with { type: "json" };
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  coverSymbols,
-  coverTones,
-  coverScenes,
-  coverOptions,
-  coverGroups,
-  defaultDeckArt,
-} from "../../../packages/contracts/src/deck-art.ts";
-import { itemColor } from "../../web/src/lib/item-color.ts";
-import { compactCoverTone, coverColors, defaultTone } from "../src/cover-art.ts";
+import { coverSymbols, coverTones, coverScenes, defaultDeckArt } from "@orbit/contracts";
+import { compactCoverTone, coverColors, palette } from "../src/cover-art.ts";
 
-test("iOS and web agree on default deck colors, while explicit colors survive renames", () => {
-  const cases = {
-    Math: "teal",
-    "Science::Optics": "rose",
-    日本語: "teal",
-    Café: "amber",
-    "Cafe\u0301::Vocab": "amber",
-    "🌍": "iris",
-  };
-  for (const [name, expected] of Object.entries(cases)) {
-    assert.equal(defaultTone(name), expected);
-    assert.equal(itemColor(name), expected);
-  }
+test("native covers use the root palette and explicit colors survive renames", () => {
+  const { cover, horizon } = palette.rose;
+  assert.deepEqual(coverColors("Science::Optics"), [cover, horizon]);
   assert.equal(
     new Set(
       coverTones.map((tone) => {
@@ -35,20 +17,10 @@ test("iOS and web agree on default deck colors, while explicit colors survive re
     ).size,
     coverTones.length,
   );
-  for (const symbol of coverSymbols) assert.ok(vectors.icons[symbol]);
 });
 
-test("every wizard option previews exactly one change and has native artwork", () => {
-  const art = defaultDeckArt("iris");
-  for (const group of coverGroups) {
-    const options = coverOptions(group, art);
-    assert.deepEqual(
-      options.filter((o) => o.selected).map((o) => o.option),
-      [art],
-    );
-    for (const { option, choice } of options)
-      assert.deepEqual(option, { ...art, [group.field]: choice });
-  }
+test("native artwork includes every cover symbol and scene", () => {
+  for (const symbol of coverSymbols) assert.ok(vectors.icons[symbol]);
   for (const name of coverScenes) {
     const { large, printed, small, smallPrinted } = vectors.scenes[name];
     for (const svg of [large, printed, small, smallPrinted]) {

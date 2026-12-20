@@ -145,3 +145,29 @@ export async function openPage(
   if (coverage) cleanup.push(() => coverage[Symbol.asyncDispose]());
   return page;
 }
+
+export async function openWorkspacePage(
+  cleanup: Cleanup,
+  directory: string,
+  profile: string,
+  options?: BrowserContextOptions,
+) {
+  const { chromium } = await import("playwright-core");
+  const { startWorkspaceEngine } =
+    await import("../../../packages/collection/src/native/engine.ts");
+  const { listen } = await import("../../api/src/server.ts");
+  const engine = startWorkspaceEngine({
+    databasePath: join(directory, "collection.anki2"),
+    profile,
+  });
+  cleanup.push(async () => {
+    engine.close();
+    await engine.closed;
+  });
+  const api = await listen(engine.call, false);
+  cleanup.push(() => api.close());
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  cleanup.push(() => browser.close());
+  const page = await openPage(cleanup, browser, options);
+  return { engine, api, page };
+}

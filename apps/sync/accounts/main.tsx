@@ -5,7 +5,9 @@ import { Button } from "@orbit/ui/button";
 import { Avatar, AvatarFallback } from "@orbit/ui/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@orbit/ui/components/ui/tabs";
 import { Fingerprint, LogOut, MonitorSmartphone, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useTimeout, useAsyncRead } from "@orbit/react-hooks";
+import { useEventListener } from "@orbit/ui/hooks/use-event-listener";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { loadAccount, post, type Account, type Run } from "./client";
 import { Devices } from "@orbit/ui/components/sync-devices";
@@ -26,34 +28,32 @@ const brand = (
   </div>
 );
 
-function App() {
-  const [emailMode, setEmailMode] = useState(false);
-  const [account, setAccount] = useState<Account | null>();
+async function readSession() {
+  let emailMode = false;
+  const account = await loadAccount((enabled) => {
+    emailMode = enabled;
+  });
+  return { account, emailMode };
+}
+export function App() {
+  const initial = useAsyncRead(readSession, null);
+  const emailMode = initial.data?.emailMode;
+  const [updated, setAccount] = useState<Account | null>();
+  const account = updated === undefined ? initial.data?.account : updated;
   const [hash, setHash] = useState(location.hash);
-  useEffect(() => {
-    const changed = () => setHash(location.hash);
-    window.addEventListener("hashchange", changed);
-    return () => window.removeEventListener("hashchange", changed);
-  }, []);
+  useEventListener("window", "hashchange", () => setHash(location.hash));
   function home() {
     history.replaceState(null, "", "/");
     setHash("");
   }
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ message: string; error?: boolean }>();
-  useEffect(() => {
-    loadAccount(setEmailMode)
-      .then(setAccount)
-      .catch(() =>
-        setNotice({ error: true, message: "Couldn’t load your account. Reload to try again." }),
-      );
-  }, []);
-  useEffect(() => {
-    if (!notice || notice.error) return;
-    const timer = setTimeout(() => setNotice(undefined), 4500);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
+  useTimeout(notice, notice && !notice.error ? 4500 : null, () => setNotice(undefined));
+  const feedback =
+    notice ??
+    (initial.error && updated === undefined
+      ? { error: true, message: "Couldn’t load your account. Reload to try again." }
+      : undefined);
   const run: Run = async (work, message) => {
     if (busy) return false;
     return execute(work, message).finally(() => setBusy(false));
@@ -152,7 +152,7 @@ function App() {
                 <SignIn run={run} />
               )
             ) : (
-              !notice && (
+              !feedback && (
                 <p role="status" className="text-center">
                   Loading…
                 </p>
@@ -161,12 +161,12 @@ function App() {
           </main>
         )}
       </FieldSet>
-      {notice && (
+      {feedback && (
         <div
-          role={notice.error ? "alert" : "status"}
+          role={feedback.error ? "alert" : "status"}
           className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit max-w-md items-center gap-3 rounded-xl border border-line bg-raised py-2 pr-2 pl-4 shadow-popover"
         >
-          <p className={notice.error ? "text-destructive" : undefined}>{notice.message}</p>
+          <p className={feedback.error ? "text-destructive" : undefined}>{feedback.message}</p>
           <Button
             size="icon"
             variant="ghost"

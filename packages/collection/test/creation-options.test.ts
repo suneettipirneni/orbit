@@ -1,7 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -10,8 +9,7 @@ import { python, root, startEngine } from "./legacy-engine.ts";
 import { readCreationOptions } from "../src/creation-options.ts";
 
 test("Node add and copy drafts match Anki, with pinned fields, filtered siblings and cardless notes", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-create-drafts-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const fixture: {
     previous: Record<string, string>;

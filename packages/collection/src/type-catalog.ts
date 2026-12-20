@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
-import { readSnapshotModels } from "@orbit/anki-renderer/node/template";
-import { fieldTextWithMedia } from "@orbit/anki-renderer/node/field-text";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
+import { readSnapshotModels } from "@orbit/anki.js/node/template";
+import { fieldTextWithMedia } from "@orbit/anki.js/node/field-text";
 import type { CatalogType } from "@orbit/contracts";
 import { orderedNames } from "./ordered-names.ts";
 

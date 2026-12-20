@@ -21,6 +21,29 @@ import { NoteFooter } from "./note-footer";
 import { MaskEditor } from "./occlusion/mask-editor";
 import { NoteField } from "./note-field";
 
+interface NoteFormProps {
+  /** Reports the saved templates and their note type. */
+  templatesSaved: (modelId: number, templates: NoteTemplate[]) => void;
+  /** Whether the view is hosted inside another surface. */
+  embedded?: boolean;
+  /** Reference used to restore keyboard navigation. */
+  navigationRef?: Ref<EditorNavigation>;
+  /** Note associated with the current card or edit. */
+  note: EditableNote;
+  /** Target location for this operation. */
+  destination?: Destination;
+  /** Record selected for inspection. */
+  entry?: EntryControls;
+  /** Retains a snapshot of the draft for later use. */
+  stash?: (snapshot?: Snapshot) => void;
+  /** Whether the note form has other drafts. */
+  hasOtherDrafts?: boolean;
+  /** Dismisses the current surface. */
+  close: () => void;
+  /** Notifies the owner after a successful save. */
+  saved: () => void;
+}
+
 export function NoteForm({
   templatesSaved,
   embedded = false,
@@ -32,18 +55,7 @@ export function NoteForm({
   hasOtherDrafts,
   close,
   saved,
-}: {
-  templatesSaved: (modelId: number, templates: NoteTemplate[]) => void;
-  embedded?: boolean;
-  navigationRef?: Ref<EditorNavigation>;
-  note: EditableNote;
-  destination?: Destination;
-  entry?: EntryControls;
-  stash?: (snapshot?: Snapshot) => void;
-  hasOtherDrafts?: boolean;
-  close: () => void;
-  saved: () => void;
-}) {
+}: NoteFormProps) {
   const { draft, dispatch, busy, dirty, ready, cancel, save, pin } = useNoteDraft({
     note,
     entry,

@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { readResult, useAsyncRead } from "@orbit/react-hooks";
 import { preload } from "../../lib/preload";
 import { request } from "../../lib/api";
@@ -24,6 +23,15 @@ export function prepareFace(id: number, backOnly = false, signal?: AbortSignal) 
   return preload(readResult(loadFace(id, backOnly ? "answer" : "question", "", signal)));
 }
 
+function loadQuestion(id: number, signal: AbortSignal) {
+  return loadFace(id, "question", "", signal);
+}
+function loadBack(id: number, signal: AbortSignal) {
+  return loadFace(id, "answer", "", signal);
+}
+function loadAnswer([id, typedAnswer]: readonly [number, string], signal: AbortSignal) {
+  return loadFace(id, "answer", typedAnswer, signal);
+}
 export function usePreviewFace(
   cardId: number,
   side: "question" | "answer",
@@ -32,22 +40,19 @@ export function usePreviewFace(
   initial?: ReturnType<typeof prepareFace>,
   backOnly = false,
 ) {
-  const load = useCallback(
-    (id: number, signal: AbortSignal) => loadFace(id, backOnly ? "answer" : "question", "", signal),
-    [backOnly],
-  );
-  const primary = useAsyncRead(load, cardId, revision, { keepPrevious: "sameKey", initial });
+  const primary = useAsyncRead(backOnly ? loadBack : loadQuestion, cardId, revision, {
+    keepPrevious: "sameKey",
+    initial,
+  });
   const question = primary.data;
   const useBack = side === "answer" && !backOnly;
   const paired = useBack && question?.card.answer;
   // Typed answers depend on live input. Key that read to the exact question
   // so edits, navigation and scheduler refreshes cannot reuse a comparison.
-  const loadAnswer = useCallback(
-    (id: number, signal: AbortSignal) => loadFace(id, "answer", typedAnswer, signal),
-    [typedAnswer],
-  );
   const compare = useBack && !!question && !paired && question.card.face.side === "question";
-  const answer = useAsyncRead(loadAnswer, cardId, question, { enabled: compare });
+  const answer = useAsyncRead(loadAnswer, [cardId, typedAnswer] as const, question, {
+    enabled: compare,
+  });
   const active = compare && (answer.data || answer.error) ? answer : primary;
   const face = paired || active.data?.card.face;
   return {

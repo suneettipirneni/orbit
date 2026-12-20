@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useBroadcast } from "../../lib/use-broadcast";
+import { useState } from "react";
 import { handoffMessages, useReviewHandoff, type ReviewHandoff } from "@orbit/study-sync/react";
 
 // On desktop the summary is a separate window with no network session.
@@ -15,29 +16,26 @@ const channelName = "orbit:review-handoff";
 
 export function PublishReviewHandoff() {
   const reason = useReviewHandoff();
-  useEffect(() => {
-    const channel = new BroadcastChannel(channelName);
-    const publish = () => channel.postMessage(reason);
-    channel.onmessage = ({ data }) => {
-      if (data === "request") publish();
-    };
-    publish();
-    return () => channel.close();
-  }, [reason]);
+  useBroadcast(
+    channelName,
+    (message, channel) => {
+      if (message === "request") channel.postMessage(reason);
+    },
+    reason,
+  );
   return null;
 }
 
 export function DesktopHandoff() {
   const [reason, setReason] = useState<ReviewHandoff>(null);
-  useEffect(() => {
-    const channel = new BroadcastChannel(channelName);
-    channel.onmessage = ({ data }) => {
+  useBroadcast(
+    channelName,
+    (data) => {
       if (data === null || (typeof data === "string" && Object.hasOwn(handoffMessages, data)))
-        setReason(data);
-    };
-    channel.postMessage("request");
-    return () => channel.close();
-  }, []);
+        setReason(data as ReviewHandoff);
+    },
+    "request",
+  );
   return <HandoffNotice reason={reason} />;
 }
 
@@ -45,7 +43,12 @@ export function BrowserHandoff() {
   return <HandoffNotice reason={useReviewHandoff()} />;
 }
 
-function HandoffNotice({ reason }: { reason: ReviewHandoff }) {
+interface HandoffNoticeProps {
+  /** Explanation for the current state. */
+  reason: ReviewHandoff;
+}
+
+export function HandoffNotice({ reason }: HandoffNoticeProps) {
   return (
     reason && (
       <p role="status" className="text-center text-sm text-muted-foreground">

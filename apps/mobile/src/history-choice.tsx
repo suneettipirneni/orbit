@@ -1,15 +1,16 @@
 import { Pressable, Text } from "react-native";
 import { color, s } from "./ui";
 
-export function Choice({
-  title,
-  active,
-  choose,
-}: {
+interface ChoiceProps {
+  /** Heading shown to the user. */
   title: string;
+  /** Whether this view currently owns interaction. */
   active: boolean;
+  /** Reports the chosen item to the owner. */
   choose: () => void;
-}) {
+}
+
+export function Choice({ title, active, choose }: ChoiceProps) {
   return (
     <Pressable
       accessibilityRole="button"

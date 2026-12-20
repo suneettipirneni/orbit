@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -8,8 +8,7 @@ import { openCollection } from "@orbit/anki.js";
 import { browserSearchHistory } from "../src/native/browser/search-history.ts";
 
 test("browser history migrates stock profile strings and persists the last 30 distinct normalized submissions", (t) => {
-  const base = mkdtempSync(join(tmpdir(), "orbit-search-history-"));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   // Protocol 4 dictionary containing searchHistory: ["deck:Default", "tag:science"].
   const prefs = join(base, "prefs21.db");
   {

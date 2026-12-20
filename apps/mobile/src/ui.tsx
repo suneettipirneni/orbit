@@ -27,15 +27,16 @@ import { sum, type Day, type Deck } from "./collection";
 
 import { color, s, cardInset, pageInset } from "./theme";
 export { color, s, cardInset, pageInset, gradeColors, reviewTints } from "./theme";
-export function Icon({
-  name,
-  size = 20,
-  tint = color.blue,
-}: {
+interface IconProps {
+  /** Symbol or setting key to look up. */
   name: SFSymbol;
+  /** Size used to lay out this icon. */
   size?: number;
+  /** Color applied to the foreground. */
   tint?: ColorValue;
-}) {
+}
+
+export function Icon({ name, size = 20, tint = color.blue }: IconProps) {
   return (
     <SymbolView
       accessible={false}
@@ -52,6 +53,30 @@ export const glassAvailable = isGlassEffectAPIAvailable() && isLiquidGlassAvaila
 
 export const inlineButtonWidth = (fontScale: number) => 50 + 122 * Math.min(1.7, fontScale);
 
+interface ButtonProps {
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Use the lower-emphasis visual style. */
+  secondary?: boolean;
+  /** Prevents interaction while keeping the control visible. */
+  disabled?: boolean;
+  /** Symbol displayed alongside the label. */
+  icon?: SFSymbol;
+  /** Render in the surrounding flow. */
+  inline?: boolean;
+}
+interface PressButtonProps extends ButtonProps {
+  /** Handles activation of the control. */
+  press: () => void;
+  /** Primary action offered to the user. */
+  action?: never;
+}
+interface ActionButtonProps extends ButtonProps {
+  /** Performs the operation when the control is activated. */
+  action: ButtonAction;
+  /** Excludes a synchronous press handler when an action is supplied. */
+  press?: never;
+}
 export function Button({
   label,
   press,
@@ -60,13 +85,7 @@ export function Button({
   disabled = false,
   icon,
   inline = false,
-}: {
-  label: string;
-  secondary?: boolean;
-  disabled?: boolean;
-  icon?: SFSymbol;
-  inline?: boolean;
-} & ({ press: () => void; action?: never } | { action: ButtonAction; press?: never })) {
+}: PressButtonProps | ActionButtonProps) {
   const { pending, activate } = useButtonAction();
   const { fontScale } = useWindowDimensions();
   const style = glassAvailable
@@ -115,10 +134,9 @@ export function Button({
 }
 // The split host already clears the vertical system bars for both columns.
 export const InSplitView = createContext(false);
-export function ScreenFrame({
-  children,
-  transparent = false,
-}: PropsWithChildren<{ transparent?: boolean }>) {
+interface ScreenFrameProps extends PropsWithChildren<{ transparent?: boolean }> {}
+
+export function ScreenFrame({ children, transparent = false }: ScreenFrameProps) {
   const inSplit = useContext(InSplitView);
   return (
     <SafeAreaView
@@ -144,12 +162,13 @@ export function usePageEdges(maxWidth = 720) {
   };
 }
 
-export function Page({
-  children,
-  compact = false,
-  editing = false,
-  maxWidth = 720,
-}: PropsWithChildren<{ compact?: boolean; editing?: boolean; maxWidth?: number }>) {
+interface PageProps extends PropsWithChildren<{
+  compact?: boolean;
+  editing?: boolean;
+  maxWidth?: number;
+}> {}
+
+export function Page({ children, compact = false, editing = false, maxWidth = 720 }: PageProps) {
   const edges = usePageEdges(maxWidth);
   return (
     <ScrollView
@@ -164,13 +183,22 @@ export function Page({
     </ScrollView>
   );
 }
-export function Skeleton({ width = "100%", height = 16 }: Pick<ViewStyle, "width" | "height">) {
+interface SkeletonProps extends Pick<ViewStyle, "width" | "height"> {}
+
+export function Skeleton({ width = "100%", height = 16 }: SkeletonProps) {
   return (
     <View style={{ width, height, borderRadius: 8, backgroundColor: color.line, opacity: 0.7 }} />
   );
 }
 
-export function LoadError({ error, retry }: { error: string; retry?: ButtonAction }) {
+interface LoadErrorProps {
+  /** Failure to report for the current operation. */
+  error: string;
+  /** Repeats the failed operation. */
+  retry?: ButtonAction;
+}
+
+export function LoadError({ error, retry }: LoadErrorProps) {
   return (
     <View style={[s.screen, s.center]}>
       <Text accessibilityRole="alert" style={s.body}>
@@ -180,7 +208,12 @@ export function LoadError({ error, retry }: { error: string; retry?: ButtonActio
     </View>
   );
 }
-export function TabStack({ rootTitle }: { rootTitle?: string }) {
+interface TabStackProps {
+  /** Label shown at the top of the hierarchy. */
+  rootTitle?: string;
+}
+
+export function TabStack({ rootTitle }: TabStackProps) {
   // Configure the stack before its first render, including while a pane is
   // suspended, so a default route title never covers a split toolbar.
   const { wide, pad } = useStudyLayout();
@@ -218,11 +251,9 @@ export function groupRow(index: number, length: number) {
 }
 
 // List rows supply their own insets to preserve full-width touch targets.
-export function CardHeader({
-  title,
-  inset = false,
-  children,
-}: PropsWithChildren<{ title: string; inset?: boolean }>) {
+interface CardHeaderProps extends PropsWithChildren<{ title: string; inset?: boolean }> {}
+
+export function CardHeader({ title, inset = false, children }: CardHeaderProps) {
   return (
     <View
       style={[
@@ -238,7 +269,12 @@ export function CardHeader({
   );
 }
 
-export function Week({ days }: { days: Day[] }) {
+interface WeekProps {
+  /** Study days included in this view. */
+  days: Day[];
+}
+
+export function Week({ days }: WeekProps) {
   return (
     <View style={{ flexDirection: "row", gap: 4, flexWrap: "wrap" }}>
       {days.map((day, i) => {
@@ -279,7 +315,12 @@ export function Week({ days }: { days: Day[] }) {
 }
 export const phases = [color.blue, color.orange, color.green];
 export const names = ["New", "Learning", "Review"];
-export function State({ queue }: { queue: number }) {
+interface StateProps {
+  /** Scheduling queue that currently owns this card. */
+  queue: number;
+}
+
+export function State({ queue }: StateProps) {
   const phase = queue === 0 ? 0 : queue === 2 ? 2 : 1;
   return (
     <View style={[s.row, { gap: 6 }]}>
@@ -290,10 +331,20 @@ export function State({ queue }: { queue: number }) {
     </View>
   );
 }
-export function Dot({ tint }: { tint: ColorValue }) {
+interface DotProps {
+  /** Color applied to the foreground. */
+  tint: ColorValue;
+}
+
+export function Dot({ tint }: DotProps) {
   return <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tint }} />;
 }
-export function Count({ n }: { n: number }) {
+interface CountProps {
+  /** Count to display. */
+  n: number;
+}
+
+export function Count({ n }: CountProps) {
   return (
     <Text
       style={[
@@ -312,7 +363,14 @@ export function Count({ n }: { n: number }) {
     </Text>
   );
 }
-export function PhaseBar({ counts, total = sum(counts) }: { counts: number[]; total?: number }) {
+interface PhaseBarProps {
+  /** Totals grouped by category. */
+  counts: number[];
+  /** Total number of matching items. */
+  total?: number;
+}
+
+export function PhaseBar({ counts, total = sum(counts) }: PhaseBarProps) {
   return (
     <View
       style={{
@@ -333,7 +391,14 @@ export function PhaseBar({ counts, total = sum(counts) }: { counts: number[]; to
     </View>
   );
 }
-export function Legend({ counts, hideEmpty }: { counts: number[]; hideEmpty?: boolean }) {
+interface LegendProps {
+  /** Totals grouped by category. */
+  counts: number[];
+  /** Hide the empty in the legend. */
+  hideEmpty?: boolean;
+}
+
+export function Legend({ counts, hideEmpty }: LegendProps) {
   return (
     <View style={[s.row, { flexWrap: "wrap", columnGap: 18, rowGap: 7 }]}>
       {counts.map((n, i) =>
@@ -351,7 +416,12 @@ export function Legend({ counts, hideEmpty }: { counts: number[]; hideEmpty?: bo
   );
 }
 export const phaseCounts = (d: Deck) => [d.newCount, d.learnCount, d.reviewCount];
-export function PhaseTotals({ counts }: { counts: number[] }) {
+interface PhaseTotalsProps {
+  /** Totals grouped by category. */
+  counts: number[];
+}
+
+export function PhaseTotals({ counts }: PhaseTotalsProps) {
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale > 1.3 || width < 350;
   if (stacked) return <Legend counts={counts} />;

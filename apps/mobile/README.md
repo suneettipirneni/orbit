@@ -18,6 +18,8 @@ Use [the TypeScript clients](src/collection.ts) for the editor, card browser, re
 
 The core keeps the displayed card’s token, timer and dependencies together. A sync commit can expire the token even when the card number stays the same. The [private journal](../../packages/anki-core/src/study/history.rs) reads existing plain and compressed Time Machine batches. Only paired set membership goes into the outbox.
 
+The [review screen](app/review.tsx) owns navigation and layout. [useReviewSession](src/use-review-session.ts) coordinates grading, undo, burial and retries. Watch controls use the same actions as the screen. [useHomeReview](src/use-home-review.ts) receives grades that already committed on the device and adopts the supplied turn without restarting its timer. See the [study flow tests](test/study-flows.test.ts) for widget recovery and swipe cancellation.
+
 ## Deck artwork
 
 Tap the cover on a deck to customize it. The creation sheet and cover editor use the same choices as Mac from `packages/contracts/src/deck-art.ts`. The native renderer draws the desktop SVG paths locally, including separate compositions for miniatures and covers with text or symbols.

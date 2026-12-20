@@ -1,13 +1,14 @@
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@orbit/ui/components/ui/sidebar";
 import { ChevronsUpDown, Orbit } from "lucide-react";
 
-export function SidebarIdentity({
-  profile,
-  switchProfile,
-}: {
+interface SidebarIdentityProps {
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Opens the selected profile. */
   switchProfile?: () => void;
-}) {
+}
+
+export function SidebarIdentity({ profile, switchProfile }: SidebarIdentityProps) {
   const identity = (
     <>
       <span className="logo">

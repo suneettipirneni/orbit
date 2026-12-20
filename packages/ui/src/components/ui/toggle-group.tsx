@@ -18,7 +18,15 @@ const ToggleGroupContext = React.createContext<
   orientation: "horizontal",
 })
 
-function ToggleGroup({
+interface ToggleGroupProps
+  extends ToggleGroupPrimitive.Props, VariantProps<typeof toggleVariants> {
+  /** Space reserved between adjacent entries. */
+  spacing?: number
+  /** Axis along which items are arranged. */
+  orientation?: "horizontal" | "vertical"
+}
+
+export function ToggleGroup({
   className,
   variant,
   size,
@@ -26,11 +34,7 @@ function ToggleGroup({
   orientation = "horizontal",
   children,
   ...props
-}: ToggleGroupPrimitive.Props &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }) {
+}: ToggleGroupProps) {
   return (
     <ToggleGroupPrimitive
       data-slot="toggle-group"
@@ -41,26 +45,27 @@ function ToggleGroup({
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-vertical:flex-col data-vertical:items-stretch",
-        className
+        className,
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider
-        value={{ variant, size, spacing, orientation }}
-      >
+      <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive>
   )
 }
 
-function ToggleGroupItem({
+interface ToggleGroupItemProps
+  extends TogglePrimitive.Props, VariantProps<typeof toggleVariants> {}
+
+export function ToggleGroupItem({
   className,
   children,
   variant = "default",
   size = "default",
   ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+}: ToggleGroupItemProps) {
   const context = React.useContext(ToggleGroupContext)
 
   return (
@@ -75,7 +80,7 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
-        className
+        className,
       )}
       {...props}
     >
@@ -83,5 +88,3 @@ function ToggleGroupItem({
     </TogglePrimitive>
   )
 }
-
-export { ToggleGroup, ToggleGroupItem }

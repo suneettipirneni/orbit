@@ -1,5 +1,7 @@
 export interface Point {
+  /** Horizontal coordinate. */
   x: number;
+  /** Vertical coordinate. */
   y: number;
 }
 export function polygonBox(points: Point[]) {

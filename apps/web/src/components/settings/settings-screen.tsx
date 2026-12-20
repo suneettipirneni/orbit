@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { Skeleton } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { AccountSettings } from "./account-settings";
@@ -25,13 +26,27 @@ import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { request } from "../../lib/api";
 import { nativeSidebar } from "../../lib/window-controls";
 import { BackupSettingsControl } from "../backups/backup-settings";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { SyncSettingsDialog } from "../sync/sync-settings-dialog";
 import { useSyncActivity } from "../sync/use-sync-activity";
 import { SettingsRow } from "./settings-row";
 
 const syncOverview = (_: unknown, signal?: AbortSignal) => request("syncOverview", {}, signal);
 const backupOverview = (_: unknown, signal?: AbortSignal) => request("listBackups", {}, signal);
+
+interface SettingsScreenProps {
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Version used to detect changes to the settings screen. */
+  revision: number;
+  /** Whether the contents are folded away. */
+  collapsed: boolean;
+  /** Switches the current selection or visibility. */
+  toggle: () => void;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+  /** Opens profile management. */
+  profiles: () => void;
+}
 
 export function SettingsScreen({
   profile,
@@ -40,20 +55,13 @@ export function SettingsScreen({
   toggle,
   refresh,
   profiles,
-}: {
-  profile: string;
-  revision: number;
-  collapsed: boolean;
-  toggle: () => void;
-  refresh: () => void;
-  profiles: () => void;
-}) {
+}: SettingsScreenProps) {
   const [section, setSection] = useState<SettingsSection>("workspace");
-  const sync = useBrowserDetails(syncOverview, profile, revision);
-  const backups = useBrowserDetails(backupOverview, profile, revision);
+  const sync = useAsyncRead(syncOverview, profile, revision);
+  const backups = useAsyncRead(backupOverview, profile, revision);
   const activity = useSyncActivity();
-  const info = sync.fields;
-  const policy = backups.fields?.retention;
+  const info = sync.data;
+  const policy = backups.data?.retention;
   return (
     <section className="content settings-screen @container">
       <WorkspacePath title="Settings" />

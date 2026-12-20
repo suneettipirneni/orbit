@@ -4,15 +4,16 @@ import { CircleCheck, Clock3 } from "lucide-react";
 import type { DeckRow, Library, StudyDay } from "@orbit/contracts";
 import { number, sum } from "../statistics/series";
 
-export function MetricStrip({
-  decks,
-  library,
-  history,
-}: {
+interface MetricStripProps {
+  /** Decks included in this metric strip. */
   decks: DeckRow[];
+  /** Snapshot of the active deck library. */
   library: Library;
+  /** Review activity grouped by study day. */
   history?: StudyDay[];
-}) {
+}
+
+export function MetricStrip({ decks, library, history }: MetricStripProps) {
   const counts = {
     new: sum(decks.map((deck) => deck.new)),
     learning: sum(decks.map((deck) => deck.learning)),

@@ -1,5 +1,4 @@
-import { BooleanAction } from "../value-action"
-import type { ValueAction } from "@orbit/react-hooks"
+import { BooleanAction, type BooleanActionProps } from "../value-action"
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
@@ -10,7 +9,8 @@ const toggleVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        outline: "border border-input bg-raised text-subtle shadow-control hover:bg-muted aria-pressed:border-selection-edge aria-pressed:bg-selected aria-pressed:text-accent-foreground",
+        outline:
+          "border border-input bg-raised text-subtle shadow-control hover:bg-muted aria-pressed:border-selection-edge aria-pressed:bg-selected aria-pressed:text-accent-foreground",
       },
       size: {
         default:
@@ -23,15 +23,18 @@ const toggleVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
+  },
 )
 
-function ToggleControl({
+interface ToggleControlProps
+  extends TogglePrimitive.Props, VariantProps<typeof toggleVariants> {}
+
+export function ToggleControl({
   className,
   variant = "default",
   size = "default",
   ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+}: ToggleControlProps) {
   return (
     <TogglePrimitive
       data-slot="toggle"
@@ -41,30 +44,21 @@ function ToggleControl({
   )
 }
 
-type ControlProps = Parameters<typeof ToggleControl>[0]
-type Props =
-  | (ControlProps & { changeAction?: never })
-  | (Omit<ControlProps, "onPressedChange" | "pressed" | "defaultPressed"> & {
-      pressed: boolean
-      changeAction: ValueAction<boolean>
-    })
-
-function Toggle(props: Props) {
+export function Toggle(props: BooleanActionProps<ToggleControlProps, "pressed">) {
   if (!props.changeAction) return <ToggleControl {...props} />
   const { changeAction, pressed, ...rest } = props
   return (
-    <BooleanAction value={pressed} action={changeAction}>
-      {(displayed, change, pending) => (
+    <BooleanAction value={pressed} action={changeAction} busy={rest["aria-busy"]}>
+      {(displayed, change, attributes) => (
         <ToggleControl
           {...rest}
           pressed={displayed}
           onPressedChange={change}
-          aria-busy={pending || rest["aria-busy"]}
-          data-pending={pending || undefined}
+          {...attributes}
         />
       )}
     </BooleanAction>
   )
 }
 
-export { Toggle, toggleVariants }
+export { toggleVariants }

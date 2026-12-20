@@ -2,7 +2,12 @@ import { ProgressRing } from "@orbit/ui/components/progress-ring";
 import type { StudyStatistics } from "@orbit/contracts";
 import { number, percent, sum } from "./series";
 
-export function RetentionPanel({ retention }: { retention: StudyStatistics["retention"] }) {
+interface RetentionPanelProps {
+  /** Policy used to keep historical copies. */
+  retention: StudyStatistics["retention"];
+}
+
+export function RetentionPanel({ retention }: RetentionPanelProps) {
   const { young, mature } = retention;
   const passed = young[0] + mature[0],
     eligible = sum(young) + sum(mature);

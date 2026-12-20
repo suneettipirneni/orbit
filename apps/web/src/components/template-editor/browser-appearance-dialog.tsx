@@ -18,17 +18,23 @@ import { FontFamilyField } from "../field-manager/font-family-field";
 const SourceCode = lazy(() => import("../source-code/source-code"));
 const defaults: BrowserTemplateSettings = { front: "", back: "", font: "", size: 0 };
 
+interface BrowserAppearanceDialogProps {
+  /** Card template used for rendering. */
+  template: NoteTemplate;
+  /** Note fields in schema order. */
+  fields: string[];
+  /** Dismisses the current surface. */
+  close: () => void;
+  /** Commits the current choices. */
+  apply: (value: BrowserTemplateSettings) => void;
+}
+
 export function BrowserAppearanceDialog({
   template,
   fields,
   close,
   apply,
-}: {
-  template: NoteTemplate;
-  fields: string[];
-  close: () => void;
-  apply: (value: BrowserTemplateSettings) => void;
-}) {
+}: BrowserAppearanceDialogProps) {
   const initial = template.browser ?? defaults;
   const [draft, patch] = useReducer(
     (s: BrowserTemplateSettings, p: Partial<BrowserTemplateSettings>) => ({ ...s, ...p }),

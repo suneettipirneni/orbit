@@ -4,7 +4,12 @@ import { HistoryMetrics } from "./history-metrics";
 import type { ActivityMeasure } from "./activity-sparkline";
 import { RetentionPanel } from "./retention-panel";
 import { ReviewHistory } from "./review-history";
-export function StatisticsSummary({ data }: { data: StudyStatistics }) {
+interface StatisticsSummaryProps {
+  /** Snapshot used to render the statistics summary. */
+  data: StudyStatistics;
+}
+
+export function StatisticsSummary({ data }: StatisticsSummaryProps) {
   const [metric, setMetric] = useState<ActivityMeasure>("answers");
   return (
     <div className="grid min-w-0 grid-cols-1 border-b border-line @min-[900px]:grid-cols-[minmax(0,1fr)_268px]">

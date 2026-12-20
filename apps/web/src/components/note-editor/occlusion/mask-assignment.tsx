@@ -14,19 +14,20 @@ import {
 } from "@orbit/ui/components/ui/popover";
 import { maskAssignment, type Mask } from "./masks";
 
-export function MaskAssignment({
-  mask,
-  cards,
-  next,
-  disabled,
-  change,
-}: {
+interface MaskAssignmentProps {
+  /** Occlusion shape currently being edited. */
   mask: Mask;
+  /** Card identifiers in the selected scope. */
   cards: number[];
+  /** Next unused card number available for this mask. */
   next: number;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports the edited value to the owner. */
   change: (cards: number[]) => void;
-}) {
+}
+
+export function MaskAssignment({ mask, cards, next, disabled, change }: MaskAssignmentProps) {
   const [open, setOpen] = useState(false);
   function assign(cards: number[]) {
     change(cards);

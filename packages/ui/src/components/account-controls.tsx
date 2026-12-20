@@ -13,7 +13,14 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { Check, Copy, Pencil } from "lucide-react";
 import { useState, type ReactElement } from "react";
 
-export function AccountId({ id, desktopCode = false }: { id: string; desktopCode?: boolean }) {
+interface AccountIdProps {
+  /** Identifier for this account ID. */
+  id: string;
+  /** Whether to offer desktop pairing by code. */
+  desktopCode?: boolean;
+}
+
+export function AccountId({ id, desktopCode = false }: AccountIdProps) {
   const [state, setState] = useState(desktopCode ? "Copy desktop code" : "Copy account ID");
   return (
     <div className="flex items-center gap-2 rounded-lg border border-line bg-chrome px-3 py-1">
@@ -51,17 +58,18 @@ export function AccountId({ id, desktopCode = false }: { id: string; desktopCode
   );
 }
 
-export function EditName({
-  kind,
-  name,
-  description,
-  save,
-}: {
+interface EditNameProps {
+  /** Discriminator used to interpret this edit name. */
   kind: "device" | "passkey";
+  /** Name identifying this edit name. */
   name: string;
+  /** Supporting text that explains the choice. */
   description: string;
+  /** Persists the current edits. */
   save: (value: string) => Promise<boolean>;
-}) {
+}
+
+export function EditName({ kind, name, description, save }: EditNameProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -105,19 +113,20 @@ export function EditName({
   );
 }
 
-export function Confirm({
-  trigger,
-  title,
-  description,
-  action,
-  confirm,
-}: {
+interface ConfirmProps {
+  /** Control used to open the surface. */
   trigger: ReactElement;
+  /** Heading shown to the user. */
   title: string;
+  /** Supporting text that explains the choice. */
   description: string;
+  /** Primary action offered to the user. */
   action: string;
+  /** Accepts the pending operation. */
   confirm: () => void;
-}) {
+}
+
+export function Confirm({ trigger, title, description, action, confirm }: ConfirmProps) {
   return (
     <Dialog>
       <DialogTrigger render={trigger} />

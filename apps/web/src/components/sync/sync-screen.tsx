@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
@@ -16,7 +17,6 @@ import { useState } from "react";
 import { Cloud, RefreshCw } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { useSyncActivity } from "./use-sync-activity";
 import { ServerStatus } from "./server-status";
 import { SyncHistory } from "./sync-history";
@@ -25,13 +25,16 @@ import { SignInDialog } from "./sign-in-dialog";
 import { OrbitStatus } from "./orbit-status";
 
 const loadOverview = (_: unknown, signal?: AbortSignal) => request("syncOverview", {}, signal);
-export function SyncScreen({ profile, revision }: { profile: string; revision: number }) {
+interface SyncScreenProps {
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Version used to detect changes to the sync screen. */
+  revision: number;
+}
+
+export function SyncScreen({ profile, revision }: SyncScreenProps) {
   const [edits, setEdits] = useState(0);
-  const {
-    source,
-    fields: info,
-    error,
-  } = useBrowserDetails(loadOverview, profile, revision + ":" + edits);
+  const { source, data: info, error } = useAsyncRead(loadOverview, profile, revision + ":" + edits);
   const activity = useSyncActivity();
   const [failure, setFailure] = useState("");
   const active = activity.data?.collectionActive || activity.data?.mediaActive;

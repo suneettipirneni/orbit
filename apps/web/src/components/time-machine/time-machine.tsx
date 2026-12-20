@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { type Comparison, type TimeRange, type Commands } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -29,13 +29,18 @@ import { Timeline, dateRange } from "./timeline";
 import { Results } from "./results";
 
 type Overview = Commands["timeMachine"]["output"];
-type Props = {
+interface Props {
+  /** Set ID supplied when the view opens. */
   initialSetId?: string;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Version used to detect changes to the time machine. */
   revision: number;
+  /** Opens the matching cards in the browser. */
   browse: (ids: number[]) => void;
-};
+}
 const day = 86400000;
 const presets = ["Last hour", "Today", "7 days", "30 days"] as const;
 type Preset = (typeof presets)[number];
@@ -49,7 +54,7 @@ function windowOf(info: Overview, preset: Preset): TimeRange {
       : to - (preset === "Last hour" ? 3600000 : preset === "7 days" ? 7 * day : 30 * day);
   return { from, to };
 }
-export default function TimeMachine(props: Props) {
+export function TimeMachine(props: Props) {
   const [setId, scopeTo] = useState(props.initialSetId);
   const [version, reload] = useState(0);
   const { data, error } = useAsyncRead(load, setId, props.revision + "-" + version, {
@@ -88,12 +93,16 @@ export default function TimeMachine(props: Props) {
     </section>
   );
 }
-function Explorer({
-  info,
-  refresh,
-  scopeTo,
-  ...props
-}: Props & { info: Overview; refresh: () => void; scopeTo: (id?: string) => void }) {
+interface ExplorerProps extends Props {
+  /** Snapshot used to populate the details view. */
+  info: Overview;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
+  /** Restricts the view to the selected source. */
+  scopeTo: (id?: string) => void;
+}
+
+export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
   const [preset, choose] = useState<Preset>(info.setId ? "30 days" : "Today");
   const [custom, focus] = useState<TimeRange>();
   const [selection, select] = useState<TimeRange>();
@@ -108,16 +117,13 @@ function Explorer({
     query: "",
     page: 0,
   });
-  const input = useMemo(
-    () => ({
-      ...filters,
-      setId: info.setId,
-      collectionId: info.collectionId,
-      from: range.from,
-      to: range.to,
-    }),
-    [filters, info.setId, info.collectionId, range.from, range.to],
-  );
+  const input = {
+    ...filters,
+    setId: info.setId,
+    collectionId: info.collectionId,
+    from: range.from,
+    to: range.to,
+  };
   function change(next?: TimeRange) {
     select(next);
     filter((f) => ({ ...f, page: 0 }));
@@ -349,3 +355,5 @@ function Explorer({
     </>
   );
 }
+
+export default TimeMachine;

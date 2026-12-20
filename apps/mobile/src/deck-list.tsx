@@ -1,6 +1,8 @@
+import { joinDeckPath } from "@orbit/contracts";
+import { visitDeckTree } from "@orbit/study-sync/home";
 import { padContentWidth, useStudyLayout } from "./layout";
 import { DeckLink, study } from "./deck-link";
-import { memo, useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 
 import { Cover } from "./artwork";
@@ -19,24 +21,26 @@ import {
   s,
 } from "./ui";
 
-const QueueRow = memo(function QueueRow({
-  deck,
-  parent,
-  open,
-  toggle,
-}: {
+interface QueueRowProps {
+  /** Deck in scope for this operation. */
   deck: Deck;
-  parent: string;
+  /** Full deck path, including parent names. */
+  path: string;
+  /** Whether the queue row has parent. */
+  hasParent: boolean;
+  /** Whether the surface is currently visible. */
   open: boolean;
+  /** Switches the current selection or visibility. */
   toggle: (id: string) => void;
-}) {
+}
+
+export function QueueRow({ deck, path, hasParent, open, toggle }: QueueRowProps) {
   const count = due(deck);
-  const path = parent + deck.name;
-  const nested = deck.children.length > 0;
+  const hasChildren = deck.children.length > 0;
   return (
     <View>
       <View style={[s.row, { gap: 0, paddingRight: cardInset - 6, minHeight: 68 }]}>
-        {nested && (
+        {hasChildren && (
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
@@ -62,7 +66,7 @@ const QueueRow = memo(function QueueRow({
                 borderRadius: s.panel.borderRadius,
                 gap: 10,
                 paddingVertical: 13,
-                paddingLeft: nested ? 0 : parent ? 32 : cardInset,
+                paddingLeft: hasChildren ? 0 : hasParent ? 32 : cardInset,
                 paddingRight: 6,
               }}
             >
@@ -131,13 +135,32 @@ const QueueRow = memo(function QueueRow({
       </View>
     </View>
   );
-});
+}
 
-type Entry = { deck: Deck; parent: string; open: boolean };
+type Entry = { deck: Deck; path: string; depth: number; open: boolean };
 const deckKey = (item: Entry) => item.deck.deckId;
 
 // A single scroll owner keeps both top-level and expanded subdecks virtualized.
 // Disclosure state lives above the rows so recycling never closes a branch.
+interface DeckListProps {
+  /** Decks included in this deck list. */
+  decks: Deck[];
+  /** Parent entry in the hierarchy. */
+  parent?: string;
+  /** Search expression used to narrow the results. */
+  search?: string;
+  /** Content above the first deck row. */
+  listHeader: ReactNode;
+  /** Content above the main body. */
+  header: ReactNode;
+  /** Content below the main body. */
+  footer?: ReactNode;
+  /** Content to show when there are no matching items. */
+  empty?: ReactNode;
+  /** Use condensed spacing when space is limited. */
+  compact?: boolean;
+}
+
 export function DeckList({
   decks,
   parent = "",
@@ -147,38 +170,27 @@ export function DeckList({
   footer,
   empty,
   compact = false,
-}: {
-  decks: Deck[];
-  parent?: string;
-  search?: string;
-  listHeader: ReactNode;
-  header: ReactNode;
-  footer?: ReactNode;
-  empty?: ReactNode;
-  compact?: boolean;
-}) {
+}: DeckListProps) {
   const { pad } = useStudyLayout();
   const [state, setState] = useState({ search, toggled: new Set<string>() });
-  const toggle = useCallback(
-    (id: string) => {
-      setState((previous) => {
-        const toggled = new Set(previous.search === search ? previous.toggled : []);
-        if (toggled.has(id)) toggled.delete(id);
-        else toggled.add(id);
-        return { search, toggled };
-      });
-    },
-    [search],
-  );
+  const toggle = (id: string) => {
+    setState((previous) => {
+      const toggled = new Set(previous.search === search ? previous.toggled : []);
+      if (toggled.has(id)) toggled.delete(id);
+      else toggled.add(id);
+      return { search, toggled };
+    });
+  };
   const rows: Entry[] = [];
-  function visit(branch: Deck[], path: string) {
-    for (const deck of branch) {
+  visitDeckTree(
+    decks,
+    (deck, path, _ancestor, depth) => {
       const open = !!search !== (state.search === search && state.toggled.has(deck.deckId));
-      rows.push({ deck, parent: path, open });
-      if (open && deck.children.length) visit(deck.children, path + deck.name + "::");
-    }
-  }
-  visit(decks, parent);
+      rows.push({ deck, path, depth, open });
+      return open;
+    },
+    parent,
+  );
   return (
     <ScreenFrame>
       <FlatList
@@ -224,39 +236,43 @@ export function DeckList({
               listHeader
             ) : (
               <View
-                style={[
-                  s.line,
-                  { marginLeft: item.parent === parent ? cardInset + 56 : cardInset },
-                ]}
+                style={[s.line, { marginLeft: item.depth === 0 ? cardInset + 56 : cardInset }]}
               />
             )}
-            <QueueRow {...item} toggle={toggle} />
+            <QueueRow
+              deck={item.deck}
+              path={item.path}
+              open={item.open}
+              hasParent={!!parent || item.depth > 0}
+              toggle={toggle}
+            />
           </View>
         )}
       />
     </ScreenFrame>
   );
 }
-export function Queue({
-  decks,
-  query,
-  available,
-  resetFilter,
-  header,
-  footer,
-}: {
+interface QueueProps {
+  /** Content above the main body. */
   header: ReactNode;
+  /** Content below the main body. */
   footer: ReactNode;
+  /** Decks included in this queue. */
   decks: Deck[];
+  /** Search expression used to select matching records. */
   query: string;
+  /** Whether the requested operation is currently possible. */
   available: boolean;
+  /** Restores the default filter. */
   resetFilter: () => void;
-}) {
+}
+
+export function Queue({ decks, query, available, resetFilter, header, footer }: QueueProps) {
   const needle = query.trim().toLowerCase();
   function matching(branch: Deck[], path = ""): Deck[] {
     return branch.flatMap((deck) => {
-      const name = path + deck.name;
-      const children = matching(deck.children, name + "::");
+      const name = joinDeckPath(path, deck.name);
+      const children = matching(deck.children, name);
       if (!children.length && (!name.toLowerCase().includes(needle) || (available && !due(deck))))
         return [];
       return [{ ...deck, children }];

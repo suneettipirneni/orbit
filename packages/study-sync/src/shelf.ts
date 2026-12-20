@@ -11,7 +11,9 @@ export type StudySet = {
 
 export interface StudySetOwner {
   // null denotes a paired profile. An absent local row is represented by {}.
+  /** Reads the local membership for a study set. */
   localMembership(name: string): Promise<string>;
+  /** Updates which records belong to a study set. */
   editMembership(request: string): Promise<void>;
 }
 

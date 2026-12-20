@@ -1,11 +1,10 @@
-import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
+import { launchDesktop, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
-import { _electron } from "playwright-core";
 import { seedBrowserToggles } from "../../../packages/collection/test/fixtures/browser-toggles.ts";
 import { verifyBrowserHistorySequence } from "./browser-history-sequence.ts";
 const profile = await mkdtemp(join(tmpdir(), "orbit-browser-toggle-"));
@@ -13,10 +12,7 @@ try {
   await mkdir(join(profile, "User 1"));
   const path = join(profile, "User 1", "collection.anki2");
   const [a, b, c, d, out] = seedBrowserToggles(path);
-  const app = await _electron.launch({
-    ...desktopLaunch,
-    env: { ...process.env, ORBIT_DATA_DIR: profile },
-  });
+  const app = await launchDesktop(profile);
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const page = await app.firstWindow();

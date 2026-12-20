@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { isFilteredDeckKind } from "@orbit/anki-renderer/node";
+import { isFilteredDeckKind } from "@orbit/anki.js/node";
 import { orderedNames } from "./ordered-names.ts";
 
 export function regularDecks(db: DatabaseSync) {

@@ -1,15 +1,16 @@
 import { Button } from "@orbit/ui/button";
 import { Files, SquareDashedMousePointer } from "lucide-react";
 
-export function SelectionCommands({
-  busy,
-  invert,
-  selectNotes,
-}: {
+interface SelectionCommandsProps {
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Reverses the current selection. */
   invert: () => void;
+  /** Selects the notes to use. */
   selectNotes: () => void;
-}) {
+}
+
+export function SelectionCommands({ busy, invert, selectNotes }: SelectionCommandsProps) {
   return (
     <>
       <Button

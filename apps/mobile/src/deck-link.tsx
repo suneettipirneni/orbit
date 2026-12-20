@@ -15,15 +15,16 @@ export function study(deck: Deck) {
   });
 }
 
-export function DeckLink({
-  deck,
-  path,
-  children,
-}: {
+interface DeckLinkProps {
+  /** Deck in scope for this operation. */
   deck: Deck;
+  /** Full deck path, including parent names. */
   path: string;
+  /** Content rendered inside this component. */
   children: ReactElement;
-}) {
+}
+
+export function DeckLink({ deck, path, children }: DeckLinkProps) {
   const routes = useDeckRoutes();
   const count = due(deck);
   return (
@@ -55,15 +56,16 @@ export function DeckLink({
   );
 }
 
-export function EditCoverButton({
-  deck,
-  path: suppliedPath,
-  children,
-}: {
+interface EditCoverButtonProps {
+  /** Deck in scope for this operation. */
   deck: Deck;
+  /** Full deck path, including parent names. */
   path?: string;
+  /** Content rendered inside this component. */
   children?: ReactElement;
-}) {
+}
+
+export function EditCoverButton({ deck, path: suppliedPath, children }: EditCoverButtonProps) {
   const path = suppliedPath ?? deck.name;
   const diameter = children ? 28 : 36;
   return (

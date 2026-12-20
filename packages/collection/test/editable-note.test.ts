@@ -1,11 +1,10 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { EditableNote, EditTarget } from "@orbit/contracts";
-import { clozeFieldOrdinals } from "@orbit/anki-renderer/node/template";
+import { clozeFieldOrdinals } from "@orbit/anki.js/node/template";
 import { readEditableNote } from "../src/editable-note.ts";
 import { python, root, startEngine } from "./legacy-engine.ts";
 
@@ -24,8 +23,7 @@ test("cloze editor fields follow front-template replacements, including Anki's c
 });
 
 test("editable notes match Anki for note and card targets and protect saves from stale drafts", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-editable-note-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const expected: [EditTarget, EditableNote][] = JSON.parse(
     execFileSync(python, [join(import.meta.dirname, "fixtures/editable-note.py"), path], {

@@ -13,17 +13,18 @@ import { ImportSettings } from "./import-settings";
 import { ContentPreview } from "./content-preview";
 import { FieldMapping } from "./field-mapping";
 
-export function TextImport({
-  initial,
-  decks,
-  choose,
-  close,
-}: {
+interface TextImportProps {
+  /** Starting value before any local edits. */
   initial: TextPreview;
+  /** Decks included in this text import. */
   decks: DeckRow[];
+  /** Reports the chosen item to the owner. */
   choose: () => void;
+  /** Dismisses the current surface. */
   close: () => void;
-}) {
+}
+
+export function TextImport({ initial, decks, choose, close }: TextImportProps) {
   const { s, setOptions, parse, finish } = useTextImport(initial, close);
   return (
     <div className="content text-import @container flex min-h-0 flex-col overflow-hidden">

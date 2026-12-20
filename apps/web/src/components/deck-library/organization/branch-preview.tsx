@@ -1,15 +1,16 @@
 import type { DeckOrganization, DeckRow } from "@orbit/contracts";
 import { CornerDownRight } from "lucide-react";
 
-export function BranchPreview({
-  source,
-  path,
-  decks,
-}: {
+interface BranchPreviewProps {
+  /** Original branch preview input before local changes. */
   source: DeckOrganization;
+  /** Full deck path, including parent names. */
   path: string;
+  /** Decks included in this branch preview. */
   decks: DeckRow[];
-}) {
+}
+
+export function BranchPreview({ source, path, decks }: BranchPreviewProps) {
   const counts = new Map(decks.map((deck) => [deck.id, deck.total]));
   const total = source.descendants.length;
   return (

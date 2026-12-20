@@ -1,3 +1,4 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -7,12 +8,7 @@ import { openCollection } from "@orbit/anki.js";
 import { batchOptimizationCommands } from "../src/native/decks/batch-optimization.ts";
 
 test("batch optimization requires FSRS, stages empty history without writes and honors cancellation", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-batch-fit-"));
-  const core = openCollection(join(directory, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const api = batchOptimizationCommands(core);
   await assert.rejects(api.optimizeAllPresets({ deckId: 1 }), /Enable FSRS/);
   const source = core.invoke<{ allConfig: { config: object }[] }>("GetDeckConfigsForUpdate", {
@@ -57,13 +53,7 @@ test("batch optimization requires FSRS, stages empty history without writes and 
 
 test("batch fitting stages real weights, applies once and preserves deck assignment through undo", async (t) => {
   const { seedHistory } = await import("./fsrs-history.ts");
-  const directory = await mkdtemp(join(tmpdir(), "orbit-batch-history-"));
-  const path = join(directory, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   type Source = {
     currentDeck: { configId: string };
     allConfig: { config: { id: string; name: string; config: { fsrsParams6: number[] } } }[];
@@ -115,8 +105,7 @@ test("batch fitting stages real weights, applies once and preserves deck assignm
   core.invoke("Redo");
   assert.deepEqual(read(), saved);
   assert.deepEqual(date(), savedDate);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   assert.deepEqual(read(), saved);
   assert.deepEqual(date(), savedDate);
 });
@@ -162,12 +151,7 @@ test("batch worker jobs can be canceled and retried without saving partial resul
 
 test("batch respects each saved training scope and preserves failed presets", async (t) => {
   const { seedHistory } = await import("./fsrs-history.ts");
-  const directory = await mkdtemp(join(tmpdir(), "orbit-batch-scopes-"));
-  const core = openCollection(join(directory, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   type Preset = {
     id: string;
     name: string;
@@ -227,12 +211,7 @@ test("batch respects each saved training scope and preserves failed presets", as
 
 test("batch matches Anki's full relearning-step count for long saved steps", async (t) => {
   const { seedHistory } = await import("./fsrs-history.ts");
-  const directory = await mkdtemp(join(tmpdir(), "orbit-batch-steps-"));
-  const core = openCollection(join(directory, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   type Config = { id: string; config: { fsrsParams6: number[]; relearnSteps: number[] } };
   const read = () =>
     core.invoke<{ allConfig: { config: Config }[]; defaults: Config }>("GetDeckConfigsForUpdate", {
@@ -258,12 +237,7 @@ test("batch matches Anki's full relearning-step count for long saved steps", asy
 });
 
 test("batch date and parameters roll back together when native validation fails", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-batch-rollback-"));
-  const core = openCollection(join(directory, "collection.anki2"), { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(directory, { recursive: true, force: true });
-  });
+  const { core } = await testCollection(t);
   const read = () =>
     core.invoke<{ allConfig: { config: { config: { fsrsParams6: number[] } } }[] }>(
       "GetDeckConfigsForUpdate",

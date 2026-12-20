@@ -12,15 +12,16 @@ import {
 } from "@orbit/ui/components/ui/table";
 import { entryKey, type CatalogEntry } from "./catalog-entry";
 
-export function LibraryTable({
-  entries,
-  selected,
-  choose,
-}: {
+interface LibraryTableProps {
+  /** Items returned in this page. */
   entries: CatalogEntry[];
+  /** Current selection in the library table. */
   selected?: string;
+  /** Reports the chosen item to the owner. */
   choose: (entry: CatalogEntry) => void;
-}) {
+}
+
+export function LibraryTable({ entries, selected, choose }: LibraryTableProps) {
   const templates = entries[0]?.index >= 0;
   const largest = entries.reduce((max, { type }) => Math.max(max, type.notes), 0);
   return (

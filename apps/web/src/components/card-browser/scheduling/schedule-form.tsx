@@ -8,17 +8,18 @@ import { PositionFields } from "./position-fields";
 import type { ScheduleScope } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { modes, type Action, type useScheduleDraft } from "./use-schedule-draft";
-export function ScheduleForm({
-  scope,
-  draft,
-  disabled,
-  save,
-}: {
+interface ScheduleFormProps {
+  /** Restricts which records the operation can affect. */
   scope: ScheduleScope;
+  /** Unsaved changes being edited. */
   draft: ReturnType<typeof useScheduleDraft>;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Persists the current edits. */
   save: () => void;
-}) {
+}
+
+export function ScheduleForm({ scope, draft, disabled, save }: ScheduleFormProps) {
   const { d, patch } = draft;
   return (
     <form

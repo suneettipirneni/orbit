@@ -52,7 +52,7 @@ Use the native Mac system family, with bundled Inter and system sans fallbacks. 
 - Use `ProgressRing` with a visible value for true retention. Count active days from dates with one or more answers. Use the selected date range and deck for both metrics.
 - Collection maintenance can collapse independently. Keep Sync and Settings in the desktop footer. A pinned deck with available cards offers a direct study action on hover and keyboard focus.
 - Pair scheduling marks with text. Pair ratings with labels, icons, intervals and keyboard hints. Retention bars use eligible reviews within each cohort. An empty cohort has no percentage.
-- Apply the study palette only to unmodified stock templates. The isolated frame in `packages/anki-renderer/frame/study-face.css` follows the host color scheme. Keep authored templates, user fonts, math and code formatting intact.
+- Apply the study palette only to unmodified stock templates. The isolated frame in `packages/anki.js/frame/study-face.css` follows the host color scheme. Keep authored templates, user fonts, math and code formatting intact.
 
 ## Motion and deck identity
 

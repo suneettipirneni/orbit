@@ -3,7 +3,7 @@ import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
-import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
+import { writeDeckPackage } from "@orbit/anki.js/node";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { transferCommands } from "../../../packages/collection/src/native/transfers/index.ts";

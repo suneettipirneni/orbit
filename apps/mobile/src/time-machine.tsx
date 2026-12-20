@@ -1,5 +1,5 @@
 import { Choice } from "./history-choice";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { cardKey, type CardRef } from "@orbit/contracts/study-sets";
 import { DatePicker, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
@@ -13,23 +13,24 @@ import { useChangeSearch } from "./use-change-search";
 import { category, historyWindow, type HistoricalChange } from "./history-window";
 export type { HistoricalChange } from "./history-window";
 const durations = { "1 hour": 1, "24 hours": 24, "7 days": 168, "30 days": 720 };
-export function TimeMachine({
-  events,
-  sets,
-  review,
-  clear,
-}: {
+interface TimeMachineProps {
+  /** Handlers shared by the rendered rows. */
   events: HistoricalChange[];
+  /** Study sets available to the current profile. */
   sets: { name: string; refs: CardRef[] }[];
+  /** Opens the selected cards for review. */
   review: (refs: CardRef[]) => void;
+  /** Clears the current selection or value. */
   clear: () => void;
-}) {
+}
+
+export function TimeMachine({ events, sets, review, clear }: TimeMachineProps) {
   const [query, search] = useState("");
   const result = useChangeSearch(query);
   const [now] = useState(Date.now);
   const [setName, scopeTo] = useState("");
   const selected = sets.find((set) => set.name === setName);
-  const members = useMemo(() => selected && new Set(selected.refs.map(cardKey)), [selected]);
+  const members = selected && new Set(selected.refs.map(cardKey));
   const [hours, setHours] = useState(24);
   const [bucket, pick] = useState<number>();
   const [net, toggle] = useState(true);

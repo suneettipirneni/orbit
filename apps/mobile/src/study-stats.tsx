@@ -26,17 +26,18 @@ import { names, color, phases, glassAvailable } from "./ui";
 const transition = Animation.easeOut({ duration: 0.25 });
 const phaseIcons = ["sparkles", "book.fill", "arrow.triangle.2.circlepath"] as const;
 
-export function StudyStats({
-  counts,
-  answers,
-  remaining,
-  solid,
-}: {
+interface StudyStatsProps {
+  /** Use an opaque surface when transparency is unavailable. */
   solid: boolean;
+  /** Totals grouped by category. */
   counts: number[];
+  /** Number of answers in the current scope. */
   answers: number;
+  /** Number of items still to process. */
   remaining: number;
-}) {
+}
+
+export function StudyStats({ counts, answers, remaining, solid }: StudyStatsProps) {
   const glass = glassAvailable && !solid;
   const reduced = useReducedMotion();
   const progress = answers / Math.max(1, answers + remaining);

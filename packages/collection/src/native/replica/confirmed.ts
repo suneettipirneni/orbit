@@ -11,7 +11,7 @@
 // normal sync path, even if the publisher has been offline for months.
 import { join } from "node:path";
 import { openCollection } from "@orbit/anki.js";
-import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
+import { snapshotAnkiDatabase } from "@orbit/anki.js/node/snapshot";
 import { createRelayAdapter, syncRecovery } from "@orbit/sync-client";
 import { replica } from "../orbit-sync.ts";
 

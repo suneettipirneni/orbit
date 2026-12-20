@@ -7,6 +7,27 @@ import { SidebarGroup, SidebarGroupLabel } from "@orbit/ui/components/ui/sidebar
 import { SourceTree } from "./source-tree";
 import type { MoveSource } from "./use-source-drag";
 import { visibleSources, type SourceNode } from "./source-nodes";
+interface SourcePanelProps {
+  /** Hierarchy shown in the sidebar. */
+  tree: ReturnType<typeof useSourceTree>;
+  /** Read started by the owner for this view. */
+  source: Promise<unknown>;
+  /** Children available at this level. */
+  nodes: SourceNode[];
+  /** Reports the chosen item to the owner. */
+  choose: (node: SourceNode, event: MouseEvent) => void;
+  /** Current selection in the source panel. */
+  selected?: string;
+  /** Failure to report for the current operation. */
+  error?: string;
+  /** Commands exposed to keyboard and menu navigation. */
+  commands?: string;
+  /** Opens management actions for the selected source. */
+  manage?: (node: SourceNode, trigger: HTMLElement) => void;
+  /** Moves a source within the tree. */
+  move?: MoveSource;
+}
+
 export function SourcePanel({
   tree,
   source,
@@ -17,17 +38,7 @@ export function SourcePanel({
   commands,
   manage,
   move,
-}: {
-  tree: ReturnType<typeof useSourceTree>;
-  source: Promise<unknown>;
-  nodes: SourceNode[];
-  choose: (node: SourceNode, event: MouseEvent) => void;
-  selected?: string;
-  error?: string;
-  commands?: string;
-  manage?: (node: SourceNode, trigger: HTMLElement) => void;
-  move?: MoveSource;
-}) {
+}: SourcePanelProps) {
   const [state, dispatch] = tree;
   const rows = visibleSources(nodes, state.expanded, "");
   return (

@@ -11,15 +11,16 @@ import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
 
 const families = ["Arial", "Inter", "Helvetica", "Georgia", "Times New Roman", "Menlo"];
 
-export function FontFamilyField({
-  value,
-  change,
-  disabled,
-}: {
+interface FontFamilyFieldProps {
+  /** Current value presented by the control. */
   value: string;
+  /** Reports the edited value to the owner. */
   change: (value: string) => void;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
-}) {
+}
+
+export function FontFamilyField({ value, change, disabled }: FontFamilyFieldProps) {
   const id = useId();
   return (
     <Field className="min-w-0">

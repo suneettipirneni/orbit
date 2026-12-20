@@ -12,13 +12,19 @@ export type Turn = {
 export const grades = ["again", "hard", "good", "easy"] as const;
 export type Grade = (typeof grades)[number];
 export interface ReviewProgress {
+  /** Number of answers in the current scope. */
   answers: number;
+  /** Answers retained for comparison after synchronization. */
   retainedAnswers: number;
 }
 interface Page {
+  /** Current review turn. */
   turn?: Turn;
+  /** Steps included in this page. */
   steps: number[];
+  /** Identifier of the card awaiting review. */
   queuedCardID?: string;
+  /** Work completed so far. */
   progress?: ReviewProgress;
 }
 

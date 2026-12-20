@@ -6,10 +6,15 @@ import {
 } from "@orbit/contracts";
 
 export interface FsrsDraft {
+  /** Whether this behavior is active. */
   enabled?: boolean;
+  /** Apply scheduling changes from filtered study. */
   reschedule?: boolean;
+  /** Whether to run the scheduler health check. */
   healthCheck?: boolean;
+  /** Scheduling preset associated with this deck. */
   preset?: string;
+  /** Deck name or path in the collection. */
   deck?: string;
 }
 function validPercentText(text: string) {

@@ -18,16 +18,23 @@ export interface ConflictRating {
 }
 
 export interface ConflictEntry extends OperationConflict {
+  /** Discriminator used to interpret this conflict entry. */
   kind: "note" | "review" | "search" | "import" | "other";
   /** Counts cover the entire operation. Only short front-field excerpts reach the UI. */
   batch?: { notes: number; cards: number; sample: string[] };
+  /** Record affected by the conflict. */
   subject?: string;
+  /** Short explanation displayed beside the item. */
   caption?: string | null;
   /** Existing destination for a new note whose original deck was removed. */
   restoreDeck?: string;
+  /** Tables affected by the change. */
   tables: string[];
+  /** Field differences shown in the comparison. */
   fields: { name: string; base: string | null; current: string | null; retained: string | null }[];
+  /** Value currently in the collection. */
   current?: ConflictRating | null;
+  /** Alternative preserved for comparison. */
   retained?: ConflictRating;
   /** Complete alternative in schedule order, present for linked answers. */
   retainedReviews?: ConflictRating[];
@@ -36,9 +43,13 @@ export interface ConflictEntry extends OperationConflict {
 }
 
 export interface ConflictDescription {
+  /** Heading shown to the user. */
   title: string;
+  /** Note fields in schema order. */
   fields: ConflictEntry["fields"];
+  /** Reason for the reported result. */
   explanation: string;
+  /** Representative example shown before applying the change. */
   sample?: string;
 }
 

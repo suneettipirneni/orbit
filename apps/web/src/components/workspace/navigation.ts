@@ -15,20 +15,35 @@ export type Screen =
   | "Backups"
   | "Collection tools";
 export interface Navigation {
+  /** Active workspace destination. */
   screen: Screen;
+  /** Results of the latest media check. */
   mediaReport?: MediaCheck;
+  /** Identifier of the filtered deck. */
   filteredDeckId?: number;
+  /** Current selection in the navigation. */
   selected?: number;
+  /** Identifier of the history set. */
   historySetId?: string;
+  /** Study set used to scope the current search. */
   studySet?: StudySetEntry;
+  /** Query to apply when opening the card browser. */
   cardQuery?: string;
+  /** State used to restore a previous browser visit. */
   browserVisit?: number;
+  /** Whether the browser lists cards or notes. */
   browserMode?: "cards" | "notes";
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
+  /** Whether the details panel is visible. */
   detailsOpen: boolean;
+  /** Whether creation is in progress. */
   creating: boolean;
+  /** Whether the field manager is open. */
   managingFields?: boolean;
+  /** Whether card details are visible. */
   cardInfo?: boolean;
+  /** Whether the saved searches panel is visible. */
   searchesOpen?: boolean;
 }
 export type NavigationAction =

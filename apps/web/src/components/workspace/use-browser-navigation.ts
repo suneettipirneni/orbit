@@ -4,6 +4,9 @@ import type { NavigationAction } from "./navigation";
 export function useBrowserNavigation(dispatchAction: Dispatch<NavigationAction>) {
   const dispatch = useEffectEvent(dispatchAction);
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     let waiting: MutationObserver | undefined;
     function browse(event: Event) {
       const query =
@@ -27,10 +30,10 @@ export function useBrowserNavigation(dispatchAction: Dispatch<NavigationAction>)
         });
       } else open();
     }
-    window.addEventListener("orbit:browse", browse);
+    window.addEventListener("orbit:browse", browse, { signal });
     return () => {
+      controller.abort();
       waiting?.disconnect();
-      window.removeEventListener("orbit:browse", browse);
     };
   }, []);
 }

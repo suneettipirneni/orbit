@@ -1,7 +1,12 @@
 import { useId, type CSSProperties } from "react";
 import type { DeckArt } from "@orbit/contracts";
 
-type SceneProps = Pick<DeckArt, "scene"> & { large: boolean; printed: boolean };
+interface SceneProps extends Pick<DeckArt, "scene"> {
+  /** Use the larger presentation. */
+  large: boolean;
+  /** Render artwork using the printed style. */
+  printed: boolean;
+}
 
 const suns = {
   peaks: [65, 35, 10],
@@ -11,7 +16,7 @@ const suns = {
   city: [27, 50, 12],
 };
 
-function Sky({ scene, large }: SceneProps) {
+export function Sky({ scene, large }: SceneProps) {
   const [x, y, radius] = suns[scene as keyof typeof suns];
   return (
     <>
@@ -37,7 +42,12 @@ function Sky({ scene, large }: SceneProps) {
   );
 }
 
-function Hills({ large }: { large: boolean }) {
+interface HillsProps {
+  /** Use the larger presentation. */
+  large: boolean;
+}
+
+export function Hills({ large }: HillsProps) {
   return (
     <>
       <path fill="var(--far)" d="M0 51q10-3 19 1t19 2q12-6 25-5t27-7v70H0Z" />
@@ -55,7 +65,7 @@ function Hills({ large }: { large: boolean }) {
     </>
   );
 }
-function Waves({ large }: { large: boolean }) {
+export function Waves({ large }: HillsProps) {
   return (
     <>
       <path fill="var(--far)" d="M0 61q12-4 24 0t25-1l41-3v53H0Z" />
@@ -89,7 +99,7 @@ function Waves({ large }: { large: boolean }) {
   );
 }
 
-function City({ large }: { large: boolean }) {
+export function City({ large }: HillsProps) {
   return (
     <>
       <path
@@ -123,7 +133,7 @@ function City({ large }: { large: boolean }) {
   );
 }
 
-function Pines({ large }: { large: boolean }) {
+export function Pines({ large }: HillsProps) {
   const pine =
     "M0 0l1 7 1 2-1 .2 2 4-1.5-.4 3 5-2.7-.9 2 4 2 1-3-.5 3 5-3-1 2 4 3 2-5-1 2 4 4 2-5-1 2 3 4 2-9-2v6h-2v-6l-8 2 4-4-3 1 4-6-4 1 5-6-3 1 3-6-3 1 4-5-2 .5 3-5-2 .6 2-4-1 .2 1-3Z";
   return (
@@ -145,7 +155,7 @@ function Pines({ large }: { large: boolean }) {
   );
 }
 
-function Valley({ large, scene }: SceneProps) {
+export function Valley({ large, scene }: SceneProps) {
   return (
     <>
       <path fill="var(--far)" d="M0 55 12 45 17 47 24 42 52 58 63 52 73 47 77 48 90 38V82H0Z" />
@@ -199,7 +209,12 @@ function Valley({ large, scene }: SceneProps) {
 }
 
 // Local gradient IDs keep decks in a shared document independent of one another.
-function Light({ id }: { id: string }) {
+interface LightProps {
+  /** Identifier for this light. */
+  id: string;
+}
+
+export function Light({ id }: LightProps) {
   return (
     <defs>
       <radialGradient id={id + "sun"}>

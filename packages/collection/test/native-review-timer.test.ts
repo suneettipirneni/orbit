@@ -1,21 +1,12 @@
+import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { openCollection } from "@orbit/anki.js";
-import { studyScheduler } from "../../anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { presetCommands } from "../src/native/decks/presets.ts";
 import { filteredCommands } from "../src/native/decks/filtered.ts";
 
 test("review timer preferences persist and follow the home preset inside a filtered deck", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-review-timer-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
   const note = core.invoke<{ fields: string[] }>("NewNote", { ntid });
   note.fields = ["Timer question", "Timer answer"];
@@ -56,8 +47,7 @@ test("review timer preferences persist and follow the home preset inside a filte
     stopOnAnswer: true,
     limitSeconds: 7,
   });
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   const reopened = studyScheduler(core);
   reopened.schedulerDeck({ deckId: id });
   assert.deepEqual(reopened.schedulerQueue({ deckId: id })!.timer, {

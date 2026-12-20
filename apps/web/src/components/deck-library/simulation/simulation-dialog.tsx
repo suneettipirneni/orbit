@@ -30,15 +30,16 @@ import { Assumptions, readAssumptions, type Draft } from "./assumptions";
 import { Forecast } from "./forecast";
 import { useSimulation } from "./use-simulation";
 import { RetentionEstimate } from "./retention-estimate";
-export function SimulationDialog({
-  source,
-  disabled,
-  runAction,
-}: {
+interface SimulationDialogProps {
+  /** Original simulation dialog input before local changes. */
   source: DeckPresets;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Starts work through the shared action controller. */
   runAction: RunAction;
-}) {
+}
+
+export function SimulationDialog({ source, disabled, runAction }: SimulationDialogProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -78,15 +79,16 @@ export function SimulationDialog({
     </>
   );
 }
-function SimulationForm({
-  source,
-  close,
-  runAction,
-}: {
+interface SimulationFormProps {
+  /** Original simulation form input before local changes. */
   source: DeckPresets;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Starts work through the shared action controller. */
   runAction: RunAction;
-}) {
+}
+
+export function SimulationForm({ source, close, runAction }: SimulationFormProps) {
   const preset = source.presets.find((p) => p.id === source.assigned)!;
   const [draft, patch] = useReducer(
     (state: Draft, patch: Partial<Draft>) => ({ ...state, ...patch }),

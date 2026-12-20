@@ -3,15 +3,16 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { Input } from "@orbit/ui/components/ui/input";
 import { CollectionFilterValue } from "./collection-filter-value";
 import { operators, choices, dayWindow, numeric, type Rule } from "./expression";
-export function RuleValue({
-  value,
-  change,
-  inline = false,
-}: {
+interface RuleValueProps {
+  /** Current value presented by the control. */
   value: Rule;
+  /** Reports the edited value to the owner. */
   change: (rule: Rule) => void;
+  /** Render in the surrounding flow. */
   inline?: boolean;
-}) {
+}
+
+export function RuleValue({ value, change, inline = false }: RuleValueProps) {
   const { field } = value;
   return (
     <>

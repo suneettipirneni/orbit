@@ -2,7 +2,7 @@ import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, CustomStudyResult } from "@orbit/contracts";
 import { config } from "../config.ts";
 import { studyTiming } from "../library.ts";
-import { branch, deckNames } from "./branches.ts";
+import { branch, deckInfo, deckNames } from "./branches.ts";
 import { ticketBook, undo, undoStatus, canUndo, type Applied } from "./tickets.ts";
 
 type Tags = { name: string; include: boolean; exclude: boolean }[];
@@ -13,8 +13,11 @@ const modes = {
   ahead: "reviewAheadDays",
   preview: "previewDays",
 } as const;
-function count(core: CoreCollection, id: number) {
-  const homes = JSON.stringify([id, ...branch(core, id).children.map((d) => d.id)]);
+function branchIds(deck: ReturnType<typeof branch>) {
+  return JSON.stringify([deck.id, ...deck.children.map((child) => child.id)]);
+}
+
+function count(core: CoreCollection, homes: string) {
   return Number(
     core.query(
       "SELECT count(*) FROM cards WHERE did IN(SELECT value FROM json_each(?)) OR odid IN(SELECT value FROM json_each(?))",
@@ -27,7 +30,7 @@ export function customStudyCommands(core: CoreCollection) {
     moduleIndex: 9,
     messageIndex: 10,
   }).val;
-  const previous = () => deckNames(core).find((d) => d.path === sessionName)?.id;
+  const previous = (snapshot = deckNames(core)) => snapshot.find((d) => d.path === sessionName)?.id;
   const plans = ticketBook<
     {
       id: number;
@@ -41,7 +44,8 @@ export function customStudyCommands(core: CoreCollection) {
   >("Custom study");
   return {
     customStudyOptions({ deckId }: { deckId: number }) {
-      const deck = branch(core, deckId);
+      const snapshot = deckNames(core);
+      const deck = branch(core, deckId, snapshot);
       if (deck.filtered) throw Error("Choose a regular deck for custom study.");
       const defaults = core.invoke<{
         tags: Tags;
@@ -53,9 +57,9 @@ export function customStudyCommands(core: CoreCollection) {
         availableReviewInChildren: number;
       }>("CustomStudyDefaults", { deckId });
       const tags = new Map(defaults.tags.map((t) => [t.name, t]));
-      const existing = previous();
+      const homes = branchIds(deck);
+      const existing = previous(snapshot);
       if (existing) {
-        const homes = JSON.stringify([deckId, ...deck.children.map((d) => d.id)]);
         const rows = core.query(
           "SELECT DISTINCT n.tags FROM cards c JOIN notes n ON c.nid=n.id WHERE c.did=? AND c.odid IN(SELECT value FROM json_each(?))",
           [existing, homes],
@@ -80,9 +84,9 @@ export function customStudyCommands(core: CoreCollection) {
           tags: new Set(tags.keys()),
         }),
         path: deck.path,
-        total: count(core, deckId),
+        total: count(core, homes),
         sessionName,
-        existingSession: !!existing && branch(core, existing).filtered,
+        existingSession: !!existing && deckInfo(core, existing).filtered,
         newLimit: defaults.extendNew,
         reviewLimit: defaults.extendReview,
         newCards: [defaults.availableNew, defaults.availableNewInChildren],
@@ -113,7 +117,7 @@ export function customStudyCommands(core: CoreCollection) {
         if (plan.undone || choice !== plan.choice)
           throw Error("Reopen Custom study to make another change.");
       } else {
-        const deck = branch(core, plan.id);
+        const deck = deckInfo(core, plan.id);
         if (deck.filtered || deck.path !== plan.path || studyTiming(core).today !== plan.day)
           throw Error("The source deck or study day changed. Reopen Custom study.");
         const limit = input.mode === "newLimit" || input.mode === "reviewLimit";
@@ -123,7 +127,8 @@ export function customStudyCommands(core: CoreCollection) {
         core.invoke("CustomStudy", req);
         const deckId = limit ? plan.id : Number(core.invoke<{ id: string }>("GetCurrentDeck").id);
         plan.choice = choice;
-        plan.result = { deckId, path: branch(core, deckId).path, cards: count(core, deckId) };
+        const result = branch(core, deckId);
+        plan.result = { deckId, path: result.path, cards: count(core, branchIds(result)) };
         const after = undoStatus(core).lastStep;
         if (after !== before) plan.step = after;
       }

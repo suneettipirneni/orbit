@@ -10,15 +10,16 @@ const measures = [
   { value: "milliseconds", label: "Review time", icon: Clock3, format: duration },
 ] as const;
 
-export function HistoryMetrics({
-  data,
-  measure,
-  change,
-}: {
+interface HistoryMetricsProps {
+  /** Snapshot used to render the history metrics. */
   data: Pick<StudyStatistics, "history" | "added" | "learn" | "relearn">;
+  /** Quantity plotted by the activity view. */
   measure: ActivityMeasure;
+  /** Reports the edited value to the owner. */
   change: (measure: ActivityMeasure) => void;
-}) {
+}
+
+export function HistoryMetrics({ data, measure, change }: HistoryMetricsProps) {
   const track = useSelectionTrack<HTMLDivElement>(measure);
   const activeDays = data.history.filter((day) => sum(day.answers) > 0).length;
   return (

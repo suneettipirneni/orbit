@@ -2,17 +2,23 @@ import { Button } from "@orbit/ui/button";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "@orbit/ui/components/ui/field";
 import type { usePresetOptimization } from "./use-preset-optimization";
 
+interface OptimizationFieldProps {
+  /** Current state of the optimization field. */
+  state: ReturnType<typeof usePresetOptimization>["state"];
+  /** Days since the last FSRS parameter fit. */
+  daysSinceOptimization: number;
+  /** Items that cannot be included in the operation. */
+  unavailable: string;
+  /** Fits scheduling parameters to review history. */
+  optimize: () => void;
+}
+
 export function OptimizationField({
   state,
   daysSinceOptimization,
   unavailable,
   optimize,
-}: {
-  state: ReturnType<typeof usePresetOptimization>["state"];
-  daysSinceOptimization: number;
-  unavailable: string;
-  optimize: () => void;
-}) {
+}: OptimizationFieldProps) {
   let description = unavailable || "Fit scheduling parameters to this preset’s review history.";
   if (state.phase === "running") description = "Fitting parameters on this device…";
   if (state.phase === "stopped") description = "Optimization stopped.";

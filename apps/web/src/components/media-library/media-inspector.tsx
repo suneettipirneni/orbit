@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -8,10 +9,28 @@ import type { MediaFile } from "@orbit/contracts";
 import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { dateTime, fileSize } from "../backups/format";
 import { AttachmentPlayer } from "../note-editor/attachment-player";
 import { MediaArt } from "./media-art";
+
+interface MediaInspectorProps {
+  /** File selected for this operation. */
+  file: MediaFile;
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Version used to detect changes to the media inspector. */
+  revision: number;
+  /** Use the layout with room for adjacent panes. */
+  wide: boolean;
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Dismisses the current surface. */
+  close: () => void;
+  /** Opens the matching cards in the browser. */
+  browse: (query: string) => void;
+  /** Starts replacement of the selected media file. */
+  replace: () => void;
+}
 
 export function MediaInspector({
   file,
@@ -22,21 +41,12 @@ export function MediaInspector({
   close,
   browse,
   replace,
-}: {
-  file: MediaFile;
-  profile: string;
-  revision: number;
-  wide: boolean;
-  busy: boolean;
-  close: () => void;
-  browse: (query: string) => void;
-  replace: () => void;
-}) {
+}: MediaInspectorProps) {
   const {
     source,
-    fields: usage,
+    data: usage,
     error,
-  } = useBrowserDetails(
+  } = useAsyncRead(
     (name: string, signal: AbortSignal) => request("mediaUsage", { profile, name }, signal),
     file.name,
     revision,

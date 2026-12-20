@@ -10,7 +10,9 @@ import {
 import { operationTickets, undoStatus, type UndoReceipt } from "../editor/tickets.ts";
 
 interface TagBranch {
+  /** Name identifying this tag branch. */
   name: string;
+  /** Nested entries belonging to this tag branch. */
   children: TagBranch[];
 }
 function paths(branches: TagBranch[], parent: string, names: string[]) {

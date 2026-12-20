@@ -2,7 +2,7 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 import type { DatabaseSync } from "node:sqlite";
 import type { CardRef, CardChange } from "@orbit/contracts";
 
-type Event = CardRef & CardChange;
+export type TimelineEvent = CardRef & CardChange;
 export type StoredChange = Omit<CardChange, "before" | "after"> & { payload: string | Uint8Array };
 
 // Keep the two endpoints together so the compressor can reuse unchanged text.
@@ -29,7 +29,7 @@ function transaction(db: DatabaseSync, work: () => void) {
   }
 }
 
-function write(db: DatabaseSync, rows: Iterable<Event>, step: number | null) {
+function write(db: DatabaseSync, rows: Iterable<TimelineEvent>, step: number | null) {
   const diff = db.prepare("INSERT INTO timeline_diffs(field,payload,origin) VALUES(?,?,?)");
   const undo = db.prepare("INSERT INTO timeline_undo(step,diff) VALUES(?,?)");
   const event = db.prepare("INSERT INTO timeline(time,guid,ord,diff,manual) VALUES(?,?,?,?,?)");
@@ -58,7 +58,7 @@ function write(db: DatabaseSync, rows: Iterable<Event>, step: number | null) {
   }
 }
 
-export function appendEvents(db: DatabaseSync, events: Event[], step: number | null) {
+export function appendEvents(db: DatabaseSync, events: TimelineEvent[], step: number | null) {
   transaction(db, () => write(db, events, step));
 }
 
@@ -87,7 +87,7 @@ export function prepareTimeline(db: DatabaseSync) {
       const rows = db
         .prepare(`SELECT time,guid AS note_guid,ord AS card_ord,${values} FROM ${table}
         ORDER BY time,rowid`)
-        .iterate() as unknown as Iterable<Event>;
+        .iterate() as unknown as Iterable<TimelineEvent>;
       write(db, rows, null);
       db.exec("DROP TABLE " + table);
     }

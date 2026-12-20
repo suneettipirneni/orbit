@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 declare global {
   interface Window {
+    /** Desktop bridge for updates. */
     orbitUpdates?: { version(): string; restart(): void };
   }
 }

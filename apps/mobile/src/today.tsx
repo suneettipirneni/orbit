@@ -4,7 +4,14 @@ import { sum, type Library } from "./collection";
 import { Ring, StudyMetric } from "./study-charts";
 import { color, Icon, Legend, names, phases, s, Week } from "./ui";
 
-export function Today({ data, expanded }: { data: Library; expanded?: boolean }) {
+interface TodayProps {
+  /** Snapshot used to render the today. */
+  data: Library;
+  /** Whether the nested content is visible. */
+  expanded?: boolean;
+}
+
+export function Today({ data, expanded }: TodayProps) {
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale > 1.35 || width < 365;
   // The scheduler already includes each root's descendants. Show the mix

@@ -13,7 +13,12 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReviewEvent } from "@orbit/contracts";
 import { date, time, seconds, interval } from "./format";
 
-export function ReviewHistory({ log }: { log: ReviewEvent[] }) {
+interface ReviewHistoryProps {
+  /** Recorded events in display order. */
+  log: ReviewEvent[];
+}
+
+export function ReviewHistory({ log }: ReviewHistoryProps) {
   const [oldest, setOldest] = useState(false);
   const [limit, setLimit] = useState(30);
   const rows = oldest ? log.slice(-limit).reverse() : log.slice(0, limit);

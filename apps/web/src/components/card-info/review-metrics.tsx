@@ -2,7 +2,12 @@ import { MetricGroup } from "@orbit/ui/components/metric-group";
 import type { ReviewEvent } from "@orbit/contracts";
 import { percent, seconds } from "./format";
 
-export function ReviewMetrics({ log }: { log: ReviewEvent[] }) {
+interface ReviewMetricsProps {
+  /** Recorded events in display order. */
+  log: ReviewEvent[];
+}
+
+export function ReviewMetrics({ log }: ReviewMetricsProps) {
   const reviews = log.filter((r) => r.rating >= 1 && r.rating <= 4);
   if (!reviews.length) return null;
   const again = reviews.filter((r) => r.rating === 1).length;

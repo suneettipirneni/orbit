@@ -1,7 +1,12 @@
 import type { ImportCounts as Counts } from "@orbit/contracts";
 import { MetricGroup } from "@orbit/ui/components/metric-group";
 
-export function ImportCounts({ counts }: { counts: Counts }) {
+interface ImportCountsProps {
+  /** Totals grouped by category. */
+  counts: Counts;
+}
+
+export function ImportCounts({ counts }: ImportCountsProps) {
   const metrics = [];
   for (const [label, value] of [
     ["Notes", counts.notes],

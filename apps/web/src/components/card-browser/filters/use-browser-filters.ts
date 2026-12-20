@@ -4,7 +4,9 @@ import type { CardScope } from "@orbit/contracts";
 import { buildQuery, group, rule, scopeRule, type Group, type Rule } from "./expression";
 
 export interface Filters {
+  /** Original value before applying changes. */
   base: string;
+  /** Hierarchy shown in the sidebar. */
   tree: Group;
 }
 

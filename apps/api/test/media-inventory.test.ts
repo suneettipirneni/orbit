@@ -1,14 +1,13 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import type { Call, Commands } from "@orbit/contracts";
 import { listMedia } from "../src/media-inventory.ts";
 
 test("inventory includes only regular media, issues collection-scoped replacement versions and checks the profile", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "orbit-media-inventory-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const context = { directory, collectionId: "one", profile: "Primary" };
   const call: Call = async (command) => {
     assert.equal(command, "noteMediaContext");

@@ -1,21 +1,22 @@
 import type { Box, Mask } from "./masks";
 import { insertPolygonVertex } from "./polygon";
 
-export function PolygonEdge({
-  mask,
-  box,
-  index,
-  width,
-  height,
-  change,
-}: {
+interface PolygonEdgeProps {
+  /** Occlusion shape currently being edited. */
   mask: Mask;
+  /** Bounding rectangle of the selected region. */
   box: Box;
+  /** Zero-based position in the containing list. */
   index: number;
+  /** Horizontal extent available for layout. */
   width: number;
+  /** Vertical extent available for layout. */
   height: number;
+  /** Reports the edited value to the owner. */
   change: (mask: Mask, box: Box) => void;
-}) {
+}
+
+export function PolygonEdge({ mask, box, index, width, height, change }: PolygonEdgeProps) {
   const point = box.points![index],
     next = box.points![(index + 1) % box.points!.length];
   const add = () => change(mask, insertPolygonVertex(mask, index));

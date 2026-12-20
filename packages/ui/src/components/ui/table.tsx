@@ -1,12 +1,12 @@
 import * as React from "react"
 import { cn } from "cn"
 
-type TableProps = React.ComponentProps<"table"> & {
+interface TableProps extends React.ComponentProps<"table"> {
   /** Keep the scroll boundary and sticky column labels on the same element. */
   viewport?: React.ComponentProps<"div">
 }
 
-function Table({ className, viewport, ...props }: TableProps) {
+export function Table({ className, viewport, ...props }: TableProps) {
   return (
     <div
       data-slot="table-container"
@@ -22,7 +22,9 @@ function Table({ className, viewport, ...props }: TableProps) {
   )
 }
 
-function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+interface TableHeaderProps extends React.ComponentProps<"thead"> {}
+
+export function TableHeader({ className, ...props }: TableHeaderProps) {
   return (
     <thead
       data-slot="table-header"
@@ -32,7 +34,9 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   )
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+interface TableBodyProps extends React.ComponentProps<"tbody"> {}
+
+export function TableBody({ className, ...props }: TableBodyProps) {
   return (
     <tbody
       data-slot="table-body"
@@ -42,62 +46,66 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   )
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+interface TableFooterProps extends React.ComponentProps<"tfoot"> {}
+
+export function TableFooter({ className, ...props }: TableFooterProps) {
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-        className
-      )}
+      className={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", className)}
       {...props}
     />
   )
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+interface TableRowProps extends React.ComponentProps<"tr"> {}
+
+export function TableRow({ className, ...props }: TableRowProps) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
         "border-b border-divider has-aria-expanded:bg-muted/50 data-[state=selected]:bg-selected",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+interface TableHeadProps extends React.ComponentProps<"th"> {}
+
+export function TableHead({ className, ...props }: TableHeadProps) {
   return (
     <th
       data-slot="table-head"
       className={cn(
         "h-8 px-2.5 text-left align-middle font-medium whitespace-nowrap text-foreground data-[numeric=true]:text-right [&:has([role=checkbox])]:pr-0",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+interface TableCellProps extends React.ComponentProps<"td"> {}
+
+export function TableCell({ className, ...props }: TableCellProps) {
   return (
     <td
       data-slot="table-cell"
       className={cn(
         "px-2.5 py-2 align-middle whitespace-nowrap data-[numeric=true]:text-right [&:has([role=checkbox])]:pr-0",
-        className
+        className,
       )}
       {...props}
     />
   )
 }
 
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
+interface TableCaptionProps extends React.ComponentProps<"caption"> {}
+
+export function TableCaption({ className, ...props }: TableCaptionProps) {
   return (
     <caption
       data-slot="table-caption"
@@ -107,16 +115,17 @@ function TableCaption({
   )
 }
 
-/** Visual comparison beside a visible value. Keep the text accessible even when the bar is hidden. */
-function TableMeasure({
-  value,
-  max,
-  children,
-}: {
+interface TableMeasureProps {
+  /** Current value presented by the control. */
   value: number
+  /** Maximum accepted value. */
   max: number
+  /** Content rendered inside this component. */
   children: React.ReactNode
-}) {
+}
+
+/** Visual comparison beside a visible value. Keep the text accessible even when the bar is hidden. */
+export function TableMeasure({ value, max, children }: TableMeasureProps) {
   const fraction = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
   return (
     <span data-slot="table-measure">
@@ -128,16 +137,4 @@ function TableMeasure({
       <span>{children}</span>
     </span>
   )
-}
-
-export {
-  Table,
-  TableMeasure,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
 }

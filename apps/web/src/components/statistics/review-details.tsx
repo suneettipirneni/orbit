@@ -16,7 +16,14 @@ import type { StudyDay } from "@orbit/contracts";
 import { dateLabel, duration, number, ratings, sum } from "./series";
 import { ReviewResponses } from "./review-responses";
 
-function DailyReviewTable({ history, browse }: { history: StudyDay[]; browse: BrowseReviews }) {
+interface DailyReviewTableProps {
+  /** Review activity grouped by study day. */
+  history: StudyDay[];
+  /** Opens matching cards in the browser. */
+  browse: BrowseReviews;
+}
+
+export function DailyReviewTable({ history, browse }: DailyReviewTableProps) {
   const peak = history.reduce((highest, day) => Math.max(highest, sum(day.answers)), 0);
   return (
     <Table
@@ -89,15 +96,16 @@ const views = [
   ["hourly", "Hourly reviews", "Hourly", Clock3],
 ] as const;
 
-export function ReviewDetails({
-  history,
-  browse,
-  hourly,
-}: {
+interface ReviewDetailsProps {
+  /** Review activity grouped by study day. */
   history: StudyDay[];
+  /** Opens matching cards in the browser. */
   browse: BrowseReviews;
+  /** Review activity grouped by hour. */
   hourly: ReactNode;
-}) {
+}
+
+export function ReviewDetails({ history, browse, hourly }: ReviewDetailsProps) {
   return (
     <Card className="review-details gap-0 py-0">
       <div className="flex items-center justify-between gap-3 px-3 py-2.5 @max-[480px]:p-2">

@@ -27,13 +27,14 @@ export function useScheduledCards(query: string, revision: number, enabled: bool
   return useAsyncRead(load, query, revision, { enabled, reuseOnResume: true }).source;
 }
 
-export function ScheduledCards({
-  source,
-  open,
-}: {
+interface ScheduledCardsProps {
+  /** Read started by the owner for this view. */
   source: ReturnType<typeof useScheduledCards>;
+  /** Opens the requested item. */
   open: (id: number) => void;
-}) {
+}
+
+export function ScheduledCards({ source, open }: ScheduledCardsProps) {
   return (
     <section className="scheduled-list">
       <h3>Scheduled cards</h3>

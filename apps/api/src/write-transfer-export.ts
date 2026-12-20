@@ -5,7 +5,7 @@ import {
   snapshotAnkiDatabase,
   writeCollectionPackage,
   writeDeckPackage,
-} from "@orbit/anki-renderer/node";
+} from "@orbit/anki.js/node";
 import { writeNoteText } from "@orbit/collection/note-text-export";
 import { writeCardText } from "@orbit/collection/card-text-export";
 import type { Call, Commands, ExportRequest } from "@orbit/contracts";

@@ -15,7 +15,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/html": "^1.3.13",
     "@lezer/javascript": "^1.5.7",
-    "@orbit/anki-renderer": "workspace:*",
+    "@orbit/anki.js": "workspace:*",
     "@orbit/contracts": "workspace:*",
     "@orbit/react-hooks": "workspace:*",
     "@orbit/study-sync": "workspace:*",

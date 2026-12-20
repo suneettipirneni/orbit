@@ -6,7 +6,7 @@ import unittest
 
 from anki.collection import Collection
 root = Path(__file__).resolve().parents[2]
-sys.path.extend([str(root / "collection/test/oracle"), str(root / "anki-renderer/test/oracle")])
+sys.path.extend([str(root / "collection/test/oracle"), str(root / "anki.js/test/oracle")])
 from editor_oracle import layout
 from template_layout import preview_layout, save_layout
 

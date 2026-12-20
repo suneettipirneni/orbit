@@ -4,7 +4,9 @@ import { withReadOnlyCollection } from "../read-only-collection.ts";
 import { DAY_MS, deckScope, graded } from "./scope.ts";
 
 export interface StudyTiming {
+  /** Current study day in the collection's scheduler. */
   today: number;
+  /** End of the current scheduling day. */
   cutoff: number;
 }
 

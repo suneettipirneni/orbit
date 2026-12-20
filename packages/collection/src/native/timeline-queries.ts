@@ -7,23 +7,22 @@ import {
   reference,
   type ChangeHistory,
   type CardRef,
-  type CardChange,
   type Comparison,
   type TimeRow,
 } from "@orbit/contracts";
-import { unpack, type StoredChange } from "./timeline-log.ts";
+import { unpack, type StoredChange, type TimelineEvent } from "./timeline-log.ts";
 import { changeFilter } from "./change-filter.ts";
 import { absent } from "./timeline-snapshot.ts";
 
-type Event = CardRef & CardChange;
-type Card = { id: number; title: string; deck: string };
+export type TimelineCard = { id: number; title: string; deck: string };
+export type ResolveCards = (refs: CardRef[]) => (TimelineCard | null | undefined)[];
 export const retention = 30 * 86400000;
 
 /** Scope and page the same chronological log for both drill-downs and net changes. */
 export function timelineQueries(
   core: CoreCollection,
   storage: () => DatabaseSync,
-  resolve: (refs: CardRef[]) => (Card | null | undefined)[],
+  resolve: ResolveCards,
   readSet: (id: string) => CardRef[],
   check: (id: string) => void,
   purge: () => void,
@@ -102,10 +101,10 @@ export function timelineQueries(
       .prepare(`SELECT time,guid AS note_guid,ord AS card_ord,field,payload,origin
       FROM timeline_log WHERE time BETWEEN ? AND ? AND ${where} ORDER BY time,seq`)
       .iterate(from, to, ...params) as unknown as Iterable<CardRef & StoredChange>;
-    const events: Event[] = [];
+    const events: TimelineEvent[] = [];
     let eventCount = 0;
     const refs = new Map<string, CardRef & { count: number }>();
-    const diffs = new Map<string, Event & { steps: number }>();
+    const diffs = new Map<string, TimelineEvent & { steps: number }>();
     for (const { payload, ...event } of changes) {
       const [before, after] = unpack(payload);
       const row = { ...event, before, after };

@@ -3,17 +3,18 @@ import { Text, View } from "react-native";
 import { sum } from "./collection";
 import { s, Icon, color } from "./ui";
 
-export function Ring({
-  data,
-  value,
-  label,
-  size,
-}: {
+interface RingProps {
+  /** Snapshot used to render the ring. */
   data: ChartDataPoint[];
+  /** Current value presented by the control. */
   value: string;
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Size used to lay out this ring. */
   size: number;
-}) {
+}
+
+export function Ring({ data, value, label, size }: RingProps) {
   const marks = data.filter((item) => item.y > 0);
   return (
     <View
@@ -62,15 +63,16 @@ export function duration(seconds: number) {
 
 // Both summaries read the same seven study days. On Today, only the
 // rightmost bar contributes to the displayed value.
-export function StudyMetric({
-  values,
-  time = false,
-  today = false,
-}: {
+interface StudyMetricProps {
+  /** Values in display order. */
   values: number[];
+  /** Time recorded for this event. */
   time?: boolean;
+  /** Current study day in the collection's scheduler. */
   today?: boolean;
-}) {
+}
+
+export function StudyMetric({ values, time = false, today = false }: StudyMetricProps) {
   const label = time ? "Study time" : today ? "Reviewed" : "Answers";
   const total = today ? (values.at(-1) ?? 0) : sum(values);
   const value = time ? duration(total) : total.toLocaleString();

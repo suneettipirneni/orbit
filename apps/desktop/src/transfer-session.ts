@@ -1,6 +1,6 @@
 import { withHandlers } from "./command-handlers.ts";
 import { dirname, join } from "node:path";
-import { openAnkiImportLog } from "@orbit/anki-renderer/node";
+import { openAnkiImportLog } from "@orbit/anki.js/node";
 import type { Call, Commands } from "@orbit/contracts";
 import { transferTicket, transferPrompts } from "./transfer-prompts.ts";
 

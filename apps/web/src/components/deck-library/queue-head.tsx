@@ -3,13 +3,14 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import type { QueueColumn, QueueOrder } from "./queue-order";
 
-export function QueueHead({
-  order,
-  sort,
-}: {
+interface QueueHeadProps {
+  /** Ordering rule used to arrange the entries. */
   order?: QueueOrder;
+  /** Changes the ordering of the result rows. */
   sort: (column: QueueColumn) => void;
-}) {
+}
+
+export function QueueHead({ order, sort }: QueueHeadProps) {
   return (
     <TableHeader>
       <TableRow>

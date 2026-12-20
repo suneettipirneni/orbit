@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { copyFile, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "playwright-core";
-import { inspectAnkiPackage } from "@orbit/anki-renderer/node";
+import { inspectAnkiPackage } from "@orbit/anki.js/node";
 
 export async function verifyBackupRestore(
   page: Page,

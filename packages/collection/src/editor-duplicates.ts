@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { withAnkiMetadataRead } from "@orbit/anki-renderer/node";
-import { fieldTextWithMedia } from "@orbit/anki-renderer/node/field-text";
+import { withAnkiMetadataRead } from "@orbit/anki.js/node";
+import { fieldTextWithMedia } from "@orbit/anki.js/node/field-text";
 import type { Commands } from "@orbit/contracts";
 import { collectionSettings } from "./adding-defaults.ts";
 import { scalarOrder } from "./editor-source.ts";

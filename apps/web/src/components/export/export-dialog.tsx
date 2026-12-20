@@ -23,25 +23,31 @@ import { ExportFields } from "./export-fields";
 import { formatOptions } from "./export-options";
 
 interface State {
+  /** Format used to encode or present this data. */
   format: ExportFormat;
+  /** Identifier of the deck in the collection. */
   deckId?: number;
+  /** Content to include in the export. */
   include: ExportOption[];
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Result returned for the current export dialog. */
   result?: Extract<ExportResult, { saved: true }>;
 }
-export function ExportDialog({
-  profile,
-  decks,
-  selected,
-  selection,
-  close,
-}: {
+interface ExportDialogProps {
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Decks included in this export dialog. */
   decks: DeckRow[];
+  /** Current selection in the export dialog. */
   selected?: number;
+  /** Items included in the current selection. */
   selection?: ExportSelection;
+  /** Dismisses the current surface. */
   close: () => void;
-}) {
+}
+
+export function ExportDialog({ profile, decks, selected, selection, close }: ExportDialogProps) {
   const { pending, run: execute } = useButtonAction();
   const [s, patch] = useReducer(
     (state: State, update: Partial<State>) => ({ ...state, ...update }),

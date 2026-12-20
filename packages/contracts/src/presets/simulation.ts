@@ -1,15 +1,25 @@
 export interface SimulationOptions {
+  /** Number of study days in scope. */
   days: number;
+  /** Extra new cards to include in the simulated workload. */
   additionalCards: number;
+  /** Number of new cards introduced per simulated day. */
   newPerDay: number;
+  /** Daily review budget for the simulation. */
   reviewsPerDay: number;
+  /** Target recall rate as a percentage. */
   retentionPercent: number;
+  /** Include previously scheduled cards in the simulation. */
   includeExisting: boolean;
 }
 export interface SimulationResult {
+  /** Cumulative knowledge gain at each simulation step. */
   accumulatedKnowledgeAcquisition: number[];
+  /** Reviews scheduled on each simulated day. */
   dailyReviewCount: number[];
+  /** New cards introduced on each simulated day. */
   dailyNewCount: number[];
+  /** Estimated study time for each simulated day. */
   dailyTimeCost: number[];
 }
 export function validSimulationOptions(input: unknown): input is SimulationOptions {

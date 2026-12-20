@@ -15,7 +15,12 @@ import { request } from "./lib/api";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
-function CardWindowLoading({ study }: { study: boolean }) {
+interface CardWindowLoadingProps {
+  /** Whether the window is opening for study. */
+  study: boolean;
+}
+
+export function CardWindowLoading({ study }: CardWindowLoadingProps) {
   return (
     <main className={study ? "study-review" : "flex h-dvh flex-col bg-surface"}>
       <header
@@ -110,7 +115,7 @@ const study = location.pathname === "/study-review";
 // a fallback, reading the queue or starting the review timer.
 if (study && !new URLSearchParams(location.search).has("id")) {
   void import("./components/study-review/study-review").catch(() => {});
-  void Promise.all([import("@orbit/anki-renderer"), request("templateFrame", {})])
+  void Promise.all([import("@orbit/anki.js/react"), request("templateFrame", {})])
     .then(([renderer, url]) => renderer.prepareReviewFrame(url))
     .catch(() => {}); // Opening a card still performs the authoritative read.
   window.addEventListener("orbit:study-start", renderWindow, { once: true });

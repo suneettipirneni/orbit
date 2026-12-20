@@ -15,7 +15,14 @@ async function loadAttachment(name: string, signal: AbortSignal) {
   signal.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
   return url;
 }
-export function AttachmentPlayer({ name, close }: { name: string; close: () => void }) {
+interface AttachmentPlayerProps {
+  /** File name within the selected source. */
+  name: string;
+  /** Dismisses the current surface. */
+  close: () => void;
+}
+
+export function AttachmentPlayer({ name, close }: AttachmentPlayerProps) {
   const { source, error } = useAsyncRead(loadAttachment, name);
   const [unsupported, setUnsupported] = useState(false);
   const Player = isVideo(name) ? "video" : "audio";

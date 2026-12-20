@@ -31,7 +31,16 @@ const filters = {
 };
 type Filter = keyof typeof filters;
 
-function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: number }) {
+interface ShelfProps {
+  /** Heading shown to the user. */
+  title: string;
+  /** Decks included in this shelf. */
+  decks: Deck[];
+  /** Available width for laying out deck covers. */
+  room: number;
+}
+
+export function Shelf({ title, decks, room }: ShelfProps) {
   const { edge, padding } = usePageEdges();
   const width =
     room >= 600
@@ -102,7 +111,14 @@ function Shelf({ title, decks, room }: { title: string; decks: Deck[]; room: num
   );
 }
 
-export function DeckGallery({ decks, notices }: { decks: Deck[]; notices: ReactNode }) {
+interface DeckGalleryProps {
+  /** Decks included in this deck gallery. */
+  decks: Deck[];
+  /** Messages waiting to be displayed. */
+  notices: ReactNode;
+}
+
+export function DeckGallery({ decks, notices }: DeckGalleryProps) {
   const { width } = useWindowDimensions();
   const [pane, measure] = useState(width);
   const { padding, page } = usePageEdges(padContentWidth);

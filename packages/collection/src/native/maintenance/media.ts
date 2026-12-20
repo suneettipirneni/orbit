@@ -5,10 +5,15 @@ import type { CoreCollection } from "@orbit/anki.js";
 import type { MediaCheck } from "@orbit/contracts";
 
 interface Checked {
+  /** Files that have no matching references in the collection. */
   unused: string[];
+  /** References that could not be resolved. */
   missing: string[];
+  /** Notes that reference unavailable media. */
   missingMediaNotes: string[];
+  /** Details returned by the latest check. */
   report: string;
+  /** Whether there are deleted media files available to restore. */
   haveTrash: boolean;
 }
 

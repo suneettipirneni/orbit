@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useResizeObserver } from "@orbit/ui/hooks/use-resize-observer";
+import { useId, useRef, useState } from "react";
 import { Button } from "@orbit/ui/button";
 import {
   TableBody,
@@ -23,32 +24,30 @@ const columns = [
   { key: "time", label: "Time", width: 164 },
 ] as const;
 type Key = (typeof columns)[number]["key"];
-type Props = {
+interface Props {
+  /** Rows in display order. */
   rows: TimeRow[];
+  /** Whether the range covers one study day. */
   singleDay: boolean;
+  /** Opens the matching cards in the browser. */
   browse: (ids: number[]) => void;
+  /** Whether the current action is waiting for completion. */
   pending: boolean;
+  /** Range and scope of the snapshots being compared. */
   comparison: Comparison;
-};
+}
 
 export function ChangesGrid({ rows, singleDay, browse, pending, comparison }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   const [span, setSpan] = useState(columns.length + 1);
   // Hidden columns collapse at compact widths. A fixed colspan would add
   // phantom tracks to the table whenever the inspector opens.
-  useLayoutEffect(() => {
-    const root = grid.current!;
-    function measure() {
-      setSpan(
-        Array.from(root.querySelectorAll("thead th")).filter((th) => th.getClientRects().length > 0)
-          .length,
-      );
-    }
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, []);
+  useResizeObserver(grid, (root) => {
+    setSpan(
+      Array.from(root.querySelectorAll("thead th")).filter((th) => th.getClientRects().length > 0)
+        .length,
+    );
+  });
   const layout = useColumnLayout<Key>(
     "orbit.time-machine.columns",
     columns.map((c) => c.key),
@@ -112,22 +111,20 @@ export function ChangesGrid({ rows, singleDay, browse, pending, comparison }: Pr
   );
 }
 
-function ChangeRow({
-  row,
-  browse,
-  singleDay,
-  keys,
-  span,
-  comparison,
-}: Pick<Props, "browse" | "singleDay" | "comparison"> & {
+interface ChangeRowProps extends Pick<Props, "browse" | "singleDay" | "comparison"> {
+  /** Current record in the table. */
   row: TimeRow;
+  /** Keys identifying the relevant entries. */
   keys: Key[];
+  /** Number of columns occupied by this cell. */
   span: number;
-}) {
+}
+
+export function ChangeRow({ row, browse, singleDay, keys, span, comparison }: ChangeRowProps) {
   const id = useId();
   const [expanded, toggle] = useState(false);
   const name = describe(row);
-  const values = useMemo(() => renderChangePreview(row), [row]);
+  const values = renderChangePreview(row);
   const time = (
     <time
       title={when(row.time)}

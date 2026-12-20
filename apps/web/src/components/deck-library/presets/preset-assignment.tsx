@@ -1,8 +1,7 @@
 import { UnusedPresetScope } from "./unused-preset-scope";
 import { SubdeckScope } from "./subdeck-scope";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
-import { RestorePresetDefaults } from "./restore-defaults";
-import { RemovePreset } from "./remove-preset";
+import { PresetConfirmation } from "./preset-confirmation";
 import { Copy, Pencil, Layers2 } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { Field, FieldLabel, FieldError } from "@orbit/ui/components/ui/field";
@@ -10,15 +9,15 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { SelectField } from "@orbit/ui/components/select-field";
 
 import type { usePresetForm, PresetFormProps } from "./use-preset-form";
-export function PresetAssignment({
-  form,
-  source,
-  busy,
-  runAction,
-  saved,
-}: Pick<PresetFormProps, "source" | "busy" | "runAction" | "saved"> & {
+interface PresetAssignmentProps extends Pick<
+  PresetFormProps,
+  "source" | "busy" | "runAction" | "saved"
+> {
+  /** Form element that owns the input. */
   form: ReturnType<typeof usePresetForm>;
-}) {
+}
+
+export function PresetAssignment({ form, source, busy, runAction, saved }: PresetAssignmentProps) {
   const {
     state,
     patch,
@@ -32,9 +31,22 @@ export function PresetAssignment({
     nameError,
     scope,
   } = form;
+  const confirmation = {
+    source,
+    preset,
+    busy,
+    runAction,
+    saved,
+    preserveAssignment: state.preserveAssignment,
+    disabled:
+      busy ||
+      naming ||
+      (reassigned && !state.preserveAssignment) ||
+      edited ||
+      state.applyToChildren,
+  };
   return (
     <>
-      {" "}
       <Field className="min-w-0 gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <FieldLabel htmlFor={naming ? "preset-name" : "study-preset"}>
@@ -143,38 +155,8 @@ export function PresetAssignment({
         />
       )}
       <div className="flex flex-wrap gap-2">
-        <RestorePresetDefaults
-          ticket={source.ticket}
-          preset={preset}
-          busy={busy}
-          runAction={runAction}
-          saved={saved}
-          preserveAssignment={state.preserveAssignment}
-          disabled={
-            busy ||
-            naming ||
-            (reassigned && !state.preserveAssignment) ||
-            edited ||
-            state.applyToChildren
-          }
-        />
-        <RemovePreset
-          key={preset.id}
-          ticket={source.ticket}
-          preset={preset}
-          presets={source.presets}
-          busy={busy}
-          runAction={runAction}
-          saved={saved}
-          preserveAssignment={state.preserveAssignment}
-          disabled={
-            busy ||
-            naming ||
-            (reassigned && !state.preserveAssignment) ||
-            edited ||
-            state.applyToChildren
-          }
-        />
+        <PresetConfirmation operation="restore" {...confirmation} />
+        <PresetConfirmation key={preset.id} operation="remove" {...confirmation} />
       </div>
     </>
   );

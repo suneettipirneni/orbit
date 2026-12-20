@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
 import { parseChangeQuery, compileChangeFilter } from "@orbit/contracts/change-query";
 import { study, message } from "./collection";
 
@@ -24,24 +24,9 @@ async function changeSearch(query: string): Promise<Match> {
 }
 export function useChangeSearch(text: string): { match?: Match; error?: string } {
   const query = text.trim();
-  const [result, set] = useState<{ query: string; match?: Match; error?: string }>();
-  useEffect(() => {
-    if (!query) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      changeSearch(query).then(
-        (match) => {
-          if (active) set({ query, match });
-        },
-        (error) => {
-          if (active) set({ query, error: message(error) });
-        },
-      );
-    }, 140);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
-  return query && query === result?.query ? result : {};
+  const { data: match, error } = useAsyncRead(changeSearch, query, undefined, {
+    enabled: !!query,
+    delayMs: 140,
+  });
+  return { match, error: error === undefined ? undefined : message(error) };
 }

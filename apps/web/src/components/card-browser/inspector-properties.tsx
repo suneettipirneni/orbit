@@ -7,8 +7,11 @@ import { CardFlag, flagName } from "./card-flag";
 import { TagList } from "./note-fields";
 
 interface Props {
+  /** Card being displayed or edited. */
   card: BrowserCard;
+  /** Tags included in this inspector properties. */
   tags: string[];
+  /** Display names for card flags. */
   flagLabels: Record<string, string>;
 }
 

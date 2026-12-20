@@ -1,7 +1,12 @@
 import { coverAt, deckIndex } from "../src/deck-index";
-import { type DeckArt, defaultDeckArt, coverGroups } from "@orbit/contracts";
+import {
+  type DeckArt,
+  resolveDeckArt,
+  deckArtChanged,
+  parentDeckPath,
+  hasEmptyDeckPart,
+} from "@orbit/contracts";
 import { CoverPicker } from "../src/cover-picker";
-import { defaultTone } from "../src/cover-art";
 import { useLibrary } from "../src/use-library";
 import { DraftComparison } from "../src/draft-comparison";
 import { DeckChanged, submitDeck } from "../src/editor-save";
@@ -15,7 +20,7 @@ import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-n
 import { study, report } from "../src/collection";
 import { s } from "../src/ui";
 
-export default function DeckName() {
+export function DeckName() {
   const { id, path, cover } = useLocalSearchParams<{
     id?: string;
     path?: string;
@@ -31,24 +36,22 @@ export default function DeckName() {
   const deck = id && index ? index.byId.get(id) : undefined;
   const current = deck?.art;
   const title = (customize ? (deck?.path ?? name) : name).trim();
-  const parent =
-    data && title.includes("::")
-      ? coverAt(data.decks, title.slice(0, title.lastIndexOf("::")))
-      : undefined;
+  const parentPath = parentDeckPath(title);
+  const parent = data && parentPath !== undefined ? coverAt(data.decks, parentPath) : undefined;
   const selected = draft === undefined ? current : draft;
-  const art = selected ?? parent ?? defaultDeckArt(defaultTone(title));
+  const art = resolveDeckArt(title, selected, parent);
   const [saved, compare] = useState<string>();
   const { pending: busy, run } = useButtonAction();
   const write = useCollectionWrite();
   const edit = useEditCommand();
-  const changed = coverGroups.some(({ field }) => selected?.[field] !== current?.[field]);
+  const changed = deckArtChanged(selected, current);
   const disabled =
     busy ||
     saved !== undefined ||
     !data ||
     !!error ||
     (!!id && !deck) ||
-    (customize ? !changed : name.split("::").some((part) => !part.trim()));
+    (customize ? !changed : hasEmptyDeckPart(name));
 
   function save() {
     if (disabled) return;
@@ -179,3 +182,5 @@ export default function DeckName() {
     </>
   );
 }
+
+export default DeckName;

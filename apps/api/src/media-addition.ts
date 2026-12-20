@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { Call } from "@orbit/contracts";
-import { readMediaFile, writeCollectionMedia } from "@orbit/anki-renderer/node";
+import { readMediaFile, writeCollectionMedia } from "@orbit/anki.js/node";
 import { requireCurrentMedia } from "./media-context.ts";
 
 export async function storeAttachment(

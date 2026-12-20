@@ -1,13 +1,11 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection } from "@orbit/anki.js";
 
 test("Node creates, renders, grades, undoes and reopens a real Anki collection", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "orbit-native-collection-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   const path = join(directory, "collection.anki2");
   assert.throws(() => openCollection(path), /ENOENT/);
   const col = openCollection(path, { create: true, language: "en-US" });
@@ -62,8 +60,7 @@ test("Node creates, renders, grades, undoes and reopens a real Anki collection",
 });
 
 test("encoding a review image changes only the actual source attribute", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "orbit-review-image-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const directory = testDirectory(t);
   using col = openCollection(join(directory, "collection.anki2"), { create: true });
   const prefix = '<img alt=" src=decoy.png" title="night sky.png" data-src="other.png" src = "';
   const { val } = col.invoke<{ val: string }>("EncodeIriPaths", {

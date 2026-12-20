@@ -23,6 +23,35 @@ import { StudyQueue, RecentCards } from "./worklist";
 import { Today } from "./today";
 import { Outlook } from "./outlook";
 
+interface LibrarySplitProps {
+  /** Items included in the current selection. */
+  selection: string;
+  /** Reports the chosen item to the owner. */
+  select: (id: string) => void;
+  /** Handles the delete event. */
+  onDelete: () => void;
+  /** Snapshot used to render the library split. */
+  data: Library;
+  /** Search expression used to select matching records. */
+  query: string;
+  /** Applies the submitted search expression. */
+  onSearch: (value: string) => void;
+  /** Whether the requested operation is currently possible. */
+  available: boolean;
+  /** Narrows the results to matching items. */
+  filter: (value: boolean) => void;
+  /** Reports the selected item to the owner. */
+  pick: () => void;
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Content shown before the main controls. */
+  lead: ReactNode;
+  /** Non-blocking issue to show alongside the result. */
+  warning: ReactNode;
+  /** Representative example shown before applying the change. */
+  sample: ReactNode;
+}
+
 export function LibrarySplit({
   data,
   query,
@@ -37,21 +66,7 @@ export function LibrarySplit({
   selection,
   select,
   onDelete,
-}: {
-  selection: string;
-  select: (id: string) => void;
-  onDelete: () => void;
-  data: Library;
-  query: string;
-  onSearch: (value: string) => void;
-  available: boolean;
-  filter: (value: boolean) => void;
-  pick: () => void;
-  busy: boolean;
-  lead: ReactNode;
-  warning: ReactNode;
-  sample: ReactNode;
-}) {
+}: LibrarySplitProps) {
   const [expanded, expand] = useState(true);
 
   const { rows: decks, byId } = deckIndex(data.decks);
@@ -205,17 +220,18 @@ export function LibrarySplit({
   );
 }
 
-export function LibraryOverview({
-  data,
-  lead,
-  sample,
-  select,
-}: {
+interface LibraryOverviewProps {
+  /** Snapshot used to render the library overview. */
   data: Library;
+  /** Content shown before the main controls. */
   lead: ReactNode;
+  /** Representative example shown before applying the change. */
   sample: ReactNode;
+  /** Reports the chosen item to the owner. */
   select: (id: string) => void;
-}) {
+}
+
+export function LibraryOverview({ data, lead, sample, select }: LibraryOverviewProps) {
   const showRecent = usePreference("recent");
   const { pad } = useStudyLayout();
   const { fontScale } = useWindowDimensions();

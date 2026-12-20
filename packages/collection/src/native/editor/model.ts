@@ -3,13 +3,16 @@ import { readFileSync } from "node:fs";
 import type { CoreCollection } from "@orbit/anki.js";
 
 const records = readFileSync(
-  new URL("./note-type-records.sql", import.meta.resolve("@orbit/anki-renderer/node/template")),
+  new URL("./note-type-records.sql", import.meta.resolve("@orbit/anki.js/node/template")),
   "utf8",
 );
 
 export interface Field {
+  /** Name identifying this field. */
   name: string;
+  /** Zero-based position in Anki's stored order. */
   ord?: { val: number };
+  /** Configuration supplied by the collection. */
   config: {
     id?: string;
     fontName: string;
@@ -24,8 +27,11 @@ export interface Field {
   };
 }
 interface Template {
+  /** Name identifying the template within its note type. */
   name: string;
+  /** Zero-based position in Anki's stored order. */
   ord?: { val: number };
+  /** Configuration supplied by the collection. */
   config: {
     id?: string;
     qFormat: string;
@@ -38,8 +44,11 @@ interface Template {
   };
 }
 export interface Model {
+  /** Identifier for this model. */
   id: string;
+  /** Name identifying this model. */
   name: string;
+  /** Configuration supplied by the collection. */
   config: {
     kind: "KIND_CLOZE" | "KIND_NORMAL";
     css: string;
@@ -50,14 +59,21 @@ export interface Model {
     latexPost: string;
     latexSvg: boolean;
   };
+  /** Templates included in this model. */
   templates: Template[];
+  /** Note fields in schema order. */
   fields: Field[];
 }
 export interface Note {
+  /** Identifier for this note. */
   id: string;
+  /** Portable note identifier preserved across collections. */
   guid: string;
+  /** Identifier of the Anki note type. */
   notetypeId: string;
+  /** Note fields in schema order. */
   fields: string[];
+  /** Tags included in this note. */
   tags: string[];
 }
 

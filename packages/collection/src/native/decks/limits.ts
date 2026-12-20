@@ -16,15 +16,22 @@ type Values = Partial<Record<(typeof fields)[Key], number>> & {
   reviewTodayActive: boolean;
 };
 interface Settings {
+  /** Available deck configuration records. */
   allConfig: {
     config: { id: string; name: string; config: { newPerDay: number; reviewsPerDay: number } };
     useCount: number;
   }[];
+  /** Currently selected deck in the collection. */
   currentDeck: { name: string; configId: string; limits: Values };
+  /** Custom program used to transform scheduling choices. */
   cardStateCustomizer: string;
+  /** Whether the FSRS scheduler is enabled. */
   fsrs: boolean;
+  /** Whether to check the quality of fitted FSRS parameters. */
   fsrsHealthCheck: boolean;
+  /** Enforce ancestor limits when studying a subdeck. */
   applyAllParentLimits: boolean;
+  /** Allow new cards after reaching the review limit. */
   newCardsIgnoreReviewLimit: boolean;
 }
 function read(core: CoreCollection, did: number, day: number) {

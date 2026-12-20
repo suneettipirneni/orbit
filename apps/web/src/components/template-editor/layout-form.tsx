@@ -21,6 +21,25 @@ import { Button } from "@orbit/ui/button";
 import { SourceEditor, names } from "./source-editor";
 import { PreviewPanel } from "./preview-panel";
 
+interface LayoutFormProps {
+  /** Arrangement of fields and templates. */
+  layout: TemplateLayout;
+  /** Isolated frame used to display the rendered card. */
+  frame: string;
+  /** Note associated with the current card or edit. */
+  note: LayoutNote;
+  /** Values in display order. */
+  values: string[];
+  /** Tags attached to the notes. */
+  tags: string;
+  /** Beginning of the selected range. */
+  start: number;
+  /** Dismisses the current surface. */
+  close: () => void;
+  /** Notifies the owner after a successful save. */
+  saved: (templates: NoteTemplate[]) => void;
+}
+
 export function LayoutForm({
   layout,
   frame,
@@ -30,16 +49,7 @@ export function LayoutForm({
   start,
   close,
   saved,
-}: {
-  layout: TemplateLayout;
-  frame: string;
-  note: LayoutNote;
-  values: string[];
-  tags: string;
-  start: number;
-  close: () => void;
-  saved: (templates: NoteTemplate[]) => void;
-}) {
+}: LayoutFormProps) {
   const [panel, setPanel] = useState<"order" | "appearance" | null>(null);
   const { s, patch, value, dirty, sources, change, cancel, save, removed, added } = useLayoutDraft(
     layout,

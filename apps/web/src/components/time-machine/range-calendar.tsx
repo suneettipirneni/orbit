@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import type { TimeRange } from "@orbit/contracts";
 import { Calendar } from "@orbit/ui/components/ui/calendar";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
@@ -12,33 +12,27 @@ function clock(time: number) {
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 }
-export function RangeCalendar({
-  now,
-  activity,
-  initial,
-  cancel,
-  apply,
-}: {
+interface RangeCalendarProps {
+  /** Time at which the snapshot was evaluated. */
   now: number;
+  /** Activity snapshot for the current session. */
   activity: { time: number; count: number }[];
+  /** Starting value before any local edits. */
   initial: TimeRange;
+  /** Cancels the pending operation. */
   cancel: () => void;
+  /** Commits the current choices. */
   apply: (range: TimeRange) => void;
-}) {
+}
+
+export function RangeCalendar({ now, activity, initial, cancel, apply }: RangeCalendarProps) {
   const earliest = now - 30 * 86400000;
   const [range, select] = useState(initial);
   const [anchor, start] = useState<Date>();
-  const days = useMemo(
-    () => new Set(activity.map((a) => new Date(a.time).toDateString())),
-    [activity],
-  );
-  const count = useMemo(
-    () =>
-      activity.reduce(
-        (total, a) => (a.time >= range.from && a.time <= range.to ? total + a.count : total),
-        0,
-      ),
-    [activity, range],
+  const days = new Set(activity.map((a) => new Date(a.time).toDateString()));
+  const count = activity.reduce(
+    (total, a) => (a.time >= range.from && a.time <= range.to ? total + a.count : total),
+    0,
   );
   const valid =
     range.from <= range.to &&

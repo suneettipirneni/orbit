@@ -10,8 +10,11 @@ import { ChevronDown, ChevronLeft, ChevronRight, Copy } from "lucide-react";
 import { useDuplicateMatch } from "./use-duplicate-match";
 
 interface Props {
+  /** Identifier of the Anki note type. */
   modelId: number;
+  /** Identifier of the underlying note. */
   noteId?: number;
+  /** Contents of the first field used for duplicate detection. */
   firstField: string;
 }
 export function DuplicateNotice(props: Props) {

@@ -1,5 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -9,8 +8,7 @@ import { hourlyReviews } from "../src/native/hourly-reviews.ts";
 import { seedHourlyReviews } from "./fixtures/hourly-reviews.ts";
 
 test("local-hour counts and accuracy match dated learning, review and relearning answers", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-hours-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const path = join(dir, "collection.anki2");
   const { cutoff, entries } = seedHourlyReviews(path);
   using core = openCollection(path);

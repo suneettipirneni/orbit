@@ -12,13 +12,14 @@ import { CardFlag, flagName } from "./card-flag";
 import type { CardBatch } from "./use-card-batch";
 import { flagOrder, queueActions } from "./card-action-options";
 
-export function RowSchedulingMenu({
-  batch,
-  labels,
-}: {
+interface RowSchedulingMenuProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Display text indexed by the corresponding key. */
   labels: Record<string, string>;
-}) {
+}
+
+export function RowSchedulingMenu({ batch, labels }: RowSchedulingMenuProps) {
   const disabled = !batch.cardIds?.size || batch.saving;
   return (
     <>

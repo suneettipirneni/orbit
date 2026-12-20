@@ -16,7 +16,12 @@ function elapsed(seconds: number) {
   const mins = Math.floor(seconds / 60);
   return mins ? mins + "m " + (seconds % 60) + "s" : seconds + "s";
 }
-export function ReviewSummaryScreen({ web }: { web?: WebSummary }) {
+interface ReviewSummaryScreenProps {
+  /** Browser-specific controls supplied by the workspace. */
+  web?: WebSummary;
+}
+
+export function ReviewSummaryScreen({ web }: ReviewSummaryScreenProps) {
   const { source, pending, error, act } = useReviewSummary(web);
   return (
     <Read

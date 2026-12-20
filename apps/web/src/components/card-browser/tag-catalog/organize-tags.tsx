@@ -7,11 +7,17 @@ import { InputGroup, InputGroupInput, InputGroupAddon } from "@orbit/ui/componen
 import { DialogFooter } from "@orbit/ui/components/ui/dialog";
 
 interface State {
+  /** Items checked for the next action. */
   checked: string[];
+  /** Search expression used to select matching records. */
   query: string;
+  /** Whether a selection is in progress. */
   choosing: boolean;
+  /** Item currently being dragged. */
   dragging: string[];
+  /** Identifier of the current drop target. */
   over: string | null;
+  /** Maximum number of matching entries to include. */
   limit: number;
 }
 const initial: State = {
@@ -23,15 +29,16 @@ const initial: State = {
   limit: 80,
 };
 
-export function OrganizeTags({
-  names,
-  busy,
-  move,
-}: {
+interface OrganizeTagsProps {
+  /** Names available for selection. */
   names: string[];
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Moves the selection to its new location. */
   move: (sources: string[], parent: string) => Promise<boolean>;
-}) {
+}
+
+export function OrganizeTags({ names, busy, move }: OrganizeTagsProps) {
   const [s, patch] = useReducer(
     (prev: State, update: Partial<State>) => ({ ...prev, ...update }),
     initial,

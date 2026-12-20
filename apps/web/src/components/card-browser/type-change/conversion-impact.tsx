@@ -1,13 +1,14 @@
 import type { TypeConversion, TypeMapping } from "@orbit/contracts";
 import { count } from "../use-card-batch";
 
-export function ConversionImpact({
-  mapping,
-  values,
-}: {
+interface ConversionImpactProps {
+  /** Correspondence between source and target fields. */
   mapping: TypeMapping;
+  /** Values in display order. */
   values: TypeConversion;
-}) {
+}
+
+export function ConversionImpact({ mapping, values }: ConversionImpactProps) {
   const discarded = mapping.sources.filter((_, i) => !values.fields.includes(i)).length;
   const removed = mapping.cloze
     ? 0

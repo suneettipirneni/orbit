@@ -102,7 +102,7 @@ fn hash(mut reader: impl Read) -> io::Result<String> {
     }
 }
 
-// Keep this in step with contentMediaFilename in anki-renderer. Reserve
+// Keep this in step with contentMediaFilename in anki.js. Reserve
 // space for the suffix before Anki shortens a long UTF-8 stem. Exporting
 // and importing a previously named file must not grow another suffix.
 fn content_name(original: &str, digest: &str) -> String {

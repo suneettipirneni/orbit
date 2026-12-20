@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { inspectAnkiPackage, prepareMnemosyneImport } from "@orbit/anki-renderer/node";
+import { inspectAnkiPackage, prepareMnemosyneImport } from "@orbit/anki.js/node";
 import type { Call, Commands } from "@orbit/contracts";
 import { deckImportPresets, transferDeckName } from "@orbit/collection/transfer-metadata";
 import { verifyArchiveCopy } from "./verify-archive-copy.ts";

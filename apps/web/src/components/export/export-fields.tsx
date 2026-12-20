@@ -20,14 +20,23 @@ import {
 import { formats, formatOptions, labels } from "./export-options";
 
 interface Props {
+  /** Format used to encode or present this data. */
   format: ExportFormat;
+  /** Whether the current action is waiting for completion. */
   pending: boolean;
+  /** Identifier of the deck in the collection. */
   deckId?: number;
+  /** Items included in the current selection. */
   selection?: ExportSelection;
+  /** Decks included in this export fields. */
   decks: DeckRow[];
+  /** Content to include in the export. */
   include: ExportOption[];
+  /** Selects the format to use. */
   selectFormat: (format: ExportFormat) => void;
+  /** Selects the deck to use. */
   selectDeck: (id?: number) => void;
+  /** Switches the current selection or visibility. */
   toggle: (option: ExportOption) => void;
 }
 export function ExportFields({

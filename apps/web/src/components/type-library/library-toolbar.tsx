@@ -2,6 +2,25 @@ import { CatalogToolbar } from "@orbit/ui/components/catalog-toolbar";
 import { CatalogFilter } from "@orbit/ui/components/catalog-filter";
 import { SelectField } from "@orbit/ui/components/select-field";
 export type SortOrder = "name" | "notes";
+interface LibraryToolbarProps {
+  /** Card templates in note type order. */
+  templates: boolean;
+  /** Changes the active library tab. */
+  tab: (v: boolean) => void;
+  /** Search expression used to select matching records. */
+  query: string;
+  /** Updates the search text. */
+  search: (v: string) => void;
+  /** Ordering rule used to arrange the entries. */
+  order: SortOrder;
+  /** Changes the ordering of the result rows. */
+  sort: (v: SortOrder) => void;
+  /** Ordered entries to display. */
+  list: boolean;
+  /** Applies the new view. */
+  changeView: (v: boolean) => void;
+}
+
 export function LibraryToolbar({
   templates,
   tab,
@@ -11,16 +30,7 @@ export function LibraryToolbar({
   sort,
   list,
   changeView,
-}: {
-  templates: boolean;
-  tab: (v: boolean) => void;
-  query: string;
-  search: (v: string) => void;
-  order: SortOrder;
-  sort: (v: SortOrder) => void;
-  list: boolean;
-  changeView: (v: boolean) => void;
-}) {
+}: LibraryToolbarProps) {
   return (
     <CatalogToolbar
       className="type-toolbar"

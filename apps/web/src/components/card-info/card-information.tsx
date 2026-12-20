@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
@@ -7,23 +8,34 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, AppWindow } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { CardInfoDetails } from "./card-info-details";
 
 const load = (id: number | undefined, signal?: AbortSignal) =>
   id ? request("cardInfo", { cardId: id }, signal) : Promise.resolve(undefined);
 interface Props {
+  /** Opens a preview of the matching cards. */
   previewSearch: PreviewSearch;
+  /** Identifier of the card in the collection. */
   cardId?: number;
+  /** Version used to detect changes to the card information. */
   revision: number;
+  /** Whether the desktop host is available. */
   desktop: boolean;
+  /** Additional information for this item. */
   detail?: string;
+  /** Message shown when the list has no results. */
   emptyMessage?: string;
+  /** Location within the current sequence. */
   position?: number;
+  /** Total number of matching items. */
   total?: number;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Returns to the preceding view. */
   onBack: () => void;
+  /** Handles the step event. */
   onStep: (direction: -1 | 1) => void;
+  /** Opens the selected item for editing. */
   onEdit: (id: number) => void;
 }
 export function CardInformation({
@@ -40,7 +52,7 @@ export function CardInformation({
   onStep,
   onEdit,
 }: Props) {
-  const { source, fields: card, error: loadError } = useBrowserDetails(load, cardId, revision);
+  const { source, data: card, error: loadError } = useAsyncRead(load, cardId, revision);
   const [previewError, setPreviewError] = useState<{ id: number; message: string }>();
   function preview(signal: AbortSignal) {
     if (cardId)

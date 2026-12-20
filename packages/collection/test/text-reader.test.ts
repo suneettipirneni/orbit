@@ -1,7 +1,7 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import type { TextImportContext, TextPreview } from "@orbit/contracts";
@@ -10,8 +10,7 @@ import { readTextMetadata } from "../src/text-import/metadata.ts";
 import { iterateTextRows } from "../src/text-import/reader.ts";
 
 test("metadata agrees with pinned Anki for directives, sniffing, previews and field mapping", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-text-meta-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const samples = [
     '\ufefftags:glob  台灣\r\n#separator:Comma,,,,\r\n#html:true|||\n#deck: French :: verbs \n#notetype:basic\n#columns:Back,Front,Ignore\n#match scope:notetype + deck\n#if matches:keep current\n"say ""bonjour""",<b>front</b>,red\n"multi\n# keep",<img src="é.png">,blue\n',
     "#separator:pipe\n#notetype column:1\n#deck column:2\n#tags column:5\n#guid column:6\n#tags: a　b\nBasic|New Deck|Front|Back|green|g\n",
@@ -100,8 +99,7 @@ finally:
 });
 
 test("streamed CSV preserves quoted fields, comments, CRLF and data across chunks", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-text-reader-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   const file = join(dir, "rows.tsv");
   const long = "a".repeat(65532) + "🪐\n# quoted";
   await writeFile(

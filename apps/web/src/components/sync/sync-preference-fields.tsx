@@ -16,19 +16,26 @@ import {
 import { Switch } from "@orbit/ui/components/ui/switch";
 import type { SyncSettings } from "@orbit/contracts";
 
+interface SyncPreferenceFieldsProps {
+  /** Starting value before any local edits. */
+  initial: SyncSettings;
+  /** Server address used for synchronization. */
+  endpoint: string;
+  /** Media resources associated with the collection. */
+  media: boolean;
+  /** Updates the endpoint for this view. */
+  setEndpoint: (url: string) => void;
+  /** Updates the media for this view. */
+  setMedia: (enabled: boolean) => void;
+}
+
 export function SyncPreferenceFields({
   initial,
   endpoint,
   media,
   setEndpoint,
   setMedia,
-}: {
-  initial: SyncSettings;
-  endpoint: string;
-  media: boolean;
-  setEndpoint: (url: string) => void;
-  setMedia: (enabled: boolean) => void;
-}) {
+}: SyncPreferenceFieldsProps) {
   return (
     <FieldGroup className="gap-3">
       <div className="divide-y divide-line">

@@ -1,31 +1,30 @@
 import type { StudyDay } from "@orbit/contracts";
 import { Input } from "@orbit/ui/components/ui/input";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { dateLabel, duration, number, sum } from "../statistics/series";
 
+interface StudyDaysProps {
+  /** Review activity grouped by study day. */
+  history: StudyDay[];
+}
+
 /** The scheduler supplies local study dates, ending with today's study day. */
-export function StudyDays({ history }: { history: StudyDay[] }) {
+export function StudyDays({ history }: StudyDaysProps) {
   const [index, setIndex] = useState(6);
   const [preview, setPreview] = useState<number>();
   const [dismissed, setDismissed] = useState(false);
-  const days = useMemo(
-    () =>
-      history.slice(-7).map((day) => {
-        const count = sum(day.answers);
-        const date = dateLabel(day.date, { weekday: "short", month: "short", day: "numeric" });
-        const reviews = number(count) + (count === 1 ? " review" : " reviews");
-        const label = [date, reviews, ...(count ? [duration(sum(day.milliseconds))] : [])].join(
-          " · ",
-        );
-        return {
-          date: day.date,
-          weekday: dateLabel(day.date, { weekday: "narrow" }),
-          label,
-          active: count > 0,
-        };
-      }),
-    [history],
-  );
+  const days = history.slice(-7).map((day) => {
+    const count = sum(day.answers);
+    const date = dateLabel(day.date, { weekday: "short", month: "short", day: "numeric" });
+    const reviews = number(count) + (count === 1 ? " review" : " reviews");
+    const label = [date, reviews, ...(count ? [duration(sum(day.milliseconds))] : [])].join(" · ");
+    return {
+      date: day.date,
+      weekday: dateLabel(day.date, { weekday: "narrow" }),
+      label,
+      active: count > 0,
+    };
+  });
   if (days.length !== 7) return null;
   const current = preview ?? index;
   return (

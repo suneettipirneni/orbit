@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { studyScheduler } from "../../packages/anki-renderer/src/node/study/index.ts";
+import { studyScheduler } from "@orbit/anki.js/node";
 import { openCollection, openMediaJournal } from "@orbit/anki.js";
 
 const dir = mkdtempSync(join(tmpdir(), "orbit-native-sync-bench-"));

@@ -8,7 +8,7 @@ import { auth, syncProfile } from "../sync/profile.ts";
 import { readStudySeed } from "../study-set-storage.ts";
 import { checkSnapshotSchema, collectionTables, projectPreferences } from "./seed.ts";
 import { inspectReplica } from "./inspect.ts";
-import { enableSnapshotMetadataScans } from "@orbit/anki-renderer/node/snapshot";
+import { enableSnapshotMetadataScans } from "@orbit/anki.js/node/snapshot";
 
 // Raw SQLite files legitimately differ after VACUUM, installing capture,
 // and stripping private preferences. Hash the portable records in a stable

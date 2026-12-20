@@ -1,10 +1,9 @@
-import { defaultDeckArt, defaultTone } from "@orbit/contracts";
 import { GlassView } from "expo-glass-effect";
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
-import { palette, scenes } from "./cover-art";
+import { artFor, palette, scenes } from "./cover-art";
 import { cards, due, type Deck } from "./collection";
 import { CoverBackground } from "./cover-background";
 import { CoverIcon } from "./custom-cover";
@@ -12,10 +11,14 @@ import { study } from "./deck-link";
 import { useDeckRoutes } from "./layout";
 import { color, glassAvailable, usePageEdges, s } from "./ui";
 
-const artFor = (deck: Deck) =>
-  deck.art ?? deck.inheritedArt ?? defaultDeckArt(defaultTone(deck.name));
+interface CatalogImageProps {
+  /** Deck in scope for this operation. */
+  deck: Deck;
+  /** Horizontal extent available for layout. */
+  width: number;
+}
 
-export function CatalogImage({ deck, width }: { deck: Deck; width: number }) {
+export function CatalogImage({ deck, width }: CatalogImageProps) {
   const art = artFor(deck);
   return (
     <View
@@ -56,7 +59,7 @@ export function CatalogImage({ deck, width }: { deck: Deck; width: number }) {
   );
 }
 
-function Feature({ deck, width }: { deck: Deck; width: number }) {
+export function Feature({ deck, width }: CatalogImageProps) {
   const { deep, ridge, horizon } = palette[artFor(deck).tone];
   const routes = useDeckRoutes();
   const count = due(deck);
@@ -145,7 +148,14 @@ function Feature({ deck, width }: { deck: Deck; width: number }) {
   );
 }
 
-export function CatalogFeature({ decks, room }: { decks: Deck[]; room: number }) {
+interface CatalogFeatureProps {
+  /** Decks included in this catalog feature. */
+  decks: Deck[];
+  /** Available width for laying out deck covers. */
+  room: number;
+}
+
+export function CatalogFeature({ decks, room }: CatalogFeatureProps) {
   const { edge, padding } = usePageEdges();
   const [page, select] = useState(0);
   // Keep a peek on phones. On wider windows, snap by one full tile

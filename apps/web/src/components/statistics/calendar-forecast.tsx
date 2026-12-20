@@ -3,17 +3,18 @@ import type { BrowseReviews } from "./review-count";
 import { ReviewCalendar } from "./review-calendar";
 import type { StudyStatistics } from "@orbit/contracts";
 import { DueForecast } from "./forecast/due-forecast";
-export function CalendarForecast({
-  data,
-  forecast,
-  browse,
-  browseCards,
-}: {
+interface CalendarForecastProps {
+  /** Snapshot used to render the calendar forecast. */
   data: StudyStatistics;
+  /** Estimated workload for upcoming study days. */
   forecast: ReportRequest["forecast"];
+  /** Opens matching cards in the browser. */
   browse: BrowseReviews;
+  /** Opens the matching cards in the browser. */
   browseCards: (query: string) => void;
-}) {
+}
+
+export function CalendarForecast({ data, forecast, browse, browseCards }: CalendarForecastProps) {
   return (
     <div className="stat-pair">
       <ReviewCalendar history={data.history} browse={browse} />

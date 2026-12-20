@@ -1,6 +1,4 @@
-import type { Commands, Library } from "@orbit/contracts";
-
-export type LocalCommit = { scope: "review" | "workspace"; upload: boolean; tables?: string[] };
+import type { Commands, CommitNotice, Library } from "@orbit/contracts";
 
 const token = location.hash.slice(1) || sessionStorage.getItem("orbit-session");
 if (location.hash) {
@@ -41,7 +39,7 @@ export async function request<K extends keyof Commands>(
   const upload = recovered || activity === "1" || activity === "peers";
   if (scope === "review" || scope === "workspace")
     window.dispatchEvent(
-      new CustomEvent<LocalCommit>("orbit:localCommit", { detail: { scope, upload, tables } }),
+      new CustomEvent<CommitNotice>("orbit:localCommit", { detail: { scope, upload, tables } }),
     );
   if (activity === "1" || (recovered && command !== "studyGradeResult"))
     window.dispatchEvent(new Event("orbit:syncActivity"));

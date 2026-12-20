@@ -17,19 +17,20 @@ const rows = [
   { label: "Today only", newKey: "todayNew", reviewKey: "todayReview" },
 ] as const;
 
-export function LimitFields({
-  source,
-  draft,
-  disabled,
-  shared,
-  change,
-}: {
+interface LimitFieldsProps {
+  /** Original limit fields input before local changes. */
   source: DeckLimits;
+  /** Unsaved changes being edited. */
   draft: DraftLimits;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Whether the resource is shared with another owner. */
   shared: boolean;
+  /** Reports the edited value to the owner. */
   change: (key: keyof DraftLimits, value: string) => void;
-}) {
+}
+
+export function LimitFields({ source, draft, disabled, shared, change }: LimitFieldsProps) {
   const hasLoadAdvice = dailyLoadAdvice(draft).length > 0;
   const defaults: Partial<DraftLimits> = {
     deckNew: draft.presetNew,

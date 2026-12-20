@@ -7,8 +7,15 @@ const schedules = [
   ["grade", "Grade cards now"],
 ] as const;
 
+interface BrowserPanelCommandsProps {
+  /** Group of records to process together. */
+  batch: CardBatch;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+}
+
 /** Persistent command targets let native menus and keyboard input share panel entry points. */
-export function BrowserPanelCommands({ batch, disabled }: { batch: CardBatch; disabled: boolean }) {
+export function BrowserPanelCommands({ batch, disabled }: BrowserPanelCommandsProps) {
   const blocked = disabled || batch.saving || !!batch.panel;
   return (
     <div hidden>

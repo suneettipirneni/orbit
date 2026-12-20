@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useFilterValues } from "@orbit/study-sync/react";
+import { useState } from "react";
 import { FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAsyncRead } from "@orbit/react-hooks";
 import { escapeFilterValue } from "@orbit/contracts/search";
@@ -8,29 +9,29 @@ import { SavedCard } from "./card-detail";
 
 type Kind = "note" | "card";
 const kinds = { note: "Note types", card: "Card templates" };
-const names = (kind: Kind) => cardBrowser.filterValues(kind);
 
-async function example({ query, deck }: { query: string; deck?: string }, signal: AbortSignal) {
+async function example([query, deck]: readonly [string, string | undefined], signal: AbortSignal) {
   const page = await cardBrowser.preview(query, deck ?? null, 1);
   if (signal.aborted || !page.rows.length) return { total: 0 };
   const detail: Detail = await study.detail(page.rows[0].id);
   return { total: page.total, detail };
 }
 
-export function TypeExamples({
-  deck,
-  close,
-  browse,
-}: {
+interface TypeExamplesProps {
+  /** Deck name or path in the collection. */
   deck?: string;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Opens the matching cards in the browser. */
   browse: (query: string) => void;
-}) {
+}
+
+export function TypeExamples({ deck, close, browse }: TypeExamplesProps) {
   const [kind, choose] = useState<Kind>("note");
   const [selected, select] = useState("");
-  const catalog = useAsyncRead(names, kind);
+  const catalog = useFilterValues(kind, (field) => cardBrowser.filterValues(field));
   const query = kind + ':"' + escapeFilterValue(selected) + '"';
-  const key = useMemo(() => ({ query, deck }), [query, deck]);
+  const key = [query, deck] as const;
   const preview = useAsyncRead(example, key, undefined, { enabled: !!selected });
   const back = () => (selected ? select("") : close());
   return (

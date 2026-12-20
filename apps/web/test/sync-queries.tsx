@@ -27,7 +27,7 @@ async function check() {
   checks++;
   return true;
 }
-function Current() {
+export function Current() {
   const data = useSyncQuery(current);
   const revision = useMediaRevision('<img src="cover.jpg">');
   const { ready } = useReviewMediaAvailability(files, revision, check);
@@ -37,7 +37,7 @@ function Current() {
     </output>
   );
 }
-function Menu() {
+export function Menu() {
   const { open, close, data } = useLazyQuery(menu);
   const [failed, fail] = useState(false);
   return (
@@ -98,6 +98,7 @@ const control = {
 };
 declare global {
   interface Window {
+    /** Browser test controls for observing sync reads. */
     syncQueries: typeof control;
   }
 }

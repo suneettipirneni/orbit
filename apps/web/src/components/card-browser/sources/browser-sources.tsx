@@ -1,7 +1,8 @@
+import { useLatestRequest } from "@orbit/react-hooks";
 import type { useStudySets } from "../../study-sets/use-study-sets";
 import { useSourceTree } from "./use-source-tree";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import type { DeckRow, SavedSearch, SidebarSearch } from "@orbit/contracts";
 import { useSidebar } from "@orbit/ui/components/ui/sidebar";
 import { request } from "../../../lib/api";
@@ -11,23 +12,31 @@ import { sourceNodes, type SourceNode } from "./source-nodes";
 import { SourcePanel } from "./source-panel";
 import { useSidebarFocus } from "./use-sidebar-focus";
 import { useSourceManagement } from "./source-management";
-function usePendingSearch(scope: string, revision: number) {
-  const ticketRef = useRef(0);
-  const last = useRef({ scope, revision });
-  useEffect(() => {
-    if (last.current.scope !== scope || last.current.revision !== revision) {
-      ticketRef.current++;
-      last.current = { scope, revision };
-    }
-  }, [scope, revision]);
-  useEffect(
-    () => () => {
-      ticketRef.current++;
-    },
-    [],
-  );
-  return ticketRef;
+interface BrowserSourcesProps {
+  /** Study sets available to the current profile. */
+  sets: ReturnType<typeof useStudySets>;
+  /** Element that receives the mounted content. */
+  host: HTMLElement | null;
+  /** Decks included in this browser sources. */
+  decks: DeckRow[];
+  /** Saved searches available in the current profile. */
+  saved: SavedSearch[];
+  /** Display text indexed by the corresponding key. */
+  labels: Record<string, string>;
+  /** Resources retained for reuse across renders. */
+  cache: BrowserCache;
+  /** Value in effect when this snapshot was taken. */
+  current: string;
+  /** Determines how to interpret the current input. */
+  mode: "cards" | "notes";
+  /** Commits the current choices. */
+  apply: (query: string) => void;
+  /** Prevents interaction while keeping the control visible. */
+  disabled: boolean;
+  /** Reloads the current view after a change. */
+  refresh: () => void;
 }
+
 export function BrowserSources({
   host,
   sets,
@@ -40,19 +49,7 @@ export function BrowserSources({
   apply,
   disabled,
   refresh,
-}: {
-  sets: ReturnType<typeof useStudySets>;
-  host: HTMLElement | null;
-  decks: DeckRow[];
-  saved: SavedSearch[];
-  labels: Record<string, string>;
-  cache: BrowserCache;
-  current: string;
-  mode: "cards" | "notes";
-  apply: (query: string) => void;
-  disabled: boolean;
-  refresh: () => void;
-}) {
+}: BrowserSourcesProps) {
   const management = useSourceManagement(decks, refresh);
   const tree = useSourceTree();
   const commands = useSidebarFocus(host, disabled);
@@ -65,11 +62,12 @@ export function BrowserSources({
   );
   const [selection, setSelection] = useState<{ key: string; query: string }>();
   const [failure, setFailure] = useState("");
-  const ticketRef = usePendingSearch(JSON.stringify([current, mode, disabled]), cache.revision);
+  const scope = JSON.stringify([current, mode, disabled, cache.revision]);
+  const pending = useLatestRequest(scope);
   async function choose(node: SourceNode, event: MouseEvent) {
     if (disabled) return;
     if (node.setId) {
-      ++ticketRef.current;
+      pending.cancel();
       setFailure("");
       setSelection(undefined);
       await sets.openSource(node.setId);
@@ -85,21 +83,25 @@ export function BrowserSources({
       : event.shiftKey
         ? "or"
         : "only";
-    const id = ++ticketRef.current;
+    const signal = pending.begin();
     setFailure("");
     try {
-      const query = await request("browserSidebarSearch", {
-        current,
-        term: node.term,
-        join,
-        negate: event.altKey,
-      });
-      if (ticketRef.current !== id) return;
+      const query = await request(
+        "browserSidebarSearch",
+        {
+          current,
+          term: node.term,
+          join,
+          negate: event.altKey,
+        },
+        signal,
+      );
+      if (signal.aborted) return;
       setSelection(join === "only" && !event.altKey ? { key: node.key, query } : undefined);
       apply(join === "only" ? query : sets.wrap(query));
       if (isMobile) setOpenMobile(false);
     } catch (e) {
-      if (ticketRef.current === id) setFailure((e as Error).message);
+      if (!signal.aborted) setFailure((e as Error).message);
     }
   }
   return (

@@ -6,20 +6,33 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { SelectField } from "@orbit/ui/components/select-field";
 import type { BrowserMode } from "../use-card-search";
 export interface ReplaceDraft {
+  /** Whether the operation covers the full selection. */
   entire: boolean | null;
+  /** Destination of the current operation. */
   target: string;
+  /** Search expression used to narrow the results. */
   search: string;
+  /** Text substituted for each match. */
   replacement: string;
+  /** Treat the search text as a regular expression. */
   regex: boolean;
+  /** Require matching letter case. */
   matchCase: boolean;
 }
 interface Props {
+  /** Unsaved changes being edited. */
   draft: ReplaceDraft;
+  /** Applies only the supplied changes to the draft. */
   patch: (value: Partial<ReplaceDraft>) => void;
+  /** Note fields in schema order. */
   fields: string[];
+  /** Determines how to interpret the current input. */
   mode: BrowserMode;
+  /** Whether the replace fields has selection. */
   hasSelection: boolean;
+  /** Whether the operation covers the full selection. */
   entire: boolean;
+  /** Whether a write is still in progress. */
   saving: boolean;
 }
 export function ReplaceFields({ draft, patch, fields, mode, hasSelection, entire, saving }: Props) {

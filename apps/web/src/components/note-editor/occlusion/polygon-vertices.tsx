@@ -4,19 +4,20 @@ import { PolygonEdge } from "./polygon-edge";
 import type { Box, Mask } from "./masks";
 import { movePolygonVertex, removePolygonVertex } from "./polygon";
 
-export function PolygonVertices({
-  mask,
-  box,
-  width,
-  height,
-  change,
-}: {
+interface PolygonVerticesProps {
+  /** Occlusion shape currently being edited. */
   mask: Mask;
+  /** Bounding rectangle of the selected region. */
   box: Box;
+  /** Horizontal extent available for layout. */
   width: number;
+  /** Vertical extent available for layout. */
   height: number;
+  /** Reports the edited value to the owner. */
   change: (mask: Mask, box: Box) => void;
-}) {
+}
+
+export function PolygonVertices({ mask, box, width, height, change }: PolygonVerticesProps) {
   return (
     <g
       data-mask={mask.start}

@@ -17,7 +17,12 @@ const series = {
 };
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 1 });
-export function Forecast({ result }: { result: SimulationResult }) {
+interface ForecastProps {
+  /** Result returned for the current forecast. */
+  result: SimulationResult;
+}
+
+export function Forecast({ result }: ForecastProps) {
   const [view, setView] = useState("cards");
   const data = result.dailyReviewCount.map((reviews, index) => ({
     day: index + 1,

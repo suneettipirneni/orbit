@@ -15,13 +15,14 @@ import {
   DialogTrigger,
 } from "@orbit/ui/components/ui/dialog";
 
-export function EmptyCleanupDialog({
-  report,
-  remove,
-}: {
+interface EmptyCleanupDialogProps {
+  /** Details returned by the latest check. */
   report: EmptyCardReport;
+  /** Removes the current item. */
   remove: (ticket: string, keepNotes: boolean) => void;
-}) {
+}
+
+export function EmptyCleanupDialog({ report, remove }: EmptyCleanupDialogProps) {
   const [open, setOpen] = useState(false);
   const [keepNotes, setKeepNotes] = useState(true);
   const endangered = report.rows.filter((row) => row.allEmpty).length;

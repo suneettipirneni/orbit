@@ -5,6 +5,21 @@ import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import type { ReactNode } from "react";
 import { Button } from "@orbit/ui/button";
 import type { BrowserResults } from "./use-card-search";
+interface ResultPagingProps {
+  /** Result returned for the current result paging. */
+  result: BrowserResults;
+  /** Controls for moving between results. */
+  navigation?: ReactNode;
+  /** Current presentation of the data. */
+  view?: { reading: boolean; change: (value: boolean) => void };
+  /** File suffix identifying the selected format. */
+  extension?: Promise<void>;
+  /** Failure to report for the current operation. */
+  error?: string;
+  /** Repeats the failed operation. */
+  retry: () => void;
+}
+
 export function ResultPaging({
   result,
   navigation,
@@ -12,14 +27,7 @@ export function ResultPaging({
   extension,
   error,
   retry,
-}: {
-  result: BrowserResults;
-  navigation?: ReactNode;
-  view?: { reading: boolean; change: (value: boolean) => void };
-  extension?: Promise<void>;
-  error?: string;
-  retry: () => void;
-}) {
+}: ResultPagingProps) {
   return (
     <div
       className="browser-paging flex items-center justify-between gap-2"
@@ -75,7 +83,14 @@ export function ResultPaging({
   );
 }
 
-function ResultCount({ result, extension }: { result: BrowserResults; extension?: Promise<void> }) {
+interface ResultCountProps {
+  /** Result returned for the current result count. */
+  result: BrowserResults;
+  /** File suffix identifying the selected format. */
+  extension?: Promise<void>;
+}
+
+export function ResultCount({ result, extension }: ResultCountProps) {
   if (extension) use(extension);
   return result.total.toLocaleString() + " results";
 }

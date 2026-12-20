@@ -1,3 +1,4 @@
+import { testCollection } from "./fixtures/collection.ts";
 import { seedHistory } from "./fsrs-history.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -10,13 +11,7 @@ import { presetCommands } from "../src/native/decks/presets.ts";
 import { startWorkspaceEngine } from "../src/native/engine.ts";
 
 test("fit a preset on eligible reviews, stage its weights, and save exactly once", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-fsrs-fit-"));
-  const path = join(dir, "collection.anki2");
-  let core = openCollection(path, { create: true });
-  t.after(async () => {
-    core.close();
-    await rm(dir, { recursive: true, force: true });
-  });
+  let { core, reopen } = await testCollection(t);
   const api = presetCommands(core);
   const current = () =>
     core.invoke<{
@@ -115,8 +110,7 @@ test("fit a preset on eligible reviews, stage its weights, and save exactly once
   const undo = core.invoke("GetUndoStatus");
   api.saveDeckPreset(save);
   assert.deepEqual(core.invoke("GetUndoStatus"), undo);
-  core.close();
-  core = openCollection(path);
+  core = reopen();
   assert.deepEqual(weights(), updated);
 });
 
@@ -163,9 +157,7 @@ test("the worker can stop a queued or active optimizer and continue serving the 
 });
 
 test("saved search and cutoff change eligible training history without removing reviews", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "orbit-fsrs-scope-fit-"));
-  using core = openCollection(join(dir, "collection.anki2"), { create: true });
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { core } = await testCollection(t);
   seedHistory(core);
   const api = presetCommands(core);
   const save = (changes: { paramSearch?: string; ignoreRevlogsBeforeDate?: string }) => {

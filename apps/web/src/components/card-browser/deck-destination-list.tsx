@@ -4,14 +4,18 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbit/ui/componen
 import { FieldSet, FieldLegend } from "@orbit/ui/components/ui/field";
 import { RadioGroup } from "@orbit/ui/components/ui/radio-group";
 import { useState } from "react";
-import type { MoveDestination } from "@orbit/contracts";
+import { isSubdeck, parentDeckPath, type MoveDestination } from "@orbit/contracts";
 
 import { DestinationRow } from "./destination-row";
 
 interface Props {
+  /** Decks included in this deck destination list. */
   decks: MoveDestination[];
+  /** Current selection in the deck destination list. */
   selected?: number;
+  /** Reports the chosen item to the owner. */
   select: (id: number | undefined) => void;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
 }
 export function DeckDestinationList({ decks, selected, select, disabled }: Props) {
@@ -19,15 +23,12 @@ export function DeckDestinationList({ decks, selected, select, disabled }: Props
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const filter = query.trim().toLowerCase();
   const matches = decks.filter((deck) => deck.path.toLowerCase().includes(filter));
-  const parents = new Set(
-    decks
-      .filter((d) => d.path.includes("::"))
-      .map((d) => d.path.slice(0, d.path.lastIndexOf("::"))),
-  );
+  const parents = new Set(decks.map((deck) => parentDeckPath(deck.path)));
   const hidden = new Set<string>();
   const rows = matches.filter((deck) => {
-    if (filter || !deck.path.includes("::")) return true;
-    const parent = deck.path.slice(0, deck.path.lastIndexOf("::"));
+    if (filter) return true;
+    const parent = parentDeckPath(deck.path);
+    if (parent === undefined) return true;
     if (!collapsed.has(parent) && !hidden.has(parent)) return true;
     hidden.add(deck.path);
     return false;
@@ -37,7 +38,8 @@ export function DeckDestinationList({ decks, selected, select, disabled }: Props
     if (next.has(path)) next.delete(path);
     else {
       next.add(path);
-      if (decks.find((d) => d.id === selected)?.path.startsWith(path + "::")) select(undefined);
+      const current = decks.find((d) => d.id === selected);
+      if (current && isSubdeck(current.path, path)) select(undefined);
     }
     setCollapsed(next);
   }

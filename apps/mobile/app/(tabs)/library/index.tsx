@@ -1,5 +1,7 @@
 import { LibraryScreen } from "../../../src/library-screen";
 
-export default function DeckLibrary() {
+export function DeckLibrary() {
   return <LibraryScreen library />;
 }
+
+export default DeckLibrary;

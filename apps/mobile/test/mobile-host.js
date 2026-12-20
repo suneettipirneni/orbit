@@ -25,18 +25,24 @@ device.module = {
   },
   addListener(event, callback) {
     if (event === "onTablesChanged") device.changed = callback;
+    if (event === "onHomeReview") {
+      device.onHomeReview = callback;
+      return { remove: () => delete device.onHomeReview };
+    }
     return { remove() {} };
   },
   hasOrbitProfile: () => false,
   ownsOrbit: () => false,
   orbitAccountOrigin: () => null,
   orbitPause: async () => false,
-  homeReview: () => {},
+  homeReview(activity, page) {
+    device.home = page ? { activity, ...JSON.parse(page) } : null;
+  },
   watchPresentation: async () => {},
   reviewActivity: (...args) => device.activity.push(args),
   reviewMediaReady: async () => true,
 };
-export const { study } = await import("../src/collection.ts");
+export const { study, reviewer } = await import("../src/collection.ts");
 export const id = JSON.parse(await study.submitDeck("Fieldwork::Rocks", null, null, null));
 await study.submitNote(
   JSON.stringify({

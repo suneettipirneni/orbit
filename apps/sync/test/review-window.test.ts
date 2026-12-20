@@ -27,7 +27,7 @@ test(
   { skip: !desktopEnabled, timeout: 60000 },
   async (t) => {
     const { updateTemplates } =
-      await import("../../../packages/anki-renderer/src/node/collection/notetypes.ts");
+      await import("../../../packages/anki.js/src/node/collection/notetypes.ts");
     const { mac, phone, connect, config, startRelay, cleanup } = fixture(t);
     config.url = (await startRelay()).url;
     writeFileSync(join(mac, "orbit-sync.json"), JSON.stringify(config));

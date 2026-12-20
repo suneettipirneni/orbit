@@ -4,13 +4,14 @@ import { Input } from "@orbit/ui/components/ui/input";
 import type { ScheduleScope } from "@orbit/contracts";
 import type { useScheduleDraft } from "./use-schedule-draft";
 
-export function PositionFields({
-  scope,
-  draft,
-}: {
+interface PositionFieldsProps {
+  /** Restricts which records the operation can affect. */
   scope: ScheduleScope;
+  /** Unsaved changes being edited. */
   draft: ReturnType<typeof useScheduleDraft>;
-}) {
+}
+
+export function PositionFields({ scope, draft }: PositionFieldsProps) {
   const { d, patch } = draft;
   return (
     <>

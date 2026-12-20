@@ -1,5 +1,10 @@
 import { Badge } from "@orbit/ui/components/ui/badge";
-export function TagCell({ tags }: { tags: string[] }) {
+interface TagCellProps {
+  /** Tags included in this tag cell. */
+  tags: string[];
+}
+
+export function TagCell({ tags }: TagCellProps) {
   if (!tags.length) return <span className="text-muted-foreground">—</span>;
   const subjectTags = tags.filter((name) => name.toLowerCase() !== "marked");
   const tag = subjectTags[0] ?? tags[0];

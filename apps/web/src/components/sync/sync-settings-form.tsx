@@ -13,6 +13,21 @@ import { validSyncSettings, type SyncOverview } from "@orbit/contracts";
 import { request } from "../../lib/api";
 import { SyncPreferenceFields } from "./sync-preference-fields";
 
+interface SyncSettingsFormProps {
+  /** Starting value before any local edits. */
+  initial: SyncOverview;
+  /** Profile that owns this collection or request. */
+  profile: string;
+  /** Whether to show the sign-out action. */
+  signOut: boolean;
+  /** Whether an operation is still in progress. */
+  busy: boolean;
+  /** Starts work through the shared action controller. */
+  runAction: RunAction;
+  /** Notifies the owner after a successful save. */
+  saved: () => void;
+}
+
 export function SyncSettingsForm({
   initial,
   profile,
@@ -20,14 +35,7 @@ export function SyncSettingsForm({
   busy,
   runAction,
   saved,
-}: {
-  initial: SyncOverview;
-  profile: string;
-  signOut: boolean;
-  busy: boolean;
-  runAction: RunAction;
-  saved: () => void;
-}) {
+}: SyncSettingsFormProps) {
   const [endpoint, setEndpoint] = useState(initial.endpoint);
   const [media, setMedia] = useState(initial.mediaEnabled);
   const [error, setError] = useState("");

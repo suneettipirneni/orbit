@@ -1,6 +1,7 @@
 export type Appearance = "light" | "dark" | "system";
 declare global {
   interface Window {
+    /** Desktop bridge for appearance. */
     orbitAppearance?: {
       read: () => Promise<Appearance>;
       save: (mode: Appearance) => Promise<Appearance>;

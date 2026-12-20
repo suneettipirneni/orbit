@@ -16,7 +16,12 @@
     "test": {
       "dependsOn": ["build"],
       "env": ["ORBIT_*", "PLAYWRIGHT_*"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/uv.lock", "$TURBO_ROOT$/pyproject.toml"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/test/**",
+        "$TURBO_ROOT$/uv.lock",
+        "$TURBO_ROOT$/pyproject.toml"
+      ]
     },
     "orbit-sync#build": {
       "dependsOn": [],
@@ -55,6 +60,7 @@
       "env": ["ORBIT_*", "PLAYWRIGHT_*"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/test/**",
         "$TURBO_ROOT$/uv.lock",
         "$TURBO_ROOT$/apps/desktop/src/**",
         "$TURBO_ROOT$/apps/mobile/modules/**"

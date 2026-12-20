@@ -1,5 +1,7 @@
 export interface StudyPreferences {
+  /** Local hour when a new study day begins. */
   rollover: number;
+  /** Seconds ahead to include upcoming learning steps. */
   learnAheadSecs: number;
 }
 

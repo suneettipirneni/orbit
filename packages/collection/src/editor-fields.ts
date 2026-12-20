@@ -1,4 +1,4 @@
-import { clozeFieldOrdinals, type readEditorNotetype } from "@orbit/anki-renderer/node/template";
+import { clozeFieldOrdinals, type readEditorNotetype } from "@orbit/anki.js/node/template";
 
 export function editorFields(
   model: ReturnType<typeof readEditorNotetype>,

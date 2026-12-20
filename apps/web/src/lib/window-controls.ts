@@ -1,5 +1,6 @@
 declare global {
   interface Window {
+    /** Desktop bridge for native sidebar. */
     orbitNativeSidebar?: boolean;
   }
 }
@@ -7,6 +8,7 @@ declare global {
 export const nativeSidebar = window.orbitNativeSidebar === true;
 
 interface WindowControlsOverlay extends EventTarget {
+  /** Whether this surface is visible. */
   readonly visible: boolean;
 }
 

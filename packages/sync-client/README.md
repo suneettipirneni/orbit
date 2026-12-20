@@ -155,6 +155,10 @@ await client.mutate(saveDraft, draft, inbox.mutationOptions([draft.id]));
 
 With a `SyncProvider` for the same client, `useSyncQuery(recent)` reads the
 same cached snapshot. Only the first local read can suspend. For a menu,
+Use `useQuerySnapshot(recent)` for an inline view that can render while data
+loads. It returns `{ data, error }` without suspending. Pass `null` to unsubscribe
+and clear the visible result immediately.
+
 `useLazyQuery(recent)` waits for `open()` before subscribing. Closing the menu
 or changing its query key keeps it closed when a late reply arrives.
 

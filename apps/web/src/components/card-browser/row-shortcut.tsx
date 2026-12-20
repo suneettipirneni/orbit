@@ -3,7 +3,12 @@ import { ContextMenuShortcut } from "@orbit/ui/components/ui/context-menu";
 
 type Command = (typeof browserActionShortcuts)[number]["command"] | "browser-go-note";
 
-export function RowShortcut({ command }: { command: Command }) {
+interface RowShortcutProps {
+  /** Command associated with this action. */
+  command: Command;
+}
+
+export function RowShortcut({ command }: RowShortcutProps) {
   const binding =
     command === "browser-go-note"
       ? { key: "e", shift: true, alt: false }

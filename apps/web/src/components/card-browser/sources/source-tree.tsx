@@ -1,5 +1,5 @@
 import { useCollectionWindow } from "../../../lib/use-collection-window";
-import { useCallback, useRef } from "react";
+import { useRef } from "react";
 import {
   ListChecks,
   BookOpen,
@@ -31,6 +31,23 @@ const icons = {
   types: BookOpen,
   tags: Tags,
 };
+interface SourceTreeProps {
+  /** Rows in display order. */
+  rows: SourceRow[];
+  /** Switches the current selection or visibility. */
+  toggle: (key: string) => void;
+  /** Reports the chosen item to the owner. */
+  choose: (node: SourceNode, event: MouseEvent) => void;
+  /** Current selection in the source tree. */
+  selected?: string;
+  /** Whether the current list is filtered. */
+  filtering: boolean;
+  /** Opens management actions for the selected source. */
+  manage?: (node: SourceNode, trigger: HTMLElement) => void;
+  /** Moves a source within the tree. */
+  move?: MoveSource;
+}
+
 export function SourceTree({
   rows,
   toggle,
@@ -39,15 +56,7 @@ export function SourceTree({
   filtering,
   manage,
   move,
-}: {
-  rows: SourceRow[];
-  toggle: (key: string) => void;
-  choose: (node: SourceNode, event: MouseEvent) => void;
-  selected?: string;
-  filtering: boolean;
-  manage?: (node: SourceNode, trigger: HTMLElement) => void;
-  move?: MoveSource;
-}) {
+}: SourceTreeProps) {
   const [selecting, setSelecting] = useState(false);
   const [branches, setBranches] = useState<SourceNode[]>([]);
   const drag = useSourceDrag(
@@ -66,7 +75,7 @@ export function SourceTree({
     ? focused
     : rows.find((row) => row.node.term || row.node.setId || row.node.children?.length)?.node.key;
   const list = useRef<HTMLUListElement>(null);
-  const rowKey = useCallback((index: number) => rows[index].node.key, [rows]);
+  const rowKey = (index: number) => rows[index].node.key;
   const windowed = useCollectionWindow(
     list,
     '[data-slot="sidebar-content"]',

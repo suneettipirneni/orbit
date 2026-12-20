@@ -8,7 +8,12 @@ import { authenticate, post, supportsPasskeys, type Run } from "./client";
 
 // First sign-in creates the account only after proof of mailbox access.
 // Keep the desktop approval code on its separate screen after sign-in.
-export function EmailSignIn({ run }: { run: Run }) {
+interface EmailSignInProps {
+  /** Runs the selected account action. */
+  run: Run;
+}
+
+export function EmailSignIn({ run }: EmailSignInProps) {
   const [address, setAddress] = useState("");
   const [sent, setSent] = useState(false);
   async function send() {

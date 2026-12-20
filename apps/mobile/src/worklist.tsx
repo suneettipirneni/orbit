@@ -25,7 +25,14 @@ const playWidth = 32 + 2 * cardInset;
 const coverWidth = 40;
 const rowGap = 10;
 
-export function StudyQueue({ decks, open }: { decks: Deck[]; open: (id: string) => void }) {
+interface StudyQueueProps {
+  /** Decks included in this study queue. */
+  decks: Deck[];
+  /** Opens the requested item. */
+  open: (id: string) => void;
+}
+
+export function StudyQueue({ decks, open }: StudyQueueProps) {
   const [all, showAll] = useState(false);
   const [width, measure] = useState(0);
   const { fontScale } = useWindowDimensions();
@@ -173,7 +180,12 @@ async function recent(deck: string | undefined) {
   return page.rows;
 }
 
-export function RecentCards({ deck }: { deck?: Deck }) {
+interface RecentCardsProps {
+  /** Deck in scope for this operation. */
+  deck?: Deck;
+}
+
+export function RecentCards({ deck }: RecentCardsProps) {
   const focused = useIsFocused();
   const revision = useCardRevision();
   const { source } = useAsyncRead(recent, deck?.deckId, revision, {
@@ -202,7 +214,14 @@ export function RecentCards({ deck }: { deck?: Deck }) {
   );
 }
 
-function Preview({ source, deck }: { source: Promise<ReadResult<CardRow[]>>; deck?: Deck }) {
+interface PreviewProps {
+  /** Read started by the owner for this view. */
+  source: Promise<ReadResult<CardRow[]>>;
+  /** Deck in scope for this operation. */
+  deck?: Deck;
+}
+
+export function Preview({ source, deck }: PreviewProps) {
   const { wide } = useStudyLayout();
   const routes = useDeckRoutes();
   const result = use(source);

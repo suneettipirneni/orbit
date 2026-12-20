@@ -11,17 +11,18 @@ import {
   SelectValue,
 } from "@orbit/ui/components/ui/select";
 
-export function TypeSourceField({
-  types,
-  value,
-  disabled,
-  change,
-}: {
+interface TypeSourceFieldProps {
+  /** Supported note types in the current scope. */
   types: CatalogType[];
+  /** Current value presented by the control. */
   value: string;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports the edited value to the owner. */
   change: (value: string) => void;
-}) {
+}
+
+export function TypeSourceField({ types, value, disabled, change }: TypeSourceFieldProps) {
   const groups = [
     {
       title: "Built-in",

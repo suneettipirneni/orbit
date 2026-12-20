@@ -5,7 +5,12 @@ export function hasNoteMark(tags: string[]) {
   return tags.some((tag) => tag.toLowerCase() === "marked");
 }
 
-export function NoteMarkIcon({ marked }: { marked: boolean }) {
+interface NoteMarkIconProps {
+  /** Whether the note has the marked tag. */
+  marked: boolean;
+}
+
+export function NoteMarkIcon({ marked }: NoteMarkIconProps) {
   return (
     <Star
       aria-hidden="true"
@@ -18,19 +23,20 @@ export function NoteMarkIcon({ marked }: { marked: boolean }) {
   );
 }
 
-export function MarkButton({
-  marked,
-  busy,
-  bulk,
-  command,
-  change,
-}: {
+interface MarkButtonProps {
+  /** Whether the note has the marked tag. */
   marked: boolean;
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Whether the operation applies to multiple records. */
   bulk?: boolean;
+  /** Command associated with this action. */
   command: boolean;
+  /** Reports the edited value to the owner. */
   change: () => void;
-}) {
+}
+
+export function MarkButton({ marked, busy, bulk, command, change }: MarkButtonProps) {
   const verb = marked ? "Unmark" : "Mark";
   const label = verb + (bulk ? " selected notes" : " note");
   return (

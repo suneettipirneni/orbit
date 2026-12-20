@@ -3,17 +3,18 @@ import { Button } from "@orbit/ui/button";
 
 import { FolderPlus, Plus, SlidersHorizontal } from "lucide-react";
 
-export function LibraryHeading({
-  timestamp,
-  manageFields,
-  newDeck,
-  addNote,
-}: {
+interface LibraryHeadingProps {
+  /** Time when the event occurred. */
   timestamp: number;
+  /** Opens the field manager. */
   manageFields: () => void;
+  /** Starts deck creation. */
   newDeck: () => void;
+  /** Starts a new note. */
   addNote: () => void;
-}) {
+}
+
+export function LibraryHeading({ timestamp, manageFields, newDeck, addNote }: LibraryHeadingProps) {
   return (
     <WorkspacePath
       title="Deck library"

@@ -1,3 +1,4 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import type { ReactNode } from "react";
@@ -9,26 +10,26 @@ import type { LayoutNote } from "./layout-note";
 import type { NoteTemplate } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
 import { loadLayout } from "./load-layout";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { LayoutForm } from "./layout-form";
 
-export function TemplateEditor({
-  note,
-  values,
-  tags,
-  start,
-  close,
-  saved,
-}: {
+interface TemplateEditorProps {
+  /** Note associated with the current card or edit. */
   note: LayoutNote;
+  /** Values in display order. */
   values: string[];
+  /** Tags attached to the notes. */
   tags: string;
+  /** Beginning of the selected range. */
   start: number;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Notifies the owner after a successful save. */
   saved: (templates: NoteTemplate[]) => void;
-}) {
+}
+
+export function TemplateEditor({ note, values, tags, start, close, saved }: TemplateEditorProps) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const { source, fields } = useBrowserDetails(loadLayout, note.modelId, 0);
+  const { source, data: fields } = useAsyncRead(loadLayout, note.modelId, 0);
   const frame = (message: ReactNode) => (
     <div className="p-4">
       <ScreenTitle as="h2" id="layout-title">

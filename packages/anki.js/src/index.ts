@@ -5,9 +5,13 @@ import { dirname, extname, resolve } from "node:path";
 export { containsReplicaData, stripReplicaFromSnapshot } from "./portable.ts";
 
 interface NativeBackend {
+  /** Invokes the named native command. */
   invoke(method: string, json: string): string;
+  /** Runs the native command asynchronously. */
   invokeAsync(method: string, json: string): Promise<string>;
+  /** Sends a pre-encoded native request. */
   invokeRaw(method: string, message: Buffer): Buffer;
+  /** Executes a database command on the collection owner. */
   dbCommand(json: string): string;
 }
 

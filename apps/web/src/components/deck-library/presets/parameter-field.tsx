@@ -11,13 +11,12 @@ import { Button } from "@orbit/ui/button";
 import { displayValue } from "./draft";
 import type { SettingProps } from "./setting";
 
-export function ParameterField({
-  original,
-  draft,
-  errors,
-  edit,
-  staged,
-}: SettingProps & { staged: boolean }) {
+interface ParameterFieldProps extends SettingProps {
+  /** Whether the change is awaiting application. */
+  staged: boolean;
+}
+
+export function ParameterField({ original, draft, errors, edit, staged }: ParameterFieldProps) {
   const [unlocked, setUnlocked] = useState(false);
   const value = String(draft.fsrsParams6 ?? displayValue("fsrsParams6", original.fsrsParams6));
   const error = errors.get("fsrsParams6");

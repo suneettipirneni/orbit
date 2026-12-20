@@ -31,19 +31,33 @@ import { ChevronDown, Play } from "lucide-react";
 import { SidebarActions, collectionActions, accountActions } from "./sidebar-actions";
 import type { Screen } from "./navigation";
 interface SidebarProps {
+  /** Starts deck creation. */
   createDeck: () => void;
+  /** Starts a review session. */
   studyDeck: (id: number) => void;
+  /** Supplies the host element for the source tree. */
   mountSources: (element: HTMLDivElement | null) => void;
+  /** Pinned decks in display order. */
   pins: DeckRow[];
+  /** Decks included in this sidebar. */
   decks: DeckRow[];
+  /** Opens the card browser with the supplied query. */
   searchCards: (query: string) => void;
+  /** Whether card details are visible. */
   cardInfo?: boolean;
+  /** Selects the deck to use. */
   selectDeck: (id: number) => void;
+  /** Active workspace destination. */
   screen: Screen;
+  /** Target location for this operation. */
   destination: Screen;
+  /** Navigates to the requested destination. */
   navigate: (screen: Screen) => void;
+  /** Dispatches an action to the desktop host. */
   native: (action: NativeAction) => void;
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Whether the desktop host is available. */
   desktop: boolean;
 }
 

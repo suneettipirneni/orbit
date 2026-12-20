@@ -6,7 +6,9 @@ import type { Draft } from "./editor.ts";
 // The host serializes complete commands with remote commits and supplies
 // the private media URL at display time. No SQL or backend names cross JS.
 export interface StudyHost {
+  /** Starts a study request on the host. */
   study(input: string): Promise<string>;
+  /** Host endpoint for review media. */
   readonly studyMedia: string;
 }
 

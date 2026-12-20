@@ -9,10 +9,15 @@ import { uploadSound } from "./upload-sound";
 import { RecordingControl } from "./recording-control";
 
 export interface InsertionTools {
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Saves the current selection for later insertion. */
   remember: () => boolean;
+  /** Inserts HTML at the saved selection. */
   insert: (html: string) => void;
+  /** Reports whether an operation is in progress. */
   busy: (busy: boolean) => void;
+  /** Reports an error to the surrounding view. */
   report: (message: string) => void;
 }
 const choices = [
@@ -35,14 +40,12 @@ const choices = [
     image: false,
   },
 ];
-function FileTool({
-  choice,
-  disabled,
-  remember,
-  insert,
-  busy,
-  report,
-}: InsertionTools & { choice: (typeof choices)[number] }) {
+interface FileToolProps extends InsertionTools {
+  /** Selected resolution or action. */
+  choice: (typeof choices)[number];
+}
+
+export function FileTool({ choice, disabled, remember, insert, busy, report }: FileToolProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>

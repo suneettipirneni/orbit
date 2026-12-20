@@ -10,13 +10,14 @@ import {
 import type { StudyDay } from "@orbit/contracts";
 import { duration, percent, ratings, sum, totals } from "./series";
 
-export function ReviewResponses({
-  history,
-  browse,
-}: {
+interface ReviewResponsesProps {
+  /** Review activity grouped by study day. */
   history: StudyDay[];
+  /** Opens matching cards in the browser. */
   browse: BrowseReviews;
-}) {
+}
+
+export function ReviewResponses({ history, browse }: ReviewResponsesProps) {
   const counts = totals(history, "answers");
   const times = totals(history, "milliseconds");
   const answers = sum(counts);

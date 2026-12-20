@@ -51,11 +51,14 @@ const sections = [
     help: "The limit caps recorded time and the visible timer without ending the card. Stopping the visible timer on answer does not stop recorded review time.",
   },
 ] satisfies { name: string; keys: PresetKey[]; help?: string }[];
-export function SettingsTabs({
-  scheduler,
-  invalidRetention,
-  ...props
-}: SettingProps & { scheduler: ReactNode; invalidRetention: boolean }) {
+interface SettingsTabsProps extends SettingProps {
+  /** Scheduler settings for the current preset. */
+  scheduler: ReactNode;
+  /** Whether the target retention is out of range. */
+  invalidRetention: boolean;
+}
+
+export function SettingsTabs({ scheduler, invalidRetention, ...props }: SettingsTabsProps) {
   const [section, setSection] = useState("Learning");
   const options = [
     ...sections.map((s) => ({

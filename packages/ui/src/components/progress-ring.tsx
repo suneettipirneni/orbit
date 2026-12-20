@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 
 // The visible value doubles as the text alternative. No data leaves the track empty.
-export function ProgressRing({
-  value,
-  total,
-  children,
-}: {
+interface ProgressRingProps {
+  /** Current value presented by the control. */
   value: number;
+  /** Total number of matching items. */
   total: number;
+  /** Content rendered inside this component. */
   children: ReactNode;
-}) {
+}
+
+export function ProgressRing({ value, total, children }: ProgressRingProps) {
   const progress = total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
   return (
     <span className="relative inline-grid size-28 shrink-0 place-items-center tabular-nums">

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { orderedNames } from "./ordered-names.ts";
-import { isFilteredDeckKind } from "@orbit/anki-renderer/node";
+import { isFilteredDeckKind } from "@orbit/anki.js/node";
 
 export function collectionSettings(db: DatabaseSync) {
   const config = db.prepare("SELECT CAST(val AS TEXT) AS value FROM config WHERE key=?");

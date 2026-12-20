@@ -1,6 +1,6 @@
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { openCollection, type CoreCollection } from "@orbit/anki.js";
@@ -21,8 +21,7 @@ function changePreview(db: CoreCollection, name: string, html: string) {
 const script = '<ScRiPt>new Audio(["voice", "mp3"].join(".")).play()</ScRiPt>';
 
 test("custom scripts invalidate a cleanup preview even on the stock image occlusion model", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-script-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const tools = maintenanceCommands(db);
   writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");
@@ -69,8 +68,7 @@ test("a script in a competing note keeps late media safe after restart", async (
 });
 
 test("a local note can run code from an attribute in a separate field", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-local-script-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
   const note = db.invoke<{ fields: string[] }>("NewNote", { ntid });
@@ -83,8 +81,7 @@ test("a local note can run code from an attribute in a separate field", (t) => {
 });
 
 test("a script split across fields invalidates an earlier cleanup preview", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-script-fields-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const tools = maintenanceCommands(db);
   const { ntid } = db.invoke<{ ntid: string }>("GetNotetypeIdByName", { val: "Basic" });
@@ -102,8 +99,7 @@ test("a script split across fields invalidates an earlier cleanup preview", (t) 
 });
 
 test("templates can assemble script tags, events and URL schemes from plain fields", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "orbit-script-template-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = testDirectory(t);
   using db = openCollection(join(dir, "collection.anki2"), { create: true });
   const tools = maintenanceCommands(db);
   writeFileSync(join(db.mediaDirectory, "voice.mp3"), "audio");

@@ -5,10 +5,15 @@ import { ChevronDown, ChevronRight, Layers2 } from "lucide-react";
 import type { MoveDestination } from "@orbit/contracts";
 
 interface Props {
+  /** Deck in scope for this operation. */
   deck: MoveDestination;
+  /** Nesting level in the deck tree. */
   depth: number;
+  /** Show path in the destination row. */
   showPath: boolean;
+  /** Whether the nested content is visible. */
   expanded?: boolean;
+  /** Switches the current selection or visibility. */
   toggle: () => void;
 }
 export function DestinationRow({ deck, depth, showPath, expanded, toggle }: Props) {

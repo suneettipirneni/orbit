@@ -7,6 +7,27 @@ import { AppWindow, Layers2, Tags } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import type { CardBatch } from "./use-card-batch";
 
+interface BatchToolbarProps {
+  /** Group of records to process together. */
+  batch: CardBatch;
+  /** Starts an export for the current scope. */
+  onExport?: () => void;
+  /** Items included in the current selection. */
+  selection: React.ReactNode;
+  /** Controls for managing the study set. */
+  setActions: React.ReactNode;
+  /** Display text indexed by the corresponding key. */
+  labels: Record<string, string>;
+  /** Opens a preview of the matching cards. */
+  previewSearch?: PreviewSearch;
+  /** Determines how to interpret the current input. */
+  mode: "cards" | "notes";
+  /** Version used to detect changes to the batch toolbar. */
+  revision: number;
+  /** Value in effect when this snapshot was taken. */
+  current?: number;
+}
+
 export function BatchToolbar({
   batch,
   onExport,
@@ -17,17 +38,7 @@ export function BatchToolbar({
   mode,
   revision,
   current,
-}: {
-  batch: CardBatch;
-  onExport?: () => void;
-  selection: React.ReactNode;
-  setActions: React.ReactNode;
-  labels: Record<string, string>;
-  previewSearch?: PreviewSearch;
-  mode: "cards" | "notes";
-  revision: number;
-  current?: number;
-}) {
+}: BatchToolbarProps) {
   if (!batch.ids.size)
     return (
       (batch.notice || batch.error) && (

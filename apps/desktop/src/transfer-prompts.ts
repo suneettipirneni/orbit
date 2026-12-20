@@ -1,18 +1,17 @@
 import { randomBytes } from "node:crypto";
-import { validDeckPackageOptions, type Commands } from "@orbit/contracts";
+import { validDeckPackageOptions, type Commands, type WorkspacePrompt } from "@orbit/contracts";
 
-type Prompt = NonNullable<Commands["workspacePrompt"]["output"]>;
 type Answer = Commands["answerWorkspacePrompt"]["input"];
 export const transferTicket = () => randomBytes(16).toString("hex");
 
-type Question = Omit<Prompt, "ticket" | "working">;
+type Question = Omit<WorkspacePrompt, "ticket" | "working">;
 type Presentation =
   | {
       kind: "asking";
       prompt: Question & { ticket: string };
       resolve: (answer: Answer | null) => void;
     }
-  | { kind: "working"; prompt: Prompt & { working: true } };
+  | { kind: "working"; prompt: WorkspacePrompt & { working: true } };
 
 export function transferPrompts(changed: () => void) {
   let current: Presentation | undefined;

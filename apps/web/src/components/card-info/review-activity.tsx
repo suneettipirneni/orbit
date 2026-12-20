@@ -13,17 +13,18 @@ const periods = [
   ["90d", 90],
   ["30d", 30],
 ] as const;
-export function ReviewActivity({
-  cardId,
-  log,
-  asOf,
-  externalRevision,
-}: {
+interface ReviewActivityProps {
+  /** Identifier of the card in the collection. */
   cardId: string;
+  /** Recorded events in display order. */
   log: ReviewEvent[];
+  /** Time at which the snapshot was captured. */
   asOf: number;
+  /** Change counter supplied by the owning window. */
   externalRevision?: number;
-}) {
+}
+
+export function ReviewActivity({ cardId, log, asOf, externalRevision }: ReviewActivityProps) {
   const [days, setDays] = useState(0);
   const entries = days ? log.filter((r) => r.timestamp >= asOf / 1000 - days * 86400) : log;
   return (

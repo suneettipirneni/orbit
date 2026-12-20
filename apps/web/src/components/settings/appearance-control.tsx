@@ -1,15 +1,20 @@
-import { useEffect, useState } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
+import { useState } from "react";
 import { SunMoon, Sun, Moon, Monitor } from "lucide-react";
 import { ViewSwitch } from "@orbit/ui/components/view-switch";
 import { readAppearance, saveAppearance, type Appearance } from "../../lib/appearance";
 import { SettingsRow } from "./settings-row";
 
-export function AppearanceControl({ compact = false }: { compact?: boolean }) {
-  const [mode, setMode] = useState<Appearance>();
+interface AppearanceControlProps {
+  /** Use condensed spacing when space is limited. */
+  compact?: boolean;
+}
+
+export function AppearanceControl({ compact = false }: AppearanceControlProps) {
+  const [override, setMode] = useState<Appearance>();
   const [error, setError] = useState("");
-  useEffect(() => {
-    void readAppearance().then(setMode, () => setError("Could not read appearance."));
-  }, []);
+  const { data, error: readError } = useAsyncRead(readAppearance, null);
+  const mode = override ?? data;
   async function change(next: Appearance, signal: AbortSignal) {
     setError("");
     try {
@@ -19,9 +24,10 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
       if (!signal.aborted) setError("Could not save appearance. Try again.");
     }
   }
-  const feedback = error && (
+  const message = error || (readError && "Could not read appearance.");
+  const feedback = message && (
     <span role="alert" className="text-destructive">
-      {error}
+      {message}
     </span>
   );
   const control = mode && (

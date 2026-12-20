@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useAsyncRead, useButtonAction } from "@orbit/react-hooks";
 import { Read } from "../../lib/async-content";
 import { useState } from "react";
 import {
@@ -14,23 +14,23 @@ import {
 } from "@orbit/ui/components/ui/alert-dialog";
 import { FieldError } from "@orbit/ui/components/ui/field";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 
 const impact = (modelId: number, signal?: AbortSignal) =>
   request("previewDeleteType", { modelId }, signal);
 const count = (n: number, label: string) => n.toLocaleString() + " " + label + (n === 1 ? "" : "s");
-export function TypeDeletionDialog({
-  modelId,
-  name,
-  close,
-  deleted,
-}: {
+interface TypeDeletionDialogProps {
+  /** Identifier of the Anki note type. */
   modelId: number;
+  /** Name identifying this type deletion dialog. */
   name: string;
+  /** Dismisses the current surface. */
   close: () => void;
+  /** Reports a completed deletion to the owner. */
   deleted: (name: string, ticket?: string) => void;
-}) {
-  const { source, fields: preview } = useBrowserDetails(impact, modelId, undefined);
+}
+
+export function TypeDeletionDialog({ modelId, name, close, deleted }: TypeDeletionDialogProps) {
+  const { source, data: preview } = useAsyncRead(impact, modelId, undefined);
   const { pending: busy, run: execute } = useButtonAction();
   const [error, setError] = useState("");
   function submit() {

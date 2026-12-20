@@ -1,6 +1,6 @@
-import { withCleanup } from "@orbit/react-hooks";
+import { useAsyncRead, useTimeout, withCleanup } from "@orbit/react-hooks";
 import { PairingDialog } from "./pairing-dialog";
-import { useEffect, useState, useEffectEvent } from "react";
+import { useState } from "react";
 import { ArrowUpRight, Cloud, Fingerprint, Laptop, UserRound, RefreshCw } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import { Field, FieldLabel, FieldSet } from "@orbit/ui/components/ui/field";
@@ -18,6 +18,7 @@ import { SettingsRow } from "./settings-row";
 
 declare global {
   interface Window {
+    /** Desktop bridge for account. */
     orbitAccount?: {
       pause(paused?: boolean): Promise<boolean | null>;
       run(input: AccountAction): Promise<AccountPreferences>;
@@ -25,17 +26,24 @@ declare global {
   }
 }
 
-export function AccountSettings({
-  profile,
-  orbit,
-}: {
+interface AccountSettingsProps {
+  /** Profile that owns this collection or request. */
   profile: string;
+  /** Orbit synchronization state for this profile. */
   orbit?: SyncOverview["orbit"];
-}) {
-  const [state, setState] = useState<AccountPreferences>();
+}
+
+async function readPreferences() {
+  return window.orbitAccount?.run({ action: "read" });
+}
+export function AccountSettings({ profile, orbit }: AccountSettingsProps) {
+  const initial = useAsyncRead(readPreferences, profile);
+  const [updated, setState] = useState<AccountPreferences>();
+  const state = updated ?? initial.data;
   const [scanning, scan] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setError] = useState<string>();
+  const error = failure ?? (initial.error ? "Couldn’t load account preferences." : state?.error);
   const client = useSyncClient();
   const status = useSyncStatus((s) => s);
   const paused = useSyncPaused();
@@ -54,7 +62,9 @@ export function AccountSettings({
           const result = await bridge.run(input);
           setError(result.error ?? "");
           setState((old) =>
-            result.error && old?.account && result.origin === old.origin ? old : result,
+            result.error && (old ?? state)?.account && result.origin === (old ?? state)?.origin
+              ? (old ?? state)
+              : result,
           );
           if (input.action === "change" && !paused) client.syncNow();
           return !result.error;
@@ -68,29 +78,7 @@ export function AccountSettings({
       },
     );
   }
-  const pollAccount = useEffectEvent(() => run({ action: "poll" }));
-  useEffect(() => {
-    let mounted = true;
-    void window.orbitAccount?.run({ action: "read" }).then(
-      (result) => {
-        if (mounted) {
-          setState(result);
-          setError(result.error ?? "");
-        }
-      },
-      () => {
-        if (mounted) setError("Couldn’t load account preferences.");
-      },
-    );
-    return () => {
-      mounted = false;
-    };
-  }, []);
-  useEffect(() => {
-    if (!state?.code) return;
-    const poll = setTimeout(() => void pollAccount(), 5200);
-    return () => clearTimeout(poll);
-  }, [state]);
+  useTimeout(state, state?.code ? 5200 : null, () => void run({ action: "poll" }));
   const detail = paused
     ? "Paused on this Mac"
     : status.accessDenied
@@ -109,7 +97,7 @@ export function AccountSettings({
           join={(code) => run({ action: "join", code })}
           close={() => {
             scan(false);
-            setState((old) => ({ ...old, pairing: undefined }));
+            setState((old) => ({ ...(old ?? state), pairing: undefined }));
           }}
         />
       )}

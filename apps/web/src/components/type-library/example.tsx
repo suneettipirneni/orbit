@@ -1,8 +1,15 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import type { CatalogTemplate } from "@orbit/contracts";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
-function SampleImage({ name, profile }: { name: string; profile?: string }) {
-  const { fields } = useBrowserDetails(
+interface SampleImageProps {
+  /** File name within the selected source. */
+  name: string;
+  /** Profile that owns this collection or request. */
+  profile?: string;
+}
+
+export function SampleImage({ name, profile }: SampleImageProps) {
+  const { data: fields } = useAsyncRead(
     (name: string) =>
       profile ? request("mediaThumbnail", { profile, name }) : request("noteImage", { name }),
     name,
@@ -10,15 +17,16 @@ function SampleImage({ name, profile }: { name: string; profile?: string }) {
   );
   return fields?.url ? <img src={fields.url} alt={name} /> : <span>{name}</span>;
 }
-export function Example({
-  template,
-  profile,
-  frontOnly,
-}: {
+interface ExampleProps {
+  /** Card template used for rendering. */
   template: CatalogTemplate;
+  /** Profile that owns this collection or request. */
   profile?: string;
+  /** Restrict the preview to the question. */
   frontOnly?: boolean;
-}) {
+}
+
+export function Example({ template, profile, frontOnly }: ExampleProps) {
   const sides: ("front" | "back")[] = frontOnly ? ["front"] : ["front", "back"];
   return (
     <span className="type-example" data-source={!template.sample || undefined}>

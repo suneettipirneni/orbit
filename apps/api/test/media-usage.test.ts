@@ -1,9 +1,10 @@
+import { apiPost } from "./fixtures/routes.ts";
+import { testDirectory } from "../../../scripts/test/directory.ts";
 import { readEditableNote } from "@orbit/collection/editable-note";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import type { Commands } from "@orbit/contracts";
@@ -11,8 +12,7 @@ import { python, root, startEngine } from "@orbit/collection/test-engine";
 import { listen } from "../src/server.ts";
 
 test("the media inspector finds Anki's field and static references in the open collection", async (t) => {
-  const base = await mkdtemp(join(tmpdir(), "orbit-media-usage-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  const base = testDirectory(t);
   const path = join(base, "usage.anki2");
   const expected = JSON.parse(
     execFileSync(python, [join(import.meta.dirname, "fixtures/media-usage.py"), path], {
@@ -31,17 +31,8 @@ test("the media inspector finds Anki's field and static references in the open c
       return engine.call(command, input);
     }, true);
     try {
-      const url = new URL(server.url);
       const profile = "Web workspace";
-      const rpc = (command: string, input: object) =>
-        fetch(url.origin + "/api", {
-          method: "POST",
-          headers: {
-            authorization: "Bearer " + url.hash.slice(1),
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({ command, input }),
-        });
+      const rpc = apiPost(server);
       const concurrent = await Promise.all(
         ["shared.jpg", "area & angles.png"].map(async (name) => {
           const response = await rpc("mediaUsage", { profile, name });

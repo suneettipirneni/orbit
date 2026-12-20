@@ -1,3 +1,4 @@
+import { useRefreshRevision } from "../../lib/use-refresh-revision";
 import { CardFaceLoading } from "./card-face-loading";
 import { Read } from "../../lib/async-content";
 
@@ -12,31 +13,33 @@ import { usePreviewShortcuts } from "./use-preview-shortcuts";
 import type { PreviewCursor } from "@orbit/contracts";
 import { usePreviewNavigation } from "./use-preview-navigation";
 import { PreviewNavigation } from "./preview-navigation";
-import { useEffect, useReducer, useRef } from "react";
-import { AnkiCard, type AnkiCardHandle } from "@orbit/anki-renderer";
+import { useRef } from "react";
+import { AnkiCard, type AnkiCardHandle } from "@orbit/anki.js/react";
 import { Button } from "@orbit/ui/button";
 import { Tags, Volume2 } from "lucide-react";
 import { usePreviewFace, type prepareFace } from "./use-preview-face";
+
+interface CardPreviewProps {
+  /** Identifier of the card in the collection. */
+  cardId: number;
+  /** Position used to resume the card preview. */
+  cursor?: PreviewCursor;
+  /** Settings saved for this profile. */
+  preferences: PreviewPreferences;
+  /** Face supplied when the view opens. */
+  initialFace: ReturnType<typeof prepareFace>;
+}
 
 export function CardPreview({
   cardId,
   cursor,
   preferences: initial,
   initialFace,
-}: {
-  cardId: number;
-  cursor?: PreviewCursor;
-  preferences: PreviewPreferences;
-  initialFace: ReturnType<typeof prepareFace>;
-}) {
+}: CardPreviewProps) {
   const { state, dispatch, move } = usePreviewNavigation(cardId, cursor);
   const preferences = usePreviewPreferences(initial);
   const side = preferences.backOnly ? "answer" : state.side;
-  const [revision, refresh] = useReducer((value: number) => value + 1, 0);
-  useEffect(() => {
-    window.addEventListener("orbit:refresh", refresh);
-    return () => window.removeEventListener("orbit:refresh", refresh);
-  }, []);
+  const revision = useRefreshRevision();
   const card = useRef<AnkiCardHandle>(null);
   function changeBackOnly(checked: boolean) {
     dispatch({ type: "front" });

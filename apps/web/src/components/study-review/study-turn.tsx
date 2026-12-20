@@ -6,7 +6,7 @@ import { Read } from "../../lib/async-content";
 import { useButtonAction } from "@orbit/react-hooks";
 import { useStudyScheduling } from "./use-study-scheduling";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import { AnkiCard, type AnkiCardHandle, type RenderedFace } from "@orbit/anki-renderer";
+import { AnkiCard, type AnkiCardHandle, type RenderedFace } from "@orbit/anki.js/react";
 import { Button } from "@orbit/ui/button";
 import { useOptimistic, useReducer, useRef, type CSSProperties } from "react";
 import { request } from "../../lib/api";
@@ -19,15 +19,49 @@ import { useAutoAdvance } from "./use-auto-advance";
 import { useReviewMedia } from "../sync/review-media";
 
 interface TurnState {
+  /** Whether media playback is active. */
   playing: boolean;
+  /** Message shown when review audio fails. */
   playbackError?: string;
+  /** Prompt displayed during the current review. */
   reminder: string;
+  /** Answer text entered by the learner. */
   typed?: string;
+  /** Side currently displayed by the renderer. */
   renderedFace?: RenderedFace;
+  /** Changes accepted by the collection owner. */
   committed?: Rating | "bury";
+  /** Failure to report for the current operation. */
   error: string;
+  /** Vertical extent available for layout. */
   height: number;
+  /** Card height captured just before revealing the answer. */
   revealHeight?: number;
+}
+
+interface StudyTurnProps {
+  /** Browser-specific controls supplied by the workspace. */
+  web?: BrowserReview;
+  /** Advances the queue after the current answer. */
+  next: ReturnType<typeof useStudyQueue>["advance"];
+  /** Identifier for this study turn. */
+  id: string;
+  /** Card being displayed or edited. */
+  card: StudyCard;
+  /** Version used to detect changes to the study turn. */
+  revision: number;
+  /** Whether the outgoing card is leaving the stack. */
+  retiring: boolean;
+  /** Releases the resources held for this transfer. */
+  release?: (revision: number) => void;
+  /** Resumes the paused review session. */
+  resume: () => Promise<void>;
+  /** Face supplied when the view opens. */
+  initialFace: InitialFace;
+  /** Whether timed review actions are enabled. */
+  autoAdvance: boolean;
+  /** Updates the auto advance for this view. */
+  setAutoAdvance: (value: boolean) => void;
 }
 
 export function StudyTurn({
@@ -42,19 +76,7 @@ export function StudyTurn({
   initialFace,
   autoAdvance,
   setAutoAdvance,
-}: {
-  web?: BrowserReview;
-  next: ReturnType<typeof useStudyQueue>["advance"];
-  id: string;
-  card: StudyCard;
-  revision: number;
-  retiring: boolean;
-  release?: (revision: number) => void;
-  resume: () => Promise<void>;
-  initialFace: InitialFace;
-  autoAdvance: boolean;
-  setAutoAdvance: (value: boolean) => void;
-}) {
+}: StudyTurnProps) {
   const [state, update] = useReducer(
     (s: TurnState, change: Partial<TurnState>) => ({ ...s, ...change }),
     { error: "", height: 0, playing: false, reminder: "" },

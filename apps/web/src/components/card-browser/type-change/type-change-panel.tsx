@@ -1,8 +1,9 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../../lib/async-content";
 import type { ReadResult } from "@orbit/react-hooks";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import type { TypeChangeScope, TypeConversion } from "@orbit/contracts";
 import { Button } from "@orbit/ui/button";
@@ -10,7 +11,6 @@ import { DetailDrawer } from "@orbit/ui/detail-drawer";
 import { ConversionImpact } from "./conversion-impact";
 import { TypeDestination } from "./type-destination";
 import { request } from "../../../lib/api";
-import { useBrowserDetails } from "../use-note-fields";
 import { count, type CardBatch } from "../use-card-batch";
 import type { BrowserMode } from "../use-card-search";
 import { MappingForm } from "./mapping-form";
@@ -22,20 +22,21 @@ const forNotes = (ids: Set<number>, signal?: AbortSignal) =>
 const trigger = () =>
   document.getElementById("batch-more-actions") ?? document.getElementById("card-search");
 
-export function TypeChangePanel({
-  batch,
-  mode,
-  wide,
-}: {
+interface TypeChangePanelProps {
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Determines how to interpret the current input. */
   mode: BrowserMode;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
-}) {
+}
+
+export function TypeChangePanel({ batch, mode, wide }: TypeChangePanelProps) {
   const {
     source,
-    fields: scope,
+    data: scope,
     error,
-  } = useBrowserDetails(mode === "cards" ? forCards : forNotes, batch.ids, 0);
+  } = useAsyncRead(mode === "cards" ? forCards : forNotes, batch.ids, 0);
   return (
     <MappingPanel
       key={scope?.ticket}
@@ -48,32 +49,33 @@ export function TypeChangePanel({
   );
 }
 
-function MappingPanel({
-  source,
-  scope,
-  error,
-  batch,
-  wide,
-}: {
+interface MappingPanelProps {
+  /** Read started by the owner for this view. */
   source: Promise<ReadResult<TypeChangeScope>>;
+  /** Restricts which records the operation can affect. */
   scope?: TypeChangeScope;
+  /** Failure to report for the current operation. */
   error?: string;
+  /** Group of records to process together. */
   batch: CardBatch;
+  /** Use the layout with room for adjacent panes. */
   wide: boolean;
-}) {
+}
+
+const loadMapping = (
+  [id, scope]: readonly [number, MappingPanelProps["scope"]],
+  signal?: AbortSignal,
+) =>
+  id && scope
+    ? request("noteTypeMapping", { ticket: scope.ticket, targetId: id }, signal)
+    : Promise.resolve(undefined);
+export function MappingPanel({ source, scope, error, batch, wide }: MappingPanelProps) {
   const [target, setTarget] = useState(0);
-  const load = useCallback(
-    (id: number, signal?: AbortSignal) =>
-      id && scope
-        ? request("noteTypeMapping", { ticket: scope.ticket, targetId: id }, signal)
-        : Promise.resolve(undefined),
-    [scope],
-  );
   const {
     source: mappingSource,
-    fields: mapping,
+    data: mapping,
     error: mappingError,
-  } = useBrowserDetails(load, target, 0);
+  } = useAsyncRead(loadMapping, [target, scope] as const, 0);
   const [draft, setDraft] = useState<TypeConversion>();
   const values =
     mapping &&

@@ -4,17 +4,18 @@ import { color } from "./ui";
 
 // Never ask the scheduler for a preview card. Issuing a turn starts its
 // review timer, so only the silhouettes are visible beneath the active card.
-export function BackCard({
-  level,
-  lift,
-  step,
-  solid,
-}: {
+interface BackCardProps {
+  /** Depth of this entry in the stack. */
   level: number;
+  /** Animated displacement of the next card. */
   lift: SharedValue<number>;
+  /** Position within the current sequence. */
   step: number;
+  /** Use an opaque surface when transparency is unavailable. */
   solid: boolean;
-}) {
+}
+
+export function BackCard({ level, lift, step, solid }: BackCardProps) {
   const motion = useAnimatedStyle(() => {
     const depth = level - lift.get();
     return {

@@ -15,7 +15,12 @@ import {
 import { MediaLogMessages } from "./media-log-messages";
 import { request } from "../../lib/api";
 
-export function MediaLogDialog({ activity }: { activity?: SyncActivity }) {
+interface MediaLogDialogProps {
+  /** Activity snapshot for the current session. */
+  activity?: SyncActivity;
+}
+
+export function MediaLogDialog({ activity }: MediaLogDialogProps) {
   const [error, setError] = useState("");
   async function stop(ticket: string) {
     setError("");

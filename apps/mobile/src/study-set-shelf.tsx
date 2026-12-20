@@ -6,15 +6,16 @@ import { Button, color, Icon, s } from "./ui";
 import { OrbitPlanet } from "./artwork";
 
 export const recentSetName = "Unsuspended today";
-export function ShelfLink({
-  label,
-  press,
-  danger,
-}: {
+interface ShelfLinkProps {
+  /** Human-readable text identifying this control. */
   label: string;
+  /** Handles activation of the control. */
   press: () => void;
+  /** Marks a potentially destructive action. */
   danger?: boolean;
-}) {
+}
+
+export function ShelfLink({ label, press, danger }: ShelfLinkProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -26,14 +27,23 @@ export function ShelfLink({
   );
 }
 
-type ShelfProps = Pick<ReturnType<typeof useStudyShelf>, "shelf" | "deleted" | "restore"> & {
+interface ShelfProps extends Pick<
+  ReturnType<typeof useStudyShelf>,
+  "shelf" | "deleted" | "restore"
+> {
+  /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Starts work through the shared action controller. */
   run: (work: () => Promise<void>) => Promise<void>;
+  /** Opens the study set catalog. */
   explore: () => Promise<void>;
+  /** Reports the selected item to the owner. */
   pick: () => Promise<void>;
+  /** Displays the selected review. */
   present: (review: Review) => void;
+  /** Reports the chosen item to the owner. */
   select: () => void;
-};
+}
 
 export function StudySetShelf({
   shelf,

@@ -1,5 +1,7 @@
 import { TabStack } from "../../../src/ui";
 
-export default function SettingsStack() {
+export function SettingsStack() {
   return <TabStack rootTitle="Settings" />;
 }
+
+export default SettingsStack;

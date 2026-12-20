@@ -11,7 +11,7 @@ import { db, message } from "../src/collection";
 import { accountFor, mobileCode, provision } from "../src/provision";
 import { PairingCamera, PrivateCode } from "../src/pairing-camera";
 
-export default function OrbitSync() {
+export function OrbitSync() {
   const [challenge, setChallenge] = useState<Challenge>();
   const [session, setSession] = useState<{ login: Login; account: SyncAccount }>();
   const [scanning, scan] = useState(false);
@@ -230,3 +230,5 @@ export default function OrbitSync() {
     </>
   );
 }
+
+export default OrbitSync;

@@ -2,17 +2,23 @@ import { useRef } from "react";
 import { Separator } from "@orbit/ui/components/ui/separator";
 import { clampWidth, maxColumnWidth, minColumnWidth, type ColumnLayout } from "./use-column-layout";
 
+interface ColumnResizerProps<Key extends string> {
+  /** Column used to locate or order the value. */
+  column: Key;
+  /** Human-readable text identifying this control. */
+  label: string;
+  /** Horizontal extent available for layout. */
+  width: number;
+  /** Arrangement of fields and templates. */
+  layout: ColumnLayout<Key>;
+}
+
 export function ColumnResizer<Key extends string>({
   column,
   label,
   width,
   layout,
-}: {
-  column: Key;
-  label: string;
-  width: number;
-  layout: ColumnLayout<Key>;
-}) {
+}: ColumnResizerProps<Key>) {
   const drag = useRef<{ id: number; x: number; width: number } | null>(null);
   const measured = (el: HTMLElement) => el.closest("th")!.getBoundingClientRect().width;
   return (

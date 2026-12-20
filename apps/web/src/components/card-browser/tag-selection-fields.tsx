@@ -11,11 +11,17 @@ import { Input } from "@orbit/ui/components/ui/input";
 import { Check, Tag } from "lucide-react";
 import type { BatchTagSummary, TagMode } from "@orbit/contracts";
 interface Props {
+  /** Restricts which records the operation can affect. */
   scope: BatchTagSummary;
+  /** Determines how to interpret the current input. */
   mode: TagMode;
+  /** Switches to the requested mode. */
   setMode: (mode: TagMode) => void;
+  /** Unsaved changes being edited. */
   draft: string;
+  /** Replaces the pending edits. */
   setDraft: (draft: string) => void;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
 }
 export function TagSelectionFields({ scope, mode, setMode, draft, setDraft, disabled }: Props) {

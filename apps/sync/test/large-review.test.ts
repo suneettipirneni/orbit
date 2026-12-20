@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { checkReplicas, deckFixture, signal, step } from "./deck-fixture.ts";
 import { answer } from "./fixture.ts";
-import { devices } from "./three-devices.ts";
+import { devices, type Peer } from "./three-devices.ts";
 
 // Anki embeds add-on data in the same protobuf as daily counters.
 // Exercise fragmented grades even when unchanged descriptions are omitted.
@@ -24,7 +24,6 @@ async function largeDeck(t: TestContext) {
   return group;
 }
 
-type Peer = Awaited<ReturnType<typeof devices>>["a"];
 function progress(peer: Peer) {
   const { common } = peer.db.invoke<{
     common: { newStudied: number; millisecondsStudied: number };

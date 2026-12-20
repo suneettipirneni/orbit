@@ -1,11 +1,11 @@
+import { useAsyncRead } from "@orbit/react-hooks";
 import { SkeletonRows } from "@orbit/ui/components/ui/skeleton";
 import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
-import { useEffect, useState } from "react";
+import { useRefreshRevision } from "../../lib/use-refresh-revision";
 import type { ReviewCardPosition } from "@orbit/contracts";
 import { ScreenTitle } from "@orbit/ui/components/screen-title";
 import { request } from "../../lib/api";
-import { useBrowserDetails } from "../card-browser/use-note-fields";
 import { CardInfoDetails } from "./card-info-details";
 
 const load = async (position: ReviewCardPosition, signal?: AbortSignal) => ({
@@ -14,16 +14,16 @@ const load = async (position: ReviewCardPosition, signal?: AbortSignal) => ({
 });
 
 function useReviewCardInfo(position: ReviewCardPosition) {
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    const refresh = () => setRevision((value) => value + 1);
-    window.addEventListener("orbit:refresh", refresh);
-    return () => window.removeEventListener("orbit:refresh", refresh);
-  }, []);
-  return useBrowserDetails(load, position, revision);
+  const revision = useRefreshRevision();
+  return useAsyncRead(load, position, revision);
 }
 
-export function ReviewCardInformation({ position }: { position: ReviewCardPosition }) {
+interface ReviewCardInformationProps {
+  /** Location within the current sequence. */
+  position: ReviewCardPosition;
+}
+
+export function ReviewCardInformation({ position }: ReviewCardInformationProps) {
   const { source } = useReviewCardInfo(position);
   const current = position === "current";
   return (

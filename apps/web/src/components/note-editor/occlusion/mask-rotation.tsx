@@ -7,15 +7,16 @@ import {
 } from "@orbit/ui/components/ui/input-group";
 import type { Mask } from "./masks";
 
-export function MaskRotation({
-  mask,
-  disabled,
-  change,
-}: {
+interface MaskRotationProps {
+  /** Occlusion shape currently being edited. */
   mask: Mask;
+  /** Prevents interaction while keeping the control visible. */
   disabled: boolean;
+  /** Reports the edited value to the owner. */
   change: (angle: number) => void;
-}) {
+}
+
+export function MaskRotation({ mask, disabled, change }: MaskRotationProps) {
   const degrees = Number((mask.angle ?? 0).toFixed(3));
   return (
     <Field orientation="horizontal" className="w-fit">

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { python, root } from "@orbit/collection/test-engine";
-import { inspectAnkiPackage } from "@orbit/anki-renderer/node";
+import { inspectAnkiPackage } from "@orbit/anki.js/node";
 import { verifyMediaFileActions } from "./media-file-actions.ts";
 import { verifyMnemosyneTransfer } from "./mnemosyne-transfer.ts";
 import { verifyBackupRestore } from "./electron-backup-restore.ts";

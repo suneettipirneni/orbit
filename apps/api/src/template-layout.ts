@@ -1,5 +1,5 @@
 import { isRecord, safeInteger } from "./validation.ts";
-import { startCardFrameServer } from "@orbit/anki-renderer/node";
+import { startCardFrameServer } from "@orbit/anki.js/node";
 import type { LayoutChange, LayoutPreview } from "@orbit/contracts";
 
 export function validLayout(value: unknown): value is LayoutChange {

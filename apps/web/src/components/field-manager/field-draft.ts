@@ -1,5 +1,6 @@
 import type { FieldDefinition, SchemaField } from "@orbit/contracts";
 export interface Row extends SchemaField {
+  /** Stable key used to match this entry across updates. */
   key: number;
 }
 export function initialDraft(def: FieldDefinition) {

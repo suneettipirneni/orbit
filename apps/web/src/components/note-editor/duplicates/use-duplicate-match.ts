@@ -1,31 +1,18 @@
-import { useEffect, useState } from "react";
+import { useAsyncRead } from "@orbit/react-hooks";
 import type { Commands } from "@orbit/contracts";
 import { request } from "../../../lib/api";
 
 type Input = Commands["editorDuplicates"]["input"];
-type Result = Commands["editorDuplicates"]["output"];
+function inspect(input: Input, signal: AbortSignal) {
+  return request("editorDuplicates", input, signal);
+}
 
 export function useDuplicateMatch({ modelId, noteId, firstField, index }: Input) {
-  const [response, setResponse] = useState<{ result?: Result; error?: string }>();
-  useEffect(() => {
-    let current = true;
-    const timer = window.setTimeout(
-      () => {
-        request("editorDuplicates", { modelId, noteId, firstField, index }).then(
-          (result) => {
-            if (current) setResponse({ result });
-          },
-          (error: Error) => {
-            if (current) setResponse({ error: error.message });
-          },
-        );
-      },
-      index ? 0 : 220,
-    );
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [modelId, noteId, firstField, index]);
-  return response;
+  const { data: result, error } = useAsyncRead(
+    inspect,
+    { modelId, noteId, firstField, index },
+    undefined,
+    { keepPrevious: true, delayMs: index ? 0 : 220 },
+  );
+  return { result, error };
 }

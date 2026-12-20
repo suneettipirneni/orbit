@@ -22,7 +22,7 @@ import { NoteEditor, ExportDialog, FieldManager } from "./workspace-screens";
 import { useWorkspaceNavigation } from "./use-workspace-navigation";
 import { ActiveScreen } from "./active-screen";
 
-function StatisticsLoading() {
+export function StatisticsLoading() {
   return (
     <div className="content statistics" role="status" aria-label="Loading statistics">
       <Skeleton className="my-3 h-6 w-32" />
@@ -40,6 +40,13 @@ function StatisticsLoading() {
 }
 
 type Library = ReturnType<typeof useLibrary>;
+interface ProfileWorkspaceProps extends Library {
+  /** Snapshot used to render the profile workspace. */
+  data: NonNullable<Library["data"]>;
+  /** Starts a review session for the selected deck. */
+  startStudy: ReturnType<typeof useWebStudy>["start"];
+}
+
 export function ProfileWorkspace({
   startStudy,
   data,
@@ -48,10 +55,7 @@ export function ProfileWorkspace({
   pin,
   toggleRail,
   setError,
-}: Library & {
-  data: NonNullable<Library["data"]>;
-  startStudy: ReturnType<typeof useWebStudy>["start"];
-}) {
+}: ProfileWorkspaceProps) {
   const workspace = useWorkspaceNavigation(data.fetchedAt, setError);
   const {
     navigation,

@@ -10,15 +10,16 @@ import {
 import type { SourceNode, SourceRow } from "./source-nodes";
 import { openKeyboardContextMenu } from "../../../lib/context-menu-keyboard";
 
-export function SourceContextMenu({
-  rows,
-  children,
-  manage,
-}: {
+interface SourceContextMenuProps {
+  /** Rows in display order. */
   rows: SourceRow[];
+  /** Content rendered inside this component. */
   children: ReactElement;
+  /** Opens management actions for the selected source. */
   manage?: (node: SourceNode, trigger: HTMLElement) => void;
-}) {
+}
+
+export function SourceContextMenu({ rows, children, manage }: SourceContextMenuProps) {
   const [opening, setOpening] = useState(false);
   // The same virtual tree owns the pointer and keyboard triggers. Resolve
   // the row at open time, then keep its identity even if the list reorders.

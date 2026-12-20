@@ -12,15 +12,16 @@ type Library = Commands["studySets"]["output"];
 
 // Send the exact deletion the user saw. An old window must not reverse a
 // second deletion of the same set after an intervening restore.
-export function DeletedSets({
-  data,
-  restored,
-  failed,
-}: {
+interface DeletedSetsProps {
+  /** Snapshot used to render the deleted sets. */
   data: Library;
+  /** Reports that restoration completed. */
   restored: (name: string) => void;
+  /** Reports a failure to the owner. */
   failed: (message: string) => void;
-}) {
+}
+
+export function DeletedSets({ data, restored, failed }: DeletedSetsProps) {
   if (!data.deleted?.length) return null;
   return (
     <Collapsible className="mt-5 border-t pt-4">

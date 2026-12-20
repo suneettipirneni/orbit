@@ -4,7 +4,9 @@ import { cn } from "cn"
 import { Button } from "@orbit/ui/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 
-function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+interface PaginationProps extends React.ComponentProps<"nav"> {}
+
+export function Pagination({ className, ...props }: PaginationProps) {
   return (
     <nav
       role="navigation"
@@ -16,10 +18,9 @@ function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   )
 }
 
-function PaginationContent({
-  className,
-  ...props
-}: React.ComponentProps<"ul">) {
+interface PaginationContentProps extends React.ComponentProps<"ul"> {}
+
+export function PaginationContent({ className, ...props }: PaginationContentProps) {
   return (
     <ul
       data-slot="pagination-content"
@@ -29,16 +30,19 @@ function PaginationContent({
   )
 }
 
-function PaginationItem({ ...props }: React.ComponentProps<"li">) {
+interface PaginationItemProps extends React.ComponentProps<"li"> {}
+
+export function PaginationItem({ ...props }: PaginationItemProps) {
   return <li data-slot="pagination-item" {...props} />
 }
 
-type PaginationLinkProps = {
+interface PaginationLinkProps
+  extends Pick<React.ComponentProps<typeof Button>, "size">, React.ComponentProps<"a"> {
+  /** Whether this pagination link is active. */
   isActive?: boolean
-} & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"a">
+}
 
-function PaginationLink({
+export function PaginationLink({
   className,
   isActive,
   size = "icon",
@@ -62,11 +66,16 @@ function PaginationLink({
   )
 }
 
-function PaginationPrevious({
+interface PaginationPreviousProps extends React.ComponentProps<typeof PaginationLink> {
+  /** Text displayed for this entry. */
+  text?: string
+}
+
+export function PaginationPrevious({
   className,
   text = "Previous",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: PaginationPreviousProps) {
   return (
     <PaginationLink
       aria-label="Go to previous page"
@@ -80,11 +89,11 @@ function PaginationPrevious({
   )
 }
 
-function PaginationNext({
+export function PaginationNext({
   className,
   text = "Next",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: PaginationPreviousProps) {
   return (
     <PaginationLink
       aria-label="Go to next page"
@@ -98,33 +107,21 @@ function PaginationNext({
   )
 }
 
-function PaginationEllipsis({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
+interface PaginationEllipsisProps extends React.ComponentProps<"span"> {}
+
+export function PaginationEllipsis({ className, ...props }: PaginationEllipsisProps) {
   return (
     <span
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
         "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
-        className
+        className,
       )}
       {...props}
     >
-      <MoreHorizontalIcon
-      />
+      <MoreHorizontalIcon />
       <span className="sr-only">More pages</span>
     </span>
   )
-}
-
-export {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
 }
