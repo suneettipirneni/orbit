@@ -42,7 +42,7 @@ import { reviewSteps } from "../src/review-steps";
 import { reviewWrite } from "../src/review-write";
 import { ReviewMediaNotice } from "../src/review-media-notice";
 import { ReviewCard } from "../src/review-card";
-import { StudyPhases, StudyProgress } from "../src/study-stats";
+import { StudyStats } from "../src/study-stats";
 import { StudyActions } from "../src/study-controls";
 import { ReviewKeys } from "../src/review-keys";
 import { ReviewMesh } from "../src/review-mesh";
@@ -342,9 +342,12 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
             ]}
           >
             {!short && (
-              <View style={{ width: "100%", maxWidth: 380, alignSelf: "center" }}>
-                <StudyPhases counts={turn.counts} />
-              </View>
+              <StudyStats
+                solid={solid}
+                counts={turn.counts}
+                answers={answers}
+                remaining={turn.remaining}
+              />
             )}
             <View style={{ flex: 1 }}>
               <ReviewCard
@@ -368,7 +371,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 deferCard={deferCard}
               />
             )}
-            {!short && <StudyProgress answers={answers} remaining={turn.remaining} />}
             <Animated.View
               style={
                 !short && height > 520

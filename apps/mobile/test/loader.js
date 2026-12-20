@@ -29,7 +29,7 @@ registerHooks({
   load(url, context, next) {
     if (url === "host:modifiers") {
       const modifiers =
-        "accessibilityAddTraits accessibilityLabel animation badge buttonBorderShape buttonStyle controlSize disabled dynamicTypeSize font foregroundStyle frame labelStyle listStyle navigationBarTitleDisplayMode navigationTitle pickerStyle progressViewStyle scaleEffect searchable shadow tag tint".split(
+        "accessibilityAddTraits accessibilityElement accessibilityLabel contentTransition gaugeStyle lineLimit minimumScaleFactor monospacedDigit kerning animation badge buttonBorderShape buttonStyle controlSize disabled dynamicTypeSize font foregroundStyle frame labelStyle listStyle navigationBarTitleDisplayMode navigationTitle pickerStyle progressViewStyle scaleEffect searchable shadow tag tint".split(
           " ",
         );
       return {

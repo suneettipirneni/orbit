@@ -1,4 +1,4 @@
-import { Host, HStack, Image, ProgressView, Text, VStack } from "@expo/ui/swift-ui";
+import { Gauge, Host, HStack, Text, VStack } from "@expo/ui/swift-ui";
 import {
   Animation,
   animation,
@@ -9,125 +9,148 @@ import {
   font,
   foregroundStyle,
   frame,
-  layoutPriority,
+  gaugeStyle,
+  kerning,
   lineLimit,
   minimumScaleFactor,
   monospacedDigit,
-  progressViewStyle,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
-import { useWindowDimensions } from "react-native";
+import { GlassView } from "expo-glass-effect";
+import { View, useWindowDimensions } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-
-import { color, names, phases } from "./ui";
+import { names, color, phases, glassAvailable } from "./ui";
 
 const transition = Animation.easeOut({ duration: 0.25 });
-const symbols = ["sparkles", "book.fill", "arrow.triangle.2.circlepath"] as const;
 
-function digits(value: number, reduced: boolean, countsDown: boolean) {
-  return reduced
-    ? []
-    : [contentTransition("numericText", { countsDown }), animation(transition, value)];
-}
-
-export function StudyPhases({ counts }: { counts: number[] }) {
+export function StudyStats({
+  counts,
+  answers,
+  remaining,
+  solid,
+}: {
+  solid: boolean;
+  counts: number[];
+  answers: number;
+  remaining: number;
+}) {
+  const glass = glassAvailable && !solid;
+  const Surface = glass ? GlassView : View;
   const reduced = useReducedMotion();
-  const { height, width } = useWindowDimensions();
-  const compact = height < 740 || width < 375 || counts.some((value) => value >= 1000);
+  const { width, height } = useWindowDimensions();
+  const compact = width < 375 || height < 740 || counts.some((n) => n >= 1000);
+  const progress = answers / Math.max(1, answers + remaining);
+  const percent = Math.floor(progress * 100);
+  const digits = (value: number, countsDown: boolean) => [
+    monospacedDigit(),
+    lineLimit(1),
+    minimumScaleFactor(0.55),
+    ...(reduced
+      ? []
+      : [contentTransition("numericText", { countsDown }), animation(transition, value)]),
+  ];
   return (
-    <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
-      <HStack alignment="bottom" spacing={6} modifiers={[dynamicTypeSize({ max: "xxLarge" })]}>
-        {names.map((name, i) => (
-          <VStack
-            key={name}
-            spacing={1}
+    <Surface
+      style={{
+        backgroundColor: glass ? undefined : color.surface,
+        borderRadius: 24,
+        borderCurve: "continuous",
+        width: "100%",
+        maxWidth: 520,
+        alignSelf: "center",
+        paddingHorizontal: compact ? 8 : 14,
+        paddingVertical: 10,
+      }}
+    >
+      <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
+        <HStack spacing={compact ? 2 : 8} modifiers={[dynamicTypeSize({ max: "xLarge" })]}>
+          <HStack
+            spacing={7}
             modifiers={[
-              frame({ maxWidth: Infinity }),
               accessibilityElement("ignore"),
-              accessibilityLabel(`${counts[i]} ${name}`),
+              accessibilityLabel(`${answers} reviewed, ${remaining} remaining`),
             ]}
           >
-            <HStack spacing={5}>
-              <Image
-                systemName={symbols[i]}
-                color={phases[i]}
-                size={compact ? 14 : 17}
-                modifiers={[frame({ width: compact ? 18 : 22 })]}
-              />
+            <Gauge
+              value={progress}
+              modifiers={[
+                gaugeStyle("circularCapacity"),
+                tint(color.red),
+                ...(reduced ? [] : [animation(transition, progress)]),
+              ]}
+              currentValueLabel={
+                <Text
+                  modifiers={[
+                    font({ size: 14, weight: "bold", design: "rounded" }),
+                    foregroundStyle(color.text),
+                    ...digits(percent, false),
+                  ]}
+                >
+                  {percent + "%"}
+                </Text>
+              }
+            >
+              <Text>Session</Text>
+            </Gauge>
+            <VStack
+              alignment="leading"
+              spacing={2}
+              modifiers={[frame({ width: compact ? 63 : 82, alignment: "leading" })]}
+            >
+              <Text
+                modifiers={[
+                  font({ textStyle: "footnote", weight: "bold", design: "rounded" }),
+                  foregroundStyle(color.text),
+                  ...digits(answers, false),
+                ]}
+              >{`${answers} ${compact && answers >= 100 ? "done" : "reviewed"}`}</Text>
+              <Text
+                modifiers={[
+                  font({ textStyle: "footnote", weight: "semibold", design: "rounded" }),
+                  foregroundStyle(color.muted),
+                  ...digits(remaining, true),
+                ]}
+              >{`${remaining} left`}</Text>
+            </VStack>
+          </HStack>
+          {names.map((name, i) => (
+            <VStack
+              key={name}
+              spacing={0}
+              modifiers={[
+                frame({ maxWidth: Infinity }),
+                accessibilityElement("ignore"),
+                accessibilityLabel(`${counts[i]} ${name}`),
+              ]}
+            >
               <Text
                 modifiers={[
                   font({
-                    textStyle: compact ? "title3" : "title",
-                    weight: "heavy",
+                    textStyle: compact ? "headline" : "title",
+                    weight: "bold",
                     design: "rounded",
                   }),
+                  kerning(-1),
                   foregroundStyle(phases[i]),
-                  monospacedDigit(),
-                  lineLimit(1),
-                  minimumScaleFactor(0.5),
-                  ...digits(counts[i], reduced, true),
+                  ...digits(counts[i], true),
                 ]}
               >
-                {counts[i].toLocaleString()}
+                {compact ? counts[i].toString() : counts[i].toLocaleString()}
               </Text>
-            </HStack>
-            <Text
-              modifiers={[
-                font({ textStyle: "caption", weight: "semibold", design: "rounded" }),
-                foregroundStyle(color.muted),
-
-                lineLimit(1),
-                minimumScaleFactor(0.75),
-              ]}
-            >
-              {name}
-            </Text>
-          </VStack>
-        ))}
-      </HStack>
-    </Host>
-  );
-}
-
-export function StudyProgress({ answers, remaining }: { answers: number; remaining: number }) {
-  const reduced = useReducedMotion();
-  const progress = answers / Math.max(1, answers + remaining);
-  const stat = (value: number, label: "reviewed" | "remaining") => (
-    <Text
-      modifiers={[
-        font({ textStyle: "footnote", design: "rounded", weight: "semibold" }),
-        foregroundStyle(color.muted),
-        monospacedDigit(),
-        lineLimit(1),
-        minimumScaleFactor(0.75),
-        layoutPriority(1),
-        ...digits(value, reduced, label === "remaining"),
-      ]}
-    >
-      {`${value} ${label}`}
-    </Text>
-  );
-  return (
-    <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
-      <HStack
-        spacing={12}
-        modifiers={[
-          dynamicTypeSize({ max: "xxLarge" }),
-          accessibilityElement("ignore"),
-          accessibilityLabel(`${answers} reviewed, ${remaining} remaining`),
-        ]}
-      >
-        {stat(answers, "reviewed")}
-        <ProgressView
-          value={progress}
-          modifiers={[
-            progressViewStyle("linear"),
-            tint(color.green),
-            ...(!reduced ? [animation(transition, progress)] : []),
-          ]}
-        />
-        {stat(remaining, "remaining")}
-      </HStack>
-    </Host>
+              <Text
+                modifiers={[
+                  font({ size: 10, weight: "bold", design: "rounded" }),
+                  foregroundStyle(phases[i]),
+                  lineLimit(1),
+                  minimumScaleFactor(0.6),
+                ]}
+              >
+                {name.toUpperCase()}
+              </Text>
+            </VStack>
+          ))}
+        </HStack>
+      </Host>
+    </Surface>
   );
 }

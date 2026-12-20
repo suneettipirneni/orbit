@@ -4,6 +4,7 @@ import {
   animation,
   accessibilityLabel,
   scaleEffect,
+  shadow,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -19,7 +20,7 @@ import { useWindowDimensions } from "react-native";
 import { ratingPressMs } from "@orbit/contracts/study-review";
 import { grades, type Grade } from "./collection";
 import { swipeDirections } from "./review-swipe";
-import { color, glassAvailable, gradeColors } from "./ui";
+import { color, glassAvailable, reviewTints } from "./ui";
 
 export function StudyActions({
   twoRows,
@@ -52,11 +53,11 @@ export function StudyActions({
             key={grade}
             onPress={() => rate(grade)}
             modifiers={[
-              buttonStyle(glassAvailable ? "glass" : "bordered"),
+              buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
               buttonBorderShape("roundedRectangle", 24),
               controlSize("small"),
               disabled(busy),
-              tint(gradeColors[i]),
+              tint(reviewTints[grade]),
               scaleEffect(chosen ? 0.95 : 1),
               animation(Animation.easeOut({ duration: ratingPressMs / 1000 }), chosen),
               accessibilityLabel(name + ", " + intervals[i]),
@@ -64,22 +65,25 @@ export function StudyActions({
           >
             <VStack
               spacing={4}
-              modifiers={[frame({ maxWidth: Infinity, minHeight: compact ? 58 : 82 })]}
+              modifiers={[
+                frame({ maxWidth: Infinity, minHeight: compact ? 58 : 82 }),
+                shadow({ radius: 1, y: 0.5, color: "#1921384D" }),
+              ]}
             >
               {!compact && (
                 <Image
                   systemName={icon}
                   size={19}
-                  color={gradeColors[i]}
+                  color="#ffffff"
                   modifiers={[frame({ width: 23, height: 23 })]}
                 />
               )}
               <HStack spacing={5}>
-                {compact && <Image systemName={icon} size={17} color={gradeColors[i]} />}
+                {compact && <Image systemName={icon} size={17} color="#ffffff" />}
                 <Text
                   modifiers={[
                     font({ textStyle: "subheadline", design: "rounded", weight: "bold" }),
-                    foregroundStyle(color.text),
+                    foregroundStyle("#ffffff"),
                   ]}
                 >
                   {name}
@@ -88,7 +92,7 @@ export function StudyActions({
               <Text
                 modifiers={[
                   font({ textStyle: "footnote", design: "rounded", weight: "semibold" }),
-                  foregroundStyle(color.muted),
+                  foregroundStyle("#ffffff"),
                 ]}
               >
                 {intervals[i]}
