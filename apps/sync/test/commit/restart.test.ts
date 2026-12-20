@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { studyScheduler } from "../../../../packages/anki-renderer/src/node/study/index.ts";
 import { fixture } from "../fixture.ts";
 

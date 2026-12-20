@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { seedBrowserAppearance } from "./fixtures/browser-appearance.ts";
 import { browserCommands } from "../src/native/browser/index.ts";
 

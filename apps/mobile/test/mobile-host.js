@@ -7,7 +7,7 @@ import { createElement as h, Suspense } from "react";
 import { create, act } from "react-test-renderer";
 import { after } from "node:test";
 import assert from "node:assert/strict";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { SyncProvider } from "@orbit/sync-client/react";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, linkSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openMediaJournal } from "../../../packages/anki-core/src/index.ts";
+import { openMediaJournal } from "@orbit/anki.js";
 import { digest } from "../pairing/format.ts";
 import { devices } from "./media-fixture.ts";
 

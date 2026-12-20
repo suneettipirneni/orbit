@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { conversionCommands } from "../../../packages/collection/src/native/editor/convert.ts";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { checkReplicas } from "./deck-fixture.ts";
 import { answer, fixture, grade } from "./fixture.ts";
 import { auditPair } from "./writers/audit.ts";

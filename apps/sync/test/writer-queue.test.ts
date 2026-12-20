@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { join } from "node:path";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { devices } from "./three-devices.ts";
 import { checkReplicas, step } from "./deck-fixture.ts";
 import { answer, fixture } from "./fixture.ts";

@@ -61,7 +61,7 @@ failed open and reaches the other device once the stream is restored.
 
 ## 1. What did the tap save?
 
-A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../packages/anki-core/native/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. The journal finds the rows touched by this grade and saves their original values. The [outbox](../packages/anki-core/native/src/sync/outbox.rs) encrypts the changes together and queues them in the same transaction. If saving the queue entry fails, the database rolls back the grade too.
+A grade changes when the card is due, adds a history entry and updates study totals. The [capture hook](../tools/anki-build/prepare-orbit-sync.ts) calls the [journal](../packages/anki-core/native/src/sync/journal.rs) before the local database finishes saving. The journal finds the rows touched by this grade and saves their original values. The [outbox](../packages/anki-core/native/src/sync/outbox.rs) encrypts the changes together and queues them in the same transaction. If saving the queue entry fails, the database rolls back the grade too.
 
 ```text
 one grade      card + history + deck totals   -> one decision

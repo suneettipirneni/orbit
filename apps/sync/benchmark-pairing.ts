@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { openOrbitMedia } from "../../packages/collection/src/native/orbit-media.ts";
 import { studySeed } from "./test/backlog-fixture.ts";
 import { fixture, grade } from "./test/fixture.ts";

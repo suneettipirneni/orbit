@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 export const desktopRoots = [
   "packages/collection",
   "packages/anki-renderer",
-  "packages/anki-core",
+  "packages/anki.js",
   "apps/api",
   "apps/desktop",
 ];

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { type TestContext } from "node:test";
-import { openCollection, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { setup } from "../setup.ts";
 import { spawn } from "node:child_process";

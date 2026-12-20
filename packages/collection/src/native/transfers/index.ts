@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 import type { Commands, ImportCollection } from "@orbit/contracts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { backupFolder, backupSummary, createBackup, saveBackupSettings } from "./backups.ts";
 import { applyMappedNotes, commitPreparedFile } from "./imports.ts";
 import { transferDirectories } from "./directories.ts";

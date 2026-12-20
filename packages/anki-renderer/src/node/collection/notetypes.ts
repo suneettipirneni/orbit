@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { CardTemplate, NoteType } from "../../types.ts";
 
 interface Model {

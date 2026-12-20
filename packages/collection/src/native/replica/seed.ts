@@ -6,10 +6,10 @@
 
 import { lstat } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
 import { readStudySeed } from "../study-set-storage.ts";
-import { reseedRotationCopy, type RotationSource } from "@orbit/anki-core/maintenance";
+import { reseedRotationCopy, type RotationSource } from "@orbit/anki.js/maintenance";
 
 export const collectionTables = new Set([
   "col",

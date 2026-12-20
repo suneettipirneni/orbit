@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { FilteredDraft } from "@orbit/contracts";
 
 // The filter editor hashes Anki's serialized FilteredDeckForUpdate message.

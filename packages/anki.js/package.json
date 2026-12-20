@@ -1,0 +1,18 @@
+{
+  "name": "@orbit/anki.js",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./maintenance": "./src/maintenance/index.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@orbit/anki-core": "workspace:*"
+  }
+}

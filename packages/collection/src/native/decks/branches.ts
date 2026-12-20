@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 export function regularDeckNames(core: CoreCollection) {
   return core.invoke<{ entries: { id: string; name: string }[] }>("GetDeckNames", {
     includeFiltered: false,

@@ -3,7 +3,7 @@
 # Swift calls the library directly, without a simulator or app identity.
 set -euo pipefail
 cd "$(dirname "$0")/../../packages/anki-core"
-node native/build.ts --prepare-only
+node ../../tools/anki-build/build.ts --prepare-only
 export DESCRIPTORS_BIN="$PWD/.cache/descriptors.bin"
 export MACOSX_DEPLOYMENT_TARGET=15.0
 # Keep the test archive and its deployment target separate from desktop

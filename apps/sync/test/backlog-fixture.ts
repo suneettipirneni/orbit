@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { openCollection, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { importDeck } from "./import-fixture.ts";
 
 // Both profiles start with the same cards, timestamps and scheduler state.

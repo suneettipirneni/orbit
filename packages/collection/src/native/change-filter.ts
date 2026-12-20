@@ -1,5 +1,5 @@
 import { compileChangeFilter } from "@orbit/contracts/change-query";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { CardChange, ChangeFilter } from "@orbit/contracts";
 import { findIds } from "./browser/search.ts";
 

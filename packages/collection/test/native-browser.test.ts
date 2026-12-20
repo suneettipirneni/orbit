@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { browserCommands } from "../src/native/browser/index.ts";
 
 test("browser edits resolve exact selections and undo only their own scheduling or tag change", async (t) => {

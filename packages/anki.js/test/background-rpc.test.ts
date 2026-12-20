@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "../src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 test("background RPCs use the open collection and preserve protobuf values and error codes", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "orbit-background-rpc-"));

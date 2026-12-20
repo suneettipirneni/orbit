@@ -234,7 +234,7 @@ that cache write and compete with a genuine grade on a different device.
 the hour when the next study day begins. Anki normally saves 4 AM if the
 collection has no value yet. On a paired device, simply opening settings
 could then compete with a deliberate change from another device. The
-[scheduler adapter](../packages/anki-core/native/prepare-scheduler-reads.ts)
+[scheduler adapter](../tools/anki-build/prepare-scheduler-reads.ts)
 uses the same default in memory. Explicit saves still sync, including a
 change back to 4 AM. Unpaired profiles keep Anki's original behavior.
 
@@ -440,14 +440,14 @@ and checks every commit before Swift can publish the staged directory. The
 The [desktop reviewer](../packages/anki-renderer/src/node/study/index.ts) and
 [study core](../packages/anki-core/native/src/study/review.rs) use `OrbitAnswerCard`
 for paired collections and `AnswerCard` for local ones. Both reach the same scheduler.
-In the [pinned core](../packages/anki-core/native/build.ts) at 26.09.4,
+In the [pinned core](../tools/anki-build/build.ts) at 26.09.4,
 `rslib/src/scheduler/answering/mod.rs` writes much more than a rating. A turn can change the
 revlog, deck statistics, siblings, leech tags and custom scheduling state. An event emitted
 after the RPC returns leaves a crash window. Time Machine is partial, expires and lives
 outside the collection. Neither its events nor the owner's per-open ID and `total_changes()`
 can serve as the replication log.
 
-1. The [version-checked patch](../packages/anki-core/native/prepare-orbit-sync.ts)
+1. The [version-checked patch](../tools/anki-build/prepare-orbit-sync.ts)
    extends `Collection::transact_inner` before
    `commit_rust_trx`. Capture touched keys and typed before/after effects on the same SQLite
    connection. The pin uses [savepoints](https://www.sqlite.org/lang_transaction.html).
@@ -468,7 +468,7 @@ can serve as the replication log.
    maps native entry points to test coverage. An [independent snapshot](../apps/sync/test/writers/snapshot.ts)
    compares committed rows against captured keys and both copies after replay.
    The [SQL bridge](../packages/anki-core/native/patches/dbproxy.rs) enters the same
-   savepoint as ordinary Anki writes. [Schema conversion](../packages/anki-core/native/prepare-replica-schema.ts)
+   savepoint as ordinary Anki writes. [Schema conversion](../tools/anki-build/prepare-replica-schema.ts)
    checks the file before opening an older database or closing to an older format. [Study sets](../packages/collection/src/native/study-set-storage.ts)
    use the collection transaction for paired profiles and the original sidecar
    for unpaired profiles. Keep Time Machine local.
@@ -1150,7 +1150,7 @@ live SQLite file + committed WAL pages
 
 The [native backup and full export](../packages/anki-core/native/patches/portable.rs)
 and [desktop export](../packages/anki-renderer/src/node/package/write-collection.ts)
-apply the [same removal list](../packages/anki-core/src/strip-replica.sql).
+apply the [same removal list](../packages/anki-core/native/patches/strip-replica.sql).
 When adding a table, decide how to represent its user-visible content in Anki,
 then add the private table to the list. An unknown `orbit_*` object stops publication.
 Keep the original profile until its changes have reached the relay. Opening a

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection, openMediaJournal } from "@orbit/anki-core";
+import { openCollection, openMediaJournal } from "@orbit/anki.js";
 import { maintenanceCommands } from "../../../packages/collection/src/native/maintenance/index.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { digest } from "../pairing/format.ts";

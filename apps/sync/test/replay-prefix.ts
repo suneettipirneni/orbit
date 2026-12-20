@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { assertConverged, hashes } from "./convergence.ts";
 import type { devices } from "./three-devices.ts";

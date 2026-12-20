@@ -14,7 +14,7 @@ import { rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { watch, type FSWatcher } from "node:fs";
 import type { mediaJobs } from "./orbit-media-jobs.ts";
-import { openMediaJournal } from "@orbit/anki-core";
+import { openMediaJournal } from "@orbit/anki.js";
 import {
   createBlobSync,
   type BlobPlan,

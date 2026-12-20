@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { AudioVideoTag } from "../../types.ts";
 
 type TemplateNode = { text: string } | { replacement: { fieldName: string; currentText: string } };

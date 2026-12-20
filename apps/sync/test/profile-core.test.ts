@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { createSeedWriter, openCollection } from "@orbit/anki-core";
+import { createSeedWriter, openCollection } from "@orbit/anki.js";
 import { downloadSeed, readSeedManifest } from "../pairing/download.ts";
 import { chunkSize, type Invite } from "../pairing/format.ts";
 import { certificate, generation } from "../pairing/membership.ts";

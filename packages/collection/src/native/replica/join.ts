@@ -1,7 +1,7 @@
 import { checkConfirmedCopy, type SnapshotConfig, type Position } from "./confirmed.ts";
 import { inspectReplica } from "./inspect.ts";
 import { join } from "node:path";
-import { openCollection, openMediaJournal } from "@orbit/anki-core";
+import { openCollection, openMediaJournal } from "@orbit/anki.js";
 
 // Only a derived seed with an explicit receipt may skip the log prefix.
 // A conflict is part of the confirmed history and must survive a join.

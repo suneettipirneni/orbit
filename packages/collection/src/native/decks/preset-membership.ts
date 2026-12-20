@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { regularDeckNames } from "./branches.ts";
 
 export function presetMembership(core: CoreCollection) {

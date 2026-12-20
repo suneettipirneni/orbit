@@ -1,6 +1,6 @@
 # Staged batch optimization date
 
-`native/prepare-batch-optimization.ts` extends the pinned Anki 26.09.4
+`tools/anki-build/prepare-batch-optimization.ts` extends the pinned Anki 26.09.4
 `UpdateDeckConfigsRequest` with `record_fsrs_optimization` (field 12, false by
 default). Its Rust request conversion forwards the flag. When enabled with FSRS,
 the existing deck-config transaction records `LastFsrsOptimize` using the

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { limitCommands } from "../../../packages/collection/src/native/decks/limits.ts";
 import { fixture } from "./fixture.ts";
 import { seed } from "./navigation/profile.ts";

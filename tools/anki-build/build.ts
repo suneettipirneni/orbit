@@ -18,7 +18,7 @@ import { buildNativeNotices } from "./third-party-notices.ts";
 import { prepareBatchOptimization } from "./prepare-batch-optimization.ts";
 import { preparePresetRemoval } from "./prepare-preset-removal.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = fileURLToPath(new URL("../../packages/anki-core/", import.meta.url));
 const cache = join(root, ".cache");
 const version = "26.09.4";
 const source = join(cache, "anki-" + version);

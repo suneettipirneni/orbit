@@ -1,7 +1,7 @@
 import { schedulingProgram } from "../../scheduling/program.ts";
 import { transformScheduling, type SchedulingStates } from "./custom-scheduling/transform.ts";
 import { randomBytes } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { StudyGrade, StudyLogEntry } from "../../types.ts";
 import {
   customSchedulingSource,

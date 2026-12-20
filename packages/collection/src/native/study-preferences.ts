@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, StudyPreferences } from "@orbit/contracts";
 import { validStudyPreferences } from "@orbit/contracts";
 

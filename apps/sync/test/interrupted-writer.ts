@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { editBacklog } from "./backlog-fixture.ts";
 import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";

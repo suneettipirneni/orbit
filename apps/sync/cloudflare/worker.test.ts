@@ -2,7 +2,7 @@ import { desktopCode } from "../../desktop/src/pairing.ts";
 import { scanInvitation } from "../../../packages/study-sync/src/provision/pairing.ts";
 import { beginLogin, pollLogin } from "../../../packages/study-sync/src/provision/index.ts";
 import { provisionSync } from "../../desktop/src/provision-sync.ts";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { join } from "node:path";

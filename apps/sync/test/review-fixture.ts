@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import type { Commands } from "@orbit/contracts";
 import { gradeReceipts } from "./grade-receipts.ts";

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import {
   openLocalSets,

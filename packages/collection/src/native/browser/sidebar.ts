@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { SidebarSearch, SidebarTerm, SidebarType } from "@orbit/contracts";
 import { tagPaths } from "./tag-catalog.ts";
 

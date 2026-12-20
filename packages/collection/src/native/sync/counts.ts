@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 // col.ls records the last Anki exchange. Orbit uses the same tables for
 // study, but only a successful Orbit exchange can update its sync time.

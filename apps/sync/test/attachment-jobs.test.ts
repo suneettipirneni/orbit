@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openMediaJournal, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { openMediaJournal, type CoreCollection } from "@orbit/anki.js";
 import type { Model } from "../../../packages/collection/src/native/editor/model.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";

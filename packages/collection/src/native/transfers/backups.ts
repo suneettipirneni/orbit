@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { validBackupSettings, type BackupSettings, type Commands } from "@orbit/contracts";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";

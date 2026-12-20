@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { extractDatabase } from "../src/node/package/archive.ts";
 
 // Generate into an explicit directory; never overwrite the shipped seeds implicitly.

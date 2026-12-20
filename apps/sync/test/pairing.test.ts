@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";

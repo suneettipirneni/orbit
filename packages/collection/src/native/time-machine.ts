@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import {
   cardKey,
   type CardRef,

@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { FaceContext, Model } from "./context.ts";
 import { legacy } from "./context.ts";
 import { extractLatex } from "./latex.ts";

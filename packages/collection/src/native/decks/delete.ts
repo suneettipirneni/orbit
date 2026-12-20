@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { branch } from "./branches.ts";
 import { canUndo, ticketBook, undo, undoStatus, type Applied } from "./tickets.ts";
 

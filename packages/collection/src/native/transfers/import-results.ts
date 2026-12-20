@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { validDeckPackageOptions, type DeckPackageOptions } from "@orbit/contracts";
 
 // ImportResponse.log is already the protobuf consumed by the paged results reader.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CoreCollection } from "../../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { runStockAnki } from "../stock-anki.ts";
 import type { Scenario } from "./seed.ts";
 

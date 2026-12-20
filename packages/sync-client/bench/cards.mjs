@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "../../anki-core/src/index.ts";
+import { openCollection } from "../../anki.js/src/index.ts";
 import { createSyncClient, defineTable } from "../src/index.ts";
 
 const [mode, size = "100000", iterations = "200"] = process.argv.slice(2);

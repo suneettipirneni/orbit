@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { createHash } from "node:crypto";
 
 type Receipt = { saved: boolean; path: string | null };

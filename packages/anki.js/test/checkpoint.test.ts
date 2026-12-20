@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "../src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 test("paired checkpoint spacing is connection-local and preserves full durability and custom host limits", (t) => {
   const root = mkdtempSync(join(tmpdir(), "orbit-checkpoint-"));

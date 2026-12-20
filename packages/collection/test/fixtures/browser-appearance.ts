@@ -1,4 +1,4 @@
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import type { ModelRecord } from "../../src/native/browser/records.ts";
 
 export function seedBrowserAppearance(path: string) {

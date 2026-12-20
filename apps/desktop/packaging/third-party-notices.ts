@@ -100,6 +100,7 @@ export async function installThirdPartyNotices(resources: string) {
     "apps/desktop",
     "packages/collection",
     "packages/anki-core",
+    "packages/anki.js",
     "packages/anki-renderer",
     "packages/ui",
   ])

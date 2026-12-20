@@ -1,6 +1,6 @@
 import type { BatchOptimizationRow } from "@orbit/contracts";
 import { createHash } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { fitParameters, type FsrsConfig } from "./fsrs-optimization.ts";
 import { ticketBook } from "./tickets.ts";
 

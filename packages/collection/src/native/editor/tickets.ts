@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 type Status = { undo: string; redo: string; lastStep: number };
 

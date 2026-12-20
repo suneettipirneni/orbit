@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { organizeCommands } from "../../../packages/collection/src/native/decks/organize.ts";
 import { answer } from "./backlog-fixture.ts";
 

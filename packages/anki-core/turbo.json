@@ -5,9 +5,13 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/sync-client/sqlite/src/**",
-        "$TURBO_ROOT$/packages/sync-client/sqlite/Cargo.toml"
+        "$TURBO_ROOT$/packages/sync-client/sqlite/Cargo.toml",
+        "$TURBO_ROOT$/tools/anki-build/**"
       ],
       "outputs": ["dist/**"]
+    },
+    "check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tools/anki-build/**"]
     }
   }
 }

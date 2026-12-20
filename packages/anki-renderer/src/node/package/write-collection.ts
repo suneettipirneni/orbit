@@ -1,4 +1,4 @@
-import { stripReplicaFromSnapshot } from "@orbit/anki-core";
+import { stripReplicaFromSnapshot } from "@orbit/anki.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

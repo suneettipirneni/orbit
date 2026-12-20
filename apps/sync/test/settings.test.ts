@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { limitCommands } from "../../../packages/collection/src/native/decks/limits.ts";
 import { studyTiming } from "../../../packages/collection/src/native/library.ts";

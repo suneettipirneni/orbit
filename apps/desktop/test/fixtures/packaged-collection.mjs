@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { containsReplicaData, stripReplicaFromSnapshot } from "@orbit/anki.js";
 import { join } from "node:path";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
 
 assert.equal(process.permission.has("child"), false);
+// Exercise the shared SQL asset through the packaged wrapper before opening Anki.
+const snapshot = new DatabaseSync(":memory:");
+try {
+  snapshot.exec("CREATE TABLE orbit_stream (id INTEGER)");
+  assert.ok(containsReplicaData(snapshot));
+  stripReplicaFromSnapshot(snapshot);
+  assert.equal(containsReplicaData(snapshot), false);
+} finally {
+  snapshot.close();
+}
+
 const path = join(process.argv[1], "collection.anki2");
 const collection = await openAnkiCollection(path, { create: true });
 let receipt;

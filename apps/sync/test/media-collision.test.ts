@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
 import { contentMediaFilename } from "../../../packages/anki-renderer/src/node/media-filename.ts";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";

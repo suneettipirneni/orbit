@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { CardScope, CardSort, Commands } from "@orbit/contracts";
 
 const scopeTerms: Record<CardScope, string> = {

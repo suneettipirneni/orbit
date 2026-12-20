@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands } from "@orbit/contracts";
 import { noteRevision, noteTags, scalarOrder } from "../../editor-source.ts";
 import { tagCaseFold } from "../../tag-case-fold.ts";

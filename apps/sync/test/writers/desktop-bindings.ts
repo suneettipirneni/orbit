@@ -28,7 +28,7 @@ export function unwrap(value: ts.Expression): ts.Expression {
 }
 
 // For an unresolved subscript the receiver can still identify the
-// bridge. Restrict this check to properties declared by anki-core so
+// bridge. Restrict this check to properties declared by anki.js so
 // indexing an unrelated table of UI callbacks stays out of the report.
 function nativeReceiver(checker: ts.TypeChecker, receiver: ts.Expression) {
   const type = checker.getTypeAtLocation(unwrap(receiver));
@@ -38,7 +38,7 @@ function nativeReceiver(checker: ts.TypeChecker, receiver: ts.Expression) {
       (member) =>
         operations.has(member.name) &&
         member.declarations?.some((decl) =>
-          decl.getSourceFile().fileName.endsWith("/anki-core/src/index.ts"),
+          decl.getSourceFile().fileName.endsWith("/anki.js/src/index.ts"),
         ),
     );
 }

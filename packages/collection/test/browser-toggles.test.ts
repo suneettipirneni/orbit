@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { toggleBrowserCards, changeCards } from "../src/native/browser/card-actions.ts";
 import { seedBrowserToggles } from "./fixtures/browser-toggles.ts";
 

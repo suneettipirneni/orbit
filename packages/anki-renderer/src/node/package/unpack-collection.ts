@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants, createWriteStream, type BigIntStats } from "node:fs";
 import { lstat, mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { containsReplicaData } from "@orbit/anki-core";
+import { containsReplicaData } from "@orbit/anki.js";
 import { DatabaseSync } from "node:sqlite";
 import { PassThrough, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";

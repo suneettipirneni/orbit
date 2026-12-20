@@ -11,7 +11,7 @@ esac
 if [[ -n "${PODS_ROOT:-}" && -f "$PODS_ROOT/../.xcode.env.local" ]]; then
   source "$PODS_ROOT/../.xcode.env.local"
 fi
-"${NODE_BINARY:-node}" native/build.ts --prepare-only
+"${NODE_BINARY:-node}" ../../tools/anki-build/build.ts --prepare-only
 unset SDKROOT DEVELOPER_SDK_DIR TOOLCHAINS MACOSX_DEPLOYMENT_TARGET CC CXX LD CFLAGS CXXFLAGS
 export DESCRIPTORS_BIN="$PWD/.cache/descriptors.bin"
 export IPHONEOS_DEPLOYMENT_TARGET=18.0

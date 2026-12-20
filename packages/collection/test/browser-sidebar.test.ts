@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import type { SidebarTerm } from "@orbit/contracts";
 import { sidebarCatalog, sidebarSearch } from "../src/native/browser/sidebar.ts";
 import { seedSidebar } from "./fixtures/browser-sidebar.ts";
