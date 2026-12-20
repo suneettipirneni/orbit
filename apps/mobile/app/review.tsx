@@ -130,8 +130,10 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const { width, height, fontScale } = useWindowDimensions();
   const safeWidth = width - left - right;
   const spacious = safeWidth >= 640 && height >= 530;
-  const compactRatings = height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
-  const short = height < 500 || (fontScale > 1.6 && height < 660);
+  const sideControls = Platform.OS === "ios" && !Platform.isPad && width > height;
+  const compactRatings =
+    sideControls || height < 700 || safeWidth <= 375 || (fontScale > 1.2 && safeWidth < 560);
+  const short = sideControls || height < 500 || (fontScale > 1.6 && height < 660);
 
   const present = useCallback((next: Turn | null) => {
     reveal(false);
@@ -324,6 +326,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               {
                 flex: 1,
                 maxWidth: "100%",
+                flexDirection: sideControls && !change ? "row" : "column",
                 paddingTop: header + (short ? 4 : 8),
                 paddingBottom: Math.max(bottom, 16),
                 paddingLeft: 12 + left,
@@ -340,39 +343,43 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 remaining={turn.remaining}
               />
             )}
-            <View style={{ flex: 1 }}>
-              <ReviewCard
-                key={turn.id}
-                turn={turn}
-                spacious={spacious}
-                solid={solid}
-                revealed={revealed}
-                enabled={focused && !busy && !change}
-                reveal={showAnswer}
-                selected={selected}
-                rate={rate}
-              />
+            <View style={{ flex: 1, gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <ReviewCard
+                  key={turn.id}
+                  turn={turn}
+                  spacious={spacious}
+                  solid={solid}
+                  revealed={revealed}
+                  enabled={focused && !busy && !change}
+                  reveal={showAnswer}
+                  selected={selected}
+                  rate={rate}
+                />
+              </View>
+              {!change && (
+                <ReviewMediaNotice
+                  key={turn.id}
+                  face={turn.face}
+                  revealed={revealed}
+                  busy={busy}
+                  deferCard={deferCard}
+                />
+              )}
             </View>
-            {!change && (
-              <ReviewMediaNotice
-                key={turn.id}
-                face={turn.face}
-                revealed={revealed}
-                busy={busy}
-                deferCard={deferCard}
-              />
-            )}
             <Animated.View
               style={
-                !short && height > 520
-                  ? {
-                      width: "100%",
-                      maxWidth: revealed ? 620 : 420,
-                      alignSelf: "center",
-                      minHeight: compactRatings ? 56 : 94,
-                      justifyContent: "center",
-                    }
-                  : undefined
+                sideControls && !change
+                  ? { width: 64, alignSelf: "center" }
+                  : !short && height > 520
+                    ? {
+                        width: "100%",
+                        maxWidth: revealed ? 620 : 420,
+                        alignSelf: "center",
+                        minHeight: compactRatings ? 56 : 94,
+                        justifyContent: "center",
+                      }
+                    : undefined
               }
               key={revealed ? "ratings" : "reveal"}
               entering={showActions}
@@ -391,6 +398,7 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               ) : (
                 <StudyActions
                   compact={compactRatings}
+                  vertical={sideControls}
                   revealed={revealed}
                   intervals={turn.intervals}
                   busy={busy}

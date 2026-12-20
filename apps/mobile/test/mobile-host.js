@@ -79,15 +79,20 @@ export async function mount(t, name, params = {}, width = 390, props = {}) {
   Object.assign(device, { params, width, routes: [], alerts: [] });
   Platform.isPad = width >= 768;
   let view;
-  await act(async () => {
-    view = create(
-      h(
-        SyncProvider,
-        { client: syncClient, pause: mobilePause },
-        h(Suspense, { fallback: "Loading" }, h(components[name], props)),
-      ),
+  const renderScreen = () =>
+    h(
+      SyncProvider,
+      { client: syncClient, pause: mobilePause },
+      h(Suspense, { fallback: "Loading" }, h(components[name], props)),
     );
+  await act(async () => {
+    view = create(renderScreen());
   });
+  const resize = (width, height) =>
+    act(async () => {
+      Object.assign(device, { width, height });
+      view.update(renderScreen());
+    });
   t.after(() => act(async () => view.unmount()));
   const all = (type) => view.root.findAllByType(type);
   const text = () =>
@@ -123,5 +128,5 @@ export async function mount(t, name, params = {}, width = 390, props = {}) {
         .find((input) => input.props.placeholder === placeholder)
         .props.onChangeText(value),
     );
-  return { view, all, press, change, text };
+  return { view, all, press, change, text, resize };
 }

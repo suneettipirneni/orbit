@@ -23,6 +23,7 @@ import { color, glassAvailable, reviewTints } from "./ui";
 
 export function StudyActions({
   compact,
+  vertical,
   revealed,
   intervals,
   busy,
@@ -31,6 +32,7 @@ export function StudyActions({
   reveal,
 }: {
   compact: boolean;
+  vertical: boolean;
   revealed: boolean;
   intervals: string[];
   busy: boolean;
@@ -38,8 +40,9 @@ export function StudyActions({
   rate: (grade: Grade) => void;
   reveal: () => void;
 }) {
+  const Stack = vertical ? VStack : HStack;
   const actions = (
-    <HStack spacing={9}>
+    <Stack spacing={vertical ? 6 : 9}>
       {grades.map((grade, i) => {
         const chosen = selected === grade;
         const { label: name, icon } = swipeDirections[grade];
@@ -95,7 +98,7 @@ export function StudyActions({
           </Button>
         );
       })}
-    </HStack>
+    </Stack>
   );
   return (
     <Host
@@ -110,20 +113,30 @@ export function StudyActions({
           onPress={reveal}
           modifiers={[
             buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
-            controlSize("large"),
+            controlSize(vertical ? "small" : "large"),
+            accessibilityLabel("Show answer"),
             tint(color.action),
             disabled(busy),
           ]}
         >
-          <Text
-            modifiers={[
-              font({ textStyle: "headline", design: "rounded", weight: "bold" }),
-              foregroundStyle("#ffffff"),
-              frame({ maxWidth: Infinity, minHeight: 26 }),
-            ]}
-          >
-            Show answer
-          </Text>
+          {vertical ? (
+            <Image
+              systemName="eye.fill"
+              color="#ffffff"
+              size={23}
+              modifiers={[frame({ maxWidth: Infinity, minHeight: 44 })]}
+            />
+          ) : (
+            <Text
+              modifiers={[
+                font({ textStyle: "headline", design: "rounded", weight: "bold" }),
+                foregroundStyle("#ffffff"),
+                frame({ maxWidth: Infinity, minHeight: 26 }),
+              ]}
+            >
+              Show answer
+            </Text>
+          )}
         </Button>
       )}
     </Host>

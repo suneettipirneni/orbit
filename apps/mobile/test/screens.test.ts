@@ -47,6 +47,26 @@ test("card inspector switches sides and opens the note", async (t) => {
   await press("Edit note");
   assert.deepEqual(device.routes, [{ pathname: "/editor", params: { card } }]);
 });
+test("iPhone landscape puts reveal and ratings on the side and preserves the answer on rotation", async (t) => {
+  const height = device.height;
+  t.after(() => {
+    device.height = height;
+  });
+  device.height = 320;
+  const { all, resize, text } = await mount(t, "review", { deck: id, name: "Rocks" }, 667);
+  const button = all("Button").find((item) =>
+    item.findAllByType("Image").some((image) => image.props.systemName === "eye.fill"),
+  );
+  assert.ok(button);
+  await act(async () => button.props.onPress());
+  const ratings = () => all("Button").filter((item) => item.findAllByType("Image").length);
+  assert.equal(ratings().length, 4);
+  assert.equal(ratings()[0].parent.type, "VStack");
+  await resize(390, height);
+  assert.equal(ratings()[0].parent.type, "HStack");
+  assert.match(text(), /Good/);
+});
+
 test("compact review keeps four icon ratings with accessible grades and intervals", async (t) => {
   const { all, press } = await mount(t, "review", { deck: id, name: "Rocks" }, 320);
   await press("Show answer");
