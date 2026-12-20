@@ -314,11 +314,10 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
                 flex: 1,
                 maxWidth: "100%",
                 flexDirection: sideControls && !change ? "row" : "column",
-                paddingTop: header + (sideControls ? 0 : short ? 4 : 8),
-                paddingBottom: Math.max(bottom, sideControls ? 8 : 16),
-                // The face already insets text and media by at least 20 points.
-                paddingLeft: sideControls ? Math.max(10, left - 20) : 12 + left,
-                paddingRight: sideControls ? Math.max(10, right) : 12 + right,
+                paddingTop: header + (short ? 4 : 8),
+                paddingBottom: Math.max(bottom, 16),
+                paddingLeft: 12 + left,
+                paddingRight: 12 + right,
                 gap: spacious && height >= 740 ? 16 : 10,
               },
             ]}
