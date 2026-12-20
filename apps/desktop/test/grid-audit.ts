@@ -70,7 +70,13 @@ export async function verifyGrid(page: Page, directory: string) {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Sort by reviews" }).click();
   await grid.locator('[data-column="reviews"][aria-sort="ascending"]').waitFor();
-  const question = rows.first().locator('[data-column="question"] button');
+  // Sorting retains the inspected card and can scroll the virtual window.
+  // Anchor the range at the start of the results, not the first mounted row.
+  await page.getByText("52 results", { exact: true }).waitFor();
+  if (await firstResult.isEnabled()) await firstResult.click();
+  await scrollBrowser(page, "start");
+  const question = grid.locator('tr[data-index="0"] [data-column="question"] button');
+  await question.click({ trial: true });
   await question.focus();
   await question.and(page.locator(':focus[tabindex="0"]')).waitFor();
   await page.keyboard.press("Shift+ArrowRight");
