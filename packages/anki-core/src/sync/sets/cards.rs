@@ -18,8 +18,9 @@ pub(in crate::sync) fn cards(
     ids: Option<Vec<String>>,
     refs: Option<Vec<Card>>,
 ) -> Result<Value> {
-    // Choose an indexed column before preparing the query. Only these two
-    // constants enter the SQL. Bind even a large selection as one parameter.
+    // Local IDs use the card primary key. Portable GUIDs may have no index
+    // in Anki, so filter notes before probing ix_cards_nid for siblings.
+    // CROSS JOIN fixes that loop order even without SQLite statistics.
     let (column, values, requested) = match (ids, refs) {
         (Some(ids), None) => ("c.id", json!(ids), None),
         (None, Some(refs)) => {
@@ -32,9 +33,14 @@ pub(in crate::sync) fn cards(
         }
         _ => return Err(InvalidQuery),
     };
+    let source = if requested.is_some() {
+        "notes n CROSS JOIN cards c"
+    } else {
+        "cards c JOIN notes n"
+    };
     let mut stmt = db.prepare_cached(&format!(
         "SELECT n.guid,c.ord,c.id,c.queue,substr(n.sfld,1,240),coalesce(d.name,'')
-         FROM cards c JOIN notes n ON c.nid=n.id
+         FROM {source} ON c.nid=n.id
          LEFT JOIN decks d ON d.id=coalesce(nullif(c.odid,0),c.did)
          WHERE {column} IN (SELECT value FROM json_each(?))"
     ))?;

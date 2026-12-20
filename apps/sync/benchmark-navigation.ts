@@ -104,6 +104,7 @@ for (const mode of modes) {
           const budget = (times: number[]) => ({
             ...(times.length ? summary(times) : { n: 0 }),
             missing: repetitions - times.length,
+            under16Ms: times.filter((ms) => ms < 16).length,
             under60Hz: times.filter((ms) => ms < 1000 / 60).length,
             under120Hz: times.filter((ms) => ms < 1000 / 120).length,
           });
@@ -155,6 +156,32 @@ for (const mode of modes) {
           assert.equal(requests.statistics, 2);
         }
         assert.equal(requests.browserSidebarCatalog, 1);
+        if (process.env.ORBIT_NAV_FINDER === "1") {
+          const finder = await page.evaluate(async () => {
+            const start = performance.now();
+            document.querySelector<HTMLButtonElement>('button[aria-keyshortcuts$="+K"]')!.click();
+            const frame = () =>
+              new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            while (performance.now() - start < 5000) {
+              await frame();
+              if (
+                document.activeElement?.matches("[cmdk-input]") &&
+                document.querySelector("[cmdk-item]")
+              ) {
+                await frame();
+                return performance.now() - start;
+              }
+            }
+            throw Error("Workspace finder did not receive focus");
+          });
+          console.log({ finder });
+          const field = page.locator("[cmdk-input]");
+          await field.fill("Default");
+          await page.locator('[cmdk-item][data-value^="deck-"]').first().waitFor();
+          await page.keyboard.press("Escape");
+          await field.waitFor({ state: "hidden" });
+          assert.equal(requests.setNotesMarked, undefined);
+        }
         assert.deepEqual(errors, []);
         if (mode === "healthy") assert(replies.includes(200), JSON.stringify(replies));
         if (mode === "offline")

@@ -65,6 +65,8 @@ const overrides: Record<string, string> = {
 };
 
 export function tagCaseFold(value: string) {
+  // ASCII folds identically in the pinned table and the JS runtime.
+  if (/^\p{ASCII}*$/u.test(value)) return value.toLowerCase();
   let key = "";
   for (const scalar of value) key += overrides[scalar] ?? foldAnkiName(scalar);
   return key;

@@ -4,6 +4,8 @@ import { readCaseFolds } from "./unicase.ts";
 // Each line contains one Unicode scalar followed by its folded sequence.
 let mapping: Map<string, string> | undefined;
 export function deckFold(text: string) {
+  // ASCII folds identically in the pinned table and the JS runtime.
+  if (/^\p{ASCII}*$/u.test(text)) return text.toLowerCase();
   if (!mapping) {
     mapping = new Map(
       readCaseFolds().map((line) => {

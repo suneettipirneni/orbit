@@ -433,3 +433,146 @@ expected selection order and origins and rejects incomplete runs.
 ```sh
 node apps/mobile/test/navigation-report.mjs "$DOCUMENTS/orbit-navigation.json" "$DOCUMENTS/native.json"
 ```
+
+## December 20 follow-up
+
+On the same local release build, compare the updated collection reads with
+`2faa202b` using the navigation fixture of 500 decks, 100,000 cards and
+1,000,000 reviews. All cards belong to Default. The deck numbers below
+are for that large deck. These are warm medians in milliseconds. Each pair
+used the same database, asserted equal results before timing and alternated
+which implementation ran first.
+
+| Operation                                         | Samples per version |  Before |  After |
+| ------------------------------------------------- | ------------------: | ------: | -----: |
+| Second page of 50 IDs from 100,000 review matches |                   9 |   18.27 |   7.32 |
+| Seven-day report, all decks                       |                   5 |    9.15 |   6.54 |
+| Seven-day report, Default                         |                   5 |   95.16 |  49.57 |
+| Annual report, all decks                          |                   5 |  665.00 | 492.70 |
+| Annual report, Default                            |                   5 | 1087.28 | 718.00 |
+| SQL lookup of 60 portable references              |                   9 |   12.88 |  10.56 |
+| SQL lookup of 10,000 portable references          |                   9 |   33.89 |  33.44 |
+
+The search timing includes Anki matching and ID transfer. It excludes
+face rendering. Anki still computes every match. Rust decodes the packed
+IDs and sends only one page to the desktop owner. Mobile keeps its search
+cursor in native memory as 64-bit integers. Both bridges still expose
+decimal strings.
+
+Reports exclude forecasting. A single grouped scan computes both history
+and retention, preserving the separate eligibility rules. The reference
+lookup comparison uses the database command bridge to isolate the join
+order. Filtering notes first avoids probing a note for every card.
+A collection without a GUID index still scans notes. The difference on
+the large lookup was small enough to treat as inconclusive.
+
+After building, run `node --test apps/sync/benchmark-collection.ts` to
+measure current report, search and live table performance. It compares
+paged search with the full matching IDs and checks report totals. Use
+the navigation benchmark above for timings that include the renderer.
+
+### Follow-up measurements for reports, grid pages and mobile lists
+
+These warm medians in milliseconds compare the first pass above with the
+follow-up changes. The report runs alternated versions and checked the
+entire result for equality. The fixture places all 100,000 cards in
+Default. Forecasting and grid retrievability were disabled.
+
+| Operation                                  | Samples per version | First pass | Follow-up |
+| ------------------------------------------ | ------------------: | ---------: | --------: |
+| Annual report, all decks                   |                   5 |     448.70 |    237.49 |
+| 50 cards without answers                   |                  31 |       1.97 |      0.84 |
+| 50 cards with answers                      |                  31 |       1.96 |      1.08 |
+| 50 notes without faces                     |                  31 |       0.61 |      0.16 |
+| 50 notes with faces                        |                  31 |       1.79 |      1.02 |
+| Append 500 mobile pages of 60 rows in Node |                   9 |       8.88 |      0.15 |
+
+Broad reports now read each day by timestamp, avoiding the temporary
+sort. Deck reports use the card index for scopes containing up to a fifth
+of the collection. This cutoff is a heuristic. Redistributing cards by
+ID across two decks and running three paired samples per size gave annual
+medians of 35 to 22 ms at 1%, 104 to 96 ms at 10%, 207 to 203 ms at 25%
+and 381 to 253 ms at 50%. Treat the 25% result as roughly even. Other
+distributions of reviews per card can move the crossover.
+
+Grid timings cover the second unfiltered page through the collection
+owner, excluding HTTP and UI rendering. For plain cards without answers,
+batching metadata and skipping redundant text processing reduced native
+calls from 405 to 57. The mobile measurement isolates joining preloaded
+pages and excludes native reads, layout and scrolling on a device.
+
+### Frontend follow-up
+
+Use `ORBIT_NAV_FINDER=1 ORBIT_NAV_LAUNCHES=3 ORBIT_NAV_SAMPLES=10 node --test --test-name-pattern='navigation local' apps/sync/benchmark-navigation.ts`
+after the web build. This also opens the finder from its sidebar button,
+waits for focus and results, searches for Default and closes the dialog.
+
+On Chrome 159 with the large fixture, deferring the workspace finder,
+new deck dialog and cover editor reduced initial decoded JavaScript from
+1,028,019 to 950,418 bytes. Median first finder open was 39.4 ms before
+and 38.9 ms after. A prototype that mounted a fresh Suspense boundary on
+click took about 380 ms. The final version keeps the boundary mounted and
+opens the dialog in a transition. Median populated library startup was
+190 vs 193 ms and first card browser navigation was 125 vs 131 ms.
+Three launches are insufficient to infer a speed change for either.
+The benchmark clicks directly without hovering to preload the browser.
+Across 30 warm visits the median browser navigation stayed near 35 ms.
+
+Run `node --test apps/web/benchmark-frontend.ts` for data processing
+without React, layout or network latency. On 100,000 timestamps, indexing
+and building the 96 bars took 0.72 ms. A separate nine-run comparison
+of 100 range edits took 49.94 ms with the prior full scan and 0.074 ms
+with cumulative counts and a stable histogram. Both implementations
+returned the same counts, step targets and bins. The index adds eight
+bytes per timestamp plus one extra entry. Finding calendar markers went
+from 32.57 to 0.022 ms by jumping between local days.
+
+On 100,000 synthetic filenames a warm substring search went from 4.8
+to 2.1 ms. Building lowercase keys on the first search cost about 5.5 ms
+including filtering, compared with 5.1 ms before. The keys live as long
+as the searched file list. Opening the default unfiltered view skips
+lowercasing entirely.
+
+The card and note grids now keep the virtualizer's row key callback stable
+until the rows change. In a synthetic run of 100 scroll updates over
+5,000 fixed-height items, the installed TanStack virtualizer called the
+key function 500,000 times with a new callback per update and zero times
+with the same callback after the initial measurement. This isolates the
+virtualizer cache and excludes React and DOM work.
+
+### Card browser and the 16 ms target
+
+The wide layout now retains one untouched opening grid and its source tree
+while the deck library is active. Both are inert and their content is hidden.
+The browser releases its shortcuts, preview iframe and in-flight preview
+requests. Returning starts a fresh preview. Interacting with the browser,
+changing the collection revision, switching profiles or visiting another
+screen drops the retained view. Compact layouts continue to remount.
+
+These are production builds in headless Chrome 159 at 1360 × 900 with reduced
+motion, 500 decks, 100,000 cards and one million reviews. Each row uses one
+launch and 24 warm local switches. Use the frame commands above with
+`ORBIT_NAV_SAMPLES=24`. Times are click-to-checkpoint median / p95 in ms.
+The count uses strictly less than 16 ms, separately from the 60 Hz budget.
+All runs matched all 24 presentations.
+
+| Browser visit           | Populated DOM |  Main frame | Main under 16 ms | Presentation |
+| ----------------------- | ------------: | ----------: | ---------------: | -----------: |
+| Paced before reuse      |   39.2 / 45.0 | 45.5 / 52.1 |           0 / 24 |  68.1 / 75.7 |
+| Paced with reuse        |   14.1 / 18.1 | 28.5 / 32.9 |           2 / 24 |  51.2 / 58.4 |
+| Rapid with reuse        |     6.2 / 7.6 | 13.2 / 14.3 |          23 / 24 |  33.0 / 35.2 |
+| Paced including preview |   33.9 / 36.7 | 50.6 / 57.3 |           0 / 24 |  57.6 / 63.6 |
+
+The first three runs require a real card row. The last also waits for the
+preview iframe and rendering indicator to settle. No browser presentation
+was under 16 ms. The rapid and paced runs start at different points in the
+refresh cycle. The faster rapid main frame does not predict display latency
+after a pause. The first browser visit in the paced row test took 108 ms
+at the hit-test plus following frame checkpoint.
+
+Paced returns to the library regressed from 26.7 to 34.4 ms median
+presentation. In a separate run, after forced garbage collection on
+the library screen, releasing the retained view after 24 trips reduced
+used JS heap from 13,365,172 to 11,166,252 bytes (about 2.1 MiB).
+DOM node and listener counts were the same at trips 12 and 24. These
+figures exclude native rendering memory.

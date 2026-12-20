@@ -18,6 +18,8 @@ import { InspectorHistory } from "./inspector-history";
 import { SideMedia } from "../card-info/side-media";
 
 interface Props {
+  /** Each active visit owns its own frame, scripts and typed answer. */
+  visitId?: number;
   /** Preview supplied when the view opens. */
   initialPreview?: ReturnType<typeof prepareFace>;
   /** Resource prepared before opening this view. */
@@ -66,6 +68,7 @@ export function CardInspector({
   open,
   desktop,
   revision,
+  visitId,
   initialPreview,
   prepared,
   previewSearch,
@@ -104,6 +107,8 @@ export function CardInspector({
         >
           {(info) => (
             <InlineCardPreview
+              paused={visitId === undefined}
+              visitId={visitId}
               initial={initialPreview}
               cardId={card.id}
               revision={revision}

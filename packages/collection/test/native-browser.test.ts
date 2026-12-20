@@ -1,6 +1,7 @@
 import { testCollection } from "./fixtures/collection.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { chars, line } from "../src/native/browser/records.ts";
 import { browserCommands } from "../src/native/browser/index.ts";
 
 test("browser edits resolve exact selections and undo only their own scheduling or tag change", async (t) => {
@@ -78,6 +79,36 @@ test("default grid windows match Anki IDs, clamp pages and see changes immediate
     core.invoke("AddNote", { note, deckId: 1 });
   }
   check();
+  for (const mode of ["cards", "notes"] as const) {
+    const filtered = { ...input, query: "Window" };
+    const ids = routes.browserMatchIds({ ...filtered, mode, order: {} });
+    const last =
+      mode === "cards" ? routes.cardGridSource(filtered) : routes.noteGridSource(filtered);
+    assert.equal(last.total, 51);
+    assert.equal(last.page, 1);
+    assert.deepEqual(
+      last.rows.map((row) => row.id),
+      ids.slice(50),
+    );
+  }
+  const search = { text: "Window", scope: "" };
+  const matches = core.invoke<string[]>("OrbitStudy", { action: "search", ...search });
+  const cursor = core.invoke<{ token: string; total: number }>("OrbitStudy", {
+    action: "openSearch",
+    ...search,
+  });
+  assert.equal(cursor.total, matches.length);
+  const page = core.invoke<{ rows: { id: string }[] }>("OrbitStudy", {
+    action: "page",
+    token: cursor.token,
+    offset: 49,
+    limit: 10,
+  });
+  assert.deepEqual(
+    page.rows.map((row) => row.id),
+    matches.slice(49),
+  );
+  core.invoke("OrbitStudy", { action: "endSearch", token: cursor.token });
   core.invoke("Undo");
   check();
   assert.equal(routes.cardGridSource({ ...input, query: '"Window 12"' }).total, 1);
@@ -121,4 +152,53 @@ test("inspecting cards leaves scheduling data untouched and matches the latest C
     "lapses",
   ] as const)
     assert.deepEqual(preview[key], full[key]);
+});
+
+test("browser excerpts count whole code points at the cutoff", () => {
+  assert.equal(chars("A🌎B" + "x".repeat(100000), 2), "A🌎");
+  assert.equal(chars("🌎🌎", 2), "🌎🌎");
+  assert.equal(chars("short", 300), "short");
+});
+
+test("grid pages share note fields while preserving sibling templates and native text", async (t) => {
+  const { core } = await testCollection(t, { language: "en-US" });
+  const routes = browserCommands(core);
+  const { ntid } = core.invoke<{ ntid: string }>("GetNotetypeIdByName", {
+    val: "Basic (and reversed card)",
+  });
+  const note = core.invoke<{ fields: string[]; tags: string[] }>("NewNote", { ntid });
+  const front = "<b>Planet</b> &amp; moon [sound:space.mp3]";
+  note.fields = [front, "Earth"];
+  note.tags = ["marked::science", "space"];
+  core.invoke("AddNote", { note, deckId: 1 });
+  const nativeLine = (text: string) =>
+    core.invoke<{ val: string }>("HtmlToTextLine", { text, preserveMediaFilenames: true }).val;
+  for (const text of [
+    front,
+    "Earth 🌎",
+    "two  spaces",
+    "a\nb",
+    "\u0085a",
+    "\ufeffb",
+    "a\rb",
+    "a\tb",
+  ]) {
+    assert.equal(line(core, text), nativeLine(text));
+  }
+  const input = { query: "", scope: "all", page: 0, includeRetrievability: false } as const;
+  const cards = routes
+    .cardGridSource({ ...input, includeAnswer: true })
+    .rows.sort((a, b) => a.id - b.id);
+  assert.deepEqual(
+    cards.map((card) => card.noteFld),
+    [nativeLine(front), nativeLine(front)],
+  );
+  assert.notEqual(cards[0].template, cards[1].template);
+  assert.match(cards[0].question, /space\.mp3/);
+  assert.equal(cards[1].question, "Earth");
+  const [row] = routes.noteGridSource({ ...input, includeFaces: true }).rows;
+  assert.equal(row.cardCount, 2);
+  assert.equal(row.question, cards[0].question);
+  assert.equal(row.title, nativeLine(front));
+  assert.deepEqual(row.tags, note.tags);
 });

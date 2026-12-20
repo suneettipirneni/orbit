@@ -3,7 +3,7 @@ import { Toggle } from "@orbit/ui/components/ui/toggle";
 import { DeleteDeckPanel } from "./deletion/delete-deck-panel";
 import { PhaseBar } from "@orbit/ui/components/phase-bar";
 import { DeckMark } from "./deck-mark";
-import { CoverButton } from "./deck-customizer";
+import { CoverButton } from "./cover-button";
 import { DeckCommands } from "./deck-commands";
 import { useState } from "react";
 import { LimitsPanel } from "./limits/limits-panel";

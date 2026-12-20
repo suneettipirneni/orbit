@@ -1,4 +1,7 @@
-import { useEffect, useEffectEvent, type RefObject } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, type RefObject } from "react";
+
+// A mounted but inactive workspace must release global shortcuts.
+export const EventScope = createContext(true);
 
 type ElementRef = RefObject<HTMLElement | null>;
 type Target = "window" | "document" | ElementRef;
@@ -41,13 +44,14 @@ export function useEventListener(
   listener: (event: Event) => void,
   { capture = false, enabled = true }: ListenerOptions = {},
 ) {
+  const active = useContext(EventScope);
   const handle = useEffectEvent(listener);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !active) return;
     const node = target === "window" ? window : target === "document" ? document : target.current;
     if (!node) return;
     const receive = (event: Event) => handle(event);
     node.addEventListener(type, receive, capture);
     return () => node.removeEventListener(type, receive, capture);
-  }, [target, type, capture, enabled]);
+  }, [target, type, capture, enabled, active]);
 }

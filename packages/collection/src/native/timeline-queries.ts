@@ -98,42 +98,66 @@ export function timelineQueries(
     const { where, params } = scope(input.setId);
     const match = input.condition === undefined ? undefined : changeFilter(core, input.condition);
     const changes = storage()
-      .prepare(`SELECT time,guid AS note_guid,ord AS card_ord,field,payload,origin
+      .prepare(`SELECT time,guid AS note_guid,ord AS card_ord,diff,field,payload,origin
       FROM timeline_log WHERE time BETWEEN ? AND ? AND ${where} ORDER BY time,seq`)
-      .iterate(from, to, ...params) as unknown as Iterable<CardRef & StoredChange>;
+      .iterate(from, to, ...params) as unknown as Iterable<
+      CardRef & StoredChange & { diff: number }
+    >;
     const events: TimelineEvent[] = [];
     let eventCount = 0;
-    const refs = new Map<string, CardRef & { count: number }>();
+    type Item = CardRef & { count: number; needed: boolean; card?: TimelineCard | null };
+    const refs = new Map<string, Item>();
     const diffs = new Map<string, TimelineEvent & { steps: number }>();
-    for (const { payload, ...event } of changes) {
-      const [before, after] = unpack(payload);
-      const row = { ...event, before, after };
+    // Batch edits share a diff. Reuse the most recent endpoints without
+    // retaining a second copy of the journal for unrelated single edits.
+    let lastDiff: number | undefined;
+    let before = "",
+      after = "";
+    for (const { diff, payload, time, note_guid, card_ord, field, origin } of changes) {
+      if (diff !== lastDiff) {
+        [before, after] = unpack(payload);
+        lastDiff = diff;
+      }
+      const row = { time, note_guid, card_ord, field, origin, before, after };
       eventCount++;
       if (mode === "events") events.push(row);
       const key = cardKey(row);
       if (row.card_ord >= 0) {
         const ref = refs.get(key);
         if (ref) ref.count++;
-        else refs.set(key, { ...reference(row), count: 1 });
+        else refs.set(key, { ...reference(row), count: 1, needed: mode === "events" });
       }
-      const field = key + row.field;
-      const previous = diffs.get(field);
-      diffs.set(field, {
+      const fieldKey = key + field;
+      const previous = diffs.get(fieldKey);
+      diffs.set(fieldKey, {
         ...row,
         before: previous?.before ?? row.before,
         steps: (previous?.steps ?? 0) + 1,
       });
     }
-    const net = [...diffs.values()]
-      .filter((r) => {
-        const lifecycle = diffs.get(cardKey(r) + "Card");
-        if (lifecycle?.before === absent && lifecycle.after === absent) return false;
-        return r.before !== r.after;
-      })
-      .sort((a, b) => a.time - b.time);
-    const rows = (mode === "changes" ? net : events).reverse();
-    const cards = resolve([...refs.values()]);
-    const found = new Map([...refs.keys()].map((key, i) => [key, cards[i]]));
+    let changesCount = 0;
+    const net: (TimelineEvent & { steps: number })[] = [];
+    for (const row of diffs.values()) {
+      if (row.before === row.after) continue;
+      const key = cardKey(row);
+      const lifecycle = diffs.get(key + "Card");
+      if (lifecycle?.before === absent && lifecycle.after === absent) continue;
+      changesCount++;
+      if (mode === "changes") {
+        net.push(row);
+        const item = refs.get(key);
+        if (item) item.needed = true;
+      }
+    }
+    const rows = mode === "changes" ? net.sort((a, b) => a.time - b.time) : events;
+    rows.reverse();
+    // Resolving portable GUIDs can scan the collection. Skip cards whose
+    // changes cancelled out, keeping their full step counts until now.
+    const needed = Array.from(refs.values()).filter((item) => item.needed);
+    if (needed.length) {
+      const cards = resolve(needed);
+      for (const [index, item] of needed.entries()) item.card = cards[index];
+    }
     const term = query.trim().toLowerCase();
     const counts: Record<string, number> = { All: 0 };
     const ids = new Set<number>(),
@@ -141,7 +165,7 @@ export function timelineQueries(
     let total = 0;
     for (const event of rows) {
       const key = cardKey(event);
-      const card = found.get(key);
+      const card = refs.get(key)?.card;
       const { time, field, before, after, origin } = event;
       const title =
         card?.title ||
@@ -186,7 +210,7 @@ export function timelineQueries(
     }
     return {
       events: eventCount,
-      changes: net.length,
+      changes: changesCount,
       rows: results,
       counts,
       ids: [...ids],

@@ -314,3 +314,17 @@
     @apply text-subtle;
   }
 }
+
+.browser-editor-workspace[inert] {
+  position: absolute;
+  inset: 0;
+  content-visibility: hidden;
+  clip-path: inset(100%);
+}
+
+.browser-source-host[inert] {
+  position: absolute;
+  height: 0;
+  overflow: hidden;
+  content-visibility: hidden;
+}

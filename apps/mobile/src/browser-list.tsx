@@ -1,7 +1,8 @@
+import { browserItem, browserCount, type BrowserRows } from "./browser-rows";
 import { Row } from "./browser-row";
 
-import { FlatList, Text, View } from "react-native";
-import { cards, type CardRow, type CardPage } from "./collection";
+import { VirtualizedList, Text, View } from "react-native";
+import { cards, type CardRow } from "./collection";
 import { groupRow, cardInset, ScreenFrame, Icon, Skeleton, color, s } from "./ui";
 
 const keyFor = (item: CardRow) => item.id;
@@ -16,8 +17,8 @@ interface CardListProps {
   selection?: string;
   /** Reports the chosen item to the owner. */
   select?: (id: string) => void;
-  /** Zero-based page to read or display. */
-  page: CardPage;
+  /** Visible cards loaded so far. */
+  page: BrowserRows;
   /** Restricts which records the operation can affect. */
   scope: number;
   /** Text displayed for this entry. */
@@ -41,7 +42,7 @@ export function CardList({
   inDeck,
 }: CardListProps) {
   const renderRow = ({ item, index }: { item: CardRow; index: number }) => (
-    <View style={!select && groupRow(index, result.rows.length)}>
+    <View style={!select && groupRow(index, result.length)}>
       {!select && index > 0 && <View style={[s.line, { marginLeft: cardInset }]} />}
       <Row
         item={item}
@@ -54,7 +55,7 @@ export function CardList({
   );
   return (
     <ScreenFrame transparent>
-      <FlatList
+      <VirtualizedList
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
@@ -63,7 +64,9 @@ export function CardList({
         style={[s.screen, select && { backgroundColor: "transparent" }]}
         removeClippedSubviews
         windowSize={7}
-        data={result.rows}
+        data={result}
+        getItem={browserItem}
+        getItemCount={browserCount}
         keyExtractor={keyFor}
         onEndReachedThreshold={0.75}
         onEndReached={more}

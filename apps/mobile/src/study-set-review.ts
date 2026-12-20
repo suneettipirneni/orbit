@@ -26,8 +26,14 @@ export async function resolveReview(set: StudySet) {
 }
 export async function loadHistory() {
   const events: HistoricalChange[] = await store.history();
-  const refs = [...new Map(events.map((e) => [cardKey(e.ref), e.ref])).values()];
-  const current = new Map((await store.cards([], refs)).map((c) => [cardKey(c.ref), c]));
+  const refs = new Map<string, HistoricalChange["ref"]>();
+  for (const event of events) refs.set(cardKey(event.ref), event.ref);
+  const current = new Map<string, LocalCard>();
+  if (refs.size) {
+    for (const card of await store.cards([], [...refs.values()])) {
+      current.set(cardKey(card.ref), card);
+    }
+  }
   // Only the history filter needs all memberships at once.
   const sets: StudySet[] = await store.sets(true);
   return {

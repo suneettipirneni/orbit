@@ -3,6 +3,7 @@ import { useMediaStatus } from "@orbit/sync-client/react";
 import { useReducer } from "react";
 import type { MediaCheck, MediaFile } from "@orbit/contracts";
 import { request } from "../../lib/api";
+import { filterMedia } from "./filter-media";
 import type { KindFilter, MediaSort } from "./media-toolbar";
 interface State {
   /** Search expression used to select matching records. */
@@ -54,13 +55,7 @@ export function useMediaLibrary(
     error,
   } = useAsyncRead(listFiles, profile, [revision, s.revision, installed].join(":"));
   const files = fields ?? [];
-  const filtered = files.filter(
-    (f) =>
-      (s.kind === "All" || f.kind === s.kind) &&
-      f.name.toLowerCase().includes(s.query.toLowerCase()),
-  );
-  if (s.sort !== "name")
-    filtered.sort((a, b) => (s.sort === "size" ? b.size - a.size : b.modified - a.modified));
+  const filtered = filterMedia(files, s.kind, s.query, s.sort);
   const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
   const page = s.locate
     ? Math.max(0, Math.floor(filtered.findIndex((f) => f.name === s.locate) / pageSize))

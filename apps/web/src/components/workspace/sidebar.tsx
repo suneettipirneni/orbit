@@ -2,7 +2,7 @@ import { DesktopUpdate } from "./desktop-update";
 import { BrowserPause } from "../sync/browser-pause";
 import { Button } from "@orbit/ui/button";
 import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
-import { useState } from "react";
+import { startTransition, lazy, Suspense, useState } from "react";
 import { AppearanceControl } from "../settings/appearance-control";
 import { FinderTrigger } from "./finder-trigger";
 import { useFinderShortcut } from "./use-finder-shortcut";
@@ -20,7 +20,9 @@ import {
   useSidebar,
 } from "@orbit/ui/components/ui/sidebar";
 import type { DeckRow, NativeAction } from "@orbit/contracts";
-import { WorkspaceFinder } from "./workspace-finder";
+const WorkspaceFinder = lazy(() =>
+  import("./workspace-finder").then((m) => ({ default: m.WorkspaceFinder })),
+);
 import { WorkspaceSidebarToggle } from "./workspace-path";
 import { nativeSidebar } from "../../lib/window-controls";
 import { SidebarIdentity } from "./sidebar-identity";
@@ -84,7 +86,9 @@ export function Sidebar({
   const accountTrack = useSelectionTrack<HTMLUListElement>(destination);
   const [collectionOpen, setCollectionOpen] = useState(true);
   const [finderOpen, setFinderOpen] = useState(false);
-  useFinderShortcut(() => setFinderOpen(true));
+  // Keep the current UI interactive until the dialog chunk is ready.
+  const openFinder = () => startTransition(() => setFinderOpen(true));
+  useFinderShortcut(openFinder);
   const { isMobile, open, setOpenMobile } = useSidebar();
   const dismiss = () => {
     if (isMobile) setOpenMobile(false);
@@ -119,7 +123,7 @@ export function Sidebar({
               switchProfile={desktop ? () => act("profiles") : undefined}
             />
           </div>
-          <FinderTrigger onOpen={() => setFinderOpen(true)} />
+          <FinderTrigger onOpen={openFinder} />
         </SidebarHeader>
         <SidebarContent className="pb-2">
           <nav className="w-full min-w-0" aria-label="Workspace" id="workspace-nav">
@@ -147,8 +151,9 @@ export function Sidebar({
             </SidebarGroup>
             {(isMobile || open) && (
               <div
-                hidden={screen !== "Card browser" || cardInfo}
-                className="w-full min-w-0"
+                aria-hidden={screen !== "Card browser" || cardInfo || undefined}
+                inert={screen !== "Card browser" || cardInfo}
+                className="browser-source-host w-full min-w-0"
                 ref={mountSources}
               />
             )}
@@ -262,27 +267,30 @@ export function Sidebar({
           </SidebarFooter>
         )}
       </SidebarRoot>
-      <WorkspaceFinder
-        open={finderOpen}
-        setOpen={setFinderOpen}
-        decks={decks}
-        desktop={desktop}
-        navigate={go}
-        addNote={() => act("addNote")}
-        createDeck={() => {
-          dismiss();
-          createDeck();
-        }}
-        studyDeck={(id) => {
-          dismiss();
-          studyDeck(id);
-        }}
-        select={choose}
-        search={(query) => {
-          dismiss();
-          searchCards(query);
-        }}
-      />
+      <Suspense fallback={null}>
+        {finderOpen && (
+          <WorkspaceFinder
+            setOpen={setFinderOpen}
+            decks={decks}
+            desktop={desktop}
+            navigate={go}
+            addNote={() => act("addNote")}
+            createDeck={() => {
+              dismiss();
+              createDeck();
+            }}
+            studyDeck={(id) => {
+              dismiss();
+              studyDeck(id);
+            }}
+            select={choose}
+            search={(query) => {
+              dismiss();
+              searchCards(query);
+            }}
+          />
+        )}
+      </Suspense>
     </aside>
   );
 }

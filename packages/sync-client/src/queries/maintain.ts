@@ -36,6 +36,12 @@ export function maintain<R extends object>(
       // remove the next row just because it occupies the insertion slot.
       if (index < current.length) {
         if (compare(current[index], before) !== 0) return undefined;
+        // Non-ordering edits keep their slot. Splicing twice shifts the
+        // entire tail for every row in a large committed batch.
+        if (insert && compare(insert, before) === 0) {
+          (copy ??= rows.slice())[index] = insert;
+          continue;
+        }
         if (current.length === limit && (!insert || compare(insert, current[limit - 1]) > 0))
           return undefined;
         (copy ??= rows.slice()).splice(index, 1);

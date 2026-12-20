@@ -2,7 +2,7 @@ import { Play, Table2 } from "lucide-react";
 import { DeckCover } from "@orbit/ui/components/deck-cover";
 import { Button } from "@orbit/ui/button";
 import { DeckMark, useDeckArt } from "./deck-mark";
-import { CoverButton } from "./deck-customizer";
+import { CoverButton } from "./cover-button";
 import type { DeckRow } from "@orbit/contracts";
 import { SessionCard } from "@orbit/ui/components/session-card";
 

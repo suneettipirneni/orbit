@@ -235,9 +235,11 @@ export function timeMachine(
       const { where, params } = scope(setId);
       const today = new Date(studyTiming(core).cutoff * 1000);
       today.setDate(today.getDate() - 1);
+      // The unscoped histogram needs only the covering time index.
+      const source = setId === undefined ? "timeline" : "timeline_log";
       const activity = storage()
         .prepare(
-          `SELECT time,count(*) AS count FROM timeline_log WHERE ${where} GROUP BY time ORDER BY time`,
+          `SELECT time,count(*) AS count FROM ${source} WHERE ${where} GROUP BY time ORDER BY time`,
         )
         .all(...params) as { time: number; count: number }[];
       return {

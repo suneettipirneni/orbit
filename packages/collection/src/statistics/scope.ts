@@ -20,8 +20,10 @@ export function deckScope(db: DatabaseSync, deckId?: number) {
   const ids = orderedNames(
     decks.filter((deck) => deck.id === deckId || foldAnkiName(deck.name).startsWith(prefix)),
   ).map((deck) => deck.id);
+  // Anki indexes original decks only for cards borrowed by a filtered
+  // deck. Spell out the partial index predicate so both branches can seek.
   const cards =
-    "(did IN (SELECT value FROM json_each(?)) OR odid IN (SELECT value FROM json_each(?)))";
+    "(did IN (SELECT value FROM json_each(?)) OR (odid != 0 AND odid IN (SELECT value FROM json_each(?))))";
   const encoded = JSON.stringify(ids);
   return {
     cards,

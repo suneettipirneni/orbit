@@ -5,6 +5,7 @@ mod checkpoint;
 mod ios;
 mod media;
 mod queue_time;
+mod search;
 mod study;
 mod sync;
 #[cfg(any(target_os = "ios", feature = "swift-host"))]
@@ -109,7 +110,19 @@ fn rpc(method: &str) -> Result<&'static Rpc, String> {
         .ok_or_else(|| error(format!("Unknown Anki method {method}")))
 }
 
+fn run_rpc(backend: &Backend, rpc: &Rpc, json: &str) -> Result<Vec<u8>, String> {
+    let mut reader = serde_json::Deserializer::from_str(json);
+    let input = DynamicMessage::deserialize(rpc.descriptor.input(), &mut reader).map_err(error)?;
+    reader.end().map_err(error)?;
+    backend
+        .run_service_method(rpc.service, rpc.method, &input.encode_to_vec())
+        .map_err(backend_error)
+}
+
 fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, String> {
+    if method == "OrbitSearchPage" {
+        return search::page(backend, json);
+    }
     if method == "OrbitProfile" {
         return study::profile::invoke(backend, json);
     }
@@ -145,12 +158,7 @@ fn invoke_json(backend: &Backend, method: &str, json: &str) -> Result<String, St
         return sync::invoke(backend, json).map_err(error);
     }
     let rpc = rpc(method)?;
-    let mut reader = serde_json::Deserializer::from_str(json);
-    let input = DynamicMessage::deserialize(rpc.descriptor.input(), &mut reader).map_err(error)?;
-    reader.end().map_err(error)?;
-    let output = backend
-        .run_service_method(rpc.service, rpc.method, &input.encode_to_vec())
-        .map_err(backend_error)?;
+    let output = run_rpc(backend, rpc, json)?;
     let response =
         DynamicMessage::decode(rpc.descriptor.output(), output.as_slice()).map_err(error)?;
     let mut json = Vec::new();

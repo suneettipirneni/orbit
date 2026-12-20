@@ -19,7 +19,7 @@ function replaceAudio(
     return tag ? onAudio(tag) : (unknown ?? marker);
   });
 }
-export function gridFaces(core: CoreCollection, id: number, notes: boolean) {
+export function gridFaces(core: CoreCollection, id: number, notes: boolean, includeAnswer = true) {
   const { question, answer, audio, templateError } = renderCardContent(core, id, {
     browser: true,
     includeFrontSide: !notes,
@@ -28,6 +28,7 @@ export function gridFaces(core: CoreCollection, id: number, notes: boolean) {
     replaceAudio(line(core, html), audio, (tag) =>
       tag.kind === "file" ? "🔉" + tag.filename + "🔉" : "💬" + tag.text + "💬",
     );
+  if (!includeAnswer) return { question: title(question), answer: "" };
   if (templateError) return { question: title(question), answer: title(answer) };
   let back = answer;
   if (notes && answer.startsWith(question)) back = answer.slice(question.length);

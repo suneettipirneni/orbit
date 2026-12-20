@@ -20,10 +20,16 @@ export function readStudyCardSearch(path: string, input: SearchWindow, cutoff: n
   return withReadOnlyCollection(path, (db) => {
     const scope = deckScope(db, input.deckId);
     const rating = input.rating === undefined ? [] : [input.rating];
+    // A deck scope already restricts results to existing cards. For the
+    // whole collection, check each distinct ID once after grouping reviews.
+    const live =
+      input.deckId === undefined
+        ? "HAVING EXISTS (SELECT 1 FROM cards WHERE cards.id = revlog.cid)"
+        : "";
     const ids = db
-      .prepare(`SELECT DISTINCT cid FROM revlog WHERE id >= ? AND id < ? AND ${graded}
+      .prepare(`SELECT cid FROM revlog WHERE id >= ? AND id < ? AND ${graded}
       AND ${scope.reviews} ${rating.length ? "AND ease = ?" : ""}
-      AND EXISTS (SELECT 1 FROM cards WHERE cards.id = revlog.cid) ORDER BY cid`)
+      GROUP BY cid ${live} ORDER BY cid`)
       .all(input.startMs, input.endMs, ...scope.params, ...rating)
       .map((row) => Number(row.cid));
     return { ids, query: relativeQuery(input, cutoff, scope.query) };

@@ -35,6 +35,7 @@ try {
     "LibraryScreen",
     "CardInspector",
     "CardList",
+    "TimeMachine",
     "NoteForm",
     "ReviewTurn",
     "OrbitSync",

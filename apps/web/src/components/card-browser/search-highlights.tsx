@@ -74,6 +74,9 @@ function useSearchHighlights({ input, query, terms, prefix }: Props) {
     };
   }, [input, terms, prefix, query]);
   useScroll(input, (field) => {
+    // Even a read of scrollLeft forces layout of a newly visible grid.
+    // An empty field has no text or chips to align.
+    if (!query) return;
     // Chromium can scroll into a negative text-indent when the query shortens.
     if (field.scrollLeft < 0) field.scrollTo({ left: 0 });
     if (mirror.current) mirror.current.scrollLeft = field.scrollLeft;

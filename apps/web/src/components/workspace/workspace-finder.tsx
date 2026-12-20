@@ -17,8 +17,6 @@ import { screenIcons } from "./screen-icons";
 import type { Screen } from "./navigation";
 
 interface WorkspaceFinderProps {
-  /** Whether the surface is currently visible. */
-  open: boolean;
   /** Updates the controlled visibility. */
   setOpen: (open: boolean) => void;
   /** Decks included in this workspace finder. */
@@ -40,7 +38,6 @@ interface WorkspaceFinderProps {
 }
 
 export function WorkspaceFinder({
-  open,
   setOpen,
   decks,
   desktop,
@@ -53,7 +50,6 @@ export function WorkspaceFinder({
 }: WorkspaceFinderProps) {
   const [query, setQuery] = useState("");
 
-  if (!open) return null;
   const term = query.trim().toLowerCase();
   const screens: Screen[] = [
     "Deck library",
@@ -68,42 +64,36 @@ export function WorkspaceFinder({
   ];
   const pages = screens.filter((s) => s.toLowerCase().includes(term));
   const paths = deckPaths(decks);
-  const matches = decks
-    .map((d) => {
-      const name = paths.get(d.id) ?? d.name;
-      return { deck: d, path: name.replaceAll("::", " / "), name };
-    })
-    .filter((d) => d.path.toLowerCase().includes(term))
-    .slice(0, 8);
+  const matches: { deck: DeckRow; path: string; name: string }[] = [];
+  for (const deck of decks) {
+    const name = paths.get(deck.id) ?? deck.name;
+    const path = name.replaceAll("::", " / ");
+    if (term && !path.toLowerCase().includes(term)) continue;
+    matches.push({ deck, path, name });
+    if (matches.length === 8) break;
+  }
   const actions = [
     { label: "Add note", icon: SquarePen, run: addNote },
     { label: "New deck", icon: FolderPlus, run: createDeck },
-    ...decks
-      .filter((deck) => deck.new + deck.learning + deck.review > 0)
-      .map((deck) => ({
-        label: "Study " + paths.get(deck.id),
-        icon: Play,
-        run: () => studyDeck(deck.id),
-      })),
-  ]
-    .filter((action) => action.label.toLowerCase().includes(term))
-    .slice(0, 5);
+  ].filter((action) => action.label.toLowerCase().includes(term));
+  for (const deck of decks) {
+    if (deck.new + deck.learning + deck.review <= 0) continue;
+    const label = "Study " + paths.get(deck.id);
+    if (term && !label.toLowerCase().includes(term)) continue;
+    actions.push({ label, icon: Play, run: () => studyDeck(deck.id) });
+    if (actions.length === 5) break;
+  }
   function go(action: () => void) {
     setOpen(false);
-    setQuery("");
     action();
   }
   return (
     <CommandDialog
       title="Search workspace"
       description="Run a command or find pages, decks, or cards."
-      open={open}
+      open
       disablePointerDismissal
-      onOpenChange={(open) => {
-        setOpen(open);
-        if (open) return;
-        setQuery("");
-      }}
+      onOpenChange={setOpen}
     >
       <Command label="Search workspace" shouldFilter={false}>
         <CommandInput

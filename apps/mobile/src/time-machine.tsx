@@ -1,5 +1,5 @@
 import { Choice } from "./history-choice";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { cardKey, type CardRef } from "@orbit/contracts/study-sets";
 import { DatePicker, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
@@ -10,7 +10,7 @@ import { cards } from "./collection";
 
 import { HistoryRow } from "./history-row";
 import { useChangeSearch } from "./use-change-search";
-import { category, historyWindow, type HistoricalChange } from "./history-window";
+import { category, historyPeriod, filterHistory, type HistoricalChange } from "./history-window";
 export type { HistoricalChange } from "./history-window";
 const durations = { "1 hour": 1, "24 hours": 24, "7 days": 168, "30 days": 720 };
 interface TimeMachineProps {
@@ -29,8 +29,6 @@ export function TimeMachine({ events, sets, review, clear }: TimeMachineProps) {
   const result = useChangeSearch(query);
   const [now] = useState(Date.now);
   const [setName, scopeTo] = useState("");
-  const selected = sets.find((set) => set.name === setName);
-  const members = selected && new Set(selected.refs.map(cardKey));
   const [hours, setHours] = useState(24);
   const [bucket, pick] = useState<number>();
   const [net, toggle] = useState(true);
@@ -44,10 +42,15 @@ export function TimeMachine({ events, sets, review, clear }: TimeMachineProps) {
     dates({ from, to });
   }
   const matches = result.match;
-  const { bins, period, activity, counts, rows, visible, refs, start, end } = historyWindow(
-    events,
-    { until, duration, members, setName, bucket, net, type, query, matches },
-  );
+  // Searching can render once per keystroke and again when the predicate
+  // resolves. Neither changes the time buckets or the net change journal.
+  const window = useMemo(() => {
+    const selected = sets.find((set) => set.name === setName);
+    const members = selected && new Set(selected.refs.map(cardKey));
+    return historyPeriod(events, { until, duration, members, setName, bucket, net });
+  }, [events, sets, setName, until, duration, bucket, net]);
+  const { bins, period, activity, counts, rows, start, end } = window;
+  const { visible, refs } = filterHistory(window, { type, query, matches });
   const date = (ms: number) =>
     new Date(ms).toLocaleString(undefined, {
       month: "short",

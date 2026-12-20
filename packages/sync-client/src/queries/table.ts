@@ -88,7 +88,10 @@ export function defineTable<R extends object>(source: TableSource<R>): TableQuer
       refreshWhenInactive: source.refreshWhenInactive,
       async load(signal) {
         const rows = await source.read(signal);
-        return rows.filter(accepts).sort(compare).slice(0, limit);
+        const result = filters.length ? rows.filter(accepts) : rows.slice();
+        result.sort(compare);
+        if (limit && result.length > limit) result.length = limit;
+        return result;
       },
       projectRows(rows, tables, batch) {
         const changes = batch[source.name];

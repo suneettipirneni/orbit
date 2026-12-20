@@ -43,6 +43,12 @@ export const View = "View",
 export function Modal({ visible = true, children }) {
   return visible ? children : null;
 }
+export function VirtualizedList({ data, getItem, getItemCount, ...props }) {
+  return h(FlatList, {
+    ...props,
+    data: Array.from({ length: getItemCount(data) }, (_, index) => getItem(data, index)),
+  });
+}
 export function FlatList({
   data,
   renderItem,

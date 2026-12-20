@@ -75,6 +75,8 @@ export function useWorkspaceNavigation(
           selectDestination(action.screen);
           dispatchNavigation(action);
         });
+      } else if (action.type === "create" && action.open) {
+        startNavigation(() => dispatchNavigation(action));
       } else dispatchNavigation(action);
     }
     if (

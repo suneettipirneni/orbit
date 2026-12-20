@@ -291,3 +291,22 @@ test("one native batch patches full rows and reloads only affected derived views
   assert.equal(reports, 11);
   assert.equal(reads, 8);
 });
+
+test("edits that preserve rank update tied rows without mutating the previous window", async (t) => {
+  const client = createSyncClient();
+  t.after(() => client.dispose());
+  const rows = [3, 2, 1].map((id) => ({ id, price: 4 }));
+  const { table, commit, reads } = fixture(Object.freeze(rows));
+  const view = client.preload(table.orderBy("price").limit(2));
+  await view.ready;
+  const old = view.getSnapshot();
+  const changes = old.map((before) => ({ before, after: { ...before, active: true } }));
+  commit(changes);
+  await setImmediate();
+  assert.deepEqual(old, [rows[2], rows[1]]);
+  assert.deepEqual(
+    view.getSnapshot(),
+    changes.map((change) => change.after),
+  );
+  assert.equal(reads(), 1);
+});

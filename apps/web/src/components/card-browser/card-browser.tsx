@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { BrowserPanelCommands } from "./browser-panel-commands";
 import { CardDeckDrag } from "./card-deck-drag";
 import { BrowserToggleCommands } from "./browser-toggle-commands";
@@ -87,6 +88,35 @@ export function CardBrowser(props: CardBrowserProps) {
     focus,
     nav,
   } = selection;
+  const discard = props.discard;
+  const incomplete =
+    !props.active &&
+    (!result ||
+      !firstInspector ||
+      (sourceHost && !cache.sidebarSnapshot()) ||
+      firstInspector.card.source.status !== "fulfilled" ||
+      !firstInspector.card.source.value.data);
+  const changed = !!(
+    incomplete ||
+    error ||
+    previewError ||
+    extension ||
+    extensionError ||
+    selected !== undefined ||
+    search.query ||
+    draft ||
+    search.mode !== "cards" ||
+    search.scope !== "all" ||
+    search.page ||
+    batch.panel ||
+    batch.ids.size ||
+    batch.saving ||
+    (result && result.rows.length > result.pageSize) ||
+    options.columns.some((c) => c.key === "retrievability")
+  );
+  useLayoutEffect(() => {
+    if (changed) discard?.();
+  }, [changed, discard]);
   if (cardInfo && search.mode === "notes" && selected !== undefined) {
     return (
       <NoteCardInformation
@@ -348,6 +378,7 @@ export function CardBrowser(props: CardBrowserProps) {
               />
             ) : (
               <CardInspector
+                visitId={props.active ? props.visitId : undefined}
                 initialPreview={
                   !inspectorSelection.read && firstInspector?.id === entry.id
                     ? firstInspector.preview

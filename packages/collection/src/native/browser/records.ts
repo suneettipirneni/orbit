@@ -77,6 +77,12 @@ interface Stats {
   /** Review history used for scheduling and statistics. */
   revlog: ReviewEntry[];
 }
+export function templateNames(model: ModelRecord, ordinal: number) {
+  const cloze = model.config.kind === "KIND_CLOZE";
+  const template = model.templates[cloze ? 0 : ordinal].name;
+  return { template, templateLabel: cloze ? `Cloze ${ordinal + 1}` : template };
+}
+
 export function pageRecords(core: CoreCollection) {
   // Models and sibling notes repeat within a page. The cache lives for one command so edits are immediately visible.
   const models = new Map<string, ModelRecord>(),
@@ -105,15 +111,7 @@ export function pageRecords(core: CoreCollection) {
     const c = card(cardId),
       n = note(c.noteId),
       m = model(n.notetypeId);
-    const cloze = m.config.kind === "KIND_CLOZE";
-    const template = m.templates[cloze ? 0 : c.templateIdx].name;
-    return {
-      card: c,
-      note: n,
-      model: m,
-      template,
-      templateLabel: cloze ? `Cloze ${c.templateIdx + 1}` : template,
-    };
+    return { card: c, note: n, model: m, ...templateNames(m, c.templateIdx) };
   }
   return {
     card,
@@ -129,10 +127,21 @@ export function studyClock(core: CoreCollection) {
   return { today, now };
 }
 export function line(core: CoreCollection, text: string) {
+  // Leave markup, entities, tags, line breaks and Unicode edge whitespace
+  // to Anki. Already single-line plain text needs no native round trip.
+  if (!/[<&[\n]|^\p{White_Space}|\p{White_Space}$/u.test(text)) return text;
   return core.invoke<{ val: string }>("HtmlToTextLine", { text, preserveMediaFilenames: true }).val;
 }
 export function chars(text: string, length: number) {
-  return Array.from(text).slice(0, length).join("");
+  if (text.length <= length) return text;
+  // Count Unicode scalars only up to the excerpt boundary. Converting an
+  // entire long field into an array can dwarf the page it appears on.
+  let end = 0;
+  for (const scalar of text) {
+    if (length-- === 0) break;
+    end += scalar.length;
+  }
+  return text.slice(0, end);
 }
 
 export function missingDeck(core: CoreCollection) {

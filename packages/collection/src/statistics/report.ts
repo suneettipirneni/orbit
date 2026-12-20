@@ -1,7 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { StatisticsDays, StudyDay, StudyStatistics } from "@orbit/contracts";
 import { withReadOnlyCollection } from "../read-only-collection.ts";
-import { DAY_MS, deckScope, graded } from "./scope.ts";
+import { reviewTotals } from "./review-totals.ts";
+import { DAY_MS, deckScope } from "./scope.ts";
 
 export interface StudyTiming {
   /** Current study day in the collection's scheduler. */
@@ -53,30 +54,7 @@ export function readStudyStatistics(
     const end = timing.cutoff * 1000;
     const start = end - days * DAY_MS;
     const history = emptyHistory(days, end);
-    let learn = 0,
-      relearn = 0;
-    const rows = db
-      .prepare(`SELECT CAST((id - ?) / ${DAY_MS} AS INTEGER) AS day, ease, type,
-      count(*) AS count, sum(time) AS millis FROM revlog
-      WHERE id >= ? AND id < ? AND ${graded} AND ${scope.reviews} GROUP BY day, ease, type`)
-      .all(start, start, end, ...scope.params);
-    for (const row of rows) {
-      const day = history[Number(row.day)],
-        rating = Number(row.ease) - 1,
-        count = Number(row.count);
-      day.answers[rating] += count;
-      day.milliseconds[rating] += Number(row.millis);
-      if (row.type === 0) learn += count;
-      if (row.type === 2) relearn += count;
-    }
-    const retention: StudyStatistics["retention"] = { young: [0, 0], mature: [0, 0] };
-    const retained = db
-      .prepare(`SELECT lastIvl >= 21 AS mature, ease = 1 AS failed, count(*) AS count
-      FROM revlog WHERE id >= ? AND id < ? AND ease > 0 AND (type != 3 OR factor != 0)
-      AND (type = 1 OR lastIvl <= -86400 OR lastIvl >= 1) AND ${scope.reviews} GROUP BY mature, failed`)
-      .all(start, end, ...scope.params);
-    for (const row of retained)
-      retention[row.mature ? "mature" : "young"][Number(row.failed)] = Number(row.count);
+    const { learn, relearn, retention } = reviewTotals(db, history, scope);
     // Anki buckets card creation timestamps by whole seconds, rounding the day up.
     const added = db
       .prepare(`SELECT count(*) AS count FROM cards WHERE id >= ? AND id < ? AND ${scope.cards}`)
