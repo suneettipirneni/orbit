@@ -45,7 +45,6 @@ import { ReviewCard } from "../src/review-card";
 import { StudyStats } from "../src/study-stats";
 import { StudyActions } from "../src/study-controls";
 import { ReviewKeys } from "../src/review-keys";
-import { ReviewMesh } from "../src/review-mesh";
 import { OrbitPlanet } from "../src/artwork";
 
 const gradeImpact = {
@@ -106,7 +105,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   );
   const [revealed, reveal] = useState(false);
   const [answers, count] = useState(0);
-  const [ratings, setRatings] = useState<Grade[]>([]);
   const [retained, setRetained] = useState(0);
   const [receipts, setReceipts] = useState<number[]>([]);
   const bury = useMutation((id: string) => reviewer.buryReview(id), reviewWrite);
@@ -143,9 +141,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
   const retain = useCallback((steps: number[], progress?: ReviewProgress) => {
     if (progress) {
       count(progress.answers);
-      setRatings((local) =>
-        local.length > progress.answers ? local.slice(0, progress.answers) : local,
-      );
       setRetained(progress.retainedAnswers);
     }
     setReceipts((local) => reviewSteps(local, steps, "refresh"));
@@ -170,7 +165,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       if (action === "reveal") return reveal(true);
       if (action === "error") return fail("This review changed. Reload the current card.");
       count((n) => n + 1);
-      setRatings((local) => [action, ...local]);
       setReceipts((local) => reviewSteps(local, steps, "grade"));
       if (!page) return fail("Rating saved. Reload to continue studying.");
       const next: Turn | undefined = JSON.parse(page).turn;
@@ -245,13 +239,11 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
       ]);
       if (signal.aborted) return;
       count((n) => n + 1);
-      setRatings((local) => [grade, ...local]);
       setReceipts((local) => reviewSteps(local, steps, "grade"));
     } else if (!grade && latest) {
       await undoRating.run(latest);
       if (signal.aborted) return;
       count((n) => n - 1);
-      setRatings((local) => local.slice(1));
       setReceipts((local) => local.filter((step) => step !== latest));
     }
     if (!signal.aborted) await load();
@@ -326,7 +318,6 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
               rate={rate}
             />
           )}
-          {!solid && <ReviewMesh ratings={ratings} active={focused} />}
           <View
             style={[
               s.page,
