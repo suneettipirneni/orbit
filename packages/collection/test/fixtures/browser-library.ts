@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 export const browserCardCount = 100_000;
 export const browserDeckCount = 500;

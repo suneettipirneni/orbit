@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { inspectAnkiPackage } from "@orbit/anki-renderer/node";
 import { maintenanceCommands } from "../src/native/maintenance/index.ts";
 

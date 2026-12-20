@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { seedBrowserToggles } from "./fixtures/browser-toggles.ts";
 import { studySetStore } from "../src/native/study-sets.ts";
 import { browserCommands } from "../src/native/browser/index.ts";

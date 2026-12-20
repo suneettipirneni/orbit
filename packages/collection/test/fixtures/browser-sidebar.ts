@@ -1,4 +1,4 @@
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { libraryCommands } from "../../src/native/library.ts";
 import { setConfig } from "../../src/native/config.ts";
 

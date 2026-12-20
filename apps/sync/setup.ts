@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { credential, provision } from "./pairing/grants.ts";
-import { openCollection } from "../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 export function setup(root: string, url = "http://127.0.0.1:4181/v1/changes") {
   const token = randomBytes(32).toString("hex");

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-network-settings-"));
 try {

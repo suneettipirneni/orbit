@@ -45,7 +45,7 @@
     "temml": "0.14.1"
   },
   "devDependencies": {
-    "@orbit/anki-core": "workspace:*",
+    "@orbit/anki.js": "workspace:*",
     "@react-native/metro-config": "0.88.2",
     "@types/react": "^19.2.0",
     "react-test-renderer": "19.3.0",

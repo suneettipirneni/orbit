@@ -2,7 +2,7 @@
 // Reading the draft and typing the answer belong outside the save timer.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import type { NoteChanges } from "@orbit/contracts";
 import { noteRevision } from "../../../../packages/collection/src/editor-source.ts";
 import { noteCommands } from "../../../../packages/collection/src/native/editor/notes.ts";

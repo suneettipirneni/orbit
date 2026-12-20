@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 export function config<T>(core: CoreCollection, key: string, fallback: T): T {
   try {

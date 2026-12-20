@@ -5,7 +5,7 @@
 //   local profile -> snapshotSource -> prepareComparison -> compareSnapshots
 //                 -> stageDatabase -> encrypted transfer -> verifyReplicaSeed
 export { snapshotSource, stageDatabase } from "./seed.ts";
-export { createSeedWriter } from "@orbit/anki-core";
+export { createSeedWriter } from "@orbit/anki.js";
 export { buildConfirmedCopy } from "./confirmed.ts";
 export { verifyReplicaSeed } from "./join.ts";
 export { Identities } from "./identity.ts";
@@ -16,7 +16,7 @@ export {
   withClosedReplica,
   confirmedMedia,
   type RotationSource,
-} from "@orbit/anki-core/maintenance";
+} from "@orbit/anki.js/maintenance";
 export { recoverOutbox } from "./recover.ts";
 export { stageLocalFork } from "./local-fork.ts";
 export { migrationInventory } from "./migration.ts";

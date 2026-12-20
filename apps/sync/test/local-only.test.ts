@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { desktopEnabled, launchDesktop } from "./desktop.ts";
 import test from "node:test";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import {
   startWorkspaceEngine,
   type WorkspaceCall,

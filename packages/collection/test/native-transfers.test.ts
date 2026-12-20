@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { inspectAnkiPackage, openAnkiImportLog, writeDeckPackage } from "@orbit/anki-renderer/node";
 import { transferCommands } from "../src/native/transfers/index.ts";
 

@@ -8,11 +8,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages");
     let check = std::env::args().any(|arg| arg == "--check");
     for (file, data) in [
-        ("anki-core/native/src/sync/rows/generated.rs", output.rows),
-        (
-            "anki-core/native/src/sync/versions/markers.rs",
-            output.markers,
-        ),
+        ("anki-core/src/sync/rows/generated.rs", output.rows),
+        ("anki-core/src/sync/versions/markers.rs", output.markers),
         ("study-sync/src/topics.generated.ts", output.typescript),
     ] {
         let path = packages.join(file);

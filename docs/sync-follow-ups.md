@@ -6,7 +6,7 @@ Reproduced on `e037bcf` in disposable collections. Cleanup offered
 `print theme.CSS` for deletion, a competing edit failed to protect the sheet
 and its image after restart, and an offline save queued only `_theme.css`.
 
-The [native CSS scanner](../packages/anki-core/native/src/media/css.rs) now
+The [native CSS scanner](../packages/anki-core/src/media/css.rs) now
 follows local imports once per scan, including cycles. Cleanup reads the files
 again at confirmation. Missing sheets can arrive later. If an existing sheet
 cannot be read or the scan exceeds its 16 MiB imported text budget, cleanup

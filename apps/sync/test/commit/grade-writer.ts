@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type * as Engine from "@orbit/anki-core";
+import type * as Engine from "@orbit/anki.js";
 import { studyScheduler } from "../../../../packages/anki-renderer/src/node/study/index.ts";
 
 // The copied Node bridge resolves its native addon relative to its own

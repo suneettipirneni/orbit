@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { withClosedReplica } from "@orbit/collection/native/replica";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";

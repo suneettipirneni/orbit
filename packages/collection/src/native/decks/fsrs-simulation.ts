@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { runFsrsJob, type FsrsConfig } from "./fsrs-optimization.ts";
 
 import {

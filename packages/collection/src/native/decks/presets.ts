@@ -3,7 +3,7 @@ import { presetBranch } from "./preset-branch.ts";
 import { presetMembership } from "./preset-membership.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { foldAnkiName } from "@orbit/anki-renderer/node";
 import {
   buryKeys,

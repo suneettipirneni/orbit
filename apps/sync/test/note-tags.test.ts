@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { sealFixture } from "./packet-fixture.ts";
 import { fixture } from "./fixture.ts";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 
 const signal = () => AbortSignal.timeout(5000);
 function edit(db: CoreCollection, nid: number, tags: string[], front?: string) {

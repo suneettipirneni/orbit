@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { inspectReplica } from "../../../packages/collection/src/native/replica/inspect.ts";
 import { replicaLinkPath } from "../../../packages/collection/src/native/replica-files.ts";
 import { verifyReplicaSeed } from "../../../packages/collection/src/native/replica/join.ts";

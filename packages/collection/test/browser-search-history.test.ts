@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { browserSearchHistory } from "../src/native/browser/search-history.ts";
 
 test("browser history migrates stock profile strings and persists the last 30 distinct normalized submissions", (t) => {

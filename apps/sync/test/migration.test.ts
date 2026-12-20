@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
 import { syncProfile } from "../../../packages/collection/src/native/sync/profile.ts";
 import { beginMigration, resumeMigration } from "../migration/journal.ts";

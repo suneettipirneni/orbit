@@ -12,14 +12,15 @@
     "./node/field-text": "./src/node/template/html.ts"
   },
   "scripts": {
-    "build": "node native/build.ts",
+    "build": "node scripts/reviewer-assets.ts",
     "check": "tsrs -p tsconfig.json",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@fluent/bundle": "^0.19.1",
     "@noble/hashes": "^2.4.0",
-    "@orbit/anki-core": "workspace:*",
+    "@orbit/anki-unicase": "workspace:*",
+    "@orbit/anki.js": "workspace:*",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@zip.js/zip.js": "^2.25.1",
     "character-entities-html4": "2.1.0",

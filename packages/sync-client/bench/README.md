@@ -4,7 +4,7 @@ Run from the workspace root with the native build prerequisites installed.
 The isolated npm prefix keeps D2TS out of the app and its dependency graph.
 
 ```sh
-(cd packages/anki-core && node native/build.ts --debug)
+node tools/anki-build/build.ts --debug
 export D2_PREFIX="$(mktemp -d)"
 npm install --prefix "$D2_PREFIX" --ignore-scripts --no-audit --no-fund @electric-sql/d2ts@0.1.8
 for mode in sql rows delta d2 seeded table; do

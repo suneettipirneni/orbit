@@ -14,9 +14,9 @@ Tap a question or use **Show answer** to reveal the answer with light haptic fee
 
 ## Where study behavior lives
 
-Use [the TypeScript clients](src/collection.ts) for the editor, card browser, reviewer and shelf. They share one closed [OrbitStudy command set](../../packages/anki-core/native/src/study/mod.rs) across the Node and iOS builds. The collection owner serializes each command with incoming sync changes. It binds the private profile folder when opening the database. No JavaScript caller can supply a storage path, SQL or a backend method.
+Use [the TypeScript clients](src/collection.ts) for the editor, card browser, reviewer and shelf. They share one closed [OrbitStudy command set](../../packages/anki-core/src/study/mod.rs) across the Node and iOS builds. The collection owner serializes each command with incoming sync changes. It binds the private profile folder when opening the database. No JavaScript caller can supply a storage path, SQL or a backend method.
 
-The core keeps the displayed card’s token, timer and dependencies together. A sync commit can expire the token even when the card number stays the same. The [private journal](../../packages/anki-core/native/src/study/history.rs) reads existing plain and compressed Time Machine batches. Only paired set membership goes into the outbox.
+The core keeps the displayed card’s token, timer and dependencies together. A sync commit can expire the token even when the card number stays the same. The [private journal](../../packages/anki-core/src/study/history.rs) reads existing plain and compressed Time Machine batches. Only paired set membership goes into the outbox.
 
 ## Deck artwork
 
@@ -44,14 +44,14 @@ Run `pnpm --filter @orbit/mobile test` after building `@orbit/anki-core` to exer
 
 ## Native boundaries
 
-The [shared profile code](../../packages/anki-core/native/src/study/profile.rs)
+The [shared profile code](../../packages/anki-core/src/study/profile.rs)
 creates the staged database, signs grants, checks rotation receipts, verifies
 snapshot objects and installs files. Desktop and iOS publish through the same
-[streaming writer](../../packages/anki-core/native/src/study/profile/objects.rs)
-and use the same [media planner](../../packages/anki-core/native/src/media.rs)
+[streaming writer](../../packages/anki-core/src/study/profile/objects.rs)
+and use the same [media planner](../../packages/anki-core/src/media.rs)
 to queue saved attachments before scanning for other changes.
 
-The [installer](../../packages/anki-core/native/src/study/profile/install.rs)
+The [installer](../../packages/anki-core/src/study/profile/install.rs)
 owns an isolated backend until publication. It checks the relay receipt
 before allowing recovery and checks both histories again before rotation.
 The Expo module supplies private directories and credentials. JavaScript

@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, Replacement } from "@orbit/contracts";
 import { selectedNotes, countExistingNotes } from "./selection.ts";
 import {

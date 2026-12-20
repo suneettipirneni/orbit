@@ -13,13 +13,13 @@ test("desktop indirect commands and database access stay within reviewed call si
     'collection/filtered-sample-config.ts invokeRaw "GetOrCreateFilteredDeck"',
     'collection/native/transfers/import-results.ts invokeRaw "ImportAnkiPackage"',
     'collection/native/transfers/import-results.ts invokeRaw "ImportJsonFile"',
-    "anki-core/index.ts invokeRaw method",
-    "anki-core/index.ts dbCommand",
-    ...Array(3).fill("anki-core/index.ts query PRAGMA"),
+    "anki.js/index.ts invokeRaw method",
+    "anki.js/index.ts dbCommand",
+    ...Array(3).fill("anki.js/index.ts query PRAGMA"),
     // One call reaches the native backend. The second redirects async
     // open and close through the synchronous lifecycle check.
-    ...Array(2).fill("anki-core/index.ts invoke method"),
-    "anki-core/index.ts invokeAsync method",
+    ...Array(2).fill("anki.js/index.ts invoke method"),
+    "anki.js/index.ts invokeAsync method",
     "anki-renderer/node/collection.ts invoke key",
     "anki-renderer/node/collection/services.ts invoke method",
     "anki-renderer/node/faces/context.ts invoke method",
@@ -57,7 +57,7 @@ test("desktop indirect commands and database access stay within reviewed call si
     "collection/native/replica/seed.ts query VACUUM",
     "collection/native/replica/seed.ts query UPDATE",
     ...["ALTER", "ALTER", "DROP", "DROP", "DROP", "INSERT", "INSERT"].map(
-      (op) => "anki-core/maintenance/rotation.ts query " + op,
+      (op) => "anki.js/maintenance/rotation.ts query " + op,
     ),
     ...["path", "stagePath", "finalPath"].map(
       (name) => "anki-renderer/node/package/deck-database.ts open " + name,

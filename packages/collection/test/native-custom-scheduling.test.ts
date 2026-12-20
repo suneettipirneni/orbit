@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { customSchedulingCommands } from "../src/native/custom-scheduling.ts";
 
 test("custom scheduling edits validate syntax without executing, detect conflicts and support history", async (t) => {

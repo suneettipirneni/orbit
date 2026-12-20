@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { fixture } from "./test/fixture.ts";
 import { seed } from "./test/navigation/profile.ts";
 import { drafts, verifySaved } from "./test/note-save/drafts.ts";

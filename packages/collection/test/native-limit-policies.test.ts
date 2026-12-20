@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { limitCommands } from "../src/native/decks/limits.ts";
 
 test("collection limit policies preserve overrides, reject stale edits and support undo", async (t) => {

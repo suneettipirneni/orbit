@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { setup } from "./setup.ts";
 
 // Measure the local savepoint, excluding fixture writes, network time,

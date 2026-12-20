@@ -221,7 +221,7 @@ Changes to packaging and updates also exercise the installer and upgrade with
 a disposable key. See [stable releases](apps/site/README.md#publishing-a-mac-release).
 
 Run the same graphs locally with Node 24, the pinned pnpm, Rust 1.99 and the
-[coverage prerequisites](#line-coverage). Run `node packages/anki-core/native/build.ts --prepare-only`
+[coverage prerequisites](#line-coverage). Run `node tools/anki-build/build.ts --prepare-only`
 on a fresh checkout before running tests from restored build artifacts.
 
 ```sh
@@ -260,7 +260,7 @@ Run `pnpm coverage` on a Mac with the normal build dependencies, `pnpm setup:com
 
 ## Runtime and design status
 
-Orbit pins Anki’s Rust core in `packages/anki-core/native/build.ts`. The aqt archive supplies browser assets such as MathJax at build time. Python and Qt are not part of the app runtime; historical comparison tools live under test directories. Desktop custom JavaScript scheduling runs inside the isolated card frame, with native validation before grading; Node SDK callers use the bounded QuickJS runner, and the image-occlusion editor supports polygon, text and rotated masks. See the current [feature inventory](docs/feature-parity.md), [browser parity audit](docs/browser-parity.md), and [custom scheduling compatibility notes](docs/custom-scheduling.md) for implementation evidence and remaining limits. V1 covers the local desktop app; add-ons, AnkiWeb integration and mobile apps are deferred to V2. The [visual release review](docs/visual-release-review.md) records the latest inspected surfaces and corrections; generated screenshot galleries remain local artifacts. See the [Foundation Models research memo](docs/research/apple-foundation-models.md) for local assistance on Apple silicon.
+Orbit pins Anki’s Rust core in `tools/anki-build/build.ts`. The aqt archive supplies browser assets such as MathJax at build time. Python and Qt are not part of the app runtime; historical comparison tools live under test directories. Desktop custom JavaScript scheduling runs inside the isolated card frame, with native validation before grading; Node SDK callers use the bounded QuickJS runner, and the image-occlusion editor supports polygon, text and rotated masks. See the current [feature inventory](docs/feature-parity.md), [browser parity audit](docs/browser-parity.md), and [custom scheduling compatibility notes](docs/custom-scheduling.md) for implementation evidence and remaining limits. V1 covers the local desktop app; add-ons, AnkiWeb integration and mobile apps are deferred to V2. The [visual release review](docs/visual-release-review.md) records the latest inspected surfaces and corrections; generated screenshot galleries remain local artifacts. See the [Foundation Models research memo](docs/research/apple-foundation-models.md) for local assistance on Apple silicon.
 
 The [UI Harmony audit](design/UI-AUDIT.md) documents visual inconsistencies and corrections. Open the [screen catalog](design/review.html) locally to inspect the design references.
 

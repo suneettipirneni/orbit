@@ -4,7 +4,7 @@ import { typeDeletionCommands } from "./delete-type.ts";
 import { conversionCommands } from "./convert.ts";
 import { deletionCommands } from "./delete.ts";
 import { replacementCommands } from "./replace.ts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { isStockNoteType, type Commands } from "@orbit/contracts";
 import { saveFields } from "./fields.ts";
 import { previewLayout, saveLayout } from "./layout.ts";

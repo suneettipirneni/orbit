@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";

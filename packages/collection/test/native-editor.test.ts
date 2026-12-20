@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { editorCommands } from "../src/native/editor/index.ts";
 import { readEditableNote } from "../src/editable-note.ts";
 import { readTemplateLayout, readFieldDefinition } from "../src/note-type-editors.ts";

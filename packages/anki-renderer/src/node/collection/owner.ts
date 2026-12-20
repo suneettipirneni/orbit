@@ -1,4 +1,4 @@
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { parentPort, workerData } from "node:worker_threads";
 import { collectionServices, type Services } from "./services.ts";
 

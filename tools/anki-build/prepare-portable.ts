@@ -7,7 +7,10 @@ export function preparePortableArchives(
   source: string,
   patch: (file: string, anchor: string, replacement: string) => void,
 ) {
-  const sql = readFileSync(new URL("../src/strip-replica.sql", import.meta.url), "utf8");
+  const sql = readFileSync(
+    new URL("../../packages/anki-core/patches/strip-replica.sql", import.meta.url),
+    "utf8",
+  );
   const target = join(source, "rslib/src/collection/strip-replica.sql");
   if (!existsSync(target) || readFileSync(target, "utf8") !== sql) writeFileSync(target, sql);
 

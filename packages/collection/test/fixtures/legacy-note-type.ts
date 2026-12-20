@@ -1,4 +1,4 @@
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { modelFor, updateModel } from "../../src/native/editor/model.ts";
 import { seedBrowserAppearance } from "./browser-appearance.ts";
 

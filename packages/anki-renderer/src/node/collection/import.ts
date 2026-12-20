@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { ImportOptions } from "../collection.ts";
 
 const policies = { ifNewer: 0, always: 1, never: 2 };

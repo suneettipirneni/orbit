@@ -1,4 +1,4 @@
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 
 export function createFormulaProfile(path: string) {
   using core = openCollection(path, { create: true });

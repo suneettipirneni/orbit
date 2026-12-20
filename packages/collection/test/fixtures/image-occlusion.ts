@@ -1,4 +1,4 @@
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 
 interface NativeMaskNote {
   header: string;

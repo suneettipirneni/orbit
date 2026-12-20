@@ -245,6 +245,9 @@ importers:
       '@electron/osx-sign':
         specifier: 2.7.2
         version: 2.7.2(supports-color@8.1.1)
+      '@orbit/anki.js':
+        specifier: workspace:*
+        version: link:../../packages/anki.js
       electron:
         specifier: 45.5.0
         version: 45.5.0(supports-color@8.1.1)
@@ -351,9 +354,9 @@ importers:
         specifier: 0.14.1
         version: 0.14.1
     devDependencies:
-      '@orbit/anki-core':
+      '@orbit/anki.js':
         specifier: workspace:*
-        version: link:../../packages/anki-core
+        version: link:../../packages/anki.js
       '@react-native/metro-config':
         specifier: 0.88.2
         version: 0.88.2(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1)
@@ -388,12 +391,12 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.0
-      '@orbit/anki-core':
-        specifier: workspace:*
-        version: link:../../packages/anki-core
       '@orbit/anki-renderer':
         specifier: workspace:*
         version: link:../../packages/anki-renderer
+      '@orbit/anki.js':
+        specifier: workspace:*
+        version: link:../../packages/anki.js
       '@orbit/api':
         specifier: workspace:*
         version: link:../api
@@ -550,9 +553,12 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
-      '@orbit/anki-core':
+      '@orbit/anki-unicase':
         specifier: workspace:*
-        version: link:../anki-core
+        version: link:../anki-unicase
+      '@orbit/anki.js':
+        specifier: workspace:*
+        version: link:../anki.js
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1
@@ -585,14 +591,22 @@ importers:
         specifier: ^7.1.0
         version: 7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)
 
-  packages/collection:
+  packages/anki-unicase: {}
+
+  packages/anki.js:
     dependencies:
       '@orbit/anki-core':
         specifier: workspace:*
         version: link:../anki-core
+
+  packages/collection:
+    dependencies:
       '@orbit/anki-renderer':
         specifier: workspace:*
         version: link:../anki-renderer
+      '@orbit/anki.js':
+        specifier: workspace:*
+        version: link:../anki.js
       '@orbit/contracts':
         specifier: workspace:*
         version: link:../contracts

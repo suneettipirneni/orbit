@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { faceContext } from "./context.ts";
 import { renderLatex } from "./latex.ts";
 import { extractAudio, partialRender } from "./render-nodes.ts";

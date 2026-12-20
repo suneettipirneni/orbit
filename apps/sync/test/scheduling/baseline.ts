@@ -11,7 +11,7 @@
 // clock tolerance. Each undo returns us to exactly the same starting card.
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { openCollection, type CoreCollection } from "../../../../packages/anki-core/src/index.ts";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { runStockAnki } from "../stock-anki.ts";
 import { queries, snapshot, type Cycle } from "./comparison.ts";
 

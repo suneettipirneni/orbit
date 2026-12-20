@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 // A learning step that runs past rollover is a day interval. Keep these
 // disposable collections near midday so the tests exercise minute steps

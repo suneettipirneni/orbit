@@ -1,7 +1,7 @@
 import { batchOptimizationCommands } from "./batch-optimization.ts";
 import { regularDeckNames } from "./branches.ts";
 import { presetCommands } from "./presets.ts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { organizeCommands } from "./organize.ts";
 import { moveBranchCommands } from "./move-branches.ts";
 import { deleteDeckCommands } from "./delete.ts";

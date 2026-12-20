@@ -1,19 +1,16 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { gunzipSync } from "node:zlib";
+import { hasUnicaseExtension, readCaseFolds } from "../src/node/package/unicase.ts";
 import { withAnkiMetadataRead } from "../src/node/package/live-metadata.ts";
 
 test(
   "bundled SQLite collation matches every pinned Anki fold on a read-only WAL connection",
   {
-    skip:
-      process.platform !== "darwin" ||
-      !existsSync(new URL(`../dist/orbit-unicase-${process.arch}.dylib`, import.meta.url)),
+    skip: !hasUnicaseExtension(),
   },
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "orbit-unicase-"));
@@ -26,12 +23,7 @@ test(
       );
       await withAnkiMetadataRead(path, join(dir, "missing-scratch"), (db) => {
         const equal = db.prepare("SELECT ? = ? COLLATE unicase AS same");
-        const folds = gunzipSync(
-          readFileSync(new URL("../src/node/package/unicase-fold.txt.gz", import.meta.url)),
-        )
-          .toString("utf8")
-          .trimEnd()
-          .split("\n");
+        const folds = readCaseFolds();
         for (const line of folds) {
           const [scalar, ...expansion] = Array.from(line);
           assert.equal(

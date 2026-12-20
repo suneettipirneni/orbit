@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { runFsrsJob } from "./fsrs-optimization.ts";
 
 export async function retentionWorkload(

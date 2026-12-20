@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { importFile } from "../../../packages/collection/src/native/transfers/import-results.ts";
 import assert from "node:assert/strict";
 

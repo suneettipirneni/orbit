@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { fixture, grade } from "./fixture.ts";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 
 function edit(db: CoreCollection, field: number, value: string) {
   const [[nid]] = db.query("SELECT min(id) FROM notes");

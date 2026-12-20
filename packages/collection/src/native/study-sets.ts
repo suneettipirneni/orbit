@@ -3,7 +3,7 @@ import { setStorage, openLocalSets } from "./study-set-storage.ts";
 import { prepareTimeline, timeMachine } from "./time-machine.ts";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import {
   cardKey,
   parsePatch,

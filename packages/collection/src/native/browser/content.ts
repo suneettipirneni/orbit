@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { renderCardContent } from "@orbit/anki-renderer/node";
 import { decodeEntities } from "@orbit/anki-renderer/node/field-text";
 import type { AudioVideoTag } from "@orbit/anki-renderer/types";

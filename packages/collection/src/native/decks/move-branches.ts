@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { foldAnkiName } from "@orbit/anki-renderer/node";
 import { branch, deckNames } from "./branches.ts";
 import { ticketBook, undo, undoStatus, canUndo, type Applied } from "./tickets.ts";

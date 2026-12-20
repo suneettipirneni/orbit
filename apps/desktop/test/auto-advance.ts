@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { _electron } from "playwright-core";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 
 for (const [action, rating] of [

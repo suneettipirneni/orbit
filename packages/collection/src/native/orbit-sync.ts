@@ -17,7 +17,7 @@ import type { ConflictPage } from "@orbit/contracts/study-conflicts";
 import type { ConflictDecision, ConflictReceipt, UploadStatus } from "@orbit/sync-client";
 import { readFileSync } from "node:fs";
 import { replicaLinkPath } from "./replica-files.ts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { setImmediate as yieldToOwner } from "node:timers/promises";
 
 import {

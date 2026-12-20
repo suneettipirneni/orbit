@@ -9,14 +9,16 @@ export DESCRIPTORS_BIN="$PWD/packages/anki-core/.cache/descriptors.bin"
 export IPHONEOS_DEPLOYMENT_TARGET=18.0
 
 # The Rust dependencies can use the usual target cache. Redirect only
-# the final link step into the ignored test directory. The Node bridge
-# resolves ../dist from its own location, so stage that source here too.
+# the final link step into the ignored test directory. Give the copied
+# bridge a package scope that resolves the addon to the probe itself.
 probe="$PWD/packages/anki-core/.cache/commit-probe"
-mkdir -p "$probe/src" "$probe/dist"
-cp packages/anki-core/src/{index.ts,portable.ts,strip-replica.sql} "$probe/src/"
+mkdir -p "$probe/src" "$probe/dist" "$probe/patches"
+cp packages/anki-core/patches/strip-replica.sql "$probe/patches/"
+cp packages/anki-core/package.json "$probe/"
+cp packages/anki.js/src/{index.ts,portable.ts} "$probe/src/"
 (
   cd packages/anki-core
-  build=(cargo rustc --target-dir native/target --manifest-path native/Cargo.toml --locked --release --features commit-probe)
+  build=(cargo rustc --target-dir target --manifest-path Cargo.toml --locked --release --features commit-probe)
   "${build[@]}" -- --emit="link=$probe/dist/orbit-anki.node"
   "${build[@]}" --target aarch64-apple-ios-sim --crate-type staticlib -- --emit="link=$probe/liborbit_anki.a"
 )

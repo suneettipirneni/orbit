@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright-core";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { browserActionShortcuts } from "../../../packages/contracts/src/browser-shortcuts.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-action-keys-"));

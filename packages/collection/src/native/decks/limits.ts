@@ -1,6 +1,6 @@
 import { validLimitPolicies } from "@orbit/contracts";
 import { isDeepStrictEqual as equal } from "node:util";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, DeckLimits, LimitOverrides } from "@orbit/contracts";
 import { ticketBook } from "./tickets.ts";
 import { studyTiming } from "../library.ts";

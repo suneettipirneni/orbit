@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection, openMediaJournal } from "@orbit/anki-core";
+import { openCollection, openMediaJournal } from "@orbit/anki.js";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { digest } from "../pairing/format.ts";
 import { openPage, grade } from "./fixture.ts";

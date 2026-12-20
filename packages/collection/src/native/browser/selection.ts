@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { TagSelection } from "@orbit/contracts";
 
 export function selectedIds(ids: number[]) {

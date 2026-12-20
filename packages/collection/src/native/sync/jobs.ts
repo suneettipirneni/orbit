@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 type Job = "signin" | "status" | "sync" | "upload" | "download" | "media";
 
 export function syncJobs(core: CoreCollection) {

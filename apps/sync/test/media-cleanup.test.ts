@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { maintenanceCommands } from "../../../packages/collection/src/native/maintenance/index.ts";
 import { checkReplicas } from "./deck-fixture.ts";
 import { fixture } from "./fixture.ts";

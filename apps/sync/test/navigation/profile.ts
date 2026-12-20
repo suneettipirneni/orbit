@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { seedBrowserLibrary } from "../../../../packages/collection/test/fixtures/browser-library.ts";
 import type { fixture } from "../fixture.ts";
 import { lossyRelay } from "../lossy-relay.ts";

@@ -3,7 +3,7 @@ import test, { type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { createSyncClient } from "../../../packages/sync-client/src/index.ts";
 import { fixture, grade } from "./fixture.ts";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 
 function edit(db: CoreCollection, title: string) {
   const [[nid]] = db.query("SELECT min(id) FROM notes");

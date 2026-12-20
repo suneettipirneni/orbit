@@ -1,5 +1,5 @@
 import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { rangeScroll } from "./browser-range-scroll.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";

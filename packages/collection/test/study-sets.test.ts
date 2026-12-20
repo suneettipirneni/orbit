@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { parsePatch, writePatch, patchExtension } from "@orbit/contracts";
 import { studySetStore } from "../src/native/study-sets.ts";
 import { browserCommands } from "../src/native/browser/index.ts";

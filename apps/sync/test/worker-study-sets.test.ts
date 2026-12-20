@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { fixture } from "./fixture.ts";
 

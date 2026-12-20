@@ -14,7 +14,7 @@ interface NativeBackend {
 type SqlValue = string | number | null | number[];
 
 function createBackend(language: string) {
-  const { CollectionBackend } = createRequire(import.meta.url)("../dist/orbit-anki.node") as {
+  const { CollectionBackend } = createRequire(import.meta.url)("@orbit/anki-core") as {
     CollectionBackend: new (languages: string[]) => NativeBackend;
   };
   return new CollectionBackend([language]);

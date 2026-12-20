@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { checkReplicas, signal, step } from "./deck-fixture.ts";
 import { answer, fixture } from "./fixture.ts";
 import { devices } from "./three-devices.ts";

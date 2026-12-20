@@ -1,5 +1,5 @@
 import { studyScheduler } from "../study/index.ts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { CardSide, NoteType } from "../../types.ts";
 import type { NoteDraft, RenderOptions, ImportOptions } from "../collection.ts";
 import { renderFace } from "../faces/index.ts";

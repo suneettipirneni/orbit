@@ -6,7 +6,7 @@ import { startWorkspaceEngine } from "../../../packages/collection/src/native/en
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { listen } from "../../api/src/server.ts";
 import { digest } from "../pairing/format.ts";
-import { openMediaJournal } from "../../../packages/anki-core/src/index.ts";
+import { openMediaJournal } from "@orbit/anki.js";
 import { devices } from "./media-fixture.ts";
 import { openPage, fixture } from "./fixture.ts";
 

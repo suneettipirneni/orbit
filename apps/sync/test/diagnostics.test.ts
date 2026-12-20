@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { openMediaJournal } from "../../../packages/anki-core/src/index.ts";
+import { openMediaJournal } from "@orbit/anki.js";
 import { diagnose } from "../diagnose.ts";
 import { inspectService } from "../service.ts";
 import { fixture, grade } from "./fixture.ts";

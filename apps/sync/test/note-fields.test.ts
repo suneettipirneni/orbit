@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { fixture } from "./fixture.ts";
 
 function edit(db: CoreCollection, nid: number, changes: Partial<Record<0 | 1, string>>) {

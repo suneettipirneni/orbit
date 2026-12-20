@@ -1,6 +1,6 @@
 import { changeCards, toggleBrowserCards } from "./card-actions.ts";
 import { sidebarCatalog, sidebarSearch } from "./sidebar.ts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, SavedSearchChange, TagSelection } from "@orbit/contracts";
 import { config, setConfig } from "../config.ts";
 import { cardSelection, selectedNotes } from "./selection.ts";

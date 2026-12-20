@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { studyTiming } from "./library.ts";
 import { distributionCardSearch } from "./distribution-search.ts";
 import { forecastCardSearch } from "./forecast-search.ts";

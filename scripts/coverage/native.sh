@@ -12,8 +12,8 @@ export LLVM_PROFILE_FILE="$run/%m-%p.profraw"
 # instrumentation. Copy the addon before restoring Cargo's normal output.
 (
   export DESCRIPTORS_BIN="$PWD/packages/anki-core/.cache/descriptors.bin"
-  export CARGO_TARGET_DIR="$PWD/packages/anki-core/native/target"
-  manifest=packages/anki-core/native/Cargo.toml
+  export CARGO_TARGET_DIR="$PWD/packages/anki-core/target"
+  manifest=packages/anki-core/Cargo.toml
   cargo rustc --locked --release --manifest-path "$manifest" --lib -- -C instrument-coverage
   case $(uname) in
     Darwin) library=liborbit_anki.dylib ;;
@@ -25,7 +25,7 @@ export LLVM_PROFILE_FILE="$run/%m-%p.profraw"
 )
 
 hook="$PWD/scripts/coverage/native.mjs"
-for package in packages/anki-core packages/anki-renderer packages/collection apps/api apps/desktop apps/sync; do
+for package in packages/anki.js packages/anki-renderer packages/collection apps/api apps/desktop apps/sync; do
   (cd "$package" && node --import "$hook" --test --test-concurrency=3 'test/*.test.ts')
 done
 sh scripts/coverage/llvm.sh "$run" "$ORBIT_COVERAGE_ADDON"

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 const profile = await mkdtemp(join(tmpdir(), "orbit-preset-subdecks-"));
 try {

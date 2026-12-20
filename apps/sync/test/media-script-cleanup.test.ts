@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import type { Model } from "../../../packages/collection/src/native/editor/model.ts";
 import { maintenanceCommands } from "../../../packages/collection/src/native/maintenance/index.ts";
 import { checkReplicas } from "./deck-fixture.ts";

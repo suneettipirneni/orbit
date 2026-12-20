@@ -24,7 +24,7 @@ const noticeName =
   /^(licen[sc]es?|copying|notice|authors|copyright|ofl|lgpl|gpl|mpl|apache|mit)([._-]|$)/i;
 
 export function buildNativeNotices(root: string) {
-  const noticeRoot = join(root, "native/notices");
+  const noticeRoot = join(root, "notices");
   const provenance = readFileSync(join(noticeRoot, "sources.json"), "utf8");
   const supplemental = new Map<string, { file: string; text: string }[]>();
   for (const entry of JSON.parse(provenance) as {
@@ -56,7 +56,7 @@ export function buildNativeNotices(root: string) {
         "--format-version",
         "1",
         "--manifest-path",
-        join(root, "native/Cargo.toml"),
+        join(root, "Cargo.toml"),
       ],
       { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
     ),
