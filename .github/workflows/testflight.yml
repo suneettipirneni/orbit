@@ -31,9 +31,20 @@ jobs:
           pnpm exec expo prebuild --platform ios --no-install
           cd ios
           pod install
-      - name: Archive Orbit and upload to internal TestFlight
+      - name: Archive Orbit and verify embedded targets
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: bash scripts/ci/testflight.sh
+        run: bash scripts/ci/testflight.sh archive
+      - name: Sign and upload to internal TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_DISTRIBUTION_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
+          IOS_APP_PROFILE: ${{ secrets.IOS_APP_PROFILE }}
+          IOS_WIDGETS_PROFILE: ${{ secrets.IOS_WIDGETS_PROFILE }}
+          IOS_WATCH_PROFILE: ${{ secrets.IOS_WATCH_PROFILE }}
+        run: bash scripts/ci/testflight.sh upload

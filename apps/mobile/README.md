@@ -279,15 +279,22 @@ app, OrbitWidgets (including Live Activities), and OrbitWatch before upload.
 Xcode manages build numbers. Change the marketing version in `app.json` when
 starting a new version.
 
-The `testflight` environment must allow only the `main` branch. Its secrets
-are `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_PRIVATE_KEY` (the complete multiline
-App Store Connect team key in PEM format). Keep these out of repository
-secrets and pull request workflows. The team must support automatic provisioning
-and cloud signing for the host, widget and `app.orbitflashcards.mobile.watchkitapp`.
-The host and widget also need the shared App Group described above.
+Restrict the `testflight` environment to the `main` branch. Keep all signing
+material in that environment and out of pull request workflows.
+
+- `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY` (multiline PEM) authenticate
+  automatic development provisioning and the upload.
+- `IOS_DISTRIBUTION_P12` (base64) and `IOS_DISTRIBUTION_PASSWORD` supply the
+  Apple Distribution identity. Only the upload step imports it into a temporary
+  keychain.
+- `IOS_APP_PROFILE`, `IOS_WIDGETS_PROFILE` and `IOS_WATCH_PROFILE` are base64
+  App Store profiles for the host, widget and `app.orbitflashcards.mobile.watchkitapp`.
+  Keep the shared App Group enabled for the host and widget. When renewing the
+  certificate, regenerate all three profiles against the new identity and
+  rotate the five distribution secrets together before the next release.
 
 After upload, check [Orbit Flashcards](https://appstoreconnect.apple.com/apps/6849827165/testflight)
-for processing and any export compliance questions. Assign the build to an
-internal group there. This workflow does not invite testers. Apple restricts
+for processing and any export compliance questions. Orbit Internal receives
+new builds automatically. This workflow does not invite testers. Apple restricts
 these builds to internal testing. External testing or App Store submission
 requires a separate upload without the internal-only flag.
