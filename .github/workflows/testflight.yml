@@ -1,0 +1,39 @@
+name: Orbit TestFlight
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbit-testflight
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    environment: testflight
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          fixtures: build
+      - name: Test mobile and prepare the iOS workspace
+        working-directory: apps/mobile
+        run: |
+          pnpm --filter @orbit/anki-core build
+          pnpm test
+          rustup target add aarch64-apple-ios
+          pnpm exec expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+      - name: Archive Orbit and upload to internal TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: bash scripts/ci/testflight.sh
