@@ -269,3 +269,25 @@ same image. Expand **Saved versions** below the field, choose the earlier
 version and discard the draft. Check that both notes still use the same
 image. Repeat the choice and save. Resume transfers and check that the
 second device shows the recovered image on just the edited note.
+
+## Internal TestFlight releases
+
+In GitHub Actions, run **Orbit TestFlight** on `main`. The manual workflow
+builds the native test module, runs mobile tests, generates the Xcode
+workspace, and archives the Release scheme on macOS. It verifies the signed
+app, OrbitWidgets (including Live Activities), and OrbitWatch before upload.
+Xcode manages build numbers. Change the marketing version in `app.json` when
+starting a new version.
+
+The `testflight` environment must allow only the `main` branch. Its secrets
+are `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_PRIVATE_KEY` (the complete multiline
+App Store Connect team key in PEM format). Keep these out of repository
+secrets and pull request workflows. The team must support automatic provisioning
+and cloud signing for the host, widget and `app.orbitflashcards.mobile.watchkitapp`.
+The host and widget also need the shared App Group described above.
+
+After upload, check [Orbit Flashcards](https://appstoreconnect.apple.com/apps/6849827165/testflight)
+for processing and any export compliance questions. Assign the build to an
+internal group there. This workflow does not invite testers. Apple restricts
+these builds to internal testing. External testing or App Store submission
+requires a separate upload without the internal-only flag.
