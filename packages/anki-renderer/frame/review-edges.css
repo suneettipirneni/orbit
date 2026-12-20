@@ -1,0 +1,51 @@
+/* Like scroll-fade-y, with the iframe document as the scroll container.
+   An inactive scroll timeline leaves both edges fully opaque. */
+@property --orbit-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --orbit-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes orbit-edge-top {
+  to {
+    --orbit-fade-top: min(40px, 12dvh);
+  }
+}
+@keyframes orbit-edge-bottom {
+  from {
+    --orbit-fade-bottom: min(40px, 12dvh);
+  }
+}
+@keyframes orbit-viewport {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 0 100%;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  html[data-orbit-review] body {
+    mask-image: linear-gradient(
+      transparent,
+      black var(--orbit-fade-top),
+      black calc(100% - var(--orbit-fade-bottom)),
+      transparent
+    );
+    mask-repeat: no-repeat;
+    mask-size: 100% 100dvh;
+    animation:
+      orbit-edge-top auto ease-in-out both,
+      orbit-edge-bottom auto ease-in-out both,
+      orbit-viewport auto linear both;
+    animation-timeline: scroll(root block);
+    animation-range:
+      0px 96px,
+      calc(100% - 96px) 100%,
+      normal;
+  }
+}

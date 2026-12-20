@@ -16,15 +16,29 @@ static CONTROLS: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 pub(super) fn prepare(front: String, back: String) -> (String, String) {
+    // Mark only the slider template family we can render statically. Other
+    // custom cards keep their own layout, including their authored colors.
+    let slider = front.contains(r#"class="slidecontainer""#)
+        && front.contains(r#"id="myRange""#)
+        && front.contains("slider.oninput")
+        && front.contains("querySelector('.card')");
+    let present = |question: String, answer: String| {
+        if !slider || question.contains("<script") || answer.contains("<script") {
+            return (question, answer);
+        }
+        (
+            format!(r#"<div data-orbit-study="question">{question}</div>"#),
+            format!(r#"<div data-orbit-study="answer">{answer}</div>"#),
+        )
+    };
     if front.contains(r#"id="cloze-js-rendered""#) {
         if let Some(pair) = overlapping(&front, &back) {
-            return pair;
+            return present(pair.0, pair.1);
         }
     }
     let enhanced = front.contains(r#"id="io-overlay""#) && front.contains(r#"id="io-original""#);
     let canvas =
         front.contains(r#"id="image-occlusion-canvas""#) && front.contains(r#"data-shape="rect""#);
-    let slider = front.contains(r#"id="myRange""#) && front.contains("slider.oninput");
     if !(enhanced || canvas || slider) {
         return (front, back);
     }
@@ -53,7 +67,7 @@ pub(super) fn prepare(front: String, back: String) -> (String, String) {
             clean
         }
     };
-    (render(&front), render(&back))
+    present(render(&front), render(&back))
 }
 
 static ORDINAL: LazyLock<Regex> = LazyLock::new(|| {

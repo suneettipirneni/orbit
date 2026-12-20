@@ -1,4 +1,4 @@
-// Only stock templates opt in. Move existing nodes to preserve card media and interactions.
+// Stock and recognized slider templates opt in. Move existing nodes to preserve card media and interactions.
 function label(text) {
   const element = document.createElement("div");
   element.className = "orbit-side-label";
@@ -142,6 +142,18 @@ function arrangeFace() {
   const answerOnly = face.dataset.side === "reviewAnswer" && !separator;
   const caption = label(answerOnly ? "Answer" : "Question");
   if (answerOnly) caption.dataset.answer = "";
+  if (face.hasAttribute("data-slider-card")) {
+    // Keep FrontSide nodes in place for the template's render callbacks.
+    if (face.dataset.side === "reviewAnswer") {
+      caption.textContent = "Answer";
+      caption.dataset.answer = "";
+    } else if (face.hasAttribute("data-cloze-card")) {
+      const count = face.querySelectorAll("#cloze-anki-rendered .cloze").length;
+      caption.textContent = count === 1 ? "Fill in the blank" : "Fill in the blanks";
+    }
+    face.prepend(caption);
+    return;
+  }
   if (face.querySelector(":scope > #image-occlusion-container")) {
     // Anki sizes the image and mask together and binds the reveal controls to this tree.
     face.prepend(caption);

@@ -144,25 +144,39 @@
       }
       review = !!data.review;
       inline = !!data.inline;
+      // The width-slider family builds the prompt asynchronously. Preserve
+      // its DOM and scripts inside the same reading surface as stock cards.
+      const slider =
+        review &&
+        data.html.includes('class="slidecontainer"') &&
+        data.html.includes('id="myRange"') &&
+        data.html.includes("slider.oninput") &&
+        data.html.includes("querySelector('.card')");
+      const styled = !!data.stock || slider;
       document.documentElement.toggleAttribute("data-inline-preview", inline && !!data.stock);
-      document.documentElement.toggleAttribute("data-stock-review", review && !!data.stock);
+      document.documentElement.toggleAttribute("data-orbit-review", review);
+      document.documentElement.toggleAttribute("data-stock-review", review && styled);
       document.documentElement.toggleAttribute("data-stock-preview", !review && !!data.stock);
-      document.getElementById("study-css").media = data.stock ? "all" : "not all";
+      document.getElementById("study-css").media = styled ? "all" : "not all";
       let html = data.html;
-      if (review && data.stock) {
-        if (data.stock.extraLength && html.slice(0, -data.stock.extraLength).endsWith("<br>\n")) {
+      if (review && styled) {
+        if (data.stock?.extraLength && html.slice(0, -data.stock.extraLength).endsWith("<br>\n")) {
           html =
             html.slice(0, -data.stock.extraLength - 5) +
             '<div class="orbit-cloze-extra">' +
             html.slice(-data.stock.extraLength) +
             "</div>";
         }
-        const cloze = data.stock.kind === "cloze" ? " data-cloze-card" : "";
+        const cloze =
+          data.stock?.kind === "cloze" || (slider && html.includes('id="cloze-js-rendered"'))
+            ? " data-cloze-card"
+            : "";
         html =
           '<div class="orbit-face" data-side="' +
           (data.side === "answer" ? "reviewAnswer" : "reviewQuestion") +
           '"' +
           cloze +
+          (slider ? " data-slider-card" : "") +
           ">" +
           html +
           "</div>";

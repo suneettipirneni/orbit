@@ -85,3 +85,23 @@ test("rectangular occlusions scale with the diagram on both sides", async (t) =>
   assert.doesNotMatch(face.front, /canvas/);
   assert.match(face.back, /map.jpg.*background:#6c94/);
 });
+
+test("only the recognized width slider opts static cards into the mobile reading layout", async (t) => {
+  const slider = `<div class="slidecontainer"><input type="range" id="myRange"></div><script>slider.oninput = () => document.querySelector('.card')</script>`;
+  const [face] = await fixture(t, "Basic", slider + "{{Front}}", slider + "{{Back}}", [
+    "Prompt",
+    "Explanation",
+  ]);
+  assert.match(face.front, /^<div data-orbit-study="question">.*Prompt/);
+  assert.match(face.back, /^<div data-orbit-study="answer">.*Explanation/);
+  assert.doesNotMatch(face.front, /input|script/);
+  const [custom] = await fixture(
+    t,
+    "Basic",
+    '<input type="range" id="myRange">{{Front}}',
+    "{{Back}}",
+    ["Other", "Template"],
+  );
+  assert.doesNotMatch(custom.front, /data-orbit-study/);
+  assert.match(custom.front, /input/);
+});
