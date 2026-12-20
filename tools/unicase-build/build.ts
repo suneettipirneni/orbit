@@ -1,5 +1,3 @@
-import { buildReviewerAssets } from "./reviewer-assets.ts";
-
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,12 +5,12 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 if (process.platform === "darwin" && spawnSync("xcrun", ["--find", "clang"]).status === 0) {
-  const output = new URL("../dist/", import.meta.url);
+  const output = new URL("../../packages/anki-unicase/dist/", import.meta.url);
   await mkdir(output, { recursive: true });
   const scratch = await mkdtemp(fileURLToPath(new URL(".unicase-", output)));
   try {
     const data = await readFile(
-      new URL("../src/node/package/unicase-fold.txt.gz", import.meta.url),
+      new URL("../../packages/anki-unicase/unicase-fold.txt.gz", import.meta.url),
     );
     const folds = gunzipSync(data)
       .toString("utf8")
@@ -44,7 +42,7 @@ if (process.platform === "darwin" && spawnSync("xcrun", ["--find", "clang"]).sta
         process.arch === "arm64" ? "arm64" : "x86_64",
         "-I",
         scratch,
-        join(import.meta.dirname, "unicase.c"),
+        join(import.meta.dirname, "../../packages/anki-unicase/unicase.c"),
         "-o",
         join(scratch, dylib),
       ],
@@ -55,5 +53,3 @@ if (process.platform === "darwin" && spawnSync("xcrun", ["--find", "clang"]).sta
     await rm(scratch, { recursive: true, force: true });
   }
 }
-
-await buildReviewerAssets();

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, EmptyCardGroup } from "@orbit/contracts";
 import { chars, line, pageRecords } from "../browser/records.ts";
 

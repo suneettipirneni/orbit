@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "../src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 test("Node creates, renders, grades, undoes and reopens a real Anki collection", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "orbit-native-collection-"));

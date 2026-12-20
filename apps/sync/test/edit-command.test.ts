@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import test, { type TestContext } from "node:test";
 import { join } from "node:path";
-import { openCollection, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { noteRevision } from "../../../packages/collection/src/editor-source.ts";
 import { organizeCommands } from "../../../packages/collection/src/native/decks/organize.ts";
 import { noteCommands } from "../../../packages/collection/src/native/editor/notes.ts";

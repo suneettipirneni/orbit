@@ -41,7 +41,10 @@ export function prepareOrbitSync(source: string) {
   }
   function copyModule(domain: string, module: string, filename: string) {
     const path = join(source, "rslib/src", domain, filename);
-    const body = readFileSync(new URL(`./patches/${module}.rs`, import.meta.url), "utf8");
+    const body = readFileSync(
+      new URL(`../../packages/anki-core/patches/${module}.rs`, import.meta.url),
+      "utf8",
+    );
     if (!existsSync(path) || readFileSync(path, "utf8") !== body) writeFileSync(path, body);
   }
   function install(domain: string, module: string, anchor: string, visibility = "") {
@@ -56,7 +59,10 @@ export function prepareOrbitSync(source: string) {
   install("backend", "commands", "mod adding;", "pub ");
   // Preserve the pinned DB proxy implementation for reads and writes.
   // The wrapper decides which calls also need the capture savepoint.
-  const proxy = readFileSync(new URL("./patches/dbproxy.rs", import.meta.url), "utf8");
+  const proxy = readFileSync(
+    new URL("../../packages/anki-core/patches/dbproxy.rs", import.meta.url),
+    "utf8",
+  );
   patch(
     "backend/dbproxy.rs",
     "    let resp = match req {",

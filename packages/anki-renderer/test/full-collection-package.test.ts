@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import test from "node:test";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { python } from "../../collection/test/legacy-engine.ts";
 import {
   openAnkiCollection,

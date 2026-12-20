@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync as SQLite } from "node:sqlite";
 import test from "node:test";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { auditPair } from "./writers/audit.ts";
 import { fixture } from "./fixture.ts";
 import { desktopSites } from "./writers/desktop-sites.ts";
@@ -133,7 +133,7 @@ export function dynamicKey(core: CoreCollection, fallback: Dispatch, key: string
 }
 
 // Cover the direct spelling fallback as well. Even a wrapper with no
-// link back to a declaration in anki-core must remain visible.
+// link back to a declaration in anki.js must remain visible.
 export function indirect(core: CoreCollection, dispatch: Dispatch, statement: string) {
   const adapter = { query: dispatch };
   adapter.query("REPLACE INTO notes");

@@ -12,7 +12,9 @@ export function containsReplicaData(snapshot: DatabaseSync) {
 
 export function stripReplicaFromSnapshot(snapshot: DatabaseSync) {
   if (!containsReplicaData(snapshot)) return;
-  snapshot.exec(readFileSync(new URL("./strip-replica.sql", import.meta.url), "utf8"));
+  snapshot.exec(
+    readFileSync(new URL(import.meta.resolve("@orbit/anki-core/strip-replica.sql")), "utf8"),
+  );
   if (containsReplicaData(snapshot))
     throw Error("Unrecognized Orbit data in collection. Export stopped.");
 }

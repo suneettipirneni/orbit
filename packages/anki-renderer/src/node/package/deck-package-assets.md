@@ -5,7 +5,7 @@ The two `empty-deck-*.anki2.gz` seeds were generated with Anki 26.09.4. Each com
 Regenerate the seeds on macOS after building the native packages:
 
 ```sh
-node packages/anki-renderer/native/generate-deck-seeds.ts /tmp/orbit-deck-seeds
+node packages/anki-renderer/scripts/generate-deck-seeds.ts /tmp/orbit-deck-seeds
 ```
 
 The destination must not already contain these files. The TypeScript generator
@@ -21,7 +21,7 @@ structural reproduction rather than a claim of byte-identical SQLite files.
 Reproduce the fold table using the checked-in Rust generator and Cargo lockfile:
 
 ```sh
-node packages/anki-renderer/native/verify-unicase-table.ts
+node tools/unicase-build/verify.ts
 ```
 
 Add `--offline` when the pinned Cargo dependencies are cached. The verifier uses
@@ -31,4 +31,4 @@ It does not modify the asset. The December 2 verification compared all 1,112,064
 Unicode scalar values and matched 9,971 output bytes, SHA-256
 `739621ce7084f1a090111b023b698cf0bc7af5cd62f97df08d537ec7a90d24ef`.
 To regenerate the text for inspection, run `cargo run --locked --quiet
---manifest-path packages/anki-renderer/native/unicase-table/Cargo.toml > folds.txt`.
+--manifest-path packages/anki-unicase/Cargo.toml > folds.txt`.

@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands } from "@orbit/contracts";
 import { closeSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { importFile } from "./import-results.ts";

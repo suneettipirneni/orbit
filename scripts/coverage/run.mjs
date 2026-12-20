@@ -35,7 +35,7 @@ try {
   for (const name of renderers)
     run("pnpm", ["--filter", name, "exec", "vite", "build", "--sourcemap", "hidden"]);
   for (const name of [
-    "anki-core",
+    "anki.js",
     "anki-renderer",
     "collection",
     "contracts",

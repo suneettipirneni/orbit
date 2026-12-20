@@ -1,5 +1,5 @@
 import type { EvaluationResult } from "@orbit/contracts";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 export interface FsrsConfig {
   desiredRetention: number;

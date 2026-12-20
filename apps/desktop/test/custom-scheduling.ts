@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { root } from "@orbit/collection";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 const fsrs = process.argv.includes("--fsrs");
 let interval = 12;

@@ -4,7 +4,7 @@ import { mkdtemp, rm, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { _electron } from "playwright-core";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { seedDistributions } from "../../../packages/collection/test/fixtures/card-distributions.ts";
 import { chooseOption } from "./choose-option.ts";
 const directory = await mkdtemp(join(tmpdir(), "orbit-forecast-ui-"));

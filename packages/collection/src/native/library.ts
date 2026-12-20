@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { deckNames } from "./decks/branches.ts";
 import { validDeckArt, type DeckArt, type Commands } from "@orbit/contracts";
 import { config, setConfig } from "./config.ts";

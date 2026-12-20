@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("unused presets edit, reset and remove without reassignment; preserve retry, undo and conflicts", async (t) => {

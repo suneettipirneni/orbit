@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 // HTTPS is served entirely by Electron's local protocol handler: no external transmission.
 const directory = await mkdtemp(join(tmpdir(), "orbit-network-runtime-"));

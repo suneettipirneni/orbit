@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { CoreCollection } from "../../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 
 // A separate specification for test collections. Reading the production
 // trigger list would make the test blind to a table the triggers forgot.

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { legacyAccount } from "./legacy-account.ts";
 import { fixture } from "./fixture.ts";

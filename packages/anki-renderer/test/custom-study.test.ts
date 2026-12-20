@@ -3,7 +3,7 @@ import test, { type TestContext } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { setMidStudyDay } from "./study-clock.ts";
 import { studyScheduler } from "../src/node/study/index.ts";
 

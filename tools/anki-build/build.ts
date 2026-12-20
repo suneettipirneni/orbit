@@ -18,7 +18,7 @@ import { buildNativeNotices } from "./third-party-notices.ts";
 import { prepareBatchOptimization } from "./prepare-batch-optimization.ts";
 import { preparePresetRemoval } from "./prepare-preset-removal.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = fileURLToPath(new URL("../../packages/anki-core/", import.meta.url));
 const cache = join(root, ".cache");
 const version = "26.09.4";
 const source = join(cache, "anki-" + version);
@@ -93,7 +93,7 @@ if (!existsSync(buildHashFile)) {
   writeFileSync(buildHashFile, "c06370ff");
 }
 if (process.argv.includes("--prepare-only")) process.exit(0);
-const manifest = join(root, "native/Cargo.toml");
+const manifest = join(root, "Cargo.toml");
 execFileSync(
   "cargo",
   ["build", "--locked", "--manifest-path", manifest, ...(release ? ["--release"] : [])],
@@ -101,7 +101,7 @@ execFileSync(
     env: {
       ...process.env,
       DESCRIPTORS_BIN: join(cache, "descriptors.bin"),
-      CARGO_TARGET_DIR: join(root, "native/target"),
+      CARGO_TARGET_DIR: join(root, "target"),
     },
     stdio: "inherit",
   },
@@ -117,7 +117,7 @@ mkdirSync(dirname(binary), { recursive: true });
 const stage = mkdtempSync(join(root, "dist", "build-"));
 try {
   const fresh = join(stage, "orbit-anki.node");
-  copyFileSync(join(root, "native/target", release ? "release" : "debug", file), fresh);
+  copyFileSync(join(root, "target", release ? "release" : "debug", file), fresh);
   renameSync(fresh, binary);
   copyFileSync(join(source, "LICENSE"), join(root, "dist/LICENSE.anki"));
   copyFileSync(join(cache, "fsrs-6.6.2/LICENSE"), join(root, "dist/LICENSE.fsrs"));

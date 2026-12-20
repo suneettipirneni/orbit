@@ -1278,7 +1278,7 @@ fresh scan of today's files cannot recreate those pending changes.
 After successfully opening the journal, Orbit leaves an empty
 `orbit-media/journal.initialized` file beside `state.sqlite`. If only that
 database disappears, attachment sync stops before creating a replacement.
-The [native opener](../../packages/anki-core/native/src/media/journal.rs)
+The [native opener](../../packages/anki-core/src/media/journal.rs)
 also checks the original journal tables and the last received position.
 Restore the complete matching folder from the same device with the app
 closed. Keep a separate copy of any newer local files. Never delete the
@@ -1681,7 +1681,7 @@ a grade on an imported card and competing offline learning steps.
 
 The [server](../../packages/sync-engine/src/authority.rs) checks all declared versions before advancing any of
 them. A rejected proposal advances the log cursor while leaving the accepted resource
-versions intact. The [native core](../../packages/anki-core/native/src/sync/versions/resources.rs)
+versions intact. The [native core](../../packages/anki-core/src/sync/versions/resources.rs)
 derives each resource ID from a keyed digest. The server sees operation IDs, equality
 of resource IDs, predecessor links, write type, sizes and timing. It can recognize
 transactions involving tag edits, distinguish pure additions and correlate repeated
@@ -1753,7 +1753,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   a server downgrade preserves IDs, ciphertext, versions and fragment boundaries.
   The relay checks the 8 MiB limit on the request and on expanded packet bodies
   before making any decisions. It stores the same hex log for all clients.
-- An encrypted `RP` identifies a [Protocol Buffers review](../../packages/anki-core/native/src/sync/review_packet.rs).
+- An encrypted `RP` identifies a [Protocol Buffers review](../../packages/anki-core/src/sync/review_packet.rs).
   It carries a single history row, both card schedules and the counter changes
   for up to 32 decks. The reader checks the canonical encoding, expands rows
   in the original journal order and verifies the ordinary schedule claims.
@@ -1777,7 +1777,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   seed, advance it with the first 12 bytes of SHA-256 over the concatenated
   lowercase hex strings of the previous version and the accepted operation ID.
   A removal closes the generation. An unfinished fragment cannot advance it.
-  The [native client](../../packages/anki-core/native/src/sync/versions/containers.rs)
+  The [native client](../../packages/anki-core/src/sync/versions/containers.rs)
   verifies the declared references against the decrypted rows before replay.
 - Version 5 adds a replacement check (3) for field layouts. Version 6
   uses the same two counts for combined preset, deck and layout writes.
@@ -1789,7 +1789,7 @@ an encrypted operation honestly describes its effects. Only pair trusted devices
   96-bit parent IDs. All-zero parent means the seeded version. AES-GCM authenticates
   this header alongside the schema and encrypted changes. The core seals an
   operation once with a random ID. When its hex body exceeds
-  240 KiB, it sends [authenticated fragments](../../packages/anki-core/native/src/sync/fragments.rs).
+  240 KiB, it sends [authenticated fragments](../../packages/anki-core/src/sync/fragments.rs).
   A fragment carries the operation ID, index, total length and ciphertext range.
   An HMAC-SHA256 tag under a key derived with `Orbit/parts/v1` authenticates the
   header and range. Its first 96 bits form a stable packet ID for retries. The

@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, ReviewHour } from "@orbit/contracts";
 
 type HourGroups = Record<"oneMonth" | "threeMonths" | "oneYear" | "allTime", ReviewHour[]>;

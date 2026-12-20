@@ -204,9 +204,9 @@ Send and receive                         v
 | What happens to the next page if replay fails?   | [Exchange](src/relay/exchange.ts) and [pipeline](src/relay/pipeline.ts)                                | Discard speculative reads and continue from a durable cursor.          |
 | Who can resolve a conflict?                      | [Inbox](src/conflicts/inbox.ts) and [descriptions](../study-sync/src/description.ts)                   | Send a versioned choice to the owner and format the result separately. |
 
-For storage changes, start at the [native command definitions](../anki-core/native/src/sync/request.rs),
-then [dispatch](../anki-core/native/src/sync/dispatch.rs). [Profile startup](../anki-core/native/src/sync/replica.rs)
-installs the [schema](../anki-core/native/src/sync/schema.sql) in a transaction.
+For storage changes, start at the [native command definitions](../anki-core/src/sync/request.rs),
+then [dispatch](../anki-core/src/sync/dispatch.rs). [Profile startup](../anki-core/src/sync/replica.rs)
+installs the [schema](../anki-core/src/sync/schema.sql) in a transaction.
 The [relay](../../apps/sync/src/http.rs) receives sealed operations. Its
 [ordering decisions](../../packages/sync-engine/src/authority.rs) happen independently of React.
 
@@ -259,7 +259,7 @@ The [native request adapter](src/expo/connection.ts)
 passes a request ID, URL, headers and optional JSON body to the open profile.
 The native module validates the endpoint, attaches the bearer credential, refuses
 redirects and cancels a request by ID. Only sealed packets cross this boundary.
-The [study core](../anki-core/native/src/study/review.rs) owns the phone’s
+The [study core](../anki-core/src/study/review.rs) owns the phone’s
 review token and watch. Desktop passes its watch with each replay or
 conflict resolution. Rust checks both under the collection lock, retires
 its stale token and returns `turnInvalidated` so desktop can retire its own
@@ -267,8 +267,8 @@ token before yielding. [ReplayChanges](src/relay/preparation.ts) combines
 that verdict with scheduler changes across the whole page. A local write
 can still interrupt an idle poll. The media actor
 keeps the current review text, staging paths and seed key private. It hands
-sealed chunks to the shared [Rust journal](../anki-core/native/src/media/journal.rs).
-The [installer](../anki-core/native/src/media/install.rs) can resume between a
+sealed chunks to the shared [Rust journal](../anki-core/src/media/journal.rs).
+The [installer](../anki-core/src/media/install.rs) can resume between a
 rename and a database commit, and preserves intervening edits. Keep those
 decisions in one place on both desktop and mobile.
 
@@ -449,7 +449,7 @@ local lookup once. Return `null` for no matching receipt. Return the saved resul
 on a match, including an empty list when a restarted owner has no undo steps.
 A missing receipt or failed lookup preserves the original error. No relay access
 or automatic resubmission is involved. The host must store the ticket atomically
-with the native grade. See [the transaction](../anki-core/native/src/sync/grade_commands.rs).
+with the native grade. See [the transaction](../anki-core/src/sync/grade_commands.rs).
 
 For edits, use `submitCommand`. The grade helper is an alias for the same
 function. Keep the ticket with the exact draft until the local outcome is
@@ -538,7 +538,7 @@ commit order. Respect the caller's limit or use the standard maximum of 64.
 `store.apply(cursor, packet)` authenticates and applies one entry, commits
 the cursor with it, and returns `{ changed: ["decks"] }` with affected keys. Acknowledge
 local packets when their echoes apply. `store.status()` returns `{ cursor, pending, conflicts }`.
-The [native implementation](../anki-core/native/src/sync.rs) and
+The [native implementation](../anki-core/src/sync.rs) and
 [collection adapter](../collection/src/native/orbit-sync.ts) implement this contract.
 
 A host may implement `store.applyGroup(entries)` to share a short transaction

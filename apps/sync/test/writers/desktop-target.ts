@@ -37,7 +37,7 @@ export function* desktopTargets(
     declaration &&
     "name" in declaration &&
     declaration.name &&
-    declaration.getSourceFile().fileName.endsWith("/anki-core/src/index.ts")
+    declaration.getSourceFile().fileName.endsWith("/anki.js/src/index.ts")
   )
     yield { name: declaration.name.getText(), args };
 

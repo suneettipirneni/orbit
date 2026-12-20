@@ -1,7 +1,7 @@
 import type { SchedulingStates } from "./custom-scheduling/transform.ts";
 import { reviewOptions } from "./timer.ts";
 import { createHash } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { StudyQueueCard } from "../../types.ts";
 
 export const grades = ["again", "hard", "good", "easy"] as const;

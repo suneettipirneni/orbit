@@ -14,6 +14,6 @@ if [[ -n "${ORBIT_RECEIPT_FIXTURE:-}" ]]; then
   options+=(-configuration Release -only-testing:CollectionTests/MobileReceiptTests
            "DEVELOPMENT_TEAM=$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic)
 fi
-lib="$PWD/../../../../packages/anki-core/native/target/$target/release"
+lib="$PWD/../../../../packages/anki-core/target/$target/release"
 xcodebuild test -project .build/Pairing.xcodeproj -scheme PairingHost \
   -destination "id=$1" LIBRARY_SEARCH_PATHS="\$(inherited) $lib" "${options[@]}"

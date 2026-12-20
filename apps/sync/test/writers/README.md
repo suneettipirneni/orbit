@@ -101,7 +101,7 @@ The manual dispatch review found no additional live collection writer in
 the current hosts. The [renderer worker](../../../../packages/anki-renderer/src/node/collection/owner.ts)
 selects a method on its service object. Its [desktop initialization caller](../../../desktop/src/profile-initialize.ts)
 only opens and closes a new profile. On iOS the [Swift backend](../../../mobile/modules/orbit-anki/ios/Backend.swift)
-owns the C call. The [Rust entry point](../../../../packages/anki-core/native/src/ios.rs)
+owns the C call. The [Rust entry point](../../../../packages/anki-core/src/ios.rs)
 forwards database commands to the same SQL bridge as Node and other commands
 to the shared JSON dispatcher. The dynamic dispatch limitations below are
 reasons to repeat this review when a host changes.
@@ -253,13 +253,13 @@ The behavioral checks cover writes that a command inventory can miss.
   ignored collision leaves the upload queue empty.
 
 - [Applying an exact study patch](../writer-study-patch.test.ts) can suspend
-  one card and restore another. The [scheduler command](../../../../packages/anki-core/native/patches/study_patch.rs)
+  one card and restore another. The [scheduler command](../../../../packages/anki-core/patches/study_patch.rs)
   saves both in one transaction. Force an error during restore, then another
   during capture. In each case the rows and upload queue must stay unchanged.
   A retry from the same preview should send one packet, and one undo should
   reverse both changes. The [local iOS test](../../../mobile/modules/orbit-anki/tests/StudyPatchTests.swift)
   checks retry and history with no relay configured.
-  When the user keeps the imported list, the [set writer](../../../../packages/anki-core/native/src/sync/sets/patch.rs)
+  When the user keeps the imported list, the [set writer](../../../../packages/anki-core/src/sync/sets/patch.rs)
   joins the same save. Fail the card update, membership insert or upload
   separately. Check that no deleted list appears. Race a grade in both
   orders and verify the losing operation leaves no partial rows. Undo

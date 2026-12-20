@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands } from "@orbit/contracts";
 import { modelFor } from "./model.ts";
 import { noteSelectionSnapshot, selectedNotes } from "./selection.ts";

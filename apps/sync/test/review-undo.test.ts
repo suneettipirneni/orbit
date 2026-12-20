@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
 import { setConfig } from "../../../packages/collection/src/native/config.ts";
 import { fixture, grade } from "./fixture.ts";

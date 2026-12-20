@@ -3,7 +3,7 @@
 // work list, including those accepted after the snapshot was published.
 import { join } from "node:path";
 import { rm } from "node:fs/promises";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { snapshotAnkiDatabase } from "@orbit/anki-renderer/node/snapshot";
 import { replayRecovery, type OutboxPage } from "@orbit/sync-client";
 import { replica } from "../orbit-sync.ts";

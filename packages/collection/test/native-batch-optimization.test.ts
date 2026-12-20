@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { batchOptimizationCommands } from "../src/native/decks/batch-optimization.ts";
 
 test("batch optimization requires FSRS, stages empty history without writes and honors cancellation", async (t) => {

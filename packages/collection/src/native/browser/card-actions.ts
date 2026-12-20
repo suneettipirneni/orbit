@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { validBrowserToggle, type BrowserToggle, type Commands } from "@orbit/contracts";
 import { cardSelection, selectedNotes } from "./selection.ts";
 type Count = { count: number };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { openCollection } from "../../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { grade, type fixture } from "../fixture.ts";
 
 // Model an imported collection created with a bad system clock. Make

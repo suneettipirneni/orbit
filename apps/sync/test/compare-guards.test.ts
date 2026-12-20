@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { compareLibraries } from "../pairing/compare/preview.ts";
 import { add, copies } from "./compare-fixture.ts";
 import { answer } from "./fixture.ts";

@@ -5,12 +5,11 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./maintenance": "./src/maintenance/index.ts"
+    ".": "./dist/orbit-anki.node",
+    "./strip-replica.sql": "./patches/strip-replica.sql"
   },
   "scripts": {
-    "build": "node native/build.ts",
-    "check": "tsrs -p tsconfig.json",
-    "test": "node --test test/*.test.ts"
+    "build": "node ../../tools/anki-build/build.ts",
+    "check": "tsrs -p ../../tools/anki-build/tsconfig.json"
   }
 }

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { createShelf, updateMembership } from "../../../packages/study-sync/src/shelf.ts";
 import assert from "node:assert/strict";
 import test from "node:test";

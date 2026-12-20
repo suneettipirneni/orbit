@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { presetCommands } from "../src/native/decks/presets.ts";
 
 test("historical retention validates native fractions, restores with undo and persists", async (t) => {

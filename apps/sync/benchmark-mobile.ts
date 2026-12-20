@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { largeLibrary, prepareReviewLimits } from "./test/review-library.ts";
 
 test("mobile grade and note receipts survive reopen with and without sync", (t) => {

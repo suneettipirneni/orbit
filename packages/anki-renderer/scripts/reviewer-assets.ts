@@ -37,7 +37,7 @@ async function distribution() {
   }
   return data;
 }
-export async function buildReviewerAssets() {
+async function buildReviewerAssets() {
   const root = fileURLToPath(new URL("../dist/reviewer/", import.meta.url));
   const archive = new ZipReader(new Uint8ArrayReader(await distribution()));
   try {
@@ -58,3 +58,5 @@ export async function buildReviewerAssets() {
     await archive.close();
   }
 }
+
+await buildReviewerAssets();

@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { renderFaces } from "@orbit/anki-renderer/node";
 import type { Commands, CardInfo } from "@orbit/contracts";
 import { cardState } from "../../card-state.ts";

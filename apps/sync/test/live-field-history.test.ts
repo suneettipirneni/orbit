@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { replica } from "../../../packages/collection/src/native/orbit-sync.ts";
 import { listen } from "../../api/src/server.ts";

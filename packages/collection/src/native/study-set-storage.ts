@@ -2,7 +2,7 @@ import { inspectReplica } from "./replica/inspect.ts";
 import { randomUUID } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { cardKey, reference, type CardRef, type SetSummary } from "@orbit/contracts";
 
 interface Saved {

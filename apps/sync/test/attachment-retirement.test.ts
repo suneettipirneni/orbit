@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openMediaJournal, type CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import { openMediaJournal, type CoreCollection } from "@orbit/anki.js";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { fixture } from "./fixture.ts";
 

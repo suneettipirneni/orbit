@@ -4,7 +4,7 @@
 // those jobs the worker acknowledged. Repeating a stage is safe because
 // the worker remembers the IDs it already handled.
 
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 type Page = { jobs: unknown[]; pending: number };
 

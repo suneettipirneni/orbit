@@ -2,7 +2,7 @@ import { config, setConfig } from "../config.ts";
 import { browserActions } from "./actions.ts";
 import { scheduleCommands } from "./schedule.ts";
 
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands } from "@orbit/contracts";
 import { cardInspector, cardInfo, catalogSampleFaces, previewFace } from "./inspector.ts";
 import { cardGridSource, notePage } from "./grid.ts";

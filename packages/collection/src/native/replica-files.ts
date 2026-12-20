@@ -10,7 +10,7 @@
 // A directory that still exists can legitimately be empty. Individual
 // file additions and deletions continue to go through the media scanner.
 
-import { checkProfileFiles, type CoreCollection } from "@orbit/anki-core";
+import { checkProfileFiles, type CoreCollection } from "@orbit/anki.js";
 import { lstatSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { inspectReplica } from "./replica/inspect.ts";

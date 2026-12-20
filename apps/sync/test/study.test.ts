@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { studyScheduler } from "../../../packages/anki-renderer/src/node/study/index.ts";
-import type { CoreCollection } from "../../../packages/anki-core/src/index.ts";
+import type { CoreCollection } from "@orbit/anki.js";
 import { fixture } from "./fixture.ts";
 
 function addBasic(db: CoreCollection, deckId: number, fields: string[], tags: string[] = []) {

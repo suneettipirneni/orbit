@@ -45,7 +45,7 @@ node --test --test-concurrency=1 \
   apps/api/test/{server,template-frame,browser-toggles,card-preview,media-addition}.test.ts \
   packages/study-sync/test/*.test.ts \
   apps/mobile/test/*.test.ts \
-  packages/anki-core/test/*.test.ts \
+  packages/anki.js/test/*.test.ts \
   packages/anki-renderer/test/{study,browser,custom-study}.test.ts \
   packages/collection/test/native-sync*.test.ts \
   packages/collection/test/native-{answer-time,auto-advance,library,maintenance,note-operations}.test.ts \

@@ -24,7 +24,11 @@ test("pairing and diagnostics use the collection API", () => {
     ...files,
   ]) {
     const source = readFileSync(new URL(path, root), "utf8");
-    assert.doesNotMatch(source, /node:sqlite|@orbit\/anki-core|\.query\s*\(|\.prepare\s*\(/, path);
+    assert.doesNotMatch(
+      source,
+      /node:sqlite|@orbit\/anki(?:-core|\.js)|\.query\s*\(|\.prepare\s*\(/,
+      path,
+    );
   }
 });
 

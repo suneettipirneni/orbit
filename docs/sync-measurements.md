@@ -242,7 +242,7 @@ check when a relevant edit must trigger another read.
 
 ### Session receipts
 
-A repeat of the 96-grade run with [operation-aware receipts](../packages/anki-core/native/src/sync/review_receipts.rs)
+A repeat of the 96-grade run with [operation-aware receipts](../packages/anki-core/src/sync/review_receipts.rs)
 recorded zero extra queue or face requests and zero sampled blank frames.
 Each condition included 16 grades. All 96 showed feedback. The next usable
 question took 33.4 ms p95 locally, 31.2 ms offline and 32.7 ms during catch-up
@@ -260,7 +260,7 @@ Default before replay begins. Each incoming page waits 120 ms to keep
 replay active during the run. This measures overlap with real scheduler
 writes. Use the network benchmark below for total drain time.
 
-Before the [deck check](../packages/anki-core/native/src/sync/review_scope.rs),
+Before the [deck check](../packages/anki-core/src/sync/review_scope.rs),
 one reduced-motion run made six extra queue reads. Afterward both runs
 made zero extra queue or face requests. [Integration tests](../apps/sync/test/review-scope.test.ts)
 check that studying the affected parent or child still requires revalidation.
@@ -367,7 +367,7 @@ how quickly the backlog clears.
 | 10,000 grades in a separate deck tree | 1,074 of 1,200 |      14.0 ms |      17.8 ms |         35.3 ms |         35.9 ms |
 
 All 2,400 selections appeared with zero sampled blank frames and no extra
-queue or face requests. Before the [batch fix](../packages/anki-core/native/src/sync/group.rs)
+queue or face requests. Before the [batch fix](../packages/anki-core/src/sync/group.rs)
 one 16-grade run made a redundant queue request when a local receipt
 arrived alongside a grade in a separate deck tree. A [two-card test](../apps/sync/test/review-scope.test.ts)
 reproduced the same failure. The note-edit workload still exceeds the
@@ -782,7 +782,7 @@ queue. See the larger workload below for command receipts and UI scheduling.
 On December 15, the [Swift host](../apps/sync/test/swift-host.test.ts)
 ran three times on an Apple M1 running macOS 27.2.1 with Swift 6.4.4.
 The release build used the mobile collection actor and its
-[Rust C entry points](../packages/anki-core/native/src/ios.rs). Each run
+[Rust C entry points](../packages/anki-core/src/ios.rs). Each run
 started with fresh paired and stock copies of the same FSRS card.
 The [Swift benchmark](../apps/mobile/modules/orbit-anki/tests/SchedulingBenchmark.swift)
 measured one warmup followed by 1,000 grade and undo cycles using the same

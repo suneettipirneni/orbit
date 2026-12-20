@@ -1,4 +1,4 @@
-import type { openCollection } from "@orbit/anki-core";
+import type { openCollection } from "@orbit/anki.js";
 
 export function seedHistory(core: ReturnType<typeof openCollection>) {
   const ntid = core

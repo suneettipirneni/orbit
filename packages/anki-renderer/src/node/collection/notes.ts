@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { AnkiNote } from "../../types.ts";
 import type { NoteDraft } from "../collection.ts";
 

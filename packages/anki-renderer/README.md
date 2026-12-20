@@ -1,6 +1,6 @@
 # @orbit/anki-renderer
 
-This workspace package exposes a React card surface and a separate Node.js collection API. The Node adapter calls Anki’s Rust collection engine in-process through `@orbit/anki-core`. A separate card frame runs the matching Anki reviewer, MathJax and image-occlusion scripts.
+This workspace package uses [`@orbit/anki-unicase`](../anki-unicase/README.md) for deck name comparisons. It exposes a React card surface and a separate Node.js collection API. The Node adapter calls Anki’s Rust collection engine in-process through `@orbit/anki.js`. A separate card frame runs the matching Anki reviewer, MathJax and image-occlusion scripts.
 
 ## Render a saved card for text export
 

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { auth, syncProfile } from "../sync/profile.ts";
 import { readStudySeed } from "../study-set-storage.ts";
 import { checkSnapshotSchema, collectionTables, projectPreferences } from "./seed.ts";

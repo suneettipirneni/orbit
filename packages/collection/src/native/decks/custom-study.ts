@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, CustomStudyResult } from "@orbit/contracts";
 import { config } from "../config.ts";
 import { studyTiming } from "../library.ts";

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 import { extractDatabase } from "../../../packages/anki-renderer/src/node/package/archive.ts";
 import { writeCollectionPackage } from "../../../packages/anki-renderer/src/node/package/write-collection.ts";
 import { runStockAnki, skipStockAnki } from "./stock-anki.ts";

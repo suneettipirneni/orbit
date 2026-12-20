@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import { deckConfig } from "../faces/context.ts";
 
 // The queued card already carries both deck IDs. Read its preset once

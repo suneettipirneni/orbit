@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
-import { openCollection } from "../../../packages/anki-core/src/index.ts";
+import { openCollection } from "@orbit/anki.js";
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-lecture-"));
 const profile = join(dir, "profiles", "User 1");

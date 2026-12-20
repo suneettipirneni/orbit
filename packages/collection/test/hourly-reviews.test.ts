@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { hourlyPeriods } from "@orbit/contracts";
 import { hourlyReviews } from "../src/native/hourly-reviews.ts";
 import { seedHourlyReviews } from "./fixtures/hourly-reviews.ts";

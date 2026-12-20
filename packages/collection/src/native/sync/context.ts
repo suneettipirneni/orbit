@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { SyncOverview } from "@orbit/contracts";
 import { collectionCounts } from "./counts.ts";
 import { syncActivity } from "./activity.ts";

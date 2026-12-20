@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 export function ticketBook<T>(label: string) {
   const entries = new Map<string, T>();
   return {

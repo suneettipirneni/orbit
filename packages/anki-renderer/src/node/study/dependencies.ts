@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 // Rust captures the records behind this particular presentation. Keep
 // its watch with the turn, so a second window or a replay between turns

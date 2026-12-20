@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 const records = readFileSync(
   new URL("./note-type-records.sql", import.meta.resolve("@orbit/anki-renderer/node/template")),

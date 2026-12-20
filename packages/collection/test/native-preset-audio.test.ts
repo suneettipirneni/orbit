@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { renderFace } from "../../anki-renderer/src/node/faces/index.ts";
 import { presetCommands } from "../src/native/decks/presets.ts";
 

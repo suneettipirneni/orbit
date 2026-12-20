@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { LatexSettings } from "@orbit/contracts";
 import { modelFor, modelRevision, requireRevision, updateModel } from "./model.ts";
 

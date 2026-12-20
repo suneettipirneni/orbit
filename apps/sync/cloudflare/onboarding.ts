@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync, mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { launchDesktop } from "../test/desktop.ts";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 
 export async function testOnboarding(
   url: URL,

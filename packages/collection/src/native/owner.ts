@@ -7,7 +7,7 @@ import { studyPreferenceCommands } from "./study-preferences.ts";
 import { randomUUID } from "node:crypto";
 import { orbitCommands } from "./sync/orbit-commands.ts";
 import { dirname, join } from "node:path";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { studyScheduler } from "@orbit/anki-renderer/node";
 import type { Commands } from "@orbit/contracts";
 import { browserSearchHistory } from "./browser/search-history.ts";

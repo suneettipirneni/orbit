@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { RenderedFace } from "../../types.ts";
 import { faceContext, type FaceInput } from "./context.ts";
 import { stockField, stockPresentation } from "./stock.ts";

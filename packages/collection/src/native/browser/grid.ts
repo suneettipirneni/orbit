@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, NoteGridSourceRow } from "@orbit/contracts";
 import { rowAppearance } from "./row-appearance.ts";
 import { gridFaces } from "./content.ts";

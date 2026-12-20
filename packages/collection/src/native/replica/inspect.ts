@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 
 // Inspection is read-only, including on a fresh local profile. The native
 // owner knows which tables must survive together. The host knows whether

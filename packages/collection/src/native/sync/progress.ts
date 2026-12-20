@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { CollectionTransfer } from "@orbit/contracts";
 
 function counts(text: string): [string, string] | undefined {

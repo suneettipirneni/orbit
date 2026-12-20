@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { openCollection, type CoreCollection } from "@orbit/anki-core";
+import { openCollection, type CoreCollection } from "@orbit/anki.js";
 import { writeDeckPackage } from "../../../packages/anki-renderer/src/node/package/write-deck.ts";
 import type { Model } from "../../../packages/collection/src/native/editor/model.ts";
 import { exchange } from "./exchange-media.ts";

@@ -25,7 +25,7 @@ Start with the feature or command name. For example, `rg -n -w browserMatchIds a
 
 - Use Node 24 and the pnpm version in the root package manifest. Run `pnpm install --frozen-lockfile` per checkout. Turbo also discovers Rust crates from the root Cargo workspace. Keep the root lockfile and the Rust input globs in `turbo.json` current. The workspace shares the global virtual store.
 - `pnpm check` covers formatting, lint and types. `pnpm test` runs workspace suites and builds their dependencies. For a focused API run after the build, use `pnpm --filter @orbit/api test`.
-- For missing `.venv/bin/python` fixtures, run `pnpm setup:compatibility`. If Turbo restored native outputs without the Anki proto sources, run `node packages/anki-core/native/build.ts --prepare-only` for the writer inventory test.
+- For missing `.venv/bin/python` fixtures, run `pnpm setup:compatibility`. If Turbo restored native outputs without the Anki proto sources, run `node tools/anki-build/build.ts --prepare-only` for the writer inventory test.
 - `pnpm coverage` measures workspace JS/TS and Rust. See [line coverage](README.md#line-coverage) for prerequisites and report paths. 90% is a guideline. The weekly and manual report does not block releases. Add new runtime entry points to the inventory in `scripts/coverage/report.mjs` when introducing another source root.
 - `pnpm --filter @orbit/sync-client coverage` checks client coverage. Run `cargo test --locked --manifest-path packages/sync-engine/Cargo.toml --target-dir apps/sync/target` for the Rust engine.
 - See [verification](README.md#verification) for Electron and packaged macOS checks. The ordered packaged scenarios live in `apps/desktop/test/packaged-suite.ts`.

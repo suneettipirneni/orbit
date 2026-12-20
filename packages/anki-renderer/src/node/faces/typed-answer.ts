@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { FaceContext } from "./context.ts";
 import { encodeAttribute } from "../template/html.ts";
 

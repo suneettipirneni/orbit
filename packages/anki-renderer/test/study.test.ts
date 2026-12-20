@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { setMidStudyDay } from "./study-clock.ts";
-import { openCollection } from "@orbit/anki-core";
+import { openCollection } from "@orbit/anki.js";
 import { openAnkiCollection, studyScheduler } from "../src/node/index.ts";
 
 test("one Node collection owns study turns, edits, receipts and conditional undo", async (t) => {

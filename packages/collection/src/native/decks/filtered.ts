@@ -1,4 +1,4 @@
-import type { CoreCollection } from "@orbit/anki-core";
+import type { CoreCollection } from "@orbit/anki.js";
 import type { Commands, FilteredDraft, FilterTerm } from "@orbit/contracts";
 import { filteredDeckConfig, filteredDeckRevision } from "../../filtered-sample-config.ts";
 import { config } from "../config.ts";
