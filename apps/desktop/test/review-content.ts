@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
@@ -147,11 +148,12 @@ for (const sample of cases) {
     }
     const app = await _electron.launch({
       colorScheme: null,
-      executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+      ...desktopLaunch,
       env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
     });
     try {
       const page = await app.firstWindow();
+      await using _coverage = await rendererCoverage(page);
       const light = process.env.ORBIT_SCREENSHOT_THEME === "light";
       if (light) {
         await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -164,6 +166,7 @@ for (const sample of cases) {
         waitForReviewer(app),
         page.getByRole("button", { name: "Study deck", exact: true }).click(),
       ]);
+      await using _reviewCoverage = await rendererCoverage(review);
       const window = await app.browserWindow(review);
       const frame = review.frameLocator('iframe[title="Study card"]');
       await frame.locator("#qa").waitFor();

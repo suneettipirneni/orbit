@@ -1,10 +1,10 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { verifySortPosition } from "./browser-sort-position.ts";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { seedPreviewPages } from "../../../packages/collection/test/fixtures/preview-pages.ts";
-import { root } from "@orbit/collection";
 import { _electron } from "playwright-core";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-preview-pages-"));
@@ -12,11 +12,12 @@ try {
   await mkdir(join(profile, "User 1"));
   seedPreviewPages(join(profile, "User 1", "collection.anki2"));
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     await page.waitForLoadState();
     await page.evaluate(() => {

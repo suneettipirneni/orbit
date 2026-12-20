@@ -1,3 +1,4 @@
+import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import { chooseBrowserView } from "./choose-browser-view.ts";
 import { verifyWindowFrame } from "./window-frame.ts";
 import { verifyEarlySummary } from "./study-summary-window.ts";
@@ -43,12 +44,13 @@ for (const phase of ["exercise", "restart"] as const) {
   const runtime = await _electron.launch({
     colorScheme: null,
     executablePath,
-    args: [join(root, "apps/desktop")],
+    args: [electronEntry],
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
     timeout: 25000,
   });
   try {
     const page = await runtime.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(18000);
     await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();
     assert.ok(await runtime.evaluate(() => process.versions.electron));

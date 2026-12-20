@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import { startAudioEncoder } from "./audio-encoder";
 import { useEffect, useRef, useState } from "react";
 
@@ -47,8 +48,11 @@ export function useRecording({
     busy(true);
     report("");
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
-        throw new Error("Recording is unavailable. Attach an audio file instead.");
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        cancel();
+        report("Recording is unavailable. Attach an audio file instead.");
+        return;
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       capture.stream = stream;
       if (current.current !== capture) {
@@ -72,20 +76,25 @@ export function useRecording({
         release(capture);
         setElapsed(null);
         setPhase("saving");
-        try {
-          const file = new File(
-            chunks,
-            "Recording-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension,
-            { type: recorder.mimeType },
-          );
-          if (!file.size) throw new Error("No audio was recorded.");
-          await onFile(file);
-        } catch (error) {
-          if (current.current === capture)
-            report(error instanceof Error ? error.message : "Could not attach the recording.");
-        } finally {
-          if (current.current === capture) cancel();
-        }
+        await withCleanup(
+          async () => {
+            try {
+              const file = new File(
+                chunks,
+                "Recording-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension,
+                { type: recorder.mimeType },
+              );
+              if (!file.size) return report("No audio was recorded.");
+              await onFile(file);
+            } catch (error) {
+              if (current.current === capture)
+                report(error instanceof Error ? error.message : "Could not attach the recording.");
+            }
+          },
+          () => {
+            if (current.current === capture) cancel();
+          },
+        );
       };
       const started = performance.now();
       capture.timer = setInterval(

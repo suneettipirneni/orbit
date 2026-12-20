@@ -89,10 +89,7 @@ fn archive_twice_and_cross_the_boundary_in_both_directions() {
     let log = Log::open_schema_with_archive(database.path(), &schema(), root).unwrap();
     for n in 1..=12 {
         let page = send(&log, n - 1, vec![]).unwrap();
-        assert_eq!(
-            page.changes[0].body.as_ref().unwrap(),
-            &packet(n as u64).body
-        );
+        assert_eq!(page.changes[0].body().unwrap(), &packet(n as u64).body);
     }
     let mut collision = packet(2);
     collision.body = packet(3).body;
@@ -231,7 +228,7 @@ fn expiration_stops_stale_writes_but_preserves_retries_and_future_archives() {
     );
     let page = send(&log, 10, vec![packet(1)]).unwrap();
     assert_eq!(page.head, 12);
-    assert_eq!(page.changes[0].body.as_ref().unwrap(), &packet(11).body);
+    assert_eq!(page.changes[0].body().unwrap(), &packet(11).body);
     let collision = Packet {
         id: packet(1).id,
         body: packet(2).body,

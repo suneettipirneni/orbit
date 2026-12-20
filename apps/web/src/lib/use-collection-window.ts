@@ -21,7 +21,7 @@ export function measureRow<T extends Element>(
 // TanStack's default observer also reads clientHeight at mount. Seed a
 // viewport instead, then read the actual scrollport after layout. Client
 // dimensions include padding and exclude non-overlay scrollbars.
-export function observeViewport<T extends Element>(
+function observeViewport<T extends Element>(
   instance: Virtualizer<HTMLElement, T>,
   resize: (rect: { width: number; height: number }) => void,
 ) {
@@ -85,7 +85,7 @@ export function useCollectionWindow(
     }
     return () => observer.disconnect();
   }, [enabled, list, viewport]);
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack exposes mutable state here. The enclosing hook opts out of memoization.
   const virtual = useVirtualizer({
     enabled,
     count,

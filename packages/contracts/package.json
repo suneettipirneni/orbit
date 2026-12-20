@@ -12,6 +12,7 @@
     "./study-sets": "./src/study-sets.ts"
   },
   "scripts": {
+    "test": "node --test test/*.test.ts",
     "check": "tsrs -p tsconfig.json"
   },
   "dependencies": {

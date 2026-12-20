@@ -1,3 +1,5 @@
+import { rendererCoverage } from "../../../scripts/coverage/renderer.ts";
+import type { Browser, BrowserContext, BrowserContextOptions } from "playwright-core";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -44,7 +46,8 @@ export async function startRelay(
   const close = async () => {
     if (server.exitCode !== null || server.signalCode) return;
     const end = once(server, "exit");
-    server.kill("SIGTERM");
+    // An instrumented relay needs graceful shutdown to flush its LLVM profile.
+    server.kill(process.env.LLVM_PROFILE_FILE ? "SIGINT" : "SIGTERM");
     await end;
   };
   cleanup.push(close);
@@ -128,4 +131,17 @@ export function answer(
     answeredAtMillis: String(at),
     millisecondsTaken: ms,
   });
+}
+
+// Some tests return pages from nested helpers. Tie the profiler to the
+// fixture lifetime so it finishes just before Playwright closes the page.
+export async function openPage(
+  cleanup: Cleanup,
+  browser: Browser | BrowserContext,
+  options?: BrowserContextOptions,
+) {
+  const page = await browser.newPage(options);
+  const coverage = await rendererCoverage(page);
+  if (coverage) cleanup.push(() => coverage[Symbol.asyncDispose]());
+  return page;
 }

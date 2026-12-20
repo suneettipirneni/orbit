@@ -10,7 +10,7 @@ import { presetCommands } from "../../../packages/collection/src/native/decks/pr
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "missing media pauses timed grades until the card is deferred or all files arrive in place",
@@ -66,7 +66,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({
+    const page = await openPage(cleanup, browser, {
       viewport: { width: 390, height: 760 },
       reducedMotion: "reduce",
     });

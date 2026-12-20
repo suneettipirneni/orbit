@@ -9,7 +9,12 @@ export function useReviewTimer(elapsedMs: number, paused: boolean, limitSeconds:
     origin.current = performance.now() - elapsedMs;
   }, [elapsedMs]);
   useEffect(() => {
-    const elapsed = () => Math.max(0, Math.floor((performance.now() - origin.current) / 1000));
+    const elapsed = () =>
+      Math.max(
+        0,
+        Math.floor(elapsedMs / 1000),
+        Math.floor((performance.now() - origin.current) / 1000),
+      );
     if (paused) {
       frozen.current ??= elapsed();
       setSeconds(Math.min(limitSeconds, frozen.current));

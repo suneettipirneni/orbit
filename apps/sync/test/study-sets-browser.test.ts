@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { studySetStore } from "../../../packages/collection/src/native/study-sets.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "a mounted study shelf receives peer edits and restores a deleted set offline",
@@ -39,7 +39,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage();
+    const page = await openPage(cleanup, browser);
     page.setDefaultTimeout(6000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

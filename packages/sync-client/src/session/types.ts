@@ -17,6 +17,14 @@ export interface SyncRecovery {
   updateRequired?: "app" | "server";
 }
 
+// Host snapshots can report several flags. Once normalized, a pause has
+// exactly one actionable cause. Boolean reasons are present only when true.
+export type RecoveryReason = {
+  [K in keyof SyncRecovery]-?: {
+    [P in K]-?: Exclude<SyncRecovery[P], undefined | false>;
+  } & { [P in Exclude<keyof SyncRecovery, K>]?: never };
+}[keyof SyncRecovery];
+
 /**
  * The result of one exchange after the host has saved what it could.
  * For example, receiving positions 41 through 60 and committing only

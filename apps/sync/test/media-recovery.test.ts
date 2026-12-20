@@ -7,7 +7,7 @@ import { startWorkspaceEngine } from "../../../packages/collection/src/native/en
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { listen } from "../../api/src/server.ts";
 import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
-import { fixture, startRelay } from "./fixture.ts";
+import { openPage, fixture, startRelay } from "./fixture.ts";
 
 // Keep the IDs, order and page shape intact. The reader knows which
 // packet belongs here but only its own key can detect a changed body.
@@ -58,7 +58,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(8000);
     let attempts = 0;
     page.on("request", (req) => {

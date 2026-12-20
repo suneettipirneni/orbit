@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { answer, fixture } from "./fixture.ts";
+import { openPage, answer, fixture } from "./fixture.ts";
 
 // Grade through React while the upload is stalled. Force the peer to
 // commit first at that exact millisecond, then observe the open summary.
@@ -40,7 +40,7 @@ for (const choice of ["unrelated", "keep", "restore"] as const) {
       });
       const browser = await chromium.launch({ channel: "chrome", headless: true });
       cleanup.push(() => browser.close());
-      const page = await browser.newPage({
+      const page = await openPage(cleanup, browser, {
         reducedMotion: "reduce",
         viewport: competing ? { width: 375, height: 750 } : { width: 1100, height: 740 },
       });

@@ -14,7 +14,7 @@ interface Props {
   patch: (change: Partial<ImportOptions>) => void;
   parse: (delimiter: number) => void;
 }
-export const separators = ["Tab", "Pipe", "Semicolon", "Colon", "Comma", "Space"];
+const separators = ["Tab", "Pipe", "Semicolon", "Colon", "Comma", "Space"];
 export function ImportSettings({ file, options: o, decks, patch, parse }: Props) {
   const htmlId = useId();
   function changeType(value: string) {

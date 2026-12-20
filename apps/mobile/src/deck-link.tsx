@@ -57,13 +57,14 @@ export function DeckLink({
 
 export function EditCoverButton({
   deck,
-  path = deck.name,
+  path: suppliedPath,
   children,
 }: {
   deck: Deck;
   path?: string;
   children?: ReactElement;
 }) {
+  const path = suppliedPath ?? deck.name;
   const diameter = children ? 28 : 36;
   return (
     <Pressable

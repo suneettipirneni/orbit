@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
@@ -24,11 +25,12 @@ try {
     core.close();
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Preferences", exact: true })
@@ -89,6 +91,7 @@ try {
       waitForReviewer(app),
       page.getByRole("button", { name: "Study deck", exact: true }).click(),
     ]);
+    await using _reviewCoverage = await rendererCoverage(review);
     review.setDefaultTimeout(10000);
     await review
       .frameLocator("iframe")

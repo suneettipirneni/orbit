@@ -56,6 +56,9 @@ function App() {
 
   const run: Run = async (work, message) => {
     if (busy) return false;
+    return execute(work, message).finally(() => setBusy(false));
+  };
+  const execute: Run = async (work, message) => {
     setBusy(true);
     setNotice(undefined);
     try {
@@ -79,8 +82,6 @@ function App() {
       });
       if (account) setAccount(await loadAccount().catch(() => account));
       return false;
-    } finally {
-      setBusy(false);
     }
   };
   return (

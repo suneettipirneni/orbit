@@ -31,7 +31,11 @@
     "react/syntax": "error",
     "react/unsupported-syntax": "error",
     "react/use-memo": "error",
-    "react/void-use-memo": "error"
+    "react/void-use-memo": "error",
+    "react/exhaustive-effect-dependencies": "error",
+    "react/invariant": "error",
+    "react/no-deriving-state-in-effects": "error",
+    "react/todo": "error"
   },
   "overrides": [
     {
@@ -124,15 +128,6 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "files": [
-        "packages/ui/src/components/ui/carousel.tsx",
-        "packages/ui/src/hooks/use-mobile.ts"
-      ],
-      "rules": {
-        "react/set-state-in-effect": "off"
       }
     }
   ]

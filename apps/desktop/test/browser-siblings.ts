@@ -1,3 +1,4 @@
+import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import { verifyBrowserAutocomplete } from "./browser-autocomplete.ts";
 import { verifyBrowserDuplicates } from "./browser-duplicates.ts";
 import { verifyBrowserSearchHistory } from "./browser-search-history.ts";
@@ -46,11 +47,12 @@ try {
     executablePath: packaged
       ? join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit")
       : createRequire(import.meta.url)("electron"),
-    args: packaged ? [] : [join(root, "apps/desktop")],
+    args: packaged ? [] : [electronEntry],
     env: { ...process.env, ORBIT_DATA_DIR: base } as Record<string, string>,
   });
   try {
     const page = await runtime.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(18000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await button("Card browser").click();
@@ -75,7 +77,15 @@ try {
     await previewFirstCard(runtime, page);
     await verifyNoteCardInfo(runtime, page, forward, reverse);
     await checkbox.check();
-    await button("First specimen").click({ button: "right" });
+    async function openRowMenu() {
+      // The result notice can appear before the refresh finishes. The
+      // checkbox and context menu share the same pending-action guard.
+      await page
+        .getByRole("checkbox", { name: "Select First specimen", exact: true, disabled: false })
+        .waitFor();
+      await button("First specimen").click({ button: "right" });
+    }
+    await openRowMenu();
     const rowMenu = page.getByRole("menu", { name: "Row actions", exact: true });
     await rowMenu.getByRole("menuitem", { name: "Scheduling", exact: true }).hover();
     await page.getByRole("menuitem", { name: "Change scheduling…" }).click();
@@ -85,13 +95,13 @@ try {
     await page.getByText("Set due date for 2 cards.", { exact: true }).waitFor();
     await button("Undo").click();
     await page.getByText("Scheduling change undone.", { exact: true }).waitFor();
-    await button("First specimen").click({ button: "right" });
+    await openRowMenu();
     const menu = page.getByRole("menu", { name: "Row actions", exact: true });
     await menu.getByText("1 note selected", { exact: true }).waitFor();
     await menu.getByRole("menuitem", { name: "Scheduling", exact: true }).click();
     await page.getByRole("menuitem", { name: "Suspend cards", exact: true }).click();
     await page.getByText("Suspended 2 cards.", { exact: true }).waitFor();
-    await button("First specimen").click({ button: "right" });
+    await openRowMenu();
     await menu.getByRole("menuitem", { name: "Move to deck…" }).click();
     await page.getByRole("radio", { name: "Archive", exact: true }).check();
     await button("Move 2 cards").click();

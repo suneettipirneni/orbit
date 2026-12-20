@@ -5,7 +5,7 @@
 //! the wire strings would turn a safe retry into an ID collision. Apply
 //! the byte budget to the expanded form too, before opening a transaction.
 
-use crate::protocol::{Exchange, Page};
+use crate::protocol::{Exchange, Page, Payload};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use http::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,7 @@ pub fn unpack(input: &mut Exchange, mut budget: usize) -> Result<(), StatusCode>
 
 pub fn pack(page: &mut Page) -> Result<(), StatusCode> {
     for entry in page.changes.iter_mut().chain(&mut page.preview) {
-        if let Some(body) = &mut entry.body {
+        if let Payload::Body(body) = &mut entry.payload {
             let bytes = hex::decode(&*body).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
             *body = STANDARD.encode(bytes);
         }

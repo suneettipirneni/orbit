@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import { verifyDeckCustomizer } from "./deck-customizer.ts";
 import assert from "node:assert/strict";
@@ -5,7 +6,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
 import { verifySidebarMaterial, verifyWindowFrame } from "./window-frame.ts";
 
@@ -14,11 +14,12 @@ try {
   seedSidebar(join(profile, "User 1", "collection.anki2"));
   const app = await _electron.launch({
     colorScheme: null,
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(7000);
     const window = await app.browserWindow(page);
     await window.evaluate((win) => win.setContentSize(1360, 800));
@@ -45,12 +46,15 @@ try {
     // even if the material behind the transparent renderer is still inherited.
     async function verifyNativeAppearance(mode: string) {
       if (process.platform !== "darwin") return;
-      const actual = await window.evaluate((win) => {
-        const require = process
-          .getBuiltinModule("module")
-          .createRequire(process.resourcesPath + "/app/package.json");
-        return require("./apps/desktop/dist/orbit-sidebar.node")(win.getNativeWindowHandle());
-      });
+      const actual = await window.evaluate(
+        (win, sourceRoot) => {
+          const require = process
+            .getBuiltinModule("module")
+            .createRequire(sourceRoot || process.resourcesPath + "/app/package.json");
+          return require("./apps/desktop/dist/orbit-sidebar.node")(win.getNativeWindowHandle());
+        },
+        process.env.ORBIT_COVERAGE ? join(import.meta.dirname, "../../../package.json") : "",
+      );
       assert.equal(actual, mode === "System" ? "system" : "NSAppearanceNameVibrant" + mode);
     }
     await appearance("dark");

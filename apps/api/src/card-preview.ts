@@ -1,29 +1,22 @@
+import { validBrowserSort } from "./browser-row-range.ts";
+import { isRecord, oneOf, validIds, safeInteger } from "./validation.ts";
 import { randomUUID } from "node:crypto";
 import {
   cardScopes,
-  cardSortColumns,
-  noteSortColumns,
   type Call,
   type PreviewCursor,
   type PreviewSearch,
   type PreviewLocation,
 } from "@orbit/contracts";
 
-export function validPreviewSearch(search: PreviewSearch) {
+export function validPreviewSearch(search: unknown): search is PreviewSearch {
   return (
-    search &&
+    isRecord(search) &&
     typeof search.query === "string" &&
-    (search.mode === undefined || search.mode === "cards" || search.mode === "notes") &&
-    cardScopes.includes(search.scope) &&
-    (search.sort === undefined ||
-      (cardSortColumns.includes(search.sort?.column) &&
-        (search.mode !== "notes" ||
-          noteSortColumns.some((column) => column === search.sort?.column)) &&
-        ["asc", "desc"].includes(search.sort?.direction))) &&
-    (search.checked === undefined ||
-      (Array.isArray(search.checked) &&
-        search.checked.length > 0 &&
-        search.checked.every((id) => Number.isSafeInteger(id) && id > 0)))
+    (search.mode === undefined || oneOf(["cards", "notes"], search.mode)) &&
+    oneOf(cardScopes, search.scope) &&
+    validBrowserSort(search.sort, search.mode === "notes") &&
+    (search.checked === undefined || validIds(search.checked))
   );
 }
 
@@ -77,11 +70,11 @@ export function previewSession(
         throw error;
       }
     },
-    at(token: string, index: number) {
+    at(token: string, index: unknown) {
       if (
         !sequence ||
         sequence.token !== token ||
-        !Number.isSafeInteger(index) ||
+        !safeInteger(index) ||
         index < 0 ||
         index >= sequence.ids.length
       )

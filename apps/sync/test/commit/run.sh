@@ -16,7 +16,7 @@ mkdir -p "$probe/src" "$probe/dist"
 cp packages/anki-core/src/{index.ts,portable.ts,strip-replica.sql} "$probe/src/"
 (
   cd packages/anki-core
-  build=(cargo rustc --manifest-path native/Cargo.toml --locked --release --features commit-probe)
+  build=(cargo rustc --target-dir native/target --manifest-path native/Cargo.toml --locked --release --features commit-probe)
   "${build[@]}" -- --emit="link=$probe/dist/orbit-anki.node"
   "${build[@]}" --target aarch64-apple-ios-sim --crate-type staticlib -- --emit="link=$probe/liborbit_anki.a"
 )

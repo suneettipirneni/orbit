@@ -8,7 +8,7 @@ import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-me
 import { listen } from "../../api/src/server.ts";
 import { digest } from "../pairing/format.ts";
 import { devices } from "./media-fixture.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "offline downloads recover both versions after deletion and reject unrelated or damaged objects",
@@ -103,7 +103,7 @@ test(
     assert.match(await mismatched.text(), /Reopen the saved version/);
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    const page = await openPage(cleanup, browser, { viewport: { width: 390, height: 800 } });
     page.setDefaultTimeout(6000);
     // A failed cold read must stay inside the dialog. Retrying should
     // ask the local journal again even with the relay still offline.

@@ -42,18 +42,18 @@ export function useCellRange(
     setRange((current) => ({ anchor: extend ? current.anchor : p, end: p }));
     focus(p);
   }
-  const resumeMove = useEffectEvent(() => {
+  const resumeMove = useEffectEvent((available: typeof rows) => {
     const pending = pendingMove.current;
     if (!pending) return;
-    const anchor = rows.findIndex((row) => row.id === pending.id);
+    const anchor = available.findIndex((row) => row.id === pending.id);
     if (anchor < 0) pendingMove.current = null;
-    else if (anchor + 1 < rows.length) {
+    else if (anchor + 1 < available.length) {
       pendingMove.current = null;
       move({ row: anchor + 1, col: pending.col }, pending.extend);
     }
   });
   useLayoutEffect(() => {
-    resumeMove();
+    resumeMove(rows);
   }, [rows]);
   function pointerDown(p: Point, extend: boolean) {
     dragging.current = true;

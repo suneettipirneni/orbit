@@ -6,7 +6,7 @@ import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { libraryCommands } from "../../../packages/collection/src/native/library.ts";
 import { listen } from "../../api/src/server.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "React keeps the revealed face but finishes a remotely deleted deck without grading Default",
@@ -41,7 +41,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(6000);
     const failures: string[] = [];
     page.on("pageerror", (error) => failures.push(error.message));

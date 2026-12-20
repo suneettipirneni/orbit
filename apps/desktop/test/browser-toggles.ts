@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,7 +6,6 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedBrowserToggles } from "../../../packages/collection/test/fixtures/browser-toggles.ts";
 import { verifyBrowserHistorySequence } from "./browser-history-sequence.ts";
 const profile = await mkdtemp(join(tmpdir(), "orbit-browser-toggle-"));
@@ -14,12 +14,13 @@ try {
   const path = join(profile, "User 1", "collection.anki2");
   const [a, b, c, d, out] = seedBrowserToggles(path);
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile },
   });
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(8000);
     const window = await app.browserWindow(page);
     await window.evaluate((win) => win.setContentSize(1360, 800));
@@ -74,6 +75,8 @@ try {
     await menu("browser-toggle-suspend", false);
     await button("Card browser").click();
     await row(a.id).getByRole("button", { name: "Alpha", exact: true }).click();
+    // Let the inspector finish opening before dispatching a native command.
+    await button("Close details").waitFor();
     await menu("browser-toggle-flag-1", true, true);
     await values("flags", [a.id], 1);
     await values("flags", [b.id, out.id], 0);

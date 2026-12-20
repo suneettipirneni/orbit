@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import { PairingDialog } from "./pairing-dialog";
 import { useEffect, useState, useEffectEvent } from "react";
 import { ArrowUpRight, Cloud, Fingerprint, Laptop, UserRound, RefreshCw } from "lucide-react";
@@ -43,23 +44,29 @@ export function AccountSettings({
   const code = state?.code;
 
   async function run(input: AccountAction) {
-    if (!window.orbitAccount) return false;
+    const bridge = window.orbitAccount;
+    if (!bridge) return false;
     const visible = input.action !== "poll" && input.action !== "read";
     if (visible) setBusy(true);
-    try {
-      const result = await window.orbitAccount.run(input);
-      setError(result.error ?? "");
-      setState((old) =>
-        result.error && old?.account && result.origin === old.origin ? old : result,
-      );
-      if (input.action === "change" && !paused) client.syncNow();
-      return !result.error;
-    } catch {
-      setError("Couldn’t load your account settings. Try again.");
-      return false;
-    } finally {
-      if (visible) setBusy(false);
-    }
+    return withCleanup(
+      async () => {
+        try {
+          const result = await bridge.run(input);
+          setError(result.error ?? "");
+          setState((old) =>
+            result.error && old?.account && result.origin === old.origin ? old : result,
+          );
+          if (input.action === "change" && !paused) client.syncNow();
+          return !result.error;
+        } catch {
+          setError("Couldn’t load your account settings. Try again.");
+          return false;
+        }
+      },
+      () => {
+        if (visible) setBusy(false);
+      },
+    );
   }
   const pollAccount = useEffectEvent(() => run({ action: "poll" }));
   useEffect(() => {
@@ -80,10 +87,10 @@ export function AccountSettings({
     };
   }, []);
   useEffect(() => {
-    if (!code) return;
+    if (!state?.code) return;
     const poll = setTimeout(() => void pollAccount(), 5200);
     return () => clearTimeout(poll);
-  }, [state, code]);
+  }, [state]);
   const detail = paused
     ? "Paused on this Mac"
     : status.accessDenied

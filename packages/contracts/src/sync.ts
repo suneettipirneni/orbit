@@ -1,4 +1,11 @@
-import type { SyncRecovery } from "@orbit/sync-client";
+import type { ConflictPage } from "./study-conflicts.ts";
+import type {
+  ConflictDecision,
+  ConflictReceipt,
+  SyncPage,
+  UploadStatus,
+  SyncRecovery,
+} from "@orbit/sync-client";
 
 export interface SyncSettings {
   automatic: boolean;
@@ -25,7 +32,7 @@ export function validSyncSettings(value: unknown): value is SyncSettings {
   );
 }
 
-export interface OrbitSyncStatus extends SyncRecovery {
+interface OrbitSyncStatus extends SyncRecovery {
   cursor: number;
   pending: number;
   conflicts: number;
@@ -65,4 +72,61 @@ export interface CollectionTransfer {
   total: number;
   stopping: boolean;
   counts: { added: [string, string]; removed: [string, string] } | null;
+}
+
+export interface SyncCommands {
+  checkSyncStatus: {
+    input: Record<string, never>;
+    output: { status: "Up to date" | "Changes to sync" | "Full sync required"; checked: number };
+  };
+  syncOverview: { input: Record<string, never>; output: SyncOverview };
+  syncActivity: { input: Record<string, never>; output: SyncActivity };
+  orbitConflictPage: { input: { before: number | null; cardId?: number }; output: ConflictPage };
+  orbitResolveConflict: { input: ConflictDecision; output: ConflictReceipt };
+  orbitPause: { input: { paused?: boolean }; output: boolean | null };
+  orbitUploadStatus: {
+    input: { operationId: string };
+    output: UploadStatus | null;
+  };
+  orbitLocalStatus: {
+    input: Record<string, never>;
+    output: OrbitSyncStatus | null;
+  };
+  reviewMediaReady: { input: { names: string[] }; output: boolean };
+  orbitMediaConflictPage: {
+    input: { before: number | null; name?: string };
+    output: {
+      entries: { cursor: number; name: string; previous: string | null; incoming: string | null }[];
+      next: number | null;
+    };
+  };
+  orbitMediaStatus: {
+    input: Record<string, never>;
+    output: {
+      cursor: number;
+      pending: number;
+      conflicts: number;
+      receiving: number;
+      seedRemaining?: number;
+    } | null;
+  };
+  orbitMediaStep: SyncCommands["orbitSyncStep"];
+  orbitSyncStep: {
+    input: { wait: boolean };
+    // Both channels return the same page that the client scheduler consumes.
+    // Keeping a second list of fields here can hide a new pause reason.
+    output: (SyncPage & { reviewChanged?: boolean }) | null;
+  };
+  stopMediaSync: { input: { ticket: string }; output: void };
+  signInToSync: {
+    input: { profile: string; version: string; ticket: string; username: string; password: string };
+    output: "signedIn" | "cancelled";
+  };
+  cancelSyncSignIn: { input: { ticket: string }; output: boolean };
+  registerAnkiWeb: { input: Record<string, never>; output: void };
+  saveSyncSettings: {
+    input: { profile: string; version: string; settings: SyncSettings; fullSync: boolean };
+    output: void;
+  };
+  disconnectSyncAccount: { input: { profile: string; version: string }; output: void };
 }

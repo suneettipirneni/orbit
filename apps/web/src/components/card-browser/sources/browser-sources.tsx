@@ -13,11 +13,18 @@ import { useSidebarFocus } from "./use-sidebar-focus";
 import { useSourceManagement } from "./source-management";
 function usePendingSearch(scope: string, revision: number) {
   const ticketRef = useRef(0);
+  const last = useRef({ scope, revision });
+  useEffect(() => {
+    if (last.current.scope !== scope || last.current.revision !== revision) {
+      ticketRef.current++;
+      last.current = { scope, revision };
+    }
+  }, [scope, revision]);
   useEffect(
     () => () => {
       ticketRef.current++;
     },
-    [scope, revision],
+    [],
   );
   return ticketRef;
 }

@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import { FieldLabel } from "@orbit/ui/components/ui/field";
 import { TableCell, TableRow } from "@orbit/ui/components/ui/table";
 import { CardGrid } from "../card-browser/grid/card-grid";
@@ -141,11 +142,14 @@ export default function Review({
   async function submit(input: PatchDecision) {
     if (saving) return;
     wait(true);
-    try {
-      await decide(input);
-    } finally {
-      wait(false);
-    }
+    await withCleanup(
+      async () => {
+        await decide(input);
+      },
+      () => {
+        wait(false);
+      },
+    );
   }
   return (
     <Dialog

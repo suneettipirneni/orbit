@@ -48,7 +48,10 @@ export function resource<T>(
   const controller = new AbortController();
   const { signal } = controller;
   let snapshot: { base: T; view: T } | undefined;
-  let failure: unknown, inflight: Promise<void> | undefined;
+  // A promise can reject with undefined. Even then, a fallback snapshot
+  // isn't a trusted baseline for incremental row updates.
+  let failure: { error: unknown } | undefined;
+  let inflight: Promise<void> | undefined;
   let ready: Promise<void>;
   let dirty = false;
   function baseForEdit() {
@@ -80,7 +83,7 @@ export function resource<T>(
       } catch (error) {
         if (signal.aborted) throw error;
         if (dirty) continue;
-        failure = error;
+        failure = { error };
         // Only this point knows which reads actually reached the screen.
         // A loader can finish successfully and still be discarded because
         // an edit arrived mid-read. In that case the next failed read is
@@ -179,7 +182,7 @@ export function resource<T>(
       if (!snapshot) throw Error("Await resource.ready before reading a local snapshot.");
       return snapshot.view;
     },
-    getError: () => failure,
+    getError: () => failure?.error,
     subscribe(listener) {
       const detach = state.subscribe(listener);
       return () => {

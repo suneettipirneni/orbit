@@ -2,13 +2,14 @@ import { File } from "expo-file-system";
 import type { ReactNode } from "react";
 import { useDeletion } from "./use-deletion";
 import { useDeckRoutes } from "./layout";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { router } from "expo-router";
 import { shareAsync } from "expo-sharing";
 import { Pressable, Text, View } from "react-native";
 import { db, report, type Deck } from "./collection";
 import { RecentCards } from "./worklist";
-import { DeckList, Session } from "./decks";
+import { DeckList } from "./deck-list";
+import { Session } from "./decks";
 import { CardHeader, Icon, color, s } from "./ui";
 
 type NamedDeck = Deck & { path: string };
@@ -23,12 +24,16 @@ export function useDeckActions(deck: NamedDeck | undefined, onDelete: () => void
     run(async (signal) => {
       try {
         const file = new File(await db.exportDeck(id));
-        try {
-          if (!signal.aborted) await shareAsync(file.uri);
-        } finally {
-          // Each export has a dedicated temporary folder, including on cancel.
-          if (file.parentDirectory.name.startsWith("orbit-export-")) file.parentDirectory.delete();
-        }
+        await withCleanup(
+          async () => {
+            if (!signal.aborted) await shareAsync(file.uri);
+          },
+          () => {
+            // Each export has a dedicated temporary folder, including on cancel.
+            if (file.parentDirectory.name.startsWith("orbit-export-"))
+              file.parentDirectory.delete();
+          },
+        );
       } catch (e) {
         report(e);
       }

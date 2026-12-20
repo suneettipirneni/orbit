@@ -18,7 +18,7 @@ import {
 } from "@orbit/ui/components/ui/dialog";
 import { FolderPlus, History, Share, CheckCircle2 } from "lucide-react";
 import { request } from "../../lib/api";
-import { shareCards } from "../study-sets/use-study-sets";
+import { shareCards } from "../study-sets/study-set-actions";
 import { ChangesGrid } from "./changes-grid";
 
 const noCards: number[] = [];

@@ -6,7 +6,7 @@ import { startWorkspaceEngine } from "../../../packages/collection/src/native/en
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { listen } from "../../api/src/server.ts";
 import { digest } from "../pairing/format.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 test(
   "recovering a saved recording in one draft leaves the other note and shared file intact",
@@ -62,7 +62,7 @@ test(
     await engine.call("orbitPause", { paused: true });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({
+    const page = await openPage(cleanup, browser, {
       reducedMotion: "reduce",
       viewport: { width: 1440, height: 900 },
     });

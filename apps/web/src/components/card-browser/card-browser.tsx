@@ -1,293 +1,92 @@
-import { useStudySets, type StudySetEntry } from "../study-sets/use-study-sets";
-import { Skeleton } from "@orbit/ui/components/ui/skeleton";
-import { useInspectorSelection } from "./use-note-fields";
-import { startTransition, useOptimistic, type ReactNode } from "react";
-import { AsyncContent } from "../../lib/async-content";
 import { BrowserPanelCommands } from "./browser-panel-commands";
-import { usePreviewFollow } from "./use-preview-follow";
 import { CardDeckDrag } from "./card-deck-drag";
-import { resolveModeSelection } from "./resolve-mode-selection";
-import { usePreviewLocation } from "./use-preview-location";
 import { BrowserToggleCommands } from "./browser-toggle-commands";
 import { BrowserSources } from "./sources/browser-sources";
-import { useBrowserFocus } from "./use-browser-focus";
-import { useResultNavigation } from "./use-result-navigation";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { FindDuplicates } from "./find-duplicates";
 import { scopedSearch } from "./filters/expression";
 import { StudySearch } from "./study-search";
-import { checkBrowserRow } from "./row-selection";
-import { ResultMessage } from "@orbit/ui/components/result-message";
-import { request } from "../../lib/api";
 import { SelectionCommands } from "./selection-commands";
-import { BrowserRowMenu } from "./browser-row-menu";
 import { BatchSelection } from "./batch-selection";
 import { ReplacePanel } from "./replace/replace-panel";
 import { TypeChangePanel } from "./type-change/type-change-panel";
 import { DeleteNotesPanel } from "./delete-notes-panel";
 import { SchedulePanel } from "./scheduling/schedule-panel";
-import { useBrowserFilters } from "./filters/use-browser-filters";
-import type {
-  ExportSelection,
-  CardGridResults,
-  NoteGridResults,
-  CardSortColumn,
-  CardSort,
-  NoteEditorTarget,
-  SavedSearch,
-  DeckRow,
-} from "@orbit/contracts";
 import { SavedSearchPanel } from "../saved-searches/saved-search-panel";
 import { NoteCardInformation } from "../card-info/note-card-information";
 import { CardInformation } from "../card-info/card-information";
-import { useCardBatch } from "./use-card-batch";
 import { BatchToolbar } from "./batch-toolbar";
 import { BatchTagPanel } from "./batch-tag-panel";
 import { MoveDeckPanel } from "./move-deck-panel";
 import { CardInspector } from "./card-inspector";
 import { hasNoteMark, MarkButton } from "./note-mark";
 import { NoteInspector } from "./note-inspector";
-import { NoteTable } from "./note-table";
-import { CardGrid } from "./grid/card-grid";
-import { readSort, writeSort } from "./grid/sort-preferences";
-import { useGridOptions, useNoteGridOptions } from "./grid/grid-options";
-import { Button } from "@orbit/ui/button";
 import { ResultPaging } from "./result-paging";
 import { SearchBar } from "./search-bar";
-import type { BrowserCache } from "./browser-cache";
-import { useCardSearch, type CardSearch } from "./use-card-search";
 
-interface Props {
-  cache: BrowserCache;
-  decks: DeckRow[];
-  sourceHost: HTMLElement | null;
-  initialMode?: "cards" | "notes";
-  initialQuery?: string;
-  initialSet?: StudySetEntry;
-  savedSearches: SavedSearch[];
-  searchesOpen: boolean;
-  showSearches: (open: boolean) => void;
-  cardInfo: boolean;
-  showInfo: (open: boolean) => void;
-  editing: boolean;
-  inlineEditing?: boolean;
-  editorControls?: ReactNode;
-  wide: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  desktop: boolean;
-  revision: number;
-  onAdd: () => void;
-  onDeckBuilt: (id: number) => void;
-  onExport?: (selection: ExportSelection) => void;
-  flagLabels: Record<string, string>;
-  onChanged: () => void;
-  onEdit: (target: NoteEditorTarget, selected?: () => void) => void;
-}
-function GridLoading({ mode }: { mode: "cards" | "notes" }) {
-  return (
-    <div role="status" aria-label={"Loading " + mode} className="min-h-0 overflow-hidden border-t">
-      <Skeleton className="h-8 rounded-none" />
-      {Array.from({ length: 12 }, (_, i) => (
-        <div key={i} className="flex h-8 items-center gap-4 border-b px-3">
-          <Skeleton className="size-3" />
-          <Skeleton className={i % 2 ? "h-3 w-1/3" : "h-3 w-1/4"} />
-          <Skeleton className="ml-auto h-3 w-1/5" />
-          <Skeleton className="h-3 w-1/6" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function CardBrowser({
-  cache,
-  decks,
-  sourceHost,
-  initialQuery,
-  initialSet,
-  initialMode,
-  savedSearches,
-  searchesOpen,
-  showSearches,
-  cardInfo,
-  showInfo,
-  editing,
-  inlineEditing,
-  editorControls,
-  wide,
-  open,
-  onOpenChange,
-  desktop,
-  revision,
-  onAdd,
-  onDeckBuilt,
-  onExport,
-  onChanged,
-  flagLabels,
-  onEdit,
-}: Props) {
-  const options = useGridOptions();
-  const noteOptions = useNoteGridOptions();
-  const [
-    { search, draft, result, selected, edge, error, extension, extensionError },
-    dispatch,
-    extend,
-    retryExtension,
-    firstPage,
-    firstInspector,
-    pendingSearchKey,
-  ] = useCardSearch(cache, initialQuery ?? "", initialMode, {
-    cardAnswer: options.reading || options.columns.some((column) => column.key === "answer"),
-    cardRetrievability: options.columns.some(({ key }) => key === "retrievability"),
-    noteFaces: noteOptions.columns.some(({ key }) => key === "question" || key === "answer"),
-    noteRetrievability: noteOptions.columns.some(({ key }) => key === "retrievability"),
-  });
-  const [destination, selectMode] = useOptimistic(search.mode);
-  const switchingMode = destination !== search.mode;
-  const previewSearch = {
-    query: search.query,
-    scope: search.scope,
-    sort: search.sort,
-    mode: search.mode,
-  };
-  const batch = useCardBatch(onChanged, search.mode, revision);
-  const exportSelection = onExport && (() => onExport({ mode: search.mode, ids: [...batch.ids] }));
-  const entry =
-    result?.rows.find((row) => row.id === selected) ?? (wide ? result?.rows[0] : undefined);
-  const inspectorSelection = useInspectorSelection(search, revision, entry?.id);
-  const followError = usePreviewFollow(desktop, entry?.id, previewSearch);
-  const locationError = usePreviewLocation(desktop, search, result?.pageSize ?? 50, (id, page) => {
-    dispatch({ type: "preview", id, page });
-  });
-  const previewError = followError || locationError;
-  function changeSearch(next: CardSearch, retainPosition = false) {
-    if (batch.saving) return;
-    if (searchesOpen) showSearches(false);
-    const changedResults =
-      next.query !== search.query || next.mode !== search.mode || next.scope !== search.scope;
-    if (next.mode !== search.mode && next.query === search.query && next.scope === search.scope) {
-      return batch.select(async (signal) => {
-        selectMode(next.mode);
-        const resolved = await resolveModeSelection(
-          search.mode,
-          { ...next, sort: readSort(next.mode) },
-          [...batch.ids],
-          entry?.id,
-          result?.pageSize ?? 50,
-          signal,
-        );
-        dispatch({ type: "search", search: resolved.search, selectedId: resolved.selectedId });
-        batch.dispatch({ type: "matches", ids: resolved.ids, revision, emptyMessage: "" });
-        onOpenChange(wide);
-      });
-    }
-    if (changedResults) batch.dispatch({ type: "clear" });
-    dispatch({
-      type: "search",
-      search: next.mode === search.mode ? next : { ...next, sort: readSort(next.mode) },
-      locate:
-        retainPosition && entry ? { id: entry.id, pageSize: result?.pageSize ?? 50 } : undefined,
-    });
-    if (changedResults) onOpenChange(wide);
-  }
-  function sortBy(column: CardSortColumn) {
-    const sort: CardSort = {
-      column,
-      direction: search.sort?.column === column && search.sort.direction === "asc" ? "desc" : "asc",
-    };
-    if (batch.saving) return;
-    writeSort(search.mode, sort);
-    changeSearch({ ...search, page: 0, sort }, true);
-  }
-  const sets = useStudySets(search, draft, batch, changeSearch, desktop, initialSet);
-  const filters = useBrowserFilters(sets.draft.trim(), search.scope, (query, scope) => {
-    if (!batch.saving) changeSearch({ ...search, page: 0, query: sets.wrap(query), scope });
-  });
-  function check(ids: number[], checked: boolean, anchor?: number) {
-    if (searchesOpen) showSearches(false);
-    batch.dispatch({ type: "check", ids, checked, anchor });
-  }
-  function checkRow(index: number, extend: boolean) {
-    if (!result || batch.saving) return;
-    if (searchesOpen) showSearches(false);
-    void checkBrowserRow(batch, search, result.rows, index, extend);
-  }
-  function selectAllMatches(invert = false) {
-    if (!result || batch.saving) return;
-    const { mode, query, scope } = search;
-    void batch.selectMatches({ mode, query, scope }, revision, invert);
-  }
-  async function selectNotes() {
-    if (!batch.ids.size) return;
-    return batch.select(async (signal) => {
-      const scope = await request(
-        "browserSelection",
-        search.mode === "notes" ? { noteIds: [...batch.ids] } : { cardIds: [...batch.ids] },
-        signal,
-      );
-      const query = "nid:" + scope.noteIds.join(",");
-      dispatch({ type: "search", search: { ...search, scope: "all", query, page: 0 } });
-      batch.dispatch({
-        type: "matches",
-        ids: search.mode === "cards" ? scope.cardIds : scope.noteIds,
-        revision,
-      });
-      onOpenChange(wide);
-    });
-  }
-  function select(id: number) {
-    if (searchesOpen) showSearches(false);
-    if (batch.saving) return;
-    if (batch.panel) batch.dispatch({ type: "close" });
-    if (inlineEditing) {
-      onEdit(search.mode === "cards" ? { cardId: id } : { noteId: id }, () =>
-        dispatch({ type: "select", id }),
-      );
-      return;
-    }
-    startTransition(() => {
-      inspectorSelection.select(id);
-      dispatch({ type: "select", id });
-      onOpenChange(true);
-    });
-  }
-  function openCardInfo(id: number) {
-    dispatch({ type: "select", id });
-    showInfo(true);
-  }
-  const selectedId = open && !searchesOpen && !batch.panel ? entry?.id : undefined;
-  const showInInspector = selectedId !== undefined;
-  const browserBlocked = !!(
-    switchingMode ||
-    editing ||
-    cardInfo ||
-    batch.saving ||
-    searchesOpen ||
-    batch.panel
-  );
-  const focus = useBrowserFocus({
-    mode: search.mode,
-    result,
-    selected: entry?.id ?? selected,
-    blocked: browserBlocked || !!edge,
-    closeInspector: () => onOpenChange(false),
-    edit: onEdit,
-  });
-  const { controls: nav } = useResultNavigation({
-    result,
-    current: selectedId ?? selected,
-    mode: search.mode,
+import { useBrowserResults, type CardBrowserProps } from "./use-browser-results";
+import { useBrowserSelection } from "./use-browser-selection";
+import { BrowserGrid } from "./browser-grid";
+import { BrowserCommands } from "./browser-commands";
+export function CardBrowser(props: CardBrowserProps) {
+  const {
+    cache,
+    decks,
+    sourceHost,
+    savedSearches,
+    searchesOpen,
+    showSearches,
+    cardInfo,
+    showInfo,
+    editing,
+    inlineEditing,
+    editorControls,
     wide,
-    edge,
-    disabled: browserBlocked,
-    showPosition: showInInspector,
-    select,
-    openPage(page, edge) {
-      dispatch({ type: "navigate", page, edge });
-      onOpenChange(true);
-    },
-  });
+    open,
+    onOpenChange,
+    desktop,
+    revision,
+    onAdd,
+    onDeckBuilt,
+    onChanged,
+    flagLabels,
+    onEdit,
+  } = props;
+  const results = useBrowserResults(props);
+  const selection = useBrowserSelection(props, results);
+  const {
+    options,
+    noteOptions,
+    search,
+    draft,
+    result,
+    selected,
+    error,
+    extension,
+    extensionError,
+    dispatch,
+    retryExtension,
+    firstInspector,
+    switchingMode,
+    previewSearch,
+    batch,
+    exportSelection,
+    entry,
+    inspectorSelection,
+    previewError,
+    changeSearch,
+    sets,
+    filters,
+  } = results;
+  const {
+    selectAllMatches,
+    selectNotes,
+    openCardInfo,
+    showInInspector,
+    browserBlocked,
+    focus,
+    nav,
+  } = selection;
   if (cardInfo && search.mode === "notes" && selected !== undefined) {
     return (
       <NoteCardInformation
@@ -381,51 +180,7 @@ export function CardBrowser({
           inert={switchingMode}
           aria-busy={switchingMode || undefined}
         >
-          <div hidden>
-            {batch.ids.size === 1 && (
-              <Button
-                data-workspace-command="browser-card-info"
-                disabled={browserBlocked}
-                onClick={() => openCardInfo([...batch.ids][0])}
-              >
-                Selected card info
-              </Button>
-            )}
-            <Button
-              id="browser-toggle-mode"
-              data-workspace-command=""
-              disabled={batch.saving || !!batch.panel || editing || searchesOpen}
-              onClick={() =>
-                changeSearch({
-                  ...search,
-                  page: 0,
-                  mode: search.mode === "cards" ? "notes" : "cards",
-                })
-              }
-            >
-              Switch Cards / Notes
-            </Button>
-            <Button
-              id="select-search-matches"
-              data-workspace-command=""
-              disabled={
-                !result?.total || batch.saving || !!batch.panel || !!editing || searchesOpen
-              }
-              onClick={() => selectAllMatches()}
-            >
-              Select all search results
-            </Button>
-            <Button
-              id="browser-invert-selection"
-              data-workspace-command=""
-              disabled={
-                !result?.total || batch.saving || !!batch.panel || !!editing || searchesOpen
-              }
-              onClick={() => selectAllMatches(true)}
-            >
-              Invert browser selection
-            </Button>
-          </div>
+          <BrowserCommands options={props} results={results} selection={selection} />
           <div
             className="content browser-content"
             data-study-set={sets.active ? "" : undefined}
@@ -494,83 +249,7 @@ export function CardBrowser({
                 <AlertDescription>{error || previewError}</AlertDescription>
               </Alert>
             ) : (
-              <AsyncContent
-                key={pendingSearchKey}
-                source={firstPage}
-                fallback={<GridLoading mode={search.mode} />}
-              >
-                {(first) => {
-                  const page = result ?? first;
-                  return page.total === 0 ? (
-                    <ResultMessage
-                      action={
-                        (search.query || search.scope !== "all") && (
-                          <Button
-                            variant="secondary"
-                            onClick={() =>
-                              changeSearch({ ...search, query: "", scope: "all", page: 0 })
-                            }
-                          >
-                            Reset filters
-                          </Button>
-                        )
-                      }
-                    >
-                      {search.query || search.scope !== "all"
-                        ? "No " + search.mode + " match this search."
-                        : "This collection has no " + search.mode + "."}
-                    </ResultMessage>
-                  ) : (
-                    <BrowserRowMenu
-                      batch={batch}
-                      mode={search.mode}
-                      labels={flagLabels}
-                      preview={desktop ? previewSearch : undefined}
-                      edit={onEdit}
-                      exportSelection={exportSelection}
-                      showCardInfo={openCardInfo}
-                      focusRow={(id) => {
-                        if (searchesOpen) showSearches(false);
-                        dispatch({ type: "select", id });
-                      }}
-                    >
-                      {search.mode === "cards" ? (
-                        <CardGrid
-                          extend={(direction) => void extend(direction)}
-                          filterBy={filters.add}
-                          result={page as CardGridResults}
-                          options={options}
-                          sort={search.sort}
-                          sortBy={sortBy}
-                          selected={selectedId}
-                          checked={batch.ids}
-                          disabled={batch.saving}
-                          check={check}
-                          checkRow={checkRow}
-                          select={select}
-                          wide={wide}
-                          flagLabels={flagLabels}
-                        />
-                      ) : (
-                        <NoteTable
-                          extend={(direction) => void extend(direction)}
-                          checked={batch.ids}
-                          check={check}
-                          checkRow={checkRow}
-                          disabled={batch.saving}
-                          options={noteOptions}
-                          sort={search.sort}
-                          sortBy={sortBy}
-                          result={page as NoteGridResults}
-                          selected={selectedId}
-                          wide={wide}
-                          select={select}
-                        />
-                      )}
-                    </BrowserRowMenu>
-                  );
-                }}
-              </AsyncContent>
+              <BrowserGrid options={props} results={results} selection={selection} />
             )}
             {!searchesOpen && (
               <BatchToolbar

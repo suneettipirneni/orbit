@@ -5,7 +5,7 @@ import { Linking, ScrollView, Text } from "react-native";
 import { beginLogin, pollLogin, type Login, type Challenge } from "@orbit/study-sync/provision";
 import type { Invitation } from "@orbit/study-sync/pairing";
 import type { SyncAccount } from "@orbit/contracts";
-import { useButtonAction } from "@orbit/react-hooks";
+import { useButtonAction, withCleanup } from "@orbit/react-hooks";
 import { Button, s } from "../src/ui";
 import { db, message } from "../src/collection";
 import { accountFor, mobileCode, provision } from "../src/provision";
@@ -25,13 +25,18 @@ export default function OrbitSync() {
   function perform(work: () => Promise<void>) {
     run(async () => {
       fail("");
-      try {
-        await work();
-      } catch (e) {
-        fail(message(e));
-      } finally {
-        progress("");
-      }
+      await withCleanup(
+        async () => {
+          try {
+            await work();
+          } catch (e) {
+            fail(message(e));
+          }
+        },
+        () => {
+          progress("");
+        },
+      );
     });
   }
   async function verify() {

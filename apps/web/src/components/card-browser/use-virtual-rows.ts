@@ -39,9 +39,8 @@ export function useVirtualRows(
   rowHeight = 32,
 ) {
   "use no memo";
-  // TanStack exposes a mutable instance; this hook explicitly opts out of compiler memoization.
   const getItemKey = useCallback((index: number) => rows[index].id, [rows]);
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack exposes mutable state here. The enclosing hook opts out of memoization.
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => table.current?.parentElement ?? null,

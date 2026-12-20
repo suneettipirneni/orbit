@@ -1,0 +1,50 @@
+name: Full coverage report
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          lane: coverage
+          fixtures: workspace
+          cargo: "true"
+      - run: rustup component add llvm-tools-preview
+      - run: pnpm coverage
+      - name: Report measured lines
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import totals from "./coverage/summary.json" with {type:"json"};
+          import packages from "./coverage/report/lines.json" with {type:"json"};
+          console.log("| Scope | Lines | Coverage |\n|---|---:|---:|");
+          for (const [name,{covered,total}] of Object.entries({...totals,...packages})) {
+            if (name !== "total") console.log("|",name,"|",covered+"/"+total,"|",(100*covered/total).toFixed(2)+"%","|");
+          }
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          if-no-files-found: warn
+          path: |
+            coverage/summary.json
+            coverage/report
+            coverage/native/*.txt
+            coverage/native/*.json
+            coverage/rust/*.txt
+            coverage/rust/*.json

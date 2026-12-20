@@ -8,7 +8,7 @@
 //   server needs an upgrade     check again in a minute
 //   app or data needs repair    wait for Retry sync or a new session
 
-import type { SyncRecovery, SyncState } from "./types.ts";
+import type { RecoveryReason, SyncRecovery, SyncState } from "./types.ts";
 
 /**
  * Copy only the fields that explain a pause. A network page can contain
@@ -22,7 +22,7 @@ import type { SyncRecovery, SyncState } from "./types.ts";
  * Each completed exchange replaces the previous reason. A healthy page
  * returns undefined so both the owner and the live view clear the warning.
  */
-export function syncRecovery(state: SyncRecovery): SyncRecovery | undefined {
+export function syncRecovery(state: SyncRecovery): RecoveryReason | undefined {
   if (state.accessDenied) return { accessDenied: true };
   if (state.updateRequired) return { updateRequired: state.updateRequired };
   if (state.historyMismatch) return { historyMismatch: true };

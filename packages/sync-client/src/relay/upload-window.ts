@@ -22,26 +22,24 @@ import type { ReadAhead, Transfer } from "./read-ahead.ts";
 import type { LogEntry, OutboxPage, Packet, RelayStore } from "./types.ts";
 
 export function createUploadWindow(store: RelayStore) {
-  let head = 0;
-  let checkpoint: string | undefined;
-  let lastID: string | undefined;
+  // Legacy relays omit the checkpoint, but a head is only useful with
+  // the exact packet that ends the acknowledged prefix.
+  let anchor: { head: number; lastID: string; checkpoint?: string } | undefined;
 
   function reset() {
-    head = 0;
-    lastID = undefined;
-    checkpoint = undefined;
+    anchor = undefined;
   }
 
   function applied(cursor: number) {
-    if (cursor >= head) reset();
+    if (anchor && cursor >= anchor.head) reset();
   }
 
   async function pending(limit: number): Promise<OutboxPage> {
-    if (head) {
+    if (anchor) {
       const { cursor } = await store.status();
       applied(cursor);
-      if (head) {
-        if (store.pendingAfter && lastID) return store.pendingAfter(lastID, limit);
+      if (anchor) {
+        if (store.pendingAfter) return store.pendingAfter(anchor.lastID, limit);
         // Stores that cannot seek in the outbox must wait for the echo.
         const position = await store.pending(1);
         return { cursor: position.cursor, checkpoint: position.checkpoint, packets: [] };
@@ -52,9 +50,7 @@ export function createUploadWindow(store: RelayStore) {
 
   function stored(packets: Packet[], through: number, digest?: string) {
     if (!packets.length) return;
-    lastID = packets[packets.length - 1].id;
-    head = through;
-    checkpoint = digest;
+    anchor = { head: through, lastID: packets[packets.length - 1].id, checkpoint: digest };
   }
 
   // Only pipeline a contiguous page of our own decisions. The server has
@@ -70,21 +66,33 @@ export function createUploadWindow(store: RelayStore) {
     const { packets, cursor } = page;
     if (
       !store.pendingAfter ||
-      !lastID ||
+      !anchor ||
       packets.length < standardWindow ||
       packets.length !== changes.length ||
       !packets.every(({ id, body }, i) => id === changes[i].id && body === changes[i].body)
     )
       return;
+    // A reset or newer receipt while the owner yields invalidates this
+    // speculative upload, even when the replacement has the same cursor.
+    const submitted = anchor;
     try {
       // Decoding, staging the next upload and applying SQLite changes
       // can each fit in a frame but exceed it together. Give queued
       // grades a turn on both sides of staging a full batch.
       await yieldToOwner();
-      if (signal.aborted) return;
-      const next = await store.pendingAfter(lastID, deltaWindow);
-      if (next.cursor === cursor && next.packets.length > 1 && !signal.aborted) {
-        ahead.start({ cursor: head, checkpoint, packets: next.packets }, signal, encoded);
+      if (signal.aborted || submitted !== anchor) return;
+      const next = await store.pendingAfter(submitted.lastID, deltaWindow);
+      if (
+        next.cursor === cursor &&
+        next.packets.length > 1 &&
+        !signal.aborted &&
+        anchor === submitted
+      ) {
+        ahead.start(
+          { cursor: submitted.head, checkpoint: submitted.checkpoint, packets: next.packets },
+          signal,
+          encoded,
+        );
         await yieldToOwner();
       }
     } catch {
@@ -100,13 +108,15 @@ export function createUploadWindow(store: RelayStore) {
     // Only trust it to skip those queued edits while the same history
     // still exists. The next request asks the relay to check that too.
     get receipt() {
-      return checkpoint && head ? { cursor: head, checkpoint } : undefined;
+      return anchor?.checkpoint
+        ? { cursor: anchor.head, checkpoint: anchor.checkpoint }
+        : undefined;
     },
     pending,
     stored,
     applied,
     get head() {
-      return head;
+      return anchor?.head ?? 0;
     },
   };
 }

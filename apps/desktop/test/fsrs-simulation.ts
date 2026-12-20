@@ -1,10 +1,10 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
-import { root } from "@orbit/collection";
 import { presetCommands } from "../../../packages/collection/src/native/decks/presets.ts";
 const profile = await mkdtemp(join(tmpdir(), "orbit-simulator-ui-"));
 try {
@@ -17,11 +17,12 @@ try {
     api.saveDeckPreset({ ticket: view.ticket, presetId: view.assigned, changes: {}, fsrs: true });
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     await page.getByRole("button", { name: "Default", exact: true }).click();
     await page.getByRole("button", { name: "Deck options", exact: true }).click();

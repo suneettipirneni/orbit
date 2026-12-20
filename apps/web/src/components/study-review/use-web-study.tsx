@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useButtonAction } from "@orbit/react-hooks";
 import { request } from "../../lib/api";
 
+const loadReview = () => import("./web-review");
+
 // Keep the workspace and its sync connection mounted while the review
 // surface owns focus. Load the reviewer in parallel with the first turn.
 export function useWebStudy(report: (message: string) => void) {
@@ -24,7 +26,7 @@ export function useWebStudy(report: (message: string) => void) {
     return run(async (signal) => {
       try {
         const [{ WebReview, openReview }, first] = await Promise.all([
-          import("./web-review"),
+          loadReview(),
           request("startWebStudy", { deckId }, signal),
         ]);
         const initial = await openReview(first);

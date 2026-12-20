@@ -16,7 +16,10 @@ export function useRowDrag(
   }, [rows]);
   const first = rows[0]?.id;
   // A replaced page, disabled grid, or unmount must not leave capture, listeners or an RAF alive.
-  useEffect(() => () => drag.current?.stop(), [first, disabled]);
+  useEffect(() => {
+    if (disabled || first === undefined) return;
+    return () => drag.current?.stop();
+  }, [first, disabled]);
   return {
     start(event: PointerEvent<HTMLElement>, index: number, gutter = false) {
       drag.current?.stop();

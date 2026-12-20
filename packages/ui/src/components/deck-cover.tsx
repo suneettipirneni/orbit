@@ -248,7 +248,7 @@ function PaperArt({
 /** Small covers prioritize the subject. Show the printed title at reading size. */
 export function DeckCover({
   tone = "teal",
-  scene = defaultDeckArt(tone).scene,
+  scene: selectedScene,
   symbol = "none",
   lettering = "hidden",
   name,
@@ -256,6 +256,7 @@ export function DeckCover({
   mini = false,
   className,
 }: Partial<DeckArt> & { name?: string; large?: boolean; mini?: boolean; className?: string }) {
+  const scene = selectedScene ?? defaultDeckArt(tone).scene;
   const paper = scene in motifs || ["plain", "grid", "ruled", "dots", "contours"].includes(scene);
   const title = large && lettering !== "hidden" ? name : undefined;
   const printed = symbol !== "none" || !!title;

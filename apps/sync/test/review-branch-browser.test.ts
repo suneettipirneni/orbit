@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { answer, fixture } from "./fixture.ts";
+import { openPage, answer, fixture } from "./fixture.ts";
 
 test(
   "an open review comparison follows an arriving second step with the same conflict count",
@@ -44,7 +44,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    const page = await openPage(cleanup, browser, { viewport: { width: 390, height: 800 } });
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     page.on("console", (msg) => {

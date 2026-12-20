@@ -5,7 +5,10 @@ export function useSelectionTrack<T extends HTMLElement>(value: unknown) {
   const [group, setGroup] = useState<T | null>(null);
   useLayoutEffect(() => {
     if (!group) return;
-    const item = group.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"]');
+    const item =
+      value == null
+        ? null
+        : group.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"]');
     if (!item) {
       group.removeAttribute("data-tracked");
       return;

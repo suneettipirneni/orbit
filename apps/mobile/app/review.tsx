@@ -231,38 +231,33 @@ function ReviewTurn({ deck, name, initial }: { deck: string; name: string; initi
     reveal(true);
     if (haptics) void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
   }
+  async function applyRating(grade: Grade | undefined, signal: AbortSignal) {
+    if (grade && turn) {
+      // Acknowledge the accepted rating without delaying or failing the grade.
+      if (haptics) void impactAsync(gradeImpact[grade]).catch(() => {});
+      if (!reduceMotion) select({ id: turn.id, grade });
+      // Save immediately, but let rating feedback finish before nextTurn
+      // issues another card and starts its timer.
+      const [steps] = await Promise.all([
+        answer.run({ id: turn.id, grade }),
+        reduceMotion ? undefined : new Promise<void>((resolve) => setTimeout(resolve, maxFlightMs)),
+      ]);
+      if (signal.aborted) return;
+      count((n) => n + 1);
+      setRatings((local) => [grade, ...local]);
+      setReceipts((local) => reviewSteps(local, steps, "grade"));
+    } else if (!grade && latest) {
+      await undoRating.run(latest);
+      if (signal.aborted) return;
+      count((n) => n - 1);
+      setRatings((local) => local.slice(1));
+      setReceipts((local) => local.filter((step) => step !== latest));
+    }
+    if (!signal.aborted) await load();
+  }
   function rate(grade?: Grade) {
     if (change) return;
-    run(async (signal) => {
-      try {
-        if (grade && turn) {
-          // Acknowledge the accepted rating without delaying or failing the grade.
-          if (haptics) void impactAsync(gradeImpact[grade]).catch(() => {});
-          if (!reduceMotion) select({ id: turn.id, grade });
-          // Save immediately, but let rating feedback finish before nextTurn
-          // issues another card and starts its timer.
-          const [steps] = await Promise.all([
-            answer.run({ id: turn.id, grade }),
-            reduceMotion
-              ? undefined
-              : new Promise<void>((resolve) => setTimeout(resolve, maxFlightMs)),
-          ]);
-          if (signal.aborted) return;
-          count((n) => n + 1);
-          setRatings((local) => [grade, ...local]);
-          setReceipts((local) => reviewSteps(local, steps, "grade"));
-        } else if (!grade && latest) {
-          await undoRating.run(latest);
-          if (signal.aborted) return;
-          count((n) => n - 1);
-          setRatings((local) => local.slice(1));
-          setReceipts((local) => local.filter((step) => step !== latest));
-        }
-        if (!signal.aborted) await load();
-      } catch (e) {
-        fail(message(e));
-      }
-    });
+    run((signal) => applyRating(grade, signal).catch((e) => fail(message(e))));
   }
   const remote = useWatchReview(
     focused && !error ? (turn?.id ?? null) : null,

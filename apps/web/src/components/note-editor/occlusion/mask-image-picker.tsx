@@ -1,3 +1,4 @@
+import { withCleanup } from "@orbit/react-hooks";
 import { useRef } from "react";
 import { ImagePlus } from "lucide-react";
 import { Button } from "@orbit/ui/button";
@@ -46,16 +47,21 @@ export function MaskImagePicker({
           if (!file) return;
           uploading(true);
           report("");
-          try {
-            const uploaded = await uploadImage(file);
-            const clean = document.createElement("img");
-            clean.setAttribute("src", uploaded.dataset.ankiSource!);
-            changeImage(clean.outerHTML);
-          } catch (e) {
-            report(e instanceof Error ? e.message : "Could not attach this image.");
-          } finally {
-            uploading(false);
-          }
+          await withCleanup(
+            async () => {
+              try {
+                const uploaded = await uploadImage(file);
+                const clean = document.createElement("img");
+                clean.setAttribute("src", uploaded.dataset.ankiSource!);
+                changeImage(clean.outerHTML);
+              } catch (e) {
+                report(e instanceof Error ? e.message : "Could not attach this image.");
+              }
+            },
+            () => {
+              uploading(false);
+            },
+          );
         }}
       />
     </header>

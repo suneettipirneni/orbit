@@ -1,7 +1,7 @@
 import { type DeckArt } from "@orbit/contracts";
 import { Text, View, StyleSheet } from "react-native";
 import { Svg, Defs, LinearGradient, Stop, Circle } from "react-native-svg";
-import { palette } from "../assets/cover-vectors.json";
+import { palette } from "./cover-art";
 import { Cover, CoverIcon, letteringStyle } from "./custom-cover";
 import { color } from "./ui";
 

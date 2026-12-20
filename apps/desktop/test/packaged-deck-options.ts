@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { waitForReviewer } from "./wait-for-reviewer.ts";
 import { verifyPresetAdvice } from "./preset-advice.ts";
 import { verifyUnusedPreset } from "./unused-preset.ts";
@@ -15,16 +16,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 import { chooseOption } from "./choose-option.ts";
 import { addPresetReviewHistory } from "./preset-review-history.ts";
 
 const directory = await mkdtemp(join(tmpdir(), "orbit-deck-options-"));
 const screenshots = process.env.ORBIT_SCREENSHOT_DIR;
-const executablePath = join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit");
 const launch = () =>
   _electron.launch({
-    executablePath,
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
   });
 try {
@@ -47,6 +46,7 @@ try {
   const app = await launch();
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     await page.getByRole("button", { name: "Astronomy", exact: true }).click();
     const trigger = page.getByRole("button", { name: "Deck options", exact: true });
     await trigger.waitFor();
@@ -186,6 +186,7 @@ try {
   const restarted = await launch();
   try {
     const page = await restarted.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     await page.getByRole("button", { name: "Astronomy", exact: true }).click();
     await page.getByRole("button", { name: "Deck options", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Deck options", exact: true });

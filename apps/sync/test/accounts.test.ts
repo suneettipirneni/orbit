@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { bind } from "../accounts/registry.ts";
 import { credential, manage, verifier } from "../pairing/grants.ts";
 import { accounts } from "./account-fixture.ts";
-import { fixture, grade, startRelay } from "./fixture.ts";
+import { openPage, fixture, grade, startRelay } from "./fixture.ts";
 
 test("Better Auth scopes collections, approvals and offline replay across sign-out and restart", async (t) => {
   const {
@@ -198,7 +198,7 @@ test(
     } = await accounts(t);
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({
+    const page = await openPage(cleanup, browser, {
       viewport: { width: 360, height: 780 },
       colorScheme: "light",
     });

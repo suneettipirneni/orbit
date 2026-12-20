@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
 import { readTemplateLayout } from "@orbit/collection/note-type-editors";
 import { editBrowserAppearance } from "./edit-browser-appearance.ts";
@@ -6,7 +7,6 @@ import { mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, type Locator } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedBrowserAppearance } from "../../../packages/collection/test/fixtures/browser-appearance.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-packaged-font-"));
@@ -14,11 +14,12 @@ try {
   const path = join(profile, "User 1", "collection.anki2");
   const { reverse, normal, cloze } = seedBrowserAppearance(path);
   const runtime = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await runtime.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const row = (id: number) => page.locator('[data-browser-row="' + id + '"]');
     const cell = (id: number, column: string) => row(id).locator('[data-column="' + column + '"]');

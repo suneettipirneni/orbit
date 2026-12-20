@@ -1,10 +1,10 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
-import { root } from "@orbit/collection";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-infinite-"));
 try {
@@ -19,11 +19,12 @@ try {
     }
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     await (await app.browserWindow(page)).evaluate((win) => win.setContentSize(1360, 900));
     const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -73,43 +74,26 @@ try {
       await button("Last result").click();
       await page.getByText("Result 400 of 400", { exact: true }).waitFor();
       await table.locator("[data-inspected=true]").waitFor();
-      await scroll.evaluate((el) => {
-        el.scrollTop = 0;
+      // Selection restoration can scroll back to the last card on the first frame.
+      await page.waitForFunction(() => {
+        const grid = document.querySelector("[data-loaded-rows]");
+        if (Number(grid?.getAttribute("data-loaded-rows")) >= 100) return true;
+        const viewport = grid?.querySelector(".browser-table")?.parentElement;
+        if (viewport) viewport.scrollTop = 0;
+        return false;
       });
-      await page.waitForFunction(
-        () =>
-          Number(document.querySelector("[data-loaded-rows]")?.getAttribute("data-loaded-rows")) >=
-          100,
-      );
       await button("First result").click();
       await page.getByText("Result 1 of 400", { exact: true }).waitFor();
       await table.locator("[data-inspected=true]").waitFor();
       if (mode === "Cards") {
         await table.locator('[data-index="0"]').getByRole("button").first().focus();
+        // Electron can start behind another window. Keyboard navigation
+        // needs the actual window focus as well as a focused DOM element.
+        await page.bringToFront();
+        await page.waitForFunction(() => document.hasFocus());
         for (let index = 1; index <= 65; index++) {
-          await page.keyboard.press("ArrowDown");
-          await page
-            .waitForFunction(
-              (index) =>
-                Number(
-                  document.activeElement?.closest("[data-index]")?.getAttribute("data-index"),
-                ) === index,
-              index,
-            )
-            .catch(async (error) => {
-              console.log(
-                "Keyboard index",
-                index,
-                await page.evaluate(() => ({
-                  active: document.activeElement?.outerHTML,
-                  row: document.activeElement?.closest("[data-index]")?.getAttribute("data-index"),
-                  loaded: document
-                    .querySelector("[data-loaded-rows]")
-                    ?.getAttribute("data-loaded-rows"),
-                })),
-              );
-              throw error;
-            });
+          await page.keyboard.press("ArrowDown", { delay: 50 });
+          await table.locator(`[data-index="${index}"] button[tabindex="0"]:focus`).waitFor();
         }
       }
     }

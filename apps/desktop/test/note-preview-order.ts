@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { verifyPreviewReplay, verifyPreviewClose } from "./preview-shortcuts.ts";
 import { verifyCheckedPreview } from "./preview-navigation.ts";
 import assert from "node:assert/strict";
@@ -5,7 +6,6 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, type Request } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-note-preview-"));
@@ -13,11 +13,12 @@ try {
   await mkdir(join(profile, "User 1"));
   const ids = seedSidebar(join(profile, "User 1", "collection.anki2"));
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await button("Card browser").click();

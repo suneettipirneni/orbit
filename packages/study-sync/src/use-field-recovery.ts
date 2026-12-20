@@ -1,8 +1,10 @@
-import { useAsyncRead } from "@orbit/react-hooks";
+import { useAsyncRead, withCleanup } from "@orbit/react-hooks";
 import { useMediaStatus, useMutation } from "@orbit/sync-client/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Commands } from "@orbit/contracts";
 import { useAttachmentHistory } from "./use-attachment-history.ts";
+
+const loadAttachments = () => import("./field-attachments.ts");
 
 type Selection = Commands["copyRetainedAttachment"]["input"];
 export interface RecoveryHost {
@@ -18,7 +20,7 @@ export interface RecoveryField {
 }
 
 async function inspect(html: string) {
-  const { fieldFiles } = await import("./field-attachments.ts");
+  const { fieldFiles } = await loadAttachments();
   return fieldFiles(html);
 }
 
@@ -51,14 +53,17 @@ export function useFieldVersions(host: RecoveryHost, field: RecoveryField, name:
   }, [field.html]);
   const copy = useMutation(async (choice: Omit<Selection, "name">) => {
     field.busy(true);
-    try {
-      const { relinkField } = await import("./field-attachments.ts");
-      const filename = await host.copy({ ...choice, name });
-      if (latest.current !== field.html) throw Error("The field changed while copying.");
-      field.change(relinkField(field.html, name, filename));
-    } finally {
-      field.busy(false);
-    }
+    await withCleanup(
+      async () => {
+        const { relinkField } = await loadAttachments();
+        const filename = await host.copy({ ...choice, name });
+        if (latest.current !== field.html) throw Error("The field changed while copying.");
+        field.change(relinkField(field.html, name, filename));
+      },
+      () => {
+        field.busy(false);
+      },
+    );
   });
   return { ...history, copy };
 }

@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
-import { palette, scenes } from "../assets/cover-vectors.json";
+import { palette, scenes } from "./cover-art";
 import { cards, due, type Deck } from "./collection";
 import { CoverBackground } from "./cover-background";
 import { CoverIcon } from "./custom-cover";

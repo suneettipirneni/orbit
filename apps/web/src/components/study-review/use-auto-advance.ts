@@ -13,7 +13,8 @@ interface Options {
 
 /** One action per rendered side; audio may postpone a deadline but never restarts it. */
 export function useAutoAdvance(options: Options) {
-  const advance = useEffectEvent(() => {
+  const advance = useEffectEvent((answer: boolean) => {
+    if (options.answer !== answer) return true;
     // A media update may have invalidated the last readiness check
     // since this timer was armed. Recheck before any automatic action.
     if (!options.enabled || !options.ready) return false;
@@ -45,7 +46,7 @@ export function useAutoAdvance(options: Options) {
     if (!options.enabled || !options.ready || options.seconds <= 0) return;
     const deadline = performance.now() + options.seconds * 1000;
     const timer = window.setInterval(() => {
-      if (performance.now() >= deadline && advance()) window.clearInterval(timer);
+      if (performance.now() >= deadline && advance(options.answer)) window.clearInterval(timer);
     }, 50);
     return () => window.clearInterval(timer);
   }, [options.enabled, options.ready, options.answer, options.seconds]);

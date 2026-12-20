@@ -1,3 +1,4 @@
+import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import { chooseOption } from "./choose-option.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -37,11 +38,12 @@ const runtime = await _electron.launch({
   executablePath: packaged
     ? join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit")
     : createRequire(import.meta.url)("electron"),
-  args: packaged ? [] : [join(root, "apps/desktop")],
+  args: packaged ? [] : [electronEntry],
   env: { ...process.env, ORBIT_DATA_DIR: base } as Record<string, string>,
 });
 try {
   const page = await runtime.firstWindow();
+  await using _coverage = await rendererCoverage(page);
   page.setDefaultTimeout(12000);
   await page.getByRole("heading", { name: "Study queue" }).waitFor();
   assert.deepEqual(await readdir(staging), [], "recover a previous interrupted import");

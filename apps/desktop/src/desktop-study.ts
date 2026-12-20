@@ -1,3 +1,4 @@
+import type { CommandHandlers } from "./command-handlers.ts";
 import type { BrowserWindow } from "electron";
 import { setTimeout as delay } from "node:timers/promises";
 import { ratingFeedbackMs } from "@orbit/contracts/study-review";
@@ -180,83 +181,58 @@ export function desktopStudy({
     await show(s);
     return null;
   }
-  type StudyInputs = {
-    [K in keyof Commands]: { command: K; input: Commands[K]["input"] };
-  }[keyof Commands];
-  async function route(request: StudyInputs) {
-    const { command, input } = request;
-    switch (command) {
-      case "native":
-        return start(input.deckId);
-      case "studyQueue":
-        return queue(input);
-      case "applyStudyScheduling": {
-        const s = current(input.id);
-        const ready = await turns.transform(s, input);
-        current(input.id);
-        return ready;
+  const handlers: CommandHandlers = {
+    native: (input) => start(input.deckId),
+    studyQueue: queue,
+    async applyStudyScheduling(input) {
+      const s = current(input.id);
+      const ready = await turns.transform(s, input);
+      current(input.id);
+      return ready;
+    },
+    async studyGradeResult(input) {
+      return session?.gradeResult(input) ?? null;
+    },
+    buryStudyCard: advance,
+    gradeStudyCard: advance,
+    async endStudySession(input) {
+      const s = current(input.id);
+      if (!s.finished) await finish(s, true);
+      return null;
+    },
+    async showStudyInfo(input) {
+      current(input.id);
+      showInfo(input.position);
+      return null;
+    },
+    async editReviewNote(input) {
+      const s = current(input.id);
+      if (!s.card) throw Error("Wait for the current card to load.");
+      workspaceEvent("editReviewNote", { sessionId: s.id, cardId: s.card.cardId });
+      return null;
+    },
+    async returnToReview(input) {
+      if (session?.id === input.sessionId && session.card?.cardId === input.cardId) {
+        viewer.focus();
+        viewer.refresh();
       }
-      case "studyGradeResult":
-        return session?.gradeResult(input) ?? null;
-      case "buryStudyCard":
-      case "gradeStudyCard":
-        return advance(input);
-      case "endStudySession": {
-        const s = current(input.id);
-        if (!s.finished) await finish(s, true);
-        return null;
-      }
-      case "showStudyInfo":
-        current(input.id);
-        showInfo(input.position);
-        return null;
-      case "editReviewNote": {
-        const s = current(input.id);
-        if (!s.card) throw Error("Wait for the current card to load.");
-        workspaceEvent("editReviewNote", { sessionId: s.id, cardId: s.card.cardId });
-        return null;
-      }
-      case "returnToReview":
-        if (session?.id === input.sessionId && session.card?.cardId === input.cardId) {
-          viewer.focus();
-          viewer.refresh();
-        }
-        return null;
-      case "reviewCardInfo": {
-        const id = input.position === "current" ? session?.card?.cardId : session?.previous;
-        return id ? scheduler("cardInfo", { cardId: id }) : null;
-      }
-      case "reviewSummary":
-        return turns.summary(current());
-      case "reviewSummaryAction":
-        return summaryAction(input);
-      default:
-        throw Error("Unknown study action.");
-    }
-  }
-  const actions = new Set<keyof Commands>([
-    "studyQueue",
-    "applyStudyScheduling",
-    "gradeStudyCard",
-    "studyGradeResult",
-    "buryStudyCard",
-    "endStudySession",
-    "editReviewNote",
-    "returnToReview",
-    "reviewCardInfo",
-    "reviewSummary",
-    "reviewSummaryAction",
-    "showStudyInfo",
-  ]);
+      return null;
+    },
+    async reviewCardInfo(input) {
+      const id = input.position === "current" ? session?.card?.cardId : session?.previous;
+      return id ? scheduler("cardInfo", { cardId: id }) : null;
+    },
+    reviewSummary: () => turns.summary(current()),
+    reviewSummaryAction: summaryAction,
+  };
   const call: Call = (command, input) => {
-    if (
-      !(command === "native" && "action" in input && input.action === "study") &&
-      !actions.has(command)
-    )
+    const handle = handlers[command];
+    if (!handle || (command === "native" && !("action" in input && input.action === "study")))
       return scheduler(command, input);
-    const next = pending.then(() => route({ command, input } as StudyInputs));
+    // Preserve order even when a preceding renderer action rejected.
+    const next = pending.then(() => handle(input));
     pending = next.catch(() => {});
-    return next as Promise<Commands[typeof command]["output"]>;
+    return next;
   };
   // Coalesce workspace changes until the next face is ready. A background
   // note edit should neither revalidate the turn nor put a deck tree read

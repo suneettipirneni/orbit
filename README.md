@@ -200,6 +200,58 @@ pnpm test:mac
 
 `pnpm check` runs oxfmt, Oxlint and TypeScript. The signed-app regression launches a disposable profile, opens the Electron reviewer, edits and grades a card, checks its persisted rating, inspects the process tree and verifies shutdown. The diagnostic suite also compares results against upstream Anki. Developers running those optional comparisons and fixture-based tests can install uv and run `pnpm setup:compatibility`.
 
+### CI and caching
+
+[Orbit CI and Mac releases](.github/workflows/mac.yml) runs on PRs, pushes to
+`main` and `next`, and stable version tags. Format, lint, type checking, Rust
+tests, the Expo compiler probe, deck artwork and tooling tests run as independent
+Linux jobs. The compiler and artwork checks bundle workspace source directly.
+Turbo tracks transitive source changes through `^sources` without building native code.
+
+The Apple silicon build runs in parallel with those checks. Workspace tests
+reuse the native Anki addon, SQLite extension and relay. Desktop tests also
+need the AppKit sidebar and web bundle. Each suite has its own job.
+Changes to packaging and updates also exercise the installer and upgrade with
+a disposable key. See [stable releases](apps/site/README.md#publishing-a-mac-release).
+
+Run the same graphs locally with Node 24, the pinned pnpm, Rust 1.99 and the
+[coverage prerequisites](#line-coverage). Run `node packages/anki-core/native/build.ts --prepare-only`
+on a fresh checkout before running tests from restored build artifacts.
+
+```sh
+pnpm exec turbo run '//#format:check' '//#lint' check 'orbit-rust#lint' --continue
+cargo fmt --all -- --check
+pnpm exec turbo run build test '@orbit/mobile#test:compiler' '@orbit/desktop#test:covers' '//#test:tooling' --concurrency=3 --continue
+```
+
+Turbo discovers the relay, engine and SQLite crate through the root Cargo
+workspace and lockfile. Cargo builds their dependency closures. The native
+Anki addon retains a separate lockfile for its patched dependencies. Update
+the Rust input lists in `turbo.json` when adding a crate or an external build
+input. Inspect `pnpm exec turbo run build test --dry=json` to check dependencies
+and hashes. Use `--force` to rerun tests against a changed local environment.
+
+Actions restores downloads, compiled Rust dependencies and Turbo results
+across runs within GitHub's cache scope. Task hashes account for source,
+dependencies and toolchains. Within a run, the `mac-build` artifact carries
+the current build's Turbo entries to tests, packaging and the extra `next`
+integrations. Each job restores its own dependency graph. The build and test
+caches retain only their own results. Packaging signs a fresh app and only
+the publishing job can write a release. Private keys are never cached.
+
+### Line coverage
+
+The [full report](.github/workflows/coverage.yml) runs weekly and on demand.
+The job summary includes per-workspace and combined line counts. Download
+the coverage artifact for details. Aim for 90% as a guideline. Coverage
+percentages do not gate a PR or release.
+
+Run `pnpm coverage` on a Mac with the normal build dependencies, `pnpm setup:compatibility`, Chrome, Playwright Chromium (`pnpm --filter @orbit/site exec playwright-core install chromium`) and `rustup component add llvm-tools-preview`. The full run opens disposable Electron and browser profiles. Avoid packaging during the run because it temporarily builds hidden source maps.
+
+- `pnpm coverage:js` runs Node, sync browser and desktop scenarios. Read the per-workspace counts in `coverage/report/lines.json`. Use `coverage/report/index.html` for individual ranges. A shared module may appear under both Node and a browser bundle in the HTML. The line totals count each source line once and require full coverage in at least one runtime.
+- `pnpm coverage:rust` runs the sync crates, relay integration tests and Node suites against an instrumented native Anki addon. See `coverage/rust/lines.txt` and `coverage/native/lines.txt`.
+- The full command combines the counts in `coverage/summary.json`. This measures application and package JS/TS, including unimported modules, and LLVM lines from the tested Rust targets. Swift, platform-only Rust, build tools, test harnesses, benchmarks and third-party code remain outside the totals. Mobile screen tests mount React against the native collection addon. They substitute host controls, navigation, and platform services, so coverage does not verify iOS layout or gestures. Run `pnpm --filter @orbit/mobile test` after building the addon to repeat them.
+
 ## Runtime and design status
 
 Orbit pins Anki’s Rust core in `packages/anki-core/native/build.ts`. The aqt archive supplies browser assets such as MathJax at build time. Python and Qt are not part of the app runtime; historical comparison tools live under test directories. Desktop custom JavaScript scheduling runs inside the isolated card frame, with native validation before grading; Node SDK callers use the bounded QuickJS runner, and the image-occlusion editor supports polygon, text and rotated masks. See the current [feature inventory](docs/feature-parity.md), [browser parity audit](docs/browser-parity.md), and [custom scheduling compatibility notes](docs/custom-scheduling.md) for implementation evidence and remaining limits. V1 covers the local desktop app; add-ons, AnkiWeb integration and mobile apps are deferred to V2. The [visual release review](docs/visual-release-review.md) records the latest inspected surfaces and corrections; generated screenshot galleries remain local artifacts. See the [Foundation Models research memo](docs/research/apple-foundation-models.md) for local assistance on Apple silicon.

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { fixture, grade } from "./fixture.ts";
+import { openPage, fixture, grade } from "./fixture.ts";
 
 // Only one person is studying. The phone has already closed by the
 // time the browser starts, so no live connection to it can help.
@@ -50,7 +50,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({
+    const page = await openPage(cleanup, browser, {
       reducedMotion: "reduce",
       viewport: { width: 1500, height: 950 },
     });

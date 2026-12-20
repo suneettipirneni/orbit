@@ -16,6 +16,11 @@ export function collectionReads(call: Call) {
   }
   return {
     run,
+    /**
+     * The callback may run twice when the revision or study day changes.
+     * Keep it read-only. Request includeRevision for reads that combine
+     * several snapshots, and includeStudyTiming for scheduler day boundaries.
+     */
     current<T>(
       read: (
         databasePath: string,

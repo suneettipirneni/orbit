@@ -1,18 +1,19 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 
 const profile = await mkdtemp(join(tmpdir(), "orbit-day-refresh-"));
 try {
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(7000);
     // Empty profiles show the first-session card until a review exists.
     await page.getByRole("heading", { name: "Study queue", exact: true }).waitFor();

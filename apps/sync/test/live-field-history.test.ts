@@ -1,3 +1,4 @@
+import { openPage } from "./fixture.ts";
 import assert from "node:assert/strict";
 import { existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +45,7 @@ for (const elsewhere of [false, true]) {
       const browser = await chromium.launch({ channel: "chrome", headless: true });
       cleanup.push(() => browser.close());
       const context = await browser.newContext({ reducedMotion: "reduce" });
-      const page = await context.newPage();
+      const page = await openPage(cleanup, context);
       page.setDefaultTimeout(6500);
       let release!: () => void;
       const blocked = new Promise<void>((resolve) => {

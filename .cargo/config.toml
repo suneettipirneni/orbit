@@ -1,0 +1,3 @@
+# Keep the relay at the path used by desktop, worker and device fixtures.
+[build]
+target-dir = "apps/sync/target"

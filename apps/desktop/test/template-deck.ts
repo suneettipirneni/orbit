@@ -1,3 +1,4 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { verifyQuitGuard } from "./verify-quit-guard.ts";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -5,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { openAnkiCollection } from "@orbit/anki-renderer/node";
-import { root } from "@orbit/collection";
 import { readTemplateLayout } from "@orbit/collection/note-type-editors";
 import { seedBrowserAppearance } from "../../../packages/collection/test/fixtures/browser-appearance.ts";
 import { chooseOption } from "./choose-option.ts";
@@ -16,11 +16,12 @@ try {
   const { reverse } = seedBrowserAppearance(path);
   const destination = "Vocabulary::Production";
   const runtime = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await runtime.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(8000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await button("Note types").click();

@@ -250,3 +250,30 @@ test("a commit signaled inside the first local read invalidates that read", asyn
   await page.ready;
   assert.equal(page.getSnapshot(), 1);
 });
+
+test("an undefined rejection still requires a clean baseline before projecting commits", async () => {
+  const client = createSyncClient();
+  let commit;
+  let reads = 0;
+  const page = client.preload({
+    key: "failed-baseline",
+    initialErrorValue: 0,
+    observe(notify) {
+      commit = notify;
+      return () => {};
+    },
+    load() {
+      return ++reads === 1 ? Promise.reject(undefined) : 10;
+    },
+  });
+  await page.ready;
+  assert.equal(page.getSnapshot(), 0);
+  commit((value) => value + 1);
+  assert.equal(page.getSnapshot(), 0);
+  await page.refresh();
+  assert.equal(reads, 2);
+  assert.equal(page.getSnapshot(), 10);
+  commit((value) => value + 1);
+  assert.equal(page.getSnapshot(), 11);
+  client.dispose();
+});

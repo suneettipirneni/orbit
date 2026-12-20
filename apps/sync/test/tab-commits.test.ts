@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
 import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
-import { fixture } from "./fixture.ts";
+import { openPage, fixture } from "./fixture.ts";
 
 const options = { skip: !process.env.ORBIT_SYNC_BROWSER, timeout: 30000 };
 const button = (page: Page, name: string) =>
@@ -60,7 +60,7 @@ async function tabs(t: TestContext) {
   context.setDefaultTimeout(7000);
   const errors: string[] = [];
   async function open() {
-    const page = await context.newPage();
+    const page = await openPage(cleanup, context);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(api.url);
     await button(page, "Start studying Default").waitFor();

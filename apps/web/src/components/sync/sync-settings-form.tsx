@@ -60,7 +60,7 @@ export function SyncSettingsForm({
             (!/^https?:\/\//i.test(url) || !URL.canParse(url) || /[\s\\]/.test(url))
           ) {
             (fields.namedItem("endpoint") as HTMLInputElement).focus();
-            throw new Error("Enter an HTTP or HTTPS server URL.");
+            return setError("Enter an HTTP or HTTPS server URL.");
           }
           const intervalInvalid =
             !Number.isSafeInteger(settings.periodicMinutes) || settings.periodicMinutes < 0;
@@ -70,7 +70,7 @@ export function SyncSettingsForm({
                 intervalInvalid ? "periodicMinutes" : "timeoutSeconds",
               ) as HTMLInputElement
             ).focus();
-            throw new Error(
+            return setError(
               intervalInvalid
                 ? "Enter a media interval of 0 or more whole minutes."
                 : "Enter a timeout from 30 to 99,999 whole seconds.",

@@ -1,7 +1,7 @@
 import { defaultDeckArt, type DeckArt } from "@orbit/contracts";
 import { Image, Text, View, type ColorValue, type TextStyle } from "react-native";
 import { CoverVector } from "./cover-vector";
-import { icons, palette, scenes } from "../assets/cover-vectors.json";
+import { icons, palette, scenes } from "./cover-art";
 import { CoverBackground } from "./cover-background";
 import { compactCoverTone, defaultTone } from "./cover-art";
 

@@ -1,3 +1,4 @@
+import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { rangeScroll } from "./browser-range-scroll.ts";
 import assert from "node:assert/strict";
@@ -115,11 +116,12 @@ try {
     executablePath: packaged
       ? join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit")
       : createRequire(import.meta.url)("electron"),
-    args: packaged ? [] : [join(root, "apps/desktop")],
+    args: packaged ? [] : [electronEntry],
     env: { ...process.env, ORBIT_DATA_DIR: dir } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(12000);
     await page.getByRole("button", { name: "Card browser", exact: true }).click();
     await verifyRanges(page, "Cards");

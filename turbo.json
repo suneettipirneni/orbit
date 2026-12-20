@@ -1,8 +1,90 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
+  "futureFlags": {
+    "experimentalCargoWorkspaces": true
+  },
+  "globalDependencies": ["tsconfig.base.json", "pnpm-workspace.yaml"],
+  "globalEnv": ["ORBIT_TOOLCHAIN"],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
-    "check": { "dependsOn": ["^check"] },
-    "test": { "dependsOn": ["^build"], "cache": false }
-  }
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "check": {
+      "dependsOn": ["^check"]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "env": ["ORBIT_*", "PLAYWRIGHT_*"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/uv.lock", "$TURBO_ROOT$/pyproject.toml"]
+    },
+    "orbit-sync#build": {
+      "dependsOn": [],
+      "outputs": [],
+      "inputs": [
+        "$TURBO_ROOT$/Cargo.lock",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/.cargo/config.toml",
+        "Cargo.toml",
+        "src/**",
+        "build.rs",
+        "$TURBO_ROOT$/packages/sync-engine/Cargo.toml",
+        "$TURBO_ROOT$/packages/sync-engine/src/**"
+      ]
+    },
+    "orbit-rust#check": {
+      "dependsOn": [],
+      "inputs": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/config.toml",
+        "{apps/sync,packages/sync-engine,packages/sync-client/sqlite}/{Cargo.toml,build.rs,src/**,tests/**,examples/**}"
+      ]
+    },
+    "orbit-rust#test": {
+      "dependsOn": [],
+      "inputs": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/config.toml",
+        "{apps/sync,packages/sync-engine,packages/sync-client/sqlite}/{Cargo.toml,build.rs,src/**,tests/**,examples/**}"
+      ]
+    },
+    "@orbit/sync-server#test": {
+      "dependsOn": ["build", "orbit-sync#build"],
+      "env": ["ORBIT_*", "PLAYWRIGHT_*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/uv.lock",
+        "$TURBO_ROOT$/apps/desktop/src/**",
+        "$TURBO_ROOT$/apps/mobile/modules/**"
+      ]
+    },
+    "//#lint": {},
+    "//#format:check": {},
+    "//#test:tooling": {
+      "inputs": ["scripts/coverage/**", "scripts/ci/**"]
+    },
+    "sources": {
+      "dependsOn": ["^sources"]
+    },
+    "@orbit/mobile#test:compiler": {
+      "dependsOn": ["^sources"],
+      "env": ["EXPO_*"]
+    },
+    "@orbit/desktop#test:covers": {
+      "dependsOn": ["^sources"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/mobile/assets/cover-vectors.json"]
+    },
+    "orbit-rust#lint": {
+      "dependsOn": [],
+      "inputs": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/config.toml",
+        "{apps/sync,packages/sync-engine,packages/sync-client/sqlite}/{Cargo.toml,build.rs,src/**,tests/**,examples/**}"
+      ]
+    }
+  },
+  "globalPassThroughEnv": ["RUSTUP_TOOLCHAIN", "CARGO_HOME", "RUSTUP_HOME"]
 }

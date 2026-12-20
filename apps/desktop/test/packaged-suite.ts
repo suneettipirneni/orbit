@@ -1,0 +1,62 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+// Run each scenario in a fresh process. They share the packaged app and must run serially.
+const scenarios = [
+  ["packaged-collection.ts"],
+  ["packaged-workspace.ts"],
+  ["packaged-deck-options.ts"],
+  ["finder-open.ts"],
+  ["electron-transfers.ts", "--packaged"],
+  ["browser-tag-catalog.ts"],
+  ["browser-appearance.ts"],
+  ["browser-toolbar.ts"],
+  ["redesigned-workspace.ts"],
+  ["browser-toggles.ts"],
+  ["browser-action-shortcuts.ts"],
+  ["browser-inline-editor.ts"],
+  ["browser-row-drag.ts"],
+  ["card-deck-drag.ts"],
+  ["browser-infinite.ts"],
+  ["browser-row-range.ts", "--packaged"],
+  ["template-deck.ts"],
+  ["browser-go.ts"],
+  ["browser-sidebar.ts"],
+  ["note-preview-order.ts"],
+  ["preview-browser-pages.ts"],
+  ["browser-mode-selection.ts"],
+  ["card-distributions.ts"],
+  ["hourly-reviews.ts"],
+  ["due-forecast.ts"],
+  ["study-day-refresh.ts"],
+  ["image-occlusion.ts"],
+  ["fsrs-simulation.ts"],
+  ["preset-subdecks.ts"],
+  ["limit-policies.ts"],
+  ["delete-note-type.ts"],
+  ["latex-settings.ts"],
+  ["restore-note-type.ts"],
+  ["review-timer.ts"],
+  ["packaged-controls.ts"],
+  ["auto-advance.ts"],
+  ["auto-advance-audio.ts"],
+  ["auto-advance-typing.ts"],
+  ["auto-advance-audio.ts", "no-wait"],
+  ["custom-scheduling.ts"],
+  ["custom-scheduling.ts", "--fsrs"],
+  ["custom-scheduling-recovery.ts"],
+  ["batch-optimization.ts"],
+  ["card-network-settings.ts"],
+  ["custom-scheduling-recovery.ts", "--loop"],
+  ["card-network-runtime.ts"],
+  ["review-content.ts"],
+  ["profile-manager.ts"],
+  ["profile-switch.ts"],
+  ["profile-active.ts"],
+  ["profile-relaunch.mjs"],
+] as const;
+
+for (const [file, ...args] of scenarios) {
+  const script = fileURLToPath(new URL(file, import.meta.url));
+  execFileSync(process.execPath, [script, ...args], { stdio: "inherit" });
+}

@@ -1,19 +1,13 @@
+import type { RouteResult } from "../route-context.ts";
+import { isRecord, validId } from "../validation.ts";
 import type { Call, Commands } from "@orbit/contracts";
 import { validOperationTicket } from "../operation-ticket.ts";
 
 type States = Commands["applyStudyScheduling"]["input"]["states"];
 
 function validStates(value: unknown): value is States {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const states = value as Record<string, unknown>;
-  return ["current", "again", "hard", "good", "easy"].every((key) => {
-    const state = states[key];
-    return !!state && typeof state === "object" && !Array.isArray(state);
-  });
-}
-
-function validId(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+  if (!isRecord(value)) return false;
+  return ["current", "again", "hard", "good", "easy"].every((key) => isRecord(value[key]));
 }
 
 function validRating(value: unknown): value is 1 | 2 | 3 | 4 {
@@ -28,7 +22,7 @@ export function routeStudy(
   desktop: boolean,
   command: string,
   input?: Record<string, unknown>,
-) {
+): RouteResult {
   if (!desktop && command === "startWebStudy" && validId(input?.deckId))
     return call(command, { deckId: input.deckId });
   if (desktop) {

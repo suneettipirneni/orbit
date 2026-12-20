@@ -1,10 +1,10 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import { expandSidebar } from "./expand-sidebar.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { seedSidebar } from "../../../packages/collection/test/fixtures/browser-sidebar.ts";
 import { verifySidebarManagement } from "./sidebar-management.ts";
 import { verifySidebarDrag } from "./sidebar-drag.ts";
@@ -14,11 +14,12 @@ try {
   await mkdir(join(profile, "User 1"));
   const ids = seedSidebar(join(profile, "User 1", "collection.anki2"), true);
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: profile } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(7000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const tree = page.getByRole("tree", { name: "Browser sources" });
@@ -77,6 +78,8 @@ try {
     await button("Cards").click();
     await page.getByText("1 matching card", { exact: true }).waitFor();
     assert.match(await search.inputValue(), /card:2/);
+    await page.getByRole("grid", { name: "Cards" }).waitFor();
+    await item("Natural history").waitFor();
     await expandSidebar(page);
     await item("Geology").click();
     await page.getByText("3 matching cards", { exact: true }).waitFor();

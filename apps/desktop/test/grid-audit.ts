@@ -92,11 +92,12 @@ export async function verifyGrid(page: Page, directory: string) {
   assert.ok(
     Math.abs(headerTop - (await header.evaluate((el) => el.getBoundingClientRect().top))) < 1,
   );
-  await viewport.evaluate((el) => (el.scrollTop = 0));
+  await scrollBrowser(page, "start");
   await page.keyboard.press("Escape");
-  await rows.nth(1).getByRole("checkbox").click();
-  await rows
-    .nth(4)
+  // Virtualization can change the mounted row offsets between clicks.
+  await grid.locator('tr[data-index="1"]').getByRole("checkbox").click();
+  await grid
+    .locator('tr[data-index="4"]')
     .getByRole("checkbox")
     .click({ modifiers: ["Shift"] });
   await page.getByText("4 selected", { exact: true }).waitFor();

@@ -7,7 +7,7 @@ import test from "node:test";
 import { chromium } from "playwright-core";
 import { startWorkspaceEngine } from "../../../packages/collection/src/native/engine.ts";
 import { listen } from "../../api/src/server.ts";
-import { fixture, startRelay } from "./fixture.ts";
+import { openPage, fixture, startRelay } from "./fixture.ts";
 
 // Damage one byte in a stopped, disposable server. Keep the IDs intact.
 // The history checkpoint still matches, but the receiving device cannot
@@ -48,7 +48,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(7000);
     let attempts = 0;
     page.on("request", (req) => {

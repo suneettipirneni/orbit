@@ -10,11 +10,11 @@
 // failed. None of these responses is an ordered decision about a grade.
 // Keep the original encrypted queue until a successful replay.
 
-import type { SyncRecovery } from "../session/types.ts";
+import type { RecoveryReason } from "../session/types.ts";
 
 export class RelayPause extends Error {
-  readonly reason: SyncRecovery;
-  constructor(message: string, reason: SyncRecovery) {
+  readonly reason: RecoveryReason;
+  constructor(message: string, reason: RecoveryReason) {
     super(message);
     this.reason = reason;
   }

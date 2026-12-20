@@ -47,7 +47,7 @@ fn media_encoding_round_trips_and_invalid_requests_do_not_append() {
         encoding: page.encoding,
         packets: vec![Packet {
             id: packet(1).id,
-            body: page.changes[0].body.take().unwrap(),
+            body: page.changes[0].body().unwrap().to_owned(),
         }],
         ..request()
     };
@@ -192,7 +192,7 @@ fn an_id_cannot_be_reused_with_different_bytes() {
     assert_eq!(exchange(&log, retry).err(), Some(StatusCode::CONFLICT));
     let original = exchange(&log, request()).unwrap();
     assert_eq!(original.head, 1);
-    assert_eq!(original.changes[0].body.as_ref(), Some(&packet(1).body));
+    assert_eq!(original.changes[0].body(), Some(packet(1).body.as_str()));
 }
 
 #[test]
@@ -242,7 +242,7 @@ fn packed_snapshot_preserves_binary_bodies_and_rejects_broken_history() {
         first.checkpoints.unwrap().head,
         retry.checkpoints.unwrap().head
     );
-    assert_eq!(first.changes[0].body, retry.changes[0].body);
+    assert_eq!(first.changes[0].payload, retry.changes[0].payload);
     assert_eq!(
         exchange(
             &log,

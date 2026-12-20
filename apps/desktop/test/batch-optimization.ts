@@ -1,9 +1,9 @@
+import { desktopLaunch, rendererCoverage } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 import { seedHistory } from "../../../packages/collection/test/fsrs-history.ts";
 
@@ -36,11 +36,12 @@ try {
     core.close();
   }
   const app = await _electron.launch({
-    executablePath: join(root, "apps/desktop/dist/Orbit.app/Contents/MacOS/Orbit"),
+    ...desktopLaunch,
     env: { ...process.env, ORBIT_DATA_DIR: directory } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(10000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await button("Default").click();

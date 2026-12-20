@@ -1,3 +1,4 @@
+import { rendererCoverage } from "./renderer-coverage.ts";
 import { readEditableNote } from "@orbit/collection/editable-note";
 import { verifySourceDialog } from "./source-code-audit.ts";
 import { verifyFontFamilyField } from "./font-family-field.ts";
@@ -30,6 +31,7 @@ try {
     });
     try {
       const page = await browser.newPage({ viewport: { width: 1240, height: 800 } });
+      await using _coverage = await rendererCoverage(page);
       page.setDefaultTimeout(12000);
       await page.context().grantPermissions(["microphone"], { origin: new URL(server.url).origin });
       await page.goto(server.url);
@@ -102,8 +104,9 @@ try {
       assert.ok(await front.isHidden());
       assert.ok(await back.locator("img").isVisible());
       await dialog.screenshot({ path: join(directory, "expanded-field.png") });
+      await back.focus();
       await page.keyboard.press("Escape");
-      assert.ok(await front.isVisible());
+      await front.waitFor({ state: "visible" });
       await back.focus();
       await dialog.getByRole("button", { name: "Preview back", exact: true }).click();
       await page

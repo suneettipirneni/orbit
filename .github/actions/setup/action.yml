@@ -1,0 +1,107 @@
+name: Prepare Orbit
+description: Install pinned tools and restore platform-specific downloads and Turbo tasks
+inputs:
+  lane:
+    description: Cache namespace for Turbo results. Omit when consuming only the build artifact.
+  cargo:
+    description: Restore compiled Rust dependencies for Cargo tasks
+    default: "false"
+  fixtures:
+    description: Mac prerequisites for build, workspace tests, desktop tests or packaging
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Resolve toolchain
+      id: tools
+      shell: bash
+      run: |
+        npm install -g "$(node -p "require('./package.json').packageManager")"
+        rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
+        export RUSTUP_TOOLCHAIN=1.99.0
+        echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+        # Turbo hashes this Cargo input. Match rust-cache even on runners
+        # that only download compiled artifacts and skip the Cargo cache.
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+        echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+        host="$(uname -sm)-$(node -v)-$(rustc -V | cut -d' ' -f2)"
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          command -v protoc || brew install protobuf
+          host="$host-$(xcodebuild -version | tail -1)-$(protoc --version)"
+        fi
+        echo "ORBIT_TOOLCHAIN=$host" >> "$GITHUB_ENV"
+        echo "key=$(echo "$host" | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+    - name: Restore package downloads
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ steps.tools.outputs.store }}
+        key: deps-v1-${{ steps.tools.outputs.key }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+        restore-keys: deps-v1-${{ steps.tools.outputs.key }}-
+    - name: Restore Cargo registry and compiled dependencies
+      if: inputs.cargo == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      with:
+        shared-key: orbit-${{ steps.tools.outputs.key }}
+        cache-bin: false
+        workspaces: |
+          . -> apps/sync/target
+        cache-directories: packages/anki-core/native/target/release
+    # Actions caches are immutable. Seed a new snapshot with the previous
+    # successful one. Turbo decides which individual task outputs are valid.
+    - name: Restore Turbo results
+      if: inputs.lane != ''
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: .turbo/cache
+        key: turbo-v1-${{ inputs.lane }}-${{ steps.tools.outputs.key }}-${{ github.sha }}
+        restore-keys: turbo-v1-${{ inputs.lane }}-${{ steps.tools.outputs.key }}-
+    - name: Install workspace
+      id: workspace
+      shell: bash
+      run: |
+        pnpm install --frozen-lockfile
+        # The global pnpm store may already contain the installed Electron
+        # runtime. In that case there is no separate ZIP to restore or save.
+        if [[ ! -s apps/desktop/node_modules/electron/path.txt ]]; then
+          echo "needs-electron=true" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Restore pinned Anki sources
+      if: inputs.fixtures == 'build' || inputs.fixtures == 'workspace'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: packages/anki-core/.cache
+        key: anki-v1-${{ steps.tools.outputs.key }}-${{ hashFiles('packages/anki-core/native/*.ts') }}
+    - name: Restore Mac test dependencies
+      if: inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/Library/Caches/ms-playwright
+          ~/.cache/uv
+        key: fixtures-v2-${{ steps.tools.outputs.key }}-${{ hashFiles('uv.lock', 'pnpm-lock.yaml') }}
+    - name: Prepare native and browser fixtures
+      if: inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace'
+      shell: bash
+      run: |
+        command -v uv || brew install uv
+        uv sync --locked --no-install-project --python 3.13
+        pnpm --filter @orbit/desktop exec playwright-core install chromium
+    - name: Restore Electron download
+      if: steps.workspace.outputs.needs-electron == 'true' && (inputs.fixtures == 'package' || inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace')
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: .turbo/electron
+        key: electron-v1-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Install Electron
+      if: inputs.fixtures == 'package' || inputs.fixtures == 'desktop' || inputs.fixtures == 'workspace'
+      shell: bash
+      env:
+        electron_config_cache: ${{ github.workspace }}/.turbo/electron
+      run: node apps/desktop/node_modules/electron/install.js
+    - name: Prepare upstream protos for writer inventory tests on a cache hit
+      if: inputs.fixtures == 'workspace'
+      shell: bash
+      run: node packages/anki-core/native/build.ts --prepare-only

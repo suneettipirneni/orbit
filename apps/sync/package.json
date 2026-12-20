@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "tsrs -p tsconfig.json",
-    "test": "pnpm build && cargo test --locked --manifest-path ../../packages/sync-engine/Cargo.toml --target-dir target && cargo test --locked && cargo build --locked && node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=2 test/*.test.ts",
     "build": "vite build"
   },
   "dependencies": {

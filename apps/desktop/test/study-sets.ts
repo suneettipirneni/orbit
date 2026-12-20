@@ -1,10 +1,10 @@
+import { rendererCoverage, electronEntry } from "./renderer-coverage.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { root } from "@orbit/collection";
 import { parsePatch, writePatch } from "@orbit/contracts";
 import { openCollection } from "../../../packages/anki-core/src/index.ts";
 
@@ -44,11 +44,12 @@ try {
   );
   const app = await _electron.launch({
     executablePath: createRequire(import.meta.url)("electron"),
-    args: [join(root, "apps/desktop")],
+    args: [electronEntry],
     env: { ...process.env, ORBIT_DATA_DIR: join(dir, "profiles") } as Record<string, string>,
   });
   try {
     const page = await app.firstWindow();
+    await using _coverage = await rendererCoverage(page);
     page.setDefaultTimeout(8500);
     const errors: string[] = [];
     page.on("response", async (r) => {

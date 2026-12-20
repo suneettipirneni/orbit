@@ -13,7 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { openOrbitMedia } from "../../../packages/collection/src/native/orbit-media.ts";
 import { activeStudyFrame, revealStudyAnswer } from "./active-study-frame.ts";
-import { fixture, startRelay } from "./fixture.ts";
+import { openPage, fixture, startRelay } from "./fixture.ts";
 
 // Both relays start with the same access registry. Populate the backup
 // through ordinary HTTP requests, without modifying any open database.
@@ -167,7 +167,7 @@ test(
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     cleanup.push(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await openPage(cleanup, browser, { reducedMotion: "reduce" });
     page.setDefaultTimeout(8000);
     await page.goto(api.url);
     const notice = page.getByRole("status").filter({ hasText: "Attachment sync paused" });

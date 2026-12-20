@@ -5,7 +5,7 @@ import { RefreshNotice } from "./refresh-notice";
 import { useCollectionWrite } from "./use-collection-write";
 import { useStudyLayout } from "./layout";
 import { SyncNotice } from "./sync-notice";
-import { useButtonAction } from "@orbit/react-hooks";
+import { withCleanup, useButtonAction } from "@orbit/react-hooks";
 import { useProfilePause } from "@orbit/sync-client/react";
 import { RecentCards } from "./worklist";
 import { Outlook } from "./outlook";
@@ -19,7 +19,8 @@ import { Alert, Text, View } from "react-native";
 import { db, study, due, report } from "./collection";
 import { useLibrary } from "./use-library";
 import { managePairing } from "./pairing";
-import { Queue, PlanetPair, Session } from "./decks";
+import { Queue } from "./deck-list";
+import { PlanetPair, Session } from "./decks";
 import { DailyActivity } from "./daily-activity";
 import { NextSessions } from "./next-sessions";
 import { Today } from "./today";
@@ -70,15 +71,13 @@ function Decks({ library }: { library: boolean }) {
       return;
     }
     const start = (keep: boolean) =>
-      run(async () => {
-        try {
+      run(() =>
+        withCleanup(async () => {
           const result = await write(() => db.importDeck(uri, keep));
           const { added, skipped } = JSON.parse(result);
           Alert.alert("Import complete", added + " notes added, " + skipped + " skipped.");
-        } finally {
-          dispose();
-        }
-      });
+        }, dispose),
+      );
     Alert.alert(
       "Import " + name + "?",
       "Existing notes stay unchanged. Keep the deck’s review schedule or start with new cards.",
