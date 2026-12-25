@@ -3,7 +3,7 @@
     "name": "Orbit",
     "slug": "orbit-flashcards",
     "scheme": "orbit",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "platforms": ["ios"],
     "icon": "./assets/icon.png",
     "ios": {

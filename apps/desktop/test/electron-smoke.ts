@@ -79,8 +79,8 @@ for (const phase of ["exercise", "restart"] as const) {
       // The workspace identity now shares one compact breadcrumb/action bar.
       [".workspace-path h1", 15, 22, 550],
       ['.workspace-path h1 [aria-current="page"]', 15, 22, 550],
-      [".metric-today strong", 20, 26, 550],
-      [".queue .panel-heading h2", 18, 24, 600],
+      [".metric-today strong", 23, 28, 550],
+      [".queue .panel-heading h2", 17, 24, 600],
     ]);
     await verifyWindowFrame(page);
     await verifyStockControls(page, directory);

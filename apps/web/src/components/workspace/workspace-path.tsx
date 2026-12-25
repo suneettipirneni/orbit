@@ -10,7 +10,15 @@ import {
 import { SidebarTrigger, useSidebar } from "@orbit/ui/components/ui/sidebar";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { Separator } from "@orbit/ui/components/ui/separator";
+import type { LucideIcon } from "lucide-react";
+import { screenIcons } from "./screen-icons";
 import { nativeSidebar } from "../../lib/window-controls";
+
+const titleIcons: Partial<Record<string, LucideIcon>> = {
+  ...screenIcons,
+  "Note types & templates": screenIcons["Note types"],
+  "Filtered deck builder": screenIcons["Deck builder"],
+};
 
 export function WorkspaceSidebarToggle() {
   const { isMobile, open, openMobile } = useSidebar();
@@ -76,6 +84,7 @@ export function WorkspacePath({
   headingRef,
 }: Props) {
   const location = useContext(WorkspaceLocation);
+  const Icon = Object.hasOwn(titleIcons, title) ? titleIcons[title] : undefined;
   return (
     <>
       <header ref={measureToolbar} className="workspace-path" data-workspace-toolbar="">
@@ -112,7 +121,10 @@ export function WorkspacePath({
                   ref={headingRef}
                   tabIndex={headingRef ? -1 : undefined}
                 >
-                  <BreadcrumbPage className="font-semibold text-ink">{title}</BreadcrumbPage>
+                  <BreadcrumbPage className="workspace-title font-semibold text-ink">
+                    {Icon && <Icon aria-hidden="true" />}
+                    {title}
+                  </BreadcrumbPage>
                 </h1>
               </BreadcrumbItem>
             </BreadcrumbList>

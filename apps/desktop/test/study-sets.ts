@@ -147,6 +147,13 @@ try {
       const find = page.getByRole("searchbox", { name: "Search sets" });
       await find.waitFor();
       await capture("sets-library");
+      await find.fill("renal");
+      await button("List view").click();
+      await page.locator(".set-list").getByText("Renal physiology", { exact: true }).waitFor();
+      assert.equal(await find.inputValue(), "renal");
+      await button("Grid view").click();
+      await page.locator(".set-grid").getByText("Renal physiology", { exact: true }).waitFor();
+      await find.fill("");
       if (output) {
         await page.emulateMedia({ colorScheme: "dark" });
         await capture("sets-dark");

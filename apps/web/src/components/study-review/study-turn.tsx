@@ -231,7 +231,7 @@ export function StudyTurn({
 
   return (
     <main
-      className="study-review"
+      className="session-window study-review"
       inert={retiring}
       data-retiring={retiring || undefined}
       data-responding={!!selection || (state.revealHeight !== undefined && !error) || undefined}
@@ -242,6 +242,14 @@ export function StudyTurn({
         answer={answer}
         card={card}
         busy={busy || !!change}
+        replay={
+          !change &&
+          face &&
+          (face.audio[side].length ||
+            (answer && face.replayQuestionOnAnswer && face.audio.question.length))
+            ? replay
+            : undefined
+        }
         edit={web ? undefined : edit}
         end={() =>
           void perform(async (signal) => {
@@ -269,7 +277,7 @@ export function StudyTurn({
         </p>
       )}
       <div
-        className="study-stage"
+        className="session-sheet study-stage"
         data-grouped={!!height || undefined}
         data-rendered={state.renderedFace?.side}
         style={
@@ -345,13 +353,6 @@ export function StudyTurn({
             intervals={card.showIntervals && scheduling.ready ? scheduling.intervals : undefined}
             reveal={reveal}
             rate={rate}
-            replay={
-              face &&
-              (face.audio[side].length ||
-                (answer && face.replayQuestionOnAnswer && face.audio.question.length))
-                ? replay
-                : undefined
-            }
           />
         )}
       </div>

@@ -99,8 +99,8 @@ export function App() {
               <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 px-4 sm:px-8">
                 {brand}
                 <TabsList
-                  variant="line"
-                  className="order-last h-11! w-full sm:order-none sm:h-16! sm:w-fit"
+                  aria-label="Account sections"
+                  className="order-last mb-3 w-full sm:order-none sm:mb-0 sm:w-fit"
                 >
                   <TabsTrigger value="devices" className="px-3">
                     <MonitorSmartphone />

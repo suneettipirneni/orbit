@@ -202,7 +202,7 @@ export function ReviewCard({
           onAccessibilityTap={canReveal ? reveal : undefined}
         >
           {solid ? (
-            <View style={[s.panel, styles.surface]} />
+            <View style={[s.group, styles.surface]} />
           ) : (
             <GlassView pointerEvents="none" glassEffectStyle="regular" style={styles.surface} />
           )}
@@ -308,13 +308,13 @@ export function RatingPreview({ grade, solid, interval, preview }: RatingPreview
 
 const styles = StyleSheet.create({
   card: {
-    boxShadow: "0 5px 18px #08163818",
+    boxShadow: "0 2px 5px #27233109, 0 14px 32px -12px #27233126",
     flex: 1,
     overflow: "hidden",
-    borderRadius: 32,
+    borderRadius: 20,
     borderCurve: "continuous",
   },
-  surface: { ...StyleSheet.absoluteFill, borderRadius: 32 },
+  surface: { ...StyleSheet.absoluteFill, borderRadius: 20 },
   handle: {
     height: 48,
     flexDirection: "row",

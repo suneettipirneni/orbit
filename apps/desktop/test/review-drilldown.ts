@@ -35,12 +35,14 @@ export async function verifyReviewDrilldown(workspace: Page, directory: string) 
   await easy.waitFor();
   const grades = await reviewer.locator("[data-rating] button").evaluateAll((buttons) =>
     buttons.map((button) => ({
-      color: getComputedStyle(button.querySelector(".rating-mark")!).color,
+      fill: getComputedStyle(button).backgroundColor,
+      icon: getComputedStyle(button.querySelector(".rating-mark")!).color,
       left: button.getBoundingClientRect().left,
       right: button.getBoundingClientRect().right,
     })),
   );
-  assert.equal(new Set(grades.map((grade) => grade.color)).size, 4);
+  assert.equal(new Set(grades.map((grade) => grade.fill)).size, 4);
+  assert.ok(grades.every((grade) => grade.icon === "rgb(255, 255, 255)"));
   assert.ok(grades.every((grade, i) => i === 0 || grade.left - grades[i - 1].right >= 4));
   await reviewer.getByRole("button", { name: "Edit note" }).click();
   const editor = workspace.getByRole("dialog", { name: "Edit note" });

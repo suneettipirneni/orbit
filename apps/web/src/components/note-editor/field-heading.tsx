@@ -53,14 +53,14 @@ export function FieldHeading({
         >
           {collapsed && !expanded ? <ChevronRight /> : <ChevronDown />}
         </CollapsibleTrigger>
-        <span id={fieldId + "-label"} className="truncate font-medium">
+        <span id={fieldId + "-label"} className="truncate font-semibold">
           {name}
         </span>
         {pin && (
           <Toggle
             size="sm"
             type="button"
-            className="field-pin"
+            className="field-pin text-muted-foreground aria-pressed:bg-selected aria-pressed:text-accent-foreground"
             aria-label={"Keep " + name + " for next note"}
             title={"Keep " + name + " for next note"}
             pressed={sticky}

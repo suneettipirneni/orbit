@@ -38,7 +38,7 @@
   }
 
   .browser-table .batch-check-cell {
-    @apply w-[29px] px-1 text-center;
+    @apply w-8 text-center;
   }
   .delete-scope {
     @apply mt-3 mb-3 border-b border-line pb-3 text-control;

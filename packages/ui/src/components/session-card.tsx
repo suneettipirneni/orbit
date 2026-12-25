@@ -67,17 +67,12 @@ export function SessionCard({ name, tone, cover, count, onStudy, onBrowse }: Ses
       </div>
       {name ? (
         <div className="session-actions">
-          <Button
-            className="rounded-full px-4"
-            action={onStudy}
-            aria-label={"Start studying " + name}
-          >
+          <Button className="px-4" action={onStudy} aria-label={"Start studying " + name}>
             <Play className="size-3 fill-current" data-icon="inline-start" /> Start studying
           </Button>
           {onBrowse && (
             <Button
               variant="ghost"
-              className="rounded-full"
               title={"Browse cards in " + name}
               aria-label={"Browse cards in " + name}
               onClick={onBrowse}

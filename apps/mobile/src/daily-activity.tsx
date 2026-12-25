@@ -4,7 +4,7 @@ import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { Circle, Svg } from "react-native-svg";
 import { grades, sum, type Day } from "./collection";
 import { duration, Ring } from "./study-charts";
-import { color, Dot, gradeColors, Icon, s } from "./ui";
+import { color, Dot, ratingMarks, Icon, s } from "./ui";
 
 // The small rings use the same answer mix as the selected day. Empty days
 // have a neutral track. No target is inferred from the number of reviews.
@@ -24,7 +24,7 @@ export function DayMark({ day, selected }: DayMarkProps) {
       aria-hidden
     >
       <Svg width={34} height={34} style={{ position: "absolute" }}>
-        <Circle cx={17} cy={17} r={14} strokeWidth={3.5} stroke={color.raised} fill="none" />
+        <Circle cx={17} cy={17} r={14} strokeWidth={2.5} stroke={color.raised} fill="none" />
         {day.ratings.map((count, index) => {
           if (!count) return null;
           const fraction = count / total;
@@ -35,9 +35,9 @@ export function DayMark({ day, selected }: DayMarkProps) {
               cx={17}
               cy={17}
               r={14}
-              strokeWidth={3.5}
+              strokeWidth={2.5}
               fill="none"
-              stroke={gradeColors[index]}
+              stroke={ratingMarks[index]}
               strokeDasharray={[length * fraction, length]}
               transform={`rotate(${360 * offset - 90} 17 17)`}
             />
@@ -51,14 +51,14 @@ export function DayMark({ day, selected }: DayMarkProps) {
           borderRadius: 11,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: selected ? color.text : "transparent",
+          backgroundColor: selected ? color.action : "transparent",
         }}
       >
         <Text
           maxFontSizeMultiplier={1.12}
           style={[
             s.caption,
-            { fontSize: 12, fontWeight: "700", color: selected ? color.surface : color.text },
+            { fontSize: 12, fontWeight: "600", color: selected ? color.actionInk : color.text },
           ]}
         >
           {new Date(day.date).getDate()}
@@ -154,21 +154,21 @@ export function DailyActivity({ days }: DailyActivityProps) {
             size={132}
             value={answers.toLocaleString()}
             label={answers === 1 ? "answer" : "answers"}
-            data={grades.map((x, i) => ({ x, y: day.ratings[i], color: gradeColors[i] }))}
+            data={grades.map((x, i) => ({ x, y: day.ratings[i], color: ratingMarks[i] }))}
           />
         </View>
         <View style={{ gap: 12, flexShrink: 1 }}>
           <View accessible>
             <View style={[s.row, { gap: 5 }]}>
-              <Icon name="clock.fill" size={16} tint={color.violet} />
-              <Text style={[s.label, { fontSize: 15, color: color.violet }]}>Study time</Text>
+              <Icon name="clock.fill" size={16} tint={ratingMarks[2]} />
+              <Text style={[s.label, { fontSize: 14, color: color.muted }]}>Study time</Text>
             </View>
             <Text style={[s.value, { fontSize: 26 }]}>{duration(day.seconds)}</Text>
           </View>
           <View accessible>
             <View style={[s.row, { gap: 5 }]}>
-              <Icon name="timer" size={16} tint={color.green} />
-              <Text style={[s.label, { fontSize: 15, color: color.green }]}>Per answer</Text>
+              <Icon name="timer" size={16} tint={ratingMarks[3]} />
+              <Text style={[s.label, { fontSize: 14, color: color.muted }]}>Per answer</Text>
             </View>
             <Text style={[s.value, { fontSize: 26 }]}>
               {answers ? duration(Math.round(day.seconds / answers)) : "—"}
@@ -179,7 +179,7 @@ export function DailyActivity({ days }: DailyActivityProps) {
       <View style={[s.between, { justifyContent: "space-around" }]}>
         {grades.map((name, i) => (
           <View key={name} accessible style={[s.row, { gap: 4 }]}>
-            <Dot tint={gradeColors[i]} />
+            <Dot tint={ratingMarks[i]} />
             <Text maxFontSizeMultiplier={1.6} style={[s.caption, { textTransform: "capitalize" }]}>
               {name}{" "}
               <Text style={{ color: color.text, fontWeight: "600" }}>

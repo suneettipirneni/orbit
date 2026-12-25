@@ -14,7 +14,7 @@ import {
   Archive,
   ArrowUpRight,
   Cloud,
-  PanelsTopLeft,
+  PanelLeft,
   Clock3,
   Code2,
   Globe,
@@ -76,15 +76,15 @@ export function SettingsScreen({
         {section === "workspace" && (
           <section aria-label="Workspace preferences" className="min-w-0 flex-1">
             <h2 className="text-object">Workspace</h2>
+            <AppearanceControl />
             <div className="settings-rows">
-              <AppearanceControl />
               <SettingsRow icon={UserRound} label="Active profile" value={profile}>
                 <Button variant="secondary" onClick={profiles}>
                   Switch profile… <ArrowUpRight aria-hidden="true" />
                 </Button>
               </SettingsRow>
               <SettingsRow
-                icon={PanelsTopLeft}
+                icon={PanelLeft}
                 tone="violet"
                 label="Sidebar"
                 value={nativeSidebar ? "Show or hide the sidebar." : "Show labels or just icons."}
@@ -181,9 +181,12 @@ export function SettingsScreen({
                   )}
                 </Read>
               </SettingsRow>
+            </div>
+            <h2 className="mt-6 text-object">Study</h2>
+            <div className="settings-rows">
               <SettingsRow
                 icon={Clock3}
-                tone="amber"
+                tone="indigo"
                 label="Study preferences"
                 value="Choose when a new day starts and how early to show cards."
               >

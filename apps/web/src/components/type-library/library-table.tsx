@@ -63,7 +63,7 @@ export function LibraryTable({ entries, selected, choose }: LibraryTableProps) {
                   <Button
                     id={"type-" + key}
                     variant="ghost"
-                    className="h-auto w-full justify-start gap-2.5 px-0 py-1 text-left hover:bg-transparent"
+                    className="h-auto w-full justify-start gap-2.5 border-x-0 px-0 py-1 text-left hover:bg-transparent"
                     aria-pressed={selected === key}
                     title={name}
                   >

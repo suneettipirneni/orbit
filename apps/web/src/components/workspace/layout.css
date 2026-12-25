@@ -1,7 +1,46 @@
 @layer components {
-  .workspace {
-    @apply h-dvh min-h-0 overflow-hidden bg-chrome;
+  .workspace,
+  .session-window {
+    --color-sidebar: light-dark(#efeff0, #19191b);
+    --color-background: var(--color-surface);
+    --color-surface: light-dark(#fafafa, #1d1d20);
+    --color-line: light-dark(#e5e5e7, #39393c);
+    --color-segment-track: light-dark(#ececee, #303033);
+    --color-field: light-dark(#f1f1f3, #27272a);
+    --elevation-action: inset 0 1px #ffffff30, 0 1px 2px #16225e22;
+    --elevation-surface: 0 0 0 1px var(--color-line);
+    --radius-panel: 11px;
+    background-color: var(--color-sidebar);
   }
+  .workspace {
+    @apply h-dvh min-h-0 overflow-hidden;
+    --workspace-edge: 0px;
+    --workspace-bar-height: var(--window-heading-height, 44px);
+  }
+  @media (prefers-contrast: more) {
+    .workspace,
+    .session-window {
+      --color-line: var(--orbit-neutral-300);
+    }
+  }
+  @media (min-width: 48rem) {
+    .workspace:not(.rail) {
+      --workspace-edge: 6px;
+    }
+    .workspace:not(.rail) .canvas {
+      margin-block: var(--workspace-edge);
+      margin-inline-end: var(--workspace-edge);
+    }
+    .workspace:not(.rail) .canvas,
+    .session-sheet {
+      border-radius: 12px;
+      box-shadow:
+        0 0 0 1px var(--color-line),
+        0 1px 3px #00000009,
+        0 0 0 12px var(--sidebar-material, transparent);
+    }
+  }
+
   .canvas {
     @apply min-h-0 min-w-0 overflow-auto;
   }

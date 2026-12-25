@@ -34,6 +34,7 @@ export function Root() {
           screenOptions={{
             orientation: isPhone ? "portrait_up" : "default",
             headerShadowVisible: false,
+            headerTintColor: color.accent,
             statusBarStyle: dark ? "light" : "dark",
             contentStyle: { backgroundColor: color.bg },
           }}

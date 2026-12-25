@@ -13,11 +13,7 @@ interface SettingsNavigationProps {
 export function SettingsNavigation({ section, onChange }: SettingsNavigationProps) {
   const track = useSelectionTrack<HTMLElement>(section);
   return (
-    <nav
-      ref={track}
-      aria-label="Preferences"
-      className="selection-track flex flex-wrap gap-1 @min-[680px]:w-40 @min-[680px]:flex-col"
-    >
+    <nav ref={track} aria-label="Preferences" className="selection-track settings-tabs">
       {(
         [
           { id: "workspace", label: "Workspace", icon: PanelsTopLeft },
@@ -29,7 +25,7 @@ export function SettingsNavigation({ section, onChange }: SettingsNavigationProp
           key={id}
           variant="ghost"
           size="sm"
-          className="justify-start text-muted-foreground aria-[current=page]:bg-transparent aria-[current=page]:text-accent-foreground"
+          className="flex-1 text-muted-foreground aria-[current=page]:bg-transparent aria-[current=page]:text-ink @max-[420px]:gap-0 @max-[420px]:px-1 @max-[420px]:[&_svg]:hidden"
           aria-current={section === id ? "page" : undefined}
           onClick={() => onChange(id)}
         >

@@ -20,6 +20,10 @@ export function token(name: string): string {
   const current = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const value = current.startsWith("#") ? current : declarations.get(name);
   if (!value) throw Error("Missing design token " + name);
+  // Production CSS can shorten #ffffff to #fff. Contrast uses full RGB channels.
+  if (/^#[0-9a-f]{3}$/i.test(value)) return value.replace(/[0-9a-f]/gi, (digit) => digit + digit);
+  const pair = /^light-dark\((#\w+),\s*(#\w+)\)$/.exec(value);
+  if (pair) return document.documentElement.dataset.theme === "light" ? pair[1] : pair[2];
   const alias = /^var\((--[\w-]+)\)$/.exec(value);
   return alias ? token(alias[1]) : value;
 }

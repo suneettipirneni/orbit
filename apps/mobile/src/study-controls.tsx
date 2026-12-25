@@ -4,7 +4,6 @@ import {
   animation,
   accessibilityLabel,
   scaleEffect,
-  shadow,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -61,8 +60,8 @@ export function StudyActions({
             key={grade}
             onPress={() => rate(grade)}
             modifiers={[
-              buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
-              buttonBorderShape("roundedRectangle", 24),
+              buttonStyle("borderedProminent"),
+              buttonBorderShape("roundedRectangle", 14),
               controlSize("small"),
               disabled(busy),
               tint(reviewTints[grade]),
@@ -77,9 +76,8 @@ export function StudyActions({
                 frame(
                   vertical
                     ? { maxWidth: Infinity, maxHeight: Infinity }
-                    : { maxWidth: Infinity, minHeight: compact ? 44 : 82 },
+                    : { maxWidth: Infinity, minHeight: compact ? 44 : 76 },
                 ),
-                shadow({ radius: 1, y: 0.5, color: "#1921384D" }),
               ]}
             >
               <Image
@@ -128,7 +126,7 @@ export function StudyActions({
           modifiers={[
             buttonStyle(glassAvailable ? "glassProminent" : "borderedProminent"),
             controlSize(vertical ? "small" : "large"),
-            ...(vertical ? [buttonBorderShape("roundedRectangle", 24)] : []),
+            ...(vertical ? [buttonBorderShape("roundedRectangle", 14)] : []),
             accessibilityLabel("Show answer"),
             tint(color.action),
             disabled(busy),
@@ -137,7 +135,7 @@ export function StudyActions({
           {vertical ? (
             <Image
               systemName="eye.fill"
-              color="#ffffff"
+              color={color.actionInk}
               size={23}
               modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}
             />
@@ -145,7 +143,7 @@ export function StudyActions({
             <Text
               modifiers={[
                 font({ textStyle: "headline", design: "rounded", weight: "bold" }),
-                foregroundStyle("#ffffff"),
+                foregroundStyle(color.actionInk),
                 frame({ maxWidth: Infinity, minHeight: 26 }),
               ]}
             >

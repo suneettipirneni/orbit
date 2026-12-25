@@ -68,3 +68,15 @@
     @apply mx-1;
   }
 }
+
+@layer utilities {
+  .browser-workspace .inline-detail[data-density="compact"] [data-slot="drawer-header"] {
+    @apply border-b-0 shadow-[0_1px_var(--color-line)];
+  }
+  .browser-workspace .inline-detail .drawer-footer {
+    @apply px-4 py-2;
+  }
+  .inline-detail .reading-card:has(.inline-card-preview) {
+    @apply rounded-none bg-transparent p-0 shadow-none;
+  }
+}

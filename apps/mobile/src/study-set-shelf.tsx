@@ -22,7 +22,7 @@ export function ShelfLink({ label, press, danger }: ShelfLinkProps) {
       onPress={press}
       style={{ minHeight: 44, justifyContent: "center" }}
     >
-      <Text style={[s.label, { color: danger ? color.red : color.blue }]}>{label}</Text>
+      <Text style={[s.label, { color: danger ? color.red : color.accent }]}>{label}</Text>
     </Pressable>
   );
 }

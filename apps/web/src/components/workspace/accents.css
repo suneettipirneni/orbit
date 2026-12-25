@@ -16,7 +16,7 @@
     --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="amber"] {
-    --tone-fg: light-dark(#915412, #efbd6f);
+    --tone-fg: light-dark(#475a73, #abc8e8);
     --tone-bg: color-mix(in srgb, var(--tone-fg) 12%, transparent);
   }
   [data-tone="teal"] {
@@ -39,37 +39,25 @@
   }
 
   .grid-state[data-state] {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap text-caption font-medium text-ink;
-    --state-dot: var(--orbit-neutral-500);
-  }
-  .grid-state[data-state]::before {
-    @apply size-1.5 shrink-0 rounded-full;
-    content: "";
-    background: var(--state-dot);
+    @apply inline-flex items-center whitespace-nowrap rounded-[5px] px-[5px] text-[11px] leading-5 align-middle font-medium;
+    --state-ink: var(--color-muted-foreground);
+    color: var(--state-ink);
+    background: color-mix(in srgb, currentColor 10%, var(--color-raised));
   }
   .grid-state[data-state="New"] {
-    --state-dot: var(--phase-new);
+    --state-ink: var(--brand-ink);
   }
   .grid-state[data-state="Review"] {
-    --state-dot: var(--phase-review);
+    --state-ink: light-dark(#117451, #69dfae);
   }
   .grid-state[data-state="Learning"] {
-    --state-dot: var(--phase-learning);
+    --state-ink: light-dark(#af2b65, #ff99cf);
   }
-  .grid-state[data-state="Relearning"] {
-    --state-dot: var(--orbit-orange-600);
+  .grid-state[data-state="Relearning"],
+  .grid-state[data-state="Buried"] {
+    --state-ink: light-dark(#6842b4, #c3abff);
   }
   .grid-state[data-state="Suspended"] {
-    --state-dot: var(--orbit-red-500);
-  }
-  .grid-state[data-state="Buried"] {
-    --state-dot: var(--orbit-violet-500);
-  }
-}
-
-@layer components {
-  .grid-state[data-slot="badge"] {
-    background: color-mix(in srgb, var(--state-dot) 9%, var(--color-surface));
-    border-color: color-mix(in srgb, var(--state-dot) 22%, var(--color-surface));
+    --state-ink: light-dark(#af3548, #ff959c);
   }
 }

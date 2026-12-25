@@ -91,7 +91,7 @@ export function ProfileWorkspace({
       return;
     }
     if (action === "addNote") {
-      if (editor === undefined) setEditor("new");
+      if (editor === undefined || inlineEditor) setEditor("new");
       return;
     }
     return request("native", {

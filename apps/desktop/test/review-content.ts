@@ -154,11 +154,11 @@ for (const sample of cases) {
     try {
       const page = await app.firstWindow();
       await using _coverage = await rendererCoverage(page);
-      const light = process.env.ORBIT_SCREENSHOT_THEME === "light";
-      if (light) {
+      const light = process.env.ORBIT_SCREENSHOT_THEME !== "dark";
+      if (!light) {
         await page.getByRole("button", { name: "Settings", exact: true }).click();
-        await page.getByRole("button", { name: "Light", exact: true }).click();
-        await page.locator("html[data-theme=light]").waitFor();
+        await page.getByRole("button", { name: "Dark", exact: true }).click();
+        await page.locator("html[data-theme=dark]").waitFor();
         await page.getByRole("button", { name: "Deck library", exact: true }).click();
       }
       await page.getByRole("button", { name: "Default", exact: true }).click();
@@ -209,8 +209,8 @@ for (const sample of cases) {
           assert.deepEqual(
             palette,
             light
-              ? { ink: "rgb(23, 29, 39)", surface: "rgb(255, 255, 255)" }
-              : { ink: "rgb(239, 240, 243)", surface: "rgb(23, 24, 27)" },
+              ? { ink: "rgb(26, 26, 30)", surface: "rgb(255, 255, 255)" }
+              : { ink: "rgb(246, 245, 247)", surface: "rgb(36, 36, 39)" },
           );
           const overflow = await review.evaluate(
             () => document.documentElement.scrollWidth > innerWidth,
@@ -223,6 +223,10 @@ for (const sample of cases) {
           if (side === "back") {
             const grades = review.locator(".study-grade button");
             assert.equal(await grades.count(), 4);
+            const fills = await grades.evaluateAll((buttons) =>
+              buttons.map((button) => getComputedStyle(button).backgroundColor),
+            );
+            assert.equal(new Set(fills).size, 4, "Every grade has its own solid fill");
             assert.ok(
               await grades.evaluateAll((buttons) =>
                 buttons.every((button) => button.scrollWidth <= button.clientWidth + 1),
@@ -246,8 +250,13 @@ for (const sample of cases) {
               wide: el.scrollWidth > el.clientWidth,
               numbers: el.querySelectorAll(".orbit-number").length,
               headers: el.querySelectorAll("th").length,
+              rowFills: Array.from(
+                el.querySelectorAll("tbody tr:not(:hover, :focus-within) > td:first-of-type"),
+                (cell) => getComputedStyle(cell).backgroundColor,
+              ),
             }));
             assert.ok(layout.pageFits, JSON.stringify(layout));
+            assert.equal(new Set(layout.rowFills).size, 1, "Table rows use one resting fill");
             if (sample.name === "observations") {
               assert.equal(layout.numbers, 15);
               assert.equal(layout.headers, 8);

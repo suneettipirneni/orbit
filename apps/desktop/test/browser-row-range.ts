@@ -38,11 +38,41 @@ async function verifyRanges(page: Page, mode: "Cards" | "Notes") {
     await sortButton.click();
     await grid.locator('th[aria-sort="descending"]').waitFor();
   }
+  const alignment = await grid.evaluate((table) => {
+    const row = table.querySelector("tr[data-browser-row]")!;
+    const header = table.querySelector("thead")!;
+    const left = (parent: Element, selector: string) =>
+      parent.querySelector(selector)!.getBoundingClientRect().left;
+    return {
+      checkbox: left(header, '[role="checkbox"]') - left(row, '[role="checkbox"]'),
+      title: left(header, "th:nth-child(2) .truncate") - left(row, ".browser-row-title"),
+    };
+  });
+  assert.deepEqual(
+    alignment,
+    { checkbox: 0, title: 0 },
+    mode + " headings line up with their rows",
+  );
   const { read: readPages, row } = rangeScroll(page, rows);
   const check = async (id: number) => (await row(id)).getByRole("checkbox");
   const ids = await readPages(false);
   assert.equal(ids.length, mode === "Cards" ? 120 : 105, `${mode} result traversal`);
   await (await check(ids[0])).check();
+  const selectedRow = await row(ids[0]);
+  const [highlight, first, second] = await selectedRow.evaluate((selected) => {
+    const fill = (row: Element) => getComputedStyle(row.children[1]).backgroundColor;
+    return [
+      selected,
+      ...Array.from(
+        selected.parentElement!.querySelectorAll(
+          'tr[data-browser-row]:not([data-state="selected"]):not([data-inspected])',
+        ),
+      ).slice(0, 2),
+    ].map(fill);
+  });
+  assert.ok(first && second, "Expected two unselected rows");
+  assert.equal(first, second, "Unselected rows share a uniform surface");
+  assert.notEqual(highlight, first, "Selection stands out from the table");
   await (await check(ids[45])).check();
   if (mode === "Cards") await (await check(ids[103])).click({ modifiers: ["Shift"] });
   else await (await row(ids[103])).locator("th[scope=row] button").press("Shift+Space");

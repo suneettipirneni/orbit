@@ -39,16 +39,16 @@ try {
       await verifyFontFamilyField(page);
       const font = await page.evaluate(async () => {
         await document.fonts.ready;
-        const fallback = await document.fonts.load('500 13px "Inter Variable"');
+        const inter = await document.fonts.load('500 13px "Inter Variable"');
         return {
           stack: getComputedStyle(document.body).fontFamily,
-          bundled: fallback.some((face) => face.status === "loaded"),
+          bundled: inter.some((face) => face.status === "loaded"),
         };
       });
       // Chromium may serialize BlinkMacSystemFont as "system-ui".
-      assert.equal(font.stack.split(",")[0], "-apple-system");
-      assert.match(font.stack, /"Inter Variable", system-ui, sans-serif$/);
-      assert.ok(font.bundled, "The bundled Inter fallback must load offline");
+      assert.equal(font.stack.split(",")[0], '"Inter Variable"');
+      assert.match(font.stack, /, -apple-system, .*system-ui, sans-serif$/);
+      assert.ok(font.bundled, "The bundled Inter font must load offline");
       await page.getByRole("button", { name: "Activity", exact: true }).click();
       await page.getByRole("figure", { name: "Answers by day" }).waitFor();
       await page.getByRole("button", { name: "Forecast", exact: true }).click();
@@ -145,12 +145,26 @@ try {
       await page.getByRole("button", { name: "Sort by due" }).click();
       await page.locator('th[aria-sort="ascending"]').waitFor();
       await page.getByRole("button", { name: "Notes", exact: true }).click();
-      const row = page.getByRole("button", { name: "What causes the phases of the Moon?" });
-      await row.click();
+      // Wait for the converted selection and results before interacting with either view.
+      const question = "What causes the phases of the Moon?";
+      await page.getByText("1 matching note", { exact: true }).waitFor();
+      const notes = page.getByRole("table", { name: "Notes" });
+      await notes.getByRole("checkbox", { name: "Select " + question, disabled: false }).waitFor();
+      await notes.getByRole("button", { name: question }).click();
       const drawer = page.getByRole("dialog");
-      await drawer.getByText("Card 1", { exact: true }).waitFor();
+      await drawer
+        .getByText("Card 1", { exact: true })
+        .waitFor()
+        .catch(async (error) => {
+          throw new Error(
+            "Compact note inspector state: " + (await page.locator("body").innerText()),
+            {
+              cause: error,
+            },
+          );
+        });
       const preview = page.frameLocator('iframe[title="Card preview"]');
-      const prompt = preview.getByText("What causes the phases of the Moon?", { exact: true });
+      const prompt = preview.getByText(question, { exact: true });
       await prompt.waitFor();
       const withinViewport = await drawer.evaluate((el) => {
         const rect = el.getBoundingClientRect();
@@ -164,7 +178,10 @@ try {
       await drawer.getByRole("button", { name: "Close details" }).click();
       await page.waitForFunction(() => document.activeElement?.id.startsWith("note-"));
       await page.getByRole("button", { name: "Cards", exact: true }).click();
-      await row.click();
+      await page.getByText("1 matching card", { exact: true }).waitFor();
+      const cards = page.getByRole("grid", { name: "Cards" });
+      await cards.getByRole("checkbox", { name: "Select " + question, disabled: false }).waitFor();
+      await cards.getByRole("button", { name: question }).click();
       await prompt.waitFor();
       const showBack = async () => {
         await page.locator(".inline-card-preview").getByRole("button", { name: "Back" }).click();

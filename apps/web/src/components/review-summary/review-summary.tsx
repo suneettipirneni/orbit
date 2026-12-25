@@ -43,15 +43,17 @@ export function ReviewSummaryScreen({ web }: ReviewSummaryScreenProps) {
       {(summary) => {
         const total = summary.ratings.reduce((sum, v) => sum + v, 0);
         return (
-          <main className="study-complete">
-            <header>
-              <span>
+          <main className="session-window study-complete">
+            <header className="session-heading">
+              <span className="study-deck">
                 <ReviewDeckMark name={summary.deck} />
-                {summary.deck.replaceAll("::", " / ")}
+                <span className="truncate" title={summary.deck}>
+                  {summary.deck.replaceAll("::", " / ")}
+                </span>
               </span>
             </header>
-            <div className="completion-body">
-              <article className="w-full max-w-[510px]">
+            <div className="session-sheet completion-body">
+              <article className="w-full max-w-[520px]">
                 <div className="completion-heading">
                   {!summary.endedEarly && total > 0 ? (
                     <OrbitPlanet celebrate />
@@ -95,10 +97,11 @@ export function ReviewSummaryScreen({ web }: ReviewSummaryScreenProps) {
                   </Alert>
                 )}
 
-                <footer className="mt-6 flex w-full flex-wrap items-center gap-2">
+                <footer className="completion-actions">
                   {total > 0 && (
                     <Button
                       variant="ghost"
+                      className="gap-2 pl-[11px]"
                       disabled={pending || !summary.canUndo}
                       title={
                         summary.canUndo
@@ -111,7 +114,7 @@ export function ReviewSummaryScreen({ web }: ReviewSummaryScreenProps) {
                       Undo last rating
                     </Button>
                   )}
-                  <div className="ml-auto flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-center gap-2">
                     <Button
                       autoFocus={!summary.endedEarly}
                       variant={summary.endedEarly ? "secondary" : "default"}

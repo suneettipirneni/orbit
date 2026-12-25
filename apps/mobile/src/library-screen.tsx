@@ -119,7 +119,7 @@ export function Decks({ library }: DecksProps) {
               icon={
                 available ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
               }
-              tintColor={available ? color.blue : undefined}
+              tintColor={available ? color.accent : undefined}
               accessibilityLabel="Filter decks"
             >
               <Stack.Toolbar.MenuAction isOn={!available} onPress={() => setAvailable(false)}>

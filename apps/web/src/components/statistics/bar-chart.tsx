@@ -23,7 +23,7 @@ function layout(bars: Bar[], count: number, width: number, fractional: boolean) 
   const divisions = Math.max(1, Math.ceil(peak / step));
   const scale = height / (divisions * step);
   const slot = width / Math.max(1, bars.length);
-  const size = Math.min(32, slot * 0.8);
+  const size = Math.min(32, slot * 0.74);
   const paths = Array<string>(count).fill("");
   const totals = Array<number>(count).fill(0);
   bars.forEach(({ values }, index) => {
@@ -33,7 +33,8 @@ function layout(bars: Bar[], count: number, width: number, fractional: boolean) 
       if (!value) return;
       totals[i] += value;
       const h = value * scale;
-      const radius = count === 1 ? Math.min(5, size / 2, h) : 0;
+      // Leave very thin marks intact in year and fractional-time views.
+      const radius = count === 1 ? Math.min(5, size / 2, h) : size >= 6 ? Math.min(3, h / 3) : 0;
       paths[i] += radius
         ? `M${x} ${y}v${radius - h}q0 ${-radius} ${radius} ${-radius}h${size - 2 * radius}q${radius} 0 ${radius} ${radius}v${h - radius}Z`
         : `M${x} ${y}v${-h}h${size}v${h}Z`;

@@ -1,12 +1,12 @@
 import { TableHeader, TableHead, TableRow } from "@orbit/ui/components/ui/table";
 import { ColumnHeader } from "./column-header";
 import type { ColumnLayout } from "./use-column-layout";
-import { Button } from "@orbit/ui/button";
+import { ColumnSort } from "./column-sort";
 import { PageCheckbox } from "../page-checkbox";
 import { FieldFilter } from "../filters/field-filter";
 import type { Rule, Field } from "../filters/expression";
 import type { ColumnKey } from "./columns";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Pin } from "lucide-react";
+import { Pin } from "lucide-react";
 import type { CardSort, CardSortColumn } from "@orbit/contracts";
 import type { columns as availableColumns } from "./columns";
 const filterFields: Partial<Record<ColumnKey, Field>> = {
@@ -75,7 +75,6 @@ export function GridHeader({
         )}
         {columns.map(({ key, label, numeric, width }) => {
           const order = sort?.column === key ? sort.direction : undefined;
-          const Icon = order === "asc" ? ArrowUp : order === "desc" ? ArrowDown : ChevronsUpDown;
           const field = filterFields[key];
           const sortable = key !== "question" && key !== "answer" && key !== "state";
           return (
@@ -92,21 +91,7 @@ export function GridHeader({
             >
               <div className="column-heading">
                 {sortable ? (
-                  <Button
-                    variant="ghost"
-                    className={
-                      numeric
-                        ? "grid-sort justify-end gap-0.5 px-0"
-                        : "grid-sort justify-start px-0"
-                    }
-                    size="xs"
-                    aria-label={"Sort by " + label.toLowerCase()}
-                    onClick={() => sortBy(key)}
-                  >
-                    {numeric && order && <Icon className="size-2.5 text-primary" />}
-                    <span className="truncate">{label}</span>
-                    {!numeric && <Icon />}
-                  </Button>
+                  <ColumnSort label={label} order={order} onSort={() => sortBy(key)} />
                 ) : (
                   <span className="min-w-0">
                     <span className="truncate">{label}</span>

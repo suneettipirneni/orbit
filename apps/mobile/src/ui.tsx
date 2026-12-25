@@ -7,6 +7,7 @@ import {
   disabled as disable,
   dynamicTypeSize,
   font,
+  foregroundStyle,
   frame,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
@@ -25,8 +26,17 @@ import {
 } from "react-native";
 import { sum, type Day, type Deck } from "./collection";
 
-import { color, s, cardInset, pageInset } from "./theme";
-export { color, s, cardInset, pageInset, gradeColors, reviewTints } from "./theme";
+import { color, s, cardInset, pageInset, phaseMarks } from "./theme";
+export {
+  color,
+  s,
+  cardInset,
+  pageInset,
+  gradeColors,
+  phaseMarks,
+  ratingMarks,
+  reviewTints,
+} from "./theme";
 interface IconProps {
   /** Symbol or setting key to look up. */
   name: SFSymbol;
@@ -36,7 +46,7 @@ interface IconProps {
   tint?: ColorValue;
 }
 
-export function Icon({ name, size = 20, tint = color.blue }: IconProps) {
+export function Icon({ name, size = 20, tint = color.accent }: IconProps) {
   return (
     <SymbolView
       accessible={false}
@@ -44,7 +54,7 @@ export function Icon({ name, size = 20, tint = color.blue }: IconProps) {
       name={name}
       size={size}
       tintColor={tint}
-      weight="semibold"
+      weight="medium"
       style={{ width: size + 2, height: size + 2 }}
     />
   );
@@ -124,6 +134,7 @@ export function Button({
           title={label}
           systemImage={icon}
           modifiers={[
+            ...(!secondary ? [foregroundStyle(color.actionInk)] : []),
             font({ textStyle: inline ? "subheadline" : "headline", weight: "semibold" }),
             frame({ maxWidth: inline ? undefined : Infinity, minHeight: inline ? 20 : 26 }),
           ]}
@@ -244,7 +255,7 @@ export function TabStack({ rootTitle }: TabStackProps) {
 // Virtualized lists paint the rounded group one row at a time.
 export function groupRow(index: number, length: number) {
   return [
-    s.panel,
+    s.group,
     index > 0 && { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
     index < length - 1 && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   ];
@@ -292,9 +303,9 @@ export function Week({ days }: WeekProps) {
               borderRadius: 12,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active ? (today ? color.green : color.activeDay) : color.raised,
+              backgroundColor: active ? (today ? color.action : color.selected) : color.raised,
               borderWidth: 1.5,
-              borderColor: today ? color.green : "transparent",
+              borderColor: today ? color.action : "transparent",
             }}
           >
             <Text
@@ -302,7 +313,7 @@ export function Week({ days }: WeekProps) {
               style={{
                 fontSize: 12,
                 fontWeight: "600",
-                color: active ? (today ? color.onGreen : color.green) : color.muted,
+                color: active ? (today ? color.actionInk : color.accent) : color.muted,
               }}
             >
               {date.toLocaleDateString("en", { weekday: "narrow" })}
@@ -313,7 +324,7 @@ export function Week({ days }: WeekProps) {
     </View>
   );
 }
-export const phases = [color.blue, color.orange, color.green];
+export const phases = [color.blue, color.pink, color.green];
 export const names = ["New", "Learning", "Review"];
 interface StateProps {
   /** Scheduling queue that currently owns this card. */
@@ -324,7 +335,7 @@ export function State({ queue }: StateProps) {
   const phase = queue === 0 ? 0 : queue === 2 ? 2 : 1;
   return (
     <View style={[s.row, { gap: 6 }]}>
-      <Dot tint={queue < 0 ? color.muted : phases[phase]} />
+      <Dot tint={queue < 0 ? color.muted : phaseMarks[phase]} />
       <Text style={s.caption}>
         {queue === -1 ? "Suspended" : queue < 0 ? "Buried" : names[phase]}
       </Text>
@@ -352,7 +363,7 @@ export function Count({ n }: CountProps) {
         {
           paddingHorizontal: 7,
           paddingVertical: 3,
-          borderRadius: 6,
+          borderRadius: 12,
           overflow: "hidden",
           backgroundColor: color.raised,
           fontVariant: ["tabular-nums"],
@@ -384,7 +395,10 @@ export function PhaseBar({ counts, total = sum(counts) }: PhaseBarProps) {
     >
       {counts.map((n, i) =>
         n > 0 ? (
-          <View key={names[i]} style={{ flex: n, borderRadius: 3, backgroundColor: phases[i] }} />
+          <View
+            key={names[i]}
+            style={{ flex: n, borderRadius: 3, backgroundColor: phaseMarks[i] }}
+          />
         ) : null,
       )}
       {total > sum(counts) && <View style={{ flex: total - sum(counts) }} />}
@@ -404,7 +418,7 @@ export function Legend({ counts, hideEmpty }: LegendProps) {
       {counts.map((n, i) =>
         hideEmpty && !n ? null : (
           <View style={[s.row, { gap: 5 }]} key={names[i]}>
-            <Dot tint={phases[i]} />
+            <Dot tint={phaseMarks[i]} />
             <Text maxFontSizeMultiplier={1.5} style={s.caption}>
               <Text style={{ color: color.text, fontVariant: ["tabular-nums"] }}>{n}</Text>{" "}
               {names[i].toLowerCase()}

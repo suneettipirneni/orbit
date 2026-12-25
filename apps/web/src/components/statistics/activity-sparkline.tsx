@@ -15,10 +15,13 @@ export function ActivitySparkline({ history, measure }: ActivitySparklineProps) 
   const daily = history.map((day) => sum(day[measure]));
   const peak = Math.max(0, ...daily);
   if (peak === 0) return null;
-  const points = daily
+  // Keep each day legible in a small tile. A long range shares a single SVG path.
+  const slot = 100 / daily.length;
+  const bars = daily
     .map((value, index) => {
-      const x = history.length === 1 ? 50 : (100 * index) / (history.length - 1);
-      return x.toFixed(2) + "," + (23 - (21 * value) / peak).toFixed(2);
+      if (!value) return "";
+      const x = (index + 0.5) * slot;
+      return "M" + x + " 23v-" + (21 * value) / peak;
     })
     .join(" ");
   return (
@@ -28,14 +31,13 @@ export function ActivitySparkline({ history, measure }: ActivitySparklineProps) 
       viewBox="0 0 100 25"
       preserveAspectRatio="none"
     >
-      <polygon points={"0,25 " + points + " 100,25"} fill="currentColor" opacity=".09" />
-      <polyline
-        points={points}
+      <path
+        d={bars}
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.35"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
+        strokeWidth={Math.min(4, slot * 0.6)}
+        strokeLinecap="round"
+        strokeDasharray={measure === "answers" && daily.length <= 30 ? "0.1 5" : undefined}
       />
     </svg>
   );

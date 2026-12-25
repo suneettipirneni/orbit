@@ -24,9 +24,9 @@ export const clock = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
   second: "2-digit",
 });
-export function dateRange(range: TimeRange) {
+export function dateRange(range: TimeRange, compact = false) {
   return dateLabel.format(range.from) === dateLabel.format(range.to)
-    ? dateLabel.format(range.from)
+    ? (compact ? shortDate : dateLabel).format(range.from)
     : shortDate.format(range.from) + " – " + shortDate.format(range.to);
 }
 const bars = 96;

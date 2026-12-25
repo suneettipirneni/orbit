@@ -14,6 +14,7 @@
     scroll-padding-left: 32px;
   }
   .browser-content > .table-scroll {
+    container-type: inline-size;
     @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
   }
   .browser-content > .table-scroll > [data-slot="table-container"] {
@@ -35,7 +36,9 @@
       scroll-padding-top: calc(var(--inset) + var(--spacing-table-row));
     }
     .browser-table thead th {
-      border-top: 1px solid var(--color-line);
+      box-shadow:
+        inset 0 1px var(--color-line),
+        inset 0 -1px var(--color-line);
     }
   }
   .grid-scroll:has([data-pinned="true"]) {
@@ -45,14 +48,11 @@
     @apply table-fixed border-separate border-spacing-0;
   }
   .card-grid :is(th, td) {
-    @apply border-t-0 border-b border-divider/65;
+    @apply border-0;
   }
   .card-grid thead th {
-    @apply sticky top-0 z-2 border-b border-line font-medium;
+    @apply sticky top-0 z-2 font-medium;
     background: var(--table-header);
-  }
-  .card-grid thead th:last-child {
-    @apply border-r-0;
   }
   .card-grid :is(th, td).grid-check {
     @apply sticky left-0 z-1 w-8 px-0 text-center;
@@ -60,18 +60,6 @@
 
   .card-grid thead .grid-check {
     @apply z-4;
-  }
-  .card-grid tbody :is(.grid-check, [data-column="question"]) {
-    @apply bg-surface;
-  }
-  .card-grid tbody tr:hover :is(.grid-check, [data-column="question"]) {
-    background: color-mix(in srgb, var(--color-muted) 52%, var(--color-surface));
-  }
-  .card-grid tbody tr[data-state="selected"] :is(.grid-check, [data-column="question"]) {
-    @apply bg-selected;
-  }
-  .card-grid tr[data-state="selected"] .grid-check {
-    box-shadow: inset 2px 0 var(--color-primary);
   }
   .card-grid[data-pinned="true"] [data-column="question"] {
     @apply sticky left-8 z-1;
@@ -82,12 +70,16 @@
   .card-grid td[data-numeric="true"] {
     @apply text-right tabular-nums;
   }
-  .card-grid [data-numeric="true"] button {
-    @apply justify-end;
+  .browser-table [data-numeric="true"] .grid-sort svg {
+    @apply order-first;
   }
   .card-grid [data-range="true"],
   .card-grid tbody tr :is(th, td)[data-range="true"] {
-    @apply bg-accent text-accent-foreground;
+    --color-primary: var(--brand-accent);
+    --color-ink: var(--orbit-neutral-900);
+    --color-subtle: var(--orbit-neutral-700);
+    --orbit-neutral-500: var(--orbit-neutral-700);
+    @apply rounded-none bg-accent text-accent-foreground;
     box-shadow:
       inset 0 var(--range-top, 0px) var(--color-primary),
       inset 0 var(--range-bottom, 0px) var(--color-primary),
@@ -137,16 +129,11 @@
     .grid-scroll {
       --grid-deck-width: 100px;
       --grid-tags-width: 80px;
-      --grid-state-width: 78px;
     }
   }
   @container (max-width:360px) {
     .grid-scroll {
       --grid-due-width: 62px;
-      --grid-state-width: 76px;
-    }
-    .card-grid :is(td, th):is([data-column="due"], [data-column="state"]) {
-      @apply px-1;
     }
   }
   @container (max-width:485px) {
@@ -164,8 +151,21 @@
   .column-heading {
     @apply flex min-w-0 items-center gap-0.5;
   }
+  .browser-table .grid-sort {
+    container: column-sort / inline-size;
+    @apply relative w-full min-w-0 text-caption;
+  }
+  .browser-table th:not([aria-sort]) .grid-sort:not(:hover, :focus-visible) svg {
+    @apply invisible;
+  }
+  /* Below this width, the chevron would crowd the label or the filter. */
+  @container column-sort (width < 74px) {
+    .grid-sort svg {
+      @apply absolute -bottom-2 left-1/2 -translate-x-1/2;
+    }
+  }
   .column-heading .grid-sort {
-    @apply min-w-0 flex-1 gap-0.5 text-caption;
+    @apply flex-1;
   }
   .column-heading > span {
     @apply flex flex-1 items-center gap-1;
@@ -177,12 +177,6 @@
   .card-grid .column-filter[aria-expanded="true"] {
     @apply opacity-100;
   }
-  .card-grid th:has(.column-filter) .grid-sort svg {
-    @apply hidden;
-  }
-  .card-grid th[aria-sort] .grid-sort svg {
-    @apply inline size-2.5;
-  }
   .field-filter-form {
     @apply grid gap-2;
   }
@@ -191,19 +185,10 @@
       @apply opacity-100;
     }
   }
-  @media (min-width: 621px) {
-    .browser-content .browser-paging {
-      @apply py-1;
-    }
-  }
 }
 @layer components {
-  .card-grid [data-numeric="true"] .column-heading {
-    @apply relative;
-  }
   .card-grid [data-numeric="true"] .column-filter {
-    @apply absolute -left-1;
-    background: var(--table-header);
+    @apply order-first -ml-1;
   }
   .card-grid [data-column="tags"] {
     @apply pr-1.5;
@@ -218,5 +203,22 @@
   }
   .browser-table th[data-drop-edge="after"] {
     box-shadow: inset -2px 0 var(--color-primary);
+  }
+}
+
+@layer utilities {
+  .browser-table [data-numeric="true"] .grid-sort {
+    @apply justify-end;
+  }
+  .browser-table :is(.grid-check, .batch-check-cell) {
+    @apply px-0;
+  }
+  .browser-table :is(.grid-check, .batch-check-cell) [role="checkbox"] {
+    @apply mx-auto;
+  }
+  @container (max-width:485px) {
+    .card-grid :is(td, th):is([data-column="due"], [data-column="state"]) {
+      @apply px-1;
+    }
   }
 }

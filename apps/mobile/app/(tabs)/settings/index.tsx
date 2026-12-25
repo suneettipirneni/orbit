@@ -1,5 +1,4 @@
-import { Host, Picker, Text as Option } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { AppearancePicker } from "../../../src/appearance-picker";
 import { useProfilePause } from "@orbit/sync-client/react";
 import Constants from "expo-constants";
 import { useState, type ComponentProps, type ReactNode } from "react";
@@ -137,7 +136,7 @@ export function SyncSettings() {
       {(pause.state === "running" || pause.state === "paused" || pause.state === "saving") && (
         <>
           <Divider />
-          <Row icon="arrow.triangle.2.circlepath" tint="#0079e9" title="Sync on this device">
+          <Row icon="arrow.triangle.2.circlepath" tint={color.action} title="Sync on this device">
             <Switch
               accessibilityLabel="Sync on this device"
               value={pause.state === "running"}
@@ -157,34 +156,21 @@ export function SyncSettings() {
 }
 
 export function SettingsScreen() {
-  const appearance = usePreference("appearance");
   return (
     <Page compact>
       <SyncSettings />
       <Group title="Appearance">
-        <View style={{ padding: 14 }}>
-          <Host style={{ width: "100%", height: 36 }}>
-            <Picker
-              selection={appearance}
-              onSelectionChange={(value) => setPreference("appearance", value)}
-              modifiers={[pickerStyle("segmented")]}
-            >
-              <Option modifiers={[tag("auto")]}>System</Option>
-              <Option modifiers={[tag("light")]}>Light</Option>
-              <Option modifiers={[tag("dark")]}>Dark</Option>
-            </Picker>
-          </Host>
-        </View>
+        <AppearancePicker />
         <View style={[s.line, { marginHorizontal: 14 }]} />
-        <Toggle name="gallery" title="Deck gallery" icon="square.grid.2x2.fill" tint="#5856D6" />
+        <Toggle name="gallery" title="Deck gallery" icon="square.grid.2x2.fill" tint="#7347cf" />
         <Divider />
-        <Toggle name="recent" title="Show recent cards" icon="clock.fill" tint="#E77027" />
+        <Toggle name="recent" title="Show recent cards" icon="clock.fill" tint="#078267" />
       </Group>
       <Group
         title="Study"
         note="Swipe left for Again, down for Hard, right for Good, or up for Easy. You can always tap a rating."
       >
-        <Toggle name="swipe" title="Swipe to rate" icon="hand.draw.fill" tint="#007AFF" />
+        <Toggle name="swipe" title="Swipe to rate" icon="hand.draw.fill" tint={color.action} />
         <Divider />
         <Toggle name="haptics" title="Study haptics" icon="waveform" tint="#CA417B" />
       </Group>

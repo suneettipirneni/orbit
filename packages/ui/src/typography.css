@@ -1,5 +1,5 @@
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -8,7 +8,7 @@
   --text-display--line-height: 32px;
   --text-display--letter-spacing: -0.035em;
   --text-display--font-weight: 600;
-  --text-title: 18px;
+  --text-title: 17px;
   --text-title--line-height: 24px;
   --text-title--letter-spacing: -0.025em;
   --text-title--font-weight: 600;
@@ -38,10 +38,10 @@
   --text-stat--line-height: 22px;
   --text-stat--font-weight: var(--font-weight-medium);
   --text-stat--letter-spacing: var(--text-object--letter-spacing);
-  --text-metric: 20px;
-  --text-metric--line-height: 26px;
-  --text-metric--letter-spacing: var(--text-stat--letter-spacing);
-  --text-metric--font-weight: var(--text-stat--font-weight);
+  --text-metric: 23px;
+  --text-metric--line-height: 28px;
+  --text-metric--letter-spacing: -0.035em;
+  --text-metric--font-weight: 550;
 
   /* Registry components share the same scale as Orbit's workspace. */
   --text-xs: var(--text-caption);

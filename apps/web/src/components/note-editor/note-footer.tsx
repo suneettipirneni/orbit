@@ -36,7 +36,7 @@ export function NoteFooter({
   close,
 }: Props) {
   return (
-    <DialogFooter className="note-footer m-0 shrink-0 flex-row flex-wrap items-center">
+    <DialogFooter className="note-footer m-0 shrink-0 flex-row flex-wrap items-center bg-surface px-3 py-3 sm:px-5">
       {discarding ? (
         <>
           <strong>Discard your changes?</strong>

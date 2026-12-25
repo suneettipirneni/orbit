@@ -174,7 +174,7 @@ try {
 
     await review.keyboard.press("3");
     await frame.getByText("Moon", { exact: true }).waitFor();
-    const stage = review.locator('.study-stage[data-rendered="question"]');
+    const stage = review.locator('.study-stage[data-rendered="question"] iframe');
     assert.equal(await stage.evaluate((el) => getComputedStyle(el).animationName), "study-deal");
     await review.emulateMedia({ reducedMotion: "reduce" });
     await show.click();

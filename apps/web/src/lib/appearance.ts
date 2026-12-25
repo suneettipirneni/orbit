@@ -14,11 +14,11 @@ const storageKey = "orbit-appearance";
 function webPreference(): Appearance {
   try {
     const mode = localStorage.getItem(storageKey);
-    if (mode === "light" || mode === "system") return mode;
+    if (mode === "light" || mode === "dark" || mode === "system") return mode;
   } catch {
     // Storage can be unavailable in private browsing.
   }
-  return "dark";
+  return "light";
 }
 
 function apply(mode: Appearance) {

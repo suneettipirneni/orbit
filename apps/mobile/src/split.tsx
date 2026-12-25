@@ -109,7 +109,7 @@ export function StudySplit({
         style={{ flex: 1, paddingTop: reserveTabSpace ? 84 : 0 }}
       >
         <InSplitView value={true}>
-          <Host style={{ flex: 1 }} seedColor={color.blue}>
+          <Host style={{ flex: 1 }} seedColor={color.accent}>
             <NavigationSplitView
               columnVisibility={visibility}
               onColumnVisibilityChange={setVisibility}

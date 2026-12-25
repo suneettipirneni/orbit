@@ -43,7 +43,7 @@ export function SourcePanel({
   const rows = visibleSources(nodes, state.expanded, "");
   return (
     <SidebarGroup
-      className="mt-2 border-t border-line pt-2"
+      className="collection-navigation"
       aria-label="Browse collection"
       data-workspace-events={commands}
     >

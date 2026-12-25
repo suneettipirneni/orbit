@@ -16,7 +16,7 @@ import {
   Dot,
   Icon,
   color,
-  phases,
+  phaseMarks,
   phaseCounts,
   s,
 } from "./ui";
@@ -81,7 +81,7 @@ export function QueueRow({ deck, path, hasParent, open, toggle }: QueueRowProps)
                   {phaseCounts(deck).map((n, i) =>
                     n > 0 ? (
                       <View key={i} style={[s.row, { gap: 4 }]}>
-                        <Dot tint={phases[i]} />
+                        <Dot tint={phaseMarks[i]} />
                         <Text maxFontSizeMultiplier={2} style={s.caption}>
                           {n} {["new", "learning", "review"][i]}
                         </Text>

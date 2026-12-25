@@ -24,7 +24,7 @@ export function Choice({ title, active, choose }: ChoiceProps) {
         borderRadius: 12,
       }}
     >
-      <Text style={[s.caption, { color: active ? color.blue : color.text }]}>{title}</Text>
+      <Text style={[s.caption, { color: active ? color.accent : color.text }]}>{title}</Text>
     </Pressable>
   );
 }

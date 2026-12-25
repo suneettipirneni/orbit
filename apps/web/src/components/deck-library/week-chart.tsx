@@ -44,7 +44,10 @@ export function WeekChart({ days, history }: WeekChartProps) {
             ...(day.answers?.map((value, i) => ratings[i] + " " + number(value)) ?? []),
           ].join(" · ");
           return (
-            <li key={day.full}>
+            <li
+              key={day.full}
+              aria-current={index === (history ? days.length - 1 : 0) ? "date" : undefined}
+            >
               <Tooltip>
                 <TooltipTrigger
                   render={<div />}

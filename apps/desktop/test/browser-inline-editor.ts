@@ -29,6 +29,14 @@ try {
     await verifySidebarMaterial(page, ".browser-inline-editor");
     const field = editor.locator('[contenteditable="true"]').first();
     await field.fill("Changed specimen");
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add note" }).click();
+    await editor.getByRole("button", { name: "Keep editing" }).click();
+    assert.equal(
+      await field.innerText(),
+      "Changed specimen",
+      "quick creation respects the draft guard",
+    );
     const before = await editor.boundingBox();
     const grid = await page.locator(".browser-workspace").boundingBox();
     assert.ok(

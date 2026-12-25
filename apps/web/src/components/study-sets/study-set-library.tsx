@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { History, ChevronRight, FolderOpen, Plus, Search, Share } from "lucide-react";
+import {
+  History,
+  ChevronRight,
+  FolderOpen,
+  Plus,
+  Search,
+  Share,
+  Grid2X2,
+  List,
+} from "lucide-react";
+import { ViewSwitch } from "@orbit/ui/components/view-switch";
+import { itemColor } from "../../lib/item-color";
 import { useShelfReport } from "./use-shelf-report";
 import { Button } from "@orbit/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbit/ui/components/ui/input-group";
@@ -20,6 +31,7 @@ interface StudySetLibraryProps {
 
 export function StudySetLibrary({ history, importFile, browse }: StudySetLibraryProps) {
   const { data, error } = useShelfReport();
+  const [view, changeView] = useState<"grid" | "list">("grid");
   const [query, search] = useState("");
   const [failure, fail] = useState("");
   const [message, notify] = useState("");
@@ -125,13 +137,13 @@ export function StudySetLibrary({ history, importFile, browse }: StudySetLibrary
           ) : (
             <section aria-labelledby="saved-study-sets">
               <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 id="saved-study-sets" className="text-[18px] tracking-tight font-semibold">
+                <h2 id="saved-study-sets" className="mr-auto text-title">
                   Saved sets{" "}
                   <span className="ml-1 font-normal text-control text-muted-foreground">
                     {data.sets.length.toLocaleString()}
                   </span>
                 </h2>
-                <InputGroup className="set-search min-w-36 max-w-60 flex-1">
+                <InputGroup className="set-search min-w-36 max-w-60 flex-1 @max-[440px]:order-last @max-[440px]:min-w-full">
                   <InputGroupInput
                     type="search"
                     aria-label="Search sets"
@@ -143,44 +155,55 @@ export function StudySetLibrary({ history, importFile, browse }: StudySetLibrary
                     <Search aria-hidden="true" />
                   </InputGroupAddon>
                 </InputGroup>
+                <ViewSwitch
+                  label="Display"
+                  value={view}
+                  onChange={changeView}
+                  options={[
+                    { value: "grid", label: <Grid2X2 />, name: "Grid view" },
+                    { value: "list", label: <List />, name: "List view" },
+                  ]}
+                />
               </div>
-              <ul className="set-list">
+              <ul className={view === "grid" ? "set-grid" : "set-list"}>
                 {sets?.map(({ id, name, count }) => (
-                  <li key={id} className="flex items-center gap-1">
+                  <li key={id} className="flex min-w-0 items-center gap-1">
                     <Button
                       variant="ghost"
                       className="set-open h-auto min-w-0 flex-1 justify-start gap-3"
                       action={(signal) => open(signal, id)}
                     >
-                      <span className="set-folder" aria-hidden="true" />
-                      <span className="truncate" title={name}>
+                      <span className="set-folder" data-tone={itemColor(name)} aria-hidden="true" />
+                      <span className="set-name truncate" title={name}>
                         {name}
                       </span>
                       <span className="ml-auto shrink-0 font-normal text-caption text-muted-foreground tabular-nums">
                         {count.toLocaleString()} {count === 1 ? "card" : "cards"}
                       </span>
                     </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={"View history for " + name}
-                      title="View in Time Machine"
-                      onClick={() => history(id)}
-                    >
-                      <History />
-                    </Button>
-                    {importFile && (
+                    <div className="set-actions flex">
                       <Button
-                        variant="ghost"
-                        disabled={!count}
                         size="icon-sm"
-                        aria-label={"Share " + name}
-                        title="Share for study"
-                        action={(signal) => open(signal, id, name)}
+                        variant="ghost"
+                        aria-label={"View history for " + name}
+                        title="View in Time Machine"
+                        onClick={() => history(id)}
                       >
-                        <Share />
+                        <History />
                       </Button>
-                    )}
+                      {importFile && (
+                        <Button
+                          variant="ghost"
+                          disabled={!count}
+                          size="icon-sm"
+                          aria-label={"Share " + name}
+                          title="Share for study"
+                          action={(signal) => open(signal, id, name)}
+                        >
+                          <Share />
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>

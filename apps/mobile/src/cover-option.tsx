@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
     backgroundColor: color.surface,
   },
-  selected: { borderColor: color.blue, backgroundColor: color.selected },
+  selected: { borderColor: color.accent, backgroundColor: color.selected },
   ring: {
     alignItems: "center",
     justifyContent: "center",

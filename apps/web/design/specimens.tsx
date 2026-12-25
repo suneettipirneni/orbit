@@ -19,7 +19,7 @@ import { StudyGrades, type Rating } from "../src/components/study-review/study-g
 import { contrast, token } from "./scales";
 
 const candidates = [
-  ["Focus", "--brand-accent", "Focus outlines and chart marks"],
+  ["Focus", "--brand-accent", "Focus outlines and links"],
   ["Action", "--brand-action", "Primary action"],
   ["Hover", "--brand-hover", "Pointer over primary action"],
 ];

@@ -10,7 +10,7 @@ export function Tabs() {
       sidebarAdaptable={pad}
       preferredPlacement={pad ? "sidebar" : undefined}
       minimizeBehavior={pad ? "never" : "onScrollDown"}
-      tintColor={color.blue}
+      tintColor={color.accent}
     >
       <NativeTabs.Trigger name="(decks)">
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>

@@ -156,6 +156,9 @@ export function NoteField({
               aria-disabled={disabled || undefined}
               id={fieldId}
               className="note-rich"
+              aria-placeholder={
+                field.name === "Front" ? "Question" : field.name === "Back" ? "Answer" : undefined
+              }
               dir={field.rtl ? "rtl" : "auto"}
               role="textbox"
               aria-multiline="true"

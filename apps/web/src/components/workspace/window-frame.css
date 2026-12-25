@@ -1,23 +1,40 @@
 /* Electron supplies one native sidebar material behind the whole Mac workspace. */
 @media (width >= 48rem) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
   html[data-native-sidebar]:has(.workspace) {
-    --sidebar-material: color-mix(in srgb, var(--color-sidebar) 18%, transparent);
+    .workspace {
+      --material-tint: 42%;
+      --sidebar-material: color-mix(
+        in srgb,
+        var(--color-sidebar) var(--material-tint),
+        transparent
+      );
+    }
     &,
     body,
     .workspace,
     .canvas:has(.inline-detail, .browser-inline-editor) {
       background-color: transparent;
     }
+    /* Stop the frame tint at the sidebar edge so it doesn't darken the last
+       few pixels of the translucent sidebar and its selection highlight. */
+    .workspace:not(.rail) .canvas {
+      clip-path: inset(-12px -12px -12px -1px);
+    }
     /* Move the opaque backing onto the work area only while a panel is open. */
     .workspace-body:has(> .inline-detail) > :is(.content, .library-column),
     .browser-editor-workspace[data-editor-layout] > .browser-workspace:not(:has(.inline-detail)) {
-      background-color: var(--color-background);
+      background-color: var(--color-surface);
+    }
+    [data-slot="sidebar-inner"] {
+      background: var(--sidebar-material);
     }
     [data-slot="sidebar-inner"],
     .workspace-body > .inline-detail {
-      background: var(--sidebar-material);
       --navigation-ink: color-mix(in srgb, var(--color-ink) 70%, var(--color-subtle));
       --color-muted-foreground: var(--orbit-neutral-700);
+    }
+    .workspace-body > .inline-detail {
+      background: color-mix(in srgb, var(--color-surface) var(--material-tint), transparent);
     }
     /* Preserve solid writing surfaces and bottom editors. */
     .browser-inline-editor {
@@ -64,29 +81,35 @@ html[data-native-sidebar] {
     .workspace-location {
       --workspace-path-inset: 0px;
       row-gap: 4px;
+      padding-block: 2px;
     }
     .workspace-location [data-slot="breadcrumb"] {
       display: flex;
       margin-inline-start: calc(var(--sidebar-toggle-left) + var(--sidebar-toggle-size) + 12px);
-      min-height: calc(var(--window-heading-height, 44px) - 8px);
+      min-height: calc(var(--workspace-bar-height) - 4px);
       @media (width >= 48rem) and (prefers-reduced-motion: no-preference) {
         transition: margin-inline-start var(--motion-travel) var(--ease-settle);
       }
     }
     @media (width >= 48rem) {
       .workspace:not(.rail) .workspace-location [data-slot="breadcrumb"] {
-        margin-inline-start: 20px;
+        margin-inline-start: 16px;
       }
     }
   }
   html[data-window-controls] {
     --window-controls-width: env(titlebar-area-x, 78px);
     --window-heading-height: env(titlebar-area-height, 42px);
-    .canvas {
-      margin-top: 0;
-      border-top: 0;
-      border-top-left-radius: 0;
-      border-top-right-radius: 0;
+    /* Keep the title centered on the traffic lights inside the inset frame. */
+    .workspace {
+      --workspace-bar-height: calc(var(--window-heading-height) - 2 * var(--workspace-edge));
+    }
+    .workspace::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: var(--workspace-edge);
+      app-region: drag;
     }
     .workspace-identity {
       app-region: drag;
@@ -95,25 +118,21 @@ html[data-native-sidebar] {
       app-region: no-drag;
     }
     .workspace-path,
-    .preview-heading,
-    .review-info-heading,
-    .study-complete > header {
+    .preview-heading {
       app-region: drag;
       user-select: none;
       min-height: var(--window-heading-height);
     }
+    .workspace-path {
+      min-height: var(--workspace-bar-height);
+    }
     .workspace-path :is(button, a, input, form, [data-slot="toggle-group"]),
-    .preview-heading button,
-    .review-info-heading button {
+    .preview-heading button {
       app-region: no-drag;
     }
     body:has([data-slot="dialog-content"][data-open], [aria-modal="true"], [role="menu"])
       .workspace-path {
       app-region: no-drag;
-    }
-    .study-complete > header,
-    .review-info-heading {
-      padding-inline-start: calc(var(--window-controls-width) + 8px);
     }
     &:not([data-native-sidebar]) {
       .workspace-identity {

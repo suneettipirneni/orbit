@@ -2,10 +2,10 @@
 // Keep the original diagram geometry, but let Orbit own the reading surface.
 export const staticStudyStyle = `
 body.card {
-  --ink: #141416;
-  --hint: #005dbf;
-  --fill: #dfedff;
-  --rule: #dcdee6;
+  --ink: #1a1a1e;
+  --hint: #244fcf;
+  --fill: #ebf1ff;
+  --rule: #e4e3e6;
   background: transparent;
   color: var(--ink);
   box-sizing: border-box;
@@ -19,10 +19,10 @@ body.card {
   text-align: center;
 }
 body.card.nightMode {
-  --ink: #fafafa;
-  --hint: #85c3ff;
-  --fill: #152f50;
-  --rule: #383a41;
+  --ink: #f6f5f7;
+  --hint: #8bb7ff;
+  --fill: #202f51;
+  --rule: #3e3e43;
 }
 body.card [data-orbit-study] { width: 100%; max-width: 680px; margin: auto }
 body.card [data-orbit-study="question"] {
@@ -55,7 +55,7 @@ body.card [data-orbit-study="question"] .cloze {
 body.card [data-orbit-study] hr {
   border: 0 !important;
   background: var(--rule) !important;
-  width: 24%;
+  width: 100%;
   height: 1px;
   margin: 20px auto;
 }
@@ -66,6 +66,22 @@ body.card [data-orbit-study] #image-occlusion-container { margin-top: 16px }
 body.card [data-orbit-study] img { height: auto }
 body.card [data-orbit-study] img:not(#io-wrapper img, #image-occlusion-container img) { border-radius: 8px }
 body.card [data-orbit-study] a { color: var(--hint) }
+body.card [data-orbit-study] table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-spacing: 0;
+  font: 400 15px/1.4 -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  letter-spacing: normal;
+}
+body.card [data-orbit-study] :is(td, th) {
+  padding: 7px 10px;
+  overflow-wrap: normal;
+}
+body.card [data-orbit-study] thead th { color: var(--ink); border-bottom: 1px solid var(--rule) }
+body.card [data-orbit-study] tbody tr + tr > :is(td, th) { border-top: 1px solid var(--rule) }
 body.card [data-orbit-study] summary { color: var(--hint); font-size: 16px }
 `;
 

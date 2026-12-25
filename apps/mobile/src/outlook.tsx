@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { Chart, Host, Picker, Text as Option } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { type Library, grades, sum } from "./collection";
-import { Dot, color, gradeColors, s } from "./ui";
+import { Dot, color, ratingMarks, s } from "./ui";
 
 function week(data: Library, history: boolean) {
   const today = data.days.at(-1)?.date ?? Date.now();
@@ -59,7 +59,14 @@ export function Outlook({
       // A shared category stacks the four rating marks in a single day.
       x: item.date.toDateString(),
       y,
-      color: day && day !== item ? color.raised : history ? gradeColors[i] : color.blue,
+      color:
+        day && day !== item
+          ? color.raised
+          : history
+            ? ratingMarks[i]
+            : day || item.isToday
+              ? ratingMarks[2]
+              : color.forecast,
     })),
   );
   return (
@@ -166,7 +173,7 @@ export function Outlook({
         <View style={[s.row, { flexWrap: "wrap", columnGap: 16, rowGap: 6 }]}>
           {grades.map((grade, i) => (
             <View key={grade} style={[s.row, { gap: 5 }]}>
-              <Dot tint={gradeColors[i]} />
+              <Dot tint={ratingMarks[i]} />
               <Text style={s.caption}>
                 {ratings[i]} {grade}
               </Text>

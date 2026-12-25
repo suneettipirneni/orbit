@@ -182,13 +182,7 @@
     @apply mt-6 border-t border-line px-1 pt-5;
   }
   .template-file-list {
-    @apply mt-3 flex h-auto w-full flex-col items-stretch gap-1 border-0 bg-transparent;
-  }
-  .template-file-list [data-slot="tabs-trigger"] {
-    @apply min-h-9 w-full flex-none justify-start rounded-md px-2 text-control text-muted-foreground after:hidden;
-  }
-  .template-file-list [data-slot="tabs-trigger"][data-active] {
-    @apply bg-selected text-primary;
+    @apply mt-3;
   }
   .source-panel header,
   .layout-preview header {

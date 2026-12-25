@@ -110,12 +110,7 @@ export function ReviewDetails({ history, browse, hourly }: ReviewDetailsProps) {
     <Card className="review-details gap-0 py-0">
       <div className="flex items-center justify-between gap-3 px-3 py-2.5 @max-[480px]:p-2">
         <h2 className="text-object @max-[480px]:sr-only">Review breakdown</h2>
-        <TabsList
-          activateOnFocus
-          variant="segmented"
-          aria-label="Review breakdown"
-          className="bg-chrome @max-[480px]:w-full"
-        >
+        <TabsList activateOnFocus aria-label="Review breakdown" className="@max-[480px]:w-full">
           {views.map(([value, label, short, Icon]) => (
             <TabsTrigger key={value} value={value} aria-label={label} className="group/review">
               <Icon

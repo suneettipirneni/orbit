@@ -153,7 +153,7 @@ export function NoteForm({
           <Toggle
             size="sm"
             type="button"
-            className="ml-auto"
+            className="ml-auto aria-pressed:bg-selected aria-pressed:text-accent-foreground"
             pressed={preview}
             onPressedChange={togglePreview}
           >
@@ -194,7 +194,7 @@ export function NoteForm({
           )}
         </aside>
         <div className="draft-columns" data-preview={preview}>
-          <div className="draft-authoring bg-background">
+          <div className="draft-authoring bg-chrome">
             <div className="sr-only">
               <h3>Content</h3>
               <span>{note.fields.length} fields</span>

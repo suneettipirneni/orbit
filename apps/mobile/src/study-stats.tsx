@@ -42,7 +42,7 @@ export function StudyStats({ counts, answers, remaining, solid }: StudyStatsProp
   const reduced = useReducedMotion();
   const progress = answers / Math.max(1, answers + remaining);
   const metrics = [
-    { label: "Session", value: answers, icon: null, accent: color.red },
+    { label: "Session", value: answers, icon: null, accent: color.accent },
     {
       label: "Remaining",
       value: remaining,
@@ -85,10 +85,10 @@ export function StudyStats({ counts, answers, remaining, solid }: StudyStatsProp
                         glassEffect({
                           glass: { variant: "regular" },
                           shape: "roundedRectangle",
-                          cornerRadius: 17,
+                          cornerRadius: 13,
                         }),
                       ]
-                    : [background(color.surface), clipShape("roundedRectangle", 17)]),
+                    : [background(color.surface), clipShape("roundedRectangle", 13)]),
                   accessibilityElement("ignore"),
                   accessibilityLabel(`${label}, ${detail}`),
                 ]}

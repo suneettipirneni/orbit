@@ -79,11 +79,39 @@ export function SearchBar({
       <WorkspacePath
         title="Card browser"
         detail={
-          <span aria-live="polite" className="tabular-nums">
-            {total === undefined
-              ? "Local collection"
-              : total.toLocaleString() + " matching " + noun + (total === 1 ? "" : "s")}
-          </span>
+          <>
+            <ViewSwitch
+              label="Browse by"
+              className="browser-scopes"
+              value={search.mode}
+              options={[
+                {
+                  value: "cards",
+                  label: (
+                    <>
+                      <Layers2 className="size-3" /> Cards
+                    </>
+                  ),
+                },
+                {
+                  value: "notes",
+                  label: (
+                    <>
+                      <Files className="size-3" /> Notes
+                    </>
+                  ),
+                },
+              ]}
+              onChange={(mode) => {
+                if (mode !== search.mode) apply({ mode });
+              }}
+            />
+            <span aria-live="polite" className="browser-count tabular-nums">
+              {total === undefined
+                ? "Local collection"
+                : total.toLocaleString() + " matching " + noun + (total === 1 ? "" : "s")}
+            </span>
+          </>
         }
       >
         {editorControls}
@@ -106,32 +134,6 @@ export function SearchBar({
         </Button>
       </WorkspacePath>
       <div className="browser-command-bar browser-query-bar" data-workspace-toolbar="">
-        <ViewSwitch
-          label="Browse by"
-          className="browser-scopes"
-          value={search.mode}
-          options={[
-            {
-              value: "cards",
-              label: (
-                <>
-                  <Layers2 className="size-3" /> Cards
-                </>
-              ),
-            },
-            {
-              value: "notes",
-              label: (
-                <>
-                  <Files className="size-3" /> Notes
-                </>
-              ),
-            },
-          ]}
-          onChange={(mode) => {
-            if (mode !== search.mode) apply({ mode });
-          }}
-        />
         <div className="browser-heading">
           <SearchInput
             decks={decks}

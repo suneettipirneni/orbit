@@ -255,5 +255,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 44,
   },
-  label: { ...s.sub, fontWeight: "600", color: color.blue },
+  label: { ...s.sub, fontWeight: "600", color: color.accent },
 });

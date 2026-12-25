@@ -2,7 +2,7 @@ import { Button } from "@orbit/ui/button";
 import { Badge } from "@orbit/ui/components/ui/badge";
 import { Field, FieldLabel } from "@orbit/ui/components/ui/field";
 import { InputGroup, InputGroupInput } from "@orbit/ui/components/ui/input-group";
-import { X } from "lucide-react";
+import { Tag, X } from "lucide-react";
 import { itemColor } from "../../lib/item-color";
 
 interface TagEditorProps {
@@ -22,15 +22,16 @@ export function TagEditor({ value, change, deactivate }: TagEditorProps) {
     change([...new Set(next), entry].join(" "));
   }
   return (
-    <Field orientation="horizontal" className="min-w-0 max-w-full gap-2 px-3.5 py-1.5">
+    <Field orientation="horizontal" className="min-w-0 max-w-full gap-2">
       <FieldLabel htmlFor="note-tags-input" className="flex-none!">
         Tags
       </FieldLabel>
-      <InputGroup className="h-auto min-h-9 min-w-0 max-w-full flex-wrap gap-1 px-1.5 py-0.5">
+      <InputGroup className="h-auto min-h-8 min-w-0 max-w-full flex-wrap gap-1 px-1.5 py-0.5">
+        <Tag aria-hidden="true" className="ml-1 size-3.5 shrink-0 text-muted-foreground" />
         {tags.map((tag, i) => (
           <Badge
             variant="secondary"
-            className="tag-chip max-w-full gap-0.5"
+            className="tag-chip max-w-full gap-0.5 bg-(--tone-bg) text-(--tone-fg)"
             data-tone={itemColor(tag)}
             key={i}
           >
