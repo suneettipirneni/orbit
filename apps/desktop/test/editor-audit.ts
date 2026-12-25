@@ -145,12 +145,16 @@ try {
       await page.getByRole("button", { name: "Sort by due" }).click();
       await page.locator('th[aria-sort="ascending"]').waitFor();
       await page.getByRole("button", { name: "Notes", exact: true }).click();
-      const row = page.getByRole("button", { name: "What causes the phases of the Moon?" });
-      await row.click();
+      // Both views show the same question while the browser switches results.
+      const question = "What causes the phases of the Moon?";
+      await page
+        .getByRole("table", { name: "Notes" })
+        .getByRole("button", { name: question })
+        .click();
       const drawer = page.getByRole("dialog");
       await drawer.getByText("Card 1", { exact: true }).waitFor();
       const preview = page.frameLocator('iframe[title="Card preview"]');
-      const prompt = preview.getByText("What causes the phases of the Moon?", { exact: true });
+      const prompt = preview.getByText(question, { exact: true });
       await prompt.waitFor();
       const withinViewport = await drawer.evaluate((el) => {
         const rect = el.getBoundingClientRect();
@@ -164,7 +168,10 @@ try {
       await drawer.getByRole("button", { name: "Close details" }).click();
       await page.waitForFunction(() => document.activeElement?.id.startsWith("note-"));
       await page.getByRole("button", { name: "Cards", exact: true }).click();
-      await row.click();
+      await page
+        .getByRole("grid", { name: "Cards" })
+        .getByRole("button", { name: question })
+        .click();
       await prompt.waitFor();
       const showBack = async () => {
         await page.locator(".inline-card-preview").getByRole("button", { name: "Back" }).click();
