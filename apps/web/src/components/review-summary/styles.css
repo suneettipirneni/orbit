@@ -1,46 +1,40 @@
 @layer components {
-  .study-complete {
-    @apply flex min-h-dvh flex-col bg-chrome/50;
-  }
-  .study-complete > header {
-    @apply flex min-h-13 items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3;
-  }
-  .study-complete > header span {
-    @apply inline-flex min-w-0 items-center gap-2 wrap-anywhere;
-  }
-  .study-complete > header span {
-    @apply text-object;
-  }
   .completion-body {
-    @apply grid flex-1 place-items-center px-5 py-7;
+    @apply grid place-items-center overflow-auto px-4 py-5;
+    grid-template-columns: minmax(0, 1fr);
   }
   .completion-heading {
-    @apply flex flex-col items-center gap-2;
+    @apply flex flex-col items-center gap-2 text-center;
   }
   .completion-heading .orbit-planet {
-    width: clamp(120px, 25vh, 174px);
-  }
-  .completion-body:has(.orbit-planet) {
-    background: radial-gradient(
-      ellipse 320px 190px at 50% 12%,
-      color-mix(in srgb, var(--brand-accent) 12%, transparent),
-      transparent
-    );
+    width: clamp(88px, 17vh, 116px);
   }
   .completion-heading h1 {
-    @apply text-display;
+    @apply text-[21px] leading-7 font-semibold tracking-tight;
   }
   .session-totals {
-    @apply my-5 grid grid-cols-3 divide-x divide-line text-center;
+    @apply my-5 grid grid-cols-3;
   }
   .session-totals div {
-    @apply flex flex-col-reverse gap-1;
+    @apply flex min-w-0 flex-col items-center gap-0.5;
+  }
+  .session-totals div + div {
+    @apply border-l border-line;
   }
   .session-totals dt {
-    @apply text-caption text-muted-foreground;
+    @apply text-control text-muted-foreground;
   }
   .session-totals dd {
-    @apply text-metric tabular-nums;
+    @apply text-metric font-medium tabular-nums;
+  }
+  .summary-ratings {
+    @apply border-y border-line pt-1.5;
+  }
+  .completion-actions {
+    @apply mt-4 flex w-full flex-wrap items-center justify-between gap-2;
+  }
+  .completion-actions > div:only-child {
+    @apply mx-auto;
   }
   .session-rating-ring {
     @apply relative grid size-18 shrink-0 place-items-center text-ink;
@@ -53,35 +47,80 @@
     stroke-width: 4;
   }
   .session-rating-arcs circle {
-    stroke: var(--grade-fill, var(--color-line));
+    stroke: var(--rating-color, var(--color-line));
   }
-  .summary-ratings [data-rating] {
-    --color-primary: var(--grade-fill);
-    --primary: var(--grade-fill);
+  /* Center the painted strokes on the adjacent small type. */
+  .summary-ratings svg,
+  .completion-actions svg {
+    translate: 0 1px;
   }
   .summary-ratings h2 {
     @apply text-section;
   }
+  /* Share the widest count across all rows so the bars use one scale.
+     The last column centers each arrow under the header action's arrow. */
   .rating-distribution {
-    @apply mt-1;
+    @apply mt-1 grid items-center gap-x-2 text-control tabular-nums;
+    grid-template-columns: 5.5rem minmax(0, 1fr) 5ch minmax(3ch, max-content) 2rem;
   }
   .rating-distribution > div {
-    @apply relative grid min-h-10 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 border-t border-line/70 text-control;
+    @apply relative col-span-full grid min-h-10 grid-cols-subgrid items-center;
   }
-  .rating-distribution [data-slot="progress-track"] {
-    @apply h-1.5;
-  }
-  .rating-distribution [data-slot="progress-indicator"] {
-    @apply rounded-full;
+  .rating-distribution > div + div {
+    box-shadow: inset 0 1px color-mix(in srgb, var(--color-line) 65%, transparent);
   }
   .rating-distribution dt {
-    @apply flex items-center gap-2 text-subtle;
+    @apply flex items-center gap-2 pl-3 text-subtle;
   }
-  .rating-distribution > div:has(button:enabled) {
-    @apply cursor-pointer hover:text-primary;
+  .rating-distribution .rating-mark {
+    @apply size-4 bg-transparent;
+    color: var(--rating-ink);
+  }
+  .rating-distribution .rating-mark svg {
+    @apply size-4;
   }
   .rating-distribution dd {
-    @apply grid grid-cols-[minmax(0,1fr)_3ch_1.5rem] items-center gap-2 text-right font-medium tabular-nums;
+    @apply grid grid-cols-subgrid items-center text-right font-medium;
+    grid-column: 2 / -1;
+  }
+  .rating-distribution > div:has(button:enabled):is(:hover, :focus-within) {
+    @apply rounded-md bg-selected;
+  }
+  .rating-distribution > div:has(button:focus-visible) {
+    @apply outline-2 -outline-offset-2 outline-focus;
+  }
+  .rating-distribution > div:not(:has(button)) :is(.rating-mark, dd, dt) {
+    @apply text-muted-foreground;
+  }
+  @media (max-width: 470px) {
+    .session-totals dd {
+      @apply text-[19px];
+    }
+    .rating-percent {
+      display: none;
+    }
+    .rating-distribution {
+      grid-template-columns: 5.5rem minmax(0, 1fr) minmax(3ch, max-content) 2rem;
+    }
+  }
+  @media (max-width: 440px) {
+    .completion-actions:has(> div > button + button) {
+      @apply flex-col;
+    }
+  }
+  @media (max-height: 600px) {
+    .completion-body {
+      @apply py-3;
+    }
+    .session-totals {
+      @apply my-3;
+    }
+    .completion-actions {
+      @apply mt-2;
+    }
+    .rating-distribution > div {
+      @apply min-h-9;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .rating-distribution [data-slot="progress-indicator"] {
@@ -110,5 +149,15 @@
       opacity: 0.2;
       transform: scale(0.78);
     }
+  }
+}
+
+@layer utilities {
+  .rating-distribution [data-slot="progress-track"] {
+    @apply h-1.5 bg-button-neutral;
+  }
+  .rating-distribution [data-slot="progress-indicator"] {
+    @apply rounded-full;
+    background-color: var(--rating-color);
   }
 }

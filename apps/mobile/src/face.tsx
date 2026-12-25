@@ -78,6 +78,26 @@ function useAnswerLayout(
   return { scroll, fits, setViewport, setAnswer };
 }
 
+function SideLabel({ answer = false }: { answer?: boolean }) {
+  return (
+    <View
+      aria-hidden
+      style={{
+        alignSelf: "center",
+        borderRadius: 7,
+        marginBottom: 12,
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+        backgroundColor: answer ? color.selected : color.raised,
+      }}
+    >
+      <Text style={[s.caption, { color: answer ? color.accent : color.muted, fontWeight: "600" }]}>
+        {answer ? "Answer" : "Question"}
+      </Text>
+    </View>
+  );
+}
+
 export function ReadingCard({
   face,
   revealed,
@@ -134,6 +154,7 @@ export function ReadingCard({
         }}
       >
         <Animated.View entering={showQuestion} layout={moveQuestion}>
+          <SideLabel />
           <Text
             accessibilityLabel={`Question, ${front}`}
             maxFontSizeMultiplier={2}
@@ -143,7 +164,7 @@ export function ReadingCard({
               {
                 fontSize: spacious ? (revealed ? 24 : 34) : revealed ? 19 : 26,
                 fontWeight: revealed ? "500" : "600",
-                color: revealed ? color.muted : color.text,
+                color: color.text,
                 textAlign: "center",
               },
             ]}
@@ -153,14 +174,12 @@ export function ReadingCard({
         </Animated.View>
         {revealed && (
           <>
-            <Animated.View
-              entering={drawDivider}
-              style={[s.line, { marginVertical: 9, width: "24%", alignSelf: "center" }]}
-            />
+            <Animated.View entering={drawDivider} style={[s.line, { marginVertical: 6 }]} />
             <Animated.View
               entering={revealAnswer}
               onLayout={({ nativeEvent }) => setAnswer(nativeEvent.layout)}
             >
+              <SideLabel answer />
               <Text
                 accessibilityLabel={`Answer, ${back}`}
                 maxFontSizeMultiplier={2}

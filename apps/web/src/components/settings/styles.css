@@ -1,26 +1,51 @@
 @layer components {
   .settings-layout {
-    @apply mx-auto mt-5 flex max-w-[900px] flex-col gap-5;
+    @apply mx-auto mt-5 max-w-[740px] pb-8;
+  }
+  .settings-tabs {
+    @apply mx-auto mb-6 flex w-full max-w-[380px] gap-0.5 rounded-xl bg-segment-track p-1;
+  }
+  .settings-tabs.selection-track::before {
+    @apply bg-segment shadow-segment;
+  }
+  .settings-tabs [aria-current] svg {
+    @apply text-primary;
   }
   .settings-rows {
-    @apply mt-3 min-w-0 divide-y divide-line rounded-xl border border-line bg-raised px-4 shadow-surface;
+    @apply workspace-panel mt-3 min-w-0 divide-y divide-line px-4;
   }
   .settings-row {
     @apply flex min-h-16 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3;
   }
-  @container (min-width:680px) {
-    .settings-layout {
-      @apply mt-8 flex-row items-start gap-8;
-    }
-    .settings-layout nav {
-      @apply sticky top-16;
-    }
+  .appearance-sample {
+    @apply relative block aspect-[1.8] w-full rounded-lg shadow-control;
+    outline: 1px solid var(--color-line);
   }
-}
-
-@layer components {
+  .appearance-sample > svg[data-dark] {
+    @apply absolute inset-0 rounded-[inherit];
+    background: linear-gradient(135deg, #c6d4ff, #9fb9ff 46%, #d8cbff);
+  }
+  .appearance-sample > svg[data-dark="true"] {
+    background: linear-gradient(135deg, #344990, #1b255b 46%, #564984);
+  }
+  .appearance-sample g {
+    filter: drop-shadow(0 2px 3px #17235133);
+  }
+  .appearance-sample[data-mode="system"] > svg[data-dark="true"] {
+    clip-path: inset(0 0 0 50%);
+  }
+  .appearance-sample .lucide-check {
+    @apply absolute right-1 bottom-1;
+  }
+  button:hover .appearance-sample {
+    outline-color: var(--color-focus);
+  }
+  [aria-pressed="true"] .appearance-sample {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
   .preference-icon {
-    @apply grid size-7 shrink-0 place-items-center rounded-lg bg-action text-white;
+    @apply grid size-7 shrink-0 place-items-center rounded-lg bg-action text-action-foreground;
     background-image: linear-gradient(#ffffff36, transparent);
     box-shadow:
       inset 0 1px 1px #ffffff45,
@@ -32,8 +57,8 @@
   .preference-icon[data-color="mint"] {
     background-color: #00885c;
   }
-  .preference-icon[data-color="amber"] {
-    background-color: #c36308;
+  .preference-icon[data-color="indigo"] {
+    background-color: #3163c9;
   }
   .preference-icon[data-color="slate"] {
     background-color: #526078;

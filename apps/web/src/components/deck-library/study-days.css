@@ -43,13 +43,16 @@
     @apply grid size-5 place-items-center rounded-full bg-muted text-caption font-semibold text-muted-foreground;
   }
   .study-days time[aria-current] {
-    outline: 1.5px solid var(--phase-review);
+    outline: 1.5px solid var(--brand-action);
     outline-offset: 2px;
   }
   .study-days [data-active] time {
-    color: var(--orbit-neutral-0);
-    background: var(--phase-review);
-    box-shadow: inset 0 1px 0 #ffffff45;
+    color: var(--brand-ink);
+    background: var(--brand-wash);
+  }
+  .study-days [data-active] time[aria-current] {
+    color: var(--color-action-foreground);
+    background: var(--brand-action);
   }
   @media (prefers-reduced-motion: no-preference) {
     .study-days [data-active] time[aria-current] {

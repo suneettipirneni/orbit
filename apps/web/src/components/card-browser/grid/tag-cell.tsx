@@ -5,7 +5,7 @@ interface TagCellProps {
 }
 
 export function TagCell({ tags }: TagCellProps) {
-  if (!tags.length) return <span className="text-muted-foreground">—</span>;
+  if (!tags.length) return <span className="sr-only">No tags</span>;
   const subjectTags = tags.filter((name) => name.toLowerCase() !== "marked");
   const tag = subjectTags[0] ?? tags[0];
   return (

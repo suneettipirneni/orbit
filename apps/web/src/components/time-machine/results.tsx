@@ -50,8 +50,6 @@ interface ResultsProps {
   desktop: boolean;
   /** Opens the matching cards in the browser. */
   browse: (ids: number[]) => void;
-  /** Content to show when there are no matching items. */
-  empty: boolean;
   /** Study sets available to the current profile. */
   sets: SetSummary[];
   /** Reloads the current view after a change. */
@@ -66,7 +64,6 @@ export function Results({
   profile,
   desktop,
   browse,
-  empty,
   sets,
   refresh,
   scopeTo,
@@ -217,11 +214,12 @@ export function Results({
               key={label}
               variant={label === category ? "secondary" : "ghost"}
               className="tm-filter"
+              data-kind={label}
               aria-label={label + " · " + count.toLocaleString()}
               aria-pressed={category === label}
               onClick={() => update({ category: label })}
             >
-              {label} · {count.toLocaleString()}
+              {label} <span>{count.toLocaleString()}</span>
             </Button>
           ))}
         </div>
@@ -256,22 +254,18 @@ export function Results({
         <div className="flex flex-col items-center gap-2 border-t py-10 text-center">
           <History className="size-7 text-action" />
           <h2 className="text-object font-semibold">
-            {empty
-              ? "No recorded changes"
-              : query || category !== "All"
-                ? "No matching changes"
-                : data.events
-                  ? "No net changes"
-                  : "No activity in this period"}
+            {query || category !== "All"
+              ? "No matching changes"
+              : data.events
+                ? "No net changes"
+                : "No activity in this period"}
           </h2>
           <p className="max-w-md text-control text-muted-foreground">
-            {empty
-              ? "Edit a note, flag a card or study a deck. Come back to compare what changed."
-              : query || category !== "All"
-                ? "Try a different search or change type."
-                : data.events
-                  ? "The changes canceled out. Choose All events to see each step."
-                  : "Try a wider range or an earlier time."}
+            {query || category !== "All"
+              ? "Try a different search or change type."
+              : data.events
+                ? "The changes canceled out. Choose All events to see each step."
+                : "Try a wider range or an earlier time."}
           </p>
           {(query || category !== "All") && (
             <Button variant="outline" onClick={() => update({ query: "", category: "All" })}>

@@ -218,7 +218,6 @@ export function BackupManager({
                       {rows.map((row) => (
                         <TableRow
                           key={row.id}
-                          className="data-[state=selected]:bg-selected"
                           data-state={open && file?.id === row.id ? "selected" : undefined}
                           onClick={() => {
                             patch({ selected: row.id });

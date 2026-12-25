@@ -1,6 +1,6 @@
 @layer components {
   .panel {
-    @apply min-w-0 overflow-hidden rounded-panel border border-line;
+    @apply min-w-0 overflow-hidden workspace-panel;
   }
   .panel-heading {
     @apply p-3;

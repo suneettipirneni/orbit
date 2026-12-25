@@ -12,8 +12,8 @@ interface StatisticsSummaryProps {
 export function StatisticsSummary({ data }: StatisticsSummaryProps) {
   const [metric, setMetric] = useState<ActivityMeasure>("answers");
   return (
-    <div className="grid min-w-0 grid-cols-1 border-b border-line @min-[900px]:grid-cols-[minmax(0,1fr)_268px]">
-      <div className="min-w-0 @min-[900px]:pr-7">
+    <div className="grid min-w-0 grid-cols-1 gap-4 @min-[900px]:grid-cols-[minmax(0,1fr)_268px]">
+      <div className="workspace-panel min-w-0 px-4 pt-4 @max-[480px]:px-2">
         <HistoryMetrics data={data} measure={metric} change={setMetric} />
         <ReviewHistory key={data.history.length} history={data.history} metric={metric} />
       </div>

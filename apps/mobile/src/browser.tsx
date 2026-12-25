@@ -142,7 +142,7 @@ export function Browse({ pushed = false }: BrowseProps) {
               />
               {members && (
                 <Pressable accessibilityRole="button" onPress={() => limit(undefined)}>
-                  <Text style={[s.caption, { color: color.blue }]}>Clear study set filter</Text>
+                  <Text style={[s.caption, { color: color.accent }]}>Clear study set filter</Text>
                 </Pressable>
               )}
             </>
@@ -263,7 +263,7 @@ export function Browse({ pushed = false }: BrowseProps) {
     <Stack.Toolbar.Menu
       accessibilityLabel={"Filter cards, " + labels[scope]}
       icon={scope ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"}
-      tintColor={scope ? color.blue : undefined}
+      tintColor={scope ? color.accent : undefined}
     >
       {labels.map((label, i) => (
         <Stack.Toolbar.MenuAction

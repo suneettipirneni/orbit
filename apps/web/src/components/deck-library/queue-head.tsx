@@ -1,5 +1,5 @@
 import { TableHeader, TableHead, TableRow } from "@orbit/ui/components/ui/table";
-import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import type { QueueColumn, QueueOrder } from "./queue-order";
 
@@ -14,16 +14,16 @@ export function QueueHead({ order, sort }: QueueHeadProps) {
   return (
     <TableHeader>
       <TableRow>
-        <TableHead scope="col" className="h-8 text-muted-foreground">
+        <TableHead scope="col" className="h-8 text-muted-foreground @max-[601px]:pl-2">
           Deck
         </TableHead>
         {(["new", "learning", "review", "available", "total"] as const).map((key) => {
           const direction = order?.column === key ? order.direction : undefined;
           const Icon =
             direction === "ascending"
-              ? ArrowUp
+              ? ChevronUp
               : direction === "descending"
-                ? ArrowDown
+                ? ChevronDown
                 : ChevronsUpDown;
           return (
             <TableHead
@@ -37,19 +37,21 @@ export function QueueHead({ order, sort }: QueueHeadProps) {
               <Button
                 variant="ghost"
                 size="xs"
-                className="queue-sort px-0 font-medium text-muted-foreground"
+                className="queue-sort w-full border-0 px-0 font-medium text-muted-foreground"
                 aria-label={"Sort by " + key}
                 onClick={() => sort(key)}
               >
-                {(key === "new" || key === "learning" || key === "review") && (
-                  <span
-                    aria-hidden="true"
-                    className="queue-phase"
-                    style={{ backgroundColor: "var(--phase-" + key + ")" }}
-                  />
-                )}
-                {key}
-                <Icon aria-hidden="true" />
+                <span className="relative flex items-center">
+                  {(key === "new" || key === "learning" || key === "review") && (
+                    <span
+                      aria-hidden="true"
+                      className="queue-phase"
+                      style={{ backgroundColor: "var(--mark-" + key + ")" }}
+                    />
+                  )}
+                  {key}
+                  <Icon className="size-2.5" aria-hidden="true" />
+                </span>
               </Button>
             </TableHead>
           );

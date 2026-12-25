@@ -9,16 +9,36 @@
 @import "./planet.css";
 
 :root {
+  /* Larger chart marks have their own palette. Grade labels keep the higher contrast inks. */
+  --plot-again: light-dark(#ff82ad, #ff92bb);
+  --plot-hard: light-dark(#a28af4, #bba6ff);
+  --plot-good: light-dark(#528df6, #6ca9ff);
+  --plot-easy: light-dark(#30b67c, #50ce9d);
+}
+@media (prefers-contrast: more) {
+  :root {
+    --plot-again: var(--orbit-rose-600);
+    --plot-hard: var(--orbit-violet-500);
+    --plot-good: var(--orbit-sky-300);
+    --plot-easy: var(--orbit-lime-600);
+  }
+}
+
+:root {
   --icon-library: var(--brand-accent);
   --icon-browser: var(--orbit-teal-500);
   --icon-statistics: var(--orbit-green-600);
   --icon-templates: var(--orbit-violet-500);
   --icon-media: var(--orbit-pink-400);
-  --icon-archive: var(--orbit-amber-600);
+  --icon-archive: var(--orbit-violet-500);
   --navigation-ink: var(--orbit-neutral-700);
   --phase-new: var(--orbit-sky-300);
-  --phase-learning: var(--orbit-amber-600);
+  --mark-new: var(--plot-good);
+  --mark-learning: var(--plot-again);
+  --mark-review: var(--plot-easy);
+  --phase-learning: var(--orbit-rose-950);
   --phase-review: var(--orbit-green-600);
+  --action-sheen: linear-gradient(to bottom, #ffffff21, transparent 70%, #00000010);
   --brand-action: var(--orbit-blue-600);
   --brand-hover: var(--orbit-blue-700);
   --brand-ink: var(--orbit-blue-800);
@@ -28,11 +48,11 @@
   --activity-mid: var(--orbit-blue-200);
   --activity-high: var(--orbit-blue-500);
   /* Tailwind inlines shadow utilities. Keep a live reference to the active theme. */
-  --elevation-action: inset 0 1px 0 #ffffff30, inset 0 0 0 1px #ffffff0c, 0 1px 3px #0002;
+  --elevation-action: inset 0 1px #ffffff47, 0 2px 4px #0003, 0 4px 14px -4px #244fea40;
   --elevation-field: inset 0 1px 2px #0001;
   --elevation-segment: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0003;
   --elevation-control: inset 0 1px 0 #ffffff08, 0 1px 2px #0002;
-  --elevation-surface: 0 1px 2px #0001;
+  --elevation-surface: inset 0 1px #ffffff0d, 0 2px 4px #0002, 0 10px 24px -10px #0006;
   --elevation-popover: 0 12px 32px -6px #0008, 0 2px 8px #0004;
   --elevation-dialog: 0 26px 80px -12px #000b, 0 6px 16px #0005;
   --elevation-sheet: inset 0 1px #ffffff06, 0 3px 6px #0002, 0 12px 30px -12px #0005;
@@ -72,31 +92,32 @@
   --shadow-dialog: var(--elevation-dialog);
   --shadow-sheet: var(--elevation-sheet);
   --color-control-hover: var(--orbit-neutral-300);
-  --radius-md: 4px;
+  --radius-md: 8px;
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-control: 8px;
   --radius-button: 8px;
-  --radius-button-sm: 5px;
-  --radius-button-lg: 7px;
-  --radius-panel: 10px;
+  --radius-button-sm: 6px;
+  --radius-button-lg: 9px;
+  --radius-panel: 15px;
   --radius-sheet: 16px;
 }
 
 :root[data-theme="light"] {
-  --color-field: #ffffff;
+  --color-field: #f7f7f9;
   --color-segment: #ffffff;
   --color-button-neutral: var(--orbit-neutral-100);
   --color-button-neutral-hover: var(--orbit-neutral-150);
   --color-button-neutral-pressed: var(--orbit-neutral-175);
-  --elevation-action: inset 0 1px #ffffff30, 0 1px 2px #085ed112;
-  --elevation-field: 0 1px 1px #10182805;
-  --elevation-control: 0 1px 1px #10182808;
-  --elevation-segment: 0 1px 2px #10182814;
-  --elevation-surface: 0 1px 2px #10182806;
-  --elevation-sheet: 0 2px 6px #10182808, 0 8px 20px -10px #10182814;
-  --elevation-popover: 0 2px 4px #10182807, 0 6px 18px -4px #10182816;
-  --elevation-dialog: 0 3px 8px #10182808, 0 16px 40px -10px #10182820;
+  --elevation-action:
+    inset 0 1px #ffffff59, inset 0 -1px #1834a980, 0 2px 4px #152e971a, 0 4px 10px -3px #264ad831;
+  --elevation-field: inset 0 1px 2px #28243307, 0 1px #ffffff9c;
+  --elevation-control: inset 0 1px #ffffffb0, 0 1px 2px #2824330b, 0 2px 5px -3px #28243314;
+  --elevation-segment: inset 0 1px #fff, 0 1px 3px #28243313, 0 3px 8px -3px #28243321;
+  --elevation-surface: 0 0 0 1px var(--color-line), 0 2px 4px #27233106, 0 6px 12px -8px #2723310a;
+  --elevation-sheet: 0 2px 6px #27233108, 0 12px 30px -12px #27233126;
+  --elevation-popover: 0 2px 5px #2723310b, 0 12px 32px -8px #27233124;
+  --elevation-dialog: 0 4px 8px #2723310c, 0 24px 60px -10px #27233136;
 }
 @theme inline {
   --color-background: var(--color-surface);
@@ -141,12 +162,27 @@
   --radius: var(--radius-control);
   --sidebar-accent: var(--color-sidebar-accent);
   --sidebar-border: var(--color-line);
-  --chart-1: var(--brand-accent);
-  --chart-highlight: light-dark(#117be5, #64caff);
-  --chart-2: var(--orbit-teal-500);
-  --chart-3: var(--orbit-purple-400);
+  --chart-1: var(--plot-good);
+  --chart-highlight: light-dark(#60b5ff, #64caff);
+  --chart-2: var(--plot-easy);
+  --chart-3: var(--plot-again);
   --chart-4: var(--orbit-gold-500);
   --chart-5: var(--orbit-pink-400);
+}
+
+/* Group whole tasks on the canvas. Rows and embedded controls stay flat. */
+@utility workspace-panel {
+  @apply rounded-panel bg-raised shadow-surface;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme="light"] {
+    --color-line: var(--orbit-neutral-300);
+    --color-divider: var(--orbit-neutral-300);
+    --color-input: var(--orbit-neutral-500);
+    --elevation-surface: 0 0 0 1px var(--color-line);
+  }
 }
 
 @layer utilities {
@@ -200,7 +236,7 @@
   .session-actions > [data-variant="default"],
   .study-response > button:not([aria-label]) {
     @apply font-semibold;
-    background-image: linear-gradient(to bottom, #ffffff0b, #00000008);
+    background-image: var(--action-sheen);
     box-shadow: var(--elevation-action);
   }
   .session-card > :last-child {

@@ -140,7 +140,7 @@ export function TimeMachine({ events, sets, review, clear }: TimeMachineProps) {
                 />
               </Host>
             ))}
-          <View style={{ backgroundColor: color.surface, padding: 16, borderRadius: 14, gap: 9 }}>
+          <View style={[s.panel, { padding: 16, gap: 9 }]}>
             <View style={s.between}>
               <Text style={s.label}>
                 {period.length} {period.length === 1 ? "event" : "events"}
@@ -172,7 +172,7 @@ export function TimeMachine({ events, sets, review, clear }: TimeMachineProps) {
                           height: count ? Math.max(3, (70 * count) / Math.max(...bins)) : 1,
                           backgroundColor:
                             count && (bucket === undefined || bucket === i)
-                              ? color.blue
+                              ? color.accent
                               : color.line,
                           borderRadius: 4,
                         }}

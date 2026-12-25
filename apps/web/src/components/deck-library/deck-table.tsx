@@ -83,7 +83,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
     motion.body,
     ".library-column > .content",
     sorted.length,
-    52,
+    48,
     rowKey,
     focused === undefined ? -1 : sorted.findIndex((row) => row.id === focused),
   );
@@ -140,7 +140,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
     <section onKeyDown={navigate} className="queue" data-nested={parents.size > 0} data-flat={flat}>
       <PaneHeader
         size="title"
-        className="panel-heading border-0 px-0 py-0"
+        className="panel-heading border-0 px-4 py-3 @max-[601px]:px-3"
         title="Study queue"
         detail={rows.length + (rows.length === 1 ? " deck" : " decks")}
       >
@@ -153,7 +153,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
               motion.beforeReorder();
               setAvailableOnly(checked);
             }}
-            className="shrink-0"
+            className="shrink-0 border-line shadow-none"
           >
             <ListFilter className="size-3.5" aria-hidden="true" /> Available only
           </Toggle>
@@ -206,17 +206,13 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
                     aria-rowindex={index + 2}
                     ref={windowed.measure}
                     onFocus={() => setFocused(deck.id)}
-                    className={
-                      selected === deck.id
-                        ? "selected"
-                        : "has-aria-expanded:bg-transparent has-aria-expanded:hover:bg-muted/50"
-                    }
+                    className={selected === deck.id ? "selected" : undefined}
                     data-state={selected === deck.id ? "selected" : undefined}
                     onClick={() => actions.current.select(deck.id)}
                   >
                     <TableHead
                       scope="row"
-                      className="h-13 pr-1 pl-3 @max-[601px]:pl-1 @max-[512px]:h-11"
+                      className="h-12 pr-1 pl-1.5 @max-[601px]:pl-1 @max-[512px]:h-11"
                     >
                       <div
                         className="deck-tree-cell"
@@ -250,7 +246,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-auto min-h-8 min-w-0 max-w-full justify-start gap-3.5 px-1 text-ink hover:bg-transparent"
+                          className="h-auto min-h-8 min-w-0 max-w-full justify-start gap-3 border-x-0 px-1 text-ink hover:bg-transparent"
                           title={path(deck.id)}
                           aria-label={deck.name}
                           aria-description={deck.parentId ? path(deck.parentId) : undefined}
@@ -276,7 +272,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
                         >
                           <DeckMark mini={false} name={tree.paths.get(deck.id) ?? deck.name} />
                           <span className="flex min-w-0 flex-col items-start">
-                            <span className="max-w-full truncate text-[14px] font-semibold">
+                            <span className="max-w-full truncate text-[14px] font-medium">
                               {flat && deck.parentId ? path(deck.id) : deck.name}
                             </span>
                             {(deck.filtered || (!flat && deck.parentId)) && (
@@ -327,7 +323,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
                     <TableCell className="py-0 pr-3 pl-0 text-right @max-[601px]:pr-2">
                       <Button
                         variant="ghost"
-                        className="rounded-full px-2.5 font-medium text-subtle @max-[512px]:min-h-8 @max-[360px]:min-w-8 enabled:bg-muted/50 enabled:hover:bg-selected enabled:hover:text-accent-foreground"
+                        className="px-2.5 font-medium text-subtle @max-[512px]:min-h-8 @max-[360px]:min-w-8 enabled:bg-transparent enabled:hover:bg-selected enabled:hover:text-accent-foreground"
                         size="sm"
                         data-study={study ? "" : undefined}
                         aria-label={(study ? "Study " : "Browse cards in ") + deck.name}
@@ -337,7 +333,7 @@ export function Queue({ tree, selected, inline, action, actions, searchInput }: 
                       >
                         {study ? (
                           <Play
-                            className="size-3 fill-current group-enabled/button:text-primary"
+                            className="size-3 fill-current group-enabled/button:text-muted-foreground group-hover/button:text-primary"
                             data-icon="inline-start"
                           />
                         ) : (

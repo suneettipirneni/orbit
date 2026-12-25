@@ -36,7 +36,7 @@ export function MetricStrip({ decks, library, history }: MetricStripProps) {
               style={
                 total
                   ? {
-                      background: `conic-gradient(var(--phase-new) ${endNew}turn, var(--phase-learning) ${endNew}turn ${endLearning}turn, var(--phase-review) ${endLearning}turn)`,
+                      background: `conic-gradient(var(--mark-new) ${endNew}turn, var(--mark-learning) ${endNew}turn ${endLearning}turn, var(--mark-review) ${endLearning}turn)`,
                     }
                   : undefined
               }

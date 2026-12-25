@@ -9,13 +9,13 @@ import { BrowserFieldText } from "./grid/browser-field-text";
 import { ColumnHeader } from "./grid/column-header";
 import { tableSizing } from "./grid/table-sizing";
 import { RowMenuBody } from "./row-menu-body";
-import { Button, GridTitleButton } from "@orbit/ui/components/ui/button";
+import { GridTitleButton } from "@orbit/ui/components/ui/button";
 import { RowCheckbox } from "@orbit/ui/components/ui/checkbox";
 import { PageCheckbox } from "./page-checkbox";
 import { TagCell } from "./grid/tag-cell";
 import { NoteMarkIcon, hasNoteMark } from "./note-mark";
 import type { useNoteGridOptions } from "./grid/grid-options";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ColumnSort } from "./grid/column-sort";
 import { noteValue } from "./grid/note-columns";
 import {
   noteSortColumns,
@@ -129,17 +129,7 @@ export function NoteTable({
                   }
                 >
                   {canSort(key) ? (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className={numeric ? "w-full justify-end px-0" : "w-full justify-start px-0"}
-                      aria-label={"Sort by " + label.toLowerCase()}
-                      onClick={() => sortBy(key)}
-                    >
-                      {numeric && order && (order === "asc" ? <ArrowUp /> : <ArrowDown />)}
-                      <span className="truncate">{label}</span>
-                      {!numeric && order && (order === "asc" ? <ArrowUp /> : <ArrowDown />)}
-                    </Button>
+                    <ColumnSort label={label} order={order} onSort={() => sortBy(key)} />
                   ) : (
                     <span className="text-caption font-medium text-muted-foreground">{label}</span>
                   )}
@@ -277,6 +267,7 @@ export function NoteRow({
             className="px-2 py-0"
             key={key}
             data-column={key}
+            data-empty={(numeric && value === "—") || undefined}
             data-numeric={numeric}
             title={value}
           >

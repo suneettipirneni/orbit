@@ -9,7 +9,7 @@
     }
   }
   .stat-filters {
-    @apply my-3 grid grid-cols-2 items-end gap-x-3 gap-y-1.5 border-b border-line pb-3;
+    @apply mt-4 mb-1 grid grid-cols-2 items-end gap-x-3 gap-y-1.5 pb-1;
   }
 
   .stat-filters > span {
@@ -24,7 +24,7 @@
     }
   }
   .activity-sparkline {
-    @apply h-6 w-full text-primary;
+    @apply h-6 w-full text-chart-1;
   }
   .stat-breakdown {
     @apply grid grid-cols-4 gap-x-3 gap-y-3 px-1 py-4 text-caption text-muted-foreground;
@@ -36,22 +36,16 @@
     @apply text-object font-semibold text-foreground tabular-nums;
   }
   .statistics .stat-metrics.selection-track::before {
-    @apply rounded-xl border border-primary/20 bg-selected/70 shadow-none;
-  }
-  .statistics .stat-metrics button {
-    @apply rounded-xl border-line;
+    @apply rounded-xl bg-selected/50 shadow-none;
   }
   .stat-metrics [data-measure="answers"] {
-    --metric-color: var(--phase-review);
+    --metric-color: var(--mark-review);
   }
   .stat-metrics [data-measure="milliseconds"] {
-    --metric-color: var(--icon-templates);
+    --metric-color: var(--mark-new);
   }
   .statistics .stat-metrics button svg {
     color: var(--metric-color);
-  }
-  .statistics .stat-metrics button[aria-pressed="true"] .metric-total {
-    @apply text-accent-foreground;
   }
   @container (max-width: 560px) {
     .stat-breakdown {
@@ -144,13 +138,10 @@
     @apply text-muted-foreground;
   }
   .review-details .response-table tbody th {
-    @apply sticky left-0 z-1 bg-raised;
+    @apply sticky left-0 z-1;
   }
   .review-details .response-table thead th:first-child {
     @apply left-0 z-2;
-  }
-  .review-details .response-table tbody tr:hover th {
-    @apply bg-muted;
   }
   .daily-scroll {
     max-height: 281px;
@@ -167,7 +158,7 @@
   }
   @container (min-width:620px) {
     .stat-filters {
-      @apply mt-4 mb-5 flex flex-wrap items-center gap-4 pb-4;
+      @apply mt-4 mb-4 flex flex-wrap items-center gap-4 pb-0;
     }
     .stat-filters [data-slot="select-trigger"] {
       @apply w-auto max-w-52;

@@ -1,4 +1,4 @@
-.tm-grid {
+.tm-explorer {
   --added: light-dark(#13744a, #65d6a0);
   --removed: light-dark(#ac3345, #ff959c);
   --changed: light-dark(#7753b4, #b99bff);
@@ -20,27 +20,27 @@
   gap: 7px;
   white-space: nowrap;
 }
-.tm-kind[data-kind="Unsuspended"],
-.tm-kind[data-kind="Unburied"],
-.tm-kind[data-kind="Added"] {
+.tm-explorer [data-kind="Unsuspended"],
+.tm-explorer [data-kind="Unburied"],
+.tm-explorer [data-kind="Added"] {
   --symbol: var(--added);
 }
-.tm-kind[data-kind="Suspended"],
-.tm-kind[data-kind="Deleted"] {
+.tm-explorer [data-kind="Suspended"],
+.tm-explorer [data-kind="Deleted"] {
   --symbol: var(--removed);
 }
-.tm-kind[data-kind="Study sets"],
-.tm-kind[data-kind="Deck"],
-.tm-kind[data-kind="Decks"] {
+.tm-explorer [data-kind="Study sets"],
+.tm-explorer [data-kind="Deck"],
+.tm-explorer [data-kind="Decks"] {
   --symbol: var(--folder);
 }
-.tm-kind[data-kind="Fields"],
-.tm-kind[data-kind="Note type"],
-.tm-kind[data-kind="Tags"] {
+.tm-explorer [data-kind="Fields"],
+.tm-explorer [data-kind="Note type"],
+.tm-explorer [data-kind="Tags"] {
   --symbol: var(--changed);
 }
-.tm-kind[data-kind="Flag"] {
-  --symbol: light-dark(#a05d0b, #ffc46e);
+.tm-explorer [data-kind="Flag"] {
+  --symbol: light-dark(#b52c70, #ff99cf);
 }
 .tm-symbol {
   flex: none;
@@ -107,7 +107,7 @@
   background: light-dark(#20a867, #39d489);
 }
 .tm-dot[data-value="Suspended"] {
-  background: light-dark(#d1712d, #f6a653);
+  background: light-dark(#cf4861, #ff899a);
 }
 .tm-set-mark {
   width: 15px;

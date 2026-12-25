@@ -25,6 +25,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { request } from "../../lib/api";
+import { CollectionIntro } from "../workspace/collection-intro";
 import { WorkspacePath } from "../workspace/workspace-path";
 import { Timeline, dateRange } from "./timeline";
 import { Results } from "./results";
@@ -134,6 +135,10 @@ export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
     focus(next);
     change();
   }
+  function changeScope(id?: string) {
+    scopeTo(id);
+    filter((f) => ({ ...f, query: "", category: "All", page: 0 }));
+  }
   function shift(dir: number) {
     const width = Math.max(1, scope.to - scope.from + 1);
     const to = Math.min(
@@ -162,10 +167,7 @@ export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
               { label: "Entire collection", value: "" },
               ...info.sets.map((set) => ({ label: set.name, value: set.id })),
             ]}
-            onValueChange={(id) => {
-              scopeTo(id || undefined);
-              filter((f) => ({ ...f, query: "", category: "All", page: 0 }));
-            }}
+            onValueChange={(id) => changeScope(id || undefined)}
           />
         }
       >
@@ -183,94 +185,118 @@ export function Explorer({ info, refresh, scopeTo, ...props }: ExplorerProps) {
       </WorkspacePath>
       {info.warning && <p role="alert">{info.warning}</p>}
 
-      <Timeline
-        date={
-          <div className="tm-nav">
-            <Popover open={calendar} onOpenChange={showCalendar}>
-              <PopoverTrigger
-                render={<Button className="tm-date" variant="ghost" />}
-                aria-label="Calendar"
-                title="Select dates"
-              >
-                <span className="truncate">{dateRange(range)}</span>
-                <ChevronDown />
-              </PopoverTrigger>
-              {calendar && (
-                <PopoverContent
-                  sideOffset={8}
-                  alignOffset={6}
-                  align="start"
-                  aria-label="Select dates"
-                  className="tm-date-panel"
+      {info.activity.length ? (
+        <>
+          <Timeline
+            date={
+              <div className="tm-nav">
+                <Popover open={calendar} onOpenChange={showCalendar}>
+                  <PopoverTrigger
+                    render={<Button className="tm-date" variant="ghost" />}
+                    aria-label="Calendar"
+                    title="Select dates"
+                  >
+                    <span className="truncate @max-[410px]:hidden">{dateRange(range)}</span>
+                    <span className="hidden truncate @max-[410px]:inline">
+                      {dateRange(range, true)}
+                    </span>
+                    <ChevronDown />
+                  </PopoverTrigger>
+                  {calendar && (
+                    <PopoverContent
+                      sideOffset={8}
+                      alignOffset={6}
+                      align="start"
+                      aria-label="Select dates"
+                      className="tm-date-panel"
+                    >
+                      <RangeCalendar
+                        now={info.now}
+                        activity={activity}
+                        initial={range}
+                        cancel={() => showCalendar(false)}
+                        apply={(value) => {
+                          center(value);
+                          showCalendar(false);
+                        }}
+                      />
+                    </PopoverContent>
+                  )}
+                </Popover>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Earlier period"
+                  disabled={scope.from <= info.now - 30 * day}
+                  onClick={() => shift(-1)}
                 >
-                  <RangeCalendar
-                    now={info.now}
-                    activity={activity}
-                    initial={range}
-                    cancel={() => showCalendar(false)}
-                    apply={(value) => {
-                      center(value);
-                      showCalendar(false);
-                    }}
-                  />
-                </PopoverContent>
-              )}
-            </Popover>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Earlier period"
-              disabled={scope.from <= info.now - 30 * day}
-              onClick={() => shift(-1)}
-            >
-              <ChevronLeft />
-            </Button>
+                  <ChevronLeft />
+                </Button>
 
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Later period"
-              disabled={scope.to >= info.now}
-              onClick={() => shift(1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        }
-        periods={
-          <ViewSwitch
-            label="Time period"
-            value={custom ? "Custom" : preset}
-            options={presets.map((value) => ({ value, label: value }))}
-            onChange={(item) => {
-              if (item !== "Custom") {
-                choose(item);
-                center();
-              }
-            }}
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Later period"
+                  disabled={scope.to >= info.now}
+                  onClick={() => shift(1)}
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            }
+            periods={
+              <ViewSwitch
+                label="Time period"
+                value={custom ? "Custom" : preset}
+                options={presets.map((value) => ({ value, label: value }))}
+                onChange={(item) => {
+                  if (item !== "Custom") {
+                    choose(item);
+                    center();
+                  }
+                }}
+              />
+            }
+            activity={activity}
+            scope={scope}
+            range={range}
+            change={change}
+            zoom={() => center(range)}
+            reset={() => center()}
           />
-        }
-        activity={activity}
-        scope={scope}
-        range={range}
-        change={change}
-        zoom={() => center(range)}
-        reset={() => center()}
-      />
-      <Results
-        {...props}
-        sets={info.sets}
-        refresh={refresh}
-        scopeTo={(id) => {
-          choose("30 days");
-          center();
-          filter({ mode: "changes", category: "All", query: "", page: 0 });
-          scopeTo(id);
-        }}
-        input={input}
-        filter={filter}
-        empty={!info.activity.length}
-      />
+          <Results
+            {...props}
+            sets={info.sets}
+            refresh={refresh}
+            scopeTo={(id) => {
+              choose("30 days");
+              center();
+              filter({ mode: "changes", category: "All", query: "", page: 0 });
+              scopeTo(id);
+            }}
+            input={input}
+            filter={filter}
+          />
+        </>
+      ) : (
+        <CollectionIntro
+          art="history"
+          title="No recorded changes"
+          description={
+            info.setId
+              ? "This set has no changes in the last 30 days."
+              : "Edit a note, flag a card or study a deck. Orbit keeps the last 30 days of changes on this device."
+          }
+        >
+          {info.setId ? (
+            <Button onClick={() => changeScope()}>Show collection</Button>
+          ) : (
+            <Button variant="outline" onClick={() => display("info")}>
+              How it works
+            </Button>
+          )}
+        </CollectionIntro>
+      )}
       {modal && (
         <Dialog
           open

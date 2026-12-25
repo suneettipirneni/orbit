@@ -39,16 +39,16 @@ try {
       await verifyFontFamilyField(page);
       const font = await page.evaluate(async () => {
         await document.fonts.ready;
-        const fallback = await document.fonts.load('500 13px "Inter Variable"');
+        const inter = await document.fonts.load('500 13px "Inter Variable"');
         return {
           stack: getComputedStyle(document.body).fontFamily,
-          bundled: fallback.some((face) => face.status === "loaded"),
+          bundled: inter.some((face) => face.status === "loaded"),
         };
       });
       // Chromium may serialize BlinkMacSystemFont as "system-ui".
-      assert.equal(font.stack.split(",")[0], "-apple-system");
-      assert.match(font.stack, /"Inter Variable", system-ui, sans-serif$/);
-      assert.ok(font.bundled, "The bundled Inter fallback must load offline");
+      assert.equal(font.stack.split(",")[0], '"Inter Variable"');
+      assert.match(font.stack, /, -apple-system, .*system-ui, sans-serif$/);
+      assert.ok(font.bundled, "The bundled Inter font must load offline");
       await page.getByRole("button", { name: "Activity", exact: true }).click();
       await page.getByRole("figure", { name: "Answers by day" }).waitFor();
       await page.getByRole("button", { name: "Forecast", exact: true }).click();

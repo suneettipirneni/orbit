@@ -47,7 +47,7 @@ export function Row({ item, selecting, status, disabled, inDeck, selected, selec
       {selecting && (
         <Icon
           name={selected ? "checkmark.circle.fill" : "circle"}
-          tint={selected ? color.blue : color.muted}
+          tint={selected ? color.accent : color.muted}
         />
       )}
       <View style={{ flex: 1, gap: 8 }}>

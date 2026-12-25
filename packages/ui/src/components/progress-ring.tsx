@@ -26,7 +26,7 @@ export function ProgressRing({ value, total, children }: ProgressRingProps) {
             cx="44"
             cy="44"
             r="39"
-            className="progress-arc stroke-primary"
+            className="progress-arc stroke-chart-1"
             pathLength="100"
             strokeDasharray={progress + " 100"}
             strokeLinecap={progress < 3 || progress > 97 ? "butt" : "round"}

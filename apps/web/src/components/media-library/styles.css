@@ -118,6 +118,10 @@
   .media-format {
     @apply grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground;
   }
+  tr[data-state="selected"] .media-format {
+    color: white;
+    background: #ffffff26;
+  }
   .media-format svg {
     @apply size-3.5;
   }
@@ -134,7 +138,7 @@
     background: color-mix(in srgb, currentColor 12%, transparent);
   }
   .media-library .table-scroll {
-    @apply rounded-control border border-line;
+    @apply workspace-panel;
   }
   @container (max-width:540px) {
     .media-table :is(th, td) {

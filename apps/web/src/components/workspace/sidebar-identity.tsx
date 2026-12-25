@@ -38,7 +38,7 @@ export function SidebarIdentity({ profile, switchProfile }: SidebarIdentityProps
       </SidebarMenuItem>
     </SidebarMenu>
   ) : (
-    <div className="brand flex min-w-0 items-center gap-2 p-2" title={profile}>
+    <div className="brand flex h-11 min-w-0 items-center gap-1.5 pl-1" title={profile}>
       {identity}
     </div>
   );

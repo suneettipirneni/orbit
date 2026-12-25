@@ -1,0 +1,28 @@
+@layer components {
+  .session-window {
+    @apply flex h-dvh flex-col overflow-clip;
+  }
+  .session-heading {
+    @apply flex shrink-0 items-center gap-x-3 gap-y-1.5 px-3 py-1.5;
+    min-height: max(42px, var(--window-heading-height, 0px));
+    app-region: drag;
+    user-select: none;
+  }
+  .session-heading > :first-child {
+    margin-inline-start: var(--window-controls-width, 0px);
+  }
+  .study-deck {
+    @apply flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold;
+  }
+  .study-deck h1 {
+    @apply truncate;
+  }
+  .session-sheet {
+    @apply min-h-0 min-w-0 flex-1 bg-raised;
+  }
+  @media (min-width: 48rem) {
+    .session-sheet {
+      @apply mx-1.5 mb-1.5;
+    }
+  }
+}

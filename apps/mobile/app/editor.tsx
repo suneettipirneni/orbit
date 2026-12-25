@@ -176,9 +176,9 @@ export function NoteForm({ data, card, deck }: NoteFormProps) {
         />
       </Stack.Toolbar>
       <Page editing>
-        <View style={[s.row, { gap: 9 }]}>
-          <Icon name="square.stack.3d.up" size={16} tint={color.muted} />
-          <Text style={s.sub}>Deck</Text>
+        <View style={[s.panel, s.item, { paddingVertical: 6, gap: 9 }]}>
+          <Icon name="square.stack.3d.up.fill" size={17} tint={color.accent} />
+          <Text style={[s.sub, { fontWeight: "500", color: color.text }]}>Deck</Text>
           {card ? (
             <View style={[s.row, { flex: 1, justifyContent: "flex-end", gap: 7 }]}>
               <DeckMark name={currentDeck ?? ""} width={19} />
@@ -218,17 +218,34 @@ export function NoteForm({ data, card, deck }: NoteFormProps) {
                   padding: 15,
                   gap: 10,
                   borderWidth: 1,
-                  borderColor: focused === i ? color.blue : color.line,
+                  borderColor: focused === i ? color.accent : color.line,
                 },
               ]}
             >
               <View style={s.between}>
-                <Text style={[s.caption, { color: i === 0 ? color.blue : color.green }]}>
-                  {draft.labels[i]}
-                </Text>
+                <View style={[s.row, { gap: 8, flexShrink: 1 }]}>
+                  <View
+                    style={{
+                      backgroundColor: i === 0 ? color.selected : color.raised,
+                      padding: 5,
+                      borderRadius: 7,
+                    }}
+                  >
+                    <Icon
+                      name={i === 0 ? "rectangle.portrait.on.rectangle.portrait" : "text.alignleft"}
+                      size={15}
+                      tint={i === 0 ? color.accent : color.green}
+                    />
+                  </View>
+                  <Text style={[s.sub, { color: color.text, fontWeight: "600", flexShrink: 1 }]}>
+                    {draft.labels[i]}
+                  </Text>
+                </View>
                 {card && /<[a-z]/i.test(value) && <Text style={s.caption}>HTML</Text>}
               </View>
+              <View style={s.line} />
               <TextInput
+                selectionColor={color.accent}
                 editable={!busy}
                 accessibilityLabel={draft.labels[i]}
                 multiline
@@ -265,8 +282,8 @@ export function NoteForm({ data, card, deck }: NoteFormProps) {
         </View>
         <View style={[s.panel, { padding: 15, gap: 8 }]}>
           <View style={[s.row, { gap: 7 }]}>
-            <Icon name="tag" size={15} tint={color.muted} />
-            <Text style={s.sub}>Tags</Text>
+            <Icon name="tag.fill" size={15} tint={color.violet} />
+            <Text style={[s.sub, { fontWeight: "500", color: color.text }]}>Tags</Text>
           </View>
           <TextInput
             editable={!busy}

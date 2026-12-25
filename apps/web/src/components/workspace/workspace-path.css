@@ -1,13 +1,29 @@
 @layer components {
   .workspace-path {
-    @apply sticky top-0 z-10 flex min-w-0 shrink-0 flex-col border-b border-line bg-surface/90 backdrop-blur-xl;
-    min-height: max(44px, var(--window-heading-height, 0px));
+    @apply sticky top-0 z-10 flex min-w-0 shrink-0 flex-col bg-surface shadow-[0_1px_var(--color-line)];
+    min-height: var(--workspace-bar-height, 44px);
     padding-inline-start: 0;
+  }
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+    .workspace-path {
+      @apply bg-surface/85 backdrop-blur-xl;
+    }
   }
   .workspace-location {
     @apply flex min-w-0 flex-wrap items-center gap-2.5 px-4 py-1;
     padding-inline-start: max(0px, var(--workspace-path-inset, 12px));
-    min-height: var(--window-heading-height, 44px);
+    min-height: var(--workspace-bar-height, 44px);
+  }
+  .workspace-title {
+    @apply flex items-center gap-2;
+  }
+  .workspace-title svg {
+    @apply hidden size-4 shrink-0 text-muted-foreground;
+  }
+  @media (min-width: 920px) {
+    .workspace-title svg {
+      @apply block;
+    }
   }
   .workspace-context {
     @apply min-w-0 text-caption text-muted-foreground tabular-nums;

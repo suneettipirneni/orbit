@@ -1,7 +1,9 @@
 @layer components {
   [data-slot="table-container"] {
-    --table-header: color-mix(in srgb, var(--color-surface) 42%, var(--color-divider));
-    --table-hover: color-mix(in srgb, var(--color-muted) 52%, transparent);
+    --table-header: light-dark(#fafafc, #2c2c30);
+    --row-rule: color-mix(in srgb, var(--color-line) 65%, transparent);
+    --table-hover: light-dark(#eef0f5, #37373d);
+    --table-selected: var(--brand-action);
     scrollbar-width: thin;
     scroll-padding-block-start: var(--spacing-table-row);
   }
@@ -10,14 +12,58 @@
     background-color: var(--table-header);
     box-shadow: inset 0 -1px var(--color-line);
   }
+  /* Resizable columns already draw a handle at their trailing edge. */
+  [data-slot="table-header"] th + th:not(:has(.column-resizer)) {
+    background-image: linear-gradient(var(--color-line), var(--color-line));
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: 1px 14px;
+  }
   [data-slot="table-header"] th[aria-sort] [data-slot="button"] {
+    @apply text-ink;
+  }
+  [data-slot="table-header"] th[aria-sort] button:not(.column-filter) svg {
     @apply text-primary;
   }
-  [data-slot="table-body"] > tr:where(:hover, :focus-within):not([data-state="selected"]) {
-    background-color: var(--table-hover);
+
+  /* Sticky cells need the same opaque backing as their row. Draw the
+     separator inside the cells so virtual row measurements stay stable. */
+  [data-slot="table"] > tbody > tr {
+    --table-row: var(--color-raised);
   }
-  :where([data-slot="table-body"]) > tr[data-state="selected"] > :first-child {
-    box-shadow: inset 2px 0 var(--color-selection-edge);
+  [data-slot="table"]
+    > tbody
+    > tr:not([aria-hidden])
+    + tr:not([aria-hidden], [data-state="selected"])
+    > :is(th, td):not([data-range="true"]) {
+    box-shadow: inset 0 1px var(--row-rule);
+  }
+  [data-slot="table"]
+    > tbody
+    > tr:not([aria-hidden], [data-state="selected"]):is(:hover, :focus-within) {
+    --table-row: var(--table-hover);
+  }
+  [data-slot="table"] > tbody > tr:not([aria-hidden]) > :is(th, td) {
+    background-color: var(--table-row);
+  }
+  [data-slot="table"]
+    > tbody
+    > tr:is(:hover, :focus-within, [data-state="selected"], [data-inspected])
+    > :first-child {
+    border-start-start-radius: 6px;
+    border-end-start-radius: 6px;
+  }
+  [data-slot="table"]
+    > tbody
+    > tr:is(:hover, :focus-within, [data-state="selected"], [data-inspected])
+    > :last-child {
+    border-start-end-radius: 6px;
+    border-end-end-radius: 6px;
+  }
+  @media (prefers-contrast: more) {
+    [data-slot="table-container"] {
+      --row-rule: var(--color-line);
+    }
   }
   [data-slot="table-measure"] {
     @apply inline-flex w-full items-center justify-end gap-3;
@@ -46,13 +92,13 @@
     @apply min-w-px rounded-full;
   }
   .phase-bar > [data-phase="new"] {
-    background: var(--phase-new);
+    background: var(--mark-new);
   }
   .phase-bar > [data-phase="learning"] {
-    background: var(--phase-learning);
+    background: var(--mark-learning);
   }
   .phase-bar > [data-phase="review"] {
-    background: var(--phase-review);
+    background: var(--mark-review);
   }
   @media (prefers-reduced-motion: no-preference) {
     .phase-bar > i {
@@ -61,6 +107,49 @@
     .phase-bar {
       animation: orbit-measure var(--motion-travel) var(--ease-settle);
       transform-origin: left;
+    }
+  }
+}
+
+/* Preserve the distinction between an inspected item, a selected row and a
+   spreadsheet range. Only explicit row selections get the solid highlight. */
+@layer utilities {
+  /* Sort controls share the same text edge as plain headers and values. */
+  [data-slot="table-header"] [data-variant="ghost"] {
+    border-inline-width: 0;
+    vertical-align: middle;
+  }
+
+  [data-slot="table"] > tbody > tr[data-state="selected"] {
+    --table-row: var(--table-selected);
+    --color-ink: white;
+    --color-foreground: white;
+    --color-subtle: white;
+    --orbit-neutral-500: #ffffffe6;
+    --color-primary: white;
+    --color-muted: #ffffff26;
+    color: white;
+  }
+  [data-slot="table"] > tbody > tr[data-state="selected"] > :is(th, td):not([data-range="true"]) {
+    color: inherit;
+    background-color: var(--table-row);
+  }
+  [data-slot="table"] > tbody > tr[data-state="selected"] [data-variant="ghost"] {
+    color: inherit;
+  }
+  [data-slot="table"] > tbody > tr[data-state="selected"] [role="checkbox"][aria-checked="true"] {
+    color: var(--table-selected);
+    background-color: white;
+    border-color: white;
+  }
+  [data-slot="table"] > tbody > tr[data-state="selected"] :focus-visible {
+    outline: 2px solid white;
+    outline-offset: -2px;
+  }
+  @media (forced-colors: active) {
+    [data-slot="table"] > tbody > tr[data-state="selected"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
     }
   }
 }

@@ -27,7 +27,7 @@ export function createWindow(
           visualEffectState: "followWindow",
           backgroundColor: "#00000000",
         } as const)
-      : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#17181b" : "#ffffff" }),
+      : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#171719" : "#ffffff" }),
     webPreferences: {
       contextIsolation: true,
       sandbox: true,

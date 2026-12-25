@@ -16,7 +16,7 @@ export function RetentionPanel({ retention }: RetentionPanelProps) {
     ["Mature", "21 days or more", mature],
   ] as const;
   return (
-    <section className="retention-panel min-w-0 border-t border-line py-3 @min-[900px]:border-t-0 @min-[900px]:border-l @min-[900px]:pl-7">
+    <section className="retention-panel workspace-panel min-w-0 p-5">
       <h2 className="text-object">True retention</h2>
       <div className="mt-4 grid items-center gap-5 @min-[540px]:@max-[900px]:grid-cols-2">
         <div className="grid justify-items-center gap-3 text-center">
@@ -47,7 +47,7 @@ export function RetentionPanel({ retention }: RetentionPanelProps) {
                     aria-hidden="true"
                   >
                     <div
-                      className="h-full rounded-full bg-primary"
+                      className="h-full rounded-full bg-chart-1"
                       style={{ width: total ? (100 * counts[0]) / total + "%" : 0 }}
                     />
                   </div>

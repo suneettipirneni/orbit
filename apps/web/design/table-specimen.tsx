@@ -1,6 +1,6 @@
 import { useRowMotion } from "@orbit/ui/hooks/use-row-motion";
 import { useState } from "react";
-import { ArrowUp, ArrowDown } from "lucide-react";
+import { ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@orbit/ui/button";
 import {
   Table,
@@ -39,7 +39,7 @@ export function TableSpecimen() {
                   setAscending(!ascending);
                 }}
               >
-                {ascending ? <ArrowUp /> : <ArrowDown />} Reviews
+                {ascending ? <ChevronUp /> : <ChevronDown />} Reviews
               </Button>
             </TableHead>
             <TableHead scope="col" data-numeric>

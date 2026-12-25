@@ -5,7 +5,7 @@ interface SettingsRowProps {
   /** Symbol displayed alongside the label. */
   icon: LucideIcon;
   /** Color treatment used to distinguish this item. */
-  tone?: "blue" | "violet" | "mint" | "amber" | "slate";
+  tone?: "blue" | "violet" | "mint" | "indigo" | "slate";
   /** Human-readable text identifying this control. */
   label: string;
   /** Current value presented by the control. */
@@ -23,7 +23,7 @@ export function SettingsRow({
 }: SettingsRowProps) {
   return (
     <div role="group" aria-label={label} className="settings-row">
-      <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
         <span aria-hidden="true" className="preference-icon" data-color={tone}>
           <Icon className="size-4" />
         </span>

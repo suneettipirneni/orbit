@@ -48,7 +48,7 @@ export function HistoryRow({ item, date, count, events }: HistoryRowProps) {
           }}
         >
           <Icon size={11} name={expanded ? "chevron.down" : "chevron.right"} />
-          <Text style={[s.caption, { color: color.blue }]}>
+          <Text style={[s.caption, { color: color.accent }]}>
             {single ? "Card history · " + events.length : count + " events"}
           </Text>
         </Pressable>
@@ -106,7 +106,7 @@ export function HistoryRow({ item, date, count, events }: HistoryRowProps) {
                     height: 7,
                     marginTop: 6,
                     borderRadius: 4,
-                    backgroundColor: index + 1 === steps.length ? color.blue : color.muted,
+                    backgroundColor: index + 1 === steps.length ? color.accent : color.muted,
                   }}
                 />
               </View>
@@ -127,7 +127,7 @@ export function HistoryRow({ item, date, count, events }: HistoryRowProps) {
               onPress={() => show(limit + 5)}
               style={{ padding: 8 }}
             >
-              <Text style={[s.caption, { color: color.blue }]}>
+              <Text style={[s.caption, { color: color.accent }]}>
                 Show next {Math.min(steps.length - limit, 5)}{" "}
                 {steps.length - limit === 1 ? "event" : "events"}
               </Text>

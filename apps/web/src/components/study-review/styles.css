@@ -16,52 +16,50 @@
   }
   .study-review {
     grid-area: 1 / 1;
-    @apply flex h-dvh flex-col overflow-clip bg-chrome;
   }
   .study-review-header {
-    @apply flex shrink-0 items-center gap-x-5 gap-y-2 border-b border-line/70 bg-chrome py-2 pr-4;
-    min-height: max(46px, var(--window-heading-height, 0px));
-    padding-inline-start: calc(var(--window-controls-width, 0px) + 12px);
-    app-region: drag;
-    user-select: none;
+    @apply flex-wrap;
   }
-  .study-deck {
-    @apply flex min-w-0 flex-1 items-center gap-2;
+  @media (min-width: 768px) {
+    .study-review-header:has(.study-counts) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+    }
   }
-  .study-deck h1 {
-    @apply truncate text-object;
+  .study-review-header .study-deck {
+    flex-basis: 64px;
   }
   .study-counts {
-    @apply flex shrink-0 items-center gap-4 text-control text-muted-foreground;
+    @apply flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-caption text-muted-foreground tabular-nums;
   }
   .study-counts li {
-    @apply flex items-center gap-x-1.5 whitespace-nowrap;
-  }
-  .study-counts li > span:last-child {
-    @apply m-0;
+    @apply flex items-center gap-x-1 whitespace-nowrap;
   }
   .study-count-dot {
-    @apply size-1.5 shrink-0 rounded-full;
-    background: var(--phase-new);
+    @apply mr-0.5 size-1.5 shrink-0 rounded-full;
+    background: var(--mark-new);
   }
   .study-counts [data-queue="learning"] .study-count-dot {
-    background: var(--phase-learning);
+    background: var(--mark-learning);
   }
   .study-counts [data-queue="review"] .study-count-dot {
-    background: var(--phase-review);
+    background: var(--mark-review);
   }
   .study-counts strong {
-    @apply text-control font-semibold text-ink tabular-nums;
+    @apply font-semibold text-ink;
   }
   .study-tools {
-    @apply ml-auto flex flex-1 shrink-0 items-center justify-end gap-1;
+    @apply ml-auto flex flex-wrap items-center justify-end gap-0.5;
     app-region: no-drag;
+  }
+  .study-end-toolbar {
+    @apply ml-1 flex items-center gap-1 before:h-4 before:w-px before:bg-button-neutral-hover;
   }
   .study-end-menu {
     display: none;
   }
   .study-stage {
-    @apply flex min-h-0 flex-1 flex-col;
+    @apply flex flex-col overflow-clip;
   }
   .study-content {
     @apply min-h-0 flex-1;
@@ -70,25 +68,18 @@
     opacity: 0;
   }
   .study-response {
-    @apply relative flex min-h-20 shrink-0 items-center justify-center gap-2 bg-chrome px-3 py-3;
+    @apply relative flex min-h-18 shrink-0 flex-wrap items-center justify-center gap-2 px-3 py-3;
     container: response / inline-size;
-    padding-inline: max(12px, calc((100% - 720px) / 2));
+    padding-inline: max(12px, calc((100% - 584px) / 2));
   }
   .study-grade {
-    @apply grid min-w-0 flex-1 gap-1 text-center;
+    @apply grid min-w-0 flex-1;
   }
-  .study-grade button[data-slot="button"] {
-    @apply h-auto min-h-14 justify-start gap-2.5 rounded-xl bg-raised px-3 py-2 text-left font-semibold shadow-control;
-    background-image: linear-gradient(
-      115deg,
-      color-mix(in srgb, var(--grade-fill) 14%, transparent),
-      transparent 85%
-    );
-    @apply motion-safe:transition-colors;
+  .study-grade .rating-mark {
+    @apply size-4 bg-transparent text-white;
   }
-  .study-grade button[data-slot="button"]:is(:hover, :focus-visible):enabled {
-    background-color: color-mix(in srgb, var(--grade-fill) 12%, var(--color-raised));
-    border-color: color-mix(in srgb, var(--grade-fill) 55%, var(--color-line));
+  .study-grade .rating-mark svg {
+    @apply size-4;
   }
   .study-grade[data-selected] button::before {
     content: "";
@@ -96,42 +87,21 @@
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    background: color-mix(in srgb, var(--grade-fill) 26%, transparent);
-  }
-  .study-grade[data-selected] .study-interval {
-    color: inherit;
-  }
-  .study-grade[data-selected] .rating-mark {
-    background: var(--grade-fill);
-    color: light-dark(white, var(--orbit-neutral-0));
-  }
-  @container response (max-width: 630px) {
-    .study-grade button[data-slot="button"] {
-      @apply justify-center gap-1.5 px-1;
-    }
-  }
-  @container response (max-width: 435px) {
-    .study-grade .rating-mark {
-      display: none;
-    }
-  }
-  .study-stage[data-grouped] .study-response {
-    @apply bg-transparent;
+    background: #0002;
   }
   .study-response > button:not([aria-label]) {
     @apply min-w-44;
   }
   .study-interval {
     @apply text-caption font-normal tabular-nums;
-    color: var(--orbit-neutral-500);
+    color: inherit;
   }
   @media (min-width: 720px) {
     .study-stage[data-grouped] {
       container-type: size;
     }
     .study-stage[data-grouped] .study-response {
-      border: 0;
-      padding-block: 0 24px;
+      padding-block: 0 20px;
     }
     /* Keep the iframe at its final height. Only the controls move up into
        unused space below a short card, never over a long answer or an alert. */
@@ -139,36 +109,24 @@
       translate: 0 min(0px, (var(--study-height) + 100% - 100cqh) / 2);
     }
   }
-  @media (max-width: 480px) {
+  @media (max-width: 767px) {
+    .study-review-header {
+      @apply gap-x-1 px-2;
+    }
+    .study-counts {
+      @apply order-3 w-full pb-0.5;
+    }
+  }
+  @media (max-width: 580px) {
     .study-end-toolbar {
       display: none;
     }
     .study-end-menu {
       display: block;
     }
-    .study-deck {
-      min-height: 32px;
-    }
-  }
-  @media (max-width: 660px) {
-    .study-review-header {
-      @apply flex-wrap gap-x-2;
-    }
-    .study-counts {
-      @apply order-3 w-full gap-4 border-0 pb-0.5 pl-0;
-    }
-    .study-counts li {
-      @apply flex gap-1.5;
-    }
-    .study-counts li > span:last-child {
-      @apply mt-0;
-    }
-    .study-deck {
-      flex: 1 1 70px;
-    }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .study-stage[data-rendered] {
+    .study-stage[data-rendered] .study-content iframe {
       animation: study-deal var(--motion-swap) var(--ease-settle);
     }
     .study-grade {
@@ -207,14 +165,45 @@
     }
   }
 }
+/* The grade buttons share the action shape but carry their own solid color in both themes. */
+@layer utilities {
+  .study-response kbd {
+    @apply h-5 min-w-5 border-transparent bg-black/10 text-caption font-normal text-white tabular-nums;
+  }
+  .study-grade button[data-slot="button"] {
+    @apply h-auto min-h-13 justify-start gap-2 rounded-lg border-transparent px-3 py-1.5 text-left font-semibold text-white shadow-xs;
+    background: var(--grade-action);
+  }
+  .study-grade button[data-slot="button"]:enabled:hover {
+    background: color-mix(in srgb, var(--grade-action) 91%, black);
+  }
+  .study-grade button:focus-visible {
+    outline: 2px solid var(--grade-fill);
+    outline-offset: 2px;
+  }
+  @container response (width < 540px) {
+    .study-grade button[data-slot="button"] {
+      @apply justify-center gap-1.5 px-1;
+    }
+  }
+  @container response (width < 420px) {
+    .study-grade button[data-slot="button"] {
+      @apply flex-col gap-0.5 text-control;
+    }
+  }
+  @media (max-height: 510px) {
+    .study-grade .rating-mark {
+      display: none;
+    }
+  }
+}
 /* Lock out duplicate input without flashing the controls at half opacity. */
 .study-review[data-responding] button:disabled {
   opacity: 1;
 }
 .study-grade[data-selected] button[data-slot="button"] {
   @apply relative isolate opacity-100;
-  border-color: var(--grade-fill);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--grade-fill) 24%, transparent);
+  box-shadow: inset 0 2px 5px #0003;
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {

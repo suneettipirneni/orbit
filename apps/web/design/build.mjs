@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = await build({
   root,
   configFile: false,
+  resolve: config.resolve,
   plugins: config.plugins,
   build: {
     write: false,

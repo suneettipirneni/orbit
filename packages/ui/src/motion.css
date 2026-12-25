@@ -24,7 +24,7 @@
     background: var(--color-selected);
   }
   .selection-track[data-slot="toggle-group"]::before {
-    border-radius: 5px;
+    border-radius: 6px;
     background: var(--color-segment);
     box-shadow: var(--shadow-segment);
   }

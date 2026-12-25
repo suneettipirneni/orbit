@@ -8,10 +8,15 @@
   }
   .browser-query-bar {
     @apply grid min-w-0 items-start gap-2 bg-surface px-4 py-2.5;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
-  .browser-query-bar .browser-scopes {
-    @apply mt-0.5;
+  .browser-controls .workspace-context {
+    @apply flex items-center gap-3;
+  }
+  @container browser (width < 760px) {
+    .browser-count {
+      @apply sr-only;
+    }
   }
   .browser-heading {
     @apply min-w-0;
@@ -28,9 +33,9 @@
   }
   /* Keep the controls together when an inspector or sidebar narrows the panel.
      Editing a query only changes the height of the search row. */
-  @container browser (width < 1100px) {
+  @container browser (width < 690px) {
     .browser-query-bar {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr);
     }
     .browser-query-bar .browser-heading {
       grid-area: 2 / 1 / 3 / -1;
@@ -40,13 +45,13 @@
     .browser-controls .workspace-location {
       @apply gap-1.5 pr-2;
     }
-    .browser-controls .workspace-context {
+    .browser-controls .workspace-title {
       @apply sr-only;
     }
     .browser-controls .workspace-commands {
       @apply gap-1;
     }
-    .browser-query-bar .browser-scopes svg,
+    .browser-controls .browser-scopes svg,
     .browser-switcher :is(.filter-trigger-label, [data-slot="action-menu-label"]) {
       @apply hidden;
     }
@@ -79,26 +84,22 @@
   .browser-content > :is(.empty, [role="alert"]) {
     @apply p-4;
   }
-  .browser-table tbody tr[data-state="selected"] > :not([data-range="true"]) {
+  .browser-table tbody tr[data-inspected]:not([data-state="selected"]) > :not([data-range="true"]) {
     @apply bg-selected;
   }
-  .browser-content
-    .browser-table
-    tr[data-inspected]:not([data-state="selected"])
-    > :not([data-range="true"]) {
-    @apply bg-selected;
-  }
-  .browser-content
-    .browser-table
-    tr[data-inspected]
-    > :first-child:not([data-range="true"]):not(:has(button:focus-visible)) {
-    box-shadow: inset 2px 0 var(--color-selection-edge);
+  .browser-table tr[data-state="selected"] [data-state].grid-state {
+    background: #ffffff26;
+    color: white;
   }
   .browser-row-title {
     @apply block min-w-0 truncate text-control font-medium;
   }
   .browser-content .browser-paging {
-    @apply mt-auto px-3;
+    @apply mt-auto min-h-11 shrink-0 flex-wrap gap-y-1 bg-surface px-4 py-1.5;
+  }
+  .browser-workspace:has(.inline-detail) .browser-paging {
+    /* Match the inspector action height, vertical padding and top rule. */
+    min-height: calc(var(--spacing-control) + 1rem + 1px);
   }
   .browser-content > .batch-toolbar {
     @apply mx-auto my-1.5 w-fit max-w-[calc(100%-12px)] shrink-0 justify-center rounded-xl border border-border bg-popover px-2 py-1.5 shadow-sm;
@@ -120,9 +121,6 @@
   }
   .browser-content > .table-scroll {
     @apply min-h-20 max-h-none flex-1;
-  }
-  .browser-content .browser-paging {
-    @apply shrink-0;
   }
   @container (max-width: 1150px) {
     .workspace-commands .saved-searches-trigger span {
@@ -153,10 +151,7 @@
 
 @layer components {
   .browser-content > .table-scroll {
-    @apply w-full border-t border-line;
-  }
-  .browser-content .browser-paging {
-    @apply px-3 py-2;
+    @apply w-full border-t border-line bg-raised;
   }
   .browser-table tbody :is(td, th) {
     @apply h-table-row;
@@ -172,6 +167,10 @@
   }
   .browser-table thead th:is(:hover, :focus-within) {
     @apply text-ink;
+    background-color: var(--table-hover);
+  }
+  .browser-table tbody tr:not([data-state="selected"]) [data-empty]:not([data-range="true"]) {
+    @apply text-caption text-muted-foreground;
   }
   .browser-table
     tbody
@@ -256,23 +255,11 @@
   .browser-inline-editor .editor-properties {
     @apply block w-full flex-none border-r-0;
   }
-  .browser-inline-editor .editor-properties {
-    container: editor-properties / inline-size;
-  }
-  @container editor-properties (width < 600px) {
-    .editor-properties .editor-context [data-slot="field-label"],
-    .editor-properties .inspect-schema span {
-      @apply sr-only;
-    }
-    .editor-properties .editor-context .inspect-schema {
-      @apply size-7 justify-center p-0;
-    }
-  }
   .browser-inline-editor .note-form .editor-properties .editor-context {
     @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 px-4 py-2;
   }
   .browser-inline-editor .editor-properties .editor-context > [data-slot="field"] {
-    @apply gap-0;
+    @apply gap-1.5;
   }
   .browser-inline-editor .editor-properties .editor-property-tags {
     @apply mx-0 px-4 py-2;
@@ -292,9 +279,6 @@
 }
 
 @layer components {
-  .browser-content .browser-paging:has(.grid-density) {
-    @apply min-h-10 flex-wrap gap-y-1 px-3 py-1.5;
-  }
   .browser-content .grid-density button {
     @apply gap-1.5 text-caption;
   }

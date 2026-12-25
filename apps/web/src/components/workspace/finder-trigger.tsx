@@ -11,15 +11,15 @@ export function FinderTrigger({ onOpen }: FinderTriggerProps) {
   return (
     <SidebarMenuButton
       variant="default"
-      className="border border-line bg-surface/80 text-muted-foreground shadow-field"
+      className="rounded-control bg-ink/[0.035] text-muted-foreground hover:bg-ink/[0.06] hover:text-ink"
       tooltip="Search workspace"
       type="button"
       aria-keyshortcuts={navigator.platform.includes("Mac") ? "Meta+K" : "Control+K"}
       onClick={onOpen}
     >
       <Search />
-      <span className="group-data-[collapsible=icon]:sr-only">Search workspace</span>
-      <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
+      <span className="truncate group-data-[collapsible=icon]:sr-only">Search workspace</span>
+      <Kbd className="ml-auto shrink-0 border-0 bg-transparent px-0 text-muted-foreground shadow-none group-data-[collapsible=icon]:hidden">
         {navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}
       </Kbd>
     </SidebarMenuButton>

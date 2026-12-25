@@ -1,7 +1,6 @@
 import { CalendarDays, CircleDot, Flag, Layers2, Tags } from "lucide-react";
 import { DeckMark } from "../deck-library/deck-mark";
 import { DeckPath } from "../deck-library/deck-path";
-import { Badge } from "@orbit/ui/components/ui/badge";
 import type { BrowserCard } from "@orbit/contracts";
 import { CardFlag, flagName } from "./card-flag";
 import { TagList } from "./note-fields";
@@ -18,7 +17,7 @@ interface Props {
 export function InspectorProperties({ card, tags, flagLabels }: Props) {
   return (
     <section className="mt-4" aria-label="Card details">
-      <dl className="grid gap-2 text-control [&>div]:grid [&>div]:grid-cols-[5.5rem_minmax(0,1fr)] [&>div]:items-baseline [&>div]:gap-3 [&_dt]:flex [&_dt]:items-center [&_dt]:gap-2 [&_dt]:text-muted-foreground [&_dt_svg]:size-3.5 [&_dd]:min-w-0 [&_dd]:wrap-anywhere">
+      <dl className="grid text-control [&>div]:py-1 [&>div]:grid [&>div]:grid-cols-[5rem_minmax(0,1fr)] [&>div]:items-center [&>div]:gap-3 [&_dt]:flex [&_dt]:items-center [&_dt]:gap-2 [&_dt]:text-muted-foreground [&_dt_svg]:size-3.5 [&_dd]:min-w-0 [&_dd]:wrap-anywhere">
         <div>
           <dt>
             <Layers2 aria-hidden="true" />
@@ -37,9 +36,9 @@ export function InspectorProperties({ card, tags, flagLabels }: Props) {
             State
           </dt>
           <dd>
-            <Badge className="grid-state" data-state={card.state} variant="secondary">
+            <span className="grid-state" data-state={card.state}>
               {card.state}
-            </Badge>
+            </span>
           </dd>
         </div>
         {(card.dueDate !== null || card.duePosition !== null) && (

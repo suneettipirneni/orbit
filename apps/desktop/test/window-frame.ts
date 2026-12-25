@@ -60,7 +60,7 @@ export async function verifyWindowFrame(
     frame.inset > 0 && frame.height > 0 && frame.controlX >= frame.inset,
     JSON.stringify(frame),
   );
-  assert.equal(frame.top, 0);
+  assert.equal(frame.top, surface === "library" && frame.expanded ? 6 : 0);
   assert.equal(frame.drag, "drag");
   if (surface === "library") {
     assert.equal(frame.buttonRegion, "no-drag");

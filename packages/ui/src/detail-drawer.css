@@ -15,7 +15,7 @@
     overflow-wrap: anywhere;
   }
   .inline-detail .drawer-heading {
-    @apply border-b border-line;
+    @apply items-center;
   }
   .drawer-actions {
     @apply grid grid-cols-2 gap-2;
@@ -33,5 +33,18 @@
   }
   [data-density="compact"] .drawer-body {
     @apply py-3;
+  }
+}
+
+@layer utilities {
+  .inline-detail [data-slot="drawer-header"] {
+    @apply justify-center border-b border-line px-4 py-2;
+  }
+  .inline-detail[data-density="compact"] [data-slot="drawer-header"] {
+    @apply py-0;
+    min-height: var(--workspace-bar-height, 44px);
+  }
+  .inline-detail .drawer-footer {
+    @apply border-t border-line p-3;
   }
 }

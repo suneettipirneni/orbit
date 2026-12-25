@@ -1,7 +1,6 @@
 import { Kbd } from "@orbit/ui/components/ui/kbd";
 import { ButtonGroup } from "@orbit/ui/components/ui/button-group";
 import { Button } from "@orbit/ui/button";
-import { Volume2 } from "lucide-react";
 import {
   RatingMark,
   ratingName,
@@ -19,37 +18,19 @@ interface Props {
   selected?: Rating;
   /** Intervals included in this study grades. */
   intervals?: string[];
-  /** Replays the current card's audio. */
-  replay?: () => void;
   /** Shows the answer for the current card. */
   reveal: () => void;
   /** Applies the selected grade to the card. */
   rate: (value: Rating) => void;
 }
-export function StudyGrades({
-  answer,
-  disabled,
-  selected,
-  intervals,
-  replay,
-  reveal,
-  rate,
-}: Props) {
+export function StudyGrades({ answer, disabled, selected, intervals, reveal, rate }: Props) {
   return (
     <footer className="study-response">
-      {replay && (
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label="Replay audio"
-          title="Replay audio (R)"
-          onClick={replay}
-        >
-          <Volume2 />
-        </Button>
-      )}
       {answer ? (
-        <ButtonGroup aria-label="Rate your answer" className="min-w-0 flex-1 gap-2">
+        <ButtonGroup
+          aria-label="Rate your answer"
+          className="min-w-0 flex-1 gap-2 @max-[360px]:gap-1.5"
+        >
           {ratingValues.map((value, index) => {
             const label = ratingName(value);
             return (
@@ -60,7 +41,6 @@ export function StudyGrades({
                 data-selected={selected === value || undefined}
               >
                 <Button
-                  variant="outline"
                   size="lg"
                   title={label + " (" + value + ")"}
                   aria-label={label}
@@ -69,7 +49,7 @@ export function StudyGrades({
                   onClick={() => rate(value)}
                 >
                   <RatingMark value={value} />
-                  <span className="flex min-w-0 flex-col items-start @max-[436px]:items-center">
+                  <span className="flex min-w-0 flex-col items-start @max-[420px]:items-center">
                     <span>{label}</span>
                     {intervals?.[index] && (
                       <span className="study-interval" id={"study-interval-" + value}>
@@ -77,7 +57,7 @@ export function StudyGrades({
                       </span>
                     )}
                   </span>
-                  <Kbd aria-hidden="true" className="ml-auto @max-[631px]:hidden">
+                  <Kbd aria-hidden="true" className="ml-auto @max-[540px]:hidden">
                     {value}
                   </Kbd>
                 </Button>
@@ -88,16 +68,13 @@ export function StudyGrades({
       ) : (
         <Button
           size="lg"
-          className="h-10 gap-3 rounded-full px-5"
+          className="h-11 gap-3 pr-4 pl-5 font-semibold"
           title="Show answer (Space)"
           disabled={disabled}
           onClick={reveal}
         >
-          Show answer{" "}
-          <Kbd
-            aria-hidden="true"
-            className="border-transparent bg-white/15 text-current max-[480px]:hidden"
-          >
+          Show answer
+          <Kbd aria-hidden="true" className="max-[480px]:hidden">
             Space
           </Kbd>
         </Button>

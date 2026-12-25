@@ -6,7 +6,6 @@ import { useCardDeckDrag } from "../card-deck-drag";
 import { useId, type ReactNode, useRef, type RefObject } from "react";
 import { useVirtualRows } from "../use-virtual-rows";
 import { VirtualSpacer } from "../virtual-spacer";
-import { Badge } from "@orbit/ui/components/ui/badge";
 import { TableBody, TableHead, TableRow, TableCell } from "@orbit/ui/components/ui/table";
 import { RowMenuBody } from "../row-menu-body";
 import { GridTitleButton } from "@orbit/ui/components/ui/button";
@@ -20,7 +19,7 @@ import { GridHeader } from "./grid-header";
 import type { CardGridResults, CardSort, CardSortColumn } from "@orbit/contracts";
 import { CardFlag, flagName } from "../card-flag";
 import { hasNoteMark, NoteMarkIcon } from "../note-mark";
-import { gridValue, valueOf } from "./columns";
+import { valueOf } from "./columns";
 import type { useGridOptions } from "./grid-options";
 import { useCellRange } from "./use-cell-range";
 type Change = { label: string; enabled: boolean; danger: boolean };
@@ -294,6 +293,7 @@ export function GridRow({
             key={key}
             role="gridcell"
             data-column={key}
+            data-empty={(numeric && value === "—") || undefined}
             dir={key === "noteFld" ? (card.appearance?.sortFieldRtl ? "rtl" : "ltr") : undefined}
             data-numeric={numeric}
             data-grid-cell=""
@@ -376,19 +376,13 @@ export function GridRow({
             ) : key === "tags" ? (
               <TagCell tags={card.tags} />
             ) : key === "state" ? (
-              card.state === "Suspended" || card.state === "Buried" ? (
-                <Badge className="grid-state" data-state={card.state} variant="secondary">
-                  {value}
-                </Badge>
-              ) : (
-                <span className="grid-state" data-state={card.state}>
-                  {value}
-                </span>
-              )
+              <span className="grid-state" data-state={card.state}>
+                {value}
+              </span>
             ) : key === "due" ? (
               <DueCell card={card} showState={showState} />
             ) : (
-              gridValue(card, key)
+              value
             )}
           </Cell>
         );

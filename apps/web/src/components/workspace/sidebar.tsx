@@ -1,5 +1,6 @@
 import { DesktopUpdate } from "./desktop-update";
 import { BrowserPause } from "../sync/browser-pause";
+import { ActionItem, ActionMenu } from "@orbit/ui/action-menu";
 import { Button } from "@orbit/ui/button";
 import { useSelectionTrack } from "@orbit/ui/hooks/use-selection-track";
 import { startTransition, lazy, Suspense, useState } from "react";
@@ -29,7 +30,7 @@ import { SidebarIdentity } from "./sidebar-identity";
 import { SidebarLink } from "./sidebar-link";
 import { DeckMark } from "../deck-library/deck-mark";
 import { deckPaths } from "../../lib/deck-paths";
-import { ChevronDown, Play } from "lucide-react";
+import { ChevronDown, FolderPlus, Play, Plus, SquarePen } from "lucide-react";
 import { SidebarActions, collectionActions, accountActions } from "./sidebar-actions";
 import type { Screen } from "./navigation";
 interface SidebarProps {
@@ -115,20 +116,30 @@ export function Sidebar({
         variant="sidebar"
         aria-label="Sidebar"
       >
-        <SidebarHeader className="workspace-sidebar-heading">
+        <SidebarHeader className="workspace-sidebar-heading gap-1.5 pb-0.5">
           <div className="workspace-identity">
             {nativeSidebar && isMobile && <WorkspaceSidebarToggle />}
             <SidebarIdentity
               profile={profile}
               switchProfile={desktop ? () => act("profiles") : undefined}
             />
+            {!isMobile && open && (
+              <ActionMenu label="New" icon={<Plus />}>
+                <ActionItem onClick={() => act("addNote")}>
+                  <SquarePen /> Add note
+                </ActionItem>
+                <ActionItem onClick={createDeck}>
+                  <FolderPlus /> New deck
+                </ActionItem>
+              </ActionMenu>
+            )}
           </div>
           <FinderTrigger onOpen={openFinder} />
         </SidebarHeader>
         <SidebarContent className="pb-2">
           <nav className="w-full min-w-0" aria-label="Workspace" id="workspace-nav">
             <SidebarGroup>
-              <SidebarGroupLabel className="sr-only">Workspace</SidebarGroupLabel>
+              {(isMobile || open) && <SidebarGroupLabel>Workspace</SidebarGroupLabel>}
               <SidebarMenu ref={navigationTrack} className="selection-track">
                 {(
                   [
@@ -249,7 +260,7 @@ export function Sidebar({
           </SidebarFooter>
         )}
         {desktop && (
-          <SidebarFooter>
+          <SidebarFooter className="workspace-sidebar-footer">
             <SidebarMenu ref={accountTrack} className="selection-track">
               <DesktopUpdate />
               <SidebarActions

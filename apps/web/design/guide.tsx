@@ -22,13 +22,13 @@ const sections = [
   [
     "direction",
     "Interaction colors",
-    "Blue highlights the main action in each view. A lighter blue marks focus on graphite.",
+    "Cobalt highlights the main action. White labels stay legible in both appearances.",
     Candidates,
   ],
   [
     "foundations",
     "Foundations",
-    "Neutral surfaces separate the sidebar, work area and popovers. Blue marks focus and selection.",
+    "Neutral surfaces separate the sidebar, work area and popovers. Blue, pink and green distinguish chart series.",
     Foundations,
   ],
   [
@@ -40,7 +40,7 @@ const sections = [
   [
     "type",
     "Typography",
-    "Orbit uses native Mac type with Inter as a fallback. Session titles use 26/32, section titles 18/24, controls 13/20 and captions 12/16. Compact rows are 32 px tall. Reading rows start at 56 px and include an answer.",
+    "Orbit uses Inter with native system fallbacks. Session titles use 26/32, section titles 17/24, controls 13/20 and captions 12/16. Compact rows are 32 px tall. Reading rows start at 56 px and include an answer.",
     TypeScale,
   ],
   [
@@ -87,7 +87,7 @@ const sections = [
   ],
 ] as const;
 export function Guide() {
-  const [appearance, setAppearance] = useState<"dark" | "light">("dark");
+  const [appearance, setAppearance] = useState<"dark" | "light">("light");
   return (
     <div className="guide">
       <aside>
@@ -131,4 +131,5 @@ export function Guide() {
     </div>
   );
 }
+document.documentElement.dataset.theme = "light";
 createRoot(document.getElementById("root")!).render(<Guide />);

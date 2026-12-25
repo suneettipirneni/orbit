@@ -36,7 +36,7 @@ export function ViewSwitch<T extends Choice>({
       size={size}
       spacing={1}
       className={cn(
-        "selection-track gap-0.5 bg-segment-track/90 p-0.5 data-[size=sm]:rounded-lg",
+        "selection-track gap-0.5 bg-segment-track p-[3px] rounded-lg data-[size=sm]:rounded-lg",
         className,
       )}
       value={[String(displayed)]}
@@ -47,7 +47,7 @@ export function ViewSwitch<T extends Choice>({
       {options.map((option) => (
         <ToggleGroupItem
           key={String(option.value)}
-          className="data-[size=sm]:h-6 data-[size=lg]:h-8 px-2 text-muted-foreground hover:bg-transparent hover:text-ink transition-colors motion-reduce:transition-none aria-pressed:bg-transparent aria-pressed:text-ink"
+          className="rounded-[6px] data-[size=sm]:h-6 data-[size=lg]:h-8 px-2 text-muted-foreground hover:bg-transparent hover:text-ink transition-colors motion-reduce:transition-none aria-pressed:bg-transparent aria-pressed:text-ink"
           aria-label={option.name}
           value={String(option.value)}
           onClick={() => (onChange ?? change)(option.value)}

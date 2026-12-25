@@ -15,15 +15,15 @@ interface Column {
 }
 export const columns: Column[] = [
   { key: "question", group: "Card and note", label: "Question", width: 286 },
-  { key: "noteType", group: "Card and note", label: "Note type", width: 92 },
+  { key: "noteType", group: "Card and note", label: "Note type", width: 104 },
   { key: "due", group: "Scheduling", label: "Due", width: 80 },
   { key: "state", group: "Scheduling", label: "State", width: 88 },
   { key: "deck", group: "Card and note", label: "Deck", width: 126 },
   { key: "template", group: "Card and note", label: "Card type", width: 108 },
   { key: "intervalDays", group: "Scheduling", label: "Interval", width: 80, numeric: true },
-  { key: "reviews", group: "History", label: "Reviews", width: 76, numeric: true },
+  { key: "reviews", group: "History", label: "Reviews", width: 84, numeric: true },
   { key: "tags", group: "Card and note", label: "Tags", width: 114 },
-  { key: "lapses", group: "History", label: "Lapses", width: 70, numeric: true },
+  { key: "lapses", group: "History", label: "Lapses", width: 78, numeric: true },
   { key: "answer", group: "Card and note", label: "Answer", width: 230 },
   { key: "noteFld", group: "Card and note", label: "Sort field", width: 180 },
   { key: "noteCrt", group: "History", label: "Created", width: 148 },

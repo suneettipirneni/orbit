@@ -15,7 +15,7 @@ export function Table({ className, viewport, ...props }: TableProps) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-control tabular-nums", className)}
+        className={cn("w-full border-separate border-spacing-0 caption-bottom text-control tabular-nums", className)}
         {...props}
       />
     </div>
@@ -60,17 +60,8 @@ export function TableFooter({ className, ...props }: TableFooterProps) {
 
 interface TableRowProps extends React.ComponentProps<"tr"> {}
 
-export function TableRow({ className, ...props }: TableRowProps) {
-  return (
-    <tr
-      data-slot="table-row"
-      className={cn(
-        "border-b border-divider has-aria-expanded:bg-muted/50 data-[state=selected]:bg-selected",
-        className,
-      )}
-      {...props}
-    />
-  )
+export function TableRow(props: TableRowProps) {
+  return <tr data-slot="table-row" {...props} />
 }
 
 interface TableHeadProps extends React.ComponentProps<"th"> {}

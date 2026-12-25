@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { sum, type Library } from "./collection";
 import { Ring, StudyMetric } from "./study-charts";
-import { color, Icon, Legend, names, phases, s, Week } from "./ui";
+import { color, Icon, Legend, names, phaseMarks, s, Week } from "./ui";
 
 interface TodayProps {
   /** Snapshot used to render the today. */
@@ -50,7 +50,7 @@ export function Today({ data, expanded }: TodayProps) {
             size={expanded ? 126 : 116}
             value={total.toLocaleString()}
             label="available"
-            data={names.map((x, i) => ({ x, y: counts[i], color: phases[i] }))}
+            data={names.map((x, i) => ({ x, y: counts[i], color: phaseMarks[i] }))}
           />
         </View>
         <View style={{ gap: 10, flex: stacked ? undefined : 1 }}>

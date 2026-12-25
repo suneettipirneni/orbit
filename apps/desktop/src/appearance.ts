@@ -25,7 +25,7 @@ function isAppearance(value: unknown): value is typeof nativeTheme.themeSource {
 export async function loadAppearance(userData: string) {
   const path = join(userData, "appearance");
   const saved = await readFile(path, "utf8").catch(() => null);
-  nativeTheme.themeSource = isAppearance(saved) ? saved : "dark";
+  nativeTheme.themeSource = isAppearance(saved) ? saved : "light";
   return (window: BrowserWindow, origin: string) => {
     applySidebarAppearance(window);
     ipcMain.handle("orbit:appearance", async (event, mode: unknown) => {

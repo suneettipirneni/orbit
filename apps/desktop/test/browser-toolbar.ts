@@ -60,8 +60,18 @@ try {
     await interval.click();
     await page.locator('.card-grid th[data-column="intervalDays"][aria-sort]').waitFor();
     assert.ok(
-      await interval.locator("span").evaluate((label) => label.scrollWidth <= label.clientWidth),
+      await interval
+        .locator(".truncate")
+        .evaluate((label) => label.scrollWidth <= label.clientWidth),
       "Sort indicator leaves room for the interval label",
+    );
+    const intervalFilter = page.getByRole("button", { name: "Filter by interval", exact: true });
+    await intervalFilter.hover();
+    const filterBox = await intervalFilter.boundingBox();
+    const direction = await interval.locator("svg").boundingBox();
+    assert.ok(
+      filterBox && direction && filterBox.x + filterBox.width <= direction.x,
+      "The filter must leave the sort direction visible on hover",
     );
     const picker = page.getByRole("combobox", { name: "Browser view", exact: true });
     await picker.waitFor();
@@ -89,7 +99,9 @@ try {
       assert.equal(control.radius, field.radius, JSON.stringify(geometry));
     }
     assert.equal(field.height, 32);
-    assert.ok(field.top >= actions[0].top + actions[0].height);
+    assert.ok(Math.abs(field.top - actions[0].top) <= 1, "Search and filters share one row");
+    const modes = await page.getByRole("group", { name: "Browse by" }).boundingBox();
+    assert.ok(modes && modes.y + modes.height <= field.top, "Modes stay in the title bar");
     const cards = page.getByRole("searchbox", { name: "Search cards" });
     await cards.fill('deck:"Natural history" OR deck:Geology tag:survey is:new note:Basic ');
     const expanded = await controls[0].boundingBox();

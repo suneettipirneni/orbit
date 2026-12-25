@@ -29,7 +29,7 @@ export function BackCard({ level, lift, step, solid }: BackCardProps) {
 const styles = StyleSheet.create({
   back: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 32,
+    borderRadius: 20,
     borderCurve: "continuous",
     backgroundColor: color.surface,
     borderWidth: StyleSheet.hairlineWidth,

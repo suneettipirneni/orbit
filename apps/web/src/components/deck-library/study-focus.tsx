@@ -76,16 +76,12 @@ export function CollectionFocus({ next, roots, deckCount, browse }: CollectionFo
       </div>
       <div className="session-actions">
         {next && (
-          <Button
-            className="rounded-full px-4"
-            action={next.study}
-            aria-label={"Start studying " + next.name}
-          >
+          <Button className="px-4" action={next.study} aria-label={"Start studying " + next.name}>
             <Play className="size-3 fill-current" data-icon="inline-start" /> Start studying
           </Button>
         )}
         <Button
-          className="rounded-full px-4"
+          className="px-4"
           variant={next ? "ghost" : "default"}
           onClick={browse}
           aria-label="Browse all cards"

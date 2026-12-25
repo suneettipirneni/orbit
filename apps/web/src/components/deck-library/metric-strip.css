@@ -20,7 +20,7 @@
   }
   .queue-ring > span {
     @apply absolute inset-0 rounded-full bg-muted;
-    mask: radial-gradient(circle closest-side, transparent 77%, black 79%);
+    mask: radial-gradient(circle closest-side, transparent 82%, black 84%);
   }
   .metric-mix {
     @apply grid gap-1.5;
@@ -32,10 +32,10 @@
     @apply size-2 shrink-0 rounded-full;
   }
   .metric-reviewed {
-    --metric-color: var(--phase-review);
+    --metric-color: var(--mark-review);
   }
   .metric-time {
-    --metric-color: var(--icon-templates);
+    --metric-color: var(--mark-new);
   }
   .metric-today article:not(.metric-available) {
     @apply grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2;
@@ -53,7 +53,7 @@
     color: var(--metric-color);
   }
   .metric-today strong {
-    @apply text-metric font-semibold text-ink wrap-anywhere;
+    @apply text-metric text-ink wrap-anywhere;
   }
   .metric-today article > strong {
     grid-column: 1;
@@ -92,25 +92,30 @@
       @apply max-w-[280px];
     }
   }
+  .queue {
+    @apply workspace-panel;
+  }
   .queue .panel-heading {
-    @apply mb-3 gap-2;
+    @apply gap-2;
   }
   .queue .panel-heading > span {
     @apply rounded-md bg-muted/70 px-1.5 py-0.5;
   }
   .queue .table-scroll {
-    @apply overflow-hidden rounded-xl border border-line;
+    @apply overflow-hidden px-1.5 pb-1.5;
   }
-  .queue .queue-phase {
-    @apply mr-1 size-1.5 rounded-full;
+  /* Fill fractional column seams without painting behind the rounded ends. */
+  .queue tbody tr[data-index] {
+    background: linear-gradient(var(--table-row), var(--table-row)) center / calc(100% - 14px) 100%
+      no-repeat;
   }
-  @container queue (max-width: 700px) {
-    .queue .queue-phase {
-      display: none;
+  @container queue (max-width: 600px) {
+    .queue .table-scroll {
+      @apply rounded-b-panel;
     }
   }
-  .queue thead th {
-    @apply h-9;
+  .queue .queue-phase {
+    @apply absolute right-full mr-1.5 size-1.5 rounded-[2px];
   }
 
   .queue-tools {
@@ -123,23 +128,14 @@
   .queue table {
     @apply table-fixed;
   }
-  .queue thead th:first-child {
-    @apply pl-4;
-  }
   .queue .queue-ready {
     @apply font-semibold text-ink;
   }
-  .queue tbody tr:focus-within {
-    @apply bg-muted/60;
-  }
   .deck-keybar {
-    @apply flex flex-wrap items-center gap-x-5 gap-y-1 pt-3;
+    @apply flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3;
   }
   .queue .search:focus-within .deck-search-hint {
     @apply hidden;
-  }
-  .queue .table-scroll tr[data-state="selected"] > :first-child {
-    box-shadow: inset 3px 0 var(--color-selection-edge);
   }
   @container queue (max-width: 879px) {
     .queue thead th:first-child {
@@ -147,9 +143,6 @@
     }
   }
   @container queue (max-width: 600px) {
-    .queue .panel-heading {
-      @apply px-0 py-0;
-    }
     .queue-tools .search {
       @apply flex-1;
     }
@@ -190,7 +183,13 @@
       @apply w-full;
     }
     .queue tbody tr[data-index] {
-      @apply gap-y-0.5 pt-1;
+      @apply gap-y-0.5 rounded-lg pt-1;
+      background: var(--table-row);
+      /* A compact deck wraps onto two lines. Separate decks as a unit. */
+      --row-rule: transparent;
+    }
+    .queue tbody tr[data-index] + tr[data-index] {
+      box-shadow: inset 0 1px var(--color-line);
     }
     .queue tbody td:has(button) {
       @apply col-start-4 row-start-1 w-full;
@@ -216,9 +215,6 @@
     }
     .queue .deck-available {
       width: 15%;
-    }
-    .queue .queue-phase {
-      display: none;
     }
   }
   @container library (min-width: 1020px) {

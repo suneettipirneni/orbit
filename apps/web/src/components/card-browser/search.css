@@ -4,7 +4,7 @@
     --search-deck: var(--orbit-blue-500);
     --search-tag: var(--orbit-teal-500);
     --search-type: var(--orbit-violet-500);
-    --search-state: var(--orbit-amber-600);
+    --search-state: var(--orbit-purple-400);
     --search-other: var(--orbit-pink-400);
   }
   .card-search input::highlight(orbit-search-key) {

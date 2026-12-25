@@ -19,6 +19,10 @@
     background: var(--tone-bg);
     color: var(--tone-fg);
   }
+  tr[data-state="selected"] .type-symbol {
+    color: white;
+    background: #ffffff26;
+  }
   .type-symbol svg {
     @apply size-3.5;
   }
@@ -57,7 +61,7 @@
     @apply line-clamp-3;
   }
   .type-results[data-list="true"] {
-    @apply block overflow-auto rounded-control border border-line;
+    @apply block overflow-auto workspace-panel;
   }
   .type-table {
     @apply w-full min-w-0 table-fixed;

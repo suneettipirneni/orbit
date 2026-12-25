@@ -191,13 +191,13 @@ export function LayoutForm({
             <span className="text-caption font-medium text-muted-foreground">Template files</span>
             <TabsList
               aria-label="Template source"
-              className="template-file-list h-auto w-full flex-col bg-transparent max-[720px]:group-data-vertical/tabs:flex-row"
+              className="template-file-list w-full max-[720px]:group-data-vertical/tabs:flex-row"
             >
               {(["front", "back", "css"] as const).map((source) => (
                 <TabsTrigger
                   key={source}
                   value={source}
-                  className="h-9 w-full flex-none justify-start px-2 after:hidden data-active:bg-selected data-active:text-primary max-[720px]:w-auto max-[720px]:flex-1"
+                  className="h-9 flex-none px-2 max-[720px]:w-auto max-[720px]:flex-1"
                 >
                   {source === "css" ? <Palette /> : <Code2 />}
                   {names[source]}

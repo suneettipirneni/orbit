@@ -34,7 +34,7 @@ try {
         const toolbar = viewport.querySelector(".workspace-path")!.getBoundingClientRect();
         const plan = viewport.querySelector(".library-plan")!.getBoundingClientRect();
         viewport.scrollTop = 0;
-        return toolbar.top === 0 && plan.top < toolbar.bottom;
+        return toolbar.top === viewport.getBoundingClientRect().top && plan.top < toolbar.bottom;
       });
       assert.ok(underlap, "The library scrolls beneath its fixed toolbar");
       await window.evaluate((win) => win.setContentSize(1360, 800));
@@ -57,8 +57,17 @@ try {
       );
       assert.equal(actual, mode === "System" ? "system" : "NSAppearanceNameVibrant" + mode);
     }
-    await appearance("dark");
-    await verifyNativeAppearance("Dark");
+    await appearance("light");
+    await verifyNativeAppearance("Light");
+    await button("New").click();
+    await page.getByRole("menuitem", { name: "Add note" }).click();
+    const editor = page.getByRole("dialog", { name: "Add note" });
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await editor.waitFor({ state: "hidden" });
+    await button("New").click();
+    await page.getByRole("menuitem", { name: "New deck" }).click();
+    await page.getByLabel("Deck name", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
     const days = page.getByRole("slider", { name: "Study activity over the last seven days" });
     await days.focus();
     await days.press("ArrowLeft");
@@ -81,6 +90,15 @@ try {
     await button("Browse cards in Geology").click();
     await button("Quartz").waitFor();
     await verifySidebarMaterial(page, ".inline-detail");
+    const labelStarts = await page
+      .locator(
+        '.brand-name, .workspace-sidebar-heading [aria-keyshortcuts] > span, [data-destination] > span, #workspace-nav [aria-level="1"] > span.truncate',
+      )
+      .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().left));
+    assert.ok(
+      Math.max(...labelStarts) - Math.min(...labelStarts) < 1,
+      "Profile, search, navigation and root sources share a text column",
+    );
     assert.equal(await button("Moss").count(), 0);
     await button("Deck library").click();
     await days.waitFor();
@@ -210,9 +228,9 @@ try {
     await face.waitFor();
     await button("Settings").click();
     for (const [mode, ink] of [
-      ["Light", "rgb(23, 29, 39)"],
+      ["Dark", "rgb(246, 245, 247)"],
       ["System", null],
-      ["Dark", "rgb(239, 240, 243)"],
+      ["Light", "rgb(26, 26, 30)"],
     ] as const) {
       await button(mode).click();
       // The switch reflects the optimistic choice before Electron saves it.

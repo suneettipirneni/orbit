@@ -2,6 +2,7 @@
 @import "@orbit/ui/theme.css";
 @import "./controls.css";
 @import "./components/settings/styles.css";
+@import "./components/study-review/session-window.css";
 @import "./components/review-summary/styles.css";
 @import "./components/study-review/styles.css";
 @import "./components/note-editor/styles.css";

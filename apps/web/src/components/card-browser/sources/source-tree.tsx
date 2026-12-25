@@ -119,10 +119,10 @@ export function SourceTree({
             setSelecting(value);
             setBranches([]);
           }}
-          className="justify-start gap-2 px-2 text-caption text-muted-foreground"
+          className="source-select justify-start text-caption text-muted-foreground"
           aria-label="Select branches to move"
         >
-          <ListChecks className="size-3.5" aria-hidden="true" />
+          <ListChecks aria-hidden="true" />
           {selecting ? `${branches.length} selected · Done` : "Select branches"}
         </Toggle>
       )}
@@ -172,9 +172,14 @@ export function SourceTree({
                   tabIndex={node.key === stop ? 0 : -1}
                   onFocus={() => setFocused(node.key)}
                   onKeyDown={(e) => keyDown(e, i)}
-                  className="gap-2 pr-1"
                   disabled={!node.term && !node.setId && !branch}
-                  style={{ paddingInlineStart: depth === 0 ? 8 : 32 + Math.min(depth - 1, 4) * 12 }}
+                  style={
+                    depth
+                      ? {
+                          paddingInlineStart: `calc(var(--source-indent) + ${Math.min(depth - 1, 4) * 12}px)`,
+                        }
+                      : undefined
+                  }
                   title={node.label}
                   onClick={(e) => {
                     if (

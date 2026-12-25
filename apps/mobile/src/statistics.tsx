@@ -5,7 +5,7 @@ import { grades, sum, type Library, type Day } from "./collection";
 import { padContentWidth } from "./layout";
 import { Outlook } from "./outlook";
 import { Ring, StudyMetric, duration } from "./study-charts";
-import { CardHeader, Page, Week, gradeColors, s } from "./ui";
+import { CardHeader, Page, Week, ratingMarks, s } from "./ui";
 import { StudyQueue } from "./worklist";
 
 interface RatingsProps {
@@ -21,7 +21,7 @@ export function Ratings({ days, day }: RatingsProps) {
   const entries = grades.map((grade, index) => ({
     x: grade,
     y: day ? day.ratings[index] : sum(days.map((d) => d.ratings[index])),
-    color: gradeColors[index],
+    color: ratingMarks[index],
   }));
   const total = sum(entries.map((entry) => entry.y));
   const inline = width >= 390 && width < 750 && fontScale <= 1.1 && total < 10000;

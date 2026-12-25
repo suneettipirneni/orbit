@@ -40,14 +40,14 @@ export function HistoryMetrics({ data, measure, change }: HistoryMetricsProps) {
               key={value}
               value={value}
               data-measure={value}
-              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-left aria-pressed:bg-transparent focus-visible:ring-inset"
+              className="h-auto min-w-0 items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-left aria-pressed:border-action/50 aria-pressed:bg-transparent focus-visible:ring-inset"
             >
               <span className="grid min-w-0 gap-1">
                 <span className="flex items-center gap-1.5 text-control font-medium text-muted-foreground">
                   <Icon aria-hidden="true" className="size-4 @max-[400px]:hidden" />
                   {label}
                 </span>
-                <span className="metric-total text-display tabular-nums @max-[540px]:text-metric">
+                <span className="metric-total text-display font-semibold text-ink tabular-nums @max-[540px]:text-metric">
                   {total}
                 </span>
               </span>

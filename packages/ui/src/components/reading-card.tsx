@@ -9,7 +9,7 @@ interface ReadingCardProps {
 
 export function ReadingCard({ title, children }: ReadingCardProps) {
   return (
-    <div className="reading-card min-w-0 rounded-sheet border border-line bg-surface p-4 shadow-sheet">
+    <div className="reading-card min-w-0 rounded-panel bg-raised p-4 shadow-surface">
       {title}
       {children}
     </div>

@@ -4,7 +4,7 @@ import { Read } from "../../lib/async-content";
 import { Alert, AlertDescription } from "@orbit/ui/components/ui/alert";
 import { useRefreshRevision } from "../../lib/use-refresh-revision";
 import type { ReviewCardPosition } from "@orbit/contracts";
-import { ScreenTitle } from "@orbit/ui/components/screen-title";
+import { Info } from "lucide-react";
 import { request } from "../../lib/api";
 import { CardInfoDetails } from "./card-info-details";
 
@@ -27,11 +27,14 @@ export function ReviewCardInformation({ position }: ReviewCardInformationProps) 
   const { source } = useReviewCardInfo(position);
   const current = position === "current";
   return (
-    <main className="flex h-dvh flex-col bg-surface">
-      <header className="review-info-heading">
-        <ScreenTitle>{current ? "Current card info" : "Previous card info"}</ScreenTitle>
+    <main className="session-window">
+      <header className="session-heading">
+        <h1 className="flex items-center gap-2 text-sm font-medium">
+          <Info className="size-4 text-muted-foreground" aria-hidden="true" />
+          {current ? "Current card info" : "Previous card info"}
+        </h1>
       </header>
-      <div className="card-information min-h-0 flex-1 overflow-auto px-3 py-2">
+      <div className="session-sheet card-information overflow-auto px-3 py-1">
         <Read
           source={source}
           fallback={<SkeletonRows aria-label="Loading card" rows={3} />}

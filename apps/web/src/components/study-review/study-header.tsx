@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
 } from "@orbit/ui/components/ui/dropdown-menu";
 import { ReviewDeckMark } from "../deck-library/deck-mark";
-import { Ellipsis, Pencil, Pause } from "lucide-react";
+import { Ellipsis, Pencil, Pause, Volume2 } from "lucide-react";
 import type { StudyCard } from "./use-study-queue";
 
 interface Props {
@@ -23,6 +23,8 @@ interface Props {
   answer: boolean;
   /** Whether an operation is still in progress. */
   busy: boolean;
+  /** Replays audio for the visible face. */
+  replay?: () => void;
   /** Opens the selected item for editing. */
   edit?: () => void;
   /** Ends the active session. */
@@ -34,6 +36,7 @@ export function StudyHeader({
   card,
   answer,
   busy,
+  replay,
   edit,
   end,
   info,
@@ -41,7 +44,7 @@ export function StudyHeader({
   toggleAutoAdvance,
 }: Props) {
   return (
-    <header className="study-review-header">
+    <header className="session-heading study-review-header">
       <div className="study-deck">
         <ReviewDeckMark name={card.deck} />
         <h1 title={card.deck}>{card.deck.replaceAll("::", " / ")}</h1>
@@ -62,12 +65,11 @@ export function StudyHeader({
           <Button
             size="sm"
             variant="secondary"
-
             aria-label="Auto advance on"
             title="Stop auto advance (Shift+A)"
             onClick={toggleAutoAdvance}
           >
-            <Pause aria-hidden="true" /> Auto
+            <Pause aria-hidden="true" /> <span className="max-[480px]:hidden">Auto</span>
           </Button>
         )}
         {card.timer.enabled && (
@@ -77,11 +79,21 @@ export function StudyHeader({
             limitSeconds={card.timer.limitSeconds}
           />
         )}
+        {replay && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Replay audio"
+            title="Replay audio (R)"
+            onClick={replay}
+          >
+            <Volume2 />
+          </Button>
+        )}
         {edit && (
           <Button
             size="icon-sm"
             variant="ghost"
-
             aria-label="Edit note"
             title="Edit note (E)"
             onClick={edit}
@@ -123,7 +135,7 @@ export function StudyHeader({
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="study-end-toolbar">
-          <Button size="sm" variant="outline" onClick={end} disabled={busy}>
+          <Button size="sm" variant="ghost" onClick={end} disabled={busy}>
             End session
           </Button>
         </div>

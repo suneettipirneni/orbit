@@ -10,7 +10,7 @@ import { SelectField } from "@orbit/ui/components/select-field";
 import { DeckMark } from "../deck-library/deck-mark";
 import { TemplateEditor } from "../template-editor/template-editor";
 import { useState } from "react";
-import { ChevronDown, FileText } from "lucide-react";
+import { ChevronDown, FileText, PanelsTopLeft } from "lucide-react";
 import type { EditableNote, CreationOptions, NoteTemplate } from "@orbit/contracts";
 
 export interface Destination {
@@ -118,10 +118,11 @@ export function EditorContext({
                 variant="ghost"
                 size="sm"
                 type="button"
-                className="inspect-schema min-w-0 max-w-full"
+                className="inspect-schema h-8 min-w-0 max-w-full"
               />
             }
           >
+            <PanelsTopLeft aria-hidden="true" />
             <span className="min-w-0 flex-1 text-left">Fields &amp; templates</span>
             <ChevronDown data-icon="inline-end" />
           </CollapsibleTrigger>

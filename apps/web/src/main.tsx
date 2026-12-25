@@ -22,18 +22,18 @@ interface CardWindowLoadingProps {
 
 export function CardWindowLoading({ study }: CardWindowLoadingProps) {
   return (
-    <main className={study ? "study-review" : "flex h-dvh flex-col bg-surface"}>
+    <main className={study ? "session-window study-review" : "flex h-dvh flex-col bg-surface"}>
       <header
         className={
           study
-            ? "study-review-header"
+            ? "session-heading study-review-header"
             : "preview-heading flex items-center gap-2 border-b border-line py-2 pr-4 pl-[calc(var(--window-controls-width,0px)+16px)]"
         }
       >
         <Skeleton className="h-5 w-32" />
         <Skeleton className="ml-auto h-5 w-14" />
       </header>
-      <div className="min-h-0 flex-1">
+      <div className={study ? "session-sheet" : "min-h-0 flex-1"}>
         <div
           role="status"
           aria-label="Loading card"

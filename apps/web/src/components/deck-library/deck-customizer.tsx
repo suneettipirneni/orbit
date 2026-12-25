@@ -158,11 +158,7 @@ export function CoverPicker({ path, art, canReset, onChange, busy, children }: C
       </div>
       {children}
       <Tabs defaultValue="scene" className="min-w-0 gap-0">
-        <TabsList
-          variant="line"
-          aria-label="Cover features"
-          className="w-full gap-0 border-b border-line px-3"
-        >
+        <TabsList aria-label="Cover features" className="mx-3 w-auto">
           {groups.map(({ field, label }) => (
             <TabsTrigger type="button" value={field} key={field}>
               {label}

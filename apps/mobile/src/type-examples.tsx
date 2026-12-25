@@ -84,7 +84,7 @@ export function TypeExamples({ deck, close, browse }: TypeExamplesProps) {
                     borderRadius: 14,
                   }}
                 >
-                  <Text style={[s.sub, key === kind && { color: color.blue }]}>{kinds[key]}</Text>
+                  <Text style={[s.sub, key === kind && { color: color.accent }]}>{kinds[key]}</Text>
                 </Pressable>
               ))}
             </View>

@@ -49,7 +49,7 @@ export function ControlStates() {
       </div>
       <h3>Segmented tabs</h3>
       <Tabs defaultValue="daily">
-        <TabsList activateOnFocus variant="segmented" aria-label="Sample review breakdown">
+        <TabsList activateOnFocus aria-label="Sample review breakdown">
           <TabsTrigger value="daily">Daily</TabsTrigger>
           <TabsTrigger value="responses">Responses</TabsTrigger>
           <TabsTrigger value="hourly">Hourly</TabsTrigger>

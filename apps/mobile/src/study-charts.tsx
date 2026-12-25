@@ -1,7 +1,7 @@
 import { Chart, Host, type ChartDataPoint } from "@expo/ui/swift-ui";
 import { Text, View } from "react-native";
 import { sum } from "./collection";
-import { s, Icon, color } from "./ui";
+import { s, Icon, color, phaseMarks } from "./ui";
 
 interface RingProps {
   /** Snapshot used to render the ring. */
@@ -28,7 +28,7 @@ export function Ring({ data, value, label, size }: RingProps) {
           showGrid={false}
           animate={false}
           pieStyle={{
-            innerRadius: 0.75,
+            innerRadius: 0.8,
             angularInset: marks.length <= 1 ? 0 : 1.4,
             cornerRadius: marks.length <= 1 ? 0 : 3,
             opacity: 1,
@@ -76,7 +76,7 @@ export function StudyMetric({ values, time = false, today = false }: StudyMetric
   const label = time ? "Study time" : today ? "Reviewed" : "Answers";
   const total = today ? (values.at(-1) ?? 0) : sum(values);
   const value = time ? duration(total) : total.toLocaleString();
-  const tint = time ? color.violet : color.green;
+  const tint = time ? phaseMarks[0] : phaseMarks[2];
   const peak = Math.max(1, ...values);
   return (
     <View
@@ -90,7 +90,7 @@ export function StudyMetric({ values, time = false, today = false }: StudyMetric
       <View style={{ gap: 2, maxWidth: "100%" }}>
         <View style={[s.row, { gap: 5 }]}>
           <Icon name={time ? "clock" : "checkmark.circle.fill"} tint={tint} size={16} />
-          <Text style={[s.label, { fontSize: today ? 14 : 16, color: tint, flexShrink: 1 }]}>
+          <Text style={[s.label, { fontSize: today ? 14 : 16, color: color.muted, flexShrink: 1 }]}>
             {label}
           </Text>
         </View>
@@ -121,7 +121,7 @@ export function StudyMetric({ values, time = false, today = false }: StudyMetric
               width: today ? 5 : 10,
               borderRadius: today ? 3 : 4,
               backgroundColor: n ? tint : color.line,
-              opacity: today && i < values.length - 1 ? 0.38 : 1,
+              opacity: today && i < values.length - 1 ? 0.3 : 1,
             }}
           />
         ))}

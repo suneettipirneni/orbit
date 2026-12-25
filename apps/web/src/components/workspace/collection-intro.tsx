@@ -7,10 +7,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@orbit/ui/components/ui/empty";
-import { AudioLines, History, Play, Search } from "lucide-react";
+import { AudioLines, Clock3, History, Play, Search } from "lucide-react";
 import type { ReactNode } from "react";
 
-type Artwork = "media" | "backups" | "check";
+type Artwork = "media" | "backups" | "check" | "history";
 
 interface CollectionArtProps {
   /** Discriminator used to interpret this collection art. */
@@ -32,12 +32,14 @@ export function CollectionArt({ kind }: CollectionArtProps) {
         </>
       ) : (
         <>
-          <DeckCover tone={kind === "backups" ? "amber" : "iris"} large />
+          <DeckCover tone={kind === "backups" ? "indigo" : "iris"} large />
           <DeckCover tone="teal" large />
           {kind === "backups" ? (
             <span className="archive-box">
               <History />
             </span>
+          ) : kind === "history" ? (
+            <Clock3 className="history-dial" />
           ) : (
             <Search className="inspection-lens" />
           )}

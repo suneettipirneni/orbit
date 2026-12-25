@@ -205,9 +205,9 @@ export function NoteInspector({
                             <DeckPath name={card.deck} />
                           </small>
                         </span>
-                        <Badge variant="secondary" className="grid-state" data-state={card.state}>
+                        <span className="grid-state" data-state={card.state}>
                           {card.state}
-                        </Badge>
+                        </span>
                         <ChevronRight
                           aria-hidden="true"
                           className="size-3.5 text-muted-foreground"
