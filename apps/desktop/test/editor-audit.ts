@@ -145,14 +145,24 @@ try {
       await page.getByRole("button", { name: "Sort by due" }).click();
       await page.locator('th[aria-sort="ascending"]').waitFor();
       await page.getByRole("button", { name: "Notes", exact: true }).click();
-      // Both views show the same question while the browser switches results.
+      // Wait for the converted selection and results before interacting with either view.
       const question = "What causes the phases of the Moon?";
-      await page
-        .getByRole("table", { name: "Notes" })
-        .getByRole("button", { name: question })
-        .click();
+      await page.getByText("1 matching note", { exact: true }).waitFor();
+      const notes = page.getByRole("table", { name: "Notes" });
+      await notes.getByRole("checkbox", { name: "Select " + question, disabled: false }).waitFor();
+      await notes.getByRole("button", { name: question }).click();
       const drawer = page.getByRole("dialog");
-      await drawer.getByText("Card 1", { exact: true }).waitFor();
+      await drawer
+        .getByText("Card 1", { exact: true })
+        .waitFor()
+        .catch(async (error) => {
+          throw new Error(
+            "Compact note inspector state: " + (await page.locator("body").innerText()),
+            {
+              cause: error,
+            },
+          );
+        });
       const preview = page.frameLocator('iframe[title="Card preview"]');
       const prompt = preview.getByText(question, { exact: true });
       await prompt.waitFor();
@@ -168,10 +178,10 @@ try {
       await drawer.getByRole("button", { name: "Close details" }).click();
       await page.waitForFunction(() => document.activeElement?.id.startsWith("note-"));
       await page.getByRole("button", { name: "Cards", exact: true }).click();
-      await page
-        .getByRole("grid", { name: "Cards" })
-        .getByRole("button", { name: question })
-        .click();
+      await page.getByText("1 matching card", { exact: true }).waitFor();
+      const cards = page.getByRole("grid", { name: "Cards" });
+      await cards.getByRole("checkbox", { name: "Select " + question, disabled: false }).waitFor();
+      await cards.getByRole("button", { name: question }).click();
       await prompt.waitFor();
       const showBack = async () => {
         await page.locator(".inline-card-preview").getByRole("button", { name: "Back" }).click();
